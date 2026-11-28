@@ -294,5 +294,74 @@ class TheSameAsTheTool(unittest.TestCase):
                 self.assertEqual(getattr(art, name), getattr(core, name))
 
 
+class OrangeAndYellow(unittest.TestCase):
+    """The built mask never keeps orange or yellow things (art.orange_out): a pixel clearly stronger than its own
+    head row's complexion, hue 50..110, leaves the skin; a row where that would take more than a quarter of the
+    skin keeps it all (a face is never stripped); the owner's painting wins (mask_for's `hand`)."""
+
+    ORANGE = (255, 150, 20)
+
+    def sheet_with(self, patch, row=0):
+        w, h, px = head_sheet()
+        px = list(px)
+        for (x, y) in patch:
+            for col in range(7):
+                px[(y + 65 * row) * w + x + col * 40] = self.ORANGE + (255,)
+        return w, h, px
+
+    def test_an_orange_thing_leaves_the_skin(self):
+        patch = [(x, y) for x in (24, 25) for y in (19, 20)]
+        sheet = self.sheet_with(patch)
+        w = sheet[0]
+        face = art.skin_mask(head_sheet(), True)
+        taken = {(y * w + x + c * 40) for (x, y) in patch for c in range(7)}
+        self.assertEqual(art.orange_out(sheet, face | taken, True), taken)
+        self.assertFalse(taken & art.skin_mask(sheet, True))
+        self.assertIn(22 * w + 15, art.skin_mask(sheet, True), "the face stays")
+
+    def test_each_head_row_has_its_own_complexion(self):
+        """Row 1's face painted all over in the strong colour: that is its complexion, so nothing goes."""
+        w, h, px = head_sheet()
+        px = [(self.ORANGE + (255,)) if i // w >= 65 and p[:3] in (SKIN, SKIN_LIGHT, SKIN_SHADE, NECK) else p
+              for i, p in enumerate(px)]
+        mask = {i for i, p in enumerate(px) if p[:3] in (self.ORANGE, SKIN, SKIN_LIGHT, SKIN_SHADE, NECK)}
+        self.assertEqual(art.orange_out((w, h, px), mask, True), set())
+
+    def test_a_face_is_never_stripped(self):
+        """More than a quarter of a row's skin would go: the row keeps it all."""
+        patch = [(x, y) for x in range(10, 30) for y in range(10, 18)]
+        sheet = self.sheet_with(patch)
+        w = sheet[0]
+        mask = art.skin_mask(head_sheet(), True) | {(y * w + x + c * 40) for (x, y) in patch for c in range(7)}
+        self.assertFalse({i for i in art.orange_out(sheet, mask, True) if i // w < 65})
+
+    def test_a_body_sheets_orange_belt(self):
+        w, h, px = body_sheet()
+        px = list(px)
+        belt = {y * w + x + 40 * c for c in range(16) for y in (20, 21) for x in range(6, 9)}
+        for i in belt:
+            px[i] = self.ORANGE + (255,)
+        mask = art.skin_mask(body_sheet(), False) | belt
+        self.assertEqual(art.orange_out((w, h, px), mask, False), belt)
+
+    def test_the_same_as_the_tool(self):
+        try:
+            import numpy as np
+            sys.path.insert(0, str(ROOT / "scripts"))
+            import skin_tone_preview as core
+        except ImportError:
+            self.skipTest("numpy or scipy is missing (the development tool's own needs)")
+        for name in ("ORANGE_HUES", "ORANGE_MARGIN", "ORANGE_MOST"):
+            self.assertEqual(getattr(art, name), getattr(core, name))
+        patch = [(x, y) for x in (24, 25) for y in (19, 20)]
+        sheet = self.sheet_with(patch)
+        w, h, px = sheet
+        mask = art.skin_mask(head_sheet(), True) | {(y * w + x + c * 40) for (x, y) in patch for c in range(7)}
+        a = np.array(px, np.uint8).reshape(h, w, 4)
+        m = np.zeros(w * h, bool)
+        m[sorted(mask)] = True
+        theirs = core.orange_out(a, m.reshape(h, w), True)
+        self.assertEqual(art.orange_out(sheet, mask, True), set(np.flatnonzero(theirs.ravel()).tolist()))
+
 if __name__ == "__main__":
     unittest.main()

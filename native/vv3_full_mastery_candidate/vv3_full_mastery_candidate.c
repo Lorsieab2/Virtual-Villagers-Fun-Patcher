@@ -25,6 +25,7 @@
 #endif
 #include "../shared/sex_change.h"    /* a villager's sex changed: the mask follows (VvfpVillagerSexChanged) */
 #include "../shared/sex_change_ui.h" /* Change Appearance's "Change sex..." button */
+#include "../shared/skin_tone_preview.h" /* Change Appearance's "Skin tone" row ("VVFP Skin Tones.dll") */
 
 static HINSTANCE module_instance;
 
@@ -3585,6 +3586,9 @@ static int vv3_appearance_sex_changed;
 /* Gender presentation (native/shared/gender_presentation.h): the other sex's look, kept on OK, free.  The
    preview's vv3_appearance_sex is the drawn sex. */
 static vvfp_gp_window vv3_appearance_gp;
+/* The skin tone (native/shared/skin_tone.h): kept on OK, free, logged by the DLL; the preview's head and body are
+   drawn from the tone's copy of the game's sheets (skin_tone_preview.h). */
+static vvfp_skin_window vv3_appearance_skin;
 
 /* Every control as the chosen values say: the window's start, and after Undo changes or Reset to
    original. */
@@ -3594,6 +3598,7 @@ static void vv3_appearance_show(HWND window) {
         vv3_appearance_sex = vvfp_gp_window_sex(&vv3_appearance_gp, 3, vv3_appearance_record) ? 1 : 0;
     }
     vvfp_gp_window_show(window, &vv3_appearance_gp, 3, vv3_appearance_record);
+    vvfp_skin_window_show(window, &vv3_appearance_skin, 3, vv3_appearance_record);
     SetDlgItemTextA(window, IDC_MASK_NAME, vv3_mask_names[vv3_appearance_mask]);
     if (vv3_appearance_look_offered) {
         CheckRadioButton(window, IDC_LOOK_AUTO, IDC_LOOK_OLD, IDC_LOOK_AUTO + vv3_appearance_look);
@@ -3612,6 +3617,7 @@ static int vv3_appearance_extra(HWND window, unsigned int command) {
         vv3_appearance_mask = vv3_appearance_open_mask;
         vv3_appearance_look = vv3_appearance_open_look;
         vv3_appearance_gp.on = vv3_appearance_gp.was;
+        vvfp_skin_window_undo(&vv3_appearance_skin);
     } else if (command == VVFP_AX_PRESENTATION) {
         if (vv3_appearance_record == NULL
             || !vvfp_gp_window_toggle(window, &vv3_appearance_gp, 3, vv3_appearance_record)) {
@@ -3680,14 +3686,21 @@ static INT_PTR CALLBACK vv3_appearance_dialog(
         return TRUE;
     } else if (message == WM_DRAWITEM) {
         DRAWITEMSTRUCT *item = (DRAWITEMSTRUCT *)lparam;
-        if (item->CtlID == IDC_BODY_PREVIEW) {
-            vv3_appearance_draw(item, vv3_appearance_body_bitmap(), vv3_appearance_body,
-                                VV3_APPEARANCE_CELL_W, VV3_APPEARANCE_CELL_H);
-            return TRUE;
-        }
-        if (item->CtlID == IDC_HEAD_PREVIEW) {
-            vv3_appearance_draw(item, vv3_appearance_head_bitmap(), vv3_appearance_head,
-                                VV3_APPEARANCE_CELL_W, VV3_APPEARANCE_CELL_H);
+        if (item->CtlID == IDC_BODY_PREVIEW || item->CtlID == IDC_HEAD_PREVIEW) {
+            int is_head = item->CtlID == IDC_HEAD_PREVIEW;
+            int tone = vvfp_skin_window_drawn(&vv3_appearance_skin);
+            if (tone != 0) {                    /* the tone's copy of the sheet, on the window's own grey */
+                HBRUSH background = CreateSolidBrush(RGB(236, 236, 236));
+                FillRect(item->hDC, &item->rcItem, background);
+                DeleteObject(background);
+            }
+            if (tone == 0 || !vvfp_skin_preview_sheet(item->hDC, item->rcItem, 3, tone, is_head, vv3_appearance_sex,
+                                                      vv3_appearance_old,
+                                                      is_head ? vv3_appearance_head : vv3_appearance_body)) {
+                vv3_appearance_draw(item, is_head ? vv3_appearance_head_bitmap() : vv3_appearance_body_bitmap(),
+                                    is_head ? vv3_appearance_head : vv3_appearance_body,
+                                    VV3_APPEARANCE_CELL_W, VV3_APPEARANCE_CELL_H);
+            }
             return TRUE;
         }
         if (item->CtlID == IDC_MASK_PREVIEW) {
@@ -3702,6 +3715,14 @@ static INT_PTR CALLBACK vv3_appearance_dialog(
             vv3_appearance_look = (int)(command - IDC_LOOK_AUTO);
             vv3_appearance_old = vvfp_head_look_old(vv3_appearance_look, vv3_appearance_age);
             vv3_appearance_repaint(window, IDC_HEAD_PREVIEW);
+            return TRUE;
+        }
+        if (command == VVFP_AX_SKIN_LIST || command == VVFP_AX_SKIN_RESET) {
+            if (vvfp_skin_window_command(window, &vv3_appearance_skin, 3, vv3_appearance_record, command,
+                                         HIWORD(wparam))) {
+                vv3_appearance_repaint(window, IDC_HEAD_PREVIEW);
+                vv3_appearance_repaint(window, IDC_BODY_PREVIEW);
+            }
             return TRUE;
         }
         if (vv3_appearance_extra(window, command)) {
@@ -3743,6 +3764,7 @@ static INT_PTR CALLBACK vv3_appearance_dialog(
         if (command == IDOK) {
             if (vv3_appearance_record != NULL) {
                 (void)vvfp_gp_window_keep(window, &vv3_appearance_gp, 3, vv3_appearance_record);
+                (void)vvfp_skin_window_keep(window, &vv3_appearance_skin, 3, vv3_appearance_record);
             }
             EndDialog(window, 1);
             return TRUE;
@@ -4118,6 +4140,7 @@ __declspec(dllexport) int __stdcall ShowVV3AppearanceChooser(
     vv3_appearance_rng = GetTickCount() | 1u;
     vv3_appearance_sex_changed = 0;
     vvfp_gp_window_open(&vv3_appearance_gp, 3, (const unsigned char *)record);
+    vvfp_skin_window_open(&vv3_appearance_skin, 3, record);
     gp_open = vv3_appearance_gp.was;
 
     owner = begin_modal_over_game();

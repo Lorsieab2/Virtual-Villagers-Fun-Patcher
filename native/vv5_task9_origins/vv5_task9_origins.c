@@ -29,6 +29,7 @@
 #endif
 #include "../shared/sex_change.h"    /* a villager's sex changed: the mask follows (VvfpVillagerSexChanged) */
 #include "../shared/sex_change_ui.h" /* Change Appearance's "Change sex..." button */
+#include "../shared/skin_tone_preview.h" /* Change Appearance's "Skin tone" row ("VVFP Skin Tones.dll") */
 
 /* Heathen-mask persistence: the per-villager mask side-table (nibble-packed,
    150 villagers x 4 bits = 75 bytes) lives in exe .data BSS at 0x7B1D20 (with
@@ -1349,6 +1350,10 @@ static int appearance_sex_changed;
    selected villager. */
 static vvfp_gp_window appearance_gp;
 static const unsigned char *appearance_gp_record;
+/* The skin tone (native/shared/skin_tone.h): kept on OK, free, logged by the DLL; the preview's head and body are
+   drawn from the tone's copy of the game's sheets (skin_tone_preview.h). */
+static vvfp_skin_window appearance_skin;
+static const unsigned char *appearance_skin_record;
 
 /* The selected villager (a native harness stands its own in: the game object is game memory). */
 #ifndef VV5_SELECTED_RECORD
@@ -1464,6 +1469,7 @@ static void appearance_show(HWND window) {
         CheckRadioButton(window, IDC_LOOK_AUTO, IDC_LOOK_OLD, IDC_LOOK_AUTO + appearance_look);
     }
     vvfp_gp_window_show(window, &appearance_gp, 5, appearance_gp_record);
+    vvfp_skin_window_show(window, &appearance_skin, 5, appearance_skin_record);
     appearance_repaint(window, IDC_BODY_PREVIEW);
     appearance_repaint(window, IDC_HEAD_PREVIEW);
     appearance_repaint(window, IDC_MASK_PREVIEW);
@@ -1708,12 +1714,19 @@ static INT_PTR CALLBACK appearance_dialog(
         return TRUE;
     } else if (message == WM_DRAWITEM) {
         DRAWITEMSTRUCT *item = (DRAWITEMSTRUCT *)lparam;
-        if (item->CtlID == IDC_BODY_PREVIEW) {
-            appearance_draw(item, appearance_body_bitmap(), appearance_body);
-            return TRUE;
-        }
-        if (item->CtlID == IDC_HEAD_PREVIEW) {
-            appearance_draw(item, appearance_head_bitmap(), appearance_head);
+        if (item->CtlID == IDC_BODY_PREVIEW || item->CtlID == IDC_HEAD_PREVIEW) {
+            int is_head = item->CtlID == IDC_HEAD_PREVIEW;
+            int tone = vvfp_skin_window_drawn(&appearance_skin);
+            if (tone != 0) {                    /* the tone's copy of the sheet, on the window's own grey */
+                HBRUSH background = CreateSolidBrush(RGB(236, 236, 236));
+                FillRect(item->hDC, &item->rcItem, background);
+                DeleteObject(background);
+            }
+            if (tone == 0 || !vvfp_skin_preview_sheet(item->hDC, item->rcItem, 5, tone, is_head, appearance_drawn_sex(),
+                                                      appearance_old, is_head ? appearance_head : appearance_body)) {
+                appearance_draw(item, is_head ? appearance_head_bitmap() : appearance_body_bitmap(),
+                                is_head ? appearance_head : appearance_body);
+            }
             return TRUE;
         }
         if (item->CtlID == IDC_MASK_PREVIEW) {
@@ -1735,7 +1748,16 @@ static INT_PTR CALLBACK appearance_dialog(
             appearance_mask = appearance_open_mask;
             appearance_look = appearance_open_look;
             appearance_gp.on = appearance_gp.was;
+            vvfp_skin_window_undo(&appearance_skin);
             appearance_show(window);
+            return TRUE;
+        }
+        if (command == VVFP_AX_SKIN_LIST || command == VVFP_AX_SKIN_RESET) {
+            if (vvfp_skin_window_command(window, &appearance_skin, 5, appearance_skin_record, command,
+                                         HIWORD(wparam))) {
+                appearance_repaint(window, IDC_HEAD_PREVIEW);
+                appearance_repaint(window, IDC_BODY_PREVIEW);
+            }
             return TRUE;
         }
         if (command == VVFP_AX_PRESENTATION) {
@@ -1840,6 +1862,9 @@ static INT_PTR CALLBACK appearance_dialog(
             if (appearance_gp_record != NULL) {
                 (void)vvfp_gp_window_keep(window, &appearance_gp, 5, appearance_gp_record);
             }
+            if (appearance_skin_record != NULL && vvfp_skin_window_changed(&appearance_skin)) {
+                (void)vvfp_skin_window_keep(window, &appearance_skin, 5, appearance_skin_record);
+            }
             EndDialog(window, 1);
             return TRUE;
         }
@@ -1891,6 +1916,9 @@ __declspec(dllexport) int __stdcall ShowAppearanceChooser(
     /* The selected villager is asked for only with the row on (the game object is game memory). */
     appearance_gp_record = GetModuleHandleA(VVFP_GP_DLL) != NULL ? VV5_SELECTED_RECORD(appearance_sex, age) : NULL;
     vvfp_gp_window_open(&appearance_gp, 5, appearance_gp_record);
+    appearance_skin_record = GetModuleHandleA(VVFP_SKIN_TONES_DLL) != NULL ? VV5_SELECTED_RECORD(appearance_sex, age)
+                                                                          : NULL;
+    vvfp_skin_window_open(&appearance_skin, 5, appearance_skin_record);
     gp_open = appearance_gp.was;
 
     /* GetOriginsOwner, not GetForegroundWindow. The emitted owner contract

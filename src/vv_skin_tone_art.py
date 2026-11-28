@@ -48,6 +48,16 @@ VV1_CLOTH_RULES = {
 }
 MASK_ALPHA = 32             # a painted mask's pixel this opaque or more, and light, is skin
 BABY_CELL = (3, 0)          # the held baby's column and row on carrying.png, every game
+# ORANGE AND YELLOW THINGS ARE NOT SKIN (the owner, 2026-11-28: "be careful painting orange and yellow things"):
+# a pixel the colour rule took whose OKLCh hue is orange through yellow and whose chroma is clearly above its own
+# complexion's (the median chroma of the skin of its head row -- each head row is a head with its own complexion --
+# or, on a body sheet, of the whole sheet: every body of a sheet has the same skin, and a row can be mostly cloth),
+# by ORANGE_MARGIN or half that median, whichever is more.  Lit skin is only a little stronger and stays.  A row
+# (heads) or sheet (bodies) where that would take more than ORANGE_MOST of the skin keeps it all: a face is never
+# stripped.  The owner's own painting always wins (mask_for: `hand`).
+ORANGE_HUES = (50.0, 110.0)
+ORANGE_MARGIN = 0.03
+ORANGE_MOST = 0.25
 
 
 # ---- colour ------------------------------------------------------------------------------------------
@@ -89,6 +99,17 @@ def chroma(r: int, g: int, b: int) -> float:
     s_ = (0.0883024619 * lr + 0.2817188376 * lg + 0.6299787005 * lb) ** (1 / 3)
     return math.hypot(1.9779984951 * l_ - 2.4285922050 * m_ + 0.4505937099 * s_,
                       0.0259040371 * l_ + 0.7827717662 * m_ - 0.8086757660 * s_)
+
+
+def hue_and_chroma(r: int, g: int, b: int):
+    """OKLCh (hue in degrees 0..360, chroma) of an 8-bit colour."""
+    lr, lg, lb = _LINEAR[r], _LINEAR[g], _LINEAR[b]
+    l_ = (0.4122214708 * lr + 0.5363325363 * lg + 0.0514459929 * lb) ** (1 / 3)
+    m_ = (0.2119034982 * lr + 0.6806995451 * lg + 0.1073969566 * lb) ** (1 / 3)
+    s_ = (0.0883024619 * lr + 0.2817188376 * lg + 0.6299787005 * lb) ** (1 / 3)
+    a = 1.9779984951 * l_ - 2.4285922050 * m_ + 0.4505937099 * s_
+    bb = 0.0259040371 * l_ + 0.7827717662 * m_ - 0.8086757660 * s_
+    return math.degrees(math.atan2(bb, a)) % 360, math.hypot(a, bb)
 
 
 def _linear_rgb(L: float, c: float, cos_h: float, sin_h: float):
@@ -285,6 +306,7 @@ def skin_mask(sheet, heads: bool, cell=(40, 65), front=5, cloth=None, hand=None)
         if not more:
             break
         m |= more
+    m -= orange_out(sheet, m, heads, ch)
     if hand is not None:
         if heads:
             lit = {i for i in opaque if hsv_of[i][2] >= 0.45 and 12 <= hsv_of[i][0] <= 78 and hsv_of[i][1] >= 0.08}
@@ -292,6 +314,24 @@ def skin_mask(sheet, heads: bool, cell=(40, 65), front=5, cloth=None, hand=None)
         else:
             m = m | hand
     return {i for i in m if px[i][3] > 0}
+
+
+def orange_out(sheet, m: set, heads: bool, cell_h=65) -> set:
+    """The pixels of the mask `m` that are orange or yellow things, not skin (ORANGE_HUES above): only ever a
+    part of `m`."""
+    w, h, px = sheet
+    groups = {}
+    for i in m:
+        groups.setdefault(i // w // cell_h if heads else 0, []).append(i)
+    out = set()
+    for members in groups.values():
+        hc = {i: hue_and_chroma(*px[i][:3]) for i in members}
+        middle = _median([c for _, c in hc.values()])
+        limit = middle + max(ORANGE_MARGIN, 0.5 * middle)
+        taken = {i for i, (hue, c) in hc.items() if ORANGE_HUES[0] <= hue <= ORANGE_HUES[1] and c > limit}
+        if len(taken) <= ORANGE_MOST * len(members):
+            out |= taken
+    return out
 
 
 def alike(sheet, m: set, hsv_of=None) -> set:

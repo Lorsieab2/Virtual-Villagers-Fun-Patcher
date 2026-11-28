@@ -265,7 +265,35 @@ def skin_mask(a, heads, exclude=(), cloth=None, cell=(CELL_W, CELL_H), front=5):
     for _ in range(2):
         around = ndimage.convolve(m.astype(np.uint8), np.ones((3, 3), np.uint8), mode="constant") - m
         m = m | (~m & ~lips & ((warm & (around >= 5)) | (glint & (around >= 6))))
-    return grow_alike(a, m, never)
+    m = grow_alike(a, m, never)
+    return m & ~orange_out(a, m, heads, CELL_H)
+
+
+# Orange and yellow things are not skin (src/vv_skin_tone_art.py ORANGE_HUES: the same rule and numbers).
+ORANGE_HUES = (50.0, 110.0)
+ORANGE_MARGIN = 0.03
+ORANGE_MOST = 0.25
+
+
+def orange_out(a, m, heads, cell_h=CELL_H):
+    """The pixels of mask `m` that are orange or yellow things: hue 50..110 and chroma above the complexion's
+    (each head row's own median skin chroma, or a body sheet's) by ORANGE_MARGIN or half of it; none in a row or
+    sheet where that would take more than ORANGE_MOST of the skin."""
+    lab = to_oklab(a[..., :3])
+    chroma = np.hypot(lab[..., 1], lab[..., 2])
+    hue = np.degrees(np.arctan2(lab[..., 2], lab[..., 1])) % 360
+    out = np.zeros(m.shape, bool)
+    spans = [slice(r * cell_h, (r + 1) * cell_h) for r in range(-(-m.shape[0] // cell_h))] if heads else [slice(None)]
+    for sl in spans:
+        skin = m[sl]
+        if not skin.any():
+            continue
+        middle = float(np.median(chroma[sl][skin]))
+        limit = middle + max(ORANGE_MARGIN, 0.5 * middle)
+        taken = skin & (hue[sl] >= ORANGE_HUES[0]) & (hue[sl] <= ORANGE_HUES[1]) & (chroma[sl] > limit)
+        if taken.sum() <= ORANGE_MOST * skin.sum():
+            out[sl] = taken
+    return out
 
 
 def alike(a, m):
