@@ -26,7 +26,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 
 from story_emulator import RETURN, STACK_TOP  # noqa: E402
 from test_vv5_heathen_aging import AGE, ORANGE, PRESENT, RED, ROLE, SKILLS, _skip  # noqa: E402
-from test_vv5_heathen_evolution import Evo, _couple, first_output  # noqa: E402
+from test_vv5_heathen_evolution import GROW, GROW_HIT, Evo, _couple, first_output  # noqa: E402
 
 NURSE_SITE, NURSE_CARRY, NURSE_ROLE = 0x46EAB8, 0x46EAC6, 0x46EACD
 MOTHERS = 0x46A1D0
@@ -50,6 +50,10 @@ class Looks(Evo):
         keep = self.alloc(0x10)
         self.stub(keep, lambda p: (self.kept.append((p.arg(0), p.arg(1))), (1, 8))[1])
         self.keep_export = keep
+        self.masks_logged: list[tuple[int, int, int]] = []        # VvfpCauseHeathenMask(game, index, skill, worn)
+        told = self.alloc(0x10)
+        self.cod_exports["VvfpCauseHeathenMask"] = told
+        self.stub(told, lambda p: (self.masks_logged.append((p.arg(1), p.arg(2), p.arg(3))), (0, 16))[1])
 
     def _module(self, p):
         name = p.cstring(p.arg(0)) if p.arg(0) else ""
@@ -86,7 +90,7 @@ class Looks(Evo):
 def _mother(v: Looks) -> tuple[int, int]:
     """A Heathen couple's woman, expecting a baby this companion conceived (an embrace that met)."""
     man, woman = _couple(v)
-    v.seed(first_output((4800, lambda r: True), (600, 0), (2, 1)))
+    v.seed(first_output(*GROW_HIT, (2, 1)))
     v.credit(man, 1)
     v.spots[man] = v.spots[woman] = (1, 1)
     v.look(1)
@@ -97,14 +101,14 @@ def _mother(v: Looks) -> tuple[int, int]:
 @unittest.skipIf(_skip(), _skip() or "")
 class Nursing(unittest.TestCase):
     def test_a_heathen_mother_nurses_with_the_believers_mothers_routine(self):
-        v = Looks()
+        v = Looks(options=GROW)
         _man, woman = _mother(v)
         v.heathen_ai_carrier_test(woman, RETURN)
         self.assertEqual(v.mothers, [v.last_ai], "0x46A1D0 on the AI object")
         self.assertEqual(v.carried, [(woman, 3)], "she holds the baby (carry 3), as the stock Heathen carry")
 
     def test_a_mother_the_routine_passes_over_gets_the_stock_carry(self):
-        v = Looks()
+        v = Looks(options=GROW)
         _man, woman = _mother(v)
         v.mothers_answer = 0                          # the routine's 20% "nothing": the stock Heathen AI goes on
         v.heathen_ai_carrier_test(woman, NURSE_CARRY)
@@ -126,7 +130,7 @@ class Nursing(unittest.TestCase):
         self.assertEqual((v.mothers, v.carried), ([], []))
 
     def test_the_baby_is_born_forty_units_after_the_conception(self):
-        v = Looks()
+        v = Looks(options=GROW)
         _man, woman = _mother(v)
         at = v.i32(woman, 0x1C4C)
         v.put32(woman + AGE, at + 41)
@@ -170,7 +174,7 @@ class MaskCaps(unittest.TestCase):
         self.assertEqual(words[2:], [0] * 6)
 
     def test_a_newborn_is_blue_once_the_rascals_are_at_the_cap(self):
-        v = Looks()
+        v = Looks(options=GROW)
         _man, woman = _mother(v)
         for i in range(2):                            # two orange children already: at any cap (1 or 2)
             v.villager(20 + i, heathen=True, age=100, orange=1, name=f"Rascal{i}")
@@ -210,6 +214,7 @@ class PurpleMasters(unittest.TestCase):
         builder = self._master(v, 3, 4)
         v.look(1)
         self.assertEqual(sorted(v.kept), sorted([(farmer, 4), (builder, 4)]), "one a skill: Farming and Building")
+        self.assertEqual(sorted(v.masks_logged), [(1, 0, 1), (3, 4, 1)], "each taking a \"Mask changed\" record")
         self.assertEqual(v.read(farmer + ORANGE, 1), b"\x00")
         self.assertNotIn((second, 4), v.kept)
         v.look(1)                                     # (the file written at most once a second)
@@ -228,6 +233,8 @@ class PurpleMasters(unittest.TestCase):
         self.assertIn((first, 1), v.kept, "the dead master's stored mask back to blue")
         v.look(2)
         self.assertIn((second, 4), v.kept)
+        self.assertEqual(v.masks_logged, [(1, 2, 1), (1, 2, 0), (2, 2, 1)],
+                         "taken, given up at the death (before it), taken by the next master: each logged")
 
     def test_never_a_puzzle_heathen_and_nothing_without_the_mask_store(self):
         v = Looks()
@@ -239,6 +246,7 @@ class PurpleMasters(unittest.TestCase):
         self._master(v, 1, 3)
         v.look(1)
         self.assertEqual(v.kept, [], "without Origins Icons and Heathens Keep Masks: no purple")
+        self.assertEqual(v.masks_logged, [], "and nothing logged")
         v.look(1)
         self.assertEqual(_tribe_words(v)[5], 0, "and nobody written down")
 
@@ -251,7 +259,7 @@ def _clock_index(v: Looks) -> int:
 @unittest.skipIf(_skip(), _skip() or "")
 class Generations(unittest.TestCase):
     def test_a_heathen_born_in_the_camp_grows_up_and_pairs_but_never_with_a_parent_or_sibling(self):
-        v = Looks()
+        v = Looks(options=GROW)
         man, woman = _mother(v)
         at = v.i32(woman, 0x1C4C)
         v.put32(woman + AGE, at + 42)

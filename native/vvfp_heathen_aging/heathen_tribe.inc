@@ -33,9 +33,10 @@
      Medicine's other nursing effect is none: the 40 units are fixed (0x4730BA).
 
    WHAT THIS DOES.
-     EMBRACES (in place of the old invisible roll).  On the village's clock, one roll a unit (the rates in
-     heathen_evo.h section 2): about one conception for the whole tribe every 60 units (6 real hours on Normal) at
-     1x births, the "Heathen tribe size" rates when it is on.  A roll that comes up picks, at random, one pair who
+     EMBRACES (in place of the old invisible roll).  Only while "Heathen tribe size" is on (the owner, 2026-11-28:
+     "heathen tribe growth off = no conceptions"; off, babies already on the way are still born and island events
+     still bring Heathens): on the village's clock, one roll a unit (the rates in heathen_evo.h section 2), about
+     one conception for the whole tribe every 60 units (6 real hours on Normal) at 1x.  A roll that comes up picks, at random, one pair who
      may have a baby: a Heathen couple of a woman and a man, or a Heathen whose title says Parent (the Details
      panel's rule: the highest skill by 0x4755C0, or the job's +0x1C74, is Parenting at 20 or more; the owner: "heathens
      whose skill says Parent can embrace eligible heathen candidates too") with any Heathen of the other sex who is
@@ -68,6 +69,9 @@
      the camp's own roles (0-11, no role for show) whose skill reaches 100 takes that skill's purple mask, the first
      to master it, one a skill, through the Origins mask store (store_mask: only with "VVFP Origins Icons.dll" and
      "VVFP Heathens Keep Masks.dll" in the game); when they die, convert or leave, the next master of the skill may.
+     Taking the mask, and giving it up at a death or a disappearance, each has its "Mask changed" record
+     (VvfpCauseHeathenMask, marked a Heathen, the skill named); a convert keeps it as a believer (Heathens Keep
+     Their Masks), the conversion's own records saying so.
      Titles are the game's: a Heathen master of the camp shows "Master <skill>" by the panel's rank (with Esteemed
      Elders' row a Heathen is never an Esteemed Elder), the puzzle Heathens their own titles.
 
@@ -522,9 +526,9 @@ static int children_short(void) {
 }
 
 /* Each unit the village's clock record was credited since the last look: one conception roll and one arrival roll.
-   Tribe size off: 1 in HE_CONCEIVE_UNITS x 10 / b, and 1 in HE_ARRIVAL_ROLL / a.  On: b x c x F (x 2 short of
-   children) in HE_CONCEIVE_UNITS x 100,000, and a x c x F in HE_ARRIVE_UNITS_SIZED x 10,000 (an arrival a family
-   while short of children). */
+   Tribe size Off: no conception roll (the owner: growth off), arrivals 1 in HE_ARRIVAL_ROLL / a.  On: a x c x F
+   in HE_ARRIVE_UNITS_SIZED x 10,000 (an arrival a family while short of children), then b x c x F (x 2 short of
+   children) in HE_CONCEIVE_UNITS x 10,000 (one in 60 units at 1x). */
 static void growth(void) {
     unsigned int units = g_clock_units, u, f = 100u;
     int short_of = 0, at_once = units > CATCH_UP_UNITS, sized = g_tribe_max > 0;
@@ -546,12 +550,11 @@ static void growth(void) {
         if (hit && arrival_open()) {
             arrive(sized && short_of);
         }
-        if (sized) {
-            conceived = (unsigned int)he_below(HE_CONCEIVE_UNITS * 100000u)
-                < g_births_tenths * g_change_tenths * f * (short_of ? 2u : 1u);
-        } else {
-            conceived = (unsigned int)he_below(HE_CONCEIVE_UNITS * 10u) < g_births_tenths;
-        }
+        /* "heathen tribe growth off = no conceptions" (the owner, 2026-11-28): with the tribe size Off there is no
+           conception roll at all; babies already on the way are still born, and island events and arrivals may
+           still bring Heathens. */
+        conceived = sized && (unsigned int)he_below(HE_CONCEIVE_UNITS * 10000u)
+                                 < g_births_tenths * g_change_tenths * f * (short_of ? 2u : 1u);
         if (conceived) {
             embrace_one(at_once);
         }
@@ -588,6 +591,16 @@ static int purple_already(unsigned int who) {
     return 0;
 }
 
+/* Its "Mask changed" record (the logs record every mask change: "VVFP Cause of Death.dll" VvfpCauseHeathenMask),
+   when that companion has the export. */
+static void log_mask(const unsigned char *record, int skill, int worn) {
+    HMODULE module = GetModuleHandleA(HE_CAUSE_DLL);
+    he_mask_log_fn told = module != NULL ? (he_mask_log_fn)(void *)GetProcAddress(module, HE_MASK_EXPORT) : NULL;
+    if (told != NULL) {
+        told(HA_GAME, rec_index(record), skill, worn);
+    }
+}
+
 static void purple_masters(void) {
     unsigned int k, i;
     if (g_tribe_slot == 0 || g_tribe_blocked) {
@@ -615,6 +628,7 @@ static void purple_masters(void) {
                 r[R_RED] = 0;
                 *word = identity(r);
                 g_tribe_dirty = 1;
+                log_mask(r, (int)k, 1);
             }
             break;                                      /* the first master of the skill, or nobody can show it */
         }
@@ -627,6 +641,7 @@ static void purple_gone(unsigned char *record) {
     unsigned int k, who = identity(record);
     for (k = 2; k < HE_TRIBE_WORDS; ++k) {
         if (who != 0u && g_tribe_words[k] == who) {
+            log_mask(record, (int)k - 2, 0);            /* before the death or the leaving is handled */
             (void)store_mask(record, MASK_STORE_BLUE);
             g_tribe_words[k] = 0u;
             g_tribe_dirty = 1;

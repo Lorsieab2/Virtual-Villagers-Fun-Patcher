@@ -907,6 +907,33 @@ __declspec(dllexport) void __stdcall VvfpCauseHeathenRetired(int game, int index
     cod_heathen_role_record(LOG_RETIRED, game, index, role);
 }
 
+/* The owner (2026-11-28; mask changes are logged): "VVFP Heathen Aging.dll" has just given the Heathen in record
+   `index` the purple mask of the camp's master of `skill` (0 Farming .. 5 Devotion), `worn` 1, or taken it off at
+   their death or disappearance, `worn` 0: a "Mask changed" record in the Births and Conceptions log, beside the
+   Took the role records -- the age and sex, "Mask: " the change, "Master of: " the skill -- marked a Heathen by the
+   exporter.  A believer or an empty record writes nothing. */
+static const char *const COD_MASTER_SKILLS[6] = { "Farming", "Parenting", "Healing", "Research", "Building",
+                                                  "Devotion" };
+
+__declspec(dllexport) void __stdcall VvfpCauseHeathenMask(int game, int index, int skill, int worn) {
+    char before[200];
+    unsigned char *record;
+    if (install_state != 1 || game != g_game || game != 5 || skill < 0 || skill > 5 || index < 0
+        || index >= RECORDS_MAX) {
+        return;
+    }
+    record = cod_record(index);
+    if (record == NULL || !rec_present(record) || rec_health(record) <= 0 || !arrival_heathen(record)) {
+        return;
+    }
+    wsprintfA(before, "  Age: %d\n  Sex: %s\n  Mask change: %s\n  Master of: %s\n", rec_age(record),
+              roster_sex(*(const int *)(record + REC[g_game].sex)),
+              worn ? "took the purple mask of the camp's master" : "gave up the purple mask of the camp's master",
+              COD_MASTER_SKILLS[skill]);
+    faction_seen[index] = 1;
+    cod_write(LOG_MASK, record, 1, before, NULL, 1);
+}
+
 /* ---- Birth records, backfilled (The Lost Children to New Believers) -------
 
    native/shared/arrival_backfill.h.  The same shape as the Arrived records'

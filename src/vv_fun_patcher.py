@@ -11551,8 +11551,9 @@ HEATHEN_ARRIVALS_DEFAULT = 0                             # Default Patches; Owne
 HEATHEN_ARRIVALS_OWNERS_DEFAULT = 1
 HEATHEN_SHOW_PERCENT_RANGE = range(1, 101)
 HEATHEN_SHOW_PERCENT_DEFAULT = 25
-# The owner, 2026-11-28 (native/shared/heathen_evo.h tribe_max, room_kept, change_tenths): "Heathen tribe size" Off (0)
-# or the most living Heathens, 10 up to the game's table less the room kept (the companion keeps it there; the 256
+# The owner, 2026-11-28 (native/shared/heathen_evo.h tribe_max, room_kept, change_tenths): "Heathen tribe size" Off (0:
+# "heathen tribe growth off = no conceptions"; island events and arrivals may still bring Heathens) or the most living
+# Heathens, 10 up to the game's table less the room kept (the companion keeps it there; the 256
 # build's table is the largest); "Room kept for believers", 20 unless moved, 10 to 100; "How often the tribe
 # changes", 0.1x-10x, used while the tribe size is on.  Default Patches: Off, 20, 1x; Owner's Defaults: 50, 20, 1x.
 HEATHEN_TRIBE_MAX_RANGE = range(10, 247)
@@ -15219,7 +15220,7 @@ def _add_fun_patch_args(parser: argparse.ArgumentParser) -> None:
         default=None,
         metavar="0|10-246",
         help=("Heathen Tribe Expansion and Evolution: the Heathen tribe size, the most living Heathens births and "
-              "arrivals grow the camp to (0 = Off, the default)"),
+              "arrivals grow the camp to (0 = Off, the default: no Heathen conceptions at all)"),
     )
     parser.add_argument(
         "--heathen-room-kept",

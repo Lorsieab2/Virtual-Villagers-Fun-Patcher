@@ -245,7 +245,8 @@ HEATHEN_ARRIVALS_LABEL = "0-10x New Heathen Arrivals:"
 HEATHEN_SHOW_LABEL = "Show actions (% of an idle Heathen's choices):"
 HEATHEN_KEEP_BLUE_LABEL = "Keep every new Heathen blue (no orange or red masks for arrivals and babies)"
 # The owner, 2026-11-28: the tribe's size, the room kept for believers and how often the tribe changes.
-HEATHEN_TRIBE_TICK = "Limit the Heathen tribe size"
+# The owner: "heathen tribe growth off = no conceptions (new heathens can still spawn from random island events)".
+HEATHEN_TRIBE_TICK = "Heathen tribe grows (babies are conceived, up to the tribe size)"
 HEATHEN_TRIBE_LABEL = "Heathen tribe size (most living Heathens):"
 HEATHEN_ROOM_LABEL = "Room kept for believers (villager records always left free):"
 HEATHEN_CHANGE_LABEL = "0.1-10x How Often the Tribe Changes:"
@@ -1844,9 +1845,8 @@ class App(tk.Tk):
             self.heathen_arrivals_var = tk.DoubleVar(value=HEATHEN_ARRIVALS_DEFAULT or HEATHEN_ARRIVALS_OWNERS_DEFAULT)
             self.heathen_show_var = tk.IntVar(value=HEATHEN_SHOW_PERCENT_DEFAULT)
             self.heathen_keep_blue_var = tk.BooleanVar(value=False)
-            # The tribe size: a tick "Limit the Heathen tribe size" (off unless chosen: the camp grows by the rates
-            # alone) and its number (50 when first ticked), the room kept for believers (20) and how often the
-            # tribe changes (1).
+            # The tribe's growth: a tick "Heathen tribe grows" (off unless chosen: no conceptions at all) and the
+            # tribe size (50 when first ticked), the room kept for believers (20) and how often the tribe changes (1).
             self.heathen_tribe_on_var = tk.BooleanVar(value=HEATHEN_TRIBE_MAX_DEFAULT > 0)
             self.heathen_tribe_var = tk.IntVar(value=HEATHEN_TRIBE_MAX_DEFAULT or HEATHEN_TRIBE_MAX_OWNERS_DEFAULT)
             self.heathen_room_var = tk.IntVar(value=HEATHEN_ROOM_DEFAULT)
@@ -3732,8 +3732,8 @@ class App(tk.Tk):
             return False
 
     def _heathen_tribe_max(self) -> int:
-        """"Heathen tribe size": 0 (Off) while "Limit the Heathen tribe size" is unticked, else 10 to 246 (50 unless
-        moved)."""
+        """"Heathen tribe size": 0 (Off: no conceptions) while "Heathen tribe grows" is unticked, else 10 to 246 (50
+        unless moved)."""
         try:
             if not bool(self.heathen_tribe_on_var.get()):
                 return 0

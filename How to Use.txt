@@ -117,8 +117,9 @@ slots instead (see the 256 VILLAGERS (EXPERIMENTAL) section below).
    Heathen Tribe Births" (1 unless moved), "0-10x New Heathen Arrivals" (tick
    "New Heathens arrive" and set the number; none by default, 1 in Owner's
    Defaults), the share of show actions (25%), "Keep every new Heathen
-   blue", the Heathen tribe size (tick "Limit the Heathen tribe size"; off by
-   default, 50 in Owner's Defaults), "Room kept for believers" (20) and
+   blue", the tribe's growth (tick "Heathen tribe grows" for Heathen babies,
+   up to the tribe size; off by default, so no Heathen baby is conceived;
+   ticked at 50 in Owner's Defaults), "Room kept for believers" (20) and
    "0.1-10x How Often the Tribe Changes" (1). Patch again after changing
    them. It replaces "Heathen Tribe Ages,
    Dies and Has Children", "All Heathens Leave Skeletons" and "Heathens can be

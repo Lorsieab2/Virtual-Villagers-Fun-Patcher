@@ -104,12 +104,17 @@ def _heathen_evolution_facts(add, village, where: str) -> None:
         "Last Heathen harder to reach, or impossible.", sub=True)
     tribe = _option(village, "tribe_max", 0) if getattr(village, "exe", None) is not None else None
     room = _option(village, "room_kept", 20) if getattr(village, "exe", None) is not None else None
-    # Embraces: 1 in 600 / t a unit of the village's clock (heathen_evo.h HE_CONCEIVE_UNITS); the litter by Medicine.
+    # Embraces: only with a tribe size (tribe_max 0: no conceptions); b x c x F in 6,000,000 a unit of the village's
+    # clock (heathen_evo.h HE_CONCEIVE_UNITS); the litter by Medicine.
     births_words = ("set by its slider" if births is None else f"at {births}x")
-    add(f"Babies ({births_words}): a Heathen couple of a woman and a man -- or a Heathen whose title says Parent with "
-        "any Heathen of the other sex who is not kin -- walk together and embrace as believers do (into the Love "
-        "Shack once it is built, else where they stand), and the baby is conceived then. The tribe has a chance each "
-        "age unit of 1 in 600 / the slider in tenths -- about one conception for the whole tribe every 60 age units "
+    if tribe == 0:
+        births_words += "; the tribe does not grow: none conceived"
+    add(f"Babies ({births_words}): only while \"Heathen tribe grows\" is ticked (unticked, no Heathen is conceived; "
+        "babies already on the way are still born, and island events and arrivals can still bring Heathens). A "
+        "Heathen couple of a woman and a man -- or a Heathen whose title says Parent with any Heathen of the other "
+        "sex who is not kin -- walk together and embrace as believers do (into the Love Shack once it is built, else "
+        "where they stand), and the baby is conceived then. The tribe has a chance each age unit of about 1 in 600 "
+        "at 1x -- about one conception for the whole tribe every 60 age units "
         f"(6 real-life hours on Normal) {_times(births)}as often. The woman is 14 to 45 and not expecting; neither is "
         "sick or the Heathen Mommy, and a puzzle Heathen only once that puzzle is solved. Twins and triplets as for "
         "believers: only with Medicine at level 3 (5.25% twins, 1.75% triplets). The mother carries and nurses the "
@@ -118,7 +123,8 @@ def _heathen_evolution_facts(add, village, where: str) -> None:
         "children of their own. Births go on after The Last Heathen while a Heathen woman and man are alive.", sub=True)
     tribe_words = ("set in its Settings" if tribe is None else "Off" if tribe == 0 else f"at most {tribe} Heathens")
     room_words = "the room kept for believers" if room is None else f"{max(10, min(100, room))} villager records"
-    add(f"Tribe size ({tribe_words}): with a tribe size, conceptions and arrivals add Heathens only while the living "
+    add(f"Tribe size ({tribe_words}): Off, the tribe does not grow by births. With a tribe size, conceptions and "
+        "arrivals add Heathens only while the living "
         "Heathens and the babies on the way are under it; growth slows over the last fifth and waits at the limit, "
         "and nobody is removed. \"How often the tribe changes\" then paces the growth: at 1x with births and arrivals "
         "at 1x something new comes about every 40 age units (2-6 real-life hours on Normal); a camp with fewer "
@@ -139,8 +145,9 @@ def _heathen_evolution_facts(add, village, where: str) -> None:
         "more), and among the children at most 1 or 2 of each (the village's own number), every orange or red child "
         "a \"Rascal\"; a village with more already keeps them and its new children are blue. The first Heathen of "
         "the camp to master each skill (100) wears the purple mask, one for each of the six skills (with Heathens "
-        "Keep Their Masks When Converted and the Origins icons); masters show the game's \"Master\" titles, and only "
-        "the puzzle Heathens keep their own. The puzzle Heathens keep their own masks.", sub=True)
+        "Keep Their Masks When Converted and the Origins icons), each taking and giving up logged as \"Mask "
+        "changed\"; masters show the game's \"Master\" titles, and only the puzzle Heathens keep their own. The "
+        "puzzle Heathens keep their own masks.", sub=True)
     add("Couples: two living adult Heathens of either sex who are not kin (never parent and child, full or half "
         "siblings) pair for life, at most one new couple at a time; a couple ends when one dies or joins the tribe. "
         "A natural conception is a woman's and a man's; an island event may give any couple a baby.", sub=True)

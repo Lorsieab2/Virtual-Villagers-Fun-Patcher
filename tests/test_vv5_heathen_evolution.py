@@ -316,6 +316,18 @@ def _force_arrival(v: Evo, *rolls, tenths: int = 100, clock: int = 0) -> list[in
 
 
 SINGLE = ((100, lambda r: r < 40), (2, lambda r: True), (6, lambda r: r != 0))
+
+# "heathen tribe growth off = no conceptions" (the owner, 2026-11-28): the conceptions' tests run with a tribe size
+# (50), whose rolls are a x c x F in 1,200,000 (arrivals) then b x c x F (x 2 short of children) in 600,000.
+GROW = "tribe_max=50\n"
+GROW_HIT = ((1200000, lambda r: True), (600000, lambda r: r < 1000))
+
+
+class Grow(Evo):
+    """An Evo with the tribe size on (a test's own options first: the companion reads a key's first line)."""
+
+    def __init__(self, *args, options: str | None = None, **kw):
+        super().__init__(*args, options=(options or "") + GROW, **kw)
 FOUR_AS_A_COUPLE = ((100, lambda r: r >= 90), (2, 0))
 
 
@@ -360,13 +372,9 @@ class Embraces(unittest.TestCase):
     after the unit's arrival roll (1 in 4,800)."""
 
     def _start(self, births: str | None, roll, **kw) -> tuple[Evo, int, int]:
-        v = Evo(births=births, **kw)
+        v = Grow(births=births, **kw)
         man, woman = _couple(v)
-        if "tribe_max" in (kw.get("options") or ""):            # the tribe size's rolls (heathen_evo.h section 2)
-            rolls = ((1200000, lambda r: True), (6000000, lambda r: r < 10000), (2, 1))
-        else:
-            rolls = ((4800, lambda r: True), (600, roll), (2, 1))
-        v.seed(first_output(*rolls))                             # she seeks him
+        v.seed(first_output((1200000, lambda r: True), (600000, roll), (2, 1)))   # she seeks him
         v.behaviours.clear()
         v.steps.clear()
         v.rand_calls.clear()
@@ -374,16 +382,17 @@ class Embraces(unittest.TestCase):
         return v, man, woman
 
     def test_the_roll_boundaries_at_0_1x_1x_and_10x(self):
+        # b x c x F x 2 (no children: short of them) of 600,000: 2,000 x t
         for births, tenths in (("0.1", 1), ("1", 10), (None, 10), ("0.5", 5), ("10", 100), ("25", 100)):
             with self.subTest(births=births):
-                v, man, woman = self._start(births, tenths - 1)
+                v, man, woman = self._start(births, lambda r, t=tenths: 2000 * t - 100 <= r < 2000 * t)
                 self.assertEqual(v.behaviours, [(man, 6)], "below t: an embrace -- the partner waits (behaviour 6)")
                 self.assertEqual(v.rand_calls, [], "the game's rand is never drawn for the roll")
-                v, man, woman = self._start(births, tenths)
+                v, man, woman = self._start(births, lambda r, t=tenths: 2000 * t <= r < 2000 * t + 100)
                 self.assertEqual(v.behaviours, [], "t and above: none")
 
     def test_the_seeker_walks_to_the_partner_with_the_believers_embrace_look(self):
-        v, man, woman = self._start(None, 0)
+        v, man, woman = self._start(None, lambda r: r < 1000)
         self.assertEqual(v.cstring(woman + 0x1D14), "Embracing")
         walks = [s for s in v.steps if s[0] == "walk"]
         self.assertEqual([(who,) + args for _n, who, args in walks], [(woman, 100, 110, 300, 0)],
@@ -393,7 +402,7 @@ class Embraces(unittest.TestCase):
         self.assertEqual(v.conceived, [], "no conception before they meet")
 
     def test_they_meet_conceive_and_embrace_where_they_stand_without_the_love_shack(self):
-        v, man, woman = self._start(None, 0)
+        v, man, woman = self._start(None, lambda r: r < 1000)
         v.spots[man] = v.spots[woman] = (400, 400)
         v.steps.clear()
         v.look(1)
@@ -406,7 +415,7 @@ class Embraces(unittest.TestCase):
         self.assertEqual([b for _r, b in v.behaviours if b == 7], [], "no Love Shack yet")
 
     def test_with_the_love_shack_both_go_inside(self):
-        v, man, woman = self._start(None, 0)
+        v, man, woman = self._start(None, lambda r: r < 1000)
         v.solve(23)
         v.spots[man] = v.spots[woman] = (400, 400)
         v.behaviours.clear()
@@ -415,9 +424,9 @@ class Embraces(unittest.TestCase):
         self.assertEqual(len(v.conceived), 1)
 
     def test_an_embrace_that_never_meets_is_given_up(self):
-        v, man, woman = self._start(None, 0)
+        v, man, woman = self._start(None, lambda r: r < 1000)
         v.spots[man], v.spots[woman] = (100, 100), (900, 900)
-        v.seed(first_output(*([(4800, lambda r: True), (600, lambda r: r >= 10)] * 5)))
+        v.seed(first_output(*([(1200000, lambda r: True), (600000, lambda r: r >= 20000)] * 5)))
         for _ in range(5):
             v.credit(man, 1)
         self.assertEqual(v.conceived, [])
@@ -426,16 +435,16 @@ class Embraces(unittest.TestCase):
         self.assertEqual(v.conceived, [], "given up after 3 units: no conception when they meet later")
 
     def test_the_load_time_catch_up_conceives_at_once(self):
-        v = Evo()
+        v = Grow()
         man, woman = _couple(v)
-        v.seed(first_output((4800, lambda r: True), (600, 0), (2, 1)))
+        v.seed(first_output(*GROW_HIT, (2, 1)))
         v.behaviours.clear()
         v.credit(man, 30)                                 # one look of 30 units: the catch-up
         self.assertEqual(len(v.conceived), 1)
         self.assertEqual(v.behaviours, [], "no walk in the catch-up")
 
     def test_the_baby_skill_is_0x467d20s(self):
-        v, man, woman = self._start(None, 0)
+        v, man, woman = self._start(None, lambda r: r < 1000)
         for k, value in enumerate((10.0, 60.0, 5.0, 0.0, 0.0, 0.0)):     # her best: Parenting
             v.write(woman + SKILLS + 4 * k, struct.pack("<f", value))
         for k, value in enumerate((0.0, 0.0, 0.0, 70.0, 0.0, 0.0)):      # his: Research
@@ -447,7 +456,7 @@ class Embraces(unittest.TestCase):
         self.assertEqual((args[1], args[2]), (1, 7), "her best skill (1 in 50 his), value rand(3) + 5")
 
     def test_births_go_on_after_the_last_heathen(self):
-        v, man, woman = self._start(None, 0)
+        v, man, woman = self._start(None, lambda r: r < 1000)
         v.solve(25)
         v.spots[man] = v.spots[woman] = (1, 1)
         v.look(1)
@@ -459,18 +468,27 @@ class Embraces(unittest.TestCase):
         v.life_tick()
         self.assertEqual(len(v.created), 1, "and the baby is born")
 
-    def test_no_partner_no_conception_and_never_the_old_roll(self):
+    def test_off_no_conception_at_all(self):
+        """"heathen tribe growth off = no conceptions": a couple, many units, no embrace and no baby."""
         v = Evo()
+        man, woman = _couple(v)
+        for _ in range(20):
+            v.credit(man, 5)
+        v.credit(man, 600)                                # the catch-up too
+        self.assertEqual((v.conceived, v.behaviours), ([], []))
+
+    def test_no_partner_no_conception_and_never_the_old_roll(self):
+        v = Grow()
         woman = v.villager(2, heathen=True, sex=1, name="Mele")
         v.look(2)
-        v.seed(first_output((4800, lambda r: True), (600, 0)))
+        v.seed(first_output(*GROW_HIT))
         v.credit(woman, 1)
         v.put32(woman + AGE, v.i32(woman, AGE) + 1)
         v.life_tick()
         self.assertEqual((v.conceived, v.behaviours), ([], []))
 
     def test_a_heathen_titled_parent_embraces_an_eligible_heathen_who_is_not_their_partner(self):
-        v = Evo()
+        v = Grow()
         parent = v.villager(1, heathen=True, sex=0, name="Tama")
         v.put32(parent + JOB_SKILL, M32)                                  # no job ticked
         for k, value in enumerate((10.0, 40.0, 0.0, 0.0, 0.0, 0.0)):     # the title says Parent
@@ -485,7 +503,7 @@ class Embraces(unittest.TestCase):
         _preset(v, [(2, 4), (3, 5)])                      # both women in couples: "any eligible" candidate
         v.look(1)
         # the rolls: arrival, conception, each couple's seeker (two), then the pick -- the first pair, his
-        v.seed(first_output((4800, lambda r: True), (600, 0), (2, 1), (2, 1), (3, 0)))
+        v.seed(first_output(*GROW_HIT, (2, 1), (2, 1), (3, 0)))
         v.credit(parent, 1)
         self.assertEqual(v.behaviours[0], (other, 6), "the one eligible candidate waits; never his kin")
         self.assertEqual(v.cstring(parent + 0x1D14), "Embracing")
@@ -496,7 +514,7 @@ class Embraces(unittest.TestCase):
                                       ((25.9, 25.0, 0, 0, 0, 0), -1, False), ((25.9, 25.5, 0, 0, 0, 0), -1, True),
                                       ((10.0, 40.0, 0, 0, 0, 0), 0, False), ((40.0, 30.0, 0, 0, 0, 0), 1, True)):
             with self.subTest(skills=skills, job=job):
-                v = Evo(flags=(EVO,))
+                v = Grow(flags=(EVO,))
                 parent = v.villager(1, heathen=True, sex=0, name="Tama")
                 v.put32(parent + JOB_SKILL, job & M32)                    # the ticked job's skill wins
                 for k, value in enumerate(skills):
@@ -505,31 +523,31 @@ class Embraces(unittest.TestCase):
                 v.villager(4, heathen=True, sex=0, name="Ioane")
                 _preset(v, [(2, 4)])
                 v.look(1)
-                v.seed(first_output((4800, lambda r: True), (600, 0), (2, 1), (2, 0)))
+                v.seed(first_output(*GROW_HIT, (2, 1), (2, 0)))
                 v.credit(parent, 1)
                 self.assertEqual(v.cstring(parent + 0x1D14) == "Embracing", embraces)
 
     def test_a_puzzle_heathen_embraces_only_once_the_puzzle_is_solved(self):
         for solved in (False, True):
             with self.subTest(solved=solved):
-                v = Evo()
+                v = Grow()
                 if solved:
                     v.solve(16)
                 man = v.villager(1, heathen=True, sex=0, name="Chief", role=13)
                 woman = v.villager(2, heathen=True, sex=1, name="Mele")
                 _preset(v, [(2, 1)])
                 v.look(1)
-                v.seed(first_output((4800, lambda r: True), (600, 0), (2, 1)))
+                v.seed(first_output(*GROW_HIT, (2, 1)))
                 v.credit(man, 1)
                 self.assertEqual(bool(v.behaviours), solved)
 
     def test_a_sick_or_held_heathen_is_never_asked(self):
         for offset in (SICK, 0x1CD6):
             with self.subTest(offset=hex(offset)):
-                v = Evo()
+                v = Grow()
                 man, woman = _couple(v)
                 v.write(man + offset, b"\x01")
-                v.seed(first_output((4800, lambda r: True), (600, 0), (2, 1)))
+                v.seed(first_output(*GROW_HIT, (2, 1)))
                 v.credit(man, 1)
                 self.assertEqual(v.behaviours, [])
 
@@ -540,7 +558,7 @@ class Litters(unittest.TestCase):
     Medicine (single below Medicine 3; 5.25% twins, 1.75% triplets at 3); the companion keeps it, as many as fit."""
 
     def _litter(self, game_litter: int, **kw) -> tuple[Evo, int, int]:
-        v, man, woman = Embraces._start(self, None, 0, **kw)
+        v, man, woman = Embraces._start(self, None, lambda r: r < 1000, **kw)
         v.litter_answer = game_litter
         v.spots[man] = v.spots[woman] = (1, 1)
         v.look(1)
@@ -554,7 +572,7 @@ class Litters(unittest.TestCase):
                 self.assertEqual(v.conceptions[0][2], litter)
 
     def test_the_tribe_size_trims_a_litter_to_what_fits(self):
-        v2, man, woman = Embraces._start(self, None, 0, options="tribe_max=10\n")
+        v2, man, woman = Embraces._start(self, None, lambda r: r < 1000, options="tribe_max=10\n")
         for i in range(10, 17):
             v2.villager(i, heathen=True, age=100, name=f"Kid{i}")
         v2.litter_answer = 3
@@ -705,11 +723,11 @@ class Couples(unittest.TestCase):
         self.assertEqual(len(v.couples_logged), 2)
 
     def test_a_same_sex_couple_has_a_baby_only_through_an_island_event(self):
-        v = Evo()
+        v = Grow()
         a = v.villager(1, heathen=True, sex=0, name="Aa")
         b = v.villager(2, heathen=True, sex=0, name="Bb")
         _clock(v)
-        v.seed(first_output((4800, lambda r: True), (600, 0)))
+        v.seed(first_output(*GROW_HIT))
         v.credit(a, 1)                                    # an embrace roll that comes up
         v.look(1)
         self.assertEqual((v.conceived, v.behaviours), ([], []), "no natural conception, no embrace")
@@ -822,9 +840,9 @@ class Arrivals(unittest.TestCase):
         v = Evo(arrivals="10")
         v.villager(0, heathen=True)
         v.look(0)
-        any_roll = (600, lambda r: True)                  # each unit's conception roll comes after its arrival roll
-        v.seed(first_output((4800, lambda r: r >= 100), any_roll, (4800, lambda r: r >= 100), any_roll,
-                            (4800, lambda r: r < 100), *SINGLE))
+        # (tribe size Off: no conception roll between them)
+        v.seed(first_output((4800, lambda r: r >= 100), (4800, lambda r: r >= 100), (4800, lambda r: r < 100),
+                            *SINGLE))
         v.credit(v.record(0), 3)
         self.assertEqual(len(v.created), 1, "three units: three rolls, the third arrives")
 
@@ -880,11 +898,11 @@ class RecordCap(unittest.TestCase):
                     self.assertTrue(all(i >= 150 for i, _ in v.created), "records past 150")
 
     def test_a_conception_waits_for_the_room(self):
-        v = Evo()
+        v = Grow()
         _fill(v, 80, 50)                                  # 132 with the couple: 18 free, under the 20 kept
         man, woman = _couple(v, 140, 141)
         self.assertEqual(v.couple_of(141), 140)
-        v.seed(first_output((4800, lambda r: True), (600, 0), (2, 1)))
+        v.seed(first_output(*GROW_HIT, (2, 1)))
         v.credit(v.record(0), 1)
         v.spots[man] = v.spots[woman] = (1, 1)
         v.look(0)
@@ -1271,7 +1289,7 @@ class ChangeTribe(unittest.TestCase):
     a slot change, and while the new slot's couples are unknown there is no couple, birth or arrival."""
 
     def test_a_locked_couples_file_in_the_new_slot_pauses_everything_and_nothing_of_the_old_village_is_used(self):
-        v = LockableEvo(arrivals="10")
+        v = LockableEvo(arrivals="10", options=GROW)
         man, woman = _couple(v, 1, 2)
         third = v.villager(3, heathen=True, sex=0, name="Ioane")
         self.assertEqual(v.couple_of(2), 1, "village A: Mele and Kalo")
@@ -1284,7 +1302,7 @@ class ChangeTribe(unittest.TestCase):
         v.look(1)
         self.assertEqual(v.couple_of(2), -1, "A's pairing is gone from the cache")
         self.assertEqual(v.couple_of(1), -1)
-        v.seed(first_output((4800, lambda r: True), (600, 0), (2, 1)))
+        v.seed(first_output(*GROW_HIT, (2, 1)))
         v.credit(man, 1)
         v.look(1)
         self.assertEqual((v.conceived, v.behaviours), ([], []), "no embrace while B's couples are unknown")
@@ -1300,7 +1318,7 @@ class ChangeTribe(unittest.TestCase):
             if v.couple_of(2) >= 0:
                 break
         self.assertEqual(v.couple_of(2), 3, "B's own pairing: Mele and Ioane")
-        v.seed(first_output((4800, lambda r: True), (600, 0), (2, 1)))
+        v.seed(first_output(*GROW_HIT, (2, 1)))
         v.credit(man, 1)
         v.look(1)
         self.assertEqual([v.cstring(args[3]) for _c, args in v.conceived], ["Ioane"], "the father is B's partner")

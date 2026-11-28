@@ -49,10 +49,11 @@
       (slider_scale.h's rule), never the game's rand 0x403660.  b, a, c = the births, arrivals and change sliders in
       tenths; one roll of each a unit of the village's clock (the age credit of the first living record).  A unit is
       6 real minutes on Normal.
-        Conceptions (a visible embrace, then the conception): tribe_max off, 1 in HE_CONCEIVE_UNITS x 10 / b --
-                  about one for the whole tribe every 60 units (6 real hours on Normal: "1-2 conceptions every 6-12
-                  hours") at 1x.  tribe_max on, b x c x F in HE_CONCEIVE_UNITS x 10 x 10 x 100, F the growth
-                  factor below.
+        Conceptions (a visible embrace, then the conception): tribe_max off, NONE (the owner, 2026-11-28:
+                  "heathen tribe growth off = no conceptions (new heathens can still spawn from random island
+                  events)"; babies already on the way are still born).  tribe_max on, b x c x F (doubled while short
+                  of children) in HE_CONCEIVE_UNITS x 10 x 10 x 100, F the growth factor below: about one for the
+                  whole tribe every 60 units (6 real hours on Normal: "1-2 conceptions every 6-12 hours") at 1x.
         Arrivals: tribe_max off, 1 in HE_ARRIVAL_ROLL / a (one every 480 units, 48 hours, at 1x; a = 0 none).
                   tribe_max on, a x c x F in HE_ARRIVE_UNITS_SIZED x 10 x 10 x 100 (one every 120 units at 1x), so
                   with every slider at 1x something new comes to the camp about every 40 units (4 hours: "every 2-6
@@ -211,6 +212,12 @@ typedef int (__stdcall *he_couple_log_fn)(int game, const void *records, const v
    `role` (1-17, never 13) to a younger one, marked a Heathen.  VvfpCauseHeathenRole also takes roles 1-12 and 14-17
    for the successor of a retirement. */
 #define HE_RETIRED_EXPORT "VvfpCauseHeathenRetired"
+/* VvfpCauseHeathenMask ("VVFP Cause of Death.dll", the owner 2026-11-28: mask changes are logged): void __stdcall
+   (int game, int index, int skill, int worn) -- a "Mask changed" record in the Births log for the Heathen in record
+   `index` who has just taken (worn 1) or given up (worn 0) the purple mask of the camp's master of `skill` (0
+   Farming .. 5 Devotion), marked a Heathen. */
+#define HE_MASK_EXPORT "VvfpCauseHeathenMask"
+typedef void (__stdcall *he_mask_log_fn)(int game, int index, int skill, int worn);
 typedef void (__stdcall *he_arrived_fn)(int game, int index, const char *how);
 typedef void (__stdcall *he_role_fn)(int game, int index, int role);
 
