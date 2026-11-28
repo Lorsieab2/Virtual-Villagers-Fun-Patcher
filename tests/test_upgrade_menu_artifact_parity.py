@@ -431,7 +431,7 @@ class UpgradeMenuArtifactParityTests(unittest.TestCase):
         self.assertEqual(vv5_companion["size"], 1907200)
         self.assertEqual(
             vv5_companion["sha256"],
-            "022929D1AF9A7A4E7E98266A0F1B7EBBBAADD9E621ED6468D0A61DC553CB5442",
+            "DE2B70F47041E4FC416F4CA392CD209E50D6B4102F9E1EA0309162ED0332A34B",
         )
 
     def test_vv3_archival_builder_binding_tamper_fails_closed(self) -> None:
