@@ -161,9 +161,10 @@ def description() -> str:
         "which gives the Heathens children)**, and a Heathen who converts, or a villager who turns Heathen, keeps "
         "their tone; their masks and face paint always keep the game's own art, only the skin around them is "
         "toned. **A Heathen's grave at the mud hut is drawn in their tone only with Cause of Death and the "
-        "Heathens' own graves (Heathen Tribe Expansion and Evolution).** **In A New Home a newborn inherits its "
-        "tone only through Write Births and Conceptions Log to Text File, which names its parents; ticking Skin "
-        "Tones there ticks it.** **Off by default and in Select All; on "
+        "Heathens' own graves (Heathen Tribe Expansion and Evolution).** **Needs Write Births and Conceptions Log "
+        "to Text File, which tells it each conception and birth with both parents, so a baby inherits from both "
+        "(in A New Home, whose villagers keep no parents, it is the only way); ticking Skin Tones ticks it.** "
+        "**Start Over clears the village's tones.** **Off by default and in Select All; on "
         "in Owner's Defaults.** **Works "
         "the same with every other patch and in every population mode.** **Not yet seen in a running game** (checked "
         f"by emulation of each game's own draw code). The companion is \"{DLL_NAME}\", started by VVFP More "
@@ -181,10 +182,11 @@ def row(game: int, dll_sha: str) -> dict:
         "name": NAME,
         "description": description(),
         "output_tag": "Skin Tones",
-        # A New Home's records name no parents, so a newborn inherits only through the birth notice that
-        # "VVFP VV1 Parentage.dll" sends (via Parentage Export) -- installed by Write Births and Conceptions Log
-        # (Codex, PR #900): ticking Skin Tones in A New Home ticks it.
-        "dependencies": ["vv1_write_parentage_log"] if game == 1 else [],
+        # A baby's tone follows both parents only through the conception and birth notices Parentage Export sends
+        # (A New Home's records name no parents at all; in the later games a held baby's tone is otherwise chosen
+        # from the carrier alone) -- installed by Write Births and Conceptions Log (Codex, PR #900): ticking Skin
+        # Tones ticks it, in every game.
+        "dependencies": [f"vv{game}_write_parentage_log"],
         "behavior_changes": [
             f"\"{DLL_NAME}\" keeps one tone (1..{vv_skin_tones.TONE_COUNT}, or {vv_skin_tones.TONE_GAMES_OWN}: the "
             "game's own art chosen) and one birth tone for every held villager in \"Virtual Villagers Fun Patcher\\"

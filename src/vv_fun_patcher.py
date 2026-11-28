@@ -1504,9 +1504,15 @@ RESET_HOOK_OWNERS = {
 # Timers - Save <S>.dat"). Ticked alone they ship no executable bytes of their
 # own, so without this the build had neither the hook nor VVFP Save Reset.dll
 # and Start Over left the old village's file for the new one to read.
+# Skin Tones ("Skin Tones - Save <S>.dat") in every game (Codex, PR #900): ticked alone it ships no executable
+# bytes, and a new founder with an old founder's name and sex would inherit their tone.
 START_OVER_RESET_SIDECAR_OWNERS = {
-    "vv2": ("vv2_totems_out_of_entries",),
-    "vv3": ("vv3_both_factions", "vv3_fruit_trees_refill_together", "vv3_fruit_trees_take_turns"),
+    "vv1": ("vv1_skin_tones",),
+    "vv2": ("vv2_totems_out_of_entries", "vv2_skin_tones"),
+    "vv3": ("vv3_both_factions", "vv3_fruit_trees_refill_together", "vv3_fruit_trees_take_turns",
+            "vv3_skin_tones"),
+    "vv4": ("vv4_skin_tones",),
+    "vv5": ("vv5_skin_tones",),
 }
 START_OVER_RESET_FILE_OWNERS = {
     f"vv{number}": (

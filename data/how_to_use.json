@@ -1121,7 +1121,7 @@
         "Off by default; on in Owner's Defaults; Select All does not tick it.",
         "Every villager gets one of ten skin tones and is drawn with it. Babies inherit it as they inherit heads:",
         "about 19 in 20 get a tone between their parents' (the average, give or take one step); twins copy the first baby.",
-        "A New Home: babies inherit only with Write Births and Conceptions Log to Text File, which names their parents; ticking this ticks it.",
+        "Needs Write Births and Conceptions Log to Text File, so babies inherit from both parents (A New Home: the only way); ticking this ticks it.",
         "Now and then (about 1 baby in 20) a baby's skin tone is quite different from both parents', just as in real life,",
         "where a family may carry genes from an ancestor long ago. This is only for fun and variety;",
         "no real-life offense or controversy is intended.",
