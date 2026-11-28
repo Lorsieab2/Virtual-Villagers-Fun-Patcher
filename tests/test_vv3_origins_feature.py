@@ -99,9 +99,12 @@ class VV3OriginsFeatureTests(unittest.TestCase):
         apply_at = entry.index("affected = vv3_apply_for_all")
         # the Skin tone list's tones count as a change too, but a tone change alone is charged only when
         # SKIN_TONE_FOR_ALL_FREE is 0 (native/shared/skin_tone.h vvfp_skin_all_charges)
-        guard_at = entry.index("if (affected + caf_skin.count == 0)", apply_at)
+        # (`charged` is every change but the tones; `affected` all of them, tones included)
+        charged_at = entry.index("charged = affected;", apply_at)
+        tones_at = entry.index("affected += caf_skin.count;", charged_at)
+        guard_at = entry.index("if (affected == 0)", tones_at)
         charge_at = entry.index("*tech -= vvfp_story_price(3, VV3_CAF_COST)", guard_at)
-        self.assertLess(entry.index("vvfp_skin_all_charges(affected, &caf_skin, SKIN_TONE_FOR_ALL_FREE)", guard_at),
+        self.assertLess(entry.index("vvfp_skin_all_charges(charged, &caf_skin, SKIN_TONE_FOR_ALL_FREE)", guard_at),
                         charge_at)
         self.assertLess(apply_at, guard_at)
         self.assertLess(guard_at, charge_at)
