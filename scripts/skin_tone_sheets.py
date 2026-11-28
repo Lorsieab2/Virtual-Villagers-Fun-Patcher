@@ -1844,6 +1844,161 @@ def learn_outfits(games_and_images, root: Path, write=False, yes=False, radius=O
     return done
 
 
+# ---- carrying the owner's skin from one game to another where the art is the same (the owner, 2026-11-28: the
+# New Believers edits should reach The Tree of Life).  Their body sheets have the same names and shapes, and many
+# frames are the very same drawing.  A frame of a sheet still as built that is the same picture as a frame of a
+# sheet the owner edited gets exactly the owner's skin there (the Ebony colour layer), on every tone; every other
+# frame stays as built.
+CARRY_NEAR = 2          # a frame matches when its alpha is the same and no colour differs by more than this
+
+
+def _frame_key(cell):
+    return _sha(_clean(cell))
+
+
+def _near_frame(a, b, near=CARRY_NEAR):
+    if a.shape != b.shape or not (a[..., 3] == b[..., 3]).all():
+        return False
+    opaque = a[..., 3] > 0
+    return bool((np.abs(a[..., :3].astype(int) - b[..., :3].astype(int))[opaque] <= near).all())
+
+
+def carry_from_game(game, images: Path, source_game, source_images: Path, root: Path, write=False, yes=False,
+                    say=print, backup=None):
+    """Give each frame of `game`'s body sheets still as built the owner's skin from the same frame (the same
+    picture) on a body sheet of `source_game` they edited.
+
+    The owner's sheets of `source_game` (changed_by_the_owner, Completed Art too) are read through GIMP from a
+    copy; the skin of a frame is where their tone 10 (Ebony) colour layer has paint.  A frame of `game` matches
+    when it is pixel for pixel the same picture as one of those frames anywhere on them, or, at the same place on
+    the sheet of the same name, has the same alpha and no colour more than CARRY_NEAR levels off.  Orange and
+    yellow pixels are never ADDED unless the owner has that very colour as skin, and nowhere as cloth, on that
+    outfit.  Sheets of `game` the owner changed, sheets in Completed Art, and sheets with an edit of the owner's
+    own (mask.png, skin_NN.png) are never touched.  Without `write` (the dry run) nothing is written.  With
+    `write`: as `learn` -- only sheets not open in GIMP, their new skin kept as edits/<sheet>/learned_mask.png,
+    each file backed up into `backup`, then made again and pinned (so it is not taken for the owner's).
+    Returns {sheet: (added, removed, frames matched, frames)} for the sheets that would change."""
+    import datetime
+    backup = backup or f"_before learned recolor {datetime.date.today().isoformat()}"
+    folder, source_folder = root / game, root / source_game
+    edits = folder / "edits"
+    art = Art(game, images, edits if edits.is_dir() else None)          # the skin the build uses now
+    source = Art(source_game, source_images, shipped=False)
+    stems = {Path(n).stem: n for n, s in art.specs.items()
+             if s["kind"] == "bodies" and xcf_path(folder, game, Path(n).stem).is_file()}
+    theirs = set(changed_by_the_owner(game, folder, list(stems)))
+    source_stems = {Path(n).stem: n for n, s in source.specs.items()
+                    if s["kind"] == "bodies" and xcf_path(source_folder, source_game, Path(n).stem).is_file()}
+    owners = changed_by_the_owner(source_game, source_folder, list(source_stems))
+    with tempfile.TemporaryDirectory() as tmp:
+        paths = [xcf_path(source_folder, source_game, stem) for stem in owners]
+        read = read_colour_layers(paths, Path(tmp)) if paths else {}
+    ebony = f"skin_{len(core.TONES):02d}.png"
+    frames, places, colours = {}, {}, {}        # picture -> [(stem, y, x, skin, outfit)]; (stem, y, x) -> same
+    for stem in owners:
+        name = source_stems[stem]
+        stock, layer = source.stock(name), read[xcf_path(source_folder, source_game, stem)].get(ebony)
+        if layer is None or layer.shape[:2] != stock.shape[:2]:
+            say(f"{source_game}_{stem}: yours, but its Ebony colour layer could not be read: nothing carried from it")
+            continue
+        skin = painted_from_layer(layer) & (stock[..., 3] > 0)
+        say(f"{source_game}_{stem}: yours; read its Ebony colour layer ({int(skin.sum()):,} skin pixels)")
+        for sex, body, y, x, h, w in _body_cells(source.specs[name], stock.shape):
+            cell = stock[y:y + h, x:x + w]
+            if not (cell[..., 3] > 0).any():
+                continue
+            found = (stem, y, x, skin[y:y + h, x:x + w], (sex, body), cell)
+            frames.setdefault(_frame_key(cell), []).append(found)
+            places[(stem, y, x)] = found
+            opaque = cell[..., 3] > 0
+            packed, verdict = _packed(cell[..., :3])[opaque], skin[y:y + h, x:x + w][opaque]
+            yes_no = colours.setdefault((sex, body), (set(), set()))
+            yes_no[0].update(np.unique(packed[verdict]).tolist())
+            yes_no[1].update(np.unique(packed[~verdict]).tolist())
+    if not frames:
+        say(f"{source_game}: no body sheet of yours to carry from")
+        return {}
+    changes, masks = {}, {}
+    for stem, name in sorted(stems.items()):
+        label = f"  {game}_{stem}"
+        if stem in theirs:
+            say(f"{label}: yours: never touched")
+            continue
+        if xcf_path(folder, game, stem).parent.name == COMPLETED_ART:
+            say(f"{label}: in {COMPLETED_ART}: never touched")
+            continue
+        if art._edit(name, "mask.png") or any(art._edit(name, f"skin_{n:02d}.png") for n in range(1, len(core.TONES) + 1)):
+            say(f"{label}: has an edit of yours in edits (mask.png or a tone's skin): left alone")
+            continue
+        stock, built = art.stock(name), art.mask(name)
+        new = built.copy()
+        total = matched = near = held = clash = 0
+        for _sex, _body, y, x, h, w in _body_cells(art.specs[name], stock.shape):
+            cell = stock[y:y + h, x:x + w]
+            if not (cell[..., 3] > 0).any():
+                continue
+            total += 1
+            found = frames.get(_frame_key(cell), [])
+            if len({_sha(f[3]) for f in found}) > 1:        # the same picture skinned two ways: the one in its place
+                found = [f for f in found if (f[0], f[1], f[2]) == (stem, y, x)]
+                if not found:
+                    clash += 1
+                    continue
+            if not found:
+                there = places.get((stem, y, x))
+                if there is None or not _near_frame(cell, there[5]):
+                    continue
+                found, near = [there], near + 1
+            matched += 1
+            was, theirs_skin, outfit = built[y:y + h, x:x + w], found[0][3], found[0][4]
+            as_skin, as_cloth = colours.get(outfit, (set(), set()))
+            allowed = np.array(sorted(as_skin - as_cloth), np.uint32)
+            mine = found[0][5]                  # the owner's frame: its colours are the ones they judged
+            never = orange_or_yellow(mine, was) & ~np.isin(_packed(mine[..., :3]), allowed)
+            now = theirs_skin & (cell[..., 3] > 0)
+            stop = now & ~was & never
+            held += int(stop.sum())
+            new[y:y + h, x:x + w] = now & ~stop
+        added, removed = int((new & ~built).sum()), int((built & ~new).sum())
+        say(f"{label}: {matched} of {total} frames matched a frame of yours in {source_game}"
+            f"{f' ({near} within {CARRY_NEAR} colour levels)' if near else ''}; {added:,} pixels added to the skin, "
+            f"{removed:,} removed (of {int(built.sum()):,})"
+            f"{f'; {held:,} orange or yellow pixels not added' if held else ''}"
+            f"{f'; {clash} frames left as built: the same picture has two different skins in yours' if clash else ''}")
+        if added or removed:
+            changes[stem], masks[stem] = (added, removed, matched, total), new
+    say(f"{game}: {len(changes)} sheets would change, from {len(owners)} sheets of yours in {source_game}")
+    if not write or not changes:
+        return changes
+    free, unknown = [], []
+    for stem in sorted(changes):
+        state, why = held_open(xcf_path(folder, game, stem))
+        if state == "open":
+            say(f"  {game}_{stem}: left alone: {why}")
+        elif state == "unknown" and not yes:
+            unknown.append(why)
+        else:
+            free.append(stem)
+    if unknown:
+        say(f"{game}: nothing was rebuilt. {unknown[0]}. Close GIMP and run this again, or, when none of these "
+            "files is open in GIMP, run it again with --yes added.")
+        return changes
+    if not free:
+        return changes
+    learned = json.loads((folder / LEARNED).read_text(encoding="utf-8")) if (folder / LEARNED).is_file() else {}
+    for stem in free:
+        mark = np.zeros(masks[stem].shape + (4,), np.uint8)
+        mark[masks[stem]] = 255
+        (edits / stem).mkdir(parents=True, exist_ok=True)
+        Image.fromarray(mark).save(edits / stem / LEARNED_MASK)
+    learned["sheets"] = sorted(set(learned.get("sheets", [])) | set(free))
+    learned.setdefault("from games", {})[source_game] = {"sheets": sorted(free), "from": sorted(owners)}
+    (folder / LEARNED).write_text(json.dumps(learned, indent=1), encoding="utf-8")
+    written, _kept, _unread = build_workbench(game, images, folder, only=free, fresh_backup=backup)
+    say(f"{game}: made {len(written)} files again with your {source_game} skin; each as it was is in {backup}")
+    return changes
+
+
 def _outfit_preview(base: Art, stems: dict, masks: dict, out: Path, most=6):
     """A picture of the rows that change most, as built (above) and with the learned skin (below), in tone 10,
     three times the size, the changed pixels marked beneath in red (added) and blue (removed)."""
@@ -2511,6 +2666,9 @@ def main() -> int:
     ap.add_argument("--by-outfit", action="store_true",
                     help="learn: carry what you did on each body (outfit) to the same body's rows on the other "
                          "sheets, instead of one colour rule for the whole game")
+    ap.add_argument("--from-game", choices=sorted(TITLES),
+                    help="learn --by-outfit: carry your skin from this game's sheets you edited to every frame of "
+                         "--game's unedited sheets that is the same picture (vv5 to vv4)")
     ap.add_argument("--preview", type=Path, help="learn --by-outfit: a folder for a before-and-after picture")
     ap.add_argument("--write", action="store_true", help="learn: really rebuild the unedited sheets (left out: a dry "
                                                          "run that only lists what would change)")
@@ -2565,6 +2723,17 @@ def main() -> int:
         pairs = [(g, images) for g, images in pairs if (args.workbench / g).is_dir()]
         if not args.write:
             print("DRY RUN: nothing is written. This is what the unedited sheets would get.")
+        if args.from_game:
+            if not args.by_outfit or len(games) != 1 or args.images_root is None or args.from_game == args.game:
+                raise SystemExit("--from-game goes with --by-outfit, one --game (another game) and --images-root")
+            if not (args.workbench / args.from_game).is_dir() or not pairs:
+                raise SystemExit("both games need a workbench folder")
+            done = carry_from_game(args.game, pairs[0][1], args.from_game,
+                                   args.images_root / FOLDERS[args.from_game] / "Images", args.workbench,
+                                   args.write, args.yes)
+            if not args.write and done:
+                print("To do it, run the same command again with --write added.")
+            return 0
         if args.by_outfit:
             done = learn_outfits(pairs, args.workbench, args.write, args.yes, args.tolerance or OUTFIT_RADIUS,
                                  preview=args.preview)

@@ -683,6 +683,144 @@ class LearnByOutfit(unittest.TestCase):
 
 
 @unittest.skipUnless(HAVE, "numpy, scipy or Pillow is missing")
+class LearnFromAnotherGame(unittest.TestCase):
+    """The owner, 2026-11-28: the New Believers (vv5) edits should reach The Tree of Life (vv4) where the art is
+    the same.  A vv4 frame that is the same picture as a frame of a vv5 sheet the owner edited gets the owner's
+    vv5 skin there exactly (the Ebony colour layer); every other frame stays as built."""
+
+    SKIN, ROBE, ORANGE, AMBER = (240, 190, 140), (236, 220, 170), (236, 150, 40), (226, 160, 20)
+
+    def frame(self, robe=None, other=False):
+        cell = np.zeros((65, 40, 4), np.uint8)
+        cell[5:25, 10:30] = self.SKIN + (255,)
+        cell[25:45, 10:30] = (robe or self.ROBE) + (255,)
+        cell[45:50, 10:30] = self.ORANGE + (255,)           # an orange sash: the owner has it both ways
+        cell[50:55, 10:30] = self.AMBER + (255,)            # amber beads: the owner has them as skin only
+        if other:
+            cell[30:40, 0:10] = (40, 40, 200, 255)          # a different drawing
+        return cell
+
+    def sheet(self, frames):
+        art = np.zeros((650, 640, 4), np.uint8)            # a body sheet's size: 16 frames by 10 bodies
+        for (row, col), cell in frames.items():
+            art[row * 65:(row + 1) * 65, col * 40:(col + 1) * 40] = cell
+        return art
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        self.bench, self.vv4_images, self.vv5_images = root / "bench", root / "vv4", root / "vv5"
+        self.vv4_images.mkdir()
+        self.vv5_images.mkdir()
+        a, c = self.frame(), self.frame(robe=(200, 120, 90))
+        self.vv5_art = self.sheet({(0, 0): a, (0, 1): self.frame(other=True), (1, 0): c})
+        Image.fromarray(self.vv5_art).save(self.vv5_images / "male_bodies00.png")
+        near_c = c.copy()
+        near_c[25:45, 10:30, :3] += 1                       # one level off: the same frame, within the tolerance
+        changed = self.frame(other=True)
+        changed[30:40, 30:40] = (40, 40, 200, 255)          # vv4 drew this frame differently from vv5
+        self.vv4_art = self.sheet({(0, 0): a, (0, 1): changed, (1, 0): near_c, (1, 1): a})
+        for name in ("male_bodies00.png", "female_bodies00.png", "female_bodies01.png"):
+            Image.fromarray(self.vv4_art).save(self.vv4_images / name)
+        self.gimp = FakeGimp()
+        for patch in (mock.patch.object(sheets, "run_gimp", self.gimp),
+                      mock.patch.object(sheets, "held_open", lambda path: ("free", ""))):
+            patch.start()
+            self.addCleanup(patch.stop)
+        sheets.build_workbench("vv4", self.vv4_images, self.bench / "vv4")
+        sheets.build_workbench("vv5", self.vv5_images, self.bench / "vv5")
+        vv4 = self.bench / "vv4"
+        theirs = vv4 / "vv4_female_bodies00.xcf"             # a vv4 sheet the owner edited
+        theirs.write_bytes(theirs.read_bytes() + b" the owner's painting")
+        (vv4 / sheets.COMPLETED_ART).mkdir()                 # and one they finished (still as built, but done)
+        (vv4 / "vv4_female_bodies01.xcf").rename(vv4 / sheets.COMPLETED_ART / "vv4_female_bodies01.xcf")
+        xcf = self.bench / "vv5" / "vv5_male_bodies00.xcf"
+        xcf.write_bytes(xcf.read_bytes() + b" the owner's painting")
+        built = sheets.Art("vv5", self.vv5_images, shipped=False).mask("male_bodies00.png")
+        skin = built.copy()
+        for top, left in ((0, 0), (0, 40), (65, 0)):
+            skin[top + 25:top + 45, left + 10:left + 30] = True     # the robe is skin (a bare body)
+            skin[top + 5:top + 8, left + 10:left + 30] = False      # a band of hair is not
+            skin[top + 45:top + 50, left + 10:left + 20] = True     # half the sash is skin, half not
+            skin[top + 45:top + 50, left + 20:left + 30] = False
+            skin[top + 50:top + 55, left + 10:left + 30] = True     # the beads are skin
+        self.owner = skin & (self.vv5_art[..., 3] > 0)
+        layer = np.zeros(self.vv5_art.shape, np.uint8)
+        layer[self.owner] = (20, 10, 5, 255)
+        self.gimp.painted["vv5_male_bodies00.xcf"] = {"skin_10.png": Image.fromarray(layer)}
+
+    def carry(self, write=False):
+        said = []
+        done = sheets.carry_from_game("vv4", self.vv4_images, "vv5", self.vv5_images, self.bench, write=write,
+                                      say=said.append, backup="_before learned recolor test")
+        return done, said
+
+    def expected(self):
+        was = sheets.Art("vv4", self.vv4_images).mask("male_bodies00.png")
+        want = was.copy()
+        for (top, left), (src_top, src_left) in (((0, 0), (0, 0)), ((65, 0), (65, 0)), ((65, 40), (0, 0))):
+            want[top:top + 65, left:left + 40] = self.owner[src_top:src_top + 65, src_left:src_left + 40]
+            sash = (slice(top + 45, top + 50), slice(left + 10, left + 30))
+            orange = sheets.orange_or_yellow(self.vv4_art[top:top + 65, left:left + 40],
+                                             was[top:top + 65, left:left + 40])[45:50, 10:30]
+            want[sash] = np.where(orange & ~was[sash], was[sash], want[sash])    # never added: also cloth
+        return was, want
+
+    def test_a_dry_run_says_each_sheet_and_writes_nothing(self):
+        before = {p: p.read_bytes() for p in self.bench.rglob("*") if p.is_file()}
+        done, said = self.carry()
+        self.assertEqual({p: p.read_bytes() for p in self.bench.rglob("*") if p.is_file()}, before, "nothing written")
+        self.assertEqual(sorted(done), ["male_bodies00"])
+        was, want = self.expected()
+        self.assertEqual(done["male_bodies00"], (int((want & ~was).sum()), int((was & ~want).sum()), 3, 4))
+        line = next(s for s in said if "vv4_male_bodies00" in s)
+        self.assertIn("3 of 4 frames matched a frame of yours in vv5 (1 within 2 colour levels)", line)
+        self.assertIn("orange or yellow pixels not added", line)
+        self.assertIn("vv4_female_bodies00: yours: never touched", "\n".join(said))
+        self.assertIn("vv4_female_bodies01: in Completed Art: never touched", "\n".join(said))
+        self.assertEqual(self.gimp.read, ["vv5_male_bodies00.xcf"], "only the owner's vv5 sheet is read")
+
+    def test_the_same_frame_gets_the_owners_skin_and_a_different_one_stays_as_built(self):
+        was, want = self.expected()
+        self.carry(write=True)
+        vv4 = self.bench / "vv4"
+        learned = np.array(Image.open(vv4 / "edits" / "male_bodies00" / sheets.LEARNED_MASK).convert("RGBA"))
+        got = sheets.mask_from_layer(learned)
+        self.assertTrue((got == want).all())
+        self.assertTrue((got[0:65, 40:80] == was[0:65, 40:80]).all(), "the different drawing: as built")
+        self.assertTrue(got[25:45, 10:30].all() and not got[5:8, 10:30].any(), "the owner's robe and hair")
+        self.assertTrue(got[50:55, 10:30].all(), "the beads the owner has only as skin are added")
+        art = sheets.Art("vv4", self.vv4_images, vv4 / "edits")
+        for number in range(1, 11):
+            self.assertTrue((art.tone_mask("male_bodies00.png", number) == want).all(), f"tone {number}")
+
+    def test_writing_backs_up_rebuilds_and_pins_and_leaves_the_owners_files(self):
+        vv4 = self.bench / "vv4"
+        theirs = (vv4 / "vv4_female_bodies00.xcf").read_bytes()
+        done_file = (vv4 / sheets.COMPLETED_ART / "vv4_female_bodies01.xcf").read_bytes()
+        old = (vv4 / "vv4_male_bodies00.xcf").read_bytes()
+        self.gimp.built.clear()
+        _done, said = self.carry(write=True)
+        self.assertEqual(self.gimp.built, ["vv4_male_bodies00.xcf"])
+        self.assertEqual((vv4 / "_before learned recolor test" / "vv4_male_bodies00.xcf").read_bytes(), old)
+        self.assertEqual((vv4 / "vv4_female_bodies00.xcf").read_bytes(), theirs)
+        self.assertEqual((vv4 / sheets.COMPLETED_ART / "vv4_female_bodies01.xcf").read_bytes(), done_file)
+        self.assertEqual(sheets.changed_by_the_owner("vv4", vv4, ["male_bodies00", "female_bodies01"]), [],
+                         "the file written is pinned: not taken for the owner's")
+        learned = json.loads((vv4 / sheets.LEARNED).read_text(encoding="utf-8"))
+        self.assertEqual(learned["from games"]["vv5"], {"sheets": ["male_bodies00"], "from": ["male_bodies00"]})
+        self.assertIn("made 1 files again", said[-1])
+
+    def test_a_sheet_open_in_gimp_is_left_alone(self):
+        with mock.patch.object(sheets, "held_open", lambda path: ("open", "GIMP has it open")):
+            self.gimp.built.clear()
+            _done, said = self.carry(write=True)
+        self.assertEqual(self.gimp.built, [])
+        self.assertIn("left alone: GIMP has it open", "\n".join(said))
+
+
+@unittest.skipUnless(HAVE, "numpy, scipy or Pillow is missing")
 class Guides(unittest.TestCase):
     """README.txt and the GIMP tutorial in the workbench folder: written, brought up to date, never over
     the owner's own changes."""
