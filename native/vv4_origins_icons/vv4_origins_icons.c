@@ -2774,6 +2774,12 @@ static int fa_reset;
 static vvfp_head_look_api fa_look_api;
 static int fa_look_offered;
 
+/* The "Skin tone:" list (native/shared/skin_tone.h).  1: a change of skin tone ALONE is free, like the
+   per-villager row (the owner has not decided; 0 makes it cost 450,000).  With anything else that changes,
+   the window's full price either way. */
+#define SKIN_TONE_FOR_ALL_FREE 1
+static vvfp_skin_all fa_skin;
+
 static unsigned int fa_rng;
 static unsigned int fa_rand(void) {
     fa_rng ^= fa_rng << 13; fa_rng ^= fa_rng >> 17; fa_rng ^= fa_rng << 5;
@@ -2826,6 +2832,17 @@ static void fa_plan_looks(vvfp_ax_look_plan *plan) {
         if (rec[VV_OCCUPIED_OFFSET] == 0) continue;
         vvfp_ax_look_plan_add(plan, &fa_look_api, 4, rec, fa_look[fa_is_male(rec) ? 0 : 1],
                               fa_reset && fa_original(rec, &h, &b, &m), &fa_rng);
+    }
+}
+
+/* The Skin tone list's tones for every occupied villager, planned first. */
+static void fa_plan_skins(vvfp_skin_all *plan) {
+    int idx, slots = vv_slots();
+    plan->count = 0;
+    for (idx = 0; idx < slots; idx++) {
+        const unsigned char *rec = fa_record(idx);
+        if (rec[VV_OCCUPIED_OFFSET] == 0) continue;
+        vvfp_skin_all_plan_add(plan, 4, rec, &fa_rng);
     }
 }
 
@@ -3056,6 +3073,7 @@ static void fa_start(HWND window) {
     CheckRadioButton(window, FA_HEAD_RADIO_FIRST, FA_HEAD_RADIO_LAST, FA_HEAD_RADIO_FIRST);
     CheckRadioButton(window, FA_BODY_RADIO_FIRST, FA_BODY_RADIO_LAST, FA_BODY_RADIO_FIRST);
     vvfp_ax_look_rows_init(window, fa_look_offered, fa_look);
+    vvfp_skin_all_start(window, &fa_skin);
     for (i = 0; i < 6; i++) InvalidateRect(GetDlgItem(window, pics[i]), NULL, TRUE);
     fa_sync_enable(window);
 }
@@ -3107,6 +3125,7 @@ static INT_PTR CALLBACK forall_dialog(HWND window, UINT message,
             return TRUE;
         }
         if (vvfp_ax_look_rows_command((unsigned int)id, fa_look)) return TRUE;
+        if (vvfp_skin_all_command(window, &fa_skin, (unsigned int)id, HIWORD(wparam))) return TRUE;
         if (id == VVFP_AX_UNDO) { fa_start(window); return TRUE; }
         if (id == VVFP_AX_RESET) {
             int known, unknown;
@@ -3140,7 +3159,8 @@ static INT_PTR CALLBACK forall_dialog(HWND window, UINT message,
 
 /* Tech-menu row entry point: show the dialog, and on OK charge 450,000 and
    apply. Returns 1 when applied+charged, 0 otherwise. No arg needed -- VV4's
-   tech points are the global at 0x4D6F88 and the record array is fixed. */
+   tech points are the global at 0x4D6F88 and the record array is fixed.
+   fa_nothing_selected: nothing the window charges for is chosen (the Skin tone list aside). */
 static int fa_nothing_selected(void) {
     return forall_state.tribe_mode == FA_MODE_OFF && !fa_reset &&
            fa_look[0] == VVFP_AX_LEAVE && fa_look[1] == VVFP_AX_LEAVE &&
@@ -3155,12 +3175,13 @@ static int fa_nothing_selected(void) {
 }
 
 static int __stdcall ShowVv4AppearanceForAll(void) {
-    int affected, known, unknown;
+    int affected, others, known, unknown, skin_only;
     int delta = -vvfp_story_price(4, 450000);   /* 0 under Story / Cheat Upgrades */
     HWND owner = GetForegroundWindow();
     static vvfp_ax_look_plan looks;
     char done[320];
     fa_look_offered = vvfp_head_look_find(4, &fa_look_api);
+    vvfp_skin_all_open(&fa_skin, 4);
     vv4_prep_fullscreen();
     /* Buy-confirm before the dialog (parity wording across all 5 games). */
     if (vv4_buy_prompt(owner, vv4_row_name(0, 16), "450,000", "Change Appearance for All") != IDOK) {
@@ -3170,13 +3191,15 @@ static int __stdcall ShowVv4AppearanceForAll(void) {
                              forall_dialog, 0) != 1) {
         return 0;                              /* cancelled -> no charge */
     }
-    if (fa_nothing_selected()) {
+    skin_only = fa_nothing_selected() && vvfp_skin_all_chosen(&fa_skin);
+    if (fa_nothing_selected() && !skin_only) {
         MessageBoxA(owner,
             "No appearance options were selected. No tech points deducted.",
             "Change Appearance for All", MB_OK | MB_ICONINFORMATION | VV_MB_FRONT);
         return 0;
     }
-    if (*(volatile unsigned int *)(UINT_PTR)0x4D6F88u < (unsigned int)-delta) {
+    if (!(skin_only && SKIN_TONE_FOR_ALL_FREE)
+        && *(volatile unsigned int *)(UINT_PTR)0x4D6F88u < (unsigned int)-delta) {
         MessageBoxA(owner,
             "Not enough tech points. This upgrade costs 450,000.",
             "Change Appearance for All", MB_OK | MB_ICONINFORMATION | VV_MB_FRONT);
@@ -3206,13 +3229,25 @@ static int __stdcall ShowVv4AppearanceForAll(void) {
             "Change Appearance for All", MB_OK | MB_ICONWARNING | VV_MB_FRONT);
         return 0;
     }
-    affected = vv4_apply_for_all() + looks.count;
+    /* The tones right after the looks, in one write; a failure puts the looks back. */
+    fa_plan_skins(&fa_skin);
+    if (!vvfp_skin_all_commit(&fa_skin, 4)) {
+        vvfp_ax_look_plan_undo(&looks, &fa_look_api, 4);
+        MessageBoxA(owner, VVFP_SKIN_ALL_FAILED_TEXT,
+            "Change Appearance for All", MB_OK | MB_ICONWARNING | VV_MB_FRONT);
+        return 0;
+    }
+    others = vv4_apply_for_all() + looks.count;
+    affected = others + fa_skin.count;
     if (affected == 0) {
         MessageBoxA(owner,
             "No occupied villagers matched the selected appearance options. "
             "No tech points have been deducted.",
             "Change Appearance for All", MB_OK | MB_ICONINFORMATION | VV_MB_FRONT);
         return 0;
+    }
+    if (!vvfp_skin_all_charges(others, &fa_skin, SKIN_TONE_FOR_ALL_FREE)) {
+        delta = 0;                             /* only tones, and a tone alone is free */
     }
     if (delta != 0) {
         __asm {
@@ -3222,7 +3257,8 @@ static int __stdcall ShowVv4AppearanceForAll(void) {
             call eax
         }
     }
-    vvfp_ax_applied_text(done, "Change Appearance for All applied to every villager.", fa_reset, unknown);
+    vvfp_ax_applied_text(done, others == 0 && SKIN_TONE_FOR_ALL_FREE ? VVFP_SKIN_ALL_FREE_TEXT
+                         : "Change Appearance for All applied to every villager.", fa_reset, unknown);
     MessageBoxA(owner, done, "Change Appearance for All", MB_OK | MB_ICONINFORMATION | VV_MB_FRONT);
     return 1;
 }

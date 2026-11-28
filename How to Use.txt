@@ -1640,8 +1640,12 @@ always inherit, whatever is chosen. In The Tree of Life and New Believers the
 baby a villager holds is drawn in the baby's own tone, the one it is born with.
 Each villager's Change Appearance window has a Skin tone list (Game's own or
 any of the ten tones) and Reset to birth tone; a tone change alone costs
-nothing. In A New Home with Grey Hair at 55, the grey heads are drawn in the
-villager's tone too. Not yet seen in a running game.
+nothing. Change Appearance for All has one Skin tone list for everyone (Leave
+as is, Random, Reset to birth tone, Game's own or one of the ten tones); a
+skin tone change alone costs nothing there for now, and together with any
+other change the window's full price. In A New Home with Grey Hair at 55, the
+grey heads are drawn in the villager's tone too. Not yet seen in a running
+game.
 
 FOG OF DOOM LETS RED AND ORANGE HEATHENS LISTEN (NEW BELIEVERS)
 

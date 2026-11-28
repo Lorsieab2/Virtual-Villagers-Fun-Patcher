@@ -444,6 +444,9 @@ BEGIN
     CTEXT       "OK deducts 450,000 tech points. Cancel changes nothing.", -1, 6, 312, 608, 9, WS_GROUP
     PUSHBUTTON  "Undo changes", 3500, 8, 324, 64, 16
     PUSHBUTTON  "Reset to original", 3501, 76, 324, 78, 16
+    /* Change Appearance for All's Skin tone list (native/shared/skin_tone.h): hidden unless the tone is drawn. */
+    LTEXT       "Skin tone:", 3508, 384, 328, 40, 9
+    COMBOBOX    3509, 426, 326, 120, 200, 0x0003L | 0x00200000L | 0x00010000L /* CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP */
     DEFPUSHBUTTON "OK", 1, 250, 324, 50, 16
     PUSHBUTTON  "Cancel", 2, 316, 324, 50, 16
 END

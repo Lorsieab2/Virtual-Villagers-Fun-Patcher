@@ -4284,6 +4284,12 @@ static int caf_reset;
 static vvfp_head_look_api caf_look_api;
 static int caf_look_offered;
 
+/* The "Skin tone:" list (native/shared/skin_tone.h).  1: a change of skin tone ALONE is free, like the
+   per-villager row (the owner has not decided; 0 makes it cost 450,000).  With anything else that changes,
+   the window's full price either way. */
+#define SKIN_TONE_FOR_ALL_FREE 1
+static vvfp_skin_all caf_skin;
+
 /* Every living active villager -- the ones vv3_apply_for_all covers -- calls `visit`. */
 static void caf_each_covered(void (*visit)(const unsigned char *rec, void *ctx), void *ctx) {
     const unsigned char *rec = (const unsigned char *)(UINT_PTR)VV3_REC_BASE;
@@ -4306,6 +4312,10 @@ static void caf_plan_one(const unsigned char *rec, void *ctx) {
                           caf_reset && vv3_caf_original(rec, &h, &b, &m), &caf_rng);
 }
 
+static void caf_plan_skin(const unsigned char *rec, void *ctx) {
+    vvfp_skin_all_plan_add((vvfp_skin_all *)ctx, 3, rec, &caf_rng);
+}
+
 /* Every control to its start: the window opening, and Undo changes. */
 static void caf_start(HWND w) {
     int r;
@@ -4323,6 +4333,7 @@ static void caf_start(HWND w) {
     for (r = IDC_CAF_BODY_FIRST; r <= IDC_CAF_BODY_LAST; ++r)
         CheckDlgButton(w, r, r == IDC_CAF_BODY_FIRST ? BST_CHECKED : BST_UNCHECKED);
     vvfp_ax_look_rows_init(w, caf_look_offered, caf_look);
+    vvfp_skin_all_start(w, &caf_skin);
     for (r = IDC_CAF_M_BODY; r <= IDC_CAF_F_MASK_T; ++r) InvalidateRect(GetDlgItem(w, r), NULL, TRUE);
 }
 
@@ -4426,6 +4437,7 @@ static INT_PTR CALLBACK vv3_caf_dialog(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
            modes stuck at zero: the radio looked selected through the control's
            own behaviour while OK saw no override at all. */
         if (vvfp_ax_look_rows_command(id, caf_look)) return TRUE;
+        if (vvfp_skin_all_command(w, &caf_skin, id, HIWORD(wp))) return TRUE;
         if (id == VVFP_AX_UNDO) {
             caf_start(w);
             caf_set_mask_enable(w);
@@ -4489,11 +4501,12 @@ static INT_PTR CALLBACK vv3_caf_dialog(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
 __declspec(dllexport) int __stdcall ShowVV3AppearanceForAll(void) {
     int *tech = (int *)(UINT_PTR)VV3_TECH_POINTS;
     INT_PTR result;
-    int changed, affected;
+    int changed, affected, skin_only;
     int counts[2] = { 0, 0 };
     static vvfp_ax_look_plan looks;
     char done[320];
     caf_look_offered = vvfp_head_look_find(3, &caf_look_api);
+    vvfp_skin_all_open(&caf_skin, 3);
 
     begin_modal_over_game();
     result = DialogBoxParamA(module_instance, MAKEINTRESOURCEA(IDD_VV3_APPEARANCE_ALL),
@@ -4505,13 +4518,15 @@ __declspec(dllexport) int __stdcall ShowVV3AppearanceForAll(void) {
                || caf_mask_mode != 0 || caf_m_mask >= 0 || caf_f_mask >= 0
                || caf_head_mode != 0 || caf_body_mode != 0 || caf_reset
                || caf_look[0] != VVFP_AX_LEAVE || caf_look[1] != VVFP_AX_LEAVE);
-    if (!changed) {
+    skin_only = !changed && vvfp_skin_all_chosen(&caf_skin);
+    if (!changed && !skin_only) {
         MessageBoxA(GetForegroundWindow(),
             "Nothing was selected to change. No tech points have been deducted.",
             "Origins Upgrades", MB_OK | MB_ICONINFORMATION | MB_TOPMOST | MB_SETFOREGROUND);
         return 0;
     }
-    if ((unsigned int)*tech < (unsigned int)vvfp_story_price(3, VV3_CAF_COST)) {
+    if (!(skin_only && SKIN_TONE_FOR_ALL_FREE)
+        && (unsigned int)*tech < (unsigned int)vvfp_story_price(3, VV3_CAF_COST)) {
         MessageBoxA(GetForegroundWindow(), "Not enough tech points.",
             "Origins Upgrades", MB_OK | MB_ICONINFORMATION | MB_TOPMOST | MB_SETFOREGROUND);
         return 0;
@@ -4539,16 +4554,27 @@ __declspec(dllexport) int __stdcall ShowVV3AppearanceForAll(void) {
             "Origins Upgrades", MB_OK | MB_ICONINFORMATION | MB_TOPMOST | MB_SETFOREGROUND);
         return 0;
     }
+    /* The tones right after the looks, in one write; a failure puts the looks back. */
+    caf_skin.count = 0;
+    if (caf_skin.offered) caf_each_covered(caf_plan_skin, &caf_skin);
+    if (!vvfp_skin_all_commit(&caf_skin, 3)) {
+        vvfp_ax_look_plan_undo(&looks, &caf_look_api, 3);
+        MessageBoxA(GetForegroundWindow(), VVFP_SKIN_ALL_FAILED_TEXT,
+            "Origins Upgrades", MB_OK | MB_ICONINFORMATION | MB_TOPMOST | MB_SETFOREGROUND);
+        return 0;
+    }
     affected = vv3_apply_for_all(caf_m_head, caf_m_body, caf_m_mask,
                                  caf_f_head, caf_f_body, caf_f_mask, caf_mask_mode,
                                  caf_head_mode, caf_body_mode, caf_reset);
     if (g_vv3_caf_mask_persist_failed || g_vv3_caf_mask_fail != VV3_CAF_MASK_OK) {
         vvfp_ax_look_plan_undo(&looks, &caf_look_api, 3);
+        vvfp_skin_all_undo(&caf_skin, 3);
         affected = 0;
+        caf_skin.count = 0;
     } else {
         affected += looks.count;
     }
-    if (affected == 0) {
+    if (affected + caf_skin.count == 0) {
         const char *why;
         if (g_vv3_caf_mask_persist_failed) {
             why = "The selected masks could not be saved beside the active save. "
@@ -4577,8 +4603,11 @@ __declspec(dllexport) int __stdcall ShowVV3AppearanceForAll(void) {
             "Origins Upgrades", MB_OK | MB_ICONINFORMATION | MB_TOPMOST | MB_SETFOREGROUND);
         return 0;
     }
-    *tech -= vvfp_story_price(3, VV3_CAF_COST);
-    vvfp_ax_applied_text(done, "Change Appearance for All applied.", caf_reset, counts[1]);
+    if (vvfp_skin_all_charges(affected, &caf_skin, SKIN_TONE_FOR_ALL_FREE)) {
+        *tech -= vvfp_story_price(3, VV3_CAF_COST);
+    }
+    vvfp_ax_applied_text(done, affected == 0 && SKIN_TONE_FOR_ALL_FREE ? VVFP_SKIN_ALL_FREE_TEXT
+                         : "Change Appearance for All applied.", caf_reset, counts[1]);
     MessageBoxA(GetForegroundWindow(), done,
         "Origins Upgrades", MB_OK | MB_ICONINFORMATION | MB_TOPMOST | MB_SETFOREGROUND);
     return 1;

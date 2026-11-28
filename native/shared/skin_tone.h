@@ -221,4 +221,154 @@ static int vvfp_skin_window_keep(HWND window, vvfp_skin_window *w, int game, con
 }
 #endif
 
+/* ---- Change Appearance for All: one "Skin tone:" list for everyone --------------------------------------
+   The same two ids as the per-villager row (the for-all windows use neither).  The list: Leave as is (the
+   default), Random (any of the ten, each villager rolled alone), Reset to birth tone (a villager with no
+   birth tone kept is left as is), Game's own, then the ten tones.  Shown only when the tone is drawn.
+
+   THE PRICE: each game's window names its own SKIN_TONE_FOR_ALL_FREE.  1 (now): a change of skin tone ALONE
+   is free, like the per-villager row; 0: it costs the window's normal price.  A change that also changes
+   anything the window already charges for keeps the window's normal full price either way
+   (vvfp_skin_all_charges). */
+#define VVFP_SKIN_ALL_LEAVE      0
+#define VVFP_SKIN_ALL_RANDOM     1
+#define VVFP_SKIN_ALL_BIRTH      2
+#define VVFP_SKIN_ALL_OWN        3
+#define VVFP_SKIN_ALL_FIRST_TONE 4      /* the list entry of tone 1; tone k is entry 3 + k */
+#define VVFP_SKIN_ALL_MAX        256
+#define VVFP_SKIN_ALL_LEAVE_TEXT  "Leave as is"
+#define VVFP_SKIN_ALL_RANDOM_TEXT "Random"
+#define VVFP_SKIN_ALL_FAILED_TEXT "The skin tones could not be kept: the patcher's file for this save could not be " \
+                                  "written. Nothing was changed and no tech points have been deducted."
+#define VVFP_SKIN_ALL_FREE_TEXT   "Change Appearance for All applied to every villager. Only skin tones changed, " \
+                                  "which is free: no tech points have been deducted."
+
+#ifndef RC_INVOKED
+typedef int (__stdcall *vvfp_skin_many_fn)(int game, const void *const *records, const int *tones, int count);
+
+typedef struct {
+    vvfp_skin_api api;
+    vvfp_skin_many_fn set_many;  /* VvfpSkinToneSetMany: every tone in one write, each logged */
+    int offered;                 /* the row is shown */
+    int choice;                  /* the list's entry */
+    const void *record[VVFP_SKIN_ALL_MAX];
+    int tone[VVFP_SKIN_ALL_MAX];
+    int was[VVFP_SKIN_ALL_MAX];
+    int count;                   /* the planned changes */
+} vvfp_skin_all;
+
+/* Before the window opens: Leave as is, nothing planned. */
+static void vvfp_skin_all_open(vvfp_skin_all *s, int game) {
+    s->offered = vvfp_skin_find(game, &s->api);
+    s->set_many = s->offered ? (vvfp_skin_many_fn)(void *)vvfp_skin_export("VvfpSkinToneSetMany") : NULL;
+    if (s->set_many == NULL) {
+        s->offered = 0;
+    }
+    s->choice = VVFP_SKIN_ALL_LEAVE;
+    s->count = 0;
+}
+
+/* WM_INITDIALOG and Undo changes: back to Leave as is; the row filled and shown, or hidden. */
+static void vvfp_skin_all_start(HWND window, vvfp_skin_all *s) {
+    static const char *const names[VVFP_SKIN_TONE_COUNT] = VVFP_SKIN_TONE_NAMES;
+    HWND list = GetDlgItem(window, VVFP_AX_SKIN_LIST);
+    int k, show = s->offered ? SW_SHOW : SW_HIDE;
+    s->choice = VVFP_SKIN_ALL_LEAVE;
+    ShowWindow(GetDlgItem(window, VVFP_AX_SKIN_LABEL), show);
+    if (list == NULL) {
+        return;
+    }
+    ShowWindow(list, show);
+    if (SendMessageA(list, CB_GETCOUNT, 0, 0) == 0) {
+        SendMessageA(list, CB_ADDSTRING, 0, (LPARAM)VVFP_SKIN_ALL_LEAVE_TEXT);
+        SendMessageA(list, CB_ADDSTRING, 0, (LPARAM)VVFP_SKIN_ALL_RANDOM_TEXT);
+        SendMessageA(list, CB_ADDSTRING, 0, (LPARAM)VVFP_SKIN_RESET_TEXT);
+        SendMessageA(list, CB_ADDSTRING, 0, (LPARAM)VVFP_SKIN_TONE_GAMES_OWN_NAME);
+        for (k = 0; k < VVFP_SKIN_TONE_COUNT; ++k) {
+            SendMessageA(list, CB_ADDSTRING, 0, (LPARAM)names[k]);
+        }
+    }
+    SendMessageA(list, CB_SETCURSEL, (WPARAM)VVFP_SKIN_ALL_LEAVE, 0);
+}
+
+/* WM_COMMAND: 1 when it was the list (and `choice` says what it now is). */
+static int vvfp_skin_all_command(HWND window, vvfp_skin_all *s, unsigned int id, unsigned int code) {
+    int entry;
+    if (id != VVFP_AX_SKIN_LIST) {
+        return 0;
+    }
+    if (code == CBN_SELCHANGE && s->offered) {
+        entry = (int)SendDlgItemMessageA(window, VVFP_AX_SKIN_LIST, CB_GETCURSEL, 0, 0);
+        s->choice = entry >= 0 && entry < VVFP_SKIN_ALL_FIRST_TONE + VVFP_SKIN_TONE_COUNT ? entry : VVFP_SKIN_ALL_LEAVE;
+    }
+    return 1;
+}
+
+/* 1 when the list is on anything but Leave as is. */
+static int vvfp_skin_all_chosen(const vvfp_skin_all *s) {
+    return s->offered && s->choice != VVFP_SKIN_ALL_LEAVE;
+}
+
+/* xorshift32 over `rng` (never left 0): Random's roll, 1..COUNT. */
+static int vvfp_skin_all_roll(unsigned int *rng) {
+    unsigned int x = *rng != 0 ? *rng : 0x9E3779B9u;
+    x ^= x << 13;
+    x ^= x >> 17;
+    x ^= x << 5;
+    *rng = x;
+    return 1 + (int)(x % (unsigned int)VVFP_SKIN_TONE_COUNT);
+}
+
+/* Plan a covered villager's tone (Random rolled here, so the plan is what is kept).  Only a change is kept;
+   a villager with no tone kept yet counts as the game's own, which is how they are drawn. */
+static void vvfp_skin_all_plan_add(vvfp_skin_all *s, int game, const void *record, unsigned int *rng) {
+    int want, was;
+    if (!vvfp_skin_all_chosen(s) || record == NULL || s->count >= VVFP_SKIN_ALL_MAX) {
+        return;
+    }
+    if (s->choice == VVFP_SKIN_ALL_RANDOM) {
+        want = vvfp_skin_all_roll(rng);
+    } else if (s->choice == VVFP_SKIN_ALL_BIRTH) {
+        want = s->api.birth(game, record);
+        if (want < 1 || want > VVFP_SKIN_TONE_COUNT) {
+            return;
+        }
+    } else if (s->choice == VVFP_SKIN_ALL_OWN) {
+        want = VVFP_SKIN_TONE_GAMES_OWN;
+    } else {
+        want = s->choice - VVFP_SKIN_ALL_FIRST_TONE + 1;
+    }
+    was = vvfp_skin_tone_of_entry(vvfp_skin_entry_of(s->api.get(game, record) & 0xFF));
+    if (was == want) {
+        return;
+    }
+    s->record[s->count] = record;
+    s->tone[s->count] = want;
+    s->was[s->count] = was;
+    ++s->count;
+}
+
+/* Keep the planned tones in one write (VvfpSkinToneSetMany logs each "Appearance changed"): 1 when kept (or
+   nothing to keep). */
+static int vvfp_skin_all_commit(const vvfp_skin_all *s, int game) {
+    if (s->count == 0) {
+        return 1;
+    }
+    return s->set_many != NULL && s->set_many(game, s->record, s->tone, s->count) == 1;
+}
+
+/* Put the tones back after a later step of the same OK failed. */
+static void vvfp_skin_all_undo(const vvfp_skin_all *s, int game) {
+    if (s->count != 0 && s->set_many != NULL) {
+        (void)s->set_many(game, s->record, s->was, s->count);
+    }
+}
+
+/* 1 when the window takes its price: `others` (what it already charges for) changed anyone, or tones
+   changed and a tone alone is not free (`free_alone`: the game's SKIN_TONE_FOR_ALL_FREE). */
+static int vvfp_skin_all_charges(int others, const vvfp_skin_all *s, int free_alone) {
+    return others > 0 || (!free_alone && s->count > 0);
+}
+#endif
+
 #endif /* VVFP_SKIN_TONE_H */

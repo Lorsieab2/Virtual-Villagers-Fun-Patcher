@@ -3368,6 +3368,14 @@ static struct {
 static vvfp_head_look_api forall_look_api;
 static int forall_look_offered;
 
+/* The "Skin tone:" list (native/shared/skin_tone.h).  1: a change of skin tone ALONE is free, like the
+   per-villager row (the owner has not decided; 0 makes it cost 450,000).  With anything else that changes,
+   the window's full price either way.  The Lost Children (which includes this file) names its own first. */
+#ifndef SKIN_TONE_FOR_ALL_FREE
+#define SKIN_TONE_FOR_ALL_FREE 1
+#endif
+static vvfp_skin_all forall_skin;
+
 /* A villager's original look for Reset to original, when known and in this window's ranges. */
 static int forall_original(const unsigned char *rec, int *head, int *body, int *mask) {
     return vvfp_original_look(1, rec, head, body, mask) && *head >= 0 && *head < 20 && *body >= 0
@@ -3398,6 +3406,18 @@ static void forall_plan_looks(vvfp_ax_look_plan *plan) {
         vvfp_ax_look_plan_add(plan, &forall_look_api, 1, rec,
                               forall_state.look[*(const int *)(rec + VV_GENDER_OFFSET) == VV_GENDER_MALE ? 0 : 1],
                               forall_state.reset && forall_original(rec, &h, &b, &m), &forall_state.rng);
+    }
+}
+
+/* The Skin tone list's tones for every occupied villager, planned first. */
+static void forall_plan_skins(vvfp_skin_all *plan) {
+    unsigned char *base = VV_MASK_MANAGER;
+    int i;
+    plan->count = 0;
+    for (i = 0; base != NULL && i < VV_MASK_SLOTS; i++) {
+        const unsigned char *rec = base + (size_t)i * VV_RECORD_STRIDE;
+        if (rec[VV_OCCUPIED_OFFSET] != 1) continue;
+        vvfp_skin_all_plan_add(plan, VV_STORY_GAME, rec, &forall_state.rng);
     }
 }
 
@@ -3578,6 +3598,7 @@ static void forall_start(HWND window) {
         appearance_repaint(window, cyclers[r]);
     }
     vvfp_ax_look_rows_init(window, forall_look_offered, forall_state.look);
+    vvfp_skin_all_start(window, &forall_skin);
 }
 
 static INT_PTR CALLBACK forall_dialog(HWND window, UINT message,
@@ -3631,6 +3652,9 @@ static INT_PTR CALLBACK forall_dialog(HWND window, UINT message,
             return TRUE;
         default:
             if (vvfp_ax_look_rows_command((unsigned int)id, forall_state.look)) {
+                return TRUE;
+            }
+            if (vvfp_skin_all_command(window, &forall_skin, (unsigned int)id, HIWORD(wparam))) {
                 return TRUE;
             }
             if (id == VVFP_AX_UNDO) {
@@ -3723,7 +3747,7 @@ int __stdcall ShowOriginsAppearanceForAll(int gamectx_ptr) {
     unsigned char *ctx = (unsigned char *)(UINT_PTR)(unsigned int)gamectx_ptr;
     int *tech;
     HWND owner;
-    int result, known, unknown;
+    int result, known, unknown, others, skin_only;
     static vvfp_ax_look_plan looks;
     char done[320];
     if (ctx == NULL) {
@@ -3732,6 +3756,7 @@ int __stdcall ShowOriginsAppearanceForAll(int gamectx_ptr) {
     tech = (int *)(ctx + VV_TECH_POINTS_OFFSET);
     vv1_mask_sidecar_load();      /* start from the persisted table */
     forall_look_offered = vvfp_head_look_find(VV_STORY_GAME, &forall_look_api);
+    vvfp_skin_all_open(&forall_skin, VV_STORY_GAME);
     vv1_prep_fullscreen();
     owner = GetForegroundWindow();
     result = (int)DialogBoxParamA(
@@ -3757,14 +3782,15 @@ int __stdcall ShowOriginsAppearanceForAll(int gamectx_ptr) {
                   || forall_state.female_mask != FORALL_NO_CHANGE
                   || forall_state.reset
                   || forall_state.look[0] != VVFP_AX_LEAVE || forall_state.look[1] != VVFP_AX_LEAVE;
-        if (!any) {
+        skin_only = !any && vvfp_skin_all_chosen(&forall_skin);
+        if (!any && !skin_only) {
             MessageBoxA(owner,
                         "No appearance options were selected. No tech points deducted.",
                         "Change Appearance for All", MB_OK | MB_ICONINFORMATION);
             return 0;
         }
     }
-    if (*tech < vvfp_story_price(VV_STORY_GAME, VV_FORALL_COST)) {
+    if (!(skin_only && SKIN_TONE_FOR_ALL_FREE) && *tech < vvfp_story_price(VV_STORY_GAME, VV_FORALL_COST)) {
         MessageBoxA(owner, "Not enough tech points. This upgrade costs 450,000.",
                     "Change Appearance for All", MB_OK | MB_ICONINFORMATION);
         return 0;
@@ -3792,12 +3818,22 @@ int __stdcall ShowOriginsAppearanceForAll(int gamectx_ptr) {
                     "Change Appearance for All", MB_OK | MB_ICONWARNING);
         return 0;
     }
-    if (forall_apply() + looks.count <= 0) {
+    /* The tones right after the looks, in one write; a failure puts the looks back. */
+    forall_plan_skins(&forall_skin);
+    if (!vvfp_skin_all_commit(&forall_skin, VV_STORY_GAME)) {
+        vvfp_ax_look_plan_undo(&looks, &forall_look_api, VV_STORY_GAME);
+        MessageBoxA(owner, VVFP_SKIN_ALL_FAILED_TEXT, "Change Appearance for All", MB_OK | MB_ICONWARNING);
+        return 0;
+    }
+    others = forall_apply() + looks.count;
+    if (others + forall_skin.count <= 0) {
         return 0;                 /* nothing actually applied -> no charge */
     }
-    *tech -= vvfp_story_price(VV_STORY_GAME, VV_FORALL_COST);
-    vvfp_ax_applied_text(done, "Change Appearance for All applied to every villager.", forall_state.reset,
-                         unknown);
+    if (vvfp_skin_all_charges(others, &forall_skin, SKIN_TONE_FOR_ALL_FREE)) {
+        *tech -= vvfp_story_price(VV_STORY_GAME, VV_FORALL_COST);
+    }
+    vvfp_ax_applied_text(done, others <= 0 && SKIN_TONE_FOR_ALL_FREE ? VVFP_SKIN_ALL_FREE_TEXT
+                         : "Change Appearance for All applied to every villager.", forall_state.reset, unknown);
     MessageBoxA(owner, done, "Change Appearance for All", MB_OK | MB_ICONINFORMATION);
     return 1;
 }
