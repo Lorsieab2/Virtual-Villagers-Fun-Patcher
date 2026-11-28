@@ -1642,8 +1642,9 @@ Each villager's Change Appearance window has a Skin tone list (Game's own or
 any of the ten tones) and Reset to birth tone; a tone change alone costs
 nothing. Change Appearance for All has one Skin tone list for everyone (Leave
 as is, Random, Reset to birth tone, Game's own or one of the ten tones); a
-skin tone change alone costs nothing there for now, and together with any
-other change the window's full price. In A New Home with Grey Hair at 55, the
+skin tone change alone costs nothing there too (the owner: "Skin tones and
+gender should be free"), and together with any other change the window's
+full price. In A New Home with Grey Hair at 55, the
 grey heads are drawn in the villager's tone too. Not yet seen in a running
 game.
 

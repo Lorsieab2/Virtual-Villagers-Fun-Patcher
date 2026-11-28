@@ -3369,7 +3369,7 @@ static vvfp_head_look_api forall_look_api;
 static int forall_look_offered;
 
 /* The "Skin tone:" list (native/shared/skin_tone.h).  1: a change of skin tone ALONE is free, like the
-   per-villager row (the owner has not decided; 0 makes it cost 450,000).  With anything else that changes,
+   per-villager row (the owner, 2026-11-28: "Skin tones and gender should be free"; 0 would make it cost 450,000).  With anything else that changes,
    the window's full price either way.  The Lost Children (which includes this file) names its own first. */
 #ifndef SKIN_TONE_FOR_ALL_FREE
 #define SKIN_TONE_FOR_ALL_FREE 1

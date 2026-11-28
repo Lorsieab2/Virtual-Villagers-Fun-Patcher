@@ -226,8 +226,9 @@ static int vvfp_skin_window_keep(HWND window, vvfp_skin_window *w, int game, con
    default), Random (any of the ten, each villager rolled alone), Reset to birth tone (a villager with no
    birth tone kept is left as is), Game's own, then the ten tones.  Shown only when the tone is drawn.
 
-   THE PRICE: each game's window names its own SKIN_TONE_FOR_ALL_FREE.  1 (now): a change of skin tone ALONE
-   is free, like the per-villager row; 0: it costs the window's normal price.  A change that also changes
+   THE PRICE: each game's window names its own SKIN_TONE_FOR_ALL_FREE.  1 (the owner, 2026-11-28: "Skin tones
+   and gender should be free"): a change of skin tone ALONE is free, like the per-villager row; 0: it would cost
+   the window's normal price.  A change that also changes
    anything the window already charges for keeps the window's normal full price either way
    (vvfp_skin_all_charges). */
 #define VVFP_SKIN_ALL_LEAVE      0

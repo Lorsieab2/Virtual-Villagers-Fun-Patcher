@@ -17,7 +17,7 @@
 #define VV_DETAILS_MASK_X_NUDGE_PX 4
 #define VV_STORY_GAME 2   /* Story / Cheat Upgrades: this is The Lost Children */
 /* Change Appearance for All's "Skin tone:" list (native/shared/skin_tone.h).  1: a change of skin tone ALONE
-   is free, like the per-villager row (the owner has not decided; 0 makes it cost 450,000).  With anything
+   is free, like the per-villager row (the owner, 2026-11-28: "Skin tones and gender should be free"; 0 would make it cost 450,000).  With anything
    else that changes, the window's full price either way. */
 #define SKIN_TONE_FOR_ALL_FREE 1
 #include "../vv1_origins_icons/vv1_origins_icons.c"

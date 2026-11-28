@@ -12,7 +12,7 @@
     },
     "task9_companion_c": {
       "path": "native/vv5_task9_origins/vv5_task9_origins.c",
-      "source_text_sha256": "40770F79631B4860856434E089AA261B04EA3463DACAD9E2E4F959004535F166"
+      "source_text_sha256": "62E438824A504A32833AB1DB7030EC32E05E1A17A88071FEF9FE15CC3A1D8A23"
     },
     "task9_companion_def": {
       "path": "native/vv5_task9_origins/vv5_task9_origins.def",

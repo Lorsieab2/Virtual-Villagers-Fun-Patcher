@@ -75925,6 +75925,34 @@
    "notes": "a patcher window"
   },
   {
+   "stem": "vvfp.shared/skin_tone.VVFP_SKIN_ALL_FAILED_TEXT.s0",
+   "english": "The skin tones could not be kept: the patcher's file for this save could not be written. Nothing was changed and no tech points have been deducted.",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "shared",
+   "notes": "a patcher window"
+  },
+  {
+   "stem": "vvfp.shared/skin_tone.VVFP_SKIN_ALL_FREE_TEXT.s0",
+   "english": "Change Appearance for All applied to every villager. Only skin tones changed, which is free: no tech points have been deducted.",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "shared",
+   "notes": "a patcher window"
+  },
+  {
    "stem": "vvfp.gui/rename_tribe.long_name_note",
    "english": "Allowed. This name is longer than the game keeps in its save, so the save keeps a short form of it. The game shows the whole name only with \"Render Unicode with In-Game Fonts\" or \"Use Unicode Font\" patched in; otherwise it shows the short form (for example \"Alexandria Montg...\").",
    "games": [
@@ -76122,34 +76150,6 @@
    ],
    "mechanism": "b",
    "context": "Game Mechanics window (the tick box beside Auto-refresh: show only the vital statistics and numbers)",
-   "notes": "a patcher window"
-  },
-  {
-   "stem": "vvfp.shared/skin_tone.VVFP_SKIN_ALL_FAILED_TEXT.s0",
-   "english": "The skin tones could not be kept: the patcher's file for this save could not be written. Nothing was changed and no tech points have been deducted.",
-   "games": [
-    "vv1",
-    "vv2",
-    "vv3",
-    "vv4",
-    "vv5"
-   ],
-   "mechanism": "b",
-   "context": "shared",
-   "notes": "a patcher window"
-  },
-  {
-   "stem": "vvfp.shared/skin_tone.VVFP_SKIN_ALL_FREE_TEXT.s0",
-   "english": "Change Appearance for All applied to every villager. Only skin tones changed, which is free: no tech points have been deducted.",
-   "games": [
-    "vv1",
-    "vv2",
-    "vv3",
-    "vv4",
-    "vv5"
-   ],
-   "mechanism": "b",
-   "context": "shared",
    "notes": "a patcher window"
   }
  ]
