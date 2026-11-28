@@ -119,8 +119,9 @@ slots instead (see the 256 VILLAGERS (EXPERIMENTAL) section below).
    Defaults), the share of show actions (25%), "Keep every new Heathen
    blue", the tribe's growth (tick "Heathen tribe grows" for Heathen babies,
    up to the tribe size; off by default, so no Heathen baby is conceived;
-   ticked at 50 in Owner's Defaults), "Room kept for believers" (20) and
-   "0.1-10x How Often the Tribe Changes" (1). Patch again after changing
+   ticked at 50 in Owner's Defaults), "Room kept for believers" (20),
+   "0.1-10x How Often the Tribe Changes" (1) and how busy the Heathens are
+   (Quiet, Normal or Lively; Normal unless chosen). Patch again after changing
    them. It replaces "Heathen Tribe Ages,
    Dies and Has Children", "All Heathens Leave Skeletons" and "Heathens can be
    selected in Island Events/Heathen-Exclusive Events"; a saved selection with
@@ -1743,8 +1744,9 @@ of its own:
 Every Heathen record in the logs is marked as a Heathen. Heathens never count
 in the Village Statistics. Heathens always leave 10 villager records free.
 Its Settings... button holds 0.1-10x Heathen Tribe Births, 0-10x New Heathen
-Arrivals (tick "New Heathens arrive"), the share of show actions and Keep
-every new Heathen blue; patch again after changing them. It replaces "Heathen
+Arrivals (tick "New Heathens arrive"), the share of show actions, Keep
+every new Heathen blue and how busy the Heathens are (Quiet, Normal or
+Lively); patch again after changing them. It replaces "Heathen
 Tribe Ages, Dies and Has Children", "All Heathens Leave Skeletons" and
 "Heathens can be selected in Island Events/Heathen-Exclusive Events": a saved
 selection with any of them ticks it. Not yet seen in a running game.

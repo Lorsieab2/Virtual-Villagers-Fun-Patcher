@@ -232,7 +232,8 @@ class PatchSettingsWindows(unittest.TestCase):
         self.assertEqual((saved["heathen_tribe_max"], saved["heathen_room_kept"], saved["heathen_change_multiplier"]),
                          (60, 25, 2))
         self.assertEqual(self.read["heathen"], {"births": 0.5, "arrivals": 2.5, "show_percent": 40,
-                                                "keep_blue": True, "tribe_max": 60, "room_kept": 25, "change": 2},
+                                                "keep_blue": True, "tribe_max": 60, "room_kept": 25, "change": 2,
+                                                "busyness": "normal"},
                          "read back and handed to the next patch")
 
 

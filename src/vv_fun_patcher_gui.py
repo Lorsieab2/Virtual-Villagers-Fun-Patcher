@@ -99,6 +99,8 @@ from vv_fun_patcher import (
     HEATHEN_TRIBE_MAX_DEFAULT,
     HEATHEN_TRIBE_MAX_OWNERS_DEFAULT,
     HEATHEN_TRIBE_MAX_RANGE,
+    HEATHEN_BUSYNESS_CHOICES,
+    HEATHEN_BUSYNESS_DEFAULT,
     migrated_fun_patch_ids,
     set_heathen_evolution,
     conflict_ids,
@@ -232,7 +234,7 @@ PATCH_SETTINGS_ROWS = {
     "heathen_tribe_evolution": ("_fill_heathen_evolution_settings",
                                 ("heathen_tribe_births_multiplier", "heathen_arrivals_multiplier",
                                  "heathen_show_percent", "heathen_keep_blue", "heathen_tribe_max",
-                                 "heathen_room_kept", "heathen_change_multiplier")),
+                                 "heathen_room_kept", "heathen_change_multiplier", "heathen_busyness")),
 }
 # Heathen Tribe Expansion and Evolution's Settings window (_fill_heathen_evolution_settings): its words, shown in the
 # player's language (the template rows vvfp.gui/heathen_evolution.*, scripts/build_patch_text_inventory.py).
@@ -250,9 +252,11 @@ HEATHEN_TRIBE_TICK = "Heathen tribe grows (babies are conceived, up to the tribe
 HEATHEN_TRIBE_LABEL = "Heathen tribe size (most living Heathens):"
 HEATHEN_ROOM_LABEL = "Room kept for believers (villager records always left free):"
 HEATHEN_CHANGE_LABEL = "0.1-10x How Often the Tribe Changes:"
+HEATHEN_BUSY_LABEL = "How busy the Heathens are:"
+HEATHEN_BUSY_NAMES = ("Quiet", "Normal", "Lively")       # HEATHEN_BUSYNESS_CHOICES, in order
 HEATHEN_SETTINGS_TEXTS = (HEATHEN_SETTINGS_INTRO, HEATHEN_BIRTHS_LABEL, HEATHEN_ARRIVALS_TICK, HEATHEN_ARRIVALS_LABEL,
                           HEATHEN_SHOW_LABEL, HEATHEN_KEEP_BLUE_LABEL, HEATHEN_TRIBE_TICK, HEATHEN_TRIBE_LABEL,
-                          HEATHEN_ROOM_LABEL, HEATHEN_CHANGE_LABEL)
+                          HEATHEN_ROOM_LABEL, HEATHEN_CHANGE_LABEL, HEATHEN_BUSY_LABEL, *HEATHEN_BUSY_NAMES)
 # No Safeguards for Island Events (and Additional Events too) sits under Classic VV Difficulty in the main list (the
 # owner, 2026-11-15), with its title colour -- never ticked by it (off everywhere).
 NO_SAFEGUARDS_TAIL = "island_events_any_time"
@@ -293,11 +297,12 @@ ISLAND_EVENT_ADVISORY_CUSTOM = (
     "Player-created events may contain sensitive subjects. Their content and outcomes depend on the creator; review "
     "custom events before enabling them.")
 ISLAND_EVENT_ADVISORY_ANY_TIME = (
-    "Events that can kill a villager, make one disappear or lose a pregnancy can happen even in a small or new village.")
+    "Events that can kill or make disappear more than 2 villagers in one ending can happen even in a small or new "
+    "village.")
 ISLAND_EVENT_ADVISORY_PICK = (
-    "Warning: Pick Island Event and Custom Island Events ignore the island event safeguards (the 61-villager limit for "
-    "deadly events, rescue events, the opening events and a village in trouble). A picked or custom event can kill a "
-    "villager, make one disappear or lose a pregnancy at any time.")
+    "Warning: Pick Island Event and Custom Island Events ignore the island event safeguards (no more than 2 villagers "
+    "killed or made to disappear below 61 villagers, rescue events, the opening events and a village in trouble). "
+    "A picked or custom event can kill a villager, make one disappear or lose a pregnancy at any time.")
 ISLAND_EVENT_INFO_NOTE = (
     "Original game events and their appearance rates remain unchanged. New events can take the place of natural "
     "island events (never rescue events or the two opening events). "
@@ -695,7 +700,7 @@ def saved_solidarity_strength(settings: dict) -> int | float:
 
 
 def saved_tech_cost_multiplier(settings: dict):
-    """The 0.1-10x Tech Cost multiplier a settings file holds (saved_multiplier; default 3)."""
+    """The 0.1-10x Tech Cost multiplier a settings file holds (saved_multiplier; default 1)."""
     return saved_multiplier(settings, "tech_cost_multiplier", TECH_COST_MULTIPLIER_RANGE, TECH_COST_MULTIPLIER_DEFAULT)
 
 
@@ -754,6 +759,13 @@ def saved_heathen_tribe(settings: dict) -> tuple:
         room = HEATHEN_ROOM_DEFAULT
     change = saved_multiplier(settings, "heathen_change_multiplier", HEATHEN_CHANGE_RANGE, HEATHEN_CHANGE_DEFAULT)
     return tribe, room, change
+
+
+def saved_heathen_busyness(settings: dict) -> str:
+    """How busy the Heathens are, as a settings file holds it ("quiet", "normal", "lively"; "normal" when missing or
+    not readable)."""
+    chosen = settings.get("heathen_busyness") if isinstance(settings, dict) else None
+    return chosen if chosen in HEATHEN_BUSYNESS_CHOICES else HEATHEN_BUSYNESS_DEFAULT
 
 
 def saved_runtime_slider_multiplier(settings: dict, key: str):
@@ -1851,6 +1863,7 @@ class App(tk.Tk):
             self.heathen_tribe_var = tk.IntVar(value=HEATHEN_TRIBE_MAX_DEFAULT or HEATHEN_TRIBE_MAX_OWNERS_DEFAULT)
             self.heathen_room_var = tk.IntVar(value=HEATHEN_ROOM_DEFAULT)
             self.heathen_change_var = tk.DoubleVar(value=HEATHEN_CHANGE_DEFAULT)
+            self.heathen_busy_var = tk.StringVar(value=HEATHEN_BUSYNESS_DEFAULT)
             self.pair_rules: dict = {}  # Village Matchmaker's ticks, remembered
             self.tree_window: dict = {}  # the Family Tree Maker window's size and panes
             self.tree_style: dict = {}   # the Family Tree Maker's look, for the next new tree
@@ -2169,7 +2182,8 @@ class App(tk.Tk):
         # Heathen Tribe Expansion and Evolution's settings (its Settings window): what the patch writes follows them.
         for variable in (self.heathen_births_var, self.heathen_arrivals_on_var, self.heathen_arrivals_var,
                          self.heathen_show_var, self.heathen_keep_blue_var, self.heathen_tribe_on_var,
-                         self.heathen_tribe_var, self.heathen_room_var, self.heathen_change_var):
+                         self.heathen_tribe_var, self.heathen_room_var, self.heathen_change_var,
+                         self.heathen_busy_var):
             variable.trace_add("write", lambda *_args: self._heathen_evolution_changed())
         self._heathen_evolution_changed()   # the saved settings, loaded before the window was built
         # Each setting stays whole (its label, box or slider and "?" together) and goes to the next line
@@ -3286,6 +3300,14 @@ class App(tk.Tk):
         """
         for patch_id, variable in self.fun_patch_vars.items():
             variable.set(default_fun_patch_selection(patch_id))
+        # Every difficulty slider back to 1x, the stock game (the owner, 2026-11-27: "non-owner's default settings:
+        # all difficulty sliders are set to 1x or whatever vanilla stock is"); Owner's Defaults keeps its own.
+        for name, default in (("tech_cost_var", TECH_COST_MULTIPLIER_DEFAULT), ("meal_var", MEAL_MULTIPLIER_DEFAULT),
+                              ("sickness_var", SICKNESS_MULTIPLIER_DEFAULT)):
+            if hasattr(self, name):
+                getattr(self, name).set(default)
+        for variable in getattr(self, "runtime_slider_vars", {}).values():
+            variable.set(RUNTIME_SLIDER_DEFAULT)
         # Heathen Tribe Expansion and Evolution's settings as the defaults leave them: no new arrivals (decision 3).
         App._set_heathen_evolution_defaults(self, owners=False)
         self._last_fun_selection = set()
@@ -3560,6 +3582,7 @@ class App(tk.Tk):
             self.heathen_tribe_var.set(tribe if tribe > 0 else HEATHEN_TRIBE_MAX_OWNERS_DEFAULT)
             self.heathen_room_var.set(room)
             self.heathen_change_var.set(change)
+            self.heathen_busy_var.set(saved_heathen_busyness(data))
         if hasattr(self, "solidarity_var"):
             self.solidarity_var.set(float(set_village_solidarity_strength(saved_solidarity_strength(data))))
         saved_all = data.get("all_game_folders", data.get("all_game_exes", {}))
@@ -3625,6 +3648,7 @@ class App(tk.Tk):
             "heathen_tribe_max": App._heathen_tribe_max(self),
             "heathen_room_kept": App._heathen_room_kept(self),
             "heathen_change_multiplier": App._heathen_change(self),
+            "heathen_busyness": App._heathen_busyness(self),
             "village_solidarity_strength": village_solidarity_strength(),
             "fun_patches": self._selected_fun_patch_ids(),
             "pair_rules": self.pair_rules,
@@ -3755,12 +3779,20 @@ class App(tk.Tk):
         return App._slider_number(getattr(self, "heathen_change_var", None), HEATHEN_CHANGE_RANGE,
                                   HEATHEN_CHANGE_DEFAULT)
 
+    def _heathen_busyness(self) -> str:
+        """Quiet, Normal or Lively ("normal" unless chosen)."""
+        try:
+            chosen = self.heathen_busy_var.get()
+        except (tk.TclError, AttributeError):
+            chosen = HEATHEN_BUSYNESS_DEFAULT
+        return chosen if chosen in HEATHEN_BUSYNESS_CHOICES else HEATHEN_BUSYNESS_DEFAULT
+
     def _heathen_evolution_changed(self) -> None:
         """A Heathen Tribe Expansion and Evolution setting changed: the next patch writes it beside the companion."""
         set_heathen_evolution(births=App._heathen_births(self), arrivals=App._heathen_arrivals(self),
                               show_percent=App._heathen_show_percent(self), keep_blue=App._heathen_keep_blue(self),
                               tribe_max=App._heathen_tribe_max(self), room_kept=App._heathen_room_kept(self),
-                              change=App._heathen_change(self))
+                              change=App._heathen_change(self), busyness=App._heathen_busyness(self))
 
     def _set_heathen_evolution_defaults(self, owners: bool) -> None:
         """The row's settings as Default Patches (arrivals none) or Owner's Defaults (arrivals at 1) leave them:
@@ -3777,6 +3809,8 @@ class App(tk.Tk):
         self.heathen_tribe_on_var.set(owners)
         self.heathen_room_var.set(HEATHEN_ROOM_DEFAULT)
         self.heathen_change_var.set(HEATHEN_CHANGE_DEFAULT)
+        if hasattr(self, "heathen_busy_var"):
+            self.heathen_busy_var.set(HEATHEN_BUSYNESS_DEFAULT)
 
     def _whole_number_box(self, parent, label: str, variable, allowed: range, getter):
         """A label, a slider and a box for a whole number within `allowed`, saved at once (the show-percent row's
@@ -3884,6 +3918,13 @@ class App(tk.Tk):
         self._whole_number_box(room, gui_text(HEATHEN_ROOM_LABEL, 5), self.heathen_room_var, HEATHEN_ROOM_RANGE,
                                App._heathen_room_kept)
         self._help_button(room, "heathen_room_kept").pack(side="left", padx=(4, 0))
+        busy = ttk.Frame(frame)
+        busy.pack(fill="x", anchor="w", pady=(6, 2))
+        ttk.Label(busy, text=gui_text(HEATHEN_BUSY_LABEL, 5)).pack(side="left", padx=(0, 4))
+        for value, name in zip(HEATHEN_BUSYNESS_CHOICES, HEATHEN_BUSY_NAMES):
+            ttk.Radiobutton(busy, text=gui_text(name, 5), value=value, variable=self.heathen_busy_var,
+                            command=self._save_settings).pack(side="left", padx=(0, 6))
+        self._help_button(busy, "heathen_busyness").pack(side="left", padx=(4, 0))
 
     @staticmethod
     def _forget_trace(variable, trace) -> None:
