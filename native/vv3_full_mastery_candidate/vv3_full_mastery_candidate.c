@@ -4501,7 +4501,7 @@ static INT_PTR CALLBACK vv3_caf_dialog(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
 __declspec(dllexport) int __stdcall ShowVV3AppearanceForAll(void) {
     int *tech = (int *)(UINT_PTR)VV3_TECH_POINTS;
     INT_PTR result;
-    int changed, affected, skin_only;
+    int changed, affected, charged, skin_only;
     int counts[2] = { 0, 0 };
     static vvfp_ax_look_plan looks;
     char done[320];
@@ -4574,7 +4574,9 @@ __declspec(dllexport) int __stdcall ShowVV3AppearanceForAll(void) {
     } else {
         affected += looks.count;
     }
-    if (affected + caf_skin.count == 0) {
+    charged = affected;                 /* everything but the tones: what the price is for */
+    affected += caf_skin.count;
+    if (affected == 0) {
         const char *why;
         if (g_vv3_caf_mask_persist_failed) {
             why = "The selected masks could not be saved beside the active save. "
@@ -4603,10 +4605,10 @@ __declspec(dllexport) int __stdcall ShowVV3AppearanceForAll(void) {
             "Origins Upgrades", MB_OK | MB_ICONINFORMATION | MB_TOPMOST | MB_SETFOREGROUND);
         return 0;
     }
-    if (vvfp_skin_all_charges(affected, &caf_skin, SKIN_TONE_FOR_ALL_FREE)) {
+    if (vvfp_skin_all_charges(charged, &caf_skin, SKIN_TONE_FOR_ALL_FREE)) {
         *tech -= vvfp_story_price(3, VV3_CAF_COST);
     }
-    vvfp_ax_applied_text(done, affected == 0 && SKIN_TONE_FOR_ALL_FREE ? VVFP_SKIN_ALL_FREE_TEXT
+    vvfp_ax_applied_text(done, charged == 0 && SKIN_TONE_FOR_ALL_FREE ? VVFP_SKIN_ALL_FREE_TEXT
                          : "Change Appearance for All applied.", caf_reset, counts[1]);
     MessageBoxA(GetForegroundWindow(), done,
         "Origins Upgrades", MB_OK | MB_ICONINFORMATION | MB_TOPMOST | MB_SETFOREGROUND);

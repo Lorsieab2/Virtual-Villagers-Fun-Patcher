@@ -3237,8 +3237,9 @@ static int __stdcall ShowVv4AppearanceForAll(void) {
             "Change Appearance for All", MB_OK | MB_ICONWARNING | VV_MB_FRONT);
         return 0;
     }
-    others = vv4_apply_for_all() + looks.count;
-    affected = others + fa_skin.count;
+    affected = vv4_apply_for_all() + looks.count;
+    others = affected;                         /* everything but the tones: what the price is for */
+    affected += fa_skin.count;
     if (affected == 0) {
         MessageBoxA(owner,
             "No occupied villagers matched the selected appearance options. "
