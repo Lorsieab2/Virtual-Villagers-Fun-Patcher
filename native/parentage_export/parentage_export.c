@@ -4848,6 +4848,43 @@ static const char *born_as_line(int litter) {
          : "";     /* 4: A New Home's Golden Child (vv1_parentage), born at and kept at exactly 5 years (the owner, 2026-10-08; the owner's log: Lulu, 100) */
 }
 
+/* Skin Tones (when its row is on): the newborn in `child` gets the tone kept on the villager who carried it
+   (`carrier_name`, found by name among the living: never a guess between two of one name) at the conception;
+   a second or third baby of the same delivery copies the first (`first_of`, kept here for a few seconds).
+   A carrier with no tone kept for the baby (a pregnancy from before the patch) is left to the DLL's own
+   pass, which reads both parents' names -- except in A New Home, whose records name no parents: there the
+   DLL's rule on the carrier's tone is the only inheritance there is. */
+static void skin_tone_birth(int game_id, const char *carrier_name, const void *child) {
+    static const void *last_carrier, *last_child;
+    static DWORD last_tick;
+    const struct game_layout *g = game_id >= GAME_VV1 && game_id <= GAME_VV5 ? layout_of(game_id) : NULL;
+    const unsigned char *records = g != NULL ? villager_table(game_id) : NULL;
+    const unsigned char *carrier = NULL;
+    const void *first = NULL;
+    DWORD now = GetTickCount();
+    if (child == NULL || vvfp_skin_dll() == NULL || g == NULL || !layout_is_usable(g) || records == NULL
+        || !memory_is_readable(records, g->record_base + (size_t)g->slots * g->stride)) {
+        return;
+    }
+    if (carrier_name != NULL && carrier_name[0] != '\0') {
+        char key[MAX_NAME_BYTES];
+        copy_name_field((const unsigned char *)carrier_name, key, sizeof key, father_key_width(g));
+        carrier = find_record_by_name(g, records, key);
+    }
+    if (carrier != NULL && carrier == last_carrier && last_child != NULL && last_child != child
+        && (DWORD)(now - last_tick) < 5000u) {
+        first = last_child;                     /* a twin or triplet: the same delivery */
+    }
+    if (first == NULL && game_id != GAME_VV1 && (carrier == NULL || vvfp_skin_pending(game_id, carrier) == 0)) {
+        return;
+    }
+    if (vvfp_skin_born(game_id, child, carrier, first, 1) != 0 && first == NULL) {
+        last_carrier = carrier;
+        last_child = child;
+        last_tick = now;
+    }
+}
+
 /* The Birth record's text (WriteParentageBirth's arguments), with `note`
    -- a whole "  Note: ...\n" line, or NULL -- after the parents: the
    backfill's "Recorded afterwards" (arrival_backfill.inc).  `litter` is the
@@ -5354,43 +5391,6 @@ __declspec(dllexport) int __stdcall AppearanceChangedAtSave(int game_id, const v
 static const char *g_birth_note;
 /* WriteParentageBirthCarried's carrier (a man), or NULL. */
 static const char *g_birth_carrier;
-
-/* Skin Tones (when its row is on): the newborn in `child` gets the tone kept on the villager who carried it
-   (`carrier_name`, found by name among the living: never a guess between two of one name) at the conception;
-   a second or third baby of the same delivery copies the first (`first_of`, kept here for a few seconds).
-   A carrier with no tone kept for the baby (a pregnancy from before the patch) is left to the DLL's own
-   pass, which reads both parents' names -- except in A New Home, whose records name no parents: there the
-   DLL's rule on the carrier's tone is the only inheritance there is. */
-static void skin_tone_birth(int game_id, const char *carrier_name, const void *child) {
-    static const void *last_carrier, *last_child;
-    static DWORD last_tick;
-    const struct game_layout *g = game_id >= GAME_VV1 && game_id <= GAME_VV5 ? layout_of(game_id) : NULL;
-    const unsigned char *records = g != NULL ? villager_table(game_id) : NULL;
-    const unsigned char *carrier = NULL;
-    const void *first = NULL;
-    DWORD now = GetTickCount();
-    if (child == NULL || vvfp_skin_dll() == NULL || g == NULL || !layout_is_usable(g) || records == NULL
-        || !memory_is_readable(records, g->record_base + (size_t)g->slots * g->stride)) {
-        return;
-    }
-    if (carrier_name != NULL && carrier_name[0] != '\0') {
-        char key[MAX_NAME_BYTES];
-        copy_name_field((const unsigned char *)carrier_name, key, sizeof key, father_key_width(g));
-        carrier = find_record_by_name(g, records, key);
-    }
-    if (carrier != NULL && carrier == last_carrier && last_child != NULL && last_child != child
-        && (DWORD)(now - last_tick) < 5000u) {
-        first = last_child;                     /* a twin or triplet: the same delivery */
-    }
-    if (first == NULL && game_id != GAME_VV1 && (carrier == NULL || vvfp_skin_pending(game_id, carrier) == 0)) {
-        return;
-    }
-    if (vvfp_skin_born(game_id, child, carrier, first, 1) != 0 && first == NULL) {
-        last_carrier = carrier;
-        last_child = child;
-        last_tick = now;
-    }
-}
 
 /* WriteParentageBirth with the delivery's babies given: 1-3, or -1 when not
    known (no "Born as" line). */
