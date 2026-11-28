@@ -791,5 +791,26 @@ class QuickLayoutCheck(unittest.TestCase):
         self.assertTrue(sheets.quick_layout_check(self.described(False), after))
 
 
+@unittest.skipUnless(HAVE, "needs numpy and Pillow")
+class CompletedArt(unittest.TestCase):
+    """The owner, 2026-11-28: finished sheets move into <game folder>\\Completed Art.  Every command finds them
+    there as well as in the game's folder, and they stay the owner's (never rewritten)."""
+
+    def test_a_finished_sheet_is_found_in_completed_art(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder / sheets.COMPLETED_ART).mkdir()
+            (folder / "vv5_carrying.xcf").write_bytes(b"a")
+            (folder / sheets.COMPLETED_ART / "vv5_BigBodies.xcf").write_bytes(b"b")
+            self.assertEqual(sheets.xcf_path(folder, "vv5", "BigBodies"),
+                             folder / sheets.COMPLETED_ART / "vv5_BigBodies.xcf")
+            self.assertEqual(sheets.xcf_path(folder, "vv5", "carrying"), folder / "vv5_carrying.xcf")
+            self.assertEqual(sheets.xcf_path(folder, "vv5", "male_heads"), folder / "vv5_male_heads.xcf")
+            self.assertEqual([p.name for p in sheets.xcf_files(folder, "vv5")],
+                             ["vv5_BigBodies.xcf", "vv5_carrying.xcf"])
+            self.assertEqual(sheets.changed_by_the_owner("vv5", folder, ["BigBodies", "carrying"]),
+                             ["BigBodies", "carrying"], "no pin: both are the owner's")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -821,12 +821,29 @@ def _manifest(folder: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
 
 
+
+COMPLETED_ART = "Completed Art"   # <game folder>\Completed Art: the sheets the owner has finished (owner 2026-11-28)
+
+
+def xcf_path(folder: Path, game, stem) -> Path:
+    """<folder>/<game>_<stem>.xcf, or the same file in <folder>/Completed Art when the owner has moved it there."""
+    done = Path(folder) / COMPLETED_ART / f"{game}_{stem}.xcf"
+    return done if done.is_file() else Path(folder) / f"{game}_{stem}.xcf"
+
+
+def xcf_files(folder: Path, game) -> list:
+    """Every <game>_*.xcf of the game's folder and of its Completed Art folder, by name."""
+    folder = Path(folder)
+    return sorted(list(folder.glob(f"{game}_*.xcf")) + list((folder / COMPLETED_ART).glob(f"{game}_*.xcf")),
+                  key=lambda path: path.name)
+
+
 def changed_by_the_owner(game, folder: Path, stems) -> list[str]:
     """The sheets whose .xcf is there and is NOT the file this tool wrote (its SHA-256 differs from the one
     recorded, or none was recorded): the owner's work, never to be replaced."""
     pins = _manifest(folder).get(XCF_PINS, {})
     return [stem for stem in stems
-            if (folder / f"{game}_{stem}.xcf").is_file() and _file_sha(folder / f"{game}_{stem}.xcf") != pins.get(stem)]
+            if xcf_path(folder, game, stem).is_file() and _file_sha(xcf_path(folder, game, stem)) != pins.get(stem)]
 
 
 def painted_from_layer(layer):
@@ -891,7 +908,7 @@ def _prepare_workbench(game, images: Path, folder: Path, only, tmp: Path, fresh_
         Image.fromarray(np.concatenate([band[0] for band in bands], axis=0)).save(tall, compress_level=1)
         manifest[stem] = record
         made.append(stem)
-        xcf = folder / f"{game}_{stem}.xcf"
+        xcf = xcf_path(folder, game, stem)
         if fresh_backup and xcf.is_file():
             kept = folder / fresh_backup / xcf.name
             kept.parent.mkdir(parents=True, exist_ok=True)
@@ -935,7 +952,7 @@ def _finish_workbench(prepared: dict):
     """After GIMP: pin each .xcf written, and write the workbench's record."""
     game, folder, manifest = prepared["game"], prepared["folder"], prepared["manifest"]
     for stem in prepared["made"]:
-        manifest[XCF_PINS][stem] = _file_sha(folder / f"{game}_{stem}.xcf")
+        manifest[XCF_PINS][stem] = _file_sha(xcf_path(folder, game, stem))
     (folder / ".generated.json").write_text(json.dumps(manifest, indent=1), encoding="utf-8")
     return [f["xcf"] for f in prepared["files"]], prepared["kept"], prepared["unread"]
 
@@ -980,7 +997,7 @@ def pin_as_written(game, folder: Path, not_after: float):
     manifest = _manifest(folder)
     pins = manifest.setdefault(XCF_PINS, {})
     done = []
-    for path in sorted(folder.glob(f"{game}_*.xcf")):
+    for path in xcf_files(folder, game):
         stem = path.stem[len(game) + 1:]
         if stem not in pins and path.stat().st_mtime <= not_after:
             pins[stem] = _file_sha(path)
@@ -1017,7 +1034,7 @@ def import_workbench(game, folder: Path, only=None, same_for_all=False, source=N
     kept = []
     with tempfile.TemporaryDirectory() as tmp:
         files = [{"xcf": str(path), "out": str(Path(tmp) / path.stem[len(game) + 1:])}
-                 for path in sorted(folder.glob(f"{game}_*.xcf"))
+                 for path in xcf_files(folder, game)
                  if not only or path.stem[len(game) + 1:] in only]
         if not files:
             raise SystemExit(f"no {game}_*.xcf in {folder}")
@@ -1272,7 +1289,7 @@ def spread_tone(game, folder: Path, sheets=None, source=None, yes=False, backup=
     import datetime
     backup = backup or f"_before spread {datetime.date.today().isoformat()}"
     manifest = _manifest(folder)
-    paths = sorted(folder.glob(f"{game}_*.xcf"))
+    paths = xcf_files(folder, game)
     if sheets:
         wanted = {sheet_stem(game, sheet) for sheet in sheets}
         missing = wanted - {path.stem[len(game) + 1:] for path in paths}
@@ -1475,12 +1492,12 @@ def learn(games_and_images, root: Path, across=False, write=False, yes=False, le
     for game, images in games_and_images:
         folder = root / game
         base = Art(game, images, shipped=False)                 # the masks as first built: no edits, no rule
-        stems = {Path(name).stem: name for name in base.specs if (folder / f"{game}_{Path(name).stem}.xcf").is_file()}
+        stems = {Path(name).stem: name for name in base.specs if xcf_path(folder, game, Path(name).stem).is_file()}
         theirs = changed_by_the_owner(game, folder, list(stems))
         games.append({"game": game, "images": images, "folder": folder, "base": base, "stems": stems, "theirs": theirs,
                       "counts": {}, "manifest": _manifest(folder)})
     with tempfile.TemporaryDirectory() as tmp:
-        paths = [one["folder"] / f"{one['game']}_{stem}.xcf" for one in games for stem in one["theirs"]]
+        paths = [xcf_path(one["folder"], one["game"], stem) for one in games for stem in one["theirs"]]
         read = read_colour_layers(paths, Path(tmp)) if paths else {}
     for one in games:
         game, base, folder = one["game"], one["base"], one["folder"]
@@ -1492,7 +1509,7 @@ def learn(games_and_images, root: Path, across=False, write=False, yes=False, le
                 with_edits = Art(game, one["images"], folder / "edits", shipped=False).mask(name)
                 if _sha(with_edits) == record.get("skin_01.png"):
                     built = with_edits
-            skin, tones = owners_skin(read[one["folder"] / f"{game}_{stem}.xcf"], one["manifest"].get(stem, {}), built)
+            skin, tones = owners_skin(read[xcf_path(one["folder"], game, stem)], one["manifest"].get(stem, {}), built)
             if skin is None:
                 say(f"{game}_{stem}: yours, but no tone's skin differs from the build: nothing to learn from it")
                 continue
@@ -1540,7 +1557,7 @@ def learn(games_and_images, root: Path, across=False, write=False, yes=False, le
             continue
         free, unknown = [], []
         for stem in sorted(changes):
-            state, why = held_open(folder / f"{game}_{stem}.xcf")
+            state, why = held_open(xcf_path(folder, game, stem))
             if state == "open":
                 say(f"  {game}_{stem}: left alone: {why}")
             elif state == "unknown" and not yes:
@@ -1741,12 +1758,12 @@ def learn_outfits(games_and_images, root: Path, write=False, yes=False, radius=O
     for game, images in games_and_images:
         folder = root / game
         base = Art(game, images, shipped=False)
-        stems = {Path(name).stem: name for name in base.specs if (folder / f"{game}_{Path(name).stem}.xcf").is_file()}
+        stems = {Path(name).stem: name for name in base.specs if xcf_path(folder, game, Path(name).stem).is_file()}
         theirs = changed_by_the_owner(game, folder, list(stems))
         games.append({"game": game, "images": images, "folder": folder, "base": base, "stems": stems, "theirs": theirs,
                       "manifest": _manifest(folder)})
     with tempfile.TemporaryDirectory() as tmp:
-        paths = [one["folder"] / f"{one['game']}_{stem}.xcf" for one in games for stem in one["theirs"]
+        paths = [xcf_path(one["folder"], one["game"], stem) for one in games for stem in one["theirs"]
                  if one["base"].specs[one["stems"][stem]]["kind"] == "bodies"]
         read = read_colour_layers(paths, Path(tmp)) if paths else {}
     done = {}
@@ -1756,7 +1773,7 @@ def learn_outfits(games_and_images, root: Path, write=False, yes=False, radius=O
         for stem in one["theirs"]:
             name = one["stems"][stem]
             spec = base.specs[name]
-            path = folder / f"{game}_{stem}.xcf"
+            path = xcf_path(folder, game, stem)
             if path not in read:
                 say(f"{game}_{stem}: yours; not a body sheet, so nothing is carried from it yet")
                 continue
@@ -1802,7 +1819,7 @@ def learn_outfits(games_and_images, root: Path, write=False, yes=False, radius=O
             continue
         free, unknown = [], []
         for stem in sorted(changes):
-            state, why = held_open(folder / f"{game}_{stem}.xcf")
+            state, why = held_open(xcf_path(folder, game, stem))
             if state == "open":
                 say(f"  {game}_{stem}: left alone: {why}")
             elif state == "unknown" and not yes:
@@ -1889,10 +1906,10 @@ def orange_dry_run(games_and_images, root: Path, preview: Path | None = None, sa
         # Body sheets only: on the head sheets this rule took whole faces (the first dry run's pictures): a head's
         # complexion is its own, and nothing here tells a warm face from blond hair.
         stems = {Path(name).stem: name for name in art.specs
-                 if art.specs[name]["kind"] == "bodies" and (folder / f"{game}_{Path(name).stem}.xcf").is_file()}
+                 if art.specs[name]["kind"] == "bodies" and xcf_path(folder, game, Path(name).stem).is_file()}
         games.append((game, folder, art, stems, changed_by_the_owner(game, folder, list(stems))))
     with tempfile.TemporaryDirectory() as tmp:
-        paths = [folder / f"{game}_{stem}.xcf" for game, folder, _art, _stems, theirs in games for stem in theirs]
+        paths = [xcf_path(folder, game, stem) for game, folder, _art, _stems, theirs in games for stem in theirs]
         read = read_colour_layers(paths, Path(tmp)) if paths else {}
     tone = core.TONES[-1]
     for game, folder, art, stems, theirs in games:
@@ -1902,7 +1919,7 @@ def orange_dry_run(games_and_images, root: Path, preview: Path | None = None, sa
             h = art.specs[name]["cell"][1]
             now, own = built, np.zeros(built.shape, bool)
             if stem in theirs:
-                layers = read.get(folder / f"{game}_{stem}.xcf", {})
+                layers = read.get(xcf_path(folder, game, stem), {})
                 ebony = layers.get(f"skin_{len(core.TONES):02d}.png")
                 if ebony is not None and ebony.shape[:2] == built.shape:
                     now = painted_from_layer(ebony) & (stock[..., 3] > 0)
@@ -2043,18 +2060,18 @@ def orange_write(games_and_images, root: Path, yes=False, say=print, backup=None
         edits = folder / "edits"
         art = Art(game, images, edits if edits.is_dir() else None, shipped=False)
         stems = {Path(name).stem: name for name in art.specs
-                 if art.specs[name]["kind"] == "bodies" and (folder / f"{game}_{Path(name).stem}.xcf").is_file()}
+                 if art.specs[name]["kind"] == "bodies" and xcf_path(folder, game, Path(name).stem).is_file()}
         theirs = changed_by_the_owner(game, folder, list(stems))
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)
-            read = read_colour_layers([folder / f"{game}_{stem}.xcf" for stem in theirs], tmp / "read") if theirs else {}
+            read = read_colour_layers([xcf_path(folder, game, stem) for stem in theirs], tmp / "read") if theirs else {}
             files, plans = [], {}
             for stem, name in stems.items():
                 stock, built = art.stock(name), art.mask(name)
                 h = art.specs[name]["cell"][1]
                 now, own = built, np.zeros(built.shape, bool)
                 if stem in theirs:
-                    ebony = read.get(folder / f"{game}_{stem}.xcf", {}).get(f"skin_{len(core.TONES):02d}.png")
+                    ebony = read.get(xcf_path(folder, game, stem), {}).get(f"skin_{len(core.TONES):02d}.png")
                     if ebony is None or ebony.shape[:2] != built.shape:
                         say(f"  {game}_{stem} (yours): left alone: its Ebony layer could not be read")
                         continue
@@ -2063,7 +2080,7 @@ def orange_write(games_and_images, root: Path, yes=False, say=print, backup=None
                 out = orange_not_skin(stock, now, h) & ~own
                 if not out.any():
                     continue
-                path = folder / f"{game}_{stem}.xcf"
+                path = xcf_path(folder, game, stem)
                 state, why = held_open(path)
                 if state == "open" or (state == "unknown" and not yes):
                     say(f"  {game}_{stem}: left alone: {why}")
@@ -2336,7 +2353,7 @@ def quick_layout(root: Path, games, yes=False, backup=QUICK_LAYOUT_BACKUP, norma
     files, pins_before, done = [], {}, {}
     for game in games:
         folder = root / game
-        for path in sorted(folder.glob(f"{game}_*.xcf")):
+        for path in xcf_files(folder, game):
             state, why = held_open(path)
             if state == "open" or (state == "unknown" and not yes):
                 raise SystemExit(f"Nothing was changed: {path.name}: {why}. Save and close it in GIMP; run again "
@@ -2379,7 +2396,7 @@ def quick_layout(root: Path, games, yes=False, backup=QUICK_LAYOUT_BACKUP, norma
         pins = manifest.get(XCF_PINS, {})
         changed = False
         for stem, pin in list(pins.items()):
-            path = folder / f"{game}_{stem}.xcf"
+            path = xcf_path(folder, game, stem)
             if pins_before.get(str(path)) == pin and not done[path.name][0]:
                 pins[stem] = _file_sha(path)
                 changed = True

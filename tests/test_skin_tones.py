@@ -467,5 +467,20 @@ class ChangeAppearance(unittest.TestCase):
             self.assertIn(name, text)
             self.assertIn(name, dll)
 
+
+class RenamesReachTheTones(unittest.TestCase):
+    """A rename at a load (Last Names' Heathen surnames) or by Story Upgrades rekeys the kept tones: both rename
+    lists name "VVFP Skin Tones.dll", which exports VvfpVillagersRenamed (Codex, PR #900)."""
+
+    def test_both_rename_lists_name_skin_tones(self):
+        for path, start in (("native/vvfp_last_names/vvfp_last_names.c", "RENAME_OWNERS[] = {"),
+                            ("native/vvfp_story_upgrades/story_graph.inc", "CG_RENAME_OWNERS[] = {")):
+            with self.subTest(path=path):
+                text = (ROOT / path).read_text(encoding="utf-8")
+                self.assertIn('"VVFP Skin Tones.dll"', text.split(start, 1)[1].split("};", 1)[0])
+        self.assertIn("VvfpVillagersRenamed=", (ROOT / "native/vvfp_skin_tones/vvfp_skin_tones.def")
+                      .read_text(encoding="utf-8"))
+
+
 if __name__ == "__main__":
     unittest.main()

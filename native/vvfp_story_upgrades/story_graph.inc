@@ -6813,6 +6813,7 @@ static const char *const CG_RENAME_OWNERS[] = {
     "VVFP Last Names.dll", "VVFP VV1 Parentage.dll", "VVFP Parentage Export.dll", "VVFP Population Export.dll",
     "VVFP Gender Presentation.dll",
     "VVFP Heathens Keep Masks.dll",     /* the mask a convert wore as a Heathen, kept for when they go back */
+    "VVFP Skin Tones.dll",              /* each villager's tone and birth tone (Codex, PR #900) */
 };
 
 int __stdcall VvfpVillagersRenamed(int game, int slot, int count, const void *const *records,
