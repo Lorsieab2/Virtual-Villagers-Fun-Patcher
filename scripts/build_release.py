@@ -386,6 +386,8 @@ FILES = [
     # Fog of Doom Lets Red and Orange Heathens Listen and No Restrictions on Fog of Doom Conversions (New Believers).
     "data/vv5_fog_of_doom_every_heathen_listens_feature.json",
     # Skin Tones (scripts/build_skin_tones_feature.py).
+    "data/vv1_skin_tones_feature.json",
+    "data/vv2_skin_tones_feature.json",
     "data/vv3_skin_tones_feature.json",
     "data/vv4_skin_tones_feature.json",
     "data/vv5_skin_tones_feature.json",

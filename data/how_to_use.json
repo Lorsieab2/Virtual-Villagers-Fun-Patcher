@@ -1116,7 +1116,7 @@
       ]
     },
     {
-      "ids": ["vv3_skin_tones", "vv4_skin_tones", "vv5_skin_tones"],
+      "ids": ["vv1_skin_tones", "vv2_skin_tones", "vv3_skin_tones", "vv4_skin_tones", "vv5_skin_tones"],
       "guide": [
         "Off by default; on in Owner's Defaults; Select All does not tick it.",
         "Every villager gets one of ten skin tones and is drawn with it. Babies inherit it as they inherit heads:",
@@ -1126,7 +1126,8 @@
         "no real-life offense or controversy is intended.",
         "Patching makes the tones from your own game's pictures: it adds files to the patched game's Images folder and takes a few minutes the first time.",
         "Its Settings... button (usable while it is ticked) holds the Preferred skin tone: no preference, or a tone 4 in 5 randomly made villagers get.",
-        "Choosing a tone in Change Appearance is not there yet. Not yet seen in a running game."
+        "Change Appearance has a Skin tone list (Game's own or a tone) and Reset to birth tone; a tone change alone costs nothing.",
+        "Not yet seen in a running game."
       ]
     },
     {

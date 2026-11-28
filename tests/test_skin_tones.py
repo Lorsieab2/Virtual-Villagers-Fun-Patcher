@@ -378,6 +378,8 @@ class Harness(unittest.TestCase):
 
 # The Change Appearance windows that offer the Skin tone row (native/shared/skin_tone.h), game by game.
 CHANGE_APPEARANCE = {
+    1: ("native/vv1_origins_icons/vv1_origins_icons.rc", "native/vv1_origins_icons/vv1_origins_icons.c"),
+    2: ("native/vv2_origins_icons/vv2_origins_icons.rc", "native/vv2_origins_icons/vv2_origins_icons.c"),
     3: ("native/vv3_full_mastery_candidate/vv3_full_mastery_candidate.rc",
         "native/vv3_full_mastery_candidate/vv3_full_mastery_candidate.c"),
     4: ("native/vv4_origins_icons/vv4_origins_icons.rc", "native/vv4_origins_icons/vv4_origins_icons.c"),
@@ -409,7 +411,8 @@ class ChangeAppearance(unittest.TestCase):
             text = (ROOT / c).read_text(encoding="utf-8")
             with self.subTest(game=game):
                 self.assertTrue('#include "../shared/skin_tone.h"' in text
-                                or '#include "../shared/skin_tone_preview.h"' in text)
+                                or '#include "../shared/skin_tone_preview.h"' in text
+                                or '#include "../vv1_origins_icons/vv1_origins_icons.c"' in text)  # VV2: VV1's
                 for call in ("vvfp_skin_window_open(", "vvfp_skin_window_show(", "vvfp_skin_window_command(",
                              "vvfp_skin_window_undo(", "vvfp_skin_window_keep(",
                              "vvfp_skin_window_drawn("):

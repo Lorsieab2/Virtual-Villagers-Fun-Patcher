@@ -1459,6 +1459,10 @@ static int vv2_appearance_hair_head(int colour);
 /* Gender presentation (native/shared/gender_presentation.h): the other sex's look, kept on OK, free.  The
    preview's vv2_appearance_sex is the drawn sex. */
 static vvfp_gp_window vv2_appearance_gp;
+/* The skin tone (native/shared/skin_tone.h): kept on OK, free like the gender presentation, logged by
+   "VVFP Skin Tones.dll"; the preview drawn in it (appearance_draw_toned, the shared picker's). */
+static vvfp_skin_window vv2_appearance_skin;
+static int vv2_appearance_skin_kept;
 
 /* Every control as the chosen values say: the window's start, and after Undo changes or Reset to
    original. */
@@ -1468,6 +1472,7 @@ static void vv2_appearance_show(HWND window) {
         vv2_appearance_sex = vvfp_gp_window_sex(&vv2_appearance_gp, 2, vv2_appearance_live) == 1 ? 0 : 1;
     }
     vvfp_gp_window_show(window, &vv2_appearance_gp, 2, vv2_appearance_live);
+    vvfp_skin_window_show(window, &vv2_appearance_skin, 2, vv2_appearance_live);
     if (vv2_appearance_look_offered) {
         CheckRadioButton(window, IDC_VV2_LOOK_AUTO, IDC_VV2_LOOK_OLD, IDC_VV2_LOOK_AUTO + vv2_appearance_look);
     }
@@ -1494,12 +1499,18 @@ static INT_PTR CALLBACK vv2_appearance_dialog(
         return TRUE;
     } else if (message == WM_DRAWITEM) {
         DRAWITEMSTRUCT *item = (DRAWITEMSTRUCT *)lparam;
+        int tone = vvfp_skin_window_drawn(&vv2_appearance_skin);
         if (item->CtlID == IDC_BODY_PREVIEW) {
-            vv2_appearance_draw(item, vv2_appearance_body_bitmap(), vv2_appearance_body);
+            if (!appearance_draw_toned(item, tone, 0, !vv2_appearance_sex, 0, 0, vv2_appearance_body)) {
+                vv2_appearance_draw(item, vv2_appearance_body_bitmap(), vv2_appearance_body);
+            }
             return TRUE;
         }
         if (item->CtlID == IDC_HEAD_PREVIEW) {
-            vv2_appearance_draw(item, vv2_appearance_head_bitmap(), vv2_appearance_head);
+            if (!appearance_draw_toned(item, tone, 1, !vv2_appearance_sex, vv2_appearance_old, 0,
+                                       vv2_appearance_head)) {
+                vv2_appearance_draw(item, vv2_appearance_head_bitmap(), vv2_appearance_head);
+            }
             return TRUE;
         }
         if (item->CtlID == IDC_MASK_PREVIEW) {
@@ -1525,7 +1536,17 @@ static INT_PTR CALLBACK vv2_appearance_dialog(
             vv2_appearance_mask = vv2_appearance_open_mask;
             vv2_appearance_look = vv2_appearance_open_look;
             vv2_appearance_gp.on = vv2_appearance_gp.was;
+            vvfp_skin_window_undo(&vv2_appearance_skin);
             vv2_appearance_show(window);
+            return TRUE;
+        }
+        if (command == VVFP_AX_SKIN_LIST || command == VVFP_AX_SKIN_RESET) {
+            if (vv2_appearance_live != NULL
+                && vvfp_skin_window_command(window, &vv2_appearance_skin, 2, vv2_appearance_live, command,
+                                            HIWORD(wparam))) {
+                vv2_appearance_repaint(window, IDC_BODY_PREVIEW);
+                vv2_appearance_repaint(window, IDC_HEAD_PREVIEW);
+            }
             return TRUE;
         }
         if (command == VVFP_AX_PRESENTATION) {
@@ -1619,6 +1640,8 @@ static INT_PTR CALLBACK vv2_appearance_dialog(
         if (command == IDOK) {
             if (vv2_appearance_live != NULL) {
                 (void)vvfp_gp_window_keep(window, &vv2_appearance_gp, 2, vv2_appearance_live);
+                vv2_appearance_skin_kept = vvfp_skin_window_changed(&vv2_appearance_skin)
+                    && vvfp_skin_window_keep(window, &vv2_appearance_skin, 2, vv2_appearance_live);
             }
             EndDialog(window, 1);
             return TRUE;
@@ -2893,6 +2916,8 @@ int __stdcall ShowVV2AppearanceChooser(
     vv2_appearance_index = idx;
     vv2_appearance_rng = GetTickCount() | 1u;
     vvfp_gp_window_open(&vv2_appearance_gp, 2, record);
+    vvfp_skin_window_open(&vv2_appearance_skin, 2, record);
+    vv2_appearance_skin_kept = 0;
     gp_open = vv2_appearance_gp.was;
 
     result = DialogBoxParamA(
@@ -2908,8 +2933,8 @@ int __stdcall ShowVV2AppearanceChooser(
     look_changed = vv2_appearance_look_offered && vv2_appearance_look != look_was;
     same = vv2_appearance_head == orig_head && vv2_appearance_body == orig_body && vv2_appearance_mask == orig_mask;
     /* OK with nothing actually changed: write nothing, charge nothing. */
-    if (same && !look_changed && vv2_appearance_gp.was != gp_open) {
-        return 0;               /* only the gender presentation, kept on OK and free */
+    if (same && !look_changed && (vv2_appearance_gp.was != gp_open || vv2_appearance_skin_kept)) {
+        return 0;               /* only the gender presentation or the skin tone, kept on OK and free */
     }
     if (same && !look_changed) {
         ShowVV2UpgradeResult(VV2_ACT_DETAIL_APPEARANCE, VV2_RES_NO_CHANGE, 0, 0, 0, 0);

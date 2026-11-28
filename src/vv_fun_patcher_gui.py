@@ -369,10 +369,10 @@ def island_event_advisory(patch_id: str) -> tuple[str, bool] | None:
 # Fog of Doom Lets Red and Orange Heathens Listen and its modifier No Restrictions on Fog of Doom Conversions (New Believers).
 FOG_LISTENING_ID = "vv5_fog_of_doom_every_heathen_listens"
 FOG_NO_RESTRICTIONS_ID = "vv5_fog_of_doom_no_restrictions"
-# Skin Tones (The Secret City, The Tree of Life, New Believers so far).  The owner, 2026-11-28: OFF in the normal
+# Skin Tones (all five games).  The owner, 2026-11-28: OFF in the normal
 # defaults (Default Patches), ON in Owner's Defaults; Select All leaves it off, as it leaves every Owner's-Defaults-
 # only row.  SKIN_TONES_DEFAULT_ON is the one switch for the normal default.
-SKIN_TONES_IDS = ["vv%d_skin_tones" % game for game in (3, 4, 5)]
+SKIN_TONES_IDS = ["vv%d_skin_tones" % game for game in (1, 2, 3, 4, 5)]
 SKIN_TONES_DEFAULT_ON = False
 # Practicing Devotion Builds Faith and Divine Energy (New Believers).
 DEVOTION_FAITH_ID = "vv5_devotion_builds_faith"

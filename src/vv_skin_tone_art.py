@@ -443,6 +443,9 @@ def sheets_of(game: int):
     for sex in ("male", "female"):
         if game == 1:
             add(f"{sex}_heads.png", "heads", front=5, sex=sex)
+            # Grey Hair at 55's grey heads (native/vv1_grey_hair: shipped into Images before these are made;
+            # skipped when that patch is not in the game).  The DLL draws their copy for a grey villager.
+            add(f"vvfp_grey_{sex}_heads.png", "heads", front=5, sex=sex)
         elif game in (2, 3):
             add(f"{sex}_heads.png", "heads", front=5, sex=sex)
             add(f"{sex}_heads_old.png", "heads", front=5, sex=sex)

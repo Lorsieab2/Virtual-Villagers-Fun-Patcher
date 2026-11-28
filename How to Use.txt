@@ -1614,7 +1614,7 @@ Heathens who joined before this patch keep the look they have now; Repair Saves
 & Logs > Restore Heathen Masks... gives their own mask back to villagers who
 already went back. Runs on the Origins upgrades, which the patcher adds with it.
 
-SKIN TONES (THE SECRET CITY, THE TREE OF LIFE, NEW BELIEVERS)
+SKIN TONES (ALL FIVE GAMES)
 
 Off by default; on in Owner's Defaults; Select All does not tick it. Every
 villager gets one of ten skin tones (Porcelain, Fair, Light
@@ -1638,9 +1638,10 @@ already there with no tone and no known parents get any tone), or one tone
 that 4 in 5 of those villagers get, the rest one of the other nine. Babies
 always inherit, whatever is chosen. In The Tree of Life and New Believers the
 baby a villager holds is drawn in the baby's own tone, the one it is born with.
-Choosing a tone in Change Appearance is not
-there yet, and A New Home and The Lost Children do not have the patch yet. Not
-yet seen in a running game.
+Each villager's Change Appearance window has a Skin tone list (Game's own or
+any of the ten tones) and Reset to birth tone; a tone change alone costs
+nothing. In A New Home with Grey Hair at 55, the grey heads are drawn in the
+villager's tone too. Not yet seen in a running game.
 
 FOG OF DOOM LETS RED AND ORANGE HEATHENS LISTEN (NEW BELIEVERS)
 

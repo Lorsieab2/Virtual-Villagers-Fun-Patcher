@@ -207,7 +207,7 @@ class PatchSettingsWindows(unittest.TestCase):
         self.assertEqual(self.set["windows"], sorted([f"vv{g}_mie" for g in games]
                                                      + [f"vv{g}_unicode_font" for g in games]
                                                      + ["vv5_heathen_tribe_evolution"]
-                                                     + [f"vv{g}_skin_tones" for g in (3, 4, 5)]))
+                                                     + [f"vv{g}_skin_tones" for g in games]))
         self.assertEqual(self.set["settings_beside"]["vv5_heathen_tribe_evolution"], ["Settings..."])
         self.assertEqual(self.set["mie_buttons"], [f"vv{g}_mie" for g in games])
         for g in games:

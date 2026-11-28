@@ -1,4 +1,4 @@
-"""Write the "Skin Tones" rows: data/vv3_skin_tones_feature.json, vv4_..., vv5_... (the owner, 2026-11-06 and
+"""Write the "Skin Tones" rows: data/vv1_skin_tones_feature.json .. vv5_... (the owner, 2026-11-06 and
 2026-11-26: "implement the skin tone mod in all 5 games!! with inheritance and mixing").
 
 The row ships "VVFP Skin Tones.dll" (native/vvfp_skin_tones), started by VVFP More Companions.dll from the third word
@@ -7,9 +7,8 @@ Tones file, hands it down by the games' head rule, and draws each villager from 
 body sheets.  Those copies are made at patch time from the player's own pictures (src/vv_skin_tone_art.py,
 vv_fun_patcher._write_skin_tone_sheets): the game's art is never shipped.
 
-A New Home and The Lost Children have no row yet: the DLL keeps their tones but does not draw them, and the owner
-wants all five games, so the feature is not for release until they draw too.  Off in the normal defaults and Select All, on in Owner's Defaults
-(the owner, 2026-11-28).
+All five games have the row (A New Home and The Lost Children since their engine draws were spliced).  Off in the
+normal defaults and Select All, on in Owner's Defaults (the owner, 2026-11-28).
 
 One command after the DLL's source changes: this script builds it (scripts/build_vvfp_skin_tones.ps1) and pins it by
 SHA-256 in the rows.  --no-build pins what is already built.
@@ -31,9 +30,10 @@ NAME = "Skin Tones"
 DLL_NAME = "VVFP Skin Tones.dll"
 DLL = ROOT / "assets" / "skin_tones" / DLL_NAME
 SOURCE = ROOT / "native" / "vvfp_skin_tones" / "vvfp_skin_tones.c"
-GAMES = (3, 4, 5)
+GAMES = (1, 2, 3, 4, 5)
 INSTALLED_BY = f"{DLL_NAME}, VvfpStartup (started by VVFP More Companions.dll, third word)"
-STOCK = {3: "Virtual Villagers - The Secret City.exe", 4: "Virtual Villagers - The Tree of Life.exe",
+STOCK = {1: "Virtual Villagers - A New Home.exe", 2: "Virtual Villagers - The Lost Children.exe",
+         3: "Virtual Villagers - The Secret City.exe", 4: "Virtual Villagers - The Tree of Life.exe",
          5: "Virtual Villagers - New Believers.exe"}
 
 
@@ -59,6 +59,17 @@ def _stock_bytes(game: int, va: int, count: int) -> str:
 def sites(game: int) -> list[tuple[int, int, str]]:
     """(va, bytes replaced, what it is) of each site, read from the DLL's own tables."""
     text = SOURCE.read_text(encoding="utf-8")
+    if game in (1, 2):
+        body = text[text.index(f"static const st_old_draws VV{game}_OLD = {{"):]
+        body = body[:body.index("};")]
+        first, second = re.search(r"\{ 0x([0-9A-F]+)u, 0x([0-9A-F]+)u \}, 0x[0-9A-F]+u,", body).groups()
+        names = (("0x408AF0", "0x409410"), ("0x408740", "0x4093C0")) if game == 1 else (
+            ("0x408CF0", "0x409600"), ("0x408940", "0x4095B0"))
+        return [(int(va, 16), 8, f"the third instruction of the engine's sprite draw {entry} (reached through the "
+                                 f"thunk {thunk}), which draws every villager's head and body: the sprite is its "
+                                 "first argument; the routine's first two instructions are left alone"
+                                 + (" (\"VVFP VV1 Grey Hair.dll\" splices them)" if game == 1 else ""))
+                for va, (entry, thunk) in zip((first, second), names)]
     if game == 3:
         entry = int(re.search(r"#define VV3_VILLAGE_DRAW 0x([0-9A-F]+)u", text).group(1), 16)
         thunk = int(re.search(r"#define VV3_DRAW_THUNK 0x([0-9A-F]+)u", text).group(1), 16)
@@ -104,10 +115,13 @@ def description() -> str:
         "which takes a few minutes the first time. The game's own pictures are never changed, hair, eyes, clothes "
         "and masks keep the game's own colours, and patching without this patch leaves the copies out. Each "
         "villager's tone is kept in the save's own Skin Tones file and follows them through deaths, reloads and "
-        "renames; Back Up Saves copies it and Start Over clears it. **Not there yet:** choosing a tone in Change "
-        "Appearance; and the memorial list's figures and the parents' small figures on Villager Details keep the game's "
-        "own art. The baby a villager holds is drawn in the baby's own tone (The Tree of Life and New Believers), the "
-        "tone it will be born with. **Off by default and in Select All; on in Owner's Defaults.** **Works "
+        "renames; Back Up Saves copies it and Start Over clears it. Each villager's Change Appearance window has a Skin "
+        "tone list (Game's own or any of the ten tones) and Reset to birth tone; a skin tone change alone costs "
+        "nothing. In A New Home with Grey Hair at 55, the grey heads are drawn in the villager's tone too. **Not there "
+        "yet:** the memorial list's figures and the parents' small figures on Villager Details keep the game's own art, "
+        "and Change Appearance for All has no skin tone choice. The baby a villager holds is drawn in the baby's own "
+        "tone (The Tree of Life and New Believers), the tone it will be born with; in the other three games the held "
+        "baby keeps the game's own art. **Off by default and in Select All; on in Owner's Defaults.** **Works "
         "the same with every other patch and in every population mode.** **Not yet seen in a running game** (checked "
         f"by emulation of each game's own draw code). The companion is \"{DLL_NAME}\", started by VVFP More "
         "Companions.dll; nothing is written into a save or a villager record."
@@ -139,6 +153,12 @@ def row(game: int, dll_sha: str) -> dict:
             "Tones.txt\" (\"0\" no preference, else the tone 1..10), read at start: with a tone, 80 in 100 of the "
             "villagers given a random tone get it and the rest one of the other nine, each as likely; a baby's tone "
             "is always the head rule's. A missing or unreadable file is no preference.",
+            "A New Home and The Lost Children: at +7 of each engine sprite draw the villager is named by the draw "
+            "routine's own registers (ESI the game object; EDI the record in the Villager Details portrait and a "
+            "dialog's figure, EDI the count into the draw order in the village, EBP the map's pointer (VV1) or count "
+            "(VV2)), the routine found by the return address (or, from a patch's own hook, the first draw routine's "
+            "address above it on the stack); only the game object's villager sheets (and in A New Home \"VVFP VV1 "
+            "Grey Hair.dll\"'s grey heads, asked through Vv1GreyHairSheetFor) are changed.",
             "At each site below the sheet about to be drawn from is changed to the villager's tone's copy of it "
             "(\"vvfp_skin_<NN>_<the game's own file name>\" in Images), loaded the first time it is needed and only "
             "when every file of it is there; otherwise the game's own sheet is drawn.",

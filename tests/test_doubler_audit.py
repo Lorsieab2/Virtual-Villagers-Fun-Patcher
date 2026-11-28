@@ -405,9 +405,10 @@ class DoublerAuditDocumentationTests(unittest.TestCase):
         # when the integration rebuilt the companions its merges touched (181a51614), and again for the Tech menu's
         # Revive Buried/Disappeared Villagers button (native/shared/story_bridge.h).
         # Re-pinned for the Tech menu's Revive Buried/Disappeared Villagers button (native/shared/story_bridge.h).
+        # Re-pinned for Change Appearance's Skin tone row (native/shared/skin_tone.h).
         self.assertEqual(
             manifest["companion_files"][0]["sha256"],
-            "18490F508865F7AF77E29D3E818D5C213C36431DAD273057C095C9A94E1C3787",
+            "3AB410385D268A175A69E8C3D3466F0E9903EE2E734FF0C86EE4D0F2005B235C",
         )
         self.assertEqual(inventory["e9_tail_jumps_to_writers"], 0)
 
