@@ -25,7 +25,7 @@
     {
       "source": "assets/translations/VVFP Translations.dll",
       "destination": "VVFP Translations.dll",
-      "sha256": "E5092971BCDF5C41D940AB1786C5CE1D0EFA16E842B605A97CFB96F18F47D38E"
+      "sha256": "43C925EC3A5603C26AF064ED5D95B695E439565E6604503CBCDC8A7D10371E11"
     }
   ],
   "patches": [],

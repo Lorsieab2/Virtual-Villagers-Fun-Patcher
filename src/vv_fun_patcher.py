@@ -505,6 +505,9 @@ MEAL_MULTIPLIER_SAFE_MAXIMUM = 64
 # it at every publish of a build with the row; the companion acts only when 2 x N is not whole.
 MEAL_SCALE_DLL = "VVFP Meal Scale.dll"
 MEAL_SCALE_CHOICE_FILE = "VVFP Meal Scale.txt"
+# Skin Tones' preferred skin tone beside "VVFP Skin Tones.dll" (src/vv_skin_tones.py CHOICE_FILE; owned like the
+# other setting files, so a re-patch without the row drops it).
+SKIN_TONES_CHOICE_FILE = "VVFP Skin Tones.txt"
 
 
 def meal_in_bytes(multiplier) -> bool:
@@ -11997,7 +12000,7 @@ def _patcher_owned_companion_keys(build: Build, output_folder: Path) -> set[str]
     # (an older patcher's layout) or in the patcher's folder, instead of carrying them over as the player's.
     for setting in (LOUDER_FLUTES_CHOICE_FILE, ISLAND_FREQUENCY_CHOICE_FILE, MEAL_SCALE_CHOICE_FILE,
                     UNICODE_FONT_CHOICE_FILE, MORE_COMPANIONS_CHOICE_FILE, vv_village_scores.SOLIDARITY_CHOICE_FILE,
-                    *(slider.choice_file for slider in RUNTIME_SLIDERS)):
+                    SKIN_TONES_CHOICE_FILE, *(slider.choice_file for slider in RUNTIME_SLIDERS)):
         own(setting)
     for feature in _load_fun_patch_records():
         if feature.raw.get("game_id") != build.id:
@@ -14391,6 +14394,8 @@ def _game_opened_relatives(
                                          / _font_file_name_for_companion(_unicode_font_file)))
             if item.get("destination") == vv_village_scores.SOLIDARITY_DLL:
                 relatives.append(str(installed.parent / vv_village_scores.SOLIDARITY_CHOICE_FILE))
+            if str(item.get("destination", "")).casefold() == SKIN_TONES_DLL.casefold():
+                relatives.append(str(installed.parent / SKIN_TONES_CHOICE_FILE))
             if str(item.get("destination", "")).casefold() == "vvfp translations.dll":
                 relatives.append(str(Path(patcher_files.PATCHER_FILES_FOLDER) / "Translation" / "Translation.txt"))
     if relatives:

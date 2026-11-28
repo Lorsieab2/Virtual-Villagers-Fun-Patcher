@@ -397,14 +397,52 @@ class ChangeAppearance(unittest.TestCase):
         for game, (rc, _) in CHANGE_APPEARANCE.items():
             text = (ROOT / rc).read_text(encoding="utf-8")
             with self.subTest(game=game):
-                self.assertEqual(text.count('"Skin tone:", 3508,'), 2)
-                self.assertEqual(text.count("COMBOBOX    3509,"), 2)
+                # the two per-villager dialogs, and Change Appearance for All's list (no Reset button there)
+                self.assertEqual(text.count('"Skin tone:", 3508,'), 3)
+                self.assertEqual(text.count("COMBOBOX    3509,"), 3)
                 self.assertEqual(text.count('"Reset to birth tone", 3515,'), 2)
                 for row in re.finditer(r'"Skin tone:", 3508, \d+, (\d+),', text):
+                    end = text.index("END", row.end())
+                    if '"Reset to birth tone", 3515,' not in text[row.end():end]:
+                        continue                          # Change Appearance for All: test_the_for_all_list
                     after = text.index('"Reset to birth tone", 3515,', row.end())
                     below = text[text.index("\n", after):text.index("END", after)]
                     ys = [int(y) for y in re.findall(r", -?\d+, \d+, (\d+), \d+, \d+", below)]
                     self.assertTrue(ys and min(ys) >= int(row.group(1)) + 12, (game, ys))
+
+    def test_the_for_all_list(self) -> None:
+        """Change Appearance for All: one Skin tone list for everyone on the Undo / OK row's free right-hand side
+        (dialog 204 in A New Home, 214 in the others), filled and planned through skin_tone.h, kept right after the
+        head looks, and a tone change alone free while the game's SKIN_TONE_FOR_ALL_FREE is 1."""
+        import re
+        sources = {1: "native/vv1_origins_icons/vv1_origins_icons.c", 2: "native/vv2_origins_icons/vv2_origins_icons.c",
+                   3: "native/vv3_full_mastery_candidate/vv3_full_mastery_candidate.c",
+                   4: "native/vv4_origins_icons/vv4_origins_icons.c",
+                   5: "native/vv5_task9_origins/vv5_task9_origins.c"}
+        for game, (rc, _) in CHANGE_APPEARANCE.items():
+            text = (ROOT / rc).read_text(encoding="utf-8")
+            dialog = "204 DIALOGEX" if game == 1 else "214 DIALOGEX"
+            body = text[text.index(dialog):]
+            body = body[:body.index("\nEND")]
+            source = (ROOT / sources[game]).read_text(encoding="utf-8")
+            with self.subTest(game=game):
+                label = re.search(r'"Skin tone:", 3508, (\d+), (\d+), (\d+), (\d+)', body)
+                combo = re.search(r"COMBOBOX    3509, (\d+), (\d+), (\d+),", body)
+                self.assertTrue(label and combo)
+                cancel = re.search(r'"Cancel", 2, (\d+), \d+, (\d+),', body)
+                self.assertGreater(int(label.group(1)), int(cancel.group(1)) + int(cancel.group(2)))
+                self.assertLessEqual(int(combo.group(1)) + int(combo.group(3)), 614)
+                self.assertNotIn("3515", body)
+                self.assertRegex(source, r"#define SKIN_TONE_FOR_ALL_FREE 1")
+                for call in ("vvfp_skin_all_open(", "vvfp_skin_all_start(", "vvfp_skin_all_command(",
+                             "vvfp_skin_all_plan_add(", "vvfp_skin_all_commit(", "vvfp_skin_all_charges(",
+                             "VVFP_SKIN_ALL_FREE_TEXT", "VVFP_SKIN_ALL_FAILED_TEXT"):
+                    self.assertIn(call, source)
+                looks = source.rindex("vvfp_ax_look_plan_commit(")
+                self.assertLess(looks, source.rindex("vvfp_skin_all_commit("))
+        shared = (ROOT / "native/shared/skin_tone.h").read_text(encoding="utf-8")
+        self.assertIn('"VvfpSkinToneSetMany"', shared)
+        self.assertIn("return others > 0 || (!free_alone && s->count > 0);", shared)
 
     def test_the_window_uses_it(self) -> None:
         for game, (_, c) in CHANGE_APPEARANCE.items():
