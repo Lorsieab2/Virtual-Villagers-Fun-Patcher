@@ -161,6 +161,7 @@
 #include "../shared/vv1_grey_hair.h"  /* the sheet Grey Hair at 55 draws a head from */
 #include "../shared/per_save.h"       /* the save's own folder (vv1_sex_log) */
 #include "../shared/sex_change.h"     /* a sex change keeps a villager's parents (VvfpVillagerSexChanged) */
+#include "../vvfp_skin_tones/skin_tone_rules.h"   /* VVFP_SKIN_TONES_DLL: the figures in each villager's tone */
 
 #define VV1_VILLAGE_STATE_PTR  (*(unsigned char **)0x0048AEDCu)   /* what 0x41D500 returns */
 #define VV1_VILLAGERS_PTR      (*(unsigned char **)0x0048B614u)   /* lazily built villager array */
@@ -2515,13 +2516,33 @@ static void *vv1_head_sheet(void *gameobj, const void *rec, void *sprite) {
     return state == 1 ? sheet_for(gameobj, rec, sprite) : sprite;
 }
 
+/* Skin Tones ("VVFP Skin Tones.dll", when its row is on): what is drawn here is not seen by its own draws, so
+   it is asked for each sheet -- the child's own (VvfpSkinToneSheetFor: the tone's copy of the young or grey
+   sheet), and each parent's (VvfpSkinToneParentSheet: the living parent of that name, or the departed one of
+   that name and looks).  Without it, or for the game's own tone, the sheet given. */
+typedef void *(__stdcall *vv1_skin_sheet_for_t)(int game, const void *record, void *sheet);
+typedef void *(__stdcall *vv1_skin_parent_sheet_t)(int game, const char *name, int head, int body, void *sheet);
+
+static void *vv1_skin_sheet(const void *rec, void *sheet) {
+    HMODULE dll = GetModuleHandleA(VVFP_SKIN_TONES_DLL);
+    vv1_skin_sheet_for_t f = dll ? (vv1_skin_sheet_for_t)(void *)GetProcAddress(dll, "VvfpSkinToneSheetFor") : NULL;
+    return f != NULL && sheet != NULL ? f(1, rec, sheet) : sheet;
+}
+
+static void *vv1_skin_parent(const char *name, int head, int body, void *sheet) {
+    HMODULE dll = GetModuleHandleA(VVFP_SKIN_TONES_DLL);
+    vv1_skin_parent_sheet_t f = dll ? (vv1_skin_parent_sheet_t)(void *)GetProcAddress(dll, "VvfpSkinToneParentSheet")
+                                    : NULL;
+    return f != NULL && sheet != NULL && name != NULL && name[0] != '\0' ? f(1, name, head, body, sheet) : sheet;
+}
+
 /* sub_437340's body draw, recomputed from the record: children grow with
    age (scale 100 + 2*(age/7), frame +0x20 + 11, y 253), adults are fixed
    (scale 200, frame 11, y 233); x 120, flag 1; the atlas by gender. */
 static void vv1_replay_body(void *wrapper, unsigned char *gameobj, const unsigned char *rec) {
     int age = *(const int *)(rec + VV1_AGE_OFFSET);
     int male = *(const int *)(rec + VV1_GENDER_OFFSET) == VV1_GENDER_MALE;
-    void *atlas = *(void **)(gameobj + (male ? VV1_MALE_BODY_ATLAS : VV1_FEMALE_BODY_ATLAS));
+    void *atlas = vv1_skin_sheet(rec, *(void **)(gameobj + (male ? VV1_MALE_BODY_ATLAS : VV1_FEMALE_BODY_ATLAS)));
     int row = *(const int *)(rec + VV1_BODY_OFFSET);
     if (age < VV1_ADULT_AGE) {
         vv1_replay_draw(wrapper, atlas, 0x78, 0xFD, row, *(const int *)(rec + VV1_ANIM_OFFSET) + 0xB, 2 * (age / 7) + 100, 1);
@@ -2530,11 +2551,13 @@ static void vv1_replay_body(void *wrapper, unsigned char *gameobj, const unsigne
     }
 }
 
-/* One parent figure: body cell then head cell, faded, at its spot. */
-static void vv1_draw_parent(void *renderer, unsigned char *gameobj, int male,
+/* One parent figure: body cell then head cell, faded, at its spot, in that parent's skin tone. */
+static void vv1_draw_parent(void *renderer, unsigned char *gameobj, int male, const char *name,
                             int head_row, int body_row, int cx) {
-    unsigned char *body_atlas = *(unsigned char **)(gameobj + (male ? VV1_MALE_BODY_ATLAS : VV1_FEMALE_BODY_ATLAS));
-    unsigned char *head_atlas = *(unsigned char **)(gameobj + (male ? VV1_MALE_HEAD_ATLAS : VV1_FEMALE_HEAD_ATLAS));
+    unsigned char *body_atlas = (unsigned char *)vv1_skin_parent(name, head_row, body_row,
+        *(void **)(gameobj + (male ? VV1_MALE_BODY_ATLAS : VV1_FEMALE_BODY_ATLAS)));
+    unsigned char *head_atlas = (unsigned char *)vv1_skin_parent(name, head_row, body_row,
+        *(void **)(gameobj + (male ? VV1_MALE_HEAD_ATLAS : VV1_FEMALE_HEAD_ATLAS)));
     int x = cx - VV1_CELL_W / 2;
     int y = VV1_PARENT_CY - VV1_CELL_H / 2;
     vv1_draw_cell(renderer, body_atlas, x, y, body_row,
@@ -2971,10 +2994,12 @@ __declspec(dllexport) int __stdcall Vv1ParentageDrawPortrait(void *gameobj, void
         return 0;
     }
     if (father_known) {
-        vv1_draw_parent(renderer, g, 1, (int)e->father_head - 1, (int)e->father_body - 1, VV1_FATHER_CX);
+        vv1_draw_parent(renderer, g, 1, e->father_name, (int)e->father_head - 1, (int)e->father_body - 1,
+                        VV1_FATHER_CX);
     }
     if (mother_known) {
-        vv1_draw_parent(renderer, g, 0, (int)e->mother_head - 1, (int)e->mother_body - 1, VV1_MOTHER_CX);
+        vv1_draw_parent(renderer, g, 0, e->mother_name, (int)e->mother_head - 1, (int)e->mother_body - 1,
+                        VV1_MOTHER_CX);
     }
     /* The parents stand behind the child, as in the later games: the stock
        body and head are drawn again over them with the stock arguments (the
@@ -2983,7 +3008,7 @@ __declspec(dllexport) int __stdcall Vv1ParentageDrawPortrait(void *gameobj, void
        pictures stay young). */
     vv1_replay_body(draw_wrapper, g, rec);
     if (args != NULL) {
-        vv1_replay_draw(draw_wrapper, vv1_head_sheet(g, rec, (void *)args[0]),
+        vv1_replay_draw(draw_wrapper, vv1_skin_sheet(rec, vv1_head_sheet(g, rec, (void *)args[0])),
                         args[1], args[2], args[3], args[4], args[5], args[6]);
     }
     male_child = *(const int *)(rec + VV1_GENDER_OFFSET) == VV1_GENDER_MALE;

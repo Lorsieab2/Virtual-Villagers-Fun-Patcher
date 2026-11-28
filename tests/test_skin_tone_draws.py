@@ -45,13 +45,13 @@ GAMES_OWN = 15
 DRAWS = {
     4: dict(alloc=0x470C5C, grid=0x40ABA0, one=0x40AB10, sheets=0x4C3B88, table=0x4E00E0,
             head=0x44EA00, body=0x44E960, head_sites=(0x467F36, 0x45F6BA, 0x45F99C),
-            body_sites=(0x4681C7, 0x45F616, 0x45F917), not_sites=(0x43D00F, 0x43CF8C),
+            body_sites=(0x4681C7, 0x45F616, 0x45F917), grave_sites=(0x43D00F, 0x43CF8C), graves=0x5025C8,
             carry_desc=0x4C37C8, carry_rows=6, carry_entry=0x466770, carry_item=0x1CDC, carry_draw=0x44C640,
             carry_args=3, carry_return=0x4680D7, detail=0x409AD0,
             detail_sites=(0x45F75E, 0x45F787, 0x45F7AF, 0x45FA4E, 0x45FA73, 0x45FA99)),
     5: dict(alloc=0x47BBDC, grid=0x40B0A0, one=0x40B010, sheets=0x4D1DA8, table=0x5258B8,
             head=0x451DA0, body=0x451D00, head_sites=(0x47233B, 0x466DB7, 0x4670CC),
-            body_sites=(0x472683, 0x466D17, 0x467047), not_sites=(0x43F8DF, 0x43F85C),
+            body_sites=(0x472683, 0x466D17, 0x467047), grave_sites=(0x43F8DF, 0x43F85C), graves=0x5481A8,
             carry_desc=0x4D1A78, carry_rows=7, carry_entry=0x4701C0, carry_item=0x1D0C, carry_draw=0x44F380,
             carry_args=4, carry_return=0x472551, detail=0x409D00,
             detail_sites=(0x466E81, 0x466EAA, 0x466ED3, 0x46717E, 0x4671A3, 0x4671C9)),
@@ -70,6 +70,77 @@ GRIDS = ((2, 1, 16, 30), (2, 3, 32, 30), (1, 3, 17, 30), (2, 1, 16, 30), (2, 3, 
 
 def have(game: int) -> bool:
     return HAVE_EMULATOR and stock_path(game).is_file() and DLL.is_file()
+
+
+# The Villager Details parents' draws (native/vvfp_skin_tones/vvfp_skin_tones.c VV2_DRAWS / VV3_DRAWS): the thunk,
+# its four calls (father's body, head, mother's body, head), the child's register, the parents' names and looks.
+PARENTS = {
+    2: dict(thunk=0x4095D0, sites=(0x4458B6, 0x4458DF, 0x44590D, 0x44593B), reg="edi", father=0x57D, mother=0x596,
+            looks=(0x5B0, 0x5B4, 0x5B8, 0x5BC), sheets=(6, 4, 2, 0)),
+    3: dict(thunk=0x409F80, sites=(0x456C05, 0x456C31, 0x456C5E, 0x456C8C), reg="esi", father=0xDF8, mother=0xE11,
+            looks=(0xE2C, 0xE30, 0xE34, 0xE38), sheets=(6, 4, 2, 0)),
+}
+
+
+def parent_draw(t, game: int, n: int, child: int, sheet: int) -> int:
+    """Run the Details parents' call number `n` as the game reaches it; the sheet the thunk is then given."""
+    p, d = t.p, PARENTS[game]
+    esp = STACK_TOP - 0x4000
+    args = (sheet, 0x50, 0xAA, 11, 0x3F4CCCCD)
+    for i, value in enumerate(args):
+        p.put32(esp + 4 * i, value)
+    regs = dict(esp=esp, esi=0x55555555, edi=0x22222222, ecx=0x0C0C0C0C, eax=0x0A0A0A0A, edx=0x0D0D0D0D,
+                ebx=0x11111111, ebp=0x33333333)
+    regs[d["reg"]] = child
+    for name, value in regs.items():
+        p.set_reg(name, value)
+    t.g.later()
+    site = d["sites"][n]
+    p.run(site, d["thunk"])
+    assert p.reg("esp") == esp - 4 and p.u32(esp - 4) == site + 5, "the call's own return address"
+    for name in ("esi", "edi", "ecx", "eax", "edx", "ebx", "ebp"):
+        assert p.reg(name) == regs[name], name
+    assert [p.u32(esp + 4 * i) for i in range(1, len(args))] == list(args[1:]), "the other arguments"
+    return p.u32(esp)
+
+
+def parents_family(t, game: int, own_tone=None):
+    """A child (tone 1) whose father Keoni4 lives (tone 4) and whose mother Lani5 died (tone 9 in her
+    snapshot); the child's record keeps their names and looks."""
+    d = PARENTS[game]
+    child = t.villager(0, i=3)
+    father = t.villager(0, i=4)
+    p = t.p
+    p.write(child + d["father"], b"Keoni4\0")             # (the parents' names are part of who the child is)
+    p.write(child + d["mother"], b"Lani5\0")
+    for at, value in zip(d["looks"], (4, 7, 6, 9)):
+        p.put32(child + at, value)
+    for record, tone in ((child, 1), (father, 4)):      # once both are in the village
+        t.g.later()
+        assert p.export("VvfpSkinToneSet", game, record, tone) == 1
+    path, data = snapshot_file(game, 1, [("Lani5", 1300, 6, 9, 9)])
+    t.g.disk.files[path] = data
+    return child, father
+
+
+def snapshot_file(game: int, slot: int, people: list[tuple[str, int, int, int, int]]) -> tuple[str, bytes]:
+    """The emulated disk's path and the bytes of a version-2 Revive snapshot file (src/vv_revive_backfill.py's
+    writer) holding (name, age at death, head, body, tone) for each departed villager."""
+    import vv_revive_backfill as rb
+    age_at, _sex, name_at, _cap, head_at, body_at = rb.LAYOUT[game][:6]
+    stride = {1: 0x3D8, 2: 0xE48C, 3: 0x1F8C, 4: 0x2E3C, 5: 0x2F44}[game]
+    snaps = []
+    for name, age, head, body, tone in people:
+        record = bytearray(stride)
+        record[name_at:name_at + len(name)] = name.encode()
+        struct.pack_into("<iii", record, 0, 0, 0, 0)
+        for at, value in ((age_at, age), (head_at, head), (body_at, body)):
+            struct.pack_into("<i", record, at, value)
+        data = b"".join(bytes(record[o:o + n]) for o, n in rb.SAVED[game])
+        snaps.append(rb.Snapshot(game, data, flags=rb.SKIN, skin_tone=tone, skin_birth=tone))
+    path = (f"C:\\Docs\\LDW\\Game\\Virtual Villagers Fun Patcher\\Save {slot}\\Data\\Revive Snapshots\\"
+            f"Virtual Villagers {game} Revive Snapshots - Save {slot}.dat")
+    return path.lower(), rb.build(game, snaps)
 
 
 class Draws:
@@ -214,9 +285,9 @@ class Draws:
             assert self.p.export("VvfpSkinToneSet", self.game, record, tone) == 1
         return record
 
-    def draw(self, site: int, record: int, sheet: int) -> int:
+    def draw(self, site: int, record: int, sheet: int, ebp: int = 0x33333333) -> int:
         """Run the site's `call` as the game reaches it; the sheet the draw would then use."""
-        p, head = self.p, site in self.d["head_sites"] or site == self.d["not_sites"][0]
+        p, head = self.p, site in self.d["head_sites"] or site == self.d["grave_sites"][0]
         count = 7 if head else 8
         esp = STACK_TOP - 0x4000
         out, point = p.alloc(8), p.alloc(8)
@@ -228,12 +299,12 @@ class Draws:
         self.fetched.clear()
         self.g.later()
         for name, value in (("esp", esp), ("esi", record), ("ecx", self.d["table"]), ("ebx", 0x11111111),
-                            ("edi", 0x22222222), ("ebp", 0x33333333)):
+                            ("edi", 0x22222222), ("ebp", ebp)):
             p.set_reg(name, value)
         p.run(site, site + 5)
         assert p.reg("esp") == esp + 4 * count, "the fetcher's arguments were not popped once"
         assert p.reg("eax") == point, "the fetcher's answer did not come back"
-        assert (p.reg("esi"), p.reg("ebx"), p.reg("edi"), p.reg("ebp")) == (record, 0x11111111, 0x22222222, 0x33333333)
+        assert (p.reg("esi"), p.reg("ebx"), p.reg("edi"), p.reg("ebp")) == (record, 0x11111111, 0x22222222, ebp)
         assert self.fetched == [(self.d["table"], args)], "the fetcher did not get the game's own arguments"
         return p.u32(out)
 
@@ -251,16 +322,15 @@ class _Base:
     def all_sites(self):
         """Every site of the game: (va, its stock five bytes, the opcode written there)."""
         d = DRAWS[self.GAME]
-        calls = self.sites() + [(va, d["detail"]) for va in d["detail_sites"]]
+        calls = (self.sites() + [(va, d["detail"]) for va in d["detail_sites"]]
+                 + list(zip(d["grave_sites"], (d["head"], d["body"]))))
         return [(va, self.stock_call(va, target), b"\xE8") for va, target in calls] + [
             (d["carry_entry"], CARRY_STOCK, b"\xE9")]
 
     def test_the_sites_are_the_games_own_calls(self):
         pe = pefile.PE(data=stock_exe(self.GAME))
         image, base = pe.get_memory_mapped_image(), pe.OPTIONAL_HEADER.ImageBase
-        d = DRAWS[self.GAME]
-        for va, stock, _ in self.all_sites() + [(d["not_sites"][0], self.stock_call(d["not_sites"][0], d["head"]), 0),
-                                                (d["not_sites"][1], self.stock_call(d["not_sites"][1], d["body"]), 0)]:
+        for va, stock, _ in self.all_sites():
             with self.subTest(site=hex(va)):
                 self.assertEqual(image[va - base:va - base + 5], stock)
 
@@ -305,8 +375,6 @@ class _Base:
                 now = t.p.read(va, 5)
                 self.assertEqual(now[:1], opcode)
                 self.assertNotEqual(now, stock)
-        for va, target in zip(DRAWS[self.GAME]["not_sites"], (DRAWS[self.GAME]["head"], DRAWS[self.GAME]["body"])):
-            self.assertEqual(t.p.read(va, 5), self.stock_call(va, target), "the memorial list is left alone")
         if self.GAME == 4:
             self.assertEqual(t.p.read(CLOTH_SACKS_SITE, 5), self.stock_call(CLOTH_SACKS_SITE, DRAWS[4]["carry_draw"]),
                              "the Cloth Sacks' carried-item call is left alone")
@@ -332,6 +400,66 @@ class _Base:
             self.assertEqual(t.p.read(va, 5), stock)
 
     # ---- the held baby ----------------------------------------------------------------------------
+
+    def test_the_memorial_list_reads_the_grave_in_ebp(self):
+        """Each memorial figure's grave comes from the roster's accessor into EBP (VV4 0x45D650 / VV5 0x464E70
+        on the roster); the fetches read its head +0x20 and body +0x24, the old-head test its age +0x1C."""
+        pe = pefile.PE(data=stock_exe(self.GAME))
+        image, base = pe.get_memory_mapped_image(), pe.OPTIONAL_HEADER.ImageBase
+        d = DRAWS[self.GAME]
+        body_va = d["grave_sites"][1]
+        before = image[body_va - base - 0x90:body_va - base]
+        self.assertIn(b"\x81\x7d\x1c\x4c\x04\x00\x00", before, "cmp dword [ebp+0x1c], 0x44c")
+        self.assertIn(b"\x8b\x55\x24", before, "mov edx, [ebp+0x24]")
+        head_va = d["grave_sites"][0]
+        self.assertIn(b"\x8b\x55\x20", image[head_va - base - 0x30:head_va - base], "mov edx, [ebp+0x20]")
+        accessor = image[body_va - base - 0x200:body_va - base]
+        self.assertIn(b"\xb9" + struct.pack("<I", d["graves"]), accessor, "mov ecx, <the roster>")
+        self.assertIn(b"\x8b\xe8", accessor, "mov ebp, eax")
+
+    def grave(self, n: int, name: str, age: int, head: int, body: int, base: int | None = None) -> int:
+        at = (DRAWS[self.GAME]["graves"] if base is None else base) + n * 0x5C
+        p = self.t.p
+        p.write(at, name.encode().ljust(0x19, b"\0"))
+        for off, value in ((0x1C, age), (0x20, head), (0x24, body)):
+            p.put32(at + off, value)
+        return at
+
+    def test_the_memorial_figure_is_drawn_in_the_departed_villagers_tone(self):
+        t = self.t = Draws(self.GAME)
+        d = DRAWS[self.GAME]
+        t.villager(0)                                   # a village to sync against
+        path, data = snapshot_file(self.GAME, 1, [("Malia", 1250, 6, 9, 8), ("Malia", 900, 2, 3, 2)])
+        t.g.disk.files[path] = data
+        for k in (0, 1):
+            t.picture(8, k)
+            t.picture(2, k)
+        grave = self.grave(2, "Malia", 1250, 6, 9)
+        head = t.draw(d["grave_sites"][0], 0x44444444, t.own[0], ebp=grave)
+        self.assertNotIn(head, t.own)
+        self.assertEqual(t.built[-1][0], "vvfp_skin_08_female_heads")
+        body = t.draw(d["grave_sites"][1], 0x44444444, t.own[1], ebp=grave)
+        self.assertNotIn(body, t.own)
+        self.assertEqual(t.built[-1][0], "vvfp_skin_08_female_bodies")
+        # the other Malia (another age at death, other looks): her own tone
+        other = self.grave(3, "Malia", 900, 2, 3)
+        t.draw(d["grave_sites"][0], 0x44444444, t.own[0], ebp=other)
+        self.assertEqual(t.built[-1][0], "vvfp_skin_02_female_heads")
+        # no snapshot of that person, a grave outside the roster (a mud-hut grave), a mask: the game's own
+        nobody = self.grave(4, "Malia", 1250, 7, 9)
+        self.assertEqual(t.draw(d["grave_sites"][0], 0x44444444, t.own[0], ebp=nobody), t.own[0])
+        outside = self.grave(0, "Malia", 1250, 6, 9, base=t.p.alloc(0x200))
+        self.assertEqual(t.draw(d["grave_sites"][0], 0x44444444, t.own[0], ebp=outside), t.own[0])
+        mask = t.p.alloc(0x40)
+        self.assertEqual(t.draw(d["grave_sites"][0], 0x44444444, mask, ebp=grave), mask)
+
+    def test_the_memorial_keeps_the_games_own_without_snapshots(self):
+        t = self.t = Draws(self.GAME)
+        d = DRAWS[self.GAME]
+        t.villager(0)
+        t.picture(8, 0)
+        grave = self.grave(2, "Malia", 1250, 6, 9)
+        self.assertEqual(t.draw(d["grave_sites"][0], 0x44444444, t.own[0], ebp=grave), t.own[0])
 
     def test_the_held_baby_is_drawn_in_its_own_tone_in_the_village(self):
         t = Draws(self.GAME)
@@ -654,6 +782,33 @@ class TheSecretCity(unittest.TestCase):
         expected = sorted((f"vvfp_skin_07_{SHEETS3[k]}",) + ((".png",) + GRIDS3[k] if GRIDS3[k][0] else GRIDS3[k][2:])
                           for k in range(8))
         self.assertEqual(sorted(t.built), expected, "each built once, by the game's own description")
+
+    def test_the_details_parents_are_drawn_in_their_own_tones(self):
+        pe = pefile.PE(data=stock_exe(3))
+        image, base = pe.get_memory_mapped_image(), pe.OPTIONAL_HEADER.ImageBase
+        d = PARENTS[3]
+        for site in d["sites"]:
+            self.assertEqual(image[site - base:site - base + 5], b"\xE8" + struct.pack("<i", d["thunk"] - (site + 5)))
+        # sheets: male bodies, male heads, female bodies, female heads; looks: the father's body, head, mother's...
+        for site, k, look in zip(d["sites"], d["sheets"], (d["looks"][1], d["looks"][0], d["looks"][3], d["looks"][2])):
+            block = image[site - base - 0x2C:site - base]
+            with self.subTest(site=hex(site)):
+                self.assertIn(struct.pack("<I", VV3["slots"] + VV3["slot_at"][k]), block)
+                self.assertIn(struct.pack("<I", look), block)
+        t = Draws3()
+        for k in range(8):
+            for tone in (1, 4, 9):
+                t.picture(tone, k)
+        child, _ = parents_family(t, 3)
+        for n, (k, tone) in enumerate(zip(d["sheets"], (4, 4, 9, 9))):
+            with self.subTest(call=n):
+                got = parent_draw(t, 3, n, child, t.own[k])
+                self.assertNotIn(got, t.own)
+                self.assertEqual(t.built[-1][0], f"vvfp_skin_{tone:02d}_{SHEETS3[k]}")
+        # a mother with no snapshot of those looks keeps the game's own; so does a register that is no villager
+        t.p.put32(child + d["looks"][2], 5)
+        self.assertEqual(parent_draw(t, 3, 3, child, t.own[0]), t.own[0])
+        self.assertEqual(parent_draw(t, 3, 0, 0x01234567, t.own[6]), t.own[6])
 
     def test_the_games_own_sheet_otherwise(self):
         t = Draws3()
@@ -993,6 +1148,37 @@ class _Old:
 class ANewHome(_Old, unittest.TestCase):
     GAME = 1
 
+    def test_show_parents_asks_for_the_childs_and_each_parents_sheet(self):
+        """VVFP VV1 Parentage.dll draws the parents and the child again from its own code: VvfpSkinToneSheetFor
+        and VvfpSkinToneParentSheet hand it the tone's copies."""
+        t = DrawsOld(1)
+        for tone in (3, 5, 7):
+            t.pictures(tone)
+        child = t.villager(0, i=3)
+        father = t.villager(0, i=4)
+        p = t.p
+        for record, tone in ((child, 3), (father, 5)):
+            t.g.later()
+            self.assertEqual(p.export("VvfpSkinToneSet", 1, record, tone), 1)
+        path, data = snapshot_file(1, 1, [("Lani5", 1300, 6, 9, 7)])
+        t.g.disk.files[path] = data
+        t.g.later()
+        got = p.export("VvfpSkinToneSheetFor", 1, child, t.own[0])
+        self.assertNotIn(got, t.own)
+        self.assertEqual(t.built[-1][0], "vvfp_skin_03_female_heads.png")
+        names = {}
+        for who in ("Keoni4", "Lani5", "Nobody"):
+            names[who] = p.alloc(32)
+            p.write(names[who], who.encode() + b"\0")
+        self.assertNotIn(p.export("VvfpSkinToneParentSheet", 1, names["Keoni4"], 4, 7, t.own[4]), t.own)
+        self.assertEqual(t.built[-1][0], "vvfp_skin_05_male_bodies")
+        self.assertNotIn(p.export("VvfpSkinToneParentSheet", 1, names["Lani5"], 6, 9, t.own[0]), t.own)
+        self.assertEqual(t.built[-1][0], "vvfp_skin_07_female_heads.png")
+        for name, head, sheet in (("Lani5", 5, t.own[0]), ("Nobody", 6, t.own[0]), ("Keoni4", 4, 0x0BADF00D)):
+            with self.subTest(name=name, head=head):
+                self.assertEqual(p.export("VvfpSkinToneParentSheet", 1, names[name], head, 9, sheet), sheet)
+        self.assertEqual(p.export("VvfpSkinToneSheetFor", 1, 0x01234567, t.own[0]), t.own[0])
+
     def test_grey_hairs_grey_heads_in_the_villagers_tone(self):
         o = OLD[1]
         t = DrawsOld(1, grey_hair=True)
@@ -1026,6 +1212,28 @@ class ANewHome(_Old, unittest.TestCase):
 
 @unittest.skipUnless(HAVE_EMULATOR and have(2), "unicorn/pefile, the stock VV2 or the DLL is missing")
 class TheLostChildren(_Old, unittest.TestCase):
+    def test_the_details_parents_are_drawn_in_their_own_tones(self):
+        pe = pefile.PE(data=stock_exe(2))
+        image, base = pe.get_memory_mapped_image(), pe.OPTIONAL_HEADER.ImageBase
+        d = PARENTS[2]
+        for site in d["sites"]:
+            self.assertEqual(image[site - base:site - base + 5], b"\xE8" + struct.pack("<i", d["thunk"] - (site + 5)))
+        # the thunk goes to the engine's third draw, not one of the two the villagers' own draws are toned in
+        self.assertEqual(image[d["thunk"] - base:d["thunk"] - base + 2], b"\x8b\x09")
+        t = DrawsOld(2)
+        for tone in (1, 4, 9):
+            t.pictures(tone)
+        child, _ = parents_family(t, 2)
+        names = [s[1] for s in OLD[2]["sheets"]]
+        for n, (k, tone) in enumerate(zip(d["sheets"], (4, 4, 9, 9))):
+            with self.subTest(call=n):
+                got = parent_draw(t, 2, n, child, t.own[k])
+                self.assertNotIn(got, t.own)
+                self.assertEqual(t.built[-1][0], f"vvfp_skin_{tone:02d}_{names[k]}")
+        t.p.write(child + d["father"], b"Nobody\0")
+        self.assertEqual(parent_draw(t, 2, 1, child, t.own[4]), t.own[4])
+
+
     GAME = 2
 
 

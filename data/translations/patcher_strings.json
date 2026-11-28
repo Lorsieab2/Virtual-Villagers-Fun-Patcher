@@ -75854,8 +75854,8 @@
    "route": "key"
   },
   {
-   "stem": "vvfp.story/story_revive.rv_missed_note.s0",
-   "english": "\r\n\r\nSome of what the patcher keeps for them could not be written now (their head look, gender presentation, story traits, mask or custom title): every other detail is back. Set it again in Change Appearance or the Custom Island Event.",
+   "stem": "vvfp.story/story_revive.rv_missed_note.s1",
+   "english": "\r\n\r\nSome of what the patcher keeps for them could not be written now (their head look, gender presentation, skin tone, story traits, mask or custom title): every other detail is back. Set it again in Change Appearance or the Custom Island Event.",
    "games": [
     "vv1",
     "vv2",

@@ -85,10 +85,14 @@ class Disk:
         return INVALID, 4
 
     def _attrs_ex(self, p):
-        value, _ = self._attrs(p.wstring(p.arg(0)))
+        path = p.wstring(p.arg(0))
+        value, _ = self._attrs(path)
         if value == INVALID:
             return 0, 12
-        p.write(p.arg(2), struct.pack("<I", value) + bytes(32))
+        data = self.files.get(path.lower())
+        size = len(data) if isinstance(data, (bytes, bytearray)) else 0
+        # WIN32_FILE_ATTRIBUTE_DATA: the attributes, three FILETIMEs, then the size's high and low halves.
+        p.write(p.arg(2), struct.pack("<I", value) + bytes(24) + struct.pack("<II", 0, size))
         return 1, 12
 
     def _open(self, path: str):

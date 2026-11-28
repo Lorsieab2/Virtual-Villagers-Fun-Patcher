@@ -2247,7 +2247,7 @@ static int rv_offered(int game) {
 
 /* The done box's words when something the patcher keeps for them could not be written now (rv_last_missed). */
 static const char *rv_missed_note(void) {
-    return vvfp_tr("vvfp.story/story_revive.rv_missed_note.s0", "\r\n\r\nSome of what the patcher keeps for them could not be written now (their head look, gender presentation, story traits, mask or custom title): every other detail is back. Set it again in Change Appearance or the Custom Island Event.", 400);
+    return vvfp_tr("vvfp.story/story_revive.rv_missed_note.s1", "\r\n\r\nSome of what the patcher keeps for them could not be written now (their head look, gender presentation, skin tone, story traits, mask or custom title): every other detail is back. Set it again in Change Appearance or the Custom Island Event.", 400);
 }
 
 static int story_revive_from_graves(int game, HWND owner) {

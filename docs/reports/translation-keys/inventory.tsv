@@ -2305,7 +2305,7 @@ vv1	vvfp.story/story_revive.rv_details.s36	key	yes		\r\nEvery detail was kept at
 vv1	vvfp.story/story_revive.rv_details.s37	key	yes		\r\nFrom the logs only: more than one kept record could be this villager, so none is used.\r\n
 vv1	vvfp.story/story_revive.rv_details.s38	key	yes		\r\nFrom the logs only: no complete record was kept (they left before v1.35.101, or Show Cause of Death and Epitaphs on Graves was off). What the logs do not say, the game picks.\r\n
 vv1	vvfp.story/story_revive.rv_role_age_note.s0	key	yes		 A puzzle Heathen (the Doctor, the Chief, the Masters, the Mommy) comes back at their role's own age, so the role works.
-vv1	vvfp.story/story_revive.rv_missed_note.s0	key	yes		\r\n\r\nSome of what the patcher keeps for them could not be written now (their head look, gender presentation, story traits, mask or custom title): every other detail is back. Set it again in Change Appearance or the Custom Island Event.
+vv1	vvfp.story/story_revive.rv_missed_note.s1	key	yes		\r\n\r\nSome of what the patcher keeps for them could not be written now (their head look, gender presentation, skin tone, story traits, mask or custom title): every other detail is back. Set it again in Change Appearance or the Custom Island Event.
 vv1	vvfp.gui/rename_tribe.long_name_note	content	yes		Allowed. This name is longer than the game keeps in its save, so the save keeps a short form of it. The game shows the whole name only with "Render Unicode with In-Game Fonts" or "Use Unicode Font" patched in; otherwise it shows the short form (for example "Alexandria Montg...").
 vv1	vvfp.gui/difficulty_sliders.title	content	yes		Difficulty Sliders
 vv1	vvfp.gui/difficulty_sliders.button	content	yes		Difficulty Sliders...
@@ -2316,6 +2316,10 @@ vv1	vvfp.gui/difficulty_sliders.guide_2	content	yes		They are grouped by game, w
 vv1	vvfp.gui/difficulty_sliders.guide_3	content	yes		Each reads -10 to 10: 10 is 10 times, -10 a tenth, -2 half, and 1, the middle, the normal game. A number saved above 10 is 10.
 vv1	vvfp.gui/difficulty_sliders.guide_4	content	yes		One number is shared by every game that has the patch. Patch again after changing a slider.
 vv1	vvfp.gui/game_mechanics.minimum_detail	content	yes		Minimal Detail
+vv1	vvfp.shared/skin_tone.VVFP_SKIN_LABEL_TEXT.s0	content	yes		Skin tone:
+vv1	vvfp.shared/skin_tone.VVFP_SKIN_RESET_TEXT.s0	content	yes		Reset to birth tone
+vv1	vvfp.shared/skin_tone.VVFP_SKIN_TITLE.s0	content	yes		Skin tone
+vv1	vvfp.shared/skin_tone.vvfp_skin_window_keep.s0	content	yes		The skin tone could not be kept: the patcher's file for this save could not be written. Nothing was changed.
 vv2	vvfp.appearance/appearance_extras.vvfp_ax_reset_all_ask.s0	content	yes		Original look not known for any villager. Nothing was changed.
 vv2	vvfp.appearance/appearance_extras.vvfp_ax_reset_all_ask.s1	content	yes		OK will put %d %s back to the original head, body and mask, with head look Auto, and then apply anything else chosen here.
 vv2	vvfp.appearance/appearance_extras.vvfp_ax_reset_all_ask.s2	content	yes		villager
@@ -5052,7 +5056,7 @@ vv2	vvfp.story/story_revive.rv_details.s36	key	yes		\r\nEvery detail was kept at
 vv2	vvfp.story/story_revive.rv_details.s37	key	yes		\r\nFrom the logs only: more than one kept record could be this villager, so none is used.\r\n
 vv2	vvfp.story/story_revive.rv_details.s38	key	yes		\r\nFrom the logs only: no complete record was kept (they left before v1.35.101, or Show Cause of Death and Epitaphs on Graves was off). What the logs do not say, the game picks.\r\n
 vv2	vvfp.story/story_revive.rv_role_age_note.s0	key	yes		 A puzzle Heathen (the Doctor, the Chief, the Masters, the Mommy) comes back at their role's own age, so the role works.
-vv2	vvfp.story/story_revive.rv_missed_note.s0	key	yes		\r\n\r\nSome of what the patcher keeps for them could not be written now (their head look, gender presentation, story traits, mask or custom title): every other detail is back. Set it again in Change Appearance or the Custom Island Event.
+vv2	vvfp.story/story_revive.rv_missed_note.s1	key	yes		\r\n\r\nSome of what the patcher keeps for them could not be written now (their head look, gender presentation, skin tone, story traits, mask or custom title): every other detail is back. Set it again in Change Appearance or the Custom Island Event.
 vv2	vvfp.gui/rename_tribe.long_name_note	content	yes		Allowed. This name is longer than the game keeps in its save, so the save keeps a short form of it. The game shows the whole name only with "Render Unicode with In-Game Fonts" or "Use Unicode Font" patched in; otherwise it shows the short form (for example "Alexandria Montg...").
 vv2	vvfp.gui/difficulty_sliders.title	content	yes		Difficulty Sliders
 vv2	vvfp.gui/difficulty_sliders.button	content	yes		Difficulty Sliders...
@@ -5063,6 +5067,10 @@ vv2	vvfp.gui/difficulty_sliders.guide_2	content	yes		They are grouped by game, w
 vv2	vvfp.gui/difficulty_sliders.guide_3	content	yes		Each reads -10 to 10: 10 is 10 times, -10 a tenth, -2 half, and 1, the middle, the normal game. A number saved above 10 is 10.
 vv2	vvfp.gui/difficulty_sliders.guide_4	content	yes		One number is shared by every game that has the patch. Patch again after changing a slider.
 vv2	vvfp.gui/game_mechanics.minimum_detail	content	yes		Minimal Detail
+vv2	vvfp.shared/skin_tone.VVFP_SKIN_LABEL_TEXT.s0	content	yes		Skin tone:
+vv2	vvfp.shared/skin_tone.VVFP_SKIN_RESET_TEXT.s0	content	yes		Reset to birth tone
+vv2	vvfp.shared/skin_tone.VVFP_SKIN_TITLE.s0	content	yes		Skin tone
+vv2	vvfp.shared/skin_tone.vvfp_skin_window_keep.s0	content	yes		The skin tone could not be kept: the patcher's file for this save could not be written. Nothing was changed.
 vv3	vvfp.appearance/appearance_extras.vvfp_ax_reset_all_ask.s0	content	yes		Original look not known for any villager. Nothing was changed.
 vv3	vvfp.appearance/appearance_extras.vvfp_ax_reset_all_ask.s1	content	yes		OK will put %d %s back to the original head, body and mask, with head look Auto, and then apply anything else chosen here.
 vv3	vvfp.appearance/appearance_extras.vvfp_ax_reset_all_ask.s2	content	yes		villager
@@ -7599,7 +7607,7 @@ vv3	vvfp.story/story_revive.rv_details.s36	key	yes		\r\nEvery detail was kept at
 vv3	vvfp.story/story_revive.rv_details.s37	key	yes		\r\nFrom the logs only: more than one kept record could be this villager, so none is used.\r\n
 vv3	vvfp.story/story_revive.rv_details.s38	key	yes		\r\nFrom the logs only: no complete record was kept (they left before v1.35.101, or Show Cause of Death and Epitaphs on Graves was off). What the logs do not say, the game picks.\r\n
 vv3	vvfp.story/story_revive.rv_role_age_note.s0	key	yes		 A puzzle Heathen (the Doctor, the Chief, the Masters, the Mommy) comes back at their role's own age, so the role works.
-vv3	vvfp.story/story_revive.rv_missed_note.s0	key	yes		\r\n\r\nSome of what the patcher keeps for them could not be written now (their head look, gender presentation, story traits, mask or custom title): every other detail is back. Set it again in Change Appearance or the Custom Island Event.
+vv3	vvfp.story/story_revive.rv_missed_note.s1	key	yes		\r\n\r\nSome of what the patcher keeps for them could not be written now (their head look, gender presentation, skin tone, story traits, mask or custom title): every other detail is back. Set it again in Change Appearance or the Custom Island Event.
 vv3	vvfp.gui/rename_tribe.long_name_note	content	yes		Allowed. This name is longer than the game keeps in its save, so the save keeps a short form of it. The game shows the whole name only with "Render Unicode with In-Game Fonts" or "Use Unicode Font" patched in; otherwise it shows the short form (for example "Alexandria Montg...").
 vv3	vvfp.gui/difficulty_sliders.title	content	yes		Difficulty Sliders
 vv3	vvfp.gui/difficulty_sliders.button	content	yes		Difficulty Sliders...
@@ -7610,6 +7618,10 @@ vv3	vvfp.gui/difficulty_sliders.guide_2	content	yes		They are grouped by game, w
 vv3	vvfp.gui/difficulty_sliders.guide_3	content	yes		Each reads -10 to 10: 10 is 10 times, -10 a tenth, -2 half, and 1, the middle, the normal game. A number saved above 10 is 10.
 vv3	vvfp.gui/difficulty_sliders.guide_4	content	yes		One number is shared by every game that has the patch. Patch again after changing a slider.
 vv3	vvfp.gui/game_mechanics.minimum_detail	content	yes		Minimal Detail
+vv3	vvfp.shared/skin_tone.VVFP_SKIN_LABEL_TEXT.s0	content	yes		Skin tone:
+vv3	vvfp.shared/skin_tone.VVFP_SKIN_RESET_TEXT.s0	content	yes		Reset to birth tone
+vv3	vvfp.shared/skin_tone.VVFP_SKIN_TITLE.s0	content	yes		Skin tone
+vv3	vvfp.shared/skin_tone.vvfp_skin_window_keep.s0	content	yes		The skin tone could not be kept: the patcher's file for this save could not be written. Nothing was changed.
 vv4	vvfp.appearance/appearance_extras.vvfp_ax_reset_all_ask.s0	content	yes		Original look not known for any villager. Nothing was changed.
 vv4	vvfp.appearance/appearance_extras.vvfp_ax_reset_all_ask.s1	content	yes		OK will put %d %s back to the original head, body and mask, with head look Auto, and then apply anything else chosen here.
 vv4	vvfp.appearance/appearance_extras.vvfp_ax_reset_all_ask.s2	content	yes		villager
@@ -9960,7 +9972,7 @@ vv4	vvfp.story/story_revive.rv_details.s36	key	yes		\r\nEvery detail was kept at
 vv4	vvfp.story/story_revive.rv_details.s37	key	yes		\r\nFrom the logs only: more than one kept record could be this villager, so none is used.\r\n
 vv4	vvfp.story/story_revive.rv_details.s38	key	yes		\r\nFrom the logs only: no complete record was kept (they left before v1.35.101, or Show Cause of Death and Epitaphs on Graves was off). What the logs do not say, the game picks.\r\n
 vv4	vvfp.story/story_revive.rv_role_age_note.s0	key	yes		 A puzzle Heathen (the Doctor, the Chief, the Masters, the Mommy) comes back at their role's own age, so the role works.
-vv4	vvfp.story/story_revive.rv_missed_note.s0	key	yes		\r\n\r\nSome of what the patcher keeps for them could not be written now (their head look, gender presentation, story traits, mask or custom title): every other detail is back. Set it again in Change Appearance or the Custom Island Event.
+vv4	vvfp.story/story_revive.rv_missed_note.s1	key	yes		\r\n\r\nSome of what the patcher keeps for them could not be written now (their head look, gender presentation, skin tone, story traits, mask or custom title): every other detail is back. Set it again in Change Appearance or the Custom Island Event.
 vv4	vvfp.gui/rename_tribe.long_name_note	content	yes		Allowed. This name is longer than the game keeps in its save, so the save keeps a short form of it. The game shows the whole name only with "Render Unicode with In-Game Fonts" or "Use Unicode Font" patched in; otherwise it shows the short form (for example "Alexandria Montg...").
 vv4	vvfp.gui/difficulty_sliders.title	content	yes		Difficulty Sliders
 vv4	vvfp.gui/difficulty_sliders.button	content	yes		Difficulty Sliders...
@@ -9971,6 +9983,10 @@ vv4	vvfp.gui/difficulty_sliders.guide_2	content	yes		They are grouped by game, w
 vv4	vvfp.gui/difficulty_sliders.guide_3	content	yes		Each reads -10 to 10: 10 is 10 times, -10 a tenth, -2 half, and 1, the middle, the normal game. A number saved above 10 is 10.
 vv4	vvfp.gui/difficulty_sliders.guide_4	content	yes		One number is shared by every game that has the patch. Patch again after changing a slider.
 vv4	vvfp.gui/game_mechanics.minimum_detail	content	yes		Minimal Detail
+vv4	vvfp.shared/skin_tone.VVFP_SKIN_LABEL_TEXT.s0	content	yes		Skin tone:
+vv4	vvfp.shared/skin_tone.VVFP_SKIN_RESET_TEXT.s0	content	yes		Reset to birth tone
+vv4	vvfp.shared/skin_tone.VVFP_SKIN_TITLE.s0	content	yes		Skin tone
+vv4	vvfp.shared/skin_tone.vvfp_skin_window_keep.s0	content	yes		The skin tone could not be kept: the patcher's file for this save could not be written. Nothing was changed.
 vv5	vvfp.appearance/appearance_extras.vvfp_ax_reset_all_ask.s0	content	yes		Original look not known for any villager. Nothing was changed.
 vv5	vvfp.appearance/appearance_extras.vvfp_ax_reset_all_ask.s1	content	yes		OK will put %d %s back to the original head, body and mask, with head look Auto, and then apply anything else chosen here.
 vv5	vvfp.appearance/appearance_extras.vvfp_ax_reset_all_ask.s2	content	yes		villager
@@ -12348,8 +12364,9 @@ vv5	vvfp.story/story_outcomes_ui.chooser_dialog.s7	key	yes		Override: allow even
 vv5	vvfp.more_island_events/mie_pick.aspiring_adventurer.needs_override	key	yes		two villagers of 14 or more who may go (not nursing a baby, and none the game keeps out of island events)
 vv5	vvfp.more_island_events/mie_pick.remembrance_ceremony_nb.needs_override	key	yes		at least one grave
 vv5	vvfp.more_island_events/mie_pick.the_rumblings.needs_override	key	yes		a finished hut
-vv5	patch/0x4946dd	patch	yes		{name} sees a heartfelt memorial.
 vv5	patch/0x494818	patch	yes		{name} sees the decorated encampment.
+vv5	vvfp.heathen_mausoleum/vvfp_heathen_mausoleum.HM_TITLE.s0	key	yes		Shrine to the Ancestors
+vv5	patch/0x4c5f80	patch	yes		{name} sees a heartfelt memorial shrine.
 vv5	vvfp.story/story_revive.rv_details.s28	key	yes		Special villager: %s. They come back in that role and its mask, set up as the game sets the role up and at the role's own age, %d (the Heathen Chief with every skill 100, the Heathen Mommy with her infant by a living adult Heathen) - unless a living Heathen holds the role now or its puzzle is solved: then as an ordinary Heathen, with every other detail.\r\n
 vv5	vvfp.story/story_revive.rv_details.s29	key	yes		 (kept: they come back with it where the game allows it)
 vv5	vvfp.story/story_revive.rv_details.s30	key	yes		Skills (kept at their death):\r\n
@@ -12362,7 +12379,7 @@ vv5	vvfp.story/story_revive.rv_details.s36	key	yes		\r\nEvery detail was kept at
 vv5	vvfp.story/story_revive.rv_details.s37	key	yes		\r\nFrom the logs only: more than one kept record could be this villager, so none is used.\r\n
 vv5	vvfp.story/story_revive.rv_details.s38	key	yes		\r\nFrom the logs only: no complete record was kept (they left before v1.35.101, or Show Cause of Death and Epitaphs on Graves was off). What the logs do not say, the game picks.\r\n
 vv5	vvfp.story/story_revive.rv_role_age_note.s0	key	yes		 A puzzle Heathen (the Doctor, the Chief, the Masters, the Mommy) comes back at their role's own age, so the role works.
-vv5	vvfp.story/story_revive.rv_missed_note.s0	key	yes		\r\n\r\nSome of what the patcher keeps for them could not be written now (their head look, gender presentation, story traits, mask or custom title): every other detail is back. Set it again in Change Appearance or the Custom Island Event.
+vv5	vvfp.story/story_revive.rv_missed_note.s1	key	yes		\r\n\r\nSome of what the patcher keeps for them could not be written now (their head look, gender presentation, skin tone, story traits, mask or custom title): every other detail is back. Set it again in Change Appearance or the Custom Island Event.
 vv5	vvfp.gui/rename_tribe.long_name_note	content	yes		Allowed. This name is longer than the game keeps in its save, so the save keeps a short form of it. The game shows the whole name only with "Render Unicode with In-Game Fonts" or "Use Unicode Font" patched in; otherwise it shows the short form (for example "Alexandria Montg...").
 vv5	vvfp.gui/difficulty_sliders.title	content	yes		Difficulty Sliders
 vv5	vvfp.gui/difficulty_sliders.button	content	yes		Difficulty Sliders...
@@ -12372,4 +12389,14 @@ vv5	vvfp.gui/difficulty_sliders.guide_1	content	yes		Opens the page with every s
 vv5	vvfp.gui/difficulty_sliders.guide_2	content	yes		They are grouped by game, with each patch's name beside its slider. A slider is used only while its patch is ticked on the main page.
 vv5	vvfp.gui/difficulty_sliders.guide_3	content	yes		Each reads -10 to 10: 10 is 10 times, -10 a tenth, -2 half, and 1, the middle, the normal game. A number saved above 10 is 10.
 vv5	vvfp.gui/difficulty_sliders.guide_4	content	yes		One number is shared by every game that has the patch. Patch again after changing a slider.
+vv5	vvfp.gui/heathen_evolution.intro	content	yes		One number each, used only while Heathen Tribe Expansion and Evolution is ticked. Patch again after a change. A growing camp makes The Last Heathen harder to reach, or impossible.
+vv5	vvfp.gui/heathen_evolution.births	content	yes		0.1-10x Heathen Tribe Births:
+vv5	vvfp.gui/heathen_evolution.arrivals_tick	content	yes		New Heathens arrive
+vv5	vvfp.gui/heathen_evolution.arrivals	content	yes		0-10x New Heathen Arrivals:
+vv5	vvfp.gui/heathen_evolution.show	content	yes		Show actions (% of an idle Heathen's choices):
+vv5	vvfp.gui/heathen_evolution.keep_blue	content	yes		Keep every new Heathen blue (no orange or red masks for arrivals and babies)
 vv5	vvfp.gui/game_mechanics.minimum_detail	content	yes		Minimal Detail
+vv5	vvfp.shared/skin_tone.VVFP_SKIN_LABEL_TEXT.s0	content	yes		Skin tone:
+vv5	vvfp.shared/skin_tone.VVFP_SKIN_RESET_TEXT.s0	content	yes		Reset to birth tone
+vv5	vvfp.shared/skin_tone.VVFP_SKIN_TITLE.s0	content	yes		Skin tone
+vv5	vvfp.shared/skin_tone.vvfp_skin_window_keep.s0	content	yes		The skin tone could not be kept: the patcher's file for this save could not be written. Nothing was changed.

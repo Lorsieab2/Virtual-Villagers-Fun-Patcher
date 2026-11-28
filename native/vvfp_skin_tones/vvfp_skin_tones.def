@@ -21,3 +21,5 @@ EXPORTS
     VvfpSkinToneName=_VvfpSkinToneName@8
     VvfpVillagersRenamed=_VvfpVillagersRenamed@20
     VvfpVillagerSexChanged=_VvfpVillagerSexChanged@16
+    VvfpSkinToneSheetFor=_VvfpSkinToneSheetFor@12
+    VvfpSkinToneParentSheet=_VvfpSkinToneParentSheet@20

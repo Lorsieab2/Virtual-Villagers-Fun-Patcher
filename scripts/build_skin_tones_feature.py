@@ -59,6 +59,35 @@ def _stock_bytes(game: int, va: int, count: int) -> str:
 def sites(game: int) -> list[tuple[int, int, str]]:
     """(va, bytes replaced, what it is) of each site, read from the DLL's own tables."""
     text = SOURCE.read_text(encoding="utf-8")
+    return own_sites(game, text) + parent_sites(game, text) + grave_sites(game, text)
+
+
+def parent_sites(game: int, text: str) -> list[tuple[int, int, str]]:
+    """The Villager Details parents' four draws (The Lost Children, The Secret City)."""
+    if game not in (2, 3):
+        return []
+    body = text[text.index(f"static const st_draws VV{game}_DRAWS = {{"):]
+    body = body[:body.index("};")]
+    thunk, group = re.search(r"(0x[0-9A-F]+)u, \{ ((?:0x[0-9A-F]+u, ){3}0x[0-9A-F]+u) \}, [01], \{", body).groups()
+    what = ("father's body", "father's head", "mother's body", "mother's head")
+    return [(int(va[:-1], 16), 5, f"the call of the draw thunk {thunk} of the {w} on Villager Details (drawn in that "
+                                  "parent's tone; the sheet is its first argument)")
+            for va, w in zip(group.split(", "), what)]
+
+
+def grave_sites(game: int, text: str) -> list[tuple[int, int, str]]:
+    """The memorial list's head and body fetches (The Tree of Life, New Believers)."""
+    if game not in (4, 5):
+        return []
+    body = text[text.index(f"static const st_draws VV{game}_DRAWS = {{"):]
+    body = body[:body.index("};")]
+    head, fetched = re.search(r"\n    0x[0-9A-F]+u, (0x[0-9A-F]+)u, (0x[0-9A-F]+)u,\n$", body + "\n").groups()
+    return [(int(head, 16), 5, "the call of the head sheet fetcher in the memorial list (the departed villager's "
+                               "tone, from their Revive snapshot)"),
+            (int(fetched, 16), 5, "the call of the body sheet fetcher in the memorial list")]
+
+
+def own_sites(game: int, text: str) -> list[tuple[int, int, str]]:
     if game in (1, 2):
         body = text[text.index(f"static const st_old_draws VV{game}_OLD = {{"):]
         body = body[:body.index("};")]
@@ -117,9 +146,11 @@ def description() -> str:
         "villager's tone is kept in the save's own Skin Tones file and follows them through deaths, reloads and "
         "renames; Back Up Saves copies it and Start Over clears it. Each villager's Change Appearance window has a Skin "
         "tone list (Game's own or any of the ten tones) and Reset to birth tone; a skin tone change alone costs "
-        "nothing. In A New Home with Grey Hair at 55, the grey heads are drawn in the villager's tone too. **Not there "
-        "yet:** the memorial list's figures and the parents' small figures on Villager Details keep the game's own art, "
-        "and Change Appearance for All has no skin tone choice. The baby a villager holds is drawn in the baby's own "
+        "nothing. In A New Home with Grey Hair at 55, the grey heads are drawn in the villager's tone too. The parents' "
+        "small figures on Villager Details are drawn in each parent's own tone, and the memorial list's figures (The "
+        "Tree of Life and New Believers) in the tone the villager had; **a villager who died or disappeared keeps "
+        "their tone only with Cause of Death** (its Revive snapshot keeps it), otherwise their figure keeps the game's "
+        "own art. **Not there yet:** Change Appearance for All has no skin tone choice. The baby a villager holds is drawn in the baby's own "
         "tone (The Tree of Life and New Believers), the tone it will be born with; in the other three games the held "
         "baby keeps the game's own art. **Off by default and in Select All; on in Owner's Defaults.** **Works "
         "the same with every other patch and in every population mode.** **Not yet seen in a running game** (checked "
