@@ -236,6 +236,32 @@ class PurpleMasters(unittest.TestCase):
         self.assertEqual(v.masks_logged, [(1, 2, 1), (1, 2, 0), (2, 2, 1)],
                          "taken, given up at the death (before it), taken by the next master: each logged")
 
+    def test_a_master_who_takes_a_puzzle_role_or_loses_the_mastery_frees_the_skill(self):
+        """Codex, PR #896: a purple master promoted to the Chief or a puzzle Master (pass_role, retire_elders) no
+        longer holds the skill's place; the new role keeps its own mask; the next master takes the purple."""
+        v = Looks()
+        v.store_on = True
+        first = self._master(v, 1, 2)
+        second = self._master(v, 2, 2)
+        v.look(1)
+        self.assertEqual(v.kept, [(first, 4)])
+        v.put32(first + ROLE, 13)                     # made the Chief
+        v.look(2)
+        self.assertNotIn((first, 1), v.kept, "the new role's mask is not overwritten with blue")
+        self.assertIn((second, 4), v.kept, "the next master of the skill takes the purple")
+        self.assertEqual(v.masks_logged, [(1, 2, 1), (1, 2, 0), (2, 2, 1)])
+        # An ordinary master whose mastery is gone goes back to blue and frees the place.
+        v = Looks()
+        v.store_on = True
+        first = self._master(v, 1, 4)
+        v.look(1)
+        v.write(first + SKILLS + 4 * 4, struct.pack("<f", 90.0))
+        v.look(2)
+        self.assertIn((first, 1), v.kept, "back to the blue mask")
+        self.assertEqual(v.masks_logged, [(1, 4, 1), (1, 4, 0)])
+        v.look(3)
+        self.assertEqual(_tribe_words(v)[6], 0, "Building's place freed in the tribe file")
+
     def test_never_a_puzzle_heathen_and_nothing_without_the_mask_store(self):
         v = Looks()
         v.store_on = True

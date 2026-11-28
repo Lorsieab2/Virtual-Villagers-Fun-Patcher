@@ -613,6 +613,23 @@ static void purple_masters(void) {
             g_tribe_dirty = 1;
         }
         if (*word != 0u) {
+            /* Still living, but no longer eligible (Codex, PR #896): taken a puzzle role or the Chief's
+               (pass_role(), retire_elders()), or the skill is no longer mastered.  The skill's place is freed for
+               the next master and the change logged; a new role keeps its own mask, an ordinary Heathen who lost
+               the mastery goes back to blue. */
+            unsigned char *holder = living_heathen_of(*word);
+            int holder_role = i32(holder, R_ROLE);
+            int ordinary = holder_role >= 0 && holder_role <= 11 && held_role(holder) == 0;
+            if (!ordinary || ((const float *)(holder + R_SKILLS))[k] < 100.0f) {
+                log_mask(holder, (int)k, 0);
+                if (ordinary) {
+                    (void)store_mask(holder, MASK_STORE_BLUE);
+                }
+                *word = 0u;
+                g_tribe_dirty = 1;
+            }
+        }
+        if (*word != 0u) {
             continue;
         }
         for (i = 0; i < g_slots; ++i) {
