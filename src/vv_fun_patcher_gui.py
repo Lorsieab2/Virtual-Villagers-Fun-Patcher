@@ -92,6 +92,8 @@ from vv_fun_patcher import (
     HEATHEN_EVOLUTION_ID,
     HEATHEN_SHOW_PERCENT_DEFAULT,
     HEATHEN_SHOW_PERCENT_RANGE,
+    HEATHEN_BUSYNESS_CHOICES,
+    HEATHEN_BUSYNESS_DEFAULT,
     migrated_fun_patch_ids,
     clear_patch_warnings,
     patch_warnings,
@@ -228,7 +230,7 @@ PATCH_SETTINGS_ROWS = {
     # Heathen Tribe Expansion and Evolution (New Believers): its two sliders and two options.
     "heathen_tribe_evolution": ("_fill_heathen_evolution_settings",
                                 ("heathen_tribe_births_multiplier", "heathen_arrivals_multiplier",
-                                 "heathen_show_percent", "heathen_keep_blue")),
+                                 "heathen_show_percent", "heathen_keep_blue", "heathen_busyness")),
     # Skin Tones (The Secret City, The Tree of Life, New Believers): the preferred skin tone.
     "skin_tones": ("_fill_skin_tones_settings", ("skin_tone_preferred",)),
 }
@@ -283,8 +285,10 @@ HEATHEN_ARRIVALS_TICK = "New Heathens arrive"
 HEATHEN_ARRIVALS_LABEL = "0-10x New Heathen Arrivals:"
 HEATHEN_SHOW_LABEL = "Show actions (% of an idle Heathen's choices):"
 HEATHEN_KEEP_BLUE_LABEL = "Keep every new Heathen blue (no orange or red masks for arrivals and babies)"
+HEATHEN_BUSY_LABEL = "How busy the Heathens are:"
+HEATHEN_BUSY_NAMES = ("Quiet", "Normal", "Lively")       # HEATHEN_BUSYNESS_CHOICES, in order
 HEATHEN_SETTINGS_TEXTS = (HEATHEN_SETTINGS_INTRO, HEATHEN_BIRTHS_LABEL, HEATHEN_ARRIVALS_TICK, HEATHEN_ARRIVALS_LABEL,
-                          HEATHEN_SHOW_LABEL, HEATHEN_KEEP_BLUE_LABEL)
+                          HEATHEN_SHOW_LABEL, HEATHEN_KEEP_BLUE_LABEL, HEATHEN_BUSY_LABEL, *HEATHEN_BUSY_NAMES)
 # No Safeguards for Island Events (and Additional Events too) sits under Classic VV Difficulty in the main list (the
 # owner, 2026-11-15), with its title colour -- never ticked by it (off everywhere).
 NO_SAFEGUARDS_TAIL = "island_events_any_time"
@@ -325,11 +329,12 @@ ISLAND_EVENT_ADVISORY_CUSTOM = (
     "Player-created events may contain sensitive subjects. Their content and outcomes depend on the creator; review "
     "custom events before enabling them.")
 ISLAND_EVENT_ADVISORY_ANY_TIME = (
-    "Events that can kill a villager, make one disappear or lose a pregnancy can happen even in a small or new village.")
+    "Events that can kill or make disappear more than 2 villagers in one ending can happen even in a small or new "
+    "village.")
 ISLAND_EVENT_ADVISORY_PICK = (
-    "Warning: Pick Island Event and Custom Island Events ignore the island event safeguards (the 61-villager limit for "
-    "deadly events, rescue events, the opening events and a village in trouble). A picked or custom event can kill a "
-    "villager, make one disappear or lose a pregnancy at any time.")
+    "Warning: Pick Island Event and Custom Island Events ignore the island event safeguards (no more than 2 villagers "
+    "killed or made to disappear below 61 villagers, rescue events, the opening events and a village in trouble). "
+    "A picked or custom event can kill a villager, make one disappear or lose a pregnancy at any time.")
 ISLAND_EVENT_INFO_NOTE = (
     "Original game events and their appearance rates remain unchanged. New events can take the place of natural "
     "island events (never rescue events or the two opening events). "
@@ -737,7 +742,7 @@ def saved_solidarity_strength(settings: dict) -> int | float:
 
 
 def saved_tech_cost_multiplier(settings: dict):
-    """The 0.1-10x Tech Cost multiplier a settings file holds (saved_multiplier; default 3)."""
+    """The 0.1-10x Tech Cost multiplier a settings file holds (saved_multiplier; default 1)."""
     return saved_multiplier(settings, "tech_cost_multiplier", TECH_COST_MULTIPLIER_RANGE, TECH_COST_MULTIPLIER_DEFAULT)
 
 
@@ -782,6 +787,13 @@ def saved_heathen_evolution(settings: dict) -> tuple:
     if isinstance(show, bool) or not isinstance(show, int) or show not in HEATHEN_SHOW_PERCENT_RANGE:
         show = HEATHEN_SHOW_PERCENT_DEFAULT
     return births, arrivals, show, settings.get("heathen_keep_blue") is True
+
+
+def saved_heathen_busyness(settings: dict) -> str:
+    """How busy the Heathens are, as a settings file holds it ("quiet", "normal", "lively"; "normal" when missing or
+    not readable)."""
+    chosen = settings.get("heathen_busyness") if isinstance(settings, dict) else None
+    return chosen if chosen in HEATHEN_BUSYNESS_CHOICES else HEATHEN_BUSYNESS_DEFAULT
 
 
 def saved_runtime_slider_multiplier(settings: dict, key: str):
@@ -1873,6 +1885,7 @@ class App(tk.Tk):
             self.heathen_arrivals_var = tk.DoubleVar(value=HEATHEN_ARRIVALS_DEFAULT or HEATHEN_ARRIVALS_OWNERS_DEFAULT)
             self.heathen_show_var = tk.IntVar(value=HEATHEN_SHOW_PERCENT_DEFAULT)
             self.heathen_keep_blue_var = tk.BooleanVar(value=False)
+            self.heathen_busy_var = tk.StringVar(value=HEATHEN_BUSYNESS_DEFAULT)
             # Skin Tones' preferred skin tone (its Settings window): 0 no preference, 1..10 a tone.
             self.skin_tone_preferred_var = tk.IntVar(value=SKIN_TONE_PREFERRED_DEFAULT)
             self.pair_rules: dict = {}  # Village Matchmaker's ticks, remembered
@@ -2192,7 +2205,7 @@ class App(tk.Tk):
         self.solidarity_var.trace_add("write", lambda *_args: self._solidarity_changed())
         # Heathen Tribe Expansion and Evolution's settings (its Settings window): what the patch writes follows them.
         for variable in (self.heathen_births_var, self.heathen_arrivals_on_var, self.heathen_arrivals_var,
-                         self.heathen_show_var, self.heathen_keep_blue_var):
+                         self.heathen_show_var, self.heathen_keep_blue_var, self.heathen_busy_var):
             variable.trace_add("write", lambda *_args: self._heathen_evolution_changed())
         self._heathen_evolution_changed()   # the saved settings, loaded before the window was built
         self.skin_tone_preferred_var.trace_add("write", lambda *_args: self._skin_tone_preferred_changed())
@@ -3315,6 +3328,14 @@ class App(tk.Tk):
         """
         for patch_id, variable in self.fun_patch_vars.items():
             variable.set(default_fun_patch_selection(patch_id))
+        # Every difficulty slider back to 1x, the stock game (the owner, 2026-11-27: "non-owner's default settings:
+        # all difficulty sliders are set to 1x or whatever vanilla stock is"); Owner's Defaults keeps its own.
+        for name, default in (("tech_cost_var", TECH_COST_MULTIPLIER_DEFAULT), ("meal_var", MEAL_MULTIPLIER_DEFAULT),
+                              ("sickness_var", SICKNESS_MULTIPLIER_DEFAULT)):
+            if hasattr(self, name):
+                getattr(self, name).set(default)
+        for variable in getattr(self, "runtime_slider_vars", {}).values():
+            variable.set(RUNTIME_SLIDER_DEFAULT)
         # Heathen Tribe Expansion and Evolution's settings as the defaults leave them: no new arrivals (decision 3).
         App._set_heathen_evolution_defaults(self, owners=False)
         if hasattr(self, "skin_tone_preferred_var"):
@@ -3588,6 +3609,7 @@ class App(tk.Tk):
             self.heathen_arrivals_var.set(arrivals if arrivals > 0 else HEATHEN_ARRIVALS_OWNERS_DEFAULT)
             self.heathen_show_var.set(show)
             self.heathen_keep_blue_var.set(blue)
+            self.heathen_busy_var.set(saved_heathen_busyness(data))
         if hasattr(self, "skin_tone_preferred_var"):
             self.skin_tone_preferred_var.set(saved_skin_tone_preferred(data))
         if hasattr(self, "solidarity_var"):
@@ -3652,6 +3674,7 @@ class App(tk.Tk):
             "heathen_arrivals_multiplier": App._heathen_arrivals(self),
             "heathen_show_percent": App._heathen_show_percent(self),
             "heathen_keep_blue": App._heathen_keep_blue(self),
+            "heathen_busyness": App._heathen_busyness(self),
             "skin_tone_preferred": App._skin_tone_preferred(self),
             "village_solidarity_strength": village_solidarity_strength(),
             "fun_patches": self._selected_fun_patch_ids(),
@@ -3759,10 +3782,19 @@ class App(tk.Tk):
         except (tk.TclError, AttributeError):
             return False
 
+    def _heathen_busyness(self) -> str:
+        """Quiet, Normal or Lively ("normal" unless chosen)."""
+        try:
+            chosen = self.heathen_busy_var.get()
+        except (tk.TclError, AttributeError):
+            chosen = HEATHEN_BUSYNESS_DEFAULT
+        return chosen if chosen in HEATHEN_BUSYNESS_CHOICES else HEATHEN_BUSYNESS_DEFAULT
+
     def _heathen_evolution_changed(self) -> None:
         """A Heathen Tribe Expansion and Evolution setting changed: the next patch writes it beside the companion."""
         set_heathen_evolution(births=App._heathen_births(self), arrivals=App._heathen_arrivals(self),
-                              show_percent=App._heathen_show_percent(self), keep_blue=App._heathen_keep_blue(self))
+                              show_percent=App._heathen_show_percent(self), keep_blue=App._heathen_keep_blue(self),
+                              busyness=App._heathen_busyness(self))
 
     def _set_heathen_evolution_defaults(self, owners: bool) -> None:
         """The row's settings as Default Patches (arrivals none) or Owner's Defaults (arrivals at 1) leave them:
@@ -3774,6 +3806,8 @@ class App(tk.Tk):
         self.heathen_arrivals_on_var.set(owners)
         self.heathen_show_var.set(HEATHEN_SHOW_PERCENT_DEFAULT)
         self.heathen_keep_blue_var.set(False)
+        if hasattr(self, "heathen_busy_var"):
+            self.heathen_busy_var.set(HEATHEN_BUSYNESS_DEFAULT)
 
     def _fill_heathen_evolution_settings(self, frame) -> None:
         """Heathen Tribe Expansion and Evolution's settings (New Believers): the births and arrivals sliders, the
@@ -3824,6 +3858,13 @@ class App(tk.Tk):
         ttk.Checkbutton(blue, text=gui_text(HEATHEN_KEEP_BLUE_LABEL, 5), variable=self.heathen_keep_blue_var,
                         command=self._save_settings).pack(side="left")
         self._help_button(blue, "heathen_keep_blue").pack(side="left", padx=(4, 0))
+        busy = ttk.Frame(frame)
+        busy.pack(fill="x", anchor="w", pady=(6, 2))
+        ttk.Label(busy, text=gui_text(HEATHEN_BUSY_LABEL, 5)).pack(side="left", padx=(0, 4))
+        for value, name in zip(HEATHEN_BUSYNESS_CHOICES, HEATHEN_BUSY_NAMES):
+            ttk.Radiobutton(busy, text=gui_text(name, 5), value=value, variable=self.heathen_busy_var,
+                            command=self._save_settings).pack(side="left", padx=(0, 6))
+        self._help_button(busy, "heathen_busyness").pack(side="left", padx=(4, 0))
 
     def _skin_tone_preferred(self) -> int:
         """Skin Tones' preferred skin tone: 0 (no preference) to 10."""

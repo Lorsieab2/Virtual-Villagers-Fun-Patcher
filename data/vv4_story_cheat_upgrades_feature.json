@@ -37,7 +37,7 @@
     {
       "source": "assets/story_upgrades/VVFP Story Upgrades.dll",
       "destination": "VVFP Story Upgrades.dll",
-      "sha256": "B613EDEC5D772E7CAB452F7AC8004F62C89E07CEABC9A57950EBA97BFAAABFE8"
+      "sha256": "ADC6A7D5FBE85BE82FAC6B7A2554ED4C9CFB35A65D97ED757A9B02BF881D0903"
     }
   ],
   "runtime_detours": [
