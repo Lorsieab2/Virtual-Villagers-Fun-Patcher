@@ -43,8 +43,6 @@ REMAINING = {
     "vv2_more_frequent_island_events",
     # companion only: detours the panel's and the burial's elder tests at run time, owns no bytes (Esteemed Elders)
     "vv2_esteemed_elders",
-    # companion only: detours the engine draws and the Details parents' draws at run time, owns no bytes (Skin Tones)
-    "vv2_skin_tones",
     # companion only: detours the font constructor and SDL_TEXTINPUT at run time, owns no bytes
     "vv2_unicode_text",
     # companion only: writes the string table and its sites at run time, only while a language is chosen;
@@ -238,6 +236,10 @@ class VV1VV2OriginsPlaytestTests(unittest.TestCase):
                 # selecting it resolves the base in -- the same reason the
                 # parentage tracker sits outside this set.
                 "vv2_improved_pathfinding",
+                # Skin Tones requires the parentage tracker (its conception and birth notices give a baby both
+                # parents' tones; Codex, PR #900), so selecting it resolves the Origins base in -- outside this
+                # set for the same reason.
+                "vv2_skin_tones",
                 "vv2_builders_fix_huts",
                 # Teaching Children Stops at 50: loaded the same way, and it
                 # also depends on the lesson row it caps.
