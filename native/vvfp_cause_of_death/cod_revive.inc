@@ -64,6 +64,32 @@ static FARPROC rvs_export(const char *dll, const char *name) {
     return module != NULL ? GetProcAddress(module, name) : NULL;
 }
 
+/* The skin tone "VVFP Skin Tones.dll" keeps for the villager in `record` (VvfpSkinToneOf: the tone in the low
+   byte, the birth tone in the next), into `e` (snapshot version 2).  The export is found once; while that DLL
+   is not in the game it is looked for again every RVS_SKIN_RETRY asks (the tick asks a few records a frame). */
+#define RVS_SKIN_RETRY 64u
+static void rvs_skin(vv_rs_entry *e, const unsigned char *record) {
+    static rvs_record_fn of;
+    static unsigned int misses;
+    int kept;
+#ifdef VVFP_TEST
+    of = NULL;                        /* the TEST build asks every time: the harness swaps its stand-ins */
+    misses = 0u;
+#endif
+    if (of == NULL && misses++ % RVS_SKIN_RETRY == 0u) {
+        of = (rvs_record_fn)(void *)rvs_export("VVFP Skin Tones.dll", "VvfpSkinToneOf");
+    }
+    if (of == NULL) {
+        return;
+    }
+    kept = of(g_game, record);
+    if (kept != 0 && (kept & ~0xFFFF) == 0) {       /* 0: nothing kept for them (no tone given yet) */
+        e->skin_tone = kept & 0xFF;
+        e->skin_birth = (kept >> 8) & 0xFF;
+        e->flags |= VV_RS_SKIN;
+    }
+}
+
 /* What the patcher's own files keep for the villager in `record` (index `index`), into `e`. */
 static void rvs_sidecars(vv_rs_entry *e, int index, const unsigned char *record) {
     rvs_record_fn get;
@@ -119,6 +145,7 @@ static void rvs_sidecars(vv_rs_entry *e, int index, const unsigned char *record)
             e->flags |= VV_RS_PARENTS;
         }
     }
+    rvs_skin(e, record);
 }
 
 /* WHAT THE PATCHER'S FILES KEEP, ASKED WHILE THE VILLAGER IS STILL THERE (Codex, PR #880).  Every departure reaches
@@ -140,6 +167,7 @@ typedef struct {
     int original_head, original_body, original_mask;
     int parent_looks[4];
     char father[VV_RS_NAME], mother[VV_RS_NAME];
+    int skin_tone, skin_birth;        /* VV_RS_SKIN */
 } rvs_side;
 
 static rvs_side rvs_kept[RECORDS_MAX];
@@ -165,6 +193,8 @@ static void rvs_side_from(rvs_side *s, const vv_rs_entry *e, unsigned int who) {
     memcpy(s->parent_looks, e->parent_looks, sizeof s->parent_looks);
     memcpy(s->father, e->father, VV_RS_NAME);
     memcpy(s->mother, e->mother, VV_RS_NAME);
+    s->skin_tone = e->skin_tone;
+    s->skin_birth = e->skin_birth;
 }
 
 static void rvs_side_to(vv_rs_entry *e, const rvs_side *s) {
@@ -179,6 +209,8 @@ static void rvs_side_to(vv_rs_entry *e, const rvs_side *s) {
     memcpy(e->parent_looks, s->parent_looks, sizeof e->parent_looks);
     memcpy(e->father, s->father, VV_RS_NAME);
     memcpy(e->mother, s->mother, VV_RS_NAME);
+    e->skin_tone = s->skin_tone;
+    e->skin_birth = s->skin_birth;
 }
 
 /* The answers for record `index` (present) asked now and kept. */
@@ -281,6 +313,7 @@ static void revive_saved(int slot) {
         return;                           /* kept in memory for the next save */
     }
     if (result == VV_SIDECAR_LOAD_VALID) {
+        (void)vv_rs_upgrade(rvs_file);    /* a version-1 file: written back as version 2 */
         count = ((const unsigned int *)rvs_file)[3];
     }
     for (i = 0; i < rvs_pending_count; ++i) {

@@ -922,7 +922,14 @@ static void rv_snaps_from(int game, const unsigned char *data, DWORD length) {
         rv_snap_claimed = claimed;
         rv_snap_cap = (int)count;
     }
-    if (count > 0) {
+    if (((const unsigned int *)data)[1] == VV_RS_VERSION_1) {
+        unsigned int i;                   /* a version-1 file: its entries as version 2, their tones not known */
+        for (i = 0; i < count; ++i) {
+            memcpy(&rv_snaps[i], data + VV_RS_HEADER + i * VV_RS_ENTRY_BYTES_1, VV_RS_ENTRY_BYTES_1);
+            rv_snaps[i].skin_tone = rv_snaps[i].skin_birth = -1;
+            vv_rs_seal(&rv_snaps[i]);
+        }
+    } else if (count > 0) {
         memcpy(rv_snaps, data + VV_RS_HEADER, (size_t)count * sizeof(vv_rs_entry));
     }
     rv_snap_count = (int)count;
@@ -1636,6 +1643,7 @@ static int rs_keep_traits(int game, int index, unsigned int traits);   /* story_
 #define RV_MISSED_TRAITS 0x04
 #define RV_MISSED_MASK 0x08
 #define RV_MISSED_TITLE 0x10
+#define RV_MISSED_SKIN 0x20
 static int rv_last_missed;
 static int rv_last_role;              /* the last revival's puzzle role (New Believers), 0 none */
 static unsigned char rv_backup[0xF000];   /* a record as the creator made it (the largest: The Lost Children's 0xE48C) */
@@ -1816,6 +1824,18 @@ static int rv_buy(int game, int which, int *made) {
         }
         if ((e->flags & VV_RS_TRAITS) && e->traits != 0u && !rs_keep_traits(game, index, e->traits)) {
             rv_last_missed |= RV_MISSED_TRAITS;
+        }
+        /* The skin tone (snapshot version 2): back in their own tone and birth tone ("VVFP Skin Tones.dll"
+           VvfpSkinToneGive, which takes what VvfpSkinToneOf gave -- no "Appearance changed" record). */
+        if ((e->flags & VV_RS_SKIN) && e->skin_tone > 0 && e->skin_tone <= 0xFF && e->skin_birth >= 0
+            && e->skin_birth <= 0xFF) {
+            typedef int (__stdcall *rv_skin_give_fn)(int game, const void *record, int kept);
+            HMODULE skin = GetModuleHandleA("VVFP Skin Tones.dll");
+            rv_skin_give_fn give = skin != NULL ? (rv_skin_give_fn)(void *)GetProcAddress(skin, "VvfpSkinToneGive")
+                                                : NULL;
+            if (give != NULL && give(game, r, e->skin_tone | (e->skin_birth << 8)) != 1) {
+                rv_last_missed |= RV_MISSED_SKIN;
+            }
         }
     }
     if (p->grave >= 0) {
