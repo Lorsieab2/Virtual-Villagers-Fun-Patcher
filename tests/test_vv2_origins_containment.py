@@ -43,6 +43,8 @@ REMAINING = {
     "vv2_more_frequent_island_events",
     # companion only: detours the panel's and the burial's elder tests at run time, owns no bytes (Esteemed Elders)
     "vv2_esteemed_elders",
+    # companion only: detours the engine draws and the Details parents' draws at run time, owns no bytes (Skin Tones)
+    "vv2_skin_tones",
     # companion only: detours the font constructor and SDL_TEXTINPUT at run time, owns no bytes
     "vv2_unicode_text",
     # companion only: writes the string table and its sites at run time, only while a language is chosen;
