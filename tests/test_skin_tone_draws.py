@@ -694,6 +694,341 @@ class TheSecretCity(unittest.TestCase):
                 self.assertEqual(t.village(record, t.own[2]), t.own[2])
 
 
+# ---- A New Home and The Lost Children -------------------------------------------------------------
+
+ENGINE_STOCK = bytes.fromhex("33c056578b7c241c")    # +7 of each engine draw: xor eax,eax; push esi; push edi; mov edi,[esp+0x1c]
+GREY_HAIR_ENTRY = bytes.fromhex("83ec108b542424")   # its first two instructions: "VVFP VV1 Grey Hair.dll"'s splice
+OLD = {
+    1: dict(pool=0x48B614, size=0x3E034, order=0x3DBDC, stride=0x3D8, alloc=0x44AF03, grid=0x40A0F0, one=0x40A070,
+            engines=(0x408AF0, 0x408740), thunks=(0x409410, 0x4093C0), text_end=0x456580,
+            # (slot, name, files across, down, columns, rows): the constructor calls at 0x43C099..0x43C1CE
+            sheets=((0x3DFF4, "female_heads.png", 0, 0, 7, 20), (0x3DFE4, "female_bodies", 2, 2, 32, 20),
+                    (0x3DFEC, "female_actions", 1, 2, 9, 20), (0x3DFF8, "male_heads.png", 0, 0, 7, 20),
+                    (0x3DFE8, "male_bodies", 2, 2, 32, 20), (0x3DFF0, "male_actions", 1, 2, 9, 20)),
+            details=0x43741B + 5, village=0x437AA8 + 5, map=(0x438A0E + 5, "pointer"), outside=0x4249A0),
+    2: dict(pool=0x499F24, size=0xE57600, order=0xE57090, stride=0xE48C, alloc=0x467F83, grid=0x40A2F0, one=0x40A270,
+            engines=(0x408CF0, 0x408940), thunks=(0x409600, 0x4095B0), text_end=0x473C40,
+            sheets=((0xE574A8, "female_heads.png", 0, 0, 7, 30), (0xE574B0, "female_heads_old.png", 0, 0, 7, 30),
+                    (0xE57498, "female_bodies", 2, 3, 32, 30), (0xE574A0, "female_actions", 1, 3, 9, 30),
+                    (0xE574AC, "male_heads.png", 0, 0, 7, 30), (0xE574B4, "male_heads_old.png", 0, 0, 7, 30),
+                    (0xE5749C, "male_bodies", 2, 3, 32, 30), (0xE574A4, "male_actions", 1, 3, 9, 30)),
+            details=0x4455CD + 5, village=0x445FB7 + 5, map=(0x447A37 + 5, "index"), outside=0x4249A0),
+}
+GREY = ("vvfp_grey_female_heads.png", "vvfp_grey_male_heads.png")
+
+
+class DrawsOld:
+    """A New Home or The Lost Children with the DLL started, its game object and villager sheets, and the
+    engine's allocator and constructors stood in for."""
+
+    def __init__(self, game: int, exe: bytes | None = None, start_as: int | None = None, grey_hair: bool = False,
+                 engine_bytes: dict | None = None):
+        self.game, self.o = game, OLD[game]
+        self.g = Game(game, exe if exe is not None else stock_exe(game), start=False, dll=DLL)
+        p = self.p = self.g.p
+        p.api_handlers["QueryPerformanceCounter"] = lambda p: (p.write(p.arg(0), struct.pack("<Q", 0x1234567)) or 1, 4)
+        self.game_object = p.alloc(self.o["size"])
+        p.put32(self.o["pool"], self.game_object)
+        self.g.g["records"] = self.game_object          # the records are the game object's start
+        self.own = []
+        for slot, *_ in self.o["sheets"]:
+            sheet = p.alloc(0x40)
+            p.put32(self.game_object + slot, sheet)
+            self.own.append(sheet)
+        self.built, self.fail_load = [], False
+        self.grey = [p.alloc(0x40), p.alloc(0x40)]       # Grey Hair's two grey sheets
+        self.grey_records: set[int] = set()
+        self.grey_asked = []
+        p.stub(self.o["alloc"], lambda p: (p.alloc(0x34), 0))
+        p.stub(self.o["grid"], lambda p: self._construct(p, 6))
+        p.stub(self.o["one"], lambda p: self._construct(p, 3))
+        if grey_hair:
+            module, sheet_for = 0x0BAD0000, p.alloc(0x10)
+            p.stub(sheet_for, self._grey_for)
+            p.api_handlers["GetModuleHandleA"] = (
+                lambda p: (module if p.cstring(p.arg(0)) == "VVFP VV1 Grey Hair.dll" else 0, 4))
+            p.api_handlers["GetProcAddress"] = (
+                lambda p: (sheet_for if p.arg(0) == module and p.cstring(p.arg(1)) == "Vv1GreyHairSheetFor" else 0, 8))
+        else:
+            p.api_handlers["GetModuleHandleA"] = lambda p: (0, 4)
+        for va, data in (engine_bytes or {}).items():
+            p.write(va, data)
+        p.export("VvfpStartup", start_as or game, 0)
+        self.images = p.exe_path.decode().rsplit("\\", 1)[0] + "\\Images\\"
+
+    def _construct(self, p, count: int):
+        obj = p.reg("ecx")
+        args = [p.arg(i) for i in range(count)]
+        name = p.cstring(args[0])
+        self.built.append((name,) + ((p.cstring(args[1]),) + tuple(args[2:]) if count == 6 else tuple(args[1:])))
+        p.put32(obj + 0x10, 0 if self.fail_load else 40)
+        return obj, 4 * count
+
+    def _grey_for(self, p):
+        """Vv1GreyHairSheetFor(gameobj, record, young): stdcall, three arguments."""
+        game, record, young = p.arg(0), p.arg(1), p.arg(2)
+        self.grey_asked.append((game, record, young))
+        if game == self.game_object and record in self.grey_records and young in (self.own[0], self.own[3]):
+            return self.grey[young == self.own[3]], 12
+        return young, 12
+
+    def picture(self, tone: int, name: str, across: int = 0, down: int = 0, missing: int = -1) -> None:
+        base = f"vvfp_skin_{tone:02d}_{name}"
+        names = [f"{base}{a}{d}.png" for a in range(across) for d in range(down)] if across else [base]
+        for n, file in enumerate(names):
+            if n != missing:
+                self.g.disk.files[(self.images + file).lower()] = b"png"
+
+    def pictures(self, tone: int) -> None:
+        for _, name, across, down, _, _ in self.o["sheets"]:
+            self.picture(tone, name, across, down)
+
+    def villager(self, tone: int, i: int = 3) -> int:
+        record = self.g.villager(i, f"Keoni{i}", age=600)
+        if tone:
+            self.g.later()
+            assert self.p.export("VvfpSkinToneSet", self.game, record, tone) == 1
+        return record
+
+    def index_of(self, record: int) -> int:
+        return (record - self.game_object) // self.o["stride"]
+
+    def draw(self, engine: int, sprite: int, *, ret: int, esi: int | None = None, edi: int = 0x22222222,
+             ebp: int = 0x33333333, above: dict | None = None, from_entry: bool = False) -> int:
+        """Engine draw `engine` (0 or 1) reached with these registers from `ret`; the sprite it then draws."""
+        p = self.p
+        entry = self.o["engines"][engine]
+        esp = STACK_TOP - 0x4000
+        args = [sprite, 120, 212, 4, 5, 0x64, 1]
+        frame = [0x0F0F0F0F] * 4 + [ret] + args + [0x0E0E0E0E] * 20
+        for k, value in (above or {}).items():
+            frame[5 + k] = value
+        for i, value in enumerate(frame):
+            p.put32(esp + 4 * i, value)
+        esi = self.game_object if esi is None else esi
+        regs = dict(esi=esi, edi=edi, ebp=ebp, eax=0x0A0A0A0A, ecx=0x0C0C0C0C, edx=0x0D0D0D0D, ebx=0x11111111)
+        for name, value in regs.items():
+            p.set_reg(name, value)
+        self.g.later()
+        if from_entry:
+            p.set_reg("esp", esp + 0x10)            # at the entry: the return address on top
+            p.run(entry, entry + 0xF)
+        else:
+            p.set_reg("esp", esp)
+            p.run(entry + 7, entry + 0xF)
+        drawn = p.u32(esp + 0x14)
+        assert p.reg("esp") == esp - 8, "the entry's own two pushes were not run once"
+        assert (p.u32(esp - 8), p.u32(esp - 4)) == (edi, esi), "push esi; push edi"
+        assert p.reg("edi") == drawn and p.reg("eax") == 0, "mov edi, [esp+0x1c]; xor eax, eax"
+        for name in ("esi", "ebp", "ecx", "ebx"):
+            assert p.reg(name) == regs[name], name
+        assert [p.u32(esp + 0x10 + 4 * i) for i in range(1 + len(args))][2:] == args[1:], "the other arguments"
+        return drawn
+
+
+class _Old:
+    GAME = 0
+
+    def sites(self):
+        return [va + 7 for va in OLD[self.GAME]["engines"]]
+
+    def test_the_engine_draws_and_the_sheets_are_the_games_own(self):
+        o = OLD[self.GAME]
+        pe = pefile.PE(data=stock_exe(self.GAME))
+        image, base = pe.get_memory_mapped_image(), pe.OPTIONAL_HEADER.ImageBase
+        for engine, thunk in zip(o["engines"], o["thunks"]):
+            with self.subTest(engine=hex(engine)):
+                self.assertEqual(image[engine - base:engine - base + 15], GREY_HAIR_ENTRY + ENGINE_STOCK)
+                rel = struct.unpack_from("<i", image, thunk - base + 3)[0]
+                self.assertEqual(image[thunk - base:thunk - base + 3], b"\x8b\x09\xe9", "mov ecx, [ecx]; jmp")
+                self.assertEqual(thunk + 7 + rel, engine)
+        text = [s for s in pe.sections if s.Name.rstrip(b"\0") == b".text"][0]
+        self.assertEqual(base + text.VirtualAddress + text.Misc_VirtualSize, o["text_end"])
+        # Each sheet: its constructor call names it (one file: name, columns, rows; a grid: name, ".png",
+        # across, down, columns, rows), and the object is stored at its slot right after.
+        for slot, name, across, down, cols, rows in o["sheets"]:
+            with self.subTest(sheet=name):
+                store = image.index(b"\x89\x86" + struct.pack("<I", slot), 0x3B000 if self.GAME == 1 else 0x4B000)
+                at = image.index(b"\0" + name.encode() + b"\0") + 1 + base
+                call = image.rindex(b"\x68" + struct.pack("<I", at), 0, store)
+                self.assertLess(store - call, 0x30)
+                block = image[call - 20:call]
+                self.assertIn(bytes([0x6A, rows, 0x6A, cols]), block, "push rows; push columns")
+                for value in ((across, down) if across else ()):
+                    # 2 is pushed as EBP (mov ebp, 2 before the first sheet)
+                    self.assertTrue(bytes([0x6A, value]) in block or (value == 2 and b"\x55" in block), (name, value))
+
+    def test_installs_both_sites(self):
+        t = DrawsOld(self.GAME)
+        self.assertEqual(t.p.export("VvfpSkinToneDrawn", self.GAME), 1)
+        for engine in OLD[self.GAME]["engines"]:
+            self.assertEqual(t.p.read(engine, 7), GREY_HAIR_ENTRY, "the first two instructions are left alone")
+            self.assertEqual(t.p.read(engine + 7, 1), b"\xE9")
+            self.assertEqual(t.p.read(engine + 12, 3), b"\x90\x90\x90")
+
+    def test_all_or_nothing(self):
+        for va in self.sites():
+            for k in (0, 7):
+                exe = bytearray(stock_exe(self.GAME))
+                pe = pefile.PE(data=bytes(exe))
+                exe[pe.get_offset_from_rva(va + k - 0x400000)] ^= 0xFF
+                t = DrawsOld(self.GAME, bytes(exe))
+                with self.subTest(site=hex(va), byte=k):
+                    self.assertEqual(t.p.export("VvfpSkinToneDrawn", self.GAME), 0)
+                    for other in self.sites():
+                        if other != va:
+                            self.assertEqual(t.p.read(other, 8), ENGINE_STOCK)
+
+    def test_another_game_installs_nothing(self):
+        t = DrawsOld(self.GAME, start_as=3 - self.GAME)
+        self.assertEqual(t.p.export("VvfpSkinToneDrawn", self.GAME), 0)
+        for va in self.sites():
+            self.assertEqual(t.p.read(va, 8), ENGINE_STOCK)
+
+    def test_grey_hairs_splice_at_the_entry_before_or_after(self):
+        """"VVFP VV1 Grey Hair.dll" splices the entries' first seven bytes and goes on at +7: in before this
+        DLL starts, it changes nothing here; after, its stock bytes are still there for it."""
+        engines = OLD[self.GAME]["engines"]
+        t = DrawsOld(self.GAME, engine_bytes={va: b"\xE9\x00\x00\x00\x00\x90\x90" for va in engines})
+        self.assertEqual(t.p.export("VvfpSkinToneDrawn", self.GAME), 1)
+        t = DrawsOld(self.GAME)
+        record = t.villager(6)
+        t.pictures(6)
+        o = OLD[self.GAME]
+        got = t.draw(0, t.own[0], ret=o["details"], edi=record, from_entry=True)
+        self.assertNotIn(got, t.own, "the whole draw from its entry")
+
+    def test_a_villager_is_drawn_from_their_tones_sheets_everywhere(self):
+        o = OLD[self.GAME]
+        t = DrawsOld(self.GAME)
+        record = t.villager(7, i=9)
+        t.pictures(7)
+        order_at = 37
+        t.p.put32(t.game_object + o["order"] + 4 * order_at, t.index_of(record))
+        map_ret, map_kind = o["map"]
+        map_ebp = t.game_object + o["order"] + 4 * order_at if map_kind == "pointer" else order_at
+        seen = {}
+        for k, sheet in enumerate(t.own):
+            for engine in (0, 1):
+                for where, kw in (("details", dict(ret=o["details"], edi=record)),
+                                  ("village", dict(ret=o["village"], edi=order_at)),
+                                  ("map", dict(ret=map_ret, ebp=map_ebp, edi=0x445))):
+                    with self.subTest(sheet=o["sheets"][k][1], engine=engine, where=where):
+                        got = t.draw(engine, sheet, **kw)
+                        self.assertNotIn(got, t.own)
+                        self.assertEqual(seen.setdefault(k, got), got, "one sheet for a tone, however often drawn")
+        expected = sorted((f"vvfp_skin_07_{name}",) + ((".png", across, down, cols, rows) if across else (cols, rows))
+                          for _, name, across, down, cols, rows in o["sheets"])
+        self.assertEqual(sorted(t.built), expected, "each built once, by the game's own constructor and arguments")
+
+    def test_a_hook_of_a_patchs_own_code(self):
+        """Called from a hook (the Origins mask hooks, the portrait's wrapper): the draw routine's return
+        is found above it on the stack."""
+        o = OLD[self.GAME]
+        t = DrawsOld(self.GAME)
+        record = t.villager(4)
+        t.pictures(4)
+        cave = o["text_end"] + 0x40
+        for depth in (7, 8, 15):
+            with self.subTest(depth=depth):
+                self.assertNotIn(t.draw(0, t.own[0], ret=cave, edi=record, above={depth: o["details"]}), t.own)
+        self.assertEqual(t.draw(0, t.own[0], ret=cave, edi=record, above={16: o["details"]}), t.own[0], "too far")
+        self.assertEqual(t.draw(0, t.own[0], ret=cave, edi=record), t.own[0], "no draw routine above it")
+        self.assertEqual(t.draw(0, t.own[0], ret=0x10001234, edi=record, above={8: o["details"]}), t.own[0],
+                         "another module's own draw (Show Parents, the Change Appearance picker)")
+        self.assertEqual(t.draw(0, t.own[0], ret=o["outside"], edi=record, above={8: o["details"]}), t.own[0],
+                         "the game's own code outside the draw routines")
+
+    def test_the_games_own_sheet_otherwise(self):
+        o = OLD[self.GAME]
+        t = DrawsOld(self.GAME)
+        toned, own = t.villager(4, 3), t.villager(GAMES_OWN, 4)
+        for tone in range(1, 11):
+            t.pictures(tone)
+        d = o["details"]
+        self.assertEqual(t.draw(0, t.own[0], ret=d, edi=own), t.own[0], "Game's own chosen")
+        other = t.p.alloc(0x40)
+        self.assertEqual(t.draw(0, other, ret=d, edi=toned), other, "a sheet that is not a villager's (a mask)")
+        self.assertEqual(t.draw(0, t.own[0], ret=d, edi=toned, esi=0x5A5A5A5A), t.own[0], "ESI is not the game")
+        self.assertEqual(t.draw(0, t.own[0], ret=d, edi=toned + 8), t.own[0], "EDI is not a record")
+        self.assertEqual(t.draw(0, t.own[0], ret=d, edi=t.g.record(40)), t.own[0], "a record nobody holds")
+        self.assertEqual(t.draw(0, t.own[0], ret=o["village"], edi=256), t.own[0], "a count past the village")
+        self.assertEqual(t.built, [])
+        self.assertNotIn(t.draw(1, t.own[0], ret=d, edi=toned), t.own, "and the villager with a tone is toned")
+
+    def test_half_a_set_or_a_failed_load_keeps_the_games_own(self):
+        o = OLD[self.GAME]
+        k = next(i for i, s in enumerate(o["sheets"]) if s[2] == 2)     # a sex's bodies
+        _, name, across, down, _, _ = o["sheets"][k]
+        for missing in range(across * down):
+            t = DrawsOld(self.GAME)
+            record = t.villager(5)
+            t.picture(5, name, across, down, missing=missing)
+            with self.subTest(missing=missing):
+                self.assertEqual(t.draw(1, t.own[k], ret=o["details"], edi=record), t.own[k])
+                self.assertEqual(t.built, [])
+        t = DrawsOld(self.GAME)
+        record = t.villager(5)
+        t.pictures(5)
+        t.fail_load = True
+        self.assertEqual(t.draw(1, t.own[k], ret=o["details"], edi=record), t.own[k])
+        t.fail_load = False
+        self.assertEqual(t.draw(1, t.own[k], ret=o["details"], edi=record), t.own[k], "tried once")
+        self.assertEqual(len(t.built), 1)
+
+    def test_every_mode_with_every_patch(self):
+        o = OLD[self.GAME]
+        for mode in MODES:
+            with self.subTest(mode=mode):
+                t = DrawsOld(self.GAME, rendered(self.GAME, mode))
+                self.assertEqual(t.p.export("VvfpSkinToneDrawn", self.GAME), 1)
+                record = t.villager(8)
+                t.pictures(8)
+                self.assertNotIn(t.draw(0, t.own[0], ret=o["details"], edi=record), t.own)
+                t.p.put32(t.game_object + o["order"] + 4 * 11, t.index_of(record))
+                self.assertNotIn(t.draw(1, t.own[-1], ret=o["village"], edi=11), t.own)
+
+
+@unittest.skipUnless(HAVE_EMULATOR and have(1), "unicorn/pefile, the stock VV1 or the DLL is missing")
+class ANewHome(_Old, unittest.TestCase):
+    GAME = 1
+
+    def test_grey_hairs_grey_heads_in_the_villagers_tone(self):
+        o = OLD[1]
+        t = DrawsOld(1, grey_hair=True)
+        man = t.villager(3, i=5)
+        t.grey_records.add(man)
+        t.pictures(3)
+        for sex, name in enumerate(GREY):
+            t.picture(3, name)
+        t.p.put32(t.game_object + o["order"], t.index_of(man))
+        got = t.draw(0, t.grey[1], ret=o["village"], edi=0)
+        self.assertNotIn(got, t.grey + t.own)
+        self.assertIn(("vvfp_skin_03_vvfp_grey_male_heads.png", 7, 20), t.built)
+        self.assertEqual(t.draw(1, t.grey[1], ret=o["details"], edi=man), got, "the same copy everywhere")
+        self.assertNotIn(t.draw(0, t.own[3], ret=o["details"], edi=man), t.own + [got], "his young heads' copy")
+        self.assertIn((t.game_object, man, t.own[0]), t.grey_asked, "Grey Hair asked with the game's own young heads")
+        woman = t.villager(3, i=6)
+        self.assertEqual(t.draw(0, t.grey[1], ret=o["details"], edi=woman), t.grey[1],
+                         "a grey sheet that is not this villager's")
+
+    def test_grey_hairs_sheets_without_grey_hair_or_their_copies(self):
+        o = OLD[1]
+        t = DrawsOld(1)
+        man = t.villager(3, i=5)
+        t.picture(3, GREY[1])
+        self.assertEqual(t.draw(0, t.grey[1], ret=o["details"], edi=man), t.grey[1], "Grey Hair not in the game")
+        t = DrawsOld(1, grey_hair=True)
+        man = t.villager(3, i=5)
+        t.grey_records.add(man)
+        self.assertEqual(t.draw(0, t.grey[1], ret=o["details"], edi=man), t.grey[1], "no copy of the grey heads")
+
+
+@unittest.skipUnless(HAVE_EMULATOR and have(2), "unicorn/pefile, the stock VV2 or the DLL is missing")
+class TheLostChildren(_Old, unittest.TestCase):
+    GAME = 2
+
+
 @unittest.skipUnless(HAVE_EMULATOR and have(4), "unicorn/pefile, the stock VV4 or the DLL is missing")
 class TheTreeOfLife(_Base, unittest.TestCase):
     GAME = 4

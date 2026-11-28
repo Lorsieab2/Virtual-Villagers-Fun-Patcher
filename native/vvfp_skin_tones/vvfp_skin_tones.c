@@ -5,11 +5,10 @@
    THE DATA.  It keeps every villager's tone in the patcher's own per-save file, gives a tone to whoever
    has none, and answers the other companions.  Nothing is ever written into a villager record.
 
-   THE DRAWS (The Secret City, The Tree of Life and New Believers so far; "the draws" below).  Where the
-   game is about to draw a villager's head or body from a sheet, a look at that villager's tone comes
-   first, and the sheet drawn from is that tone's copy of it -- a picture file in the game's own Images
-   folder, made from the player's own art.  Any sheet that is not there is the game's own.  In A New Home
-   and The Lost Children VvfpSkinToneDrawn says 0 and every villager is drawn with the game's own art.
+   THE DRAWS (all five games; "the draws" below).  Where the game is about to draw a villager's head or
+   body from a sheet, a look at that villager's tone comes first, and the sheet drawn from is that tone's
+   copy of it -- a picture file in the game's own Images folder, made from the player's own art.  Any
+   sheet that is not there is the game's own.
 
    THE FILE.  "Virtual Villagers Fun Patcher\Save <S>\Data\Skin Tones\Skin Tones - Save <S>.dat", the Head
    Looks' store (native/vvfp_head_look/head_look_store.inc) with its own magic 'VST2' and a second byte per
@@ -53,6 +52,7 @@
 #include "../shared/vv4_villager_table.h"
 #include "../shared/vv5_villager_table.h"
 #include "../shared/multiplier_choice.h"
+#include "../shared/vv1_grey_hair.h"
 #include "skin_tone_rules.h"
 
 #define HL_MAX 256
@@ -544,8 +544,33 @@ static void *g_toned[VVFP_SKIN_TONE_COUNT + 1][ST_SHEETS + 1];
 static unsigned char g_toned_tried[VVFP_SKIN_TONE_COUNT + 1][ST_SHEETS + 1];
 static char g_toned_name[VVFP_SKIN_TONE_COUNT + 1][ST_SHEETS + 1][64];
 
+/* A New Home and The Lost Children ("the older two" below; their draws are after st_install_draws). */
+typedef struct {
+    unsigned int lo, hi;                /* a draw routine's code */
+    int where;                          /* where its villager is, all through it: ST_AT_* */
+} st_routine;
+
+enum { ST_AT_RECORD_EDI = 1, ST_AT_INDEX_EDI, ST_AT_INDEX_EBP, ST_AT_POINTER_EBP };
+
+typedef struct {
+    unsigned int pool;                  /* the global that holds the game object (the records are its start) */
+    unsigned int order;                 /* gameobj: the 256 record numbers, in the order the village draws them */
+    unsigned int slot[ST_SHEETS];       /* gameobj: where each villager sheet is kept (0: another DLL's sheet) */
+    const char *name[ST_SHEETS];        /* the game's own name of it, as its constructor is given it */
+    unsigned int grid[ST_SHEETS][4];    /* files across, down (0: one file, named in full), columns, rows */
+    unsigned int engine[2];             /* the two engine draws' third instruction (see st_old_stub_0) */
+    unsigned int text_end;              /* the end of the game's own code */
+    st_routine routines[3];
+} st_old_draws;
+
+static const st_old_draws *g_old;
+static unsigned int g_old_desc[ST_SHEETS][12];     /* each sheet described as the later games' tables do */
+
 /* The game's description of sheet `k`: one of the eight villager sheets, or ST_CARRY. */
 static const unsigned int *st_sheet_desc(int k) {
+    if (g_old != NULL) {
+        return k < ST_SHEETS ? g_old_desc[k] : NULL;
+    }
     if (k == ST_CARRY) {
         return (const unsigned int *)(UINT_PTR)g_draws->carry_desc;
     }
@@ -554,6 +579,11 @@ static const unsigned int *st_sheet_desc(int k) {
 
 /* The game's own loaded sheet number `k`. */
 static void *st_own_sheet(int k) {
+    if (g_old != NULL) {
+        const unsigned char *game = (const unsigned char *)(UINT_PTR)*(const unsigned int *)(UINT_PTR)g_old->pool;
+        return game == NULL || k >= ST_SHEETS || g_old->slot[k] == 0 ? NULL
+                                                                      : *(void *const *)(game + g_old->slot[k]);
+    }
     if (g_draws->slots != 0 && k != ST_CARRY) {
         return *(void **)(UINT_PTR)(g_draws->slots + g_draws->slot_at[k]);
     }
@@ -923,6 +953,235 @@ static void st_install_draws(const st_draws *draws) {
     }
     g_drawn = vvfp_install_sites(w, 13);
 }
+
+/* ---- A New Home and The Lost Children -------------------------------------------------------------
+
+   THE SHEETS.  The game object keeps its villager sheets (VV1 built at 0x43C099..0x43C1CE, VV2 at
+   0x44C264..0x44C40D): each sex's heads (one file; The Lost Children also old heads), bodies (files 2 x 2,
+   VV2 2 x 3) and actions (1 x 2, VV2 1 x 3).  A tone's copy is built by the game's own allocator and sheet
+   constructors with the same arguments, under "vvfp_skin_<NN>_<the name>" (st_toned_sheet).  In A New Home
+   the grey heads of "VVFP VV1 Grey Hair.dll" are villager sheets too: "vvfp_skin_<NN>_vvfp_grey_<sex>_
+   heads.png", the copy of that DLL's own grey sheet.
+
+   THE SITES.  Every villager is drawn by one of two engine routines (VV1 0x408AF0 through the thunk
+   0x409410 and 0x408740 through 0x4093C0; VV2 0x408CF0 through 0x409600 and 0x408940 through 0x4095B0),
+   their sprite the first argument.  The site is each routine's THIRD instruction (+7, `xor eax, eax`
+   ...): "VVFP VV1 Grey Hair.dll" owns the first two of the VV1 pair (it puts its grey sheet in the place
+   of a young head there, and goes on at +7), the Origins mask hooks own the thunks (they compare the
+   sprite with the game's own head sheets, then call the routine: the sprite they see is still the game's
+   own), so nothing either does is touched, and either may be in the game or not, started before or after.
+   At +7 the sprite is changed for the tone's copy when it is one of the villager sheets.
+
+   THE VILLAGER.  The thunks and the hooks keep the caller's ESI, EDI and EBP, so at +7 they are the draw
+   routine's own -- ESI the game object in all of them -- and the return address says which routine it is
+   (the caller of the routine, or, when the call is from a hook of a patch's own code, the first of the
+   draw routines' addresses above it on the stack):
+     * the Villager Details portrait and a dialog's figure (VV1 0x437340, 0x4375F0; VV2 0x445540, 0x445850,
+       0x445950): EDI the villager's record;
+     * the village (VV1 0x437790, VV2 0x445B50): EDI the loop's count, the record the one numbered
+       [gameobj + order + EDI * 4];
+     * the map (VV1 0x4388E0: EBP the loop's pointer into that order; VV2 0x4478E0: EBP the count).
+   Nothing else is a villager: a caller outside them (another companion's own draw, the Change Appearance
+   picker) keeps the game's own sheet, and so does a mask, a shadow or any other sheet. */
+
+static const st_draws VV1_DRAWS = { 0x44AF03u, 0x40A0F0u, 0x40A070u, 0u, 0u, { 0 }, 0x34u, 0 };
+static const st_draws VV2_DRAWS = { 0x467F83u, 0x40A2F0u, 0x40A270u, 0u, 0u, { 0 }, 0x34u, 0 };
+
+#define ST_GREY_FEMALE 6                /* A New Home: Grey Hair's two sheets, numbered after the game's six */
+#define ST_GREY_MALE 7
+
+static const st_old_draws VV1_OLD = {
+    0x48B614u, 0x3DBDCu,
+    { 0x3DFF4u, 0x3DFE4u, 0x3DFECu, 0x3DFF8u, 0x3DFE8u, 0x3DFF0u, 0u, 0u },
+    { "female_heads.png", "female_bodies", "female_actions", "male_heads.png", "male_bodies", "male_actions",
+      "vvfp_grey_female_heads.png", "vvfp_grey_male_heads.png" },
+    { { 0, 0, 7, 20 }, { 2, 2, 32, 20 }, { 1, 2, 9, 20 }, { 0, 0, 7, 20 }, { 2, 2, 32, 20 }, { 1, 2, 9, 20 },
+      { 0, 0, 7, 20 }, { 0, 0, 7, 20 } },
+    { 0x408AF7u, 0x408747u }, 0x456580u,
+    { { 0x437340u, 0x437790u, ST_AT_RECORD_EDI }, { 0x437790u, 0x4388E0u, ST_AT_INDEX_EDI },
+      { 0x4388E0u, 0x4392D0u, ST_AT_POINTER_EBP } },
+};
+static const st_old_draws VV2_OLD = {
+    0x499F24u, 0xE57090u,
+    { 0xE574A8u, 0xE574B0u, 0xE57498u, 0xE574A0u, 0xE574ACu, 0xE574B4u, 0xE5749Cu, 0xE574A4u },
+    { "female_heads.png", "female_heads_old.png", "female_bodies", "female_actions", "male_heads.png",
+      "male_heads_old.png", "male_bodies", "male_actions" },
+    { { 0, 0, 7, 30 }, { 0, 0, 7, 30 }, { 2, 3, 32, 30 }, { 1, 3, 9, 30 }, { 0, 0, 7, 30 }, { 0, 0, 7, 30 },
+      { 2, 3, 32, 30 }, { 1, 3, 9, 30 } },
+    { 0x408CF7u, 0x408947u }, 0x473C40u,
+    { { 0x445540u, 0x445B50u, ST_AT_RECORD_EDI }, { 0x445B50u, 0x4478E0u, ST_AT_INDEX_EDI },
+      { 0x4478E0u, 0x4490C0u, ST_AT_INDEX_EBP } },
+};
+
+#define ST_OLD_SCAN 16                  /* how far above a hook's call the draw routine's return is looked for */
+static unsigned int g_image_end;
+static unsigned int g_old_resume[2];
+static int g_grey_state;                /* 0 not looked for, 1 found, -1 not in the game */
+static vv1_grey_hair_sheet_for_fn g_grey_for;
+
+static const st_routine *st_old_routine(unsigned int at) {
+    int i;
+    for (i = 0; i < 3; ++i) {
+        if (at >= g_old->routines[i].lo && at < g_old->routines[i].hi) {
+            return &g_old->routines[i];
+        }
+    }
+    return NULL;
+}
+
+/* The villager a draw at +7 is for (`f` as st_old_swap's), or NULL. */
+static const unsigned char *st_old_villager(const unsigned int *f, const unsigned char *game) {
+    const unsigned int stride = LAYOUT[g_game].stride;
+    const unsigned char *order = game + g_old->order;
+    const st_routine *r = st_old_routine(f[13]);
+    unsigned int n, offset;
+    int i;
+    if (r == NULL) {
+        if (f[13] < g_old->text_end || f[13] >= g_image_end) {
+            return NULL;                    /* the game's own code elsewhere, or another module */
+        }
+        for (i = 14; i < 14 + ST_OLD_SCAN && r == NULL; ++i) {
+            r = st_old_routine(f[i]);
+        }
+        if (r == NULL) {
+            return NULL;
+        }
+    }
+    switch (r->where) {
+    case ST_AT_RECORD_EDI:
+        offset = f[0] - (unsigned int)(UINT_PTR)game;
+        if (f[0] < (unsigned int)(UINT_PTR)game || offset % stride != 0 || offset / stride >= 256u) {
+            return NULL;
+        }
+        return game + offset;
+    case ST_AT_INDEX_EDI:
+    case ST_AT_INDEX_EBP:
+        n = r->where == ST_AT_INDEX_EDI ? f[0] : f[2];
+        if (n >= 256u) {
+            return NULL;
+        }
+        n = *(const unsigned int *)(order + 4u * n);
+        break;
+    default:
+        offset = f[2] - (unsigned int)(UINT_PTR)order;
+        if (f[2] < (unsigned int)(UINT_PTR)order || offset % 4u != 0 || offset / 4u >= 256u) {
+            return NULL;
+        }
+        n = *(const unsigned int *)(order + offset);
+        break;
+    }
+    return n < 256u ? game + n * stride : NULL;
+}
+
+/* Grey Hair's sheet for this villager of the sex whose young heads are `young` (`young` itself when not grey). */
+static void *st_grey_for(const unsigned char *game, const unsigned char *record, void *young) {
+    if (g_grey_state == 0) {
+        HMODULE grey = GetModuleHandleA(VV1_GREY_HAIR_DLL);
+        g_grey_for = grey != NULL ? (vv1_grey_hair_sheet_for_fn)GetProcAddress(grey, VV1_GREY_HAIR_SHEET_FOR) : NULL;
+        g_grey_state = g_grey_for != NULL ? 1 : -1;
+    }
+    return g_grey_state == 1 && young != NULL ? g_grey_for(game, record, young) : young;
+}
+
+/* `f`: the stub's pushad (f[0] EDI, f[1] ESI, f[2] EBP ... f[7] EAX), the flags (f[8]), the routine's 0x10
+   bytes of locals (f[9..12]), its return address (f[13]) and its arguments (f[14] the sprite). */
+static void __cdecl st_old_swap(unsigned int *f) {
+    const unsigned char *game = (const unsigned char *)(UINT_PTR)*(const unsigned int *)(UINT_PTR)g_old->pool;
+    const unsigned char *record;
+    void *sprite = (void *)(UINT_PTR)f[14], *sheet;
+    int k, tone;
+    if (game == NULL || sprite == NULL || f[1] != (unsigned int)(UINT_PTR)game) {
+        return;
+    }
+    for (k = 0; k < ST_SHEETS && (g_old->slot[k] == 0 || st_own_sheet(k) != sprite); ++k) {
+    }
+    if (k == ST_SHEETS && g_game != 1) {
+        return;                             /* not a villager sheet */
+    }
+    record = st_old_villager(f, game);
+    if (record == NULL) {
+        return;
+    }
+    if (k == ST_SHEETS) {                   /* A New Home: Grey Hair's grey heads of this villager? */
+        void *woman = st_own_sheet(0), *man = st_own_sheet(3);
+        if (woman != sprite && st_grey_for(game, record, woman) == sprite) {
+            k = ST_GREY_FEMALE;
+        } else if (man != sprite && st_grey_for(game, record, man) == sprite) {
+            k = ST_GREY_MALE;
+        } else {
+            return;
+        }
+    }
+    tone = st_drawn_tone(st_value(record));
+    if (tone == 0) {
+        return;
+    }
+    sheet = st_toned_sheet(tone, k);
+    if (sheet != NULL) {
+        f[14] = (unsigned int)(UINT_PTR)sheet;
+    }
+}
+
+/* +7 of each engine draw: its own next three instructions after the look (8 bytes, flags as `xor` sets them). */
+static __declspec(naked) void st_old_stub_0(void) {
+    __asm {
+        pushfd
+        pushad
+        push esp
+        call st_old_swap
+        add  esp, 4
+        popad
+        popfd
+        xor  eax, eax
+        push esi
+        push edi
+        mov  edi, dword ptr [esp + 0x1C]
+        jmp  dword ptr [g_old_resume]
+    }
+}
+
+static __declspec(naked) void st_old_stub_1(void) {
+    __asm {
+        pushfd
+        pushad
+        push esp
+        call st_old_swap
+        add  esp, 4
+        popad
+        popfd
+        xor  eax, eax
+        push esi
+        push edi
+        mov  edi, dword ptr [esp + 0x1C]
+        jmp  dword ptr [g_old_resume + 4]
+    }
+}
+
+static void st_install_old(const st_draws *draws, const st_old_draws *old) {
+    static const unsigned char ENGINE_STOCK[8] = { 0x33, 0xC0, 0x56, 0x57, 0x8B, 0x7C, 0x24, 0x1C };
+    static const char PNG[] = ".png";
+    const IMAGE_DOS_HEADER *dos = (const IMAGE_DOS_HEADER *)(UINT_PTR)0x400000u;
+    const IMAGE_NT_HEADERS32 *nt = (const IMAGE_NT_HEADERS32 *)(UINT_PTR)(0x400000u + (unsigned int)dos->e_lfanew);
+    vvfp_site_write w[2];
+    int k;
+    g_draws = draws;
+    g_old = old;
+    g_image_end = 0x400000u + nt->OptionalHeader.SizeOfImage;
+    for (k = 0; k < ST_SHEETS; ++k) {
+        g_old_desc[k][1] = (unsigned int)(UINT_PTR)old->name[k];
+        g_old_desc[k][2] = old->grid[k][2];
+        g_old_desc[k][3] = old->grid[k][3];
+        g_old_desc[k][4] = (unsigned int)(UINT_PTR)PNG;
+        g_old_desc[k][5] = old->grid[k][0];
+        g_old_desc[k][6] = old->grid[k][1];
+    }
+    for (k = 0; k < 2; ++k) {
+        g_old_resume[k] = old->engine[k] + 8u;
+    }
+    vvfp_site_branch(&w[0], old->engine[0], 8, ENGINE_STOCK, 0xE9, (const void *)st_old_stub_0);
+    vvfp_site_branch(&w[1], old->engine[1], 8, ENGINE_STOCK, 0xE9, (const void *)st_old_stub_1);
+    g_drawn = vvfp_install_sites(w, 2);
+}
 #else
 static int g_drawn;
 #endif
@@ -939,7 +1198,11 @@ void __stdcall VvfpStartup(int game, unsigned int shipped) {
 #ifndef VVFP_SKIN_TONE_HARNESS
     /* "0".."10" (read as tenths: 0..100); anything else is no preference. */
     g_preferred = (int)(vvfp_read_tenths(VVFP_SKIN_TONE_CHOICE_FILE, 0u, 0u, VVFP_SKIN_TONE_COUNT * 10u) / 10u);
-    if (game == 3) {
+    if (game == 1) {
+        st_install_old(&VV1_DRAWS, &VV1_OLD);
+    } else if (game == 2) {
+        st_install_old(&VV2_DRAWS, &VV2_OLD);
+    } else if (game == 3) {
         st_install_draws(&VV3_DRAWS);
     } else if (game == 4) {
         st_install_draws(&VV4_DRAWS);
