@@ -445,7 +445,7 @@ class _Base:
         other = self.grave(3, "Malia", 900, 2, 3)
         t.draw(d["grave_sites"][0], 0x44444444, t.own[0], ebp=other)
         self.assertEqual(t.built[-1][0], "vvfp_skin_02_female_heads")
-        # no snapshot of that person, a grave outside the roster (a mud-hut grave), a mask: the game's own
+        # no snapshot of that person, a grave outside the roster (and no Heathen Mausoleum), a mask: the game's own
         nobody = self.grave(4, "Malia", 1250, 7, 9)
         self.assertEqual(t.draw(d["grave_sites"][0], 0x44444444, t.own[0], ebp=nobody), t.own[0])
         outside = self.grave(0, "Malia", 1250, 6, 9, base=t.p.alloc(0x200))
@@ -1244,7 +1244,94 @@ class TheTreeOfLife(_Base, unittest.TestCase):
 
 @unittest.skipUnless(HAVE_EMULATOR and have(5), "unicorn/pefile, the stock VV5 or the DLL is missing")
 class NewBelievers(_Base, unittest.TestCase):
+    """And the Heathens (the owner, 2026-11-28: "Yes everyone gets skin tones")."""
     GAME = 5
+    FACTION, ORANGE, RED, ROLE = 0x1CEC, 0x1CED, 0x1CEE, 0x1CFC
+    MASK_FETCH = 0x472945                       # the village draw's fetch of the mask (vv5_heathenheads.png)
+
+    def heathen(self, t, i: int = 5, orange: int = 0) -> int:
+        record = t.villager(0, i)
+        t.p.write(record + self.FACTION, b"\x01")
+        t.p.write(record + self.ORANGE, bytes([orange]))
+        return record
+
+    def test_a_heathens_body_and_head_come_from_the_same_fetches_and_the_mask_from_its_own(self):
+        """The village draw 0x4720E0: the body fetch (0x472683) and the head fetch (0x47233B) come before the
+        Heathen tests (cmp byte [esi+0x1CEC], 0 at 0x472729 and 0x472880), so a Heathen's body and head are
+        drawn from the very sheets a believer's are; the mask is fetched afterwards, by its own call at
+        0x472945, from the mask sheet, and that call is never a site."""
+        pe = pefile.PE(data=stock_exe(5))
+        image, base = pe.get_memory_mapped_image(), pe.OPTIONAL_HEADER.ImageBase
+        test = b"\x80\xbe\xec\x1c\x00\x00\x00"
+        for va in (0x472729, 0x472880):
+            self.assertEqual(image[va - base:va - base + 7], test, hex(va))
+        self.assertLess(DRAWS[5]["head_sites"][0], DRAWS[5]["body_sites"][0])
+        self.assertLess(DRAWS[5]["body_sites"][0], 0x472729)
+        self.assertEqual(image[self.MASK_FETCH - base:self.MASK_FETCH - base + 5],
+                         self.stock_call(self.MASK_FETCH, DRAWS[5]["head"]))
+        t = Draws(5)
+        self.assertEqual(t.p.read(self.MASK_FETCH, 5), self.stock_call(self.MASK_FETCH, DRAWS[5]["head"]),
+                         "the mask's fetch is left alone")
+
+    def test_a_heathen_is_given_a_tone_and_drawn_in_it_and_the_mask_never(self):
+        t = Draws(5)
+        record = self.heathen(t, orange=1)
+        t.g.later()
+        tone = t.p.export("VvfpSkinToneGet", 5, record)
+        self.assertTrue(1 <= tone <= 10, "a Heathen with no tone is given one, as anyone is")
+        for k in range(8):
+            t.picture(tone, k)
+        head, body = DRAWS[5]["head_sites"][0], DRAWS[5]["body_sites"][0]
+        self.assertNotIn(t.draw(head, record, t.own[3]), t.own, "the Heathen's head: their tone's sheet")
+        self.assertNotIn(t.draw(body, record, t.own[4]), t.own, "the Heathen's body: their tone's sheet")
+        mask = t.p.alloc(0x40)                  # vv5_heathenheads.png: never one of the eight villager sheets
+        self.assertEqual(t.draw(head, record, mask), mask, "the mask and its face paint are the game's own")
+        # converting: the faction byte only; the tone stays and so does the sheet
+        t.p.write(record + self.FACTION, b"\x00")
+        t.g.later()
+        self.assertEqual(t.p.export("VvfpSkinToneGet", 5, record), tone, "a Heathen who converts keeps their tone")
+        self.assertNotIn(t.draw(head, record, t.own[3]), t.own, "and is drawn in it")
+        self.assertEqual({name[:12] for name, *_ in t.built}, {f"vvfp_skin_{tone:02d}"})
+
+    def test_a_heathens_grave_at_the_mud_hut_is_drawn_in_their_tone(self):
+        """"VVFP Heathen Mausoleum.dll"'s own table (laid out as the roster, shown by the same screen and the same
+        fetches): its graves are matched to the departed Heathens' snapshots as the roster's are."""
+        t = self.t = Draws(5)
+        p, d = t.p, DRAWS[5]
+        t.villager(0)
+        table = p.alloc(0xBB84)
+        fake, table_stub, count_stub = 0x7A000000 | 0x1000, p.alloc(16), p.alloc(16)
+        graves = {"count": 2}
+        p.stub(table_stub, lambda pr: (table, 0))
+        p.stub(count_stub, lambda pr: (graves["count"], 0))
+
+        def module(pr):
+            name = pr.cstring(pr.arg(0)) if pr.arg(0) else ""
+            return (fake if name == "VVFP Heathen Mausoleum.dll" else 0), 4
+
+        def proc(pr):
+            if pr.arg(0) != fake:
+                return 0, 8
+            return {"VvfpHeathenMausoleumTable": table_stub, "VvfpHeathenMausoleumCount": count_stub}.get(
+                pr.cstring(pr.arg(1)), 0), 8
+        p.api_handlers["GetModuleHandleA"] = module
+        p.api_handlers["GetProcAddress"] = proc
+        path, data = snapshot_file(5, 1, [("Kekoa", 1300, 4, 5, 7)])
+        t.g.disk.files[path] = data
+        for k in (3, 4):
+            t.picture(7, k)
+        grave = self.grave(1, "Kekoa", 1300, 4, 5, base=table)
+        got = t.draw(d["grave_sites"][0], 0x44444444, t.own[3], ebp=grave)
+        self.assertNotIn(got, t.own)
+        self.assertEqual(t.built[-1][0], "vvfp_skin_07_male_heads")
+        self.assertNotIn(t.draw(d["grave_sites"][1], 0x44444444, t.own[4], ebp=grave), t.own)
+        self.assertEqual(t.built[-1][0], "vvfp_skin_07_male_bodies")
+        # a place past the shrine's graves, or no Heathen Mausoleum: the game's own
+        graves["count"] = 1
+        self.assertEqual(t.draw(d["grave_sites"][0], 0x44444444, t.own[3], ebp=grave), t.own[3])
+        graves["count"] = 2
+        p.api_handlers["GetModuleHandleA"] = lambda pr: (0, 4)
+        self.assertEqual(t.draw(d["grave_sites"][0], 0x44444444, t.own[3], ebp=grave), t.own[3])
 
 
 if __name__ == "__main__":

@@ -11,7 +11,9 @@
    a baby that names its parents gets a tone by the head rule on theirs; the tone rolled at a conception is
    what the held baby shows and exactly what the newborn gets, also when the father is gone by then, and is
    spent afterwards; twins are alike; a parent not known counts as the other; Change Appearance's set, the
-   chosen "Game's own", the Revive read and write; a set that cannot be written changes nothing.  It also
+   chosen "Game's own", the Revive read and write; a set that cannot be written changes nothing; a for-all
+   change gives a villager with no birth tone one; New Believers' Heathens get tones like everyone (arrivals
+   by the preferred tone's rule, a Heathen couple's baby by the head rule, kept when they convert).  It also
    prints the rule itself for every case (INHERIT lines) for the test to compare with the Python rule.
    Exit code 0 when every check passes. */
 #include <stdio.h>
@@ -545,6 +547,92 @@ int main(void) {
         check(held >= 1 && held <= N && VvfpSkinTonePending(GAME, rec(7)) == held, "but after a while it is");
         *(int *)(rec(7) + l->carrying) = 0;
         check(VvfpSkinToneHeld(4, rec(7)) == 0, "another game's number answers nothing");
+    }
+
+    printf("New Believers' Heathens (the owner, 2026-11-28: \"Yes everyone gets skin tones\")\n");
+    {
+#define HEATHEN_FACTION 0x1CEC
+#define HEATHEN_ORANGE 0x1CED
+        const st_layout *l = &LAYOUT[GAME];
+        int preferred_seen = 0, was_preferred = g_preferred, heathen_tone, heathen_birth;
+        char father_name[32], mother_name[32];
+        /* An arrival of the camp: a randomly made villager, by the preferred tone's rule. */
+        g_preferred = 4;
+        for (k = 0; k < 200; ++k) {
+            wsprintfA(name, "Isolan%d", k);
+            villager(30, name, 400, "", "");
+            rec(30)[HEATHEN_FACTION] = 1;
+            rec(30)[HEATHEN_ORANGE] = (unsigned char)(k & 1);
+            t = tone(30);
+            if (t == 4) {
+                ++preferred_seen;
+            }
+            if (t < 1 || t > N || VvfpSkinToneBirth(GAME, rec(30)) != t) {
+                preferred_seen = -100000;
+            }
+            gone(30);
+            later();
+            (void)tone(0);
+        }
+        g_preferred = was_preferred;
+        check(preferred_seen >= 140 && preferred_seen <= 185,
+              "a Heathen arrival gets a tone like any randomly made villager: the preferred tone on about 4 in 5");
+
+        /* A Heathen couple: two Heathens of tones 2 and 8; their baby by the head rule. */
+        villager(31, "HeathenMan", 600, "", "");
+        villager(32, "HeathenWoman", 600, "", "");
+        rec(31)[HEATHEN_FACTION] = 1;
+        rec(32)[HEATHEN_FACTION] = 1;
+        later();
+        check(VvfpSkinToneSet(GAME, rec(31), 2) == 1 && VvfpSkinToneSet(GAME, rec(32), 8) == 1,
+              "(the Heathen couple's tones)");
+        lstrcpyA(father_name, (const char *)rec(31) + l->name);
+        lstrcpyA(mother_name, (const char *)rec(32) + l->name);
+        near_parents = 0;
+        for (k = 0; k < 200; ++k) {
+            wsprintfA(name, "HeathenBaby%d", k);
+            villager(33, name, 0, father_name, mother_name);
+            rec(33)[HEATHEN_FACTION] = 1;
+            t = tone(33);
+            if (t >= 4 && t <= 6) {
+                ++near_parents;
+            }
+            if (t < 1 || t > N) {
+                near_parents = -100000;
+            }
+            gone(33);
+            later();
+            (void)tone(0);
+        }
+        check(near_parents >= 175 && near_parents < 200,
+              "a Heathen couple's baby (the parents named on the record): their average +-1 on about 95%");
+        t = VvfpSkinToneConceived(GAME, rec(32), rec(31));
+        check(t >= 1 && t <= N && VvfpSkinTonePending(GAME, rec(32)) == t,
+              "a Heathen conception (Heathen Aging through Parentage Export) rolls the baby's tone on the mother");
+        villager(33, "HeathenNewborn", 0, father_name, mother_name);
+        rec(33)[HEATHEN_FACTION] = 1;
+        check(tone(33) == t && VvfpSkinToneBirth(GAME, rec(33)) == t, "and the Heathen newborn is given exactly it");
+        gone(33);
+
+        /* Converting keeps the tone: the identity holds no faction. */
+        heathen_tone = tone(31);
+        heathen_birth = VvfpSkinToneBirth(GAME, rec(31));
+        rec(31)[HEATHEN_FACTION] = 0;
+        later();
+        check(tone(31) == heathen_tone && VvfpSkinToneBirth(GAME, rec(31)) == heathen_birth,
+              "a Heathen who converts keeps their tone and birth tone");
+        new_session();
+        check(tone(31) == heathen_tone, "and so does the file");
+        rec(31)[HEATHEN_FACTION] = 1;
+        later();
+        check(tone(31) == heathen_tone, "a believer who turns Heathen keeps their tone");
+        a = VvfpSkinToneOf(GAME, rec(32));
+        check((a & 0xFF) == 8 && VvfpSkinToneGive(GAME, rec(31), a) == 1 && tone(31) == 8,
+              "the Revive read and write take a Heathen's tone like anyone's");
+        gone(31);
+        gone(32);
+#undef HEATHEN_FACTION
+#undef HEATHEN_ORANGE
     }
 
     remove_tree(g_root);

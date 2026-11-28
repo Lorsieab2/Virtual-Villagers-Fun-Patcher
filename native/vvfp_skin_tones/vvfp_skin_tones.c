@@ -37,6 +37,16 @@
    Every roll is this DLL's own generator, never the game's rand(): the game's own sequence of births and
    events is not disturbed.  NOTHING DEPENDS ON SEX.
 
+   NEW BELIEVERS' HEATHENS (the owner, 2026-11-28: "Yes everyone gets skin tones").  A Heathen is a record of
+   the same villager table (faction byte +0x1CEC), so everything above is theirs too, with no test of the
+   faction anywhere: a camp Heathen, an arrival or a replacement is a randomly made villager (the preferred
+   tone's rule); a baby of a Heathen couple ("VVFP Heathen Aging.dll"'s conceptions and births, logged by
+   Parentage Export, which calls VvfpSkinToneConceived / VvfpSkinToneBorn as for any other) inherits by the
+   head rule; a Heathen who converts, or a believer who turns Heathen, is the same person (the identity holds
+   no faction) and keeps their tone.  The game draws a Heathen's body and head from the same fetches as a
+   believer's, then the mask over the head from its own sheet (vv5_heathenheads.png, fetched at 0x472945,
+   never a site here): the mask and its face paint are never toned, only the bare skin around them.
+
    CHOSEN.  Change Appearance keeps a tone with VvfpSkinToneSet / SetMany; each change is an "Appearance
    changed" record with "Old skin tone" and "New skin tone" lines (native/shared/look_change_log.h). */
 #include <windows.h>
@@ -53,6 +63,7 @@
 #include "../shared/vv5_villager_table.h"
 #include "../shared/multiplier_choice.h"
 #include "../shared/vv1_grey_hair.h"
+#include "../shared/heathen_mausoleum.h"
 #ifndef VVFP_SKIN_TONE_HARNESS
 #include "../shared/revive_snapshot.h"
 #endif
@@ -488,9 +499,10 @@ static int st_held(const unsigned char *carrier) {
      * THE MEMORIAL LIST (The Tree of Life, New Believers): each entry's figure is fetched by its own head and
        body fetches (VV4 0x43D00F / 0x43CF8C, VV5 0x43F8DF / 0x43F85C), EBP the grave (name +0, age at death
        +0x1C, head +0x20, body +0x24).  The grave is matched to the newest snapshot of the same name, head,
-       body and age at death (a grave outside the game's own roster -- New Believers' mud-hut graves, a
-       Heathen's -- is never toned).  A New Home, The Lost Children and The Secret City draw no figures there
-       (their graves keep no head or body).
+       body and age at death.  New Believers' Heathens' graves at the mud hut ("VVFP Heathen Mausoleum.dll"'s
+       own table, shown by the same screen and the same fetches) are matched the same way: a Heathen's death
+       keeps a snapshot too.  Any other grave keeps the game's own art.  A New Home, The Lost Children and The
+       Secret City draw no figures there (their graves keep no head or body).
      * THE VILLAGER DETAILS PARENTS (The Lost Children 0x445850, The Secret City 0x456BC0): each parent's body
        and head is drawn from the child's record (the parent's name, head and body kept there) by four calls
        of a draw thunk (VV2 0x4095D0 with EDI the child; VV3 0x409F80 with ESI), the sheet their first
@@ -878,18 +890,30 @@ static int st_gone_tone(const char *name, int age, int head, int body) {
     return tone;
 }
 
-/* A grave's tone: one of the game's own roster's entries, matched by name, head, body and age at death. */
+/* 1 when `grave` is one of the first `count` entries of the roster at `base` (500 at most). */
 #define ST_GRAVES 500u
 #define ST_GRAVE_BYTES 0x5Cu
 #define ST_GRAVE_NAME 0x19u
+static int st_in_roster(const unsigned char *grave, unsigned int base, unsigned int count) {
+    unsigned int at = (unsigned int)(UINT_PTR)grave - base;
+    return base != 0 && (unsigned int)(UINT_PTR)grave >= base && at < (count < ST_GRAVES ? count : ST_GRAVES)
+           * ST_GRAVE_BYTES && at % ST_GRAVE_BYTES == 0;
+}
+
+/* A grave's tone: one of the game's own roster's entries, or (New Believers) one of the Heathens' graves at the
+   mud hut ("VVFP Heathen Mausoleum.dll"'s table, laid out as the roster), matched by name, head, body and age at
+   death. */
 static int st_grave_tone(const unsigned char *grave) {
-    unsigned int at, base = g_draws != NULL ? g_draws->graves : 0u;
+    unsigned int base = g_draws != NULL ? g_draws->graves : 0u;
     char name[ST_GRAVE_NAME + 1];
     int age;
-    at = (unsigned int)(UINT_PTR)grave - base;
-    if (base == 0 || (unsigned int)(UINT_PTR)grave < base || at >= ST_GRAVES * ST_GRAVE_BYTES
-        || at % ST_GRAVE_BYTES != 0) {
-        return 0;                       /* not the game's own roster (a mud-hut grave): the game's own */
+    if (!st_in_roster(grave, base, ST_GRAVES)) {
+        int count = 0;
+        const unsigned char *heathens = g_game == 5 ? hm_graves(&count) : NULL;
+        if (heathens == NULL || count <= 0 || !st_in_roster(grave, (unsigned int)(UINT_PTR)heathens,
+                                                            (unsigned int)count)) {
+            return 0;                   /* no grave of either roster: the game's own */
+        }
     }
     memcpy(name, grave, ST_GRAVE_NAME);
     name[ST_GRAVE_NAME] = '\0';
