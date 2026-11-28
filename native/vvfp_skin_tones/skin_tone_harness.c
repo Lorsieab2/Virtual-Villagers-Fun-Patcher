@@ -356,6 +356,27 @@ int main(void) {
         both[0] = rec(0);
         both[1] = rec(1);
         check(VvfpSkinToneSetMany(GAME, both, tones2, 2) == 1 && tone(0) == 2 && tone(1) == 8, "two set in one write");
+        check(VvfpSkinToneBirth(GAME, rec(0)) == k, "a for-all change keeps a birth tone already kept");
+        {
+            /* A villager with no birth tone yet (the DLL gives everyone one on sight, so it is cleared here):
+               the for-all tone becomes it, as VvfpSkinToneSet does, so "Reset to birth tone" has one. */
+            int j = hl_index(rec(1)), tones3[2] = { 2, 4 }, birth1 = VvfpSkinToneBirth(GAME, rec(1));
+            g_second[j] = 0;
+            check(VvfpSkinToneBirth(GAME, rec(1)) == 0, "(no birth tone kept for the second villager)");
+            g_fail_writes = 1;
+            check(VvfpSkinToneSetMany(GAME, both, tones3, 2) == 0 && VvfpSkinToneBirth(GAME, rec(1)) == 0,
+                  "a for-all change that cannot be written gives no birth tone");
+            g_fail_writes = 0;
+            check(VvfpSkinToneSetMany(GAME, both, tones3, 2) == 1 && tone(1) == 4
+                  && VvfpSkinToneBirth(GAME, rec(1)) == 4 && VvfpSkinToneBirth(GAME, rec(0)) == k,
+                  "a for-all change gives a villager with no birth tone the tone given as it");
+            new_session();
+            check(VvfpSkinToneBirth(GAME, rec(1)) == 4, "and it is in the file");
+            check(VvfpSkinToneSet(GAME, rec(1), 9) == 1 && VvfpSkinToneReset(GAME, rec(1)) == 1 && tone(1) == 4,
+                  "Reset to birth tone works after it");
+            check(VvfpSkinToneGive(GAME, rec(1), 8 | (birth1 << 8)) == 1 && tone(1) == 8,
+                  "(the second villager's tone and birth tone put back)");
+        }
     }
     g_fail_writes = 1;
     check(VvfpSkinToneSet(GAME, rec(0), 5) == 0, "a set that cannot be written is refused");

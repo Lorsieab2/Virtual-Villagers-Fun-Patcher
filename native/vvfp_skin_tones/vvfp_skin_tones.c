@@ -1721,9 +1721,12 @@ int __stdcall VvfpSkinToneReset(int game, const void *record) {
     return birth != 0 && VvfpSkinToneSet(game, record, birth);
 }
 
-/* Change Appearance for All: every tone in ONE write; 1 when the file says so for all of them. */
+/* Change Appearance for All: every tone in ONE write; 1 when the file says so for all of them.  A villager
+   with no birth tone yet gets the tone given, as VvfpSkinToneSet does (st_keep), so "Reset to birth tone"
+   has one to go back to. */
 int __stdcall VvfpSkinToneSetMany(int game, const void *const *records, const int *tones, int count) {
     static int was[HL_MAX], values[HL_MAX];
+    static unsigned char was_second[HL_MAX];
     int k;
     if (game != g_game || g_game == 0 || records == NULL || tones == NULL || count <= 0 || count > HL_MAX) {
         return 0;
@@ -1737,7 +1740,15 @@ int __stdcall VvfpSkinToneSetMany(int game, const void *const *records, const in
         was[k] = ST_TONE(value);
         values[k] = (int)((value & 0xF0u) | (unsigned int)tones[k]);
     }
+    memcpy(was_second, g_second, sizeof was_second);
+    for (k = 0; k < count; ++k) {
+        int i = st_at((const unsigned char *)records[k]);
+        if (i >= 0 && g_second[i] == 0 && tones[k] >= 1 && tones[k] <= VVFP_SKIN_TONE_COUNT) {
+            g_second[i] = (unsigned char)tones[k];
+        }
+    }
     if (!hl_set_many((const unsigned char *const *)records, values, count)) {
+        memcpy(g_second, was_second, sizeof was_second);  /* memory never says what the file does not */
         return 0;
     }
     for (k = 0; k < count; ++k) {
