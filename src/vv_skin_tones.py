@@ -44,16 +44,16 @@ from pathlib import Path
 # are the picture's own swatches.  (scripts/build_vv2_skin_atlases.py holds an older list of ten, a little
 # different: its TARGETS.)
 TONE_COLOURS = (
-    ("Porcelain", "#fbe3d7"),
-    ("Fair", "#f0ccaa"),
-    ("Light golden", "#e2b88c"),
-    ("Light olive", "#cea878"),
-    ("Copper", "#cc8a5a"),
-    ("Warm brown", "#b0784e"),
-    ("Medium brown", "#92623e"),
-    ("Deep brown", "#724c32"),
-    ("Dark", "#523423"),
-    ("Ebony", "#322017"),
+    ("Porcelain", "#f2cfcf"),
+    ("Fair", "#e1bd9c"),
+    ("Light golden", "#d4aa7f"),
+    ("Light olive", "#c19b6b"),
+    ("Copper", "#bf7e4e"),
+    ("Warm brown", "#a46d43"),
+    ("Medium brown", "#885834"),
+    ("Deep brown", "#69442a"),
+    ("Dark", "#4a2d1c"),
+    ("Ebony", "#2b1b12"),
 )
 
 

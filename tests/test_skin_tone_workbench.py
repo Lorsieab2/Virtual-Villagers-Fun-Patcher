@@ -338,7 +338,7 @@ class Rebuild(unittest.TestCase):
         self.assertEqual(item["xcf"], str(self.xcf))
         self.assertIsNone(item["source"], "left out: GIMP finds the one tone changed")
         self.assertEqual(item["records"], {str(n): record[f"skin_{n:02d}.png"] for n in range(1, 11)})
-        self.assertEqual(item["colours"]["10"], [0x32, 0x20, 0x17])
+        self.assertEqual(item["colours"]["10"], [0x2b, 0x1b, 0x12])
         self.assertEqual(item["backup"], str(self.folder / "_b"))
         self.assertEqual(len(said), 1)
         self.assertIn("copied Tone 10 (Ebony)'s skin to the other 9 tones", said[0][1])

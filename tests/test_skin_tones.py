@@ -50,7 +50,7 @@ class Table(unittest.TestCase):
         lightness = [row[2] for row in tones.TONE_TABLE]
         self.assertEqual(lightness, sorted(lightness, reverse=True))
         for _name, _hex, L, chroma, hue in tones.TONE_TABLE:
-            self.assertTrue(0.2 < L < 0.96 and 0.02 < chroma < 0.12 and 30 < hue < 80, (L, chroma, hue))
+            self.assertTrue(0.2 < L < 0.96 and 0.02 < chroma < 0.12 and 15 < hue < 80, (L, chroma, hue))   # Porcelain is rosy pink (hue 18): the owner, 2026-11-29
 
     def test_names(self) -> None:
         self.assertEqual(tones.tone_name(5), "Copper")

@@ -37,11 +37,11 @@ BODY_FLOOR = 0.22
 BLUSH_FLOOR = 0.08
 ALIKE_STEPS = 3
 ALIKE_HUE, ALIKE_SAT, ALIKE_DARKER, ALIKE_LIGHTER = 8.0, 0.14, 0.22, 0.15
-L_FLOOR, L_CEIL = 0.14, 0.985
+L_FLOOR, L_CEIL = 0.14, 0.95
 GIVE, SHADING, CHROMA_FLOOR, SHADOW_CHROMA = 0.3, 0.65, 0.78, 0.22
 # The sheen (the owner, 2026-11-29): the lit half of a row's skin is lifted by up to sheen_gain(L); the same rule
 # and numbers as scripts/skin_tone_preview.py.
-SHEEN_MAX, SHEEN_AT, SHEEN_POWER, SHEEN_CHROMA = 0.15, 0.2635, 0.9, 0.15
+SHEEN_MAX, SHEEN_AT, SHEEN_POWER, SHEEN_CHROMA = 0.15, 0.24, 0.9, 0.15
 
 
 def sheen_gain(L):
