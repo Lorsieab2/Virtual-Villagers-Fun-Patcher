@@ -45,7 +45,7 @@ def _hex(text):
     return tuple(int(text[i:i + 2], 16) for i in (1, 3, 5))
 
 # REPLACE (the owner, 2026-11-26: "instead of overlaying on the grayscale it replaces it").  All in OKLCh.
-L_FLOOR, L_CEIL = 0.14, 0.95           # no skin pixel darker or lighter than this (OKLab lightness)
+L_FLOOR, L_CEIL = 0.14, 0.985          # no skin pixel darker or lighter than this (OKLab lightness)
 GIVE = 0.3                              # of a side the floor or ceiling squeezes, this much goes to the other
 SHADING = 0.65                          # how much of the art's own light and dark a tone keeps (the owner's
                                         # reference is flatter than the art; 1 is the art's full shading)
@@ -55,14 +55,14 @@ SHADOW_CHROMA = 0.22                    # chroma grows by up to this share in th
 # THE SHEEN (the owner, 2026-11-29: "dark skinned people have clear highlights separating them from flat clothes";
 # chose 0.15 on Ebony, then "the other tones should get appropriate shading too"): the lit half of a row's skin (from
 # its middle up to its 98th percentile) is lifted, smoothly, by up to sheen_gain(L) in lightness, and its chroma
-# grows by up to SHEEN_CHROMA so it stays warm.  Ebony gets SHEEN_MAX; lighter tones less, as the square of how far
-# they are from the ceiling compared with Ebony (their own highlights already show).
-SHEEN_MAX, SHEEN_AT, SHEEN_POWER, SHEEN_CHROMA = 0.15, 0.24, 0.9, 0.15
+# grows by up to SHEEN_CHROMA so it stays warm.  Every tone gets Ebony's SHEEN_MAX (the owner, 2026-11-29: "use the
+# ebony sheen technique on the other skin tones", row 2 of the mockups); highlights may reach white (L_CEIL).
+SHEEN_MAX, SHEEN_POWER, SHEEN_CHROMA = 0.15, 0.9, 0.15
 
 
 def sheen_gain(L):
-    """How much a tone of lightness L lifts its brightest skin."""
-    return SHEEN_MAX * min(max((L_CEIL - L) / (L_CEIL - SHEEN_AT), 0.0), 1.0) ** 2
+    """How much a tone of lightness L lifts its brightest skin: the same for every tone."""
+    return SHEEN_MAX
 
 
 # ---- colour ------------------------------------------------------------------------------------------

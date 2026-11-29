@@ -37,16 +37,16 @@ BODY_FLOOR = 0.22
 BLUSH_FLOOR = 0.08
 ALIKE_STEPS = 3
 ALIKE_HUE, ALIKE_SAT, ALIKE_DARKER, ALIKE_LIGHTER = 8.0, 0.14, 0.22, 0.15
-L_FLOOR, L_CEIL = 0.14, 0.95
+L_FLOOR, L_CEIL = 0.14, 0.985
 GIVE, SHADING, CHROMA_FLOOR, SHADOW_CHROMA = 0.3, 0.65, 0.78, 0.22
-# The sheen (the owner, 2026-11-29): the lit half of a row's skin is lifted by up to sheen_gain(L); the same rule
-# and numbers as scripts/skin_tone_preview.py.
-SHEEN_MAX, SHEEN_AT, SHEEN_POWER, SHEEN_CHROMA = 0.15, 0.24, 0.9, 0.15
+# The sheen (the owner, 2026-11-29): the lit half of a row's skin is lifted by up to sheen_gain(L), Ebony's amount on
+# every tone; the same rule and numbers as scripts/skin_tone_preview.py.
+SHEEN_MAX, SHEEN_POWER, SHEEN_CHROMA = 0.15, 0.9, 0.15
 
 
 def sheen_gain(L):
-    """How much a tone of lightness L lifts its brightest skin."""
-    return SHEEN_MAX * min(max((L_CEIL - L) / (L_CEIL - SHEEN_AT), 0.0), 1.0) ** 2
+    """How much a tone of lightness L lifts its brightest skin: the same for every tone."""
+    return SHEEN_MAX
 
 # A New Home's cloth painted in the colours of skin, by (sex, body value): (near, also) -- a pixel within
 # CLOTH_REACH of a `near` pixel that is also `also` is never skin.  Numbers only, no art.

@@ -1,4 +1,4 @@
-"""The sheen (the owner, 2026-11-29): the lit half of a tone's skin is lifted, most on Ebony, and the patcher's
+"""The sheen (the owner, 2026-11-29): the lit half of a tone's skin is lifted, Ebony's amount on every tone, and the patcher's
 shading (src/vv_skin_tone_art.py) and the workbench's (scripts/skin_tone_preview.py) give the same colours."""
 import sys
 import unittest
@@ -22,11 +22,11 @@ except ImportError:          # the CI machines have no numpy: the workbench half
 class PatcherSheen(unittest.TestCase):
     """The patcher's own shading: no numpy needed."""
 
-    def test_ebony_gets_the_owners_amount_and_lighter_tones_less(self):
+    def test_every_tone_gets_ebonys_sheen(self):
+        # the owner, 2026-11-29: "use the ebony sheen technique on the other skin tones" (row 2: 0.15 on all ten)
         gains = [art.sheen_gain(row[2]) for row in tones.TONE_TABLE]
-        self.assertAlmostEqual(gains[-1], 0.15, places=3)          # Ebony, the owner's choice
-        self.assertEqual(gains, sorted(gains), "lighter tones never get more sheen than darker ones")
-        self.assertLess(gains[0], 0.005)                            # Porcelain: next to none
+        self.assertEqual(gains, [0.15] * len(gains))
+        self.assertEqual(art.L_CEIL, 0.985, "highlights may reach white")
 
     def test_only_the_lit_half_is_lifted(self):
         ebony = tones.TONE_TABLE[-1]
