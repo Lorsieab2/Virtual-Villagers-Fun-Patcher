@@ -39,6 +39,14 @@ ALIKE_STEPS = 3
 ALIKE_HUE, ALIKE_SAT, ALIKE_DARKER, ALIKE_LIGHTER = 8.0, 0.14, 0.22, 0.15
 L_FLOOR, L_CEIL = 0.14, 0.985
 GIVE, SHADING, CHROMA_FLOOR, SHADOW_CHROMA = 0.3, 0.65, 0.78, 0.22
+# The sheen (the owner, 2026-11-29): the lit half of a row's skin is lifted by up to sheen_gain(L); the same rule
+# and numbers as scripts/skin_tone_preview.py.
+SHEEN_MAX, SHEEN_AT, SHEEN_POWER, SHEEN_CHROMA = 0.15, 0.2635, 0.9, 0.15
+
+
+def sheen_gain(L):
+    """How much a tone of lightness L lifts its brightest skin."""
+    return SHEEN_MAX * min(max((L_CEIL - L) / (L_CEIL - SHEEN_AT), 0.0), 1.0) ** 2
 
 # A New Home's cloth painted in the colours of skin, by (sex, body value): (near, also) -- a pixel within
 # CLOTH_REACH of a `near` pixel that is also `also` is never skin.  Numbers only, no art.
@@ -400,11 +408,12 @@ def shade(offset, tone, down, up):
     """The 8-bit colour of tone `tone` (a vv_skin_tones.TONE_TABLE row) at lightness `offset` from a row's
     middle skin, the row's skin reaching `down` below and `up` above it."""
     _name, _hex, L, c, hue = tone
+    lit = min(max(offset / max(up, 1e-6), 0.0), 1.0) ** SHEEN_POWER
     offset, down, up = offset * SHADING, down * SHADING, up * SHADING
     s_down, s_up = tone_scales(L, down, up)
-    out_L = min(max(L + (offset * s_down if offset < 0 else offset * s_up), L_FLOOR), L_CEIL)
+    out_L = min(max(L + (offset * s_down if offset < 0 else offset * s_up) + lit * sheen_gain(L), L_FLOOR), L_CEIL)
     depth = min(max(-offset / max(down, 1e-6), 0.0), 1.0)
-    return oklch_to_rgb(out_L, c * (1 + SHADOW_CHROMA * depth), hue, CHROMA_FLOOR * c, L)
+    return oklch_to_rgb(out_L, c * (1 + SHADOW_CHROMA * depth) * (1 + SHEEN_CHROMA * lit), hue, CHROMA_FLOOR * c, L)
 
 
 def recolour(sheet, mask: set, tone, cell_h=65):

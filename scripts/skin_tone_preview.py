@@ -52,6 +52,17 @@ SHADING = 0.65                          # how much of the art's own light and da
 CHROMA_FLOOR = 0.78                     # no skin pixel has less than this share of its tone's own chroma (the
                                         # owner, 2026-11-26: "make sure not to make anything look too ashy")
 SHADOW_CHROMA = 0.22                    # chroma grows by up to this share in the deepest shadow; never shrinks
+# THE SHEEN (the owner, 2026-11-29: "dark skinned people have clear highlights separating them from flat clothes";
+# chose 0.15 on Ebony, then "the other tones should get appropriate shading too"): the lit half of a row's skin (from
+# its middle up to its 98th percentile) is lifted, smoothly, by up to sheen_gain(L) in lightness, and its chroma
+# grows by up to SHEEN_CHROMA so it stays warm.  Ebony gets SHEEN_MAX; lighter tones less, as the square of how far
+# they are from the ceiling compared with Ebony (their own highlights already show).
+SHEEN_MAX, SHEEN_AT, SHEEN_POWER, SHEEN_CHROMA = 0.15, 0.2635, 0.9, 0.15
+
+
+def sheen_gain(L):
+    """How much a tone of lightness L lifts its brightest skin."""
+    return SHEEN_MAX * min(max((L_CEIL - L) / (L_CEIL - SHEEN_AT), 0.0), 1.0) ** 2
 
 
 # ---- colour ------------------------------------------------------------------------------------------
@@ -347,11 +358,13 @@ def shade(offset, tone, down, up):
     always.  Chroma is the tone's own and grows a little into the shadows; it never shrinks, except where
     sRGB itself cannot hold it (oklch_to_rgb)."""
     _, L, chroma, hue = tone[:4]
+    lit = np.clip(np.asarray(offset, float) / max(up, 1e-6), 0, 1) ** SHEEN_POWER     # 0 at the middle, 1 at the top
     offset, down, up = offset * SHADING, down * SHADING, up * SHADING
     s_down, s_up = tone_scales(L, down, up)
-    out_L = np.clip(L + np.where(offset < 0, offset * s_down, offset * s_up), L_FLOOR, L_CEIL)
+    out_L = np.clip(L + np.where(offset < 0, offset * s_down, offset * s_up) + lit * sheen_gain(L), L_FLOOR, L_CEIL)
     depth = np.clip(-offset / max(down, 1e-6), 0, 1)
-    return oklch_to_rgb(out_L, chroma * (1 + SHADOW_CHROMA * depth), hue, CHROMA_FLOOR * chroma, L)
+    return oklch_to_rgb(out_L, chroma * (1 + SHADOW_CHROMA * depth) * (1 + SHEEN_CHROMA * lit), hue,
+                        CHROMA_FLOOR * chroma, L)
 
 
 def recolour(a, mask, tone, cell_h=CELL_H):
