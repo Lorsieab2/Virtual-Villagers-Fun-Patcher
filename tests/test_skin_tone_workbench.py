@@ -83,9 +83,12 @@ class Rebuild(unittest.TestCase):
         art[12:20, 125:150] = (220, 230, 250, 255)
         Image.fromarray(art).save(self.images / "carrying.png")
         self.gimp = FakeGimp()
-        patch = mock.patch.object(sheets, "run_gimp", self.gimp)
-        patch.start()
-        self.addCleanup(patch.stop)
+        # The made-up game must not pick up the real shipped edits (assets/skin_tones/owner_edits/vv1 has a
+        # carrying sheet of the owner's since 2026-11-30): an empty shipped folder.
+        for patch in (mock.patch.object(sheets, "run_gimp", self.gimp),
+                      mock.patch.object(sheets, "SHIPPED_EDITS", root / "no shipped edits")):
+            patch.start()
+            self.addCleanup(patch.stop)
         self.xcf = self.folder / "vv1_carrying.xcf"
 
     def build(self):
@@ -726,7 +729,8 @@ class LearnFromAnotherGame(unittest.TestCase):
             Image.fromarray(self.vv4_art).save(self.vv4_images / name)
         self.gimp = FakeGimp()
         for patch in (mock.patch.object(sheets, "run_gimp", self.gimp),
-                      mock.patch.object(sheets, "held_open", lambda path: ("free", ""))):
+                      mock.patch.object(sheets, "held_open", lambda path: ("free", "")),
+                      mock.patch.object(sheets, "SHIPPED_EDITS", root / "no shipped edits")):   # not the real ones
             patch.start()
             self.addCleanup(patch.stop)
         sheets.build_workbench("vv4", self.vv4_images, self.bench / "vv4")
