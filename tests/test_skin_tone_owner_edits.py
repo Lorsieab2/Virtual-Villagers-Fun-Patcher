@@ -34,8 +34,9 @@ def pictures():
 
 
 def not_a_mark(image):
-    """How many pixels of an RGBA picture are neither fully white nor fully transparent black."""
-    return sum(1 for px in image.getdata() if px not in ((255, 255, 255, 255), (0, 0, 0, 0)))
+    """How many pixels of an RGBA picture are neither white (of any opacity: the owner's soft-edged cuts,
+    2026-11-30, ship part-painted pixels) nor fully transparent black."""
+    return sum(1 for px in image.getdata() if px != (0, 0, 0, 0) and not (px[:3] == (255, 255, 255) and px[3] > 0))
 
 
 class OwnerEdits(unittest.TestCase):
@@ -73,14 +74,17 @@ class OwnerEdits(unittest.TestCase):
                                  "white where skin and transparent elsewhere: no colour, no art")
 
     def test_the_check_itself(self) -> None:
-        """One coloured or half-see-through pixel is caught (so an empty folder is not a hollow pass)."""
+        """A coloured pixel, or a see-through one that is not black, is caught (so an empty folder is not a
+        hollow pass); a part-painted white pixel (a soft edge) is a mark."""
         from PIL import Image
         mark = Image.new("RGBA", (4, 4), (0, 0, 0, 0))
         mark.putpixel((1, 1), (255, 255, 255, 255))
+        mark.putpixel((0, 3), (255, 255, 255, 9))
         self.assertEqual(not_a_mark(mark), 0)
         mark.putpixel((2, 2), (120, 80, 60, 255))
-        mark.putpixel((3, 3), (255, 255, 255, 9))
-        self.assertEqual(not_a_mark(mark), 2)
+        mark.putpixel((3, 3), (120, 80, 60, 9))
+        mark.putpixel((3, 0), (90, 90, 90, 0))
+        self.assertEqual(not_a_mark(mark), 3)
 
 
 
