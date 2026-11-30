@@ -214,6 +214,16 @@ class Art:
             self._tone_mask[key] = painted_from_layer(layer) & (stock[..., 3] > 0)
         return self._tone_mask[key]
 
+    def tone_alpha(self, name, number):
+        """How much of tone `number` each pixel of a sheet gets, 0..255: the alpha of the owner's painted
+        skin_NN.png (soft-edged cuts, 2026-11-30) where there is one, else 255 on the sheet's mask."""
+        painted = self._edit(name, f"skin_{number:02d}.png")
+        skin = self.tone_mask(name, number)
+        if painted is None:
+            return np.where(skin, 255, 0).astype(np.uint8)
+        layer = np.array(Image.open(painted).convert("RGBA"))
+        return np.where(skin, layer[..., 3], 0).astype(np.uint8)
+
     def sheet(self, name, tone=None):
         """The sheet for `tone` (a core.TONES row), or the game's own for None."""
         if tone is None:
@@ -1006,14 +1016,18 @@ def pin_as_written(game, folder: Path, not_after: float):
     return done
 
 
-def _keep_skin(target: Path, painted, as_built, kept, label):
-    """Keep where a tone has skin as a white mark in "edits" -- or, when it is as built, withdraw the edit."""
+def _keep_skin(target: Path, painted, as_built, kept, label, alpha=None):
+    """Keep where a tone has skin as a white mark in "edits" -- or, when it is as built, withdraw the edit.
+    `alpha` (the colour layer's own alpha): kept as the mark's alpha, so a soft-edged cut (the owner's feathered
+    Paths cuts, 2026-11-30) stays soft; without it every painted pixel is wholly skin."""
     if _sha(painted) == as_built:
         if target.is_file():
             target.unlink()
         return
     mark = np.zeros(painted.shape + (4,), np.uint8)
     mark[painted] = 255
+    if alpha is not None:
+        mark[..., 3] = np.where(painted, alpha, 0)
     target.parent.mkdir(parents=True, exist_ok=True)
     Image.fromarray(mark).save(target)
     kept.append(label)
@@ -1085,8 +1099,12 @@ def import_workbench(game, folder: Path, only=None, same_for_all=False, source=N
                 if leaf.startswith("skin_"):
                     # A tone's colour layer: painted is skin for that tone, erased is not.  Kept as white
                     # where painted -- nothing of the game's art, and not the colour either.
+                    source_layer = layer
+                    if for_all is not None:
+                        k_all = leaves.index(for_all)
+                        source_layer = tall[k_all * height:(k_all + 1) * height]
                     painted = tones[for_all] if for_all is not None else painted_from_layer(layer)
-                    _keep_skin(target, painted, record.get(leaf), kept, f"{stem}/{leaf}")
+                    _keep_skin(target, painted, record.get(leaf), kept, f"{stem}/{leaf}", source_layer[..., 3])
                     continue
                 if _sha(_clean(layer)) == manifest.get(stem, {}).get(leaf):
                     if target.is_file():
@@ -2301,14 +2319,15 @@ def publish_edits(art: Art, edits: Path, out: Path):
             continue
         marks = {}
         if (folder / "mask.png").is_file() or (folder / LEARNED_MASK).is_file():
-            marks["mask.png"] = art.mask(name)
+            marks["mask.png"] = np.where(art.mask(name), 255, 0).astype(np.uint8)
         for number in range(1, len(core.TONES) + 1):
             if (folder / f"skin_{number:02d}.png").is_file():
-                marks[f"skin_{number:02d}.png"] = art.tone_mask(name, number)
-        for leaf, mask in marks.items():
+                marks[f"skin_{number:02d}.png"] = art.tone_alpha(name, number)     # soft edges ship soft
+        for leaf, alpha in marks.items():
             (target / stem).mkdir(parents=True, exist_ok=True)
-            white = np.zeros(mask.shape + (4,), np.uint8)
-            white[mask] = 255
+            white = np.zeros(alpha.shape + (4,), np.uint8)
+            white[alpha > 0, :3] = 255
+            white[..., 3] = alpha
             Image.fromarray(white).save(target / stem / leaf)
             written.append(f"{art.game}/{stem}/{leaf}")
     write_manifest(out)

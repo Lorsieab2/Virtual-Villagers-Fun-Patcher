@@ -416,10 +416,16 @@ def shade(offset, tone, down, up):
     return oklch_to_rgb(out_L, c * (1 + SHADOW_CHROMA * depth) * (1 + SHEEN_CHROMA * lit), hue, CHROMA_FLOOR * c, L)
 
 
-def recolour(sheet, mask: set, tone, cell_h=65):
+def recolour(sheet, mask: set, tone, cell_h=65, weights=None):
     """The sheet's pixels with every skin pixel's colour replaced by the tone; alpha and every other pixel
-    exactly as they were.  Returns a new list of (r, g, b, a)."""
+    exactly as they were.  Returns a new list of (r, g, b, a).
+
+    `weights` ({pixel: 1..254}, the owner's soft-edged "Paths" cuts, 2026-11-30): a pixel listed there gets only
+    that share of the tone over the game's own colour (weight/255), as the GIMP workbench shows a part-painted
+    pixel; a pixel of `mask` not listed is wholly toned.  The row's shading is measured on its wholly or mostly
+    painted pixels only, so a soft edge does not move it."""
     w, h, px = sheet
+    weights = weights or {}
     out = list(px)
     rows: dict[int, list[int]] = {}
     for i in mask:
@@ -430,11 +436,16 @@ def recolour(sheet, mask: set, tone, cell_h=65):
             rgb = px[i][:3]
             if rgb not in light:
                 light[rgb] = lightness(*rgb)
-        ordered = sorted(light[px[i][:3]] for i in members)
+        solid = [i for i in members if weights.get(i, 255) >= 128] or members
+        ordered = sorted(light[px[i][:3]] for i in solid)
         lo, mid, hi = (_percentile(ordered, q) for q in (2, 50, 98))
         made = {rgb: shade(L - mid, tone, mid - lo, hi - mid) for rgb, L in light.items()}
         for i in members:
-            out[i] = made[px[i][:3]] + (px[i][3],)
+            toned = made[px[i][:3]]
+            share = weights.get(i, 255)
+            if share < 255:
+                toned = tuple(int(round((t * share + o * (255 - share)) / 255)) for t, o in zip(toned, px[i][:3]))
+            out[i] = toned + (px[i][3],)
     return out
 
 
@@ -550,18 +561,27 @@ def write_tone_sheets(game: int, images: Path, out: Path, edits=None, tones=None
                         if a >= MASK_ALPHA and max(r, g, b) > 127 and sheet[2][i][3] > 0}
         for tone in tones:
             painted = _edit(edits, stem, f"skin_{tone:02d}.png")
-            skin = None
+            skin, soft = None, None
             if painted is not None:
                 with Image.open(painted) as opened:
                     layer = opened.convert("RGBA")
                 if layer.size == image.size:
-                    skin = {i for i, (_r, _g, _b, a) in enumerate(layer.getdata())
-                            if a > 0 and sheet[2][i][3] > 0}
+                    # its alpha, against the sprite's own (a colour layer is built with the sprite's alpha, so its
+                    # faint outline is wholly skin), is how much of the tone a pixel gets: the owner's cuts have
+                    # soft edges
+                    skin, soft = set(), {}
+                    for i, (_r, _g, _b, a) in enumerate(layer.getdata()):
+                        own = sheet[2][i][3]
+                        if a > 0 and own > 0:
+                            skin.add(i)
+                            share = min(255, (a * 255 + own - 1) // own)
+                            if share < 255:
+                                soft[i] = share
             if skin is None:
                 if mask is None:
                     mask = mask_for(game, spec, sheet)
                 skin = mask
-            pixels = recolour(sheet, skin, vv_skin_tones.TONE_TABLE[tone - 1], spec["cell"][1])
+            pixels = recolour(sheet, skin, vv_skin_tones.TONE_TABLE[tone - 1], spec["cell"][1], soft)
             made = Image.new("RGBA", image.size)
             made.putdata(pixels)
             name = installed_name(tone, spec["name"])
@@ -574,7 +594,7 @@ def write_tone_sheets(game: int, images: Path, out: Path, edits=None, tones=None
 
 # ---- at patch time (vv_fun_patcher._write_skin_tone_sheets) --------------------------------------------------
 STAMP = "vvfp-skin-tones.json"      # in Images: what the sheets there were made from, so a second patch is quick
-MAKER = 2                           # raised whenever the sheets this file makes change
+MAKER = 3                           # raised whenever the sheets this file makes change (3: soft-edged cuts)
 PREFIX = "vvfp_skin_"               # every file this makes (installed_name); no game has a file named so
 
 

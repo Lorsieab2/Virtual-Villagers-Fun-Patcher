@@ -121,8 +121,9 @@ class Rebuild(unittest.TestCase):
         kept_layer = self.folder / "edits" / "carrying" / "skin_03.png"
         self.assertTrue(kept_layer.is_file(), "its edit is kept in edits")
         mark = np.array(Image.open(kept_layer).convert("RGBA"))
-        self.assertEqual({tuple(p) for p in mark.reshape(-1, 4)}, {(255, 255, 255, 255), (0, 0, 0, 0)},
-                         "kept as where the skin is: no colour of the owner's paint, none of the art")
+        self.assertEqual({tuple(p) for p in mark.reshape(-1, 4)}, {(255, 255, 255, 255), (255, 255, 255, 9), (0, 0, 0, 0)},
+                         "kept as where the skin is, with the layer's own alpha (soft cuts stay soft, 2026-11-30): "
+                         "no colour of the owner's paint, none of the art")
         self.assertEqual([(int(x), int(y)) for y, x in zip(*np.nonzero(mark[..., 3]))], [(152, 7), (153, 7)])
         art = sheets.Art("vv1", self.images, self.folder / "edits", shipped=False)
         self.assertEqual(int(art.tone_mask("carrying.png", 3).sum()), 2, "tone 3 has skin where they painted")

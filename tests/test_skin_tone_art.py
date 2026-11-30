@@ -252,6 +252,29 @@ class Files(unittest.TestCase):
         want = art.recolour(sheet, marked, tones.TONE_TABLE[6])
         self.assertEqual(seven, want, "in the tone's own colours, shaded from the player's own picture")
 
+    def test_a_soft_edged_cut_gives_part_of_the_tone(self):
+        """The owner's feathered Paths cuts (2026-11-30): a part-painted pixel gets that share of the tone over the
+        game's own colour, as the GIMP workbench shows it; a wholly painted one is wholly toned."""
+        root, images, sheet = self.game()
+        w, h, px = sheet
+        edits = root / "edits"
+        (edits / "male_heads").mkdir(parents=True)
+        layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        full, half = 22 * w + 15, 22 * w + 16
+        layer.putpixel((15, 22), (255, 255, 255, 255))
+        layer.putpixel((16, 22), (255, 255, 255, 128))
+        layer.save(edits / "male_heads" / "skin_10.png")
+        self.assertEqual(px[full][3], 255)
+        self.assertEqual(px[half][3], 255)
+        art.write_tone_sheets(1, images, root / "out", edits=[edits], tones=[10])
+        with Image.open(root / "out" / "vvfp_skin_10_male_heads.png") as made:
+            got = list(made.convert("RGBA").getdata())
+        whole = art.recolour(sheet, {full, half}, tones.TONE_TABLE[9])
+        self.assertEqual(got[full], whole[full], "a wholly painted pixel is wholly toned")
+        blend = tuple(int(round((t * 128 + o * 127) / 255)) for t, o in zip(whole[half][:3], px[half][:3]))
+        self.assertEqual(got[half][:3], blend, "half painted: half the tone over the game's own colour")
+        self.assertEqual({i for i, (a, b) in enumerate(zip(px, got)) if a != b} - {full, half}, set())
+
     def test_a_sheet_the_game_does_not_have_is_skipped(self):
         root, images, _ = self.game()
         self.assertEqual(len(art.write_tone_sheets(4, images, root / "out", edits=[], tones=[1])), 0)
