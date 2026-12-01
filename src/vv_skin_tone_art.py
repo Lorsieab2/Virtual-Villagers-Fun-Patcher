@@ -42,6 +42,9 @@ GIVE, SHADING, CHROMA_FLOOR, SHADOW_CHROMA = 0.3, 0.65, 0.78, 0.22
 # The sheen (the owner, 2026-11-29): the lit half of a row's skin is lifted by up to sheen_gain(L), Ebony's amount on
 # every tone; the same rule and numbers as scripts/skin_tone_preview.py.
 SHEEN_MAX, SHEEN_POWER, SHEEN_CHROMA = 0.15, 0.9, 0.15
+# Less light on Ebony (the owner, 2026-12-01, chose 85%): a tone named here keeps only this share of how far its lit
+# skin rises above the tone's own lightness; the same rule and numbers as scripts/skin_tone_preview.py.
+LIT_KEEP = {"Ebony": 0.85}
 
 
 def sheen_gain(L):
@@ -412,6 +415,8 @@ def shade(offset, tone, down, up):
     offset, down, up = offset * SHADING, down * SHADING, up * SHADING
     s_down, s_up = tone_scales(L, down, up)
     out_L = min(max(L + (offset * s_down if offset < 0 else offset * s_up) + lit * sheen_gain(L), L_FLOOR), L_CEIL)
+    if out_L > L:
+        out_L = L + LIT_KEEP.get(_name, 1.0) * (out_L - L)
     depth = min(max(-offset / max(down, 1e-6), 0.0), 1.0)
     return oklch_to_rgb(out_L, c * (1 + SHADOW_CHROMA * depth) * (1 + SHEEN_CHROMA * lit), hue, CHROMA_FLOOR * c, L)
 
