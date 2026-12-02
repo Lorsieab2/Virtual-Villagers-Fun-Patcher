@@ -700,19 +700,25 @@ for item in job["files"]:
     image = Gimp.file_load(Gimp.RunMode.NONINTERACTIVE, Gio.File.new_for_path(item["xcf"]))
     width, height = image.get_width(), image.get_height()
     os.makedirs(item["out"], exist_ok=True)
-    wanted = []
+    wanted, masks = [], []
     for layer in image.get_layers():
         name = layer.get_name()
         tone = re.match(r"Tone (\d+)", name)
         if tone and layer.is_group():
-            # A tone's group: the layer the owner paints says where that tone has skin.
-            for child in layer.get_children():
-                if "paint here" in child.get_name():
-                    wanted.append(("skin_%02d.png" % int(tone.group(1)), child))
+            # A tone's group: the layer the owner paints says where that tone has skin.  A copy the owner made
+            # of it ("... (paint here) copy", 2026-12-02) is theirs, never read: the layer whose name ENDS
+            # "(paint here)" wins, and only without one does any "paint here" layer count.
+            painted = [child for child in layer.get_children() if "paint here" in child.get_name()]
+            exact = [child for child in painted if child.get_name().endswith("(paint here)")]
+            for child in (exact or painted)[:1]:
+                wanted.append(("skin_%02d.png" % int(tone.group(1)), child))
             continue
         # (A plain "Tone NN" layer of the first workbench is a painted picture: never read.)
         if name.startswith("Skin mask"):
-            wanted.append(("mask.png", layer))
+            masks.append(layer)
+    exact = [layer for layer in masks if layer.get_name() == "Skin mask"]
+    for layer in (exact or masks)[:1]:
+        wanted.append(("mask.png", layer))
     if wanted:
         # Every wanted layer goes into one picture, one under the other (one file written a sheet): a copy
         # of each, cut to the sheet's own area and moved to its band.  Nothing is resampled.
@@ -1140,9 +1146,10 @@ def colour_layers(image):
     for group in image.get_layers():
         tone = re.match(r"Tone (\d+)", group.get_name())
         if tone and group.is_group():
-            for child in group.get_children():
-                if "paint here" in child.get_name():
-                    found[int(tone.group(1))] = child
+            painted = [child for child in group.get_children() if "paint here" in child.get_name()]
+            exact = [child for child in painted if child.get_name().endswith("(paint here)")]   # never the owner's copy
+            if painted:
+                found[int(tone.group(1))] = (exact or painted)[0]
     return found
 
 
