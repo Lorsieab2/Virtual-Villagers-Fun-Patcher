@@ -39,6 +39,7 @@ from pathlib import Path
 import vv_picture_image as pi
 import vv_pictures_carried as carried
 import vv_pictures_common as common
+import vv_pictures_skin as skin
 
 GAME = 4
 ROOT = Path(__file__).resolve().parents[1]
@@ -494,7 +495,7 @@ class Renderer:
     def __init__(self, source) -> None:
         self.game = GAME
         self.source = source
-        self.sheets = pi.Sheets(source)
+        self.sheets = pi.Sheets(source, game=GAME)
         self.problem = getattr(source, "problem", "") or ""
         self._tables = None
         self._people: dict = {}
@@ -546,7 +547,7 @@ class Renderer:
         """The save does not keep +0x1CDC (the writer 0x4660A0 saves the record windows only): on loading
         the reset 0x45D8A0 clears it and an expecting mother (+0x1C4C) gets the baby back at her next action
         stop (0x468CDE) -- the "As the game shows it" choice.  The litter +0x1C50 is saved."""
-        return pose_fields(saved=True)
+        return pose_fields(saved=True) + skin.fields(saved=True)
 
     def _read(self, folder, slot):
         key = (str(folder), slot)
@@ -570,6 +571,8 @@ class Renderer:
                 detail.append(f"Head look: {common.LOOK_NAMES[v.look]} (Change Appearance)")
             if not v.dead and v.i32(0xB0):
                 detail.append("Expecting: carries " + {2: "twins", 3: "triplets"}.get(v.i32(0xB4), "a baby"))
+            if skin.detail(v.skin):
+                detail.append(skin.detail(v.skin, capital=True))
             out.append(pi.SavedItem(str(v.rank), f"{v.name} ({stage}, {_age_text(v.age)})", where, kind,
                                     "\n".join(detail)))
         return out
@@ -596,12 +599,13 @@ class Renderer:
     def plan_saved(self, folder, slot, item_id, **options) -> list:
         v = self._person(folder, slot, item_id)
         look = self.look_of(v)
+        tones = skin.chosen(GAME, options, v.skin)
         spec = {f.key: f.default for f in pose_fields(saved=True)}
-        spec.update({k: val for k, val in options.items() if val is not None})
+        spec.update({k: val for k, val in skin.without(options).items() if val is not None})
         litter = spec.get("litter", carried.SAVED)
         look = replace(look, item=carried.resolve(spec.get("item"), look.expecting, NO_ITEM),
                        litter=look.litter if litter == carried.SAVED else int(litter))
-        return self.plan(look, make_pose(spec))
+        return skin.toned(GAME, self.plan(look, make_pose(spec)), *tones)
 
     def render_saved(self, folder, slot, item_id, **options) -> pi.Image:
         return pi.render_plan(self.sheets, self.plan_saved(folder, slot, item_id, **options))
@@ -619,7 +623,7 @@ class Renderer:
             pi.Field("expecting", "Expecting (Details: holds the babies)",
                      (pi.Option(False, "No"), pi.Option(True, "Yes")), False),
             pi.Field("dead_frame", "Skeleton", tuple(pi.Option(k, f"Skeleton {k + 1}") for k in range(4)), 0),
-        ) + pose_fields()
+        ) + pose_fields() + skin.fields()
         return [pi.Subject("villager", "Villager", fields,
                            "Every head and body fits every age. The old head is the game's own (heads10), drawn "
                            "from 55 or as the head look says. Masks are the patcher's Origins masks.")]
@@ -633,7 +637,7 @@ class Renderer:
                     ghost=stage == "ghost", mask=int(spec.get("mask") or 0),
                     item=spec.get("item", NO_ITEM) if spec.get("item") is not None else NO_ITEM,
                     litter=int(spec.get("litter") or 1), expecting=bool(spec.get("expecting")))
-        return self.plan(look, make_pose(spec))
+        return skin.toned(GAME, self.plan(look, make_pose(spec)), *skin.chosen(GAME, spec))
 
     def render_custom(self, spec: dict) -> pi.Image:
         return pi.render_plan(self.sheets, self.plan_custom(spec))

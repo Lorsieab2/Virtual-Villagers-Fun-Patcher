@@ -8,7 +8,8 @@
   way the companion that wrote it does on the next load:
     - the Origins cosmetic masks ("Village Masks - Save <S>.dat", every game: the checker's read_mask_file
       and mask_follow, as Check Saves & Logs reads them);
-    - Change Appearance's head look ("Head Looks - Save <S>.dat", native/vvfp_head_look: Auto, Young, Old).
+    - Change Appearance's head look ("Head Looks - Save <S>.dat", native/vvfp_head_look: Auto, Young, Old);
+    - the Skin Tones patch's tone ("Skin Tones - Save <S>.dat", native/vvfp_skin_tones).
   Change Appearance's head, body and mask changes are in the save itself (head, body) and the masks file.
 * Ages: 20 age units a year; the old head from 1,100 units (55 years) unless the head look says otherwise.
 
@@ -73,6 +74,7 @@ class SaveVillager:
     mask: int = 0                   # the Origins cosmetic mask, 0..5 (MASK_NAMES)
     look: int = LOOK_AUTO           # Change Appearance's head look
     ident: int = 0                  # the mask identity (the checker's mask_identity)
+    skin: int = 0                   # the Skin Tones patch's kept byte (vv_skin_tones: tone_of, pending_baby_tone)
 
     @property
     def dead(self) -> bool:
@@ -277,14 +279,45 @@ def head_looks_by_rank(folder: Path, game: int, slot: int, people: list[SaveVill
     return out
 
 
+def skin_tones_by_rank(folder: Path, game: int, slot: int, people: list[SaveVillager]) -> dict[int, int]:
+    """Each villager's kept Skin Tones byte (src/vv_skin_tones.py: the low four bits the tone, the high four a
+    carrying mother's baby's tone), from "Skin Tones - Save <S>.dat" ("VVFP Skin Tones.dll" keeps it in the Head
+    Looks' store, native/vvfp_skin_tones): each byte goes to the one villager with its stored identity (the same
+    identity as the Head Looks', head_look_identity); an identity two villagers share is never guessed at."""
+    import vv_skin_tones
+    path = _data_file(folder, f"{vv_skin_tones.FOLDER}\\{vv_skin_tones.FOLDER} - Save {slot}.dat")
+    if path is None:
+        return {}
+    try:
+        file_game, _roster, ids, values, _births = vv_skin_tones.unpack(path.read_bytes())
+    except (OSError, ValueError):
+        return {}
+    if file_game != game:
+        return {}
+    idents = {v.rank: head_look_identity(game, v) for v in people}
+    shared: dict[int, int] = {}
+    for ident in idents.values():
+        shared[ident] = shared.get(ident, 0) + 1
+    out = {}
+    for ident, value in zip(ids, values):
+        if not ident or not value:
+            continue
+        holders = [rank for rank, mine in idents.items() if mine == ident]
+        if len(holders) == 1 and shared[ident] == 1:
+            out[holders[0]] = value
+    return out
+
+
 def read_village(folder: Path, game: int, slot: int) -> list[SaveVillager]:
-    """Everyone the save holds, with the patcher's masks and head looks on them (read only)."""
+    """Everyone the save holds, with the patcher's masks, head looks and skin tones on them (read only)."""
     _data, people = read_save(folder, game, slot)
     masks = masks_by_rank(folder, game, slot, people)
     looks = head_looks_by_rank(folder, game, slot, people)
+    tones = skin_tones_by_rank(folder, game, slot, people)
     for v in people:
         v.mask = masks.get(v.rank, 0)
         v.look = looks.get(v.rank, LOOK_AUTO)
+        v.skin = tones.get(v.rank, 0)
     return people
 
 

@@ -754,12 +754,23 @@ def blit_piece(sheet: "Image", rect: tuple, scale: float) -> "Image":
 
 
 class Sheets:
-    """Decoded sheets, read once from a source with .read(name) -> bytes | None."""
+    """Decoded sheets, read once from a source with .read(name) -> bytes | None.  With `game`, a Skin Tones
+    sheet name ("vvfp_skin_<NN>_<sheet>", src/vv_pictures_skin.py) is that tone's copy of the game's own sheet,
+    made from it as the patcher makes it."""
 
-    def __init__(self, source) -> None:
+    def __init__(self, source, game: int | None = None) -> None:
         self.source = source
+        self.game = game
+        self.toner = None
         self._images: dict = {}
         self._sizes: dict = {}
+
+    def _toned(self, name: str):
+        """(tone, the game's own sheet) when `name` is a Skin Tones sheet this game draws from, else None."""
+        if self.game is None:
+            return None
+        import vv_pictures_skin
+        return vv_pictures_skin.parse(name)
 
     def _data(self, name: str) -> bytes:
         data = self.source.read(name) if self.source is not None else None
@@ -775,6 +786,9 @@ class Sheets:
 
     def size(self, name: str) -> tuple[int, int]:
         """A sheet's (width, height), from its PNG header only."""
+        toned = self._toned(name)
+        if toned is not None:
+            return self.size(toned[1])
         key = name.casefold()
         if key not in self._sizes:
             if key in self._images:
@@ -801,7 +815,15 @@ class Sheets:
         key = ("piece", call.file.casefold(), tuple(call.rect), call.scale)
         cached = self._images.get(key)
         if cached is None:
-            cached = blit_piece(self.image(call.file), call.rect, call.scale)
+            toned = self._toned(call.file)
+            if toned is None:
+                sheet = self.image(call.file)
+            else:
+                if self.toner is None:
+                    import vv_pictures_skin
+                    self.toner = vv_pictures_skin.Toner(self.game)
+                sheet = self.toner.sheet(self, toned[1], toned[0], call.rect)
+            cached = blit_piece(sheet, call.rect, call.scale)
             self._images[key] = cached
         return cached
 

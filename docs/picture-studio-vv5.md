@@ -10,7 +10,10 @@ executable (`Virtual Villagers - New Believers.exe`, SHA-256 `92946781...C65D`).
   `0xFC/0xF9` male/female heads (16 x 30 over `*_heads00.png` + `*_heads10.png`: columns 0-7 young, 8-15
   old), `0xFD/0xFA` bodies (32 x 30 over 2 x 3 sheets), `0xFE/0xFB` actions (17 x 30 over 1 x 3 sheets),
   `0x101` `vv5_heathenheads.png` (8 x 5), `0x102` `peep_shadow1.png` (whole), `0x103` `skelly.png` (4 x 1),
-  `0x104` `ripple.png` (4 x 1), `0xE8` `carrying.png` (13 x 7), `0xEC` `collectables_small.png` (6 x 9).
+  `0x104` `ripple.png` (4 x 1), `0xE8` `carrying.png` (13 x 7), `0xEC` `collectables_small.png` (6 x 9),
+  `0xFF` `bigheads` (12 x 30 over `BigHeads00.png` + `BigHeads10.png`: 80 x 100 cells, columns 0-2 the male
+  portrait facings and 3-5 the female, the second sheet the old heads) and `0x100` `bigbodies.png` (2 x 30:
+  80 x 130 cells, column 0 male, 1 female, a row per body).
   The village manager's copies are set by `0x46F870`. Cells are cut by `0x40AE90`, the same code as A New
   Home's `0x409F90` (`vv_picture_image.Atlas`).
 * **Anchors.** Every place comes from the animation table `0x5258B8`, filled by the loader `0x451180`
@@ -45,6 +48,33 @@ integer percentage `trunc(100 x f)` / 100.0, never centred: the flag is 0) and t
 `0x404C40`, which is A New Home's blitter rule: a box-average downscale and the surface alpha
 `(a x A + 127) >> 8` (`vv_picture_image.blit_piece`).
 
+## The Villager Details figure `0x466C40`
+
+Thiscall on the record with three arguments: x, y and a y offset (both Details calls, `0x419DDF` and
+`0x43E0C2`, pass 0; the Studio draws with 0). It reads no faction: a Heathen is drawn without a mask.
+
+| Step | Rule | Address |
+|---|---|---|
+| facing | 1 time in 50 (`rand(1000) <= 20`) a new `+0x2F3C` from `0x452010`; the Studio offers the three facings (`+0x2F3C` C-mod 3: 0 turned right, 1 front, 2 turned left) | `0x466C47..0x466C69` |
+| scales | body `s` (`0x466240`, as the village), head `hs = (age/14 + 80)/100` under 280 age units, else 1.0 | `0x466C71..0x466CAD` |
+| percentages | body `trunc(100 s)`, head `trunc(100 hs)` | `0x466CE0`, `0x466CF1` |
+| body | `B = (x, y) - anchor x s` of anim 49 (`bigbodies.png`), the sex's record, the body row; cell (body, sex) at `(B.x, B.y + offset)`, the body percentage | `0x451D00`, `0x466D50` |
+| head | `B + neck x s - HA`, `HA` the head record of turn `8 + facing` (`bigheads`, frame `facing` + 3 for a woman) x `hs`; cell (head, frame + 6 for the old head from 1,100 units) at `+ offset`, the head percentage | `0x451CA0`, `0x451DA0`, `0x466DC1`, `0x466E05` |
+| babies | an expecting villager (`+0x1C4C`): `carrying.png` frame 3 at 200% at `(x - 2 trunc(20 s) - 10, y - 2 trunc(55 s) + trunc(36 x bodyPercent / 100) + offset)`; twins and triplets 8 and 13 pixels higher | `0x466E0A..0x466ED3` |
+
+So an adult's head sits at the body's top-left plus the body's neck point minus the big head's anchor (an
+adult woman, head 9, body 9, facing front, at (515, 200): body (468, 93), head (473, 78)), both at 100%; a child's
+body is drawn at `trunc(100 s)`% (50% at birth) and the head at `trunc(100 hs)`% (80% at birth), and the anchors
+scale with them. Unlike The Tree of Life (`0x45F550`, 36 pixels), the babies' drop scales with the body.
+
+**The patcher's Details mask** (`scripts/build_vv5_task9_native_actions.py` `bighead_mask`, on the head's draw
+`0x466E05`; the stock figure draws no mask): the head's own draw again, then, for a villager with an Origins
+mask in the patcher's table, `bigheads_masks.png` (sprite `0x155`, 3 portrait facings x 5 masks) at row mask - 1,
+column `(0, 1, 2)[facing]`, at the head's place `+ (19, 3, -16)[column]` across and `- 50 + (0, 2, 0, 2, 0)[row]`
+down, a child's Orange, Purple or Chief mask 2 left and 3 down, at `(headPercent x 3) >> 1` percent.
+
+**Head look** (`VVFP Head Look.dll`, `native/vvfp_head_look/vvfp_head_look.c`): the old-head compare at
+`0x466DC1` is the one it changes, as in the village.
 ## The save
 
 The writer `0x465270` keeps faction `+0x1CEC`, Orange `+0x1CED`, Red `+0x1CEE` at entry `+1..+3`, the rank
@@ -76,6 +106,13 @@ Heathen Chief (rank 13, Believer), Former Heathen (orange/red mask) from the col
 * `test_head_look_only_moves_the_age_compare`, `test_cosmetic_masks_are_the_flip` (and the builder source
   check `test_mask_flip_follows_the_builder`).
 * `test_scaled_and_faded_pixels`: `0x404C40` on a test picture at 9 scales x 3 cells x alphas.
+* `DetailsDrawMatchesTheGame`: `0x466C40` run on the record (its drawing object the village manager's, the
+  facing re-roll answered "no") for over 100 figures -- 12 ages around every threshold x 2 sexes x 3 facings,
+  every head, expecting mothers of 1, 2 and 3 babies at 3 ages, Heathens, facings past 2 (C-mod 3), the y offset;
+  every blit (file, cell, x, y, scale, alpha) equals `plan_details`. The head look moves only the age compare; a
+  cosmetic mask adds only the patcher's one blit after the stock ones.
+* `test_details_mask_follows_the_builder`: the Details mask's tables, lift, scale, atlas and the child's nudge,
+  read from the builder's source.
 * `test_sprite_descriptors`, `test_saved_heathen_fields`: read from the executable.
 
 ## Text (the Text tab)
@@ -91,8 +128,15 @@ The game's text draw is 0x409930 and its centred draw is 0x409EB0. They are run 
 
 ## Not covered / not proven
 
-* **The Villager Details portrait** (`0x466C40`, big heads/bodies `bigheads*`, `bigbodies.png`, the
-  `0x155` patcher bighead masks): not drawn; only the village figure is offered.
+* **The Villager Details portrait's mask** is ported from the builder's source (`bighead_mask`) and checked
+  against it; the patched executable is not run (the stock figure's blits around it are proven). Whether the
+  patcher's mask table holds a mask for a born Heathen was not traced: the Studio draws the Details mask for
+  anyone with an Origins mask in `Village Masks`, none for a Heathen's own mask.
+* **The Details facing re-roll** (`0x452010`, 1 frame in 50) is random: the three facings are offered.
+* **The babies at 200%** are drawn with the blitter's nearest-pixel upscale (`blit_piece`); the places and
+  scale are proven, the upscaled pixels are not (the same as The Tree of Life's).
+* **The small portrait** `0x466EF0` (another figure, with a scale argument, called from `0x417692` and
+  `0x43E1C9`) is not drawn.
 * **Transient effects**: the colour flash `+0x1CDC/+0x1CDD` (the tinted path with a non-zero colour alpha,
   `0x403B50`), the heathen sparkle `+0x1CF4` (random), swimming bubbles (`0x41D460`, random), the selection
   ring and hover highlight (`0x4653D0`, `+0x1BB220`), the fade passes `+0x1F58`/`+0x1CC8 > 1` and the alpha
@@ -285,3 +329,10 @@ that draws the item (walking with twins and triplets, the work poses, a child) e
 for the Golden Mushroom, the plan with the patcher's picture is the stock blits with the companion's swap
 (tests/carried_golden.py, the offsets read from its source). The list itself is pinned by
 tests/test_pictures_carried.py.
+
+## Skin tone
+
+Every villager picture, on From my save and Make your own, can be drawn in the game's own art or any of the Skin
+Tones patch's ten tones, from the player's own sheets exactly as the patch makes them
+([picture-studio.md](picture-studio.md#skin-tones-srcvv_pictures_skinpy)). From my save starts at the villager's
+own tone; the held baby starts in the tone kept for the baby at the conception, as the patch draws it (with none kept, the carrier's own tone), in the village and in the Details portrait.

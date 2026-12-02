@@ -42,6 +42,7 @@ from pathlib import Path
 import vv_picture_image as pi
 import vv_pictures_carried as carried
 import vv_pictures_common as common
+import vv_pictures_skin as skin
 
 GAME = 3
 ROOT = Path(__file__).resolve().parents[1]
@@ -395,7 +396,7 @@ class Renderer:
 
     def __init__(self, source) -> None:
         self.source = source
-        self.sheets = pi.Sheets(source)
+        self.sheets = pi.Sheets(source, game=GAME)
         self.problem = getattr(source, "problem", "") or ""
         self._people: dict = {}
 
@@ -432,12 +433,14 @@ class Renderer:
             if not v.dead and v.i32(SAVE_EXPECTING):
                 parts.append("expecting or nursing: carries "
                              + {2: "twins", 3: "triplets"}.get(v.i32(SAVE_LITTER), "a baby"))
+            if skin.detail(v.skin):
+                parts.append(skin.detail(v.skin))
             where = "Bodies awaiting burial" if v.dead else "Villagers"
             items.append(pi.SavedItem(str(v.rank), label, where, "body" if v.dead else "villager", ", ".join(parts)))
         return items
 
     def saved_fields(self) -> tuple:
-        return pose_fields() + carry_fields(saved=True)
+        return pose_fields() + carry_fields(saved=True) + skin.fields(saved=True)
 
     def saved_look(self, folder, slot, item_id) -> Look:
         people = self._people.get((str(folder), slot)) or {str(v.rank): v for v in self._village(folder, slot)}
@@ -450,9 +453,11 @@ class Renderer:
 
     def plan_saved(self, folder, slot, item_id, **pose) -> list:
         look = self.saved_look(folder, slot, item_id)
+        tones = skin.chosen(GAME, pose, self._people[(str(folder), slot)][str(item_id)].skin)
+        pose = skin.without(pose)
         if pose:
             apply_pose(look, pose)
-        return plan(look, sheets=self.sheets)
+        return skin.toned(GAME, plan(look, sheets=self.sheets), *tones)
 
     def render_saved(self, folder, slot, item_id, **pose):
         return pi.render_plan(self.sheets, self.plan_saved(folder, slot, item_id, **pose))
@@ -474,7 +479,7 @@ class Renderer:
                   pi.Field("head", "Head", heads, 0),
                   pi.Field("body", "Body", bodies, 0),
                   pi.Field("look", "Head look", looks, common.LOOK_AUTO),
-                  pi.Field("mask", "Mask", masks, 0)) + pose_fields() + carry_fields()
+                  pi.Field("mask", "Mask", masks, 0)) + pose_fields() + carry_fields() + skin.fields()
         note = ("Children grow from half size at birth to full size at 14, the head from 80%; from 55 the old head "
                 "is drawn (or as the head look says). A Tribal Chief wears body 29. Dead villagers lie as a "
                 "skeleton (frame 1-4). Masks and head looks are the patcher's.")
@@ -491,7 +496,7 @@ class Renderer:
         return apply_pose(look, spec)
 
     def plan_custom(self, spec: dict) -> list:
-        return plan(self.custom_look(spec), sheets=self.sheets)
+        return skin.toned(GAME, plan(self.custom_look(skin.without(spec)), sheets=self.sheets), *skin.chosen(GAME, spec))
 
     def render_custom(self, spec: dict):
         return pi.render_plan(self.sheets, self.plan_custom(spec))
