@@ -984,6 +984,7 @@ FILES = [
     "src/vv_picture_image.py",
     "src/vv_pictures_common.py",
     "src/vv_pictures_carried.py",
+    "src/vv_pictures_skin.py",          # each tone's copy of a sheet, made as the Skin Tones patch makes it
     "src/vv_pictures_vv1.py",
     "src/vv_pictures_vv2.py",
     "src/vv_pictures_vv3.py",

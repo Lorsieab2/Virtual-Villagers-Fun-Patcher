@@ -249,7 +249,7 @@ class ReleasesLinkTests(unittest.TestCase):
                "vv_cie_library_window", "vv_cie_graph",
                # Picture Studio (the owner, 2026-10-31): its window, the shared image code and each game's
                # renderer, found by name (importlib) and so listed here for the release zip.
-               "vv_picture_studio", "vv_unicode_font", "vv_picture_image", "vv_pictures_common", "vv_pictures_carried", "vv_pictures_vv1", "vv_pictures_vv2",
+               "vv_picture_studio", "vv_unicode_font", "vv_picture_image", "vv_pictures_common", "vv_pictures_carried", "vv_pictures_skin", "vv_pictures_vv1", "vv_pictures_vv2",
                "vv_pictures_vv3", "vv_pictures_vv4", "vv_pictures_vv5",
                # Its Text tab (the owner, 2026-11-01).
                "vv_pictures_text_tab", "vv_pictures_text", "vv_glyph_maker",
