@@ -67,6 +67,7 @@ from pathlib import Path
 import vv_picture_image as pi
 import vv_pictures_carried as carried
 import vv_pictures_common as common
+import vv_pictures_skin as skin
 
 GAME = 1
 ROOT = Path(__file__).resolve().parents[1]
@@ -402,7 +403,7 @@ class Renderer:
 
     def __init__(self, source) -> None:
         self.source = source
-        self.sheets = pi.Sheets(source)
+        self.sheets = pi.Sheets(source, game=GAME)
         self.problem = getattr(source, "problem", "") or ""
         self._cache: dict = {}
 
@@ -434,12 +435,13 @@ class Renderer:
                       f"mask: {common.MASK_NAMES[s.mask] if 0 <= s.mask < len(common.MASK_NAMES) else s.mask}; "
                       f"head look: {common.LOOK_NAMES.get(s.look, s.look)}"
                       + ("; grey (Grey Hair at 55)" if v.grey and not s.dead else "")
-                      + (f"; expecting: carries {_babies(v.litter)}" if v.expecting and not s.dead else ""))
+                      + (f"; expecting: carries {_babies(v.litter)}" if v.expecting and not s.dead else "")
+                      + (f"; {skin.detail(s.skin)}" if skin.detail(s.skin) else ""))
             out.append(pi.SavedItem(str(s.rank), label, where, kind, detail))
         return out
 
     def saved_fields(self) -> tuple:
-        return saved_pose_fields()
+        return saved_pose_fields() + skin.fields(saved=True)
 
     def _saved(self, folder, slot: int, item_id: str) -> common.SaveVillager:
         for s in self._village(folder, slot):
@@ -449,13 +451,15 @@ class Renderer:
 
     def plan_saved(self, folder, slot: int, item_id: str, **pose) -> list[pi.Draw]:
         s = self._saved(folder, slot, item_id)
+        tone, baby = skin.chosen(GAME, pose, s.skin)
+        pose = skin.without(pose)
         base = self.villager_of(s)
         if not pose.pop("grey_hair", True):
             base = replace(base, grey=False)
         if "bones" not in pose:
             pose = dict(pose, bones=base.bones)
         v, shadow = _apply_pose(base, pose)
-        return plan(v, self.sheets, shadow=shadow)
+        return skin.toned(GAME, plan(v, self.sheets, shadow=shadow), tone, baby)
 
     def render_saved(self, folder, slot: int, item_id: str, **pose) -> pi.Image:
         return pi.render_plan(self.sheets, self.plan_saved(folder, slot, item_id, **pose))
@@ -481,7 +485,7 @@ class Renderer:
                       pi.Option(common.LOOK_YOUNG, "Young (never grey)", patcher=True),
                       pi.Option(common.LOOK_OLD, "Old (grey)", patcher=True),
                       pi.Option(-1, "Stock game (no Grey Hair patch)")), -1),
-        ) + pose_fields()
+        ) + pose_fields() + skin.fields()
         note = ("Children are drawn smaller every year until 14 (body age/7 + 50 %, head age/14 + 80 %). The "
                 "Golden Child is always drawn with the boys' pictures. Grey heads and masks are the patcher's "
                 "own art (Grey Hair at 55, Origins).")
@@ -505,7 +509,7 @@ class Renderer:
 
     def plan_custom(self, spec: dict) -> list[pi.Draw]:
         v, shadow = self.villager_from_spec(spec)
-        return plan(v, self.sheets, shadow=shadow)
+        return skin.toned(GAME, plan(v, self.sheets, shadow=shadow), *skin.chosen(GAME, spec))
 
     def render_custom(self, spec: dict) -> pi.Image:
         return pi.render_plan(self.sheets, self.plan_custom(spec))

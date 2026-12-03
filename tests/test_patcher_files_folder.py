@@ -266,7 +266,8 @@ class ThePublishedLayout(unittest.TestCase):
                 added = sorted(set(after) - set(before))
                 in_place = {k.casefold() for k in patcher_files.GAME_READS_IN_PLACE}
                 outside = [a for a in added if not a.startswith(FOLDER + "/") and a != output.name]
-                self.assertEqual([a for a in outside if a.casefold() not in in_place], [])
+                self.assertEqual([a for a in outside if a.casefold() not in in_place
+                                  and not patcher_files.stays_in_place(a)], [])
                 # The two reports, in the folder; nothing of the patcher's loose.
                 self.assertEqual(log_path, out / FOLDER / patcher_files.patch_log_name(output.name))
                 self.assertTrue((out / patcher_files.TRANSPARENCY_RELATIVE_PATH).is_file())

@@ -1944,6 +1944,7 @@ static const char *const RENAME_OWNERS[] = {
     "VVFP Gender Presentation.dll",
     "VVFP Cause of Death.dll",          /* Former Heathens */
     "VVFP Heathens Keep Masks.dll",     /* New Believers' masks worn as Heathens */
+    "VVFP Skin Tones.dll",              /* each villager's tone and birth tone (Codex, PR #900) */
 };
 
 static void tell_owners(int slot, int count, const void *const *records, const char *const *old_names) {

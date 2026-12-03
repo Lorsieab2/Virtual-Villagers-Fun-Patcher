@@ -41,8 +41,11 @@
    THE FILE.  <save>\Virtual Villagers Fun Patcher\Save <S>\Data\Revive Snapshots\
                   Virtual Villagers <N> Revive Snapshots - Save <S>.dat   (or the older layout's folder)
    little-endian:
-       u32 magic 'VRS1', u32 version 1, u32 game, u32 count (at most VV_RS_MAX)
+       u32 magic 'VRS1', u32 version 2, u32 game, u32 count (at most VV_RS_MAX)
        count x vv_rs_entry (sizeof = VV_RS_ENTRY_BYTES), oldest first
+   VERSION 2 (Skin Tones, 2026-11-28) added skin_tone and skin_birth at the END of each entry (VV_RS_SKIN).  A
+   version-1 file (entries of VV_RS_ENTRY_BYTES_1, their checksum over those bytes) is still read: vv_rs_upgrade
+   turns it into version 2 in place, its villagers' tones not known (-1), and it is written back as version 2.
    A file that is not exactly that is never read as snapshots and never overwritten (sidecar_io.h sets it aside);
    past VV_RS_MAX the oldest entries go.  Start Over deletes it with the village.  Nothing is ever written into a
    save or a game file.
@@ -55,7 +58,8 @@
 #include <string.h>
 
 #define VV_RS_MAGIC 0x31535256u          /* 'VRS1' */
-#define VV_RS_VERSION 1u
+#define VV_RS_VERSION 2u
+#define VV_RS_VERSION_1 1u               /* still read (vv_rs_upgrade) */
 #define VV_RS_HEADER 16u
 #define VV_RS_MAX 2048                   /* entries kept per save slot (the newest) */
 #define VV_RS_DATA_MAX 0x300u            /* the largest saved window total: The Lost Children's 0x2DC */
@@ -71,6 +75,7 @@
 #define VV_RS_ORIGINAL      0x20u         /* original_*: VVFP Original Look.dll's look before any change (The Secret
                                              City: a Chief who comes back while another Chief lives takes their
                                              own body, not the robe -- the owner's decision, 2026-11-26) */
+#define VV_RS_SKIN          0x40u         /* skin_tone, skin_birth: VVFP Skin Tones.dll (version 2) */
 
 /* Where a snapshot came from (vv_rs_entry.source).  Repair Saves & Logs (src/vv_revive_backfill.py, the owner
    2026-11-26: "repair logs/saves should also retroactively make revival files for any deceased/disappeared
@@ -101,9 +106,15 @@ typedef struct {
     char father[VV_RS_NAME];             /* A New Home's parents' names ("" unknown) */
     char mother[VV_RS_NAME];
     unsigned char data[VV_RS_DATA_MAX];  /* the saved windows, in order (vv_rs_saved) */
+    /* version 2: VV_RS_SKIN, what "VVFP Skin Tones.dll" keeps (VvfpSkinToneOf): the tone (1..10, 15 the game's
+       own chosen, 0 none) and the birth tone (1..10, 0 none); -1 both when not known.  A revived villager comes
+       back in their own tone (VvfpSkinToneGive). */
+    int skin_tone;
+    int skin_birth;
 } vv_rs_entry;
 
 #define VV_RS_ENTRY_BYTES ((unsigned int)sizeof(vv_rs_entry))
+#define VV_RS_ENTRY_BYTES_1 ((unsigned int)(sizeof(vv_rs_entry) - 2u * sizeof(int)))   /* a version-1 entry */
 
 typedef struct {
     unsigned short offset;
@@ -226,10 +237,14 @@ static unsigned int vv_rs_fnv(unsigned int h, const unsigned char *p, unsigned i
     return h;
 }
 
-static unsigned int vv_rs_checksum(const vv_rs_entry *e) {
-    unsigned int h = vv_rs_fnv(2166136261u, (const unsigned char *)e + sizeof e->check,
-                               VV_RS_ENTRY_BYTES - (unsigned int)sizeof e->check);
+/* The checksum of an entry of `bytes` (VV_RS_ENTRY_BYTES, or VV_RS_ENTRY_BYTES_1 for a version-1 one). */
+static unsigned int vv_rs_checksum_of(const unsigned char *entry, unsigned int bytes) {
+    unsigned int h = vv_rs_fnv(2166136261u, entry + sizeof(unsigned int), bytes - (unsigned int)sizeof(unsigned int));
     return h != 0 ? h : 1u;
+}
+
+static unsigned int vv_rs_checksum(const vv_rs_entry *e) {
+    return vv_rs_checksum_of((const unsigned char *)e, VV_RS_ENTRY_BYTES);
 }
 
 /* A fresh entry for `game`: nothing the patcher's files keep known yet. */
@@ -242,6 +257,7 @@ static void vv_rs_begin(vv_rs_entry *e, int game) {
     e->head_look = e->presentation = e->mask = -1;
     e->original_head = e->original_body = e->original_mask = -1;
     e->parent_looks[0] = e->parent_looks[1] = e->parent_looks[2] = e->parent_looks[3] = -1;
+    e->skin_tone = e->skin_birth = -1;
 }
 
 /* The record's saved windows into `e` (vv_rs_begin first).  1 done. */
@@ -270,26 +286,52 @@ static int vv_rs_valid(const vv_rs_entry *e, int game) {
         && e->source <= VV_RS_FROM_BACKUP && e->check == vv_rs_checksum(e) && e->father[VV_RS_NAME - 1] == '\0' && e->mother[VV_RS_NAME - 1] == '\0';
 }
 
-/* Whether a whole file image (`length` bytes) is a snapshot file of `game`: every entry valid. */
+/* Whether a whole file image (`length` bytes) is a snapshot file of `game`, version 2 or 1: every entry valid. */
 static int vv_rs_file_valid(const unsigned char *data, DWORD length, int game) {
-    unsigned int count, i;
+    unsigned int count, i, version, bytes;
     if (length < VV_RS_HEADER) {
         return 0;
     }
     count = ((const unsigned int *)data)[3];
-    if (((const unsigned int *)data)[0] != VV_RS_MAGIC || ((const unsigned int *)data)[1] != VV_RS_VERSION
+    version = ((const unsigned int *)data)[1];
+    bytes = version == VV_RS_VERSION ? VV_RS_ENTRY_BYTES : VV_RS_ENTRY_BYTES_1;
+    if (((const unsigned int *)data)[0] != VV_RS_MAGIC || (version != VV_RS_VERSION && version != VV_RS_VERSION_1)
         || ((const unsigned int *)data)[2] != (unsigned int)game || count > (unsigned int)VV_RS_MAX
-        || length != VV_RS_HEADER + count * VV_RS_ENTRY_BYTES) {
+        || length != VV_RS_HEADER + count * bytes) {
         return 0;
     }
     for (i = 0; i < count; ++i) {
         vv_rs_entry e;
-        memcpy(&e, data + VV_RS_HEADER + i * VV_RS_ENTRY_BYTES, sizeof e);
+        memcpy(&e, data + VV_RS_HEADER + i * bytes, bytes);
+        if (version == VV_RS_VERSION_1) {
+            e.skin_tone = e.skin_birth = -1;
+            if (e.check != vv_rs_checksum_of((const unsigned char *)&e, VV_RS_ENTRY_BYTES_1)) {
+                return 0;
+            }
+            vv_rs_seal(&e);              /* as version 2 */
+        }
         if (!vv_rs_valid(&e, game)) {
             return 0;
         }
     }
     return 1;
+}
+
+/* A valid file image (vv_rs_file_valid) as version 2, in place: a version-1 file's entries are moved to their
+   version-2 places (the buffer holds VV_RS_HEADER + count * VV_RS_ENTRY_BYTES), their tones not known, each
+   sealed again.  The file's length afterwards. */
+static DWORD vv_rs_upgrade(unsigned char *data) {
+    unsigned int count = ((const unsigned int *)data)[3], i;
+    if (((const unsigned int *)data)[1] == VV_RS_VERSION_1) {
+        for (i = count; i-- > 0;) {
+            vv_rs_entry *e = (vv_rs_entry *)(data + VV_RS_HEADER + i * VV_RS_ENTRY_BYTES);
+            memmove(e, data + VV_RS_HEADER + i * VV_RS_ENTRY_BYTES_1, VV_RS_ENTRY_BYTES_1);
+            e->skin_tone = e->skin_birth = -1;
+            vv_rs_seal(e);
+        }
+        ((unsigned int *)data)[1] = VV_RS_VERSION;
+    }
+    return VV_RS_HEADER + count * VV_RS_ENTRY_BYTES;
 }
 
 /* The snapshot's name (NUL-terminated, at most `size` - 1 characters of the record's field). */
@@ -324,7 +366,8 @@ static int vv_rs_same_keep(const vv_rs_entry *a, const vv_rs_entry *b) {
     return a->flags == b->flags && a->head_look == b->head_look && a->presentation == b->presentation
         && a->mask == b->mask && a->traits == b->traits && a->original_body == b->original_body
         && memcmp(a->parent_looks, b->parent_looks, sizeof a->parent_looks) == 0
-        && lstrcmpA(a->father, b->father) == 0 && lstrcmpA(a->mother, b->mother) == 0;
+        && lstrcmpA(a->father, b->father) == 0 && lstrcmpA(a->mother, b->mother) == 0
+        && a->skin_tone == b->skin_tone && a->skin_birth == b->skin_birth;
 }
 
 /* The persistent fields of `e` written onto `record` (the record the game's own creator just made), all or

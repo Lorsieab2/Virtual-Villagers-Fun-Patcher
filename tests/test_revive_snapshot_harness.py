@@ -33,6 +33,8 @@ CHECKS = 15 * 10 + 2 * 2 + 1 * 2
 CHECKS += 3 + 3 + 2 + 2 + 3 + 5
 # Revive is given the departures not saved yet, and none after the save (Codex, PR #880): two a run.
 CHECKS += 2 * 10
+# A version-1 snapshot file is valid, and is read and written back as version 2 (the skin tone): two a run.
+CHECKS += 2 * 10
 
 
 @unittest.skipUnless(CL.is_file(), "the 32-bit MSVC toolchain is not installed")

@@ -132,8 +132,10 @@ FOUNDATION_OUTPUT = (
 # Recertified for island events keeping masks (the owner, 2026-11-25): a Likes or Dislikes change in place -- the
 # game's own island events, a Custom Island Event's -- moves the mask to the villager's new fingerprint; and the
     # Change sex warning no longer says a born-male villager won't conceive (merged with main, 2026-11-26).
-SOURCE_SHA256 = "3247EBB1959C7B9A5E68036D70F251D48BADC5C322C765000FF6F561B7EB885E"
-SOURCE_SIZE = 2022400
+# Recertified for Skin Tones (native/shared/sex_change.h, 2026-11-28): "VVFP Skin Tones.dll" is told of a sex change
+# too, so a villager keeps their tone and birth tone; nothing else changed.
+SOURCE_SHA256 = "1D27553FC843C2D1585BE6BF67D21C1B19FEBACDBA7DA31A4B8466B7599F197B"
+SOURCE_SIZE = 2027008
 TARGET_COUNTS = {201: 26, 202: 2, 203: 31}
 PUBLIC_TARGET_COUNTS = {201: 46, 202: 26, 203: 31}
 

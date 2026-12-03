@@ -356,10 +356,62 @@ class Rules(unittest.TestCase):
         self.assertIn("#define VV_RS_MAGIC 0x31535256u", header)
         self.assertIn("#define VV_RS_MAX 2048", header)
         self.assertIn("#define VV_RS_DATA_MAX 0x300u", header)
-        self.assertEqual(rb.ENTRY, 908)
+        self.assertIn("#define VV_RS_VERSION 2u", header)
+        self.assertIn("#define VV_RS_VERSION_1 1u", header)
+        self.assertEqual(rb.ENTRY_1, 908, "a version-1 entry")
+        self.assertEqual(rb.ENTRY, 916, "version 2: skin_tone and skin_birth after the data")
         self.assertIn("approve_repair", (ROOT / "src" / "vv_log_tools.py").read_text(encoding="utf-8"))
         self.assertIn("vv_revive_backfill.backfill(folder, game, slot)",
                       (ROOT / "src" / "vv_log_tools.py").read_text(encoding="utf-8"))
+
+
+class Version2(unittest.TestCase):
+    """Snapshot file version 2 carries the skin tone and birth tone; a version-1 file is still read, its
+    villagers' tones not known (revive_snapshot.h vv_rs_file_valid / vv_rs_upgrade)."""
+
+    def snap(self, game: int, **kw) -> "rb.Snapshot":
+        return rb.Snapshot(game, bytes(range(256)) * 3, flags=kw.pop("flags", 0), **kw)
+
+    def test_the_tone_round_trips(self):
+        for game in range(1, 6):
+            with self.subTest(game=game):
+                s = self.snap(game, flags=rb.SKIN, skin_tone=7, skin_birth=3)
+                s.data = s.data[:sum(n for _o, n in rb.SAVED[game])]
+                raw = rb.build(game, [s])
+                self.assertEqual(struct.unpack_from("<I", raw, 4)[0], 2)
+                self.assertEqual(len(raw), rb.HEADER + rb.ENTRY)
+                (got,) = rb.parse(raw, game)
+                self.assertEqual((got.flags, got.skin_tone, got.skin_birth), (rb.SKIN, 7, 3))
+
+    def test_a_version_1_file_is_still_read(self):
+        for game in range(1, 6):
+            with self.subTest(game=game):
+                s = self.snap(game, flags=0x01, head_look=2)
+                s.data = s.data[:sum(n for _o, n in rb.SAVED[game])]
+                v2 = s.pack()
+                body = v2[4:rb.ENTRY_1]                     # the version-1 entry: no tail, its own checksum
+                v1 = struct.pack("<I", rb._fnv(body)) + body
+                raw = struct.pack("<4I", rb.MAGIC, 1, game, 1) + v1
+                (got,) = rb.parse(raw, game)
+                self.assertEqual((got.head_look, got.skin_tone, got.skin_birth), (2, -1, -1))
+                self.assertEqual(got.data, s.data)
+                self.assertIsNone(rb.parse(raw[:-1], game), "a short entry")
+                bad = bytearray(raw)
+                bad[rb.HEADER + 40] ^= 1
+                self.assertIsNone(rb.parse(bytes(bad), game), "a broken checksum")
+                self.assertIsNone(rb.parse(struct.pack("<4I", rb.MAGIC, 3, game, 0), game), "an unknown version")
+
+    def test_the_c_side_reads_both(self):
+        header = (ROOT / "native" / "shared" / "revive_snapshot.h").read_text(encoding="utf-8")
+        for text in ("int skin_tone;", "int skin_birth;", "#define VV_RS_SKIN          0x40u",
+                     "static DWORD vv_rs_upgrade(unsigned char *data)"):
+            self.assertIn(text, header)
+        cod = (ROOT / "native" / "vvfp_cause_of_death" / "cod_revive.inc").read_text(encoding="utf-8")
+        self.assertIn("vv_rs_upgrade(rvs_file)", cod)
+        self.assertIn('"VvfpSkinToneOf"', cod)
+        story = (ROOT / "native" / "vvfp_story_upgrades" / "story_revive.inc").read_text(encoding="utf-8")
+        self.assertIn("VV_RS_ENTRY_BYTES_1", story)
+        self.assertIn('"VvfpSkinToneGive"', story)
 
 
 if __name__ == "__main__":

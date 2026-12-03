@@ -1,0 +1,1915 @@
+/* VVFP Skin Tones -- each villager's skin tone, kept and handed down (the owner, 2026-11-06 and 2026-11-26:
+   "implement the skin tone mod in all 5 games!! with inheritance and mixing"; "babies conceived from two
+   parents inherit skin tones same as head rules").  All five games.
+
+   THE DATA.  It keeps every villager's tone in the patcher's own per-save file, gives a tone to whoever
+   has none, and answers the other companions.  Nothing is ever written into a villager record.
+
+   THE DRAWS (all five games; "the draws" below).  Where the game is about to draw a villager's head or
+   body from a sheet, a look at that villager's tone comes first, and the sheet drawn from is that tone's
+   copy of it -- a picture file in the game's own Images folder, made from the player's own art.  Any
+   sheet that is not there is the game's own.
+
+   THE FILE.  "Virtual Villagers Fun Patcher\Save <S>\Data\Skin Tones\Skin Tones - Save <S>.dat", the Head
+   Looks' store (native/vvfp_head_look/head_look_store.inc) with its own magic 'VST2' and a second byte per
+   villager: the same following of each villager by identity through loads, packs, renames and sex changes,
+   the same refusal to write over another village's file, the same atomic write.  The second byte is the
+   villager's BIRTH TONE (the owner, 2026-11-26: a "reset to birth tone" option): the tone they were born
+   with or first given, never changed by Change Appearance, which VvfpSkinToneReset puts back.  The first
+   layout, 'VST1' (one byte per villager), is still read: its villagers' birth tones are the tones they
+   had.  Start Over must delete the file (native/shared/save_reset.c lists the per-save folders).
+
+   WHO GETS WHICH TONE (skin_tone_rules.h has the rule itself).  Whenever the village on screen is known,
+   every held villager with no tone is given one, the oldest first, so parents come before their children:
+     * a villager whose record names a parent (the later four games keep both parents' names): the tone
+       rolled for the baby at the conception and kept on the mother (VvfpSkinToneConceived: the head rule
+       on both parents' tones as they were then, so a father who died or left before the birth still
+       counts, and the held baby and the newborn are the same tone).  With none kept (a pregnancy from
+       before the patch, a conception nobody told this DLL of): the head rule now, on the mother's tone
+       and that of the villager with the father's name.  A second or third baby of the same pregnancy
+       (same parents, same age, given in the same pass) copies the first, as its head does;
+     * anyone else -- a founder, an arrival, a villager whose parents are nobody in the village: any tone,
+       each as likely; or, with a preferred skin tone chosen in the patcher ("VVFP Skin Tones.txt" beside the
+       companions, read at start), that tone for 4 in 5 of them and one of the others for the rest.
+   A New Home's records name no parents, so there a newborn's tone is given by VvfpSkinToneBorn (called
+   where the birth is logged) before this pass can see it; without that call a newborn there would be
+   random like an arrival.
+   Every roll is this DLL's own generator, never the game's rand(): the game's own sequence of births and
+   events is not disturbed.  NOTHING DEPENDS ON SEX.
+
+   NEW BELIEVERS' HEATHENS (the owner, 2026-11-28: "Yes everyone gets skin tones").  A Heathen is a record of
+   the same villager table (faction byte +0x1CEC), so everything above is theirs too, with no test of the
+   faction anywhere: a camp Heathen, an arrival or a replacement is a randomly made villager (the preferred
+   tone's rule); a baby of a Heathen couple ("VVFP Heathen Aging.dll"'s conceptions and births, logged by
+   Parentage Export, which calls VvfpSkinToneConceived / VvfpSkinToneBorn as for any other) inherits by the
+   head rule; a Heathen who converts, or a believer who turns Heathen, is the same person (the identity holds
+   no faction) and keeps their tone.  The game draws a Heathen's body and head from the same fetches as a
+   believer's, then the mask over the head from its own sheet (vv5_heathenheads.png, fetched at 0x472945,
+   never a site here): the mask and its face paint are never toned, only the bare skin around them.
+
+   CHOSEN.  Change Appearance keeps a tone with VvfpSkinToneSet / SetMany; each change is an "Appearance
+   changed" record with "Old skin tone" and "New skin tone" lines (native/shared/look_change_log.h). */
+#include <windows.h>
+#include <string.h>
+#include "../shared/sidecar_io.h"
+#include "../shared/save_folder.h"
+#include "../shared/per_save_data.h"
+#include "../shared/mask_follow.h"
+#include "../shared/foreign_sidecar.h"
+#include "../shared/game_save_slot.h"
+#include "../shared/install_sites.h"
+#include "../shared/vv3_villager_table.h"
+#include "../shared/vv4_villager_table.h"
+#include "../shared/vv5_villager_table.h"
+#include "../shared/multiplier_choice.h"
+#include "../shared/vv1_grey_hair.h"
+#include "../shared/heathen_mausoleum.h"
+#ifndef VVFP_SKIN_TONE_HARNESS
+#include "../shared/revive_snapshot.h"
+#endif
+#include "skin_tone_rules.h"
+
+#define HL_MAX 256
+
+/* The record fields a tone is kept by and handed down by: the same offsets as the Head Look's LAYOUT
+   (native/vvfp_head_look/vvfp_head_look.c). */
+typedef struct {
+    unsigned int stride;
+    unsigned int present;
+    unsigned int name, name_bytes;
+    unsigned int sex;
+    unsigned int father, mother;    /* the parents' names, 0x19 bytes each (0: none in this game) */
+    unsigned int family;            /* A New Home's family number (0: none) */
+    unsigned int age;
+    unsigned int carrying;          /* not 0 while pregnant or nursing (0: not known in this game) */
+} st_layout;
+
+static const st_layout LAYOUT[6] = {
+    { 0 },
+    { 0x3D8u,  0x28u,   0x370u,  0x1Cu, 0x350u,  0u,      0u,      0x36Cu, 0x348u,  0u },
+    { 0xE48Cu, 0x30u,   0x564u,  0x18u, 0x538u,  0x57Du,  0x596u,  0u,     0x530u,  0u },
+    { 0x1F8Cu, 0xF10u,  0xDD4u,  0x19u, 0xDC8u,  0xDF8u,  0xE11u,  0u,     0xDC4u,  0u },
+    { 0x2E3Cu, 0x1CC4u, 0x1B9Cu, 0x19u, 0x1B90u, 0x1BC0u, 0x1BD9u, 0u,     0x1B8Cu, 0x1C4Cu },
+    { 0x2F44u, 0x1CD4u, 0x1B9Cu, 0x19u, 0x1B90u, 0x1BC0u, 0x1BD9u, 0u,     0x1B8Cu, 0x1C4Cu },
+};
+#define ST_PARENT_BYTES 0x19u
+
+static int g_game;
+static unsigned int g_records;
+static int g_count;
+static int g_table_read;
+
+#ifdef VVFP_SKIN_TONE_HARNESS
+/* The harness gives the store a village of its own (skin_tone_harness.c). */
+static unsigned char *g_harness_records;
+static int g_harness_count, g_harness_slot;
+static void hl_locate(void) {
+}
+static int hl_slots(void) {
+    return g_harness_count < HL_MAX ? g_harness_count : HL_MAX;
+}
+static const unsigned char *hl_record(int i) {
+    if (g_harness_records == NULL || i < 0 || i >= g_harness_count) {
+        return NULL;
+    }
+    return g_harness_records + (size_t)i * LAYOUT[g_game].stride;
+}
+static int hl_slot_now(void) {
+    return g_harness_slot;
+}
+#else
+static void hl_locate(void) {
+    const unsigned char *image = (const unsigned char *)(UINT_PTR)0x400000u;
+    unsigned int rva = 0, slots = 0;
+    if (g_table_read) {
+        return;
+    }
+    switch (g_game) {
+    case 1:
+        g_records = *(const unsigned int *)(UINT_PTR)0x48B614u;
+        g_count = 256;
+        return;
+    case 2:
+        g_records = *(const unsigned int *)(UINT_PTR)0x499F24u;
+        g_count = 256;
+        return;
+    case 3:
+        vv3_villager_table(image, &rva, &slots);
+        g_records = 0x400000u + rva + 0x14u;
+        break;
+    case 4:
+        vv4_villager_table(image, &rva, &slots);
+        g_records = 0x400000u + rva + 0x44u;
+        break;
+    case 5:
+        vv5_villager_table(image, &rva, &slots);
+        g_records = 0x400000u + rva + 0x48u;
+        break;
+    default:
+        g_records = 0;
+        g_count = 0;
+        return;
+    }
+    g_count = (int)slots;
+    g_table_read = 1;
+}
+
+static int hl_slots(void) {
+    hl_locate();
+    return g_count < HL_MAX ? g_count : HL_MAX;
+}
+
+static const unsigned char *hl_record(int i) {
+    hl_locate();
+    if (g_records == 0 || i < 0 || i >= g_count) {
+        return NULL;
+    }
+    return (const unsigned char *)(UINT_PTR)(g_records + (unsigned int)i * LAYOUT[g_game].stride);
+}
+
+static int hl_slot_now(void) {
+    return vv_game_save_slot(g_game);
+}
+#endif
+
+static int hl_game(void) {
+    return g_game;
+}
+
+static int hl_present(const unsigned char *r) {
+    const unsigned char held = r[LAYOUT[g_game].present];
+    return g_game == 1 ? held == 1 : held != 0;
+}
+
+static unsigned int hl_text(unsigned int h, const unsigned char *text, unsigned int capacity) {
+    unsigned int k;
+    for (k = 0; k < capacity && text[k]; ++k) {
+        h = (h ^ text[k]) * 16777619u;
+    }
+    return h;
+}
+
+static unsigned int hl_mix_dword(unsigned int h, const unsigned char *at) {
+    int k;
+    for (k = 0; k < 4; ++k) {
+        h = (h ^ at[k]) * 16777619u;
+    }
+    return h;
+}
+
+static unsigned int hl_stable(const unsigned char *r) {
+    const st_layout *l = &LAYOUT[g_game];
+    unsigned int h = hl_mix_dword(2166136261u, r + l->sex);
+    if (l->family != 0) {
+        h = hl_mix_dword(h, r + l->family);
+    } else {
+        h = hl_text(h, r + l->father, ST_PARENT_BYTES);
+        h = (h ^ 0xFEu) * 16777619u;
+        h = hl_text(h, r + l->mother, ST_PARENT_BYTES);
+        h = (h ^ 0xFDu) * 16777619u;
+    }
+    return h ? h : 1u;
+}
+
+static unsigned int hl_identity(const unsigned char *r) {
+    const st_layout *l = &LAYOUT[g_game];
+    unsigned int h = hl_text(2166136261u, r + l->name, l->name_bytes);
+    h = (h ^ 0xFFu) * 16777619u;
+    h = (h ^ hl_stable(r)) * 16777619u;
+    return h ? h : 1u;
+}
+
+#define HL_MAGIC 0x32545356u            /* 'VST2' */
+#define HL_SECOND                       /* g_second: each villager's birth tone, 0 none, 1..COUNT */
+#define HL_MAGIC_ONE_BYTE 0x31545356u   /* 'VST1': a tone and no birth tone; still read */
+#define HL_SECOND_OF(v) ((((v) & 0x0Fu) >= 1u && ((v) & 0x0Fu) <= (unsigned int)VVFP_SKIN_TONE_COUNT) ? ((v) & 0x0Fu) : 0u)
+#define HL_MAGIC_V1 0u
+#define HL_READS_V1 0
+#define HL_LOOK_MAX 255                 /* both four-bit halves of the kept byte */
+#define HL_KIND "Skin Tones"
+#define HL_FILE_NAME "Skin Tones - Save 0.dat"
+#define HL_FILE_SLOT_AT (sizeof "Skin Tones - Save " - 1)
+#include "../vvfp_head_look/head_look_store.inc"
+#include "../shared/look_change_log.h"
+
+#define ST_TONE(v) ((int)((v) & 0x0Fu))
+#define ST_BABY(v) ((int)(((v) >> 4) & 0x0Fu))     /* a carrying mother's baby's tone */
+
+/* ---- this DLL's own rolls ------------------------------------------------------------------------- */
+
+static unsigned int g_seed;
+
+static unsigned int st_roll(void) {
+    if (g_seed == 0) {
+        LARGE_INTEGER now;
+        QueryPerformanceCounter(&now);
+        g_seed = (unsigned int)now.LowPart ^ GetTickCount() ^ 0x9E3779B9u;
+        if (g_seed == 0) {
+            g_seed = 0x2545F491u;
+        }
+    }
+    g_seed ^= g_seed << 13;
+    g_seed ^= g_seed >> 17;
+    g_seed ^= g_seed << 5;
+    return g_seed >> 8;
+}
+
+static int g_preferred;      /* the preferred skin tone: 0 none, 1..COUNT (VVFP_SKIN_TONE_CHOICE_FILE) */
+
+/* A randomly made villager's tone (never a baby's). */
+static int st_random_tone(void) {
+    unsigned int r100 = st_roll() % 100u;
+    return vvfp_skin_tone_random(g_preferred, r100, st_roll());
+}
+
+/* ---- who gets which tone -------------------------------------------------------------------------- */
+
+static int st_drawn_tone(unsigned char value) {
+    int tone = ST_TONE(value);
+    return tone >= 1 && tone <= VVFP_SKIN_TONE_COUNT ? tone : 0;
+}
+
+static int st_names_parent(const unsigned char *r, unsigned int at) {
+    return at != 0 && r[at] != 0;
+}
+
+/* The record of the held villager called `name` (a parent's name field), or -1.  A name two villagers
+   share is never guessed at. */
+static int st_find_named(const unsigned char *name) {
+    const st_layout *l = &LAYOUT[g_game];
+    int i, found = -1, slots = hl_slots();
+    for (i = 0; i < slots; ++i) {
+        const unsigned char *r = hl_record(i);
+        if (r != NULL && hl_present(r) && g_roster[i] != 0
+            && lstrcmpA((const char *)(r + l->name), (const char *)name) == 0) {
+            if (found >= 0) {
+                return -1;
+            }
+            found = i;
+        }
+    }
+    return found;
+}
+
+static int st_same_parents(const unsigned char *a, const unsigned char *b) {
+    const st_layout *l = &LAYOUT[g_game];
+    return lstrcmpA((const char *)(a + l->father), (const char *)(b + l->father)) == 0
+           && lstrcmpA((const char *)(a + l->mother), (const char *)(b + l->mother)) == 0
+           && *(const int *)(a + l->age) == *(const int *)(b + l->age);
+}
+
+static DWORD g_give_tick;
+static int g_give_tried;
+
+/* Every held villager with no tone gets one (the rules at the top).  1 when the table is the village's
+   (whether or not anyone was given a tone).  Throttled like the store's own look at the village. */
+static int st_give(void) {
+    static unsigned char was[HL_MAX], was_second[HL_MAX];
+    static unsigned int was_id[HL_MAX];
+    static int order[HL_MAX], given[HL_MAX], spent[HL_MAX];
+    const st_layout *l = &LAYOUT[g_game];
+    DWORD now = GetTickCount();
+    int i, j, n = 0, ngiven = 0, nspent = 0, slots;
+    if (!hl_sync()) {
+        return 0;
+    }
+    if (g_give_tried && (DWORD)(now - g_give_tick) < HL_SYNC_MS) {
+        return 1;
+    }
+    g_give_tick = now;
+    g_give_tried = 1;
+    slots = hl_slots();
+    for (i = 0; i < slots; ++i) {
+        const unsigned char *r = hl_record(i);
+        if (r != NULL && hl_present(r) && g_roster[i] != 0 && ST_TONE(g_look[i]) == 0) {
+            order[n++] = i;
+        }
+    }
+    if (n == 0) {
+        return 1;
+    }
+    for (i = 1; i < n; ++i) {                   /* the oldest first: parents before their children */
+        int at = order[i];
+        int age = *(const int *)(hl_record(at) + l->age);
+        for (j = i; j > 0 && *(const int *)(hl_record(order[j - 1]) + l->age) < age; --j) {
+            order[j] = order[j - 1];
+        }
+        order[j] = at;
+    }
+    memcpy(was, g_look, sizeof was);
+    memcpy(was_id, g_look_id, sizeof was_id);
+    memcpy(was_second, g_second, sizeof was_second);
+    for (i = 0; i < n; ++i) {
+        const unsigned char *r = hl_record(order[i]);
+        int tone = 0;
+        if (st_names_parent(r, l->father) || st_names_parent(r, l->mother)) {
+            int mother = st_names_parent(r, l->mother) ? st_find_named(r + l->mother) : -1;
+            int father = st_names_parent(r, l->father) ? st_find_named(r + l->father) : -1;
+            int mother_tone = mother >= 0 ? st_drawn_tone(g_look[mother]) : 0;
+            int father_tone = father >= 0 ? st_drawn_tone(g_look[father]) : 0;
+            int promised = mother >= 0 ? ST_BABY(g_look[mother]) : 0;
+            for (j = 0; j < ngiven && tone == 0; ++j) {         /* a twin or triplet copies the first */
+                if (st_same_parents(r, hl_record(given[j]))) {
+                    tone = ST_TONE(g_look[given[j]]);
+                }
+            }
+            /* The tone rolled at the conception.  (Everyone already in the village has a tone before any
+               conception is told, so a villager with none who names a carrying mother is her newborn --
+               also when the birth happened in a catch-up and the baby is no longer age 0.)  The promise
+               is then spent: cleared below, after any twin has copied the first. */
+            if (tone == 0 && promised >= 1 && promised <= VVFP_SKIN_TONE_COUNT) {
+                tone = promised;
+                spent[nspent++] = mother;
+            }
+            if (tone == 0 && (mother_tone != 0 || father_tone != 0)) {
+                tone = vvfp_skin_tone_inherit(father_tone, mother_tone, st_roll() % 100u, st_roll() % 3u, st_roll());
+            }
+        }
+        if (tone == 0) {
+            tone = st_random_tone();
+        }
+        g_look[order[i]] = (unsigned char)((g_look[order[i]] & 0xF0u) | (unsigned int)tone);
+        g_look_id[order[i]] = g_roster[order[i]];
+        g_second[order[i]] = (unsigned char)tone;           /* the tone they were born with or first given */
+        given[ngiven++] = order[i];
+    }
+    for (i = 0; i < nspent; ++i) {
+        g_look[spent[i]] &= 0x0Fu;
+    }
+    if (!hl_publish()) {
+        memcpy(g_look, was, sizeof was);        /* memory never says what the file does not */
+        memcpy(g_look_id, was_id, sizeof was_id);
+        memcpy(g_second, was_second, sizeof was_second);
+        return 1;
+    }
+    return 1;
+}
+
+/* The kept byte of the villager in `record`, after everyone has a tone; 0 when the village is not known. */
+static unsigned char st_value(const unsigned char *record) {
+    int i;
+    if (record == NULL || !st_give()) {
+        return 0;
+    }
+    i = hl_index(record);
+    if (i < 0 || g_roster[i] == 0 || g_roster[i] != hl_identity(record)) {
+        return 0;
+    }
+    return g_look[i];
+}
+
+static const char *const ST_NAMES[VVFP_SKIN_TONE_COUNT] = VVFP_SKIN_TONE_NAMES;
+
+/* A tone as the windows and the logs write it: "Copper", or "Game's own" for the game's own art.  `out`
+   holds at least 40 characters. */
+static void st_name(char *out, int tone) {
+    lstrcpyA(out, tone >= 1 && tone <= VVFP_SKIN_TONE_COUNT ? ST_NAMES[tone - 1] : VVFP_SKIN_TONE_GAMES_OWN_NAME);
+}
+
+static void st_log_change(const unsigned char *record, int was, int tone) {
+    char a[40], b[40];
+    if (record == NULL || st_drawn_tone((unsigned char)was) == st_drawn_tone((unsigned char)tone)) {
+        return;
+    }
+    st_name(a, st_drawn_tone((unsigned char)was));
+    st_name(b, st_drawn_tone((unsigned char)tone));
+    (void)vv_look_log(g_game, record, VVFP_SKIN_TONE_WORD, a, b);
+}
+
+static int st_tone_ok(int tone) {
+    return (tone >= 1 && tone <= VVFP_SKIN_TONE_COUNT) || tone == VVFP_SKIN_TONE_GAMES_OWN;
+}
+
+/* THE HELD BABY'S TONE: the tone of the baby the villager in `carrier` holds -- the one rolled at the
+   conception and kept on the carrier (VvfpSkinToneConceived).  With none kept while the carrier is pregnant
+   or nursing (a pregnancy from before the patch, a conception nobody told this DLL of) it is chosen the
+   first time the baby is seen: the head rule on the carrier's tone (the other parent not known counts as
+   the carrier), or, when the carrier has no tone of their own (the game's own chosen), a randomly made
+   villager's tone.  It is kept like a conception's, so the newborn is given exactly it (st_give) and a
+   twin or triplet held with it is the same.  The carrier may be of either sex.  1..COUNT, or 0: the game's
+   own art.  A keep that cannot be written is not tried again for a while (the draw asks every frame). */
+static int st_held(const unsigned char *carrier) {
+    static DWORD failed_at[HL_MAX];
+    static unsigned char failed[HL_MAX];
+    const st_layout *l = &LAYOUT[g_game];
+    unsigned char value;
+    int i, tone, own;
+    if (carrier == NULL) {
+        return 0;
+    }
+    value = st_value(carrier);                  /* everyone has a tone first */
+    i = hl_index(carrier);
+    if (i < 0 || g_roster[i] == 0 || g_roster[i] != hl_identity(carrier)) {
+        return 0;
+    }
+    tone = ST_BABY(value);
+    if (tone >= 1 && tone <= VVFP_SKIN_TONE_COUNT) {
+        return tone;
+    }
+    if (l->carrying == 0 || *(const int *)(carrier + l->carrying) == 0) {
+        return 0;
+    }
+    if (failed[i] && (DWORD)(GetTickCount() - failed_at[i]) < HL_SYNC_MS) {
+        return 0;
+    }
+    own = st_drawn_tone(value);
+    tone = own != 0 ? vvfp_skin_tone_inherit(0, own, st_roll() % 100u, st_roll() % 3u, st_roll()) : st_random_tone();
+    if (!hl_set(carrier, (int)((value & 0x0Fu) | ((unsigned int)tone << 4)))) {
+        failed[i] = 1;
+        failed_at[i] = GetTickCount();
+        return 0;
+    }
+    failed[i] = 0;
+    return tone;
+}
+
+/* ---- the draws -----------------------------------------------------------------------------------
+
+   A TONE'S SHEET is "vvfp_skin_<NN>_<the game's own name>" in the game's Images folder, NN the tone 01..10
+   (vvfp_skin_05_male_heads00.png, ..._bigbodies.png, ..._female_heads_old.png): the same grid, built by
+   the game's own sheet constructor from the game's own description of the sheet.  It is loaded the first
+   time a villager of that tone is drawn from it, and only when every file of it is there; otherwise the
+   game's own sheet is drawn, for that sheet only.
+
+   THE TREE OF LIFE AND NEW BELIEVERS.  The draw asks one of two routines for the sheet: the BODY fetcher
+   (pose, sex, body) and the HEAD fetcher (head turn, sex, head).  Each looks the sheet's number up in the
+   animation table, gets the sheet from the game's sprite registry (one object per sheet for the whole
+   game) and writes it through a pointer the caller gave; the caller then draws from it.  So the one place
+   a villager's own sheet can be chosen is right after the fetch.  THE SITES: the `call` of a fetcher in
+   the village draw, the Villager Details big figure and the small figure of each game (three head
+   fetches, three body fetches).  Each `call` (5 bytes) is pointed at a stub that calls the game's own
+   fetcher with the same arguments and then puts the tone's sheet in the place of the one fetched.
+
+   THE SECRET CITY keeps its eight villager sheets in the village manager and hands one to a draw as its
+   first argument.  THE SITES: the entry of the village's draw 0x42E5E0 (called for a villager's body at
+   0x460C53 and head at 0x460C7F), and the entry of the thunk 0x409FB0 that the Villager Details portrait
+   and an island event's figure call (and the village's draw itself, after it).  At each the sheet is
+   the first argument on the stack, and it is changed there before the game's own code goes on.
+
+   THE VILLAGER.  The record is in ESI at every site (the Head Look's compares in the same routines read
+   it there); anything else in ESI -- the renderer, when the village's draw reaches the thunk -- is no
+   villager and changes nothing.  A sheet that is not one of the eight villager sheets (a mask, the
+   skeleton) is never changed.
+
+   THE DEPARTED (st_gone_tone).  The dead and the vanished have no record, and the store forgets them; their
+   tone is the one "VVFP Cause of Death.dll" kept in their Revive snapshot (native/shared/revive_snapshot.h,
+   version 2: skin_tone) -- the slot's snapshot file, and the departures not saved yet (its
+   VvfpCauseReviveSnapshots).  Without a snapshot holding a tone (Cause of Death not in the game, a departure
+   from before version 2, the game's own chosen) a departed villager keeps the game's own art.
+     * THE MEMORIAL LIST (The Tree of Life, New Believers): each entry's figure is fetched by its own head and
+       body fetches (VV4 0x43D00F / 0x43CF8C, VV5 0x43F8DF / 0x43F85C), EBP the grave (name +0, age at death
+       +0x1C, head +0x20, body +0x24).  The grave is matched to the newest snapshot of the same name, head,
+       body and age at death.  New Believers' Heathens' graves at the mud hut ("VVFP Heathen Mausoleum.dll"'s
+       own table, shown by the same screen and the same fetches) are matched the same way: a Heathen's death
+       keeps a snapshot too.  Any other grave keeps the game's own art.  A New Home, The Lost Children and The
+       Secret City draw no figures there (their graves keep no head or body).
+     * THE VILLAGER DETAILS PARENTS (The Lost Children 0x445850, The Secret City 0x456BC0): each parent's body
+       and head is drawn from the child's record (the parent's name, head and body kept there) by four calls
+       of a draw thunk (VV2 0x4095D0 with EDI the child; VV3 0x409F80 with ESI), the sheet their first
+       argument.  The father's two, then the mother's two, are drawn in that parent's tone: the living
+       villager of that name, or the departed one of that name, head and body.  The Tree of Life and New
+       Believers draw no parents there.  A New Home's Show Parents ("VVFP VV1 Parentage.dll") draws them
+       itself and asks VvfpSkinToneParentSheet, and VvfpSkinToneSheetFor for the child it draws again.
+
+   THE HELD BABY (The Tree of Life and New Believers).  A carrier's baby is cell 3 of carrying.png, drawn in
+   the baby's own tone (st_held) from that tone's copy of the sheet, "vvfp_skin_<NN>_carrying.png"; nothing
+   else on the sheet is ever drawn from the copy.  THE SITES: (1) the entry of the village's carried-item draw
+   (VV4 0x466770, VV5 0x4701C0; thiscall on the sprite manager, the record its first argument, the item at
+   the record's carry field: 3 is the baby).  While it runs, the manager's carrying sheet (+0x24) is the
+   tone's copy, put back when it returns -- the entry, not its draw calls, because "VVFP Cloth Sacks.dll"
+   owns The Tree of Life's first draw call 0x4667B4.  (2) The Villager Details big and small figures' draws
+   of cell 3 (the baby and any twin or triplet: three calls each, ESI the record), whose sheet is their
+   first argument, changed there.  A sheet that is not the game's own carrying sheet is never changed. */
+#ifndef VVFP_SKIN_TONE_HARNESS
+
+#define ST_SHEETS 8
+
+typedef struct {
+    unsigned int alloc;                 /* the game's operator new */
+    unsigned int grid_ctor;             /* thiscall (name, extension, files across, down, columns, rows), ret 0x18 */
+    unsigned int one_ctor;              /* thiscall (file name, columns, rows), ret 0xC */
+    unsigned int sheets;                /* the first of the eight sheet descriptions, 0x30 bytes each */
+    unsigned int slots;                 /* where the game keeps the eight loaded sheets (0: in each description, +0x2C) */
+    unsigned char slot_at[ST_SHEETS];   /* ... each sheet's dword there, as an offset */
+    unsigned int object_bytes;          /* what is allocated for a sheet */
+    int clip;                           /* 1: the clip bounds at +0x60 are opened (see st_toned_sheet) */
+    unsigned int head_fetch, body_fetch;
+    unsigned int head_sites[3], body_sites[3];
+    unsigned int carry_desc;            /* carrying.png's description (0: no held baby is toned) */
+    unsigned int carry_entry;           /* the village's carried-item draw: thiscall(record, ...) */
+    unsigned int carry_item;            /* the record's carried item: -1 none, 3 the baby */
+    unsigned int detail_draw;           /* the Details figures' draw: thiscall(sheet, x, y, cell, scale, 0) */
+    unsigned int detail_sites[6];
+    unsigned int graves;                /* the memorial's roster, 500 entries of 0x5C (0: no figures there) */
+    unsigned int grave_head, grave_body;    /* its head and body fetches' calls, EBP the grave */
+    unsigned int parent_draw;           /* the Details parents' draw thunk (0: no parents drawn) */
+    unsigned int parent_sites[4];       /* its calls: father's body, head, mother's body, head */
+    int parent_in_edi;                  /* 1: EDI the child's record; 0: ESI */
+    unsigned int parent_looks[4];       /* the child's record: father's head, body, mother's head, body */
+} st_draws;
+
+#define ST_CARRY ST_SHEETS              /* the toned sheets' number for carrying.png */
+#define ST_BABY_CELL 3
+#define ST_MANAGER_CARRYING 0x24u       /* the sprite manager's carrying sheet (VV4 0x465F70 loads id 0x100 there) */
+
+/* A sheet description (the game's own: The Secret City's resource table 0x4A95A0, read by its cache 0x42E750;
+   the registries VV4 0x44C9B0 / VV5 0x44F870): +4 the name, +8 columns, +0xC rows, +0x10 the extension,
+   +0x14 files across (0: one file, named in full), +0x18 files down. */
+static const st_draws VV3_DRAWS = {
+    0x46EC93u, 0x40AF90u, 0x40AF10u, 0x4AAE60u,
+    /* ids 0x84..0x8B in the manager 0x59E110 (the loader 0x45C730): the women's heads, old heads, bodies,
+       actions, then the men's. */
+    0x59E110u + 0x127C20u, { 0x10, 0x18, 0x00, 0x08, 0x14, 0x1C, 0x04, 0x0C },
+    0x34u, 0, 0u, 0u, { 0u, 0u, 0u }, { 0u, 0u, 0u }, 0u, 0u, 0u, 0u, { 0 },
+    0u, 0u, 0u, 0x409F80u, { 0x456C05u, 0x456C31u, 0x456C5Eu, 0x456C8Cu }, 0, { 0xE2Cu, 0xE30u, 0xE34u, 0xE38u },
+};
+static const st_draws VV4_DRAWS = {
+    0x470C5Cu, 0x40ABA0u, 0x40AB10u, 0x4C3B88u, 0u, { 0 }, 0x70u, 1, 0x44EA00u, 0x44E960u,
+    { 0x467F36u, 0x45F6BAu, 0x45F99Cu }, { 0x4681C7u, 0x45F616u, 0x45F917u },
+    0x4C37C8u, 0x466770u, 0x1CDCu, 0x409AD0u,
+    { 0x45F75Eu, 0x45F787u, 0x45F7AFu, 0x45FA4Eu, 0x45FA73u, 0x45FA99u },
+    0x5025C8u, 0x43D00Fu, 0x43CF8Cu,
+};
+static const st_draws VV5_DRAWS = {
+    0x47BBDCu, 0x40B0A0u, 0x40B010u, 0x4D1DA8u, 0u, { 0 }, 0x70u, 1, 0x451DA0u, 0x451D00u,
+    { 0x47233Bu, 0x466DB7u, 0x4670CCu }, { 0x472683u, 0x466D17u, 0x467047u },
+    0x4D1A78u, 0x4701C0u, 0x1D0Cu, 0x409D00u,
+    { 0x466E81u, 0x466EAAu, 0x466ED3u, 0x46717Eu, 0x4671A3u, 0x4671C9u },
+    0x5481A8u, 0x43F8DFu, 0x43F85Cu,
+};
+#define VV3_VILLAGE_DRAW 0x42E5E0u      /* fild dword [esp+8]; push ebx  (5 bytes), then 0x42E5E5 */
+#define VV3_DRAW_THUNK 0x409FB0u        /* mov ecx, [ecx]; jmp 0x4093A0  (7 bytes) */
+#define VV3_DRAW_ENTRY 0x4093A0u
+
+static const st_draws *g_draws;
+static void *g_toned[VVFP_SKIN_TONE_COUNT + 1][ST_SHEETS + 1];
+static unsigned char g_toned_tried[VVFP_SKIN_TONE_COUNT + 1][ST_SHEETS + 1];
+static char g_toned_name[VVFP_SKIN_TONE_COUNT + 1][ST_SHEETS + 1][64];
+
+/* A New Home and The Lost Children ("the older two" below; their draws are after st_install_draws). */
+typedef struct {
+    unsigned int lo, hi;                /* a draw routine's code */
+    int where;                          /* where its villager is, all through it: ST_AT_* */
+} st_routine;
+
+enum { ST_AT_RECORD_EDI = 1, ST_AT_INDEX_EDI, ST_AT_INDEX_EBP, ST_AT_POINTER_EBP };
+
+typedef struct {
+    unsigned int pool;                  /* the global that holds the game object (the records are its start) */
+    unsigned int order;                 /* gameobj: the 256 record numbers, in the order the village draws them */
+    unsigned int slot[ST_SHEETS];       /* gameobj: where each villager sheet is kept (0: another DLL's sheet) */
+    const char *name[ST_SHEETS];        /* the game's own name of it, as its constructor is given it */
+    unsigned int grid[ST_SHEETS][4];    /* files across, down (0: one file, named in full), columns, rows */
+    unsigned int engine[2];             /* the two engine draws' third instruction (see st_old_stub_0) */
+    unsigned int text_end;              /* the end of the game's own code */
+    st_routine routines[3];
+} st_old_draws;
+
+static const st_old_draws *g_old;
+static unsigned int g_old_desc[ST_SHEETS][12];     /* each sheet described as the later games' tables do */
+
+/* The game's description of sheet `k`: one of the eight villager sheets, or ST_CARRY. */
+static const unsigned int *st_sheet_desc(int k) {
+    if (g_old != NULL) {
+        return k < ST_SHEETS ? g_old_desc[k] : NULL;
+    }
+    if (k == ST_CARRY) {
+        return (const unsigned int *)(UINT_PTR)g_draws->carry_desc;
+    }
+    return (const unsigned int *)(UINT_PTR)(g_draws->sheets + (unsigned int)k * 0x30u);
+}
+
+/* The game's own loaded sheet number `k`. */
+static void *st_own_sheet(int k) {
+    if (g_old != NULL) {
+        const unsigned char *game = (const unsigned char *)(UINT_PTR)*(const unsigned int *)(UINT_PTR)g_old->pool;
+        return game == NULL || k >= ST_SHEETS || g_old->slot[k] == 0 ? NULL
+                                                                      : *(void *const *)(game + g_old->slot[k]);
+    }
+    if (g_draws->slots != 0 && k != ST_CARRY) {
+        return *(void **)(UINT_PTR)(g_draws->slots + g_draws->slot_at[k]);
+    }
+    return (void *)(UINT_PTR)st_sheet_desc(k)[11];
+}
+
+/* 1 when "<the game's folder>\Images\<name><suffix>" is a file. */
+static int st_picture_there(const char *name, const char *suffix) {
+    char path[MAX_PATH];
+    DWORD n = GetModuleFileNameA(NULL, path, MAX_PATH), attrs;
+    while (n > 0 && path[n - 1] != '\\') {
+        --n;
+    }
+    if (n == 0 || n + 8 + (DWORD)lstrlenA(name) + (DWORD)lstrlenA(suffix) >= MAX_PATH) {
+        return 0;
+    }
+    path[n] = '\0';
+    lstrcatA(path, "Images\\");
+    lstrcatA(path, name);
+    lstrcatA(path, suffix);
+    attrs = GetFileAttributesA(path);
+    return attrs != INVALID_FILE_ATTRIBUTES && (attrs & FILE_ATTRIBUTE_DIRECTORY) == 0;
+}
+
+/* The sheet of `tone` (1..COUNT) for the game's sheet number `k` (0..7, ST_CARRY), or NULL when it is not all there
+   (tried once: a picture added while the game runs shows after a restart). */
+static void *st_toned_sheet(int tone, int k) {
+    const unsigned int *desc = st_sheet_desc(k);
+    const char *own, *ext;
+    char *name = g_toned_name[tone][k];
+    unsigned int across, down, cols, rows, a, d;
+    unsigned int alloc = g_draws->alloc, ctor, bytes = g_draws->object_bytes, i;
+    unsigned int *obj;
+    if (g_toned_tried[tone][k]) {
+        return g_toned[tone][k];
+    }
+    g_toned_tried[tone][k] = 1;
+    if (desc == NULL) {
+        return NULL;
+    }
+    own = (const char *)(UINT_PTR)desc[1];
+    ext = (const char *)(UINT_PTR)desc[4];
+    across = desc[5];
+    down = desc[6];
+    cols = desc[2];
+    rows = desc[3];
+    if (own == NULL || lstrlenA(own) > 40 || cols == 0 || rows == 0) {
+        return NULL;
+    }
+    lstrcpyA(name, "vvfp_skin_");
+    name[10] = (char)('0' + tone / 10);
+    name[11] = (char)('0' + tone % 10);
+    name[12] = '_';
+    lstrcpyA(name + 13, own);
+    if (across != 0) {
+        char suffix[16];
+        if (ext == NULL || lstrlenA(ext) > 8 || across > 9 || down > 9) {
+            return NULL;
+        }
+        for (a = 0; a < across; ++a) {
+            for (d = 0; d < down; ++d) {
+                suffix[0] = (char)('0' + a);
+                suffix[1] = (char)('0' + d);
+                lstrcpyA(suffix + 2, ext);
+                if (!st_picture_there(name, suffix)) {
+                    return NULL;
+                }
+            }
+        }
+    } else if (!st_picture_there(name, "")) {
+        return NULL;
+    }
+    /* Built as each game's Origins mask atlas is (The Secret City: VV3GetMaskAtlas, 0x34 bytes; the later
+       two: vv_ensure_mask_atlas, which draws in these same routines -- room for the clip bounds the scaled
+       draw reads there, zeroed), then the game's own constructor. */
+    obj = ((unsigned int *(__cdecl *)(unsigned int))(UINT_PTR)alloc)(bytes);
+    if (obj == NULL) {
+        return NULL;
+    }
+    for (i = 0; i < bytes / 4u; ++i) {
+        obj[i] = 0;
+    }
+    if (across != 0) {
+        ctor = g_draws->grid_ctor;
+        __asm {
+            push rows
+            push cols
+            push down
+            push across
+            push ext
+            push name
+            mov  ecx, obj
+            call ctor
+        }
+    } else {
+        ctor = g_draws->one_ctor;
+        __asm {
+            push rows
+            push cols
+            push name
+            mov  ecx, obj
+            call ctor
+        }
+    }
+    if (g_draws->clip) {
+        obj[0x18] = (unsigned int)-30000;   /* +0x60 the clip's left */
+        obj[0x19] = (unsigned int)-30000;   /* +0x64 top */
+        obj[0x1A] = 30000u;                 /* +0x68 right */
+        obj[0x1B] = 30000u;                 /* +0x6C bottom */
+    }
+    if (obj[4] == 0) {                  /* +0x10 the cell width: 0 after a load that failed */
+        return NULL;
+    }
+    g_toned[tone][k] = obj;
+    return obj;
+}
+
+/* ---- the departed (see THE DEPARTED above) ---------------------------------------------------------- */
+
+typedef struct {
+    char name[VV_RS_NAME];
+    int age, head, body;                /* as the record held them at the departure (-1 not kept) */
+    int tone;                           /* 1..COUNT */
+} st_gone;
+
+#define ST_GONE_MAX (VV_RS_MAX + 256)
+#define ST_GONE_PENDING_MAX 256
+#define ST_GONE_MS 2000u                /* how often the file and the departures not saved yet are looked at */
+
+typedef int (__stdcall *st_pending_fn)(int game, int slot, void *out, int max_entries);
+
+static st_gone *g_gone;
+static int g_gone_count, g_gone_slot = -1, g_gone_pending = -1, g_gone_tried;
+static DWORD g_gone_tick, g_gone_size;
+static FILETIME g_gone_written;
+
+static void st_gone_add(const vv_rs_entry *e) {
+    const vv_rs_layout *l = &VV_RS_LAYOUT[g_game];
+    st_gone *g;
+    if (g_gone_count >= ST_GONE_MAX || !vv_rs_valid(e, g_game) || (e->flags & VV_RS_SKIN) == 0
+        || e->skin_tone < 1 || e->skin_tone > VVFP_SKIN_TONE_COUNT) {
+        return;                         /* no tone kept, or the game's own chosen */
+    }
+    g = &g_gone[g_gone_count];
+    vv_rs_name(e, g->name, (int)sizeof g->name);
+    if (g->name[0] == '\0') {
+        return;
+    }
+    g->age = vv_rs_int(e, l->age, -1);
+    g->head = vv_rs_int(e, l->head, -1);
+    g->body = vv_rs_int(e, l->body, -1);
+    g->tone = e->skin_tone;
+    ++g_gone_count;
+}
+
+/* The departed's tones again when the slot, its snapshot file or Cause of Death's unsaved departures changed
+   (read only: nothing here is ever written). */
+static void st_gone_load(void) {
+    wchar_t path[MAX_PATH], name[96];
+    WIN32_FILE_ATTRIBUTE_DATA at;
+    HMODULE cod;
+    st_pending_fn pending;
+    DWORD now = GetTickCount();
+    int slot, n = 0, got, k;
+    if (g_gone_tried && (DWORD)(now - g_gone_tick) < ST_GONE_MS) {
+        return;
+    }
+    g_gone_tried = 1;
+    g_gone_tick = now;
+    slot = hl_slot_now();
+    cod = GetModuleHandleA("VVFP Cause of Death.dll");
+    pending = cod != NULL ? (st_pending_fn)(void *)GetProcAddress(cod, "VvfpCauseReviveSnapshots") : NULL;
+    if (pending != NULL && slot >= 1) {
+        n = pending(g_game, slot, NULL, 0);
+        if (n < 0 || n > ST_GONE_PENDING_MAX) {
+            n = 0;
+        }
+    }
+    memset(&at, 0, sizeof at);
+    path[0] = L'\0';
+    /* "Virtual Villagers <N> Revive Snapshots - Save <S>.dat" (cod_revive.inc rvs_path's), N and S one digit */
+    lstrcpyW(name, L"Virtual Villagers 0 Revive Snapshots - Save 0.dat");
+    name[18] = (wchar_t)(L'0' + g_game);
+    name[44] = (wchar_t)(L'0' + (slot >= 0 && slot <= 9 ? slot : 0));
+    if (slot < 1 || !vv_ps_data_file_w(path, L"" VV_RS_FOLDER, name, 1)
+        || !GetFileAttributesExW(path, GetFileExInfoStandard, &at)) {
+        memset(&at, 0, sizeof at);
+        path[0] = L'\0';
+    }
+    if (slot == g_gone_slot && n == g_gone_pending && at.nFileSizeLow == g_gone_size
+        && at.ftLastWriteTime.dwLowDateTime == g_gone_written.dwLowDateTime
+        && at.ftLastWriteTime.dwHighDateTime == g_gone_written.dwHighDateTime) {
+        return;
+    }
+    if (g_gone == NULL) {
+        g_gone = (st_gone *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)ST_GONE_MAX * sizeof(st_gone));
+        if (g_gone == NULL) {
+            return;
+        }
+    }
+    g_gone_count = 0;
+    if (path[0] != L'\0' && at.nFileSizeHigh == 0 && at.nFileSizeLow >= VV_RS_HEADER
+        && at.nFileSizeLow <= VV_RS_HEADER + (DWORD)VV_RS_MAX * VV_RS_ENTRY_BYTES) {
+        HANDLE file = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
+                                  OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+        unsigned char *data = (unsigned char *)HeapAlloc(GetProcessHeap(), 0, at.nFileSizeLow);
+        DWORD read = 0;
+        if (file != INVALID_HANDLE_VALUE && data != NULL && ReadFile(file, data, at.nFileSizeLow, &read, NULL)
+            && read == at.nFileSizeLow && vv_rs_file_valid(data, read, g_game)
+            && ((const unsigned int *)data)[1] == VV_RS_VERSION) {   /* version 1 kept no tones */
+            unsigned int count = ((const unsigned int *)data)[3], i;
+            for (i = 0; i < count && VV_RS_HEADER + (i + 1u) * VV_RS_ENTRY_BYTES <= read; ++i) {
+                st_gone_add((const vv_rs_entry *)(data + VV_RS_HEADER + i * VV_RS_ENTRY_BYTES));
+            }
+        }
+        if (data != NULL) {
+            HeapFree(GetProcessHeap(), 0, data);
+        }
+        if (file != INVALID_HANDLE_VALUE) {
+            CloseHandle(file);
+        }
+    }
+    if (n > 0) {                        /* after the file's: the newest */
+        vv_rs_entry *more = (vv_rs_entry *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)n * sizeof(vv_rs_entry));
+        if (more != NULL) {
+            got = pending(g_game, slot, more, n);
+            for (k = 0; k < got && k < n; ++k) {
+                st_gone_add(&more[k]);
+            }
+            HeapFree(GetProcessHeap(), 0, more);
+        }
+    }
+    g_gone_slot = slot;
+    g_gone_pending = n;
+    g_gone_size = at.nFileSizeLow;
+    g_gone_written = at.ftLastWriteTime;
+}
+
+/* The tone of the departed villager called `name` with that head and body (-1: any) and age at death (-1:
+   any): the newest snapshot's.  Without the age, the snapshots of that name and looks must all agree (two
+   people are never guessed between).  0: none kept. */
+static int st_gone_tone(const char *name, int age, int head, int body) {
+    int i, tone = 0;
+    if (name == NULL || name[0] == '\0') {
+        return 0;
+    }
+    st_gone_load();
+    for (i = g_gone_count - 1; i >= 0; --i) {
+        const st_gone *g = &g_gone[i];
+        if ((head < 0 || g->head == head) && (body < 0 || g->body == body) && lstrcmpA(g->name, name) == 0) {
+            if (age >= 0 && g->age == age) {
+                return g->tone;
+            }
+            if (age < 0) {
+                if (tone != 0 && tone != g->tone) {
+                    return 0;
+                }
+                tone = g->tone;
+            }
+        }
+    }
+    return tone;
+}
+
+/* 1 when `grave` is one of the first `count` entries of the roster at `base` (500 at most). */
+#define ST_GRAVES 500u
+#define ST_GRAVE_BYTES 0x5Cu
+#define ST_GRAVE_NAME 0x19u
+static int st_in_roster(const unsigned char *grave, unsigned int base, unsigned int count) {
+    unsigned int at = (unsigned int)(UINT_PTR)grave - base;
+    return base != 0 && (unsigned int)(UINT_PTR)grave >= base && at < (count < ST_GRAVES ? count : ST_GRAVES)
+           * ST_GRAVE_BYTES && at % ST_GRAVE_BYTES == 0;
+}
+
+/* A grave's tone: one of the game's own roster's entries, or (New Believers) one of the Heathens' graves at the
+   mud hut ("VVFP Heathen Mausoleum.dll"'s table, laid out as the roster), matched by name, head, body and age at
+   death. */
+static int st_grave_tone(const unsigned char *grave) {
+    unsigned int base = g_draws != NULL ? g_draws->graves : 0u;
+    char name[ST_GRAVE_NAME + 1];
+    int age;
+    if (!st_in_roster(grave, base, ST_GRAVES)) {
+        int count = 0;
+        const unsigned char *heathens = g_game == 5 ? hm_graves(&count) : NULL;
+        if (heathens == NULL || count <= 0 || !st_in_roster(grave, (unsigned int)(UINT_PTR)heathens,
+                                                            (unsigned int)count)) {
+            return 0;                   /* no grave of either roster: the game's own */
+        }
+    }
+    memcpy(name, grave, ST_GRAVE_NAME);
+    name[ST_GRAVE_NAME] = '\0';
+    age = *(const int *)(grave + 0x1C);
+    if (age <= 0) {
+        return 0;
+    }
+    return st_gone_tone(name, age, *(const int *)(grave + 0x20), *(const int *)(grave + 0x24));
+}
+
+/* A parent's tone: the living villager called `name` (one only), else the departed one of that name and
+   those looks (as the child's record keeps them).  0: the game's own. */
+static int st_parent_tone(const char *name, int head, int body) {
+    int i;
+    if (name == NULL || name[0] == '\0' || !st_give()) {
+        return 0;
+    }
+    i = st_find_named((const unsigned char *)name);
+    if (i >= 0) {
+        return st_drawn_tone(g_look[i]);
+    }
+    return st_gone_tone(name, -1, head, body);
+}
+
+/* The number of the villager sheet `sprite` is (0..7), or -1. */
+static int st_sheet_number(const void *sprite) {
+    int k;
+    if (sprite == NULL) {
+        return -1;
+    }
+    for (k = 0; k < ST_SHEETS; ++k) {
+        if (st_own_sheet(k) == sprite) {
+            return k;
+        }
+    }
+    return -1;
+}
+
+/* What a stub hands over (the game draws on one thread, and neither a fetch nor a draw's entry re-enters). */
+static unsigned int g_swap_ret;
+static void **g_swap_out;
+static const unsigned char *g_swap_rec;
+static const unsigned char *g_swap_grave;   /* set by a memorial site's stub only: the grave drawn */
+static unsigned int g_fetch_head, g_fetch_body;
+
+/* *g_swap_out is the sheet the game is about to draw the villager in g_swap_rec (or the grave g_swap_grave)
+   from. */
+static void __cdecl st_swap(void) {
+    void **out = g_swap_out;
+    const unsigned char *grave = g_swap_grave;
+    void *sheet;
+    int k, tone;
+    g_swap_grave = NULL;
+    if (out == NULL || *out == NULL || g_draws == NULL) {
+        return;
+    }
+    k = st_sheet_number(*out);
+    if (k < 0) {
+        return;                             /* not a villager sheet (a mask, the skeleton): the game's own */
+    }
+    tone = grave != NULL ? st_grave_tone(grave)
+                         : st_drawn_tone(st_value(g_swap_rec));  /* 0 unless ESI is a held villager here */
+    if (tone == 0) {
+        return;
+    }
+    sheet = st_toned_sheet(tone, k);
+    if (sheet != NULL) {
+        *out = sheet;
+    }
+}
+
+/* The memorial list's head and body fetches (EBP the grave): as st_head_stub / st_body_stub. */
+static __declspec(naked) void st_grave_head_stub(void) {
+    __asm {
+        mov  eax, [esp + 0x18]
+        mov  g_swap_out, eax
+        mov  g_swap_grave, ebp
+        pop  eax
+        mov  g_swap_ret, eax
+        call dword ptr [g_fetch_head]
+        push eax
+        call st_swap
+        pop  eax
+        jmp  dword ptr [g_swap_ret]
+    }
+}
+
+static __declspec(naked) void st_grave_body_stub(void) {
+    __asm {
+        mov  eax, [esp + 0x1C]
+        mov  g_swap_out, eax
+        mov  g_swap_grave, ebp
+        pop  eax
+        mov  g_swap_ret, eax
+        call dword ptr [g_fetch_body]
+        push eax
+        call st_swap
+        pop  eax
+        jmp  dword ptr [g_swap_ret]
+    }
+}
+
+/* The Villager Details parents' draws (The Lost Children, The Secret City).  `f`: the stub's pushad (f[0]
+   EDI, f[1] ESI), the flags (f[8]), the return address (f[9]: which of the four calls) and the draw's first
+   argument, the sheet (f[10]). */
+static unsigned int g_parent_draw;
+
+static void __cdecl st_parent_swap(unsigned int *f) {
+    const st_layout *l = &LAYOUT[g_game];
+    const unsigned char *child;
+    void *sheet;
+    int i, k, tone, mother;
+    if (g_draws == NULL || g_draws->parent_draw == 0) {
+        return;
+    }
+    for (i = 0; i < 4 && g_draws->parent_sites[i] + 5u != f[9]; ++i) {
+    }
+    if (i == 4) {
+        return;
+    }
+    mother = i >= 2;
+    child = (const unsigned char *)(UINT_PTR)(g_draws->parent_in_edi ? f[0] : f[1]);
+    k = st_sheet_number((const void *)(UINT_PTR)f[10]);
+    if (k < 0 || child == NULL || st_value(child) == 0) {
+        return;                         /* not a villager sheet, or the child is no held villager here */
+    }
+    tone = st_parent_tone((const char *)(child + (mother ? l->mother : l->father)),
+                          *(const int *)(child + g_draws->parent_looks[mother ? 2 : 0]),
+                          *(const int *)(child + g_draws->parent_looks[mother ? 3 : 1]));
+    if (tone == 0) {
+        return;
+    }
+    sheet = st_toned_sheet(tone, k);
+    if (sheet != NULL) {
+        f[10] = (unsigned int)(UINT_PTR)sheet;
+    }
+}
+
+static __declspec(naked) void st_parent_stub(void) {
+    __asm {
+        pushfd
+        pushad
+        push esp
+        call st_parent_swap
+        add  esp, 4
+        popad
+        popfd
+        jmp  dword ptr [g_parent_draw]
+    }
+}
+
+/* The head fetcher's sixth argument and the body fetcher's seventh are where the sheet is written. */
+static __declspec(naked) void st_head_stub(void) {
+    __asm {
+        mov  eax, [esp + 0x18]
+        mov  g_swap_out, eax
+        mov  g_swap_rec, esi
+        pop  eax                            ; the site's return address; the arguments are the fetcher's again
+        mov  g_swap_ret, eax
+        call dword ptr [g_fetch_head]       ; the game's own fetcher, which pops its arguments
+        push eax
+        call st_swap
+        pop  eax                            ; the fetcher's own answer
+        jmp  dword ptr [g_swap_ret]
+    }
+}
+
+static __declspec(naked) void st_body_stub(void) {
+    __asm {
+        mov  eax, [esp + 0x1C]
+        mov  g_swap_out, eax
+        mov  g_swap_rec, esi
+        pop  eax
+        mov  g_swap_ret, eax
+        call dword ptr [g_fetch_body]
+        push eax
+        call st_swap
+        pop  eax
+        jmp  dword ptr [g_swap_ret]
+    }
+}
+
+/* The Secret City: at both entries the sheet is the first argument, [esp + 4].  Every register and the
+   flags are as the game had them when its own code goes on. */
+static __declspec(naked) void st_vv3_village_stub(void) {
+    __asm {
+        pushfd
+        pushad
+        lea  eax, [esp + 0x28]              ; past the registers, the flags and the return address
+        mov  g_swap_out, eax
+        mov  g_swap_rec, esi
+        call st_swap
+        popad
+        popfd
+        fild dword ptr [esp + 8]            ; the entry's own two instructions
+        push ebx
+        push VV3_VILLAGE_DRAW + 5
+        ret
+    }
+}
+
+static __declspec(naked) void st_vv3_thunk_stub(void) {
+    __asm {
+        pushfd
+        pushad
+        lea  eax, [esp + 0x28]
+        mov  g_swap_out, eax
+        mov  g_swap_rec, esi
+        call st_swap
+        popad
+        popfd
+        mov  ecx, [ecx]                     ; the thunk's own two instructions
+        push VV3_DRAW_ENTRY
+        ret
+    }
+}
+
+/* ---- the held baby -------------------------------------------------------------------------------- */
+
+static const unsigned char *g_carry_rec;
+static unsigned int g_carry_manager, g_carry_ret, g_carry_resume, g_carry_after, g_detail_call;
+static void *g_carry_saved;
+static int g_carry_swapped, g_detail_cell;
+
+/* The tone's copy of carrying.png for the baby `carrier` holds, or NULL for the game's own. */
+static void *st_carry_sheet(const unsigned char *carrier) {
+    int tone;
+    if (g_draws == NULL || g_draws->carry_desc == 0) {
+        return NULL;
+    }
+    tone = st_held(carrier);
+    return tone == 0 ? NULL : st_toned_sheet(tone, ST_CARRY);
+}
+
+/* The carried-item draw entered for g_carry_rec on the manager g_carry_manager: when it is holding the baby,
+   the manager's carrying sheet is the baby's tone's copy until the draw returns (st_carry_end). */
+static void __cdecl st_carry_begin(void) {
+    void **slot;
+    void *own, *sheet;
+    g_carry_swapped = 0;
+    if (g_draws == NULL || g_draws->carry_desc == 0 || g_carry_rec == NULL || g_carry_manager == 0
+        || *(const int *)(g_carry_rec + g_draws->carry_item) != ST_BABY_CELL) {
+        return;
+    }
+    slot = (void **)(UINT_PTR)(g_carry_manager + ST_MANAGER_CARRYING);
+    own = st_own_sheet(ST_CARRY);
+    if (own == NULL || *slot != own) {
+        return;
+    }
+    sheet = st_carry_sheet(g_carry_rec);
+    if (sheet == NULL) {
+        return;
+    }
+    g_carry_saved = own;
+    *slot = sheet;
+    g_carry_swapped = 1;
+}
+
+static void __cdecl st_carry_end(void) {
+    if (g_carry_swapped) {
+        *(void **)(UINT_PTR)(g_carry_manager + ST_MANAGER_CARRYING) = g_carry_saved;
+        g_carry_swapped = 0;
+    }
+}
+
+/* The Details figures' draw of a cell: the sheet (*g_swap_out) is the baby's tone's copy when it is the
+   game's own carrying sheet and the cell is the baby. */
+static void __cdecl st_detail_swap(void) {
+    void *sheet;
+    if (g_draws == NULL || g_draws->carry_desc == 0 || g_detail_cell != ST_BABY_CELL || g_swap_out == NULL
+        || *g_swap_out == NULL || *g_swap_out != st_own_sheet(ST_CARRY)) {
+        return;
+    }
+    sheet = st_carry_sheet(g_swap_rec);
+    if (sheet != NULL) {
+        *g_swap_out = sheet;
+    }
+}
+
+/* The entry of the carried-item draw (its own first two instructions: mov eax, [esp+4]; push esi).  When the
+   sheet was changed, the draw returns here first (st_carry_after_stub) to put it back. */
+static __declspec(naked) void st_carry_entry_stub(void) {
+    __asm {
+        pushfd
+        pushad
+        mov  eax, [esp + 0x28]              ; the record: the first argument, past the registers, flags, return
+        mov  g_carry_rec, eax
+        mov  g_carry_manager, ecx
+        call st_carry_begin
+        popad
+        popfd
+        cmp  g_carry_swapped, 0
+        je   own_return
+        pop  eax                            ; the caller's return address: kept, the draw returns to us
+        mov  g_carry_ret, eax
+        push dword ptr [g_carry_after]
+    own_return:
+        mov  eax, [esp + 4]
+        push esi
+        jmp  dword ptr [g_carry_resume]
+    }
+}
+
+static __declspec(naked) void st_carry_after_stub(void) {
+    __asm {
+        push eax
+        push ecx
+        push edx
+        call st_carry_end
+        pop  edx
+        pop  ecx
+        pop  eax
+        jmp  dword ptr [g_carry_ret]
+    }
+}
+
+/* A Details figure's `call` of the draw: the sheet is the first argument, the cell the fourth, ESI the
+   record.  Every register and the flags are as the game had them when the draw is entered. */
+static __declspec(naked) void st_detail_stub(void) {
+    __asm {
+        pushfd
+        pushad
+        lea  eax, [esp + 0x28]              ; the sheet: past the registers, the flags and the return address
+        mov  g_swap_out, eax
+        mov  g_swap_rec, esi
+        mov  eax, [esp + 0x34]              ; the cell
+        mov  g_detail_cell, eax
+        call st_detail_swap
+        popad
+        popfd
+        jmp  dword ptr [g_detail_call]
+    }
+}
+
+static int g_drawn;
+
+/* The `call` of `target` at `va` (its stock bytes into `stock`), pointed at `stub`. */
+static void st_call_site(vvfp_site_write *w, unsigned char *stock, unsigned int va, unsigned int target,
+                         const void *stub) {
+    unsigned int rel = target - (va + 5u);
+    stock[0] = 0xE8;
+    memcpy(stock + 1, &rel, 4);
+    vvfp_site_branch(w, va, 5, stock, 0xE8, stub);
+}
+
+/* The Details parents' four draws (none in a game that draws no parents).  The number of sites added. */
+static int st_parent_sites(const st_draws *draws, vvfp_site_write *w, unsigned char (*stock)[5]) {
+    int i;
+    if (draws->parent_draw == 0) {
+        return 0;
+    }
+    g_parent_draw = draws->parent_draw;
+    for (i = 0; i < 4; ++i) {
+        st_call_site(&w[i], stock[i], draws->parent_sites[i], draws->parent_draw, (const void *)st_parent_stub);
+    }
+    return 4;
+}
+
+/* Every site must hold the game's own bytes; then all of a game's sites are written, or none. */
+static void st_install_draws(const st_draws *draws) {
+    static const unsigned char VILLAGE_STOCK[5] = { 0xDB, 0x44, 0x24, 0x08, 0x53 };
+    static const unsigned char THUNK_STOCK[7] = { 0x8B, 0x09, 0xE9, 0xE9, 0xF3, 0xFF, 0xFF };
+    static const unsigned char CARRY_STOCK[5] = { 0x8B, 0x44, 0x24, 0x04, 0x56 };  /* mov eax, [esp+4]; push esi */
+    vvfp_site_write w[15];
+    unsigned char stock[14][5];
+    int i;
+    g_draws = draws;
+    if (draws == &VV3_DRAWS) {
+        vvfp_site_branch(&w[0], VV3_VILLAGE_DRAW, 5, VILLAGE_STOCK, 0xE9, (const void *)st_vv3_village_stub);
+        vvfp_site_branch(&w[1], VV3_DRAW_THUNK, 7, THUNK_STOCK, 0xE9, (const void *)st_vv3_thunk_stub);
+        g_drawn = vvfp_install_sites(w, 2 + st_parent_sites(draws, w + 2, stock));
+        return;
+    }
+    g_fetch_head = draws->head_fetch;
+    g_fetch_body = draws->body_fetch;
+    for (i = 0; i < 6; ++i) {
+        unsigned int va = i < 3 ? draws->head_sites[i] : draws->body_sites[i - 3];
+        unsigned int rel = (i < 3 ? draws->head_fetch : draws->body_fetch) - (va + 5u);
+        stock[i][0] = 0xE8;
+        memcpy(stock[i] + 1, &rel, 4);
+        vvfp_site_branch(&w[i], va, 5, stock[i], 0xE8, (const void *)(i < 3 ? st_head_stub : st_body_stub));
+    }
+    /* The held baby: the carried-item draw's entry and the Details figures' six draws of cell 3. */
+    g_carry_resume = draws->carry_entry + 5u;
+    g_carry_after = (unsigned int)(UINT_PTR)st_carry_after_stub;
+    g_detail_call = draws->detail_draw;
+    vvfp_site_branch(&w[6], draws->carry_entry, 5, CARRY_STOCK, 0xE9, (const void *)st_carry_entry_stub);
+    for (i = 0; i < 6; ++i) {
+        unsigned int va = draws->detail_sites[i];
+        unsigned int rel = draws->detail_draw - (va + 5u);
+        stock[6 + i][0] = 0xE8;
+        memcpy(stock[6 + i] + 1, &rel, 4);
+        vvfp_site_branch(&w[7 + i], va, 5, stock[6 + i], 0xE8, (const void *)st_detail_stub);
+    }
+    /* The memorial list's figures: its head and body fetches. */
+    st_call_site(&w[13], stock[12], draws->grave_head, draws->head_fetch, (const void *)st_grave_head_stub);
+    st_call_site(&w[14], stock[13], draws->grave_body, draws->body_fetch, (const void *)st_grave_body_stub);
+    g_drawn = vvfp_install_sites(w, 15);
+}
+
+/* ---- A New Home and The Lost Children -------------------------------------------------------------
+
+   THE SHEETS.  The game object keeps its villager sheets (VV1 built at 0x43C099..0x43C1CE, VV2 at
+   0x44C264..0x44C40D): each sex's heads (one file; The Lost Children also old heads), bodies (files 2 x 2,
+   VV2 2 x 3) and actions (1 x 2, VV2 1 x 3).  A tone's copy is built by the game's own allocator and sheet
+   constructors with the same arguments, under "vvfp_skin_<NN>_<the name>" (st_toned_sheet).  In A New Home
+   the grey heads of "VVFP VV1 Grey Hair.dll" are villager sheets too: "vvfp_skin_<NN>_vvfp_grey_<sex>_
+   heads.png", the copy of that DLL's own grey sheet.
+
+   THE SITES.  Every villager is drawn by one of two engine routines (VV1 0x408AF0 through the thunk
+   0x409410 and 0x408740 through 0x4093C0; VV2 0x408CF0 through 0x409600 and 0x408940 through 0x4095B0),
+   their sprite the first argument.  The site is each routine's THIRD instruction (+7, `xor eax, eax`
+   ...): "VVFP VV1 Grey Hair.dll" owns the first two of the VV1 pair (it puts its grey sheet in the place
+   of a young head there, and goes on at +7), the Origins mask hooks own the thunks (they compare the
+   sprite with the game's own head sheets, then call the routine: the sprite they see is still the game's
+   own), so nothing either does is touched, and either may be in the game or not, started before or after.
+   At +7 the sprite is changed for the tone's copy when it is one of the villager sheets.
+
+   THE VILLAGER.  The thunks and the hooks keep the caller's ESI, EDI and EBP, so at +7 they are the draw
+   routine's own -- ESI the game object in all of them -- and the return address says which routine it is
+   (the caller of the routine, or, when the call is from a hook of a patch's own code, the first of the
+   draw routines' addresses above it on the stack):
+     * the Villager Details portrait and a dialog's figure (VV1 0x437340, 0x4375F0; VV2 0x445540, 0x445850,
+       0x445950): EDI the villager's record;
+     * the village (VV1 0x437790, VV2 0x445B50): EDI the loop's count, the record the one numbered
+       [gameobj + order + EDI * 4];
+     * the map (VV1 0x4388E0: EBP the loop's pointer into that order; VV2 0x4478E0: EBP the count).
+   Nothing else is a villager: a caller outside them (another companion's own draw, the Change Appearance
+   picker) keeps the game's own sheet, and so does a mask, a shadow or any other sheet. */
+
+static const st_draws VV1_DRAWS = { 0x44AF03u, 0x40A0F0u, 0x40A070u, 0u, 0u, { 0 }, 0x34u, 0 };
+static const st_draws VV2_DRAWS = {
+    0x467F83u, 0x40A2F0u, 0x40A270u, 0u, 0u, { 0 }, 0x34u, 0, 0u, 0u, { 0u, 0u, 0u }, { 0u, 0u, 0u }, 0u, 0u, 0u, 0u, { 0 },
+    0u, 0u, 0u, 0x4095D0u, { 0x4458B6u, 0x4458DFu, 0x44590Du, 0x44593Bu }, 1, { 0x5B0u, 0x5B4u, 0x5B8u, 0x5BCu },
+};
+
+#define ST_GREY_FEMALE 6                /* A New Home: Grey Hair's two sheets, numbered after the game's six */
+#define ST_GREY_MALE 7
+
+static const st_old_draws VV1_OLD = {
+    0x48B614u, 0x3DBDCu,
+    { 0x3DFF4u, 0x3DFE4u, 0x3DFECu, 0x3DFF8u, 0x3DFE8u, 0x3DFF0u, 0u, 0u },
+    { "female_heads.png", "female_bodies", "female_actions", "male_heads.png", "male_bodies", "male_actions",
+      "vvfp_grey_female_heads.png", "vvfp_grey_male_heads.png" },
+    { { 0, 0, 7, 20 }, { 2, 2, 32, 20 }, { 1, 2, 9, 20 }, { 0, 0, 7, 20 }, { 2, 2, 32, 20 }, { 1, 2, 9, 20 },
+      { 0, 0, 7, 20 }, { 0, 0, 7, 20 } },
+    { 0x408AF7u, 0x408747u }, 0x456580u,
+    { { 0x437340u, 0x437790u, ST_AT_RECORD_EDI }, { 0x437790u, 0x4388E0u, ST_AT_INDEX_EDI },
+      { 0x4388E0u, 0x4392D0u, ST_AT_POINTER_EBP } },
+};
+static const st_old_draws VV2_OLD = {
+    0x499F24u, 0xE57090u,
+    { 0xE574A8u, 0xE574B0u, 0xE57498u, 0xE574A0u, 0xE574ACu, 0xE574B4u, 0xE5749Cu, 0xE574A4u },
+    { "female_heads.png", "female_heads_old.png", "female_bodies", "female_actions", "male_heads.png",
+      "male_heads_old.png", "male_bodies", "male_actions" },
+    { { 0, 0, 7, 30 }, { 0, 0, 7, 30 }, { 2, 3, 32, 30 }, { 1, 3, 9, 30 }, { 0, 0, 7, 30 }, { 0, 0, 7, 30 },
+      { 2, 3, 32, 30 }, { 1, 3, 9, 30 } },
+    { 0x408CF7u, 0x408947u }, 0x473C40u,
+    { { 0x445540u, 0x445B50u, ST_AT_RECORD_EDI }, { 0x445B50u, 0x4478E0u, ST_AT_INDEX_EDI },
+      { 0x4478E0u, 0x4490C0u, ST_AT_INDEX_EBP } },
+};
+
+#define ST_OLD_SCAN 16                  /* how far above a hook's call the draw routine's return is looked for */
+static unsigned int g_image_end;
+static unsigned int g_old_resume[2];
+static int g_grey_state;                /* 0 not looked for, 1 found, -1 not in the game */
+static vv1_grey_hair_sheet_for_fn g_grey_for;
+
+static const st_routine *st_old_routine(unsigned int at) {
+    int i;
+    for (i = 0; i < 3; ++i) {
+        if (at >= g_old->routines[i].lo && at < g_old->routines[i].hi) {
+            return &g_old->routines[i];
+        }
+    }
+    return NULL;
+}
+
+/* The villager a draw at +7 is for (`f` as st_old_swap's), or NULL. */
+static const unsigned char *st_old_villager(const unsigned int *f, const unsigned char *game) {
+    const unsigned int stride = LAYOUT[g_game].stride;
+    const unsigned char *order = game + g_old->order;
+    const st_routine *r = st_old_routine(f[13]);
+    unsigned int n, offset;
+    int i;
+    if (r == NULL) {
+        if (f[13] < g_old->text_end || f[13] >= g_image_end) {
+            return NULL;                    /* the game's own code elsewhere, or another module */
+        }
+        for (i = 14; i < 14 + ST_OLD_SCAN && r == NULL; ++i) {
+            r = st_old_routine(f[i]);
+        }
+        if (r == NULL) {
+            return NULL;
+        }
+    }
+    switch (r->where) {
+    case ST_AT_RECORD_EDI:
+        offset = f[0] - (unsigned int)(UINT_PTR)game;
+        if (f[0] < (unsigned int)(UINT_PTR)game || offset % stride != 0 || offset / stride >= 256u) {
+            return NULL;
+        }
+        return game + offset;
+    case ST_AT_INDEX_EDI:
+    case ST_AT_INDEX_EBP:
+        n = r->where == ST_AT_INDEX_EDI ? f[0] : f[2];
+        if (n >= 256u) {
+            return NULL;
+        }
+        n = *(const unsigned int *)(order + 4u * n);
+        break;
+    default:
+        offset = f[2] - (unsigned int)(UINT_PTR)order;
+        if (f[2] < (unsigned int)(UINT_PTR)order || offset % 4u != 0 || offset / 4u >= 256u) {
+            return NULL;
+        }
+        n = *(const unsigned int *)(order + offset);
+        break;
+    }
+    return n < 256u ? game + n * stride : NULL;
+}
+
+/* Grey Hair's sheet for this villager of the sex whose young heads are `young` (`young` itself when not grey). */
+static void *st_grey_for(const unsigned char *game, const unsigned char *record, void *young) {
+    if (g_grey_state == 0) {
+        HMODULE grey = GetModuleHandleA(VV1_GREY_HAIR_DLL);
+        g_grey_for = grey != NULL ? (vv1_grey_hair_sheet_for_fn)GetProcAddress(grey, VV1_GREY_HAIR_SHEET_FOR) : NULL;
+        g_grey_state = g_grey_for != NULL ? 1 : -1;
+    }
+    return g_grey_state == 1 && young != NULL ? g_grey_for(game, record, young) : young;
+}
+
+/* `f`: the stub's pushad (f[0] EDI, f[1] ESI, f[2] EBP ... f[7] EAX), the flags (f[8]), the routine's 0x10
+   bytes of locals (f[9..12]), its return address (f[13]) and its arguments (f[14] the sprite). */
+/* The villager sheet `sprite` drawn for `record` in `tone`'s copy (A New Home: Grey Hair's grey heads of that
+   villager too), or NULL for the game's own. */
+static void *st_old_toned(const unsigned char *game, const unsigned char *record, void *sprite, int tone) {
+    int k;
+    if (tone == 0 || sprite == NULL) {
+        return NULL;
+    }
+    for (k = 0; k < ST_SHEETS && (g_old->slot[k] == 0 || st_own_sheet(k) != sprite); ++k) {
+    }
+    if (k == ST_SHEETS) {                   /* A New Home: Grey Hair's grey heads of this villager? */
+        void *woman = st_own_sheet(0), *man = st_own_sheet(3);
+        if (g_game != 1 || record == NULL) {
+            return NULL;
+        }
+        if (woman != sprite && st_grey_for(game, record, woman) == sprite) {
+            k = ST_GREY_FEMALE;
+        } else if (man != sprite && st_grey_for(game, record, man) == sprite) {
+            k = ST_GREY_MALE;
+        } else {
+            return NULL;
+        }
+    }
+    return st_toned_sheet(tone, k);
+}
+
+static void __cdecl st_old_swap(unsigned int *f) {
+    const unsigned char *game = (const unsigned char *)(UINT_PTR)*(const unsigned int *)(UINT_PTR)g_old->pool;
+    const unsigned char *record;
+    void *sprite = (void *)(UINT_PTR)f[14], *sheet;
+    int k;
+    if (game == NULL || sprite == NULL || f[1] != (unsigned int)(UINT_PTR)game) {
+        return;
+    }
+    for (k = 0; k < ST_SHEETS && (g_old->slot[k] == 0 || st_own_sheet(k) != sprite); ++k) {
+    }
+    if (k == ST_SHEETS && g_game != 1) {
+        return;                             /* not a villager sheet */
+    }
+    record = st_old_villager(f, game);
+    if (record == NULL) {
+        return;
+    }
+    sheet = st_old_toned(game, record, sprite, st_drawn_tone(st_value(record)));
+    if (sheet != NULL) {
+        f[14] = (unsigned int)(UINT_PTR)sheet;
+    }
+}
+
+/* +7 of each engine draw: its own next three instructions after the look (8 bytes, flags as `xor` sets them). */
+static __declspec(naked) void st_old_stub_0(void) {
+    __asm {
+        pushfd
+        pushad
+        push esp
+        call st_old_swap
+        add  esp, 4
+        popad
+        popfd
+        xor  eax, eax
+        push esi
+        push edi
+        mov  edi, dword ptr [esp + 0x1C]
+        jmp  dword ptr [g_old_resume]
+    }
+}
+
+static __declspec(naked) void st_old_stub_1(void) {
+    __asm {
+        pushfd
+        pushad
+        push esp
+        call st_old_swap
+        add  esp, 4
+        popad
+        popfd
+        xor  eax, eax
+        push esi
+        push edi
+        mov  edi, dword ptr [esp + 0x1C]
+        jmp  dword ptr [g_old_resume + 4]
+    }
+}
+
+static void st_install_old(const st_draws *draws, const st_old_draws *old) {
+    static const unsigned char ENGINE_STOCK[8] = { 0x33, 0xC0, 0x56, 0x57, 0x8B, 0x7C, 0x24, 0x1C };
+    static const char PNG[] = ".png";
+    const IMAGE_DOS_HEADER *dos = (const IMAGE_DOS_HEADER *)(UINT_PTR)0x400000u;
+    const IMAGE_NT_HEADERS32 *nt = (const IMAGE_NT_HEADERS32 *)(UINT_PTR)(0x400000u + (unsigned int)dos->e_lfanew);
+    vvfp_site_write w[6];
+    unsigned char stock[4][5];
+    int k;
+    g_draws = draws;
+    g_old = old;
+    g_image_end = 0x400000u + nt->OptionalHeader.SizeOfImage;
+    for (k = 0; k < ST_SHEETS; ++k) {
+        g_old_desc[k][1] = (unsigned int)(UINT_PTR)old->name[k];
+        g_old_desc[k][2] = old->grid[k][2];
+        g_old_desc[k][3] = old->grid[k][3];
+        g_old_desc[k][4] = (unsigned int)(UINT_PTR)PNG;
+        g_old_desc[k][5] = old->grid[k][0];
+        g_old_desc[k][6] = old->grid[k][1];
+    }
+    for (k = 0; k < 2; ++k) {
+        g_old_resume[k] = old->engine[k] + 8u;
+    }
+    vvfp_site_branch(&w[0], old->engine[0], 8, ENGINE_STOCK, 0xE9, (const void *)st_old_stub_0);
+    vvfp_site_branch(&w[1], old->engine[1], 8, ENGINE_STOCK, 0xE9, (const void *)st_old_stub_1);
+    g_drawn = vvfp_install_sites(w, 2 + st_parent_sites(draws, w + 2, stock));
+}
+#else
+static int g_drawn;
+#endif
+
+/* ---- exports ---------------------------------------------------------------------------------------- */
+
+/* Called once at game start by "VVFP Startup.dll", outside DllMain. */
+void __stdcall VvfpStartup(int game, unsigned int shipped) {
+    (void)shipped;
+    if (g_game != 0 || game < 1 || game > 5) {
+        return;
+    }
+    g_game = game;
+#ifndef VVFP_SKIN_TONE_HARNESS
+    /* "0".."10" (read as tenths: 0..100); anything else is no preference. */
+    g_preferred = (int)(vvfp_read_tenths(VVFP_SKIN_TONE_CHOICE_FILE, 0u, 0u, VVFP_SKIN_TONE_COUNT * 10u) / 10u);
+    if (game == 1) {
+        st_install_old(&VV1_DRAWS, &VV1_OLD);
+    } else if (game == 2) {
+        st_install_old(&VV2_DRAWS, &VV2_OLD);
+    } else if (game == 3) {
+        st_install_draws(&VV3_DRAWS);
+    } else if (game == 4) {
+        st_install_draws(&VV4_DRAWS);
+    } else if (game == 5) {
+        st_install_draws(&VV5_DRAWS);
+    }
+#endif
+}
+
+/* A NEW HOME'S SHOW PARENTS ("VVFP VV1 Parentage.dll") draws on the Details portrait from its own code, which
+   the draws above do not see.  The sheet to draw the villager in `record` from instead of the game's
+   villager sheet `sheet` (Grey Hair's grey heads included): the tone's copy, or `sheet` itself. */
+void *__stdcall VvfpSkinToneSheetFor(int game, const void *record, void *sheet) {
+#ifndef VVFP_SKIN_TONE_HARNESS
+    const unsigned char *obj;
+    void *toned;
+    if (game != g_game || g_game == 0 || g_old == NULL || !g_drawn || record == NULL || sheet == NULL) {
+        return sheet;
+    }
+    obj = (const unsigned char *)(UINT_PTR)*(const unsigned int *)(UINT_PTR)g_old->pool;
+    toned = obj != NULL ? st_old_toned(obj, (const unsigned char *)record, sheet,
+                                       st_drawn_tone(st_value((const unsigned char *)record)))
+                        : NULL;
+    return toned != NULL ? toned : sheet;
+#else
+    (void)game;
+    (void)record;
+    return sheet;
+#endif
+}
+
+/* ...and a parent's figure: the parent called `name` with that head and body (as the child's parentage keeps
+   them) -- the living villager of that name, or the departed one (their Revive snapshot) -- drawn from the
+   game's villager sheet `sheet`: that parent's tone's copy, or `sheet` itself. */
+void *__stdcall VvfpSkinToneParentSheet(int game, const char *name, int head, int body, void *sheet) {
+#ifndef VVFP_SKIN_TONE_HARNESS
+    void *toned = NULL;
+    int k, tone;
+    if (game != g_game || g_game == 0 || !g_drawn || name == NULL || sheet == NULL) {
+        return sheet;
+    }
+    k = st_sheet_number(sheet);
+    tone = k >= 0 ? st_parent_tone(name, head, body) : 0;
+    if (tone != 0) {
+        toned = st_toned_sheet(tone, k);
+    }
+    return toned != NULL ? toned : sheet;
+#else
+    (void)game;
+    (void)name;
+    (void)head;
+    (void)body;
+    return sheet;
+#endif
+}
+
+/* 1 when this DLL keeps `game`'s tones. */
+int __stdcall VvfpSkinToneInstalled(int game) {
+    return g_game != 0 && game == g_game;
+}
+
+/* 1 when `game`'s head and body draws follow the tone (the draws above are in); otherwise every villager
+   is drawn with the game's own art and the Change Appearance windows do not offer the row. */
+int __stdcall VvfpSkinToneDrawn(int game) {
+    return g_game != 0 && game == g_game && g_drawn;
+}
+
+int __stdcall VvfpSkinToneCount(void) {
+    return VVFP_SKIN_TONE_COUNT;
+}
+
+/* The tone the villager in `record` is drawn with: 1..COUNT, or 0 for the game's own art (chosen, or the
+   village not known yet).  A villager with no tone is given one first. */
+int __stdcall VvfpSkinToneGet(int game, const void *record) {
+    if (game != g_game || g_game == 0) {
+        return 0;
+    }
+    return st_drawn_tone(st_value((const unsigned char *)record));
+}
+
+/* The record's number when it is a held villager of the village on screen, else -1. */
+static int st_at(const unsigned char *record) {
+    int i;
+    if (record == NULL || !hl_sync()) {
+        return -1;
+    }
+    i = hl_index(record);
+    return i >= 0 && g_roster[i] != 0 && g_roster[i] == hl_identity(record) ? i : -1;
+}
+
+/* THE REVIVE SNAPSHOT'S READ: what is kept for the villager in `record`, as one number to hand back to
+   VvfpSkinToneGive -- the tone (0 none, 1..COUNT, 15 the game's own, chosen) in the low byte and the birth
+   tone (0 none, 1..COUNT) in the next -- without giving anyone a tone. */
+int __stdcall VvfpSkinToneOf(int game, const void *record) {
+    int i;
+    if (game != g_game || g_game == 0) {
+        return 0;
+    }
+    i = st_at((const unsigned char *)record);
+    return i < 0 ? 0 : ST_TONE(g_look[i]) | ((int)g_second[i] << 8);
+}
+
+/* The birth tone of the villager in `record`: 1..COUNT, or 0 for none kept. */
+int __stdcall VvfpSkinToneBirth(int game, const void *record) {
+    int i;
+    if (game != g_game || g_game == 0) {
+        return 0;
+    }
+    i = st_at((const unsigned char *)record);
+    return i >= 0 && g_second[i] >= 1 && g_second[i] <= VVFP_SKIN_TONE_COUNT ? (int)g_second[i] : 0;
+}
+
+/* Keep `tone` for the villager in `record`; `birth` not 0: that birth tone too (0: the one kept stays, and
+   a villager with none gets `tone` when it is a tone).  1 when the file says so; otherwise nothing changed. */
+static int st_keep(const unsigned char *record, int tone, int birth) {
+    unsigned char value = st_value(record), was;
+    int i = st_at(record);
+    if (i < 0) {
+        return 0;
+    }
+    was = g_second[i];
+    if (birth != 0) {
+        g_second[i] = (unsigned char)birth;
+    } else if (was == 0 && tone >= 1 && tone <= VVFP_SKIN_TONE_COUNT) {
+        g_second[i] = (unsigned char)tone;
+    }
+    if (!hl_set(record, (int)((value & 0xF0u) | (unsigned int)tone))) {
+        g_second[i] = was;                      /* memory never says what the file does not */
+        return 0;
+    }
+    return 1;
+}
+
+/* THE REVIVE SNAPSHOT'S WRITE, and a tone given from outside: keep what VvfpSkinToneOf returned -- the
+   tone (1..COUNT or 15) in the low byte, the birth tone (0: not known) in the next -- for the villager
+   in `record`, with no log record (nothing was changed by the player).  1 when the file says so. */
+int __stdcall VvfpSkinToneGive(int game, const void *record, int kept) {
+    int tone = kept & 0xFF, birth = (kept >> 8) & 0xFF;
+    if (game != g_game || g_game == 0 || record == NULL || !st_tone_ok(tone) || birth > VVFP_SKIN_TONE_COUNT
+        || (kept & ~0xFFFF) != 0) {
+        return 0;
+    }
+    return st_keep((const unsigned char *)record, tone, birth);
+}
+
+/* Change Appearance: keep `tone` (1..COUNT, or 15 for the game's own art) and log the change.  1 when the
+   file says so. */
+int __stdcall VvfpSkinToneSet(int game, const void *record, int tone) {
+    int was;
+    if (game != g_game || g_game == 0 || record == NULL || !st_tone_ok(tone)) {
+        return 0;
+    }
+    was = ST_TONE(st_value((const unsigned char *)record));
+    if (!st_keep((const unsigned char *)record, tone, 0)) {
+        return 0;
+    }
+    st_log_change((const unsigned char *)record, was, tone);
+    return 1;
+}
+
+/* Change Appearance's "Reset to birth tone": the villager's birth tone again, logged like any change.
+   1 when the file says so; 0 when no birth tone is kept. */
+int __stdcall VvfpSkinToneReset(int game, const void *record) {
+    int birth = VvfpSkinToneBirth(game, record);
+    return birth != 0 && VvfpSkinToneSet(game, record, birth);
+}
+
+/* Change Appearance for All: every tone in ONE write; 1 when the file says so for all of them.  A villager
+   with no birth tone yet gets the tone given, as VvfpSkinToneSet does (st_keep), so "Reset to birth tone"
+   has one to go back to. */
+int __stdcall VvfpSkinToneSetMany(int game, const void *const *records, const int *tones, int count) {
+    static int was[HL_MAX], values[HL_MAX];
+    static unsigned char was_second[HL_MAX];
+    int k;
+    if (game != g_game || g_game == 0 || records == NULL || tones == NULL || count <= 0 || count > HL_MAX) {
+        return 0;
+    }
+    for (k = 0; k < count; ++k) {
+        unsigned char value;
+        if (records[k] == NULL || !st_tone_ok(tones[k])) {
+            return 0;
+        }
+        value = st_value((const unsigned char *)records[k]);
+        was[k] = ST_TONE(value);
+        values[k] = (int)((value & 0xF0u) | (unsigned int)tones[k]);
+    }
+    memcpy(was_second, g_second, sizeof was_second);
+    for (k = 0; k < count; ++k) {
+        int i = st_at((const unsigned char *)records[k]);
+        if (i >= 0 && g_second[i] == 0 && tones[k] >= 1 && tones[k] <= VVFP_SKIN_TONE_COUNT) {
+            g_second[i] = (unsigned char)tones[k];
+        }
+    }
+    if (!hl_set_many((const unsigned char *const *)records, values, count)) {
+        memcpy(g_second, was_second, sizeof was_second);  /* memory never says what the file does not */
+        return 0;
+    }
+    for (k = 0; k < count; ++k) {
+        st_log_change((const unsigned char *)records[k], was[k], tones[k]);
+    }
+    return 1;
+}
+
+/* A CONCEPTION: the baby's tone is rolled now, by the head rule on its parents' tones as they are now
+   (`father` NULL: not known), and kept on the mother.  The held baby is drawn with it (VvfpSkinTonePending)
+   and the newborn is given it unchanged.  The tone rolled, or 0 when it could not be kept. */
+int __stdcall VvfpSkinToneConceived(int game, const void *mother, const void *father) {
+    unsigned char value;
+    int tone;
+    if (game != g_game || g_game == 0 || mother == NULL) {
+        return 0;
+    }
+    value = st_value((const unsigned char *)mother);
+    tone = vvfp_skin_tone_inherit(father != NULL ? st_drawn_tone(st_value((const unsigned char *)father)) : 0,
+                                  st_drawn_tone(value), st_roll() % 100u, st_roll() % 3u, st_roll());
+    return hl_set((const unsigned char *)mother, (int)((value & 0x0Fu) | ((unsigned int)tone << 4))) ? tone : 0;
+}
+
+/* The tone of the baby `mother` is carrying, as rolled at the conception: 1..COUNT, or 0 for none kept. */
+int __stdcall VvfpSkinTonePending(int game, const void *mother) {
+    int i, tone;
+    if (game != g_game || g_game == 0 || mother == NULL || !hl_sync()) {
+        return 0;
+    }
+    i = hl_index((const unsigned char *)mother);
+    if (i < 0 || g_roster[i] == 0 || g_roster[i] != hl_identity((const unsigned char *)mother)) {
+        return 0;
+    }
+    tone = ST_BABY(g_look[i]);
+    return tone >= 1 && tone <= VVFP_SKIN_TONE_COUNT ? tone : 0;
+}
+
+/* The tone the baby `carrier` holds is drawn with (st_held: chosen and kept the first time it is seen when
+   no conception kept one): 1..COUNT, or 0 for the game's own art. */
+int __stdcall VvfpSkinToneHeld(int game, const void *carrier) {
+    if (game != g_game || g_game == 0) {
+        return 0;
+    }
+    return st_held((const unsigned char *)carrier);
+}
+
+/* A BIRTH, told at once (A New Home's records name no parents, so there this is the only way a newborn
+   inherits): the child gets the tone kept on `mother` at the conception; with none kept, the head rule on
+   her tone alone.  `first` not NULL: a second or third baby, which copies `first`.  `last` not 0: the
+   pregnancy is over and what was kept on the mother is cleared.  The tone given, or 0. */
+int __stdcall VvfpSkinToneBorn(int game, const void *child, const void *mother, const void *first, int last) {
+    unsigned char mine;
+    int tone = 0, i;
+    if (game != g_game || g_game == 0 || child == NULL || !hl_sync()) {
+        return 0;
+    }
+    if (first != NULL) {
+        tone = st_drawn_tone((unsigned char)(VvfpSkinToneOf(game, first) & 0xFF));
+    }
+    if (tone == 0) {
+        tone = VvfpSkinTonePending(game, mother);
+    }
+    if (tone == 0) {
+        unsigned char hers = 0;
+        i = mother != NULL ? hl_index((const unsigned char *)mother) : -1;
+        if (i >= 0 && g_roster[i] != 0 && g_roster[i] == hl_identity((const unsigned char *)mother)) {
+            hers = g_look[i];
+        }
+        tone = vvfp_skin_tone_inherit(0, st_drawn_tone(hers), st_roll() % 100u, st_roll() % 3u, st_roll());
+    }
+    g_sync_tick = GetTickCount() - HL_SYNC_MS;  /* the newborn is in the village now */
+    if (!hl_sync()) {
+        return 0;
+    }
+    i = hl_index((const unsigned char *)child);
+    mine = i >= 0 ? g_look[i] : 0;
+    if (i < 0) {
+        return 0;
+    }
+    g_second[i] = (unsigned char)tone;          /* born with it */
+    if (!hl_set((const unsigned char *)child, (int)((mine & 0xF0u) | (unsigned int)tone))) {
+        g_second[i] = 0;
+        return 0;
+    }
+    if (last && mother != NULL) {
+        i = hl_index((const unsigned char *)mother);
+        if (i >= 0 && ST_BABY(g_look[i]) != 0) {
+            (void)hl_set((const unsigned char *)mother, (int)(g_look[i] & 0x0Fu));
+        }
+    }
+    return tone;
+}
+
+/* A randomly made villager's tone by the preferred-tone rule (skin_tone_rules.h), for the tests. */
+int __stdcall VvfpSkinToneRandom(int preferred, unsigned int r100, unsigned int rn) {
+    return vvfp_skin_tone_random(preferred, r100, rn);
+}
+
+/* The preferred skin tone this DLL read at start: 0 none, 1..COUNT. */
+int __stdcall VvfpSkinTonePreferred(void) {
+    return g_preferred;
+}
+
+/* The head rule itself (skin_tone_rules.h), for the tests and for anyone who rolls for themselves. */
+int __stdcall VvfpSkinToneInherit(int father, int mother, unsigned int r100, unsigned int r3, unsigned int rn) {
+    return vvfp_skin_tone_inherit(father, mother, r100, r3, rn);
+}
+
+/* A tone's name into `out` (at least 40 characters): "Copper", or "Game's own" for the game's own art. */
+void __stdcall VvfpSkinToneName(int tone, char *out) {
+    if (out != NULL) {
+        st_name(out, tone);
+    }
+}
+
+int __stdcall VvfpVillagersRenamed(int game, int slot, int count, const void *const *records,
+                                   const char *const *old_names) {
+    if (game < 1 || game > 5 || game != g_game) {
+        return 0;
+    }
+    return hl_renamed(slot, count, records, old_names, LAYOUT[game].stride, LAYOUT[game].name,
+                      LAYOUT[game].name_bytes);
+}
+
+int __stdcall VvfpVillagerSexChanged(int game, int slot, const void *record, const void *before) {
+    if (game < 1 || game > 5 || game != g_game || record == NULL || before == NULL) {
+        return 0;
+    }
+    return hl_sex_changed(slot, (const unsigned char *)record, (const unsigned char *)before);
+}
+
+#ifndef VVFP_SKIN_TONE_HARNESS
+BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID reserved) {
+    (void)reserved;
+    if (reason == DLL_PROCESS_ATTACH) {
+        DisableThreadLibraryCalls(instance);
+    }
+    return TRUE;
+}
+#endif

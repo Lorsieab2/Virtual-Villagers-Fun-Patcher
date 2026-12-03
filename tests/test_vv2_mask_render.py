@@ -337,8 +337,12 @@ def test_vv2_for_all_dynamic_modes_compare_the_materialized_plan() -> None:
 
 def test_vv2_for_all_zero_count_precedes_charge_and_sidecar_save() -> None:
     entry = DLL[DLL.index("ShowVV2AppearanceForAll(void *player)"):]
-    apply_at = entry.index("if (vv2_apply_caf(base) + looks.count == 0)")
+    # `others` is every change but the Skin tone list's tones, which count toward "matched" but a tone change
+    # alone is free (SKIN_TONE_FOR_ALL_FREE; native/shared/skin_tone.h vvfp_skin_all_charges)
+    counted_at = entry.index("others = vv2_apply_caf(base) + looks.count;")
+    apply_at = entry.index("if (others + caf_skin.count == 0)", counted_at)
     charge_at = entry.index("*tech -= vvfp_story_price(2, VV2_CAF_COST)", apply_at)
+    assert "vvfp_skin_all_charges(others, &caf_skin, SKIN_TONE_FOR_ALL_FREE)" in entry[apply_at:charge_at]
     save_at = entry.index("vv2_mask_sidecar_save();", charge_at)
     assert apply_at < charge_at < save_at
     assert "No active villagers matched the selected appearance options." in entry[apply_at:charge_at]

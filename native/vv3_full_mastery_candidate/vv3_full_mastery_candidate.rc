@@ -260,7 +260,7 @@ BEGIN
     DEFPUSHBUTTON "Cancel", 2, 120, 313, 70, 14
 END
 
-213 DIALOGEX 0, 0, 364, 262
+213 DIALOGEX 0, 0, 364, 278
 STYLE DS_MODALFRAME | DS_SETFONT | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX
 CAPTION "Change Appearance"
 FONT 9, "Segoe UI"
@@ -293,17 +293,20 @@ BEGIN
     PUSHBUTTON  "Other", 3514, 286, 194, 40, 13
 
     AUTOCHECKBOX "Gender presentation: use the other sex's look", 3507, 24, 216, 240, 10
-    CTEXT       "OK deducts 5,000 tech points. Cancel changes nothing.", -1, 8, 232, 348, 9
-    PUSHBUTTON  "Undo changes", 3500, 16, 244, 64, 16
-    PUSHBUTTON  "Reset to original", 3501, 84, 244, 78, 16
-    PUSHBUTTON  "Change sex...", 3506, 166, 244, 62, 16
-    DEFPUSHBUTTON "OK", 1, 236, 244, 54, 16
-    PUSHBUTTON  "Cancel", 2, 294, 244, 54, 16
+    LTEXT       "Skin tone:", 3508, 24, 232, 40, 9
+    COMBOBOX    3509, 66, 230, 90, 160, 0x0003L | 0x00200000L | 0x00010000L /* CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP */
+    PUSHBUTTON  "Reset to birth tone", 3515, 162, 229, 84, 13
+    CTEXT       "OK deducts 5,000 tech points. Cancel changes nothing.", -1, 8, 248, 348, 9
+    PUSHBUTTON  "Undo changes", 3500, 16, 260, 64, 16
+    PUSHBUTTON  "Reset to original", 3501, 84, 260, 78, 16
+    PUSHBUTTON  "Change sex...", 3506, 166, 260, 62, 16
+    DEFPUSHBUTTON "OK", 1, 236, 260, 54, 16
+    PUSHBUTTON  "Cancel", 2, 294, 260, 54, 16
 END
 
 /* Change Appearance with the head look (native/shared/head_look.h): 213 and, below the three pickers, a
    "Head look" row -- Auto, Young or Old.  Used when "VVFP Head Look.dll" is in the game; otherwise 213. */
-208 DIALOGEX 0, 0, 364, 288
+208 DIALOGEX 0, 0, 364, 304
 STYLE DS_MODALFRAME | DS_SETFONT | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX
 CAPTION "Change Appearance"
 FONT 9, "Segoe UI"
@@ -342,12 +345,15 @@ BEGIN
     PUSHBUTTON  "Other", 3514, 286, 216, 40, 13
 
     AUTOCHECKBOX "Gender presentation: use the other sex's look", 3507, 24, 238, 240, 10
-    CTEXT       "OK deducts 5,000 tech points, for the head look too. Cancel changes nothing.", -1, 8, 254, 348, 9
-    PUSHBUTTON  "Undo changes", 3500, 16, 268, 64, 16
-    PUSHBUTTON  "Reset to original", 3501, 84, 268, 78, 16
-    PUSHBUTTON  "Change sex...", 3506, 166, 268, 62, 16
-    DEFPUSHBUTTON "OK", 1, 236, 268, 54, 16
-    PUSHBUTTON  "Cancel", 2, 294, 268, 54, 16
+    LTEXT       "Skin tone:", 3508, 24, 254, 40, 9
+    COMBOBOX    3509, 66, 252, 90, 160, 0x0003L | 0x00200000L | 0x00010000L /* CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP */
+    PUSHBUTTON  "Reset to birth tone", 3515, 162, 251, 84, 13
+    CTEXT       "OK deducts 5,000 tech points, for the head look too. Cancel changes nothing.", -1, 8, 270, 348, 9
+    PUSHBUTTON  "Undo changes", 3500, 16, 284, 64, 16
+    PUSHBUTTON  "Reset to original", 3501, 84, 284, 78, 16
+    PUSHBUTTON  "Change sex...", 3506, 166, 284, 62, 16
+    DEFPUSHBUTTON "OK", 1, 236, 284, 54, 16
+    PUSHBUTTON  "Cancel", 2, 294, 284, 54, 16
 END
 
 214 DIALOGEX 0, 0, 620, 346
@@ -438,6 +444,9 @@ BEGIN
     CTEXT       "OK deducts 450,000 tech points. Cancel changes nothing.", -1, 6, 312, 608, 9, WS_GROUP
     PUSHBUTTON  "Undo changes", 3500, 8, 324, 64, 16
     PUSHBUTTON  "Reset to original", 3501, 76, 324, 78, 16
+    /* Change Appearance for All's Skin tone list (native/shared/skin_tone.h): hidden unless the tone is drawn. */
+    LTEXT       "Skin tone:", 3508, 384, 328, 40, 9
+    COMBOBOX    3509, 426, 326, 120, 200, 0x0003L | 0x00200000L | 0x00010000L /* CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP */
     DEFPUSHBUTTON "OK", 1, 250, 324, 50, 16
     PUSHBUTTON  "Cancel", 2, 316, 324, 50, 16
 END

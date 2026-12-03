@@ -246,6 +246,35 @@ static void run(int index, int slots) {
     n = read_file();
     CHECK(n == (long)(VV_RS_HEADER + 3 * sizeof(vv_rs_entry)) && holds(entry(2), villager_a),
           "the next save adds the next departure after the others");
+    /* A version-1 file (before the skin tone): read, and written back as version 2 with the next departure. */
+    {
+        static unsigned char v1[VV_RS_HEADER + 3 * sizeof(vv_rs_entry)];
+        unsigned int i, h;
+        FILE *f;
+        memcpy(v1, file, VV_RS_HEADER);
+        ((unsigned int *)v1)[1] = VV_RS_VERSION_1;
+        for (i = 0; i < 3; ++i) {
+            unsigned char *to = v1 + VV_RS_HEADER + i * VV_RS_ENTRY_BYTES_1;
+            memcpy(to, entry((int)i), VV_RS_ENTRY_BYTES_1);
+            h = vv_rs_checksum_of(to, VV_RS_ENTRY_BYTES_1);
+            memcpy(to, &h, 4);
+        }
+        f = fopen(path, "wb");
+        if (f != NULL) {
+            fwrite(v1, 1, VV_RS_HEADER + 3 * VV_RS_ENTRY_BYTES_1, f);
+            fclose(f);
+        }
+        CHECK(vv_rs_file_valid(v1, VV_RS_HEADER + 3 * VV_RS_ENTRY_BYTES_1, game), "a version-1 file is valid");
+        roster_departed(index, rec(index));
+        revive_saved(SLOT);
+        n = read_file();
+        CHECK(n == (long)(VV_RS_HEADER + 4 * sizeof(vv_rs_entry)) && ((unsigned int *)file)[1] == VV_RS_VERSION
+                  && vv_rs_file_valid(file, (DWORD)n, game)
+                  && memcmp((const unsigned char *)entry(0) + 4, v1 + VV_RS_HEADER + 4, VV_RS_ENTRY_BYTES_1 - 4) == 0
+                  && holds(entry(2), villager_a) && holds(entry(3), villager_a)
+                  && entry(0)->skin_tone == -1 && entry(0)->skin_birth == -1,
+              "a version-1 file is read and written back as version 2, its villagers' tones not known (%ld bytes)", n);
+    }
     /* Start Over: the snapshots go with the village. */
     revive_reset(SLOT);
     CHECK(read_file() < 0, "Start Over deletes the slot's snapshots");
@@ -275,8 +304,13 @@ static int __stdcall fake_original(int g, const void *record, int *head, int *bo
     *mask = 0;
     return 1;
 }
+/* VVFP Skin Tones.dll's VvfpSkinToneOf: Copper (5), born Fair (2) -- the snapshot keeps both (version 2). */
+static int __stdcall fake_skin(int g, const void *record) {
+    return ((const unsigned char *)record)[REC[g].present] ? 5 | (2 << 8) : 0;
+}
 static FARPROC fake_export(const char *dll, const char *name) {
     (void)dll;
+    if (lstrcmpA(name, "VvfpSkinToneOf") == 0) return (FARPROC)(void *)fake_skin;
     if (lstrcmpA(name, "VvfpHeadLookGet") == 0) return (FARPROC)(void *)fake_head_look;
     if (lstrcmpA(name, "VvfpGenderPresentationGet") == 0) return (FARPROC)(void *)fake_presentation;
     if (lstrcmpA(name, "VvfpStoryTraitsOf") == 0) return (FARPROC)(void *)fake_traits;
@@ -327,7 +361,8 @@ static int depart_keeps(int path, int keep) {
     }
     e = &rvs_pending[rvs_pending_count - 1];
     return e->head_look == 2 && e->presentation == 1 && e->traits == 1u && (e->flags & VV_RS_ORIGINAL)
-        && e->original_head == 4 && e->original_body == 11;
+        && e->original_head == 4 && e->original_body == 11
+        && (e->flags & VV_RS_SKIN) && e->skin_tone == 5 && e->skin_birth == 2;
 }
 
 static void run_sidecars(void) {

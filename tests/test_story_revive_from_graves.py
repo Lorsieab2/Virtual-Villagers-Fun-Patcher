@@ -786,8 +786,19 @@ class Snap:
         self.r.p.write(self.r.v.record(self.index), bytes(self.r.v.L["stride"]))
 
 
-def snapshot_file(r, entries):
-    data = struct.pack("<4I", 0x31535256, 1, r.v.L["n"], len(entries)) + b"".join(entries)
+def as_version_1(entry: bytes) -> bytes:
+    """A version-2 snapshot as a version-1 file kept it: no skin_tone / skin_birth, its own checksum."""
+    body = entry[4:len(entry) - 8]
+    h = 2166136261
+    for b in body:
+        h = ((h ^ b) * 16777619) & 0xFFFFFFFF
+    return struct.pack("<I", h or 1) + body
+
+
+def snapshot_file(r, entries, version=2):
+    if version == 1:
+        entries = [as_version_1(e) for e in entries]
+    data = struct.pack("<4I", 0x31535256, version, r.v.L["n"], len(entries)) + b"".join(entries)
     at = r.p.alloc(len(data) + 16)
     r.p.write(at, data)
     r.p.export("VvfpStoryProbeReviveSnapshotFile", at, len(data))
@@ -833,6 +844,22 @@ class EveryDetailTests(unittest.TestCase):
                 self.assertEqual(r.v.i32(made, r.v.L["age"]), 100)          # age 5: RV_AGE_YEARS
                 self.assertGreater(r.v.i32(made, r.v.L["health"]), 0)        # alive: the creator's health
                 self.assertEqual(r.tech(), 150000 - PRICE)
+
+    def test_a_version_1_snapshot_file_is_still_read(self):
+        """Snapshot file version 2 added the skin tone (revive_snapshot.h); a file written before it is read, every
+        other detail kept."""
+        for game, mode, r in self._each(("collection_progression",)):
+            with self.subTest(game=game):
+                snap = Snap(r, 9)
+                snap.gone()
+                snapshot_file(r, [snap.entry], version=1)
+                self.assertEqual(r.load(ana_death()), 1)
+                self.assertEqual(r.p.export("VvfpStoryProbeReviveSnapshotOf", 0), 1)
+                answer, made = r.buy(0)
+                self.assertEqual(answer, 1)
+                self.assertEqual(r.p.export("VvfpStoryProbeReviveRestored"), 1)
+                self.assertEqual(self._same(r, made, snap), [])
+                r.p.export("VvfpStoryProbeReviveSnapshotFile", 0, 0)
 
     def test_a_death_logged_before_the_snapshots_comes_back_from_the_logs(self):
         for game, mode, r in self._each(("collection_progression",)):
@@ -1200,7 +1227,7 @@ class RobedChiefTests(unittest.TestCase):
         if other_chief:
             holder = r.v.put(3, sex="m", years=50, name="Now Chief", body=29)
             r.p.write(holder + 0xE80, b"\1")
-        s = rb.parse(struct.pack("<4I", 0x31535256, 1, 3, 1) + snap.entry, 3)[0]
+        s = rb.parse(struct.pack("<4I", 0x31535256, 2, 3, 1) + snap.entry, 3)[0]
         data = bytearray(s.data)
         for at, value in ((0xE80, b"\1"), (0xDF4, struct.pack("<i", 29))):   # the Chief, in the robe
             k = 0

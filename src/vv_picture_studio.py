@@ -56,6 +56,15 @@ HELP = (
         "Make your own: pick the sex, the life stage and age (children are drawn smaller year by year, exactly as "
         "the game scales them), the head and body (every one the game has), the mask, the head look, and the "
         "pose, direction and frame. Choices marked (patcher) are the patcher's own art.",
+        "Skin tone: every villager, in every game and on both tabs, can be drawn in the game's own art or any of "
+        "the Skin Tones patch's ten tones, whether or not the patch is in your game. The tones are made from your "
+        "own game's pictures exactly as the patch makes them, so the picture is what the game shows with the patch. "
+        "From my save starts at the villager's own tone when the patch has given them one. Baby's skin tone is the "
+        "held baby's: on From my save it starts as the game draws it (The Tree of Life and New Believers draw the "
+        "baby in its own tone; the other games in the game's own art).",
+        "Villager Details portrait (The Tree of Life and New Believers): under Picture, the big figure the Villager "
+        "Details screen shows, in any of its three head facings, holding the babies when the villager is expecting, "
+        "with the patcher's Origins mask and the skin tone too.",
         "Carrying: every item a villager can carry in that game -- food, wood, stone, herbs, mushrooms, fish, "
         "tools, puzzle and story pieces, collectables and the baby (with Babies carried: twins and triplets are "
         "the item drawn two or three times, as the game draws them) -- named as the game names it. Pictures the "
@@ -490,7 +499,7 @@ class PictureStudio:
         right.pack(side="left", fill="y")
         self.save_preview = self._preview_pane(right)
         self.save_preview["pane"].pack(fill="x")
-        poses = ttk.LabelFrame(right, text="Pose (the save does not keep it)", padding=(8, 4))
+        poses = ttk.LabelFrame(right, text="Pose and look (the save does not keep the pose)", padding=(8, 4))
         poses.pack(fill="x", padx=10, pady=(6, 0))
         keep = {}
         if self.grey_hair is not None:
@@ -639,6 +648,8 @@ class PictureStudio:
                 if 0 <= index < len(entry["field"].options) and entry["field"].key in (
                         "sex", "stage", "life", "head", "body", "mask", "pose", "kind"):
                     parts.append(entry["field"].options[index].label)
+                elif 0 < index < len(entry["field"].options) and entry["field"].key == "skin":
+                    parts.append(entry["field"].options[index].label)    # a tone (the first is the game's own)
         return pi.safe_file_name(" - ".join(parts) or (subject.title if subject else "picture"))
 
     def save_png(self, which: str, path: str | None = None) -> Path | None:

@@ -29,6 +29,7 @@
 #endif
 #include "../shared/sex_change.h"    /* a villager's sex changed: the mask follows (VvfpVillagerSexChanged) */
 #include "../shared/sex_change_ui.h" /* Change Appearance's "Change sex..." button */
+#include "../shared/skin_tone_preview.h" /* Change Appearance's "Skin tone" row ("VVFP Skin Tones.dll") */
 
 /* Heathen-mask persistence: the per-villager mask side-table (nibble-packed,
    150 villagers x 4 bits = 75 bytes) lives in exe .data BSS at 0x7B1D20 (with
@@ -1349,6 +1350,10 @@ static int appearance_sex_changed;
    selected villager. */
 static vvfp_gp_window appearance_gp;
 static const unsigned char *appearance_gp_record;
+/* The skin tone (native/shared/skin_tone.h): kept on OK, free, logged by the DLL; the preview's head and body are
+   drawn from the tone's copy of the game's sheets (skin_tone_preview.h). */
+static vvfp_skin_window appearance_skin;
+static const unsigned char *appearance_skin_record;
 
 /* The selected villager (a native harness stands its own in: the game object is game memory). */
 #ifndef VV5_SELECTED_RECORD
@@ -1464,6 +1469,7 @@ static void appearance_show(HWND window) {
         CheckRadioButton(window, IDC_LOOK_AUTO, IDC_LOOK_OLD, IDC_LOOK_AUTO + appearance_look);
     }
     vvfp_gp_window_show(window, &appearance_gp, 5, appearance_gp_record);
+    vvfp_skin_window_show(window, &appearance_skin, 5, appearance_skin_record);
     appearance_repaint(window, IDC_BODY_PREVIEW);
     appearance_repaint(window, IDC_HEAD_PREVIEW);
     appearance_repaint(window, IDC_MASK_PREVIEW);
@@ -1708,12 +1714,19 @@ static INT_PTR CALLBACK appearance_dialog(
         return TRUE;
     } else if (message == WM_DRAWITEM) {
         DRAWITEMSTRUCT *item = (DRAWITEMSTRUCT *)lparam;
-        if (item->CtlID == IDC_BODY_PREVIEW) {
-            appearance_draw(item, appearance_body_bitmap(), appearance_body);
-            return TRUE;
-        }
-        if (item->CtlID == IDC_HEAD_PREVIEW) {
-            appearance_draw(item, appearance_head_bitmap(), appearance_head);
+        if (item->CtlID == IDC_BODY_PREVIEW || item->CtlID == IDC_HEAD_PREVIEW) {
+            int is_head = item->CtlID == IDC_HEAD_PREVIEW;
+            int tone = vvfp_skin_window_drawn(&appearance_skin);
+            if (tone != 0) {                    /* the tone's copy of the sheet, on the window's own grey */
+                HBRUSH background = CreateSolidBrush(RGB(236, 236, 236));
+                FillRect(item->hDC, &item->rcItem, background);
+                DeleteObject(background);
+            }
+            if (tone == 0 || !vvfp_skin_preview_sheet(item->hDC, item->rcItem, 5, tone, is_head, appearance_drawn_sex(),
+                                                      appearance_old, is_head ? appearance_head : appearance_body)) {
+                appearance_draw(item, is_head ? appearance_head_bitmap() : appearance_body_bitmap(),
+                                is_head ? appearance_head : appearance_body);
+            }
             return TRUE;
         }
         if (item->CtlID == IDC_MASK_PREVIEW) {
@@ -1735,7 +1748,16 @@ static INT_PTR CALLBACK appearance_dialog(
             appearance_mask = appearance_open_mask;
             appearance_look = appearance_open_look;
             appearance_gp.on = appearance_gp.was;
+            vvfp_skin_window_undo(&appearance_skin);
             appearance_show(window);
+            return TRUE;
+        }
+        if (command == VVFP_AX_SKIN_LIST || command == VVFP_AX_SKIN_RESET) {
+            if (vvfp_skin_window_command(window, &appearance_skin, 5, appearance_skin_record, command,
+                                         HIWORD(wparam))) {
+                appearance_repaint(window, IDC_HEAD_PREVIEW);
+                appearance_repaint(window, IDC_BODY_PREVIEW);
+            }
             return TRUE;
         }
         if (command == VVFP_AX_PRESENTATION) {
@@ -1840,6 +1862,9 @@ static INT_PTR CALLBACK appearance_dialog(
             if (appearance_gp_record != NULL) {
                 (void)vvfp_gp_window_keep(window, &appearance_gp, 5, appearance_gp_record);
             }
+            if (appearance_skin_record != NULL && vvfp_skin_window_changed(&appearance_skin)) {
+                (void)vvfp_skin_window_keep(window, &appearance_skin, 5, appearance_skin_record);
+            }
             EndDialog(window, 1);
             return TRUE;
         }
@@ -1891,6 +1916,9 @@ __declspec(dllexport) int __stdcall ShowAppearanceChooser(
     /* The selected villager is asked for only with the row on (the game object is game memory). */
     appearance_gp_record = GetModuleHandleA(VVFP_GP_DLL) != NULL ? VV5_SELECTED_RECORD(appearance_sex, age) : NULL;
     vvfp_gp_window_open(&appearance_gp, 5, appearance_gp_record);
+    appearance_skin_record = GetModuleHandleA(VVFP_SKIN_TONES_DLL) != NULL ? VV5_SELECTED_RECORD(appearance_sex, age)
+                                                                          : NULL;
+    vvfp_skin_window_open(&appearance_skin, 5, appearance_skin_record);
     gp_open = appearance_gp.was;
 
     /* GetOriginsOwner, not GetForegroundWindow. The emitted owner contract
@@ -2066,6 +2094,12 @@ static int caf_reset;
 static vvfp_head_look_api caf_look_api;
 static int caf_look_offered;
 
+/* The "Skin tone:" list (native/shared/skin_tone.h).  1: a change of skin tone ALONE is free, like the
+   per-villager row (the owner, 2026-11-28: "Skin tones and gender should be free"; 0 would make it cost 450,000).  With anything else that changes,
+   the window's full price either way. */
+#define SKIN_TONE_FOR_ALL_FREE 1
+static vvfp_skin_all caf_skin;
+
 static unsigned int caf_rng;
 static unsigned int caf_rand(void) {           /* xorshift, self-contained */
     caf_rng ^= caf_rng << 13; caf_rng ^= caf_rng >> 17; caf_rng ^= caf_rng << 5;
@@ -2210,6 +2244,25 @@ static void caf_plan_looks(vvfp_ax_look_plan *plan) {
         vvfp_ax_look_plan_add(plan, &caf_look_api, 5, r, caf_look[(*(const int *)(r + VV5_OFF_SEX)) ? 1 : 0],
                               caf_reset && caf_original(r, &h, &b, &m), &caf_rng);
     }
+}
+
+/* The Skin tone list's tones for every active villager, planned before anything is written. */
+static void caf_plan_skins(vvfp_skin_all *plan) {
+    int i, slots = vv5_slots();
+    plan->count = 0;
+    for (i = 0; i < slots; ++i) {
+        const unsigned char *r = caf_rec(i);
+        if (r[VV5_OFF_ACTIVE] == 0) continue;
+        vvfp_skin_all_plan_add(plan, 5, r, &caf_rng);
+    }
+}
+
+/* 1 when anything the window charges for is chosen (the Skin tone list aside). */
+static int caf_others_chosen(void) {
+    return caf_head[0] >= 0 || caf_head[1] >= 0 || caf_body[0] >= 0 || caf_body[1] >= 0
+        || caf_mask[0] >= 0 || caf_mask[1] >= 0 || caf_heads_mode != 0 || caf_bodies_mode != 0
+        || caf_mask_dist != 0 || caf_single_mask >= 0 || caf_reset
+        || caf_look[0] != VVFP_AX_LEAVE || caf_look[1] != VVFP_AX_LEAVE;
 }
 
 static int caf_apply(void) {
@@ -2380,6 +2433,7 @@ static void caf_start(HWND w) {
     CheckRadioButton(w, IDC_CAF_DIST_OFF, IDC_CAF_DIST_RAND5, IDC_CAF_DIST_OFF);
     for (r = 0; r < 6; ++r) CheckDlgButton(w, IDC_CAF_SINGLE_FIRST + r, BST_UNCHECKED);
     vvfp_ax_look_rows_init(w, caf_look_offered, caf_look);
+    vvfp_skin_all_start(w, &caf_skin);
     for (r = IDC_CAF_M_BODY; r <= IDC_CAF_F_MASK; ++r) caf_repaint(w, r);
     caf_update_gray(w);
 }
@@ -2422,6 +2476,7 @@ static INT_PTR CALLBACK caf_dialog(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
             case IDCANCEL: EndDialog(w, 0); return TRUE;
         }
         if (vvfp_ax_look_rows_command((unsigned int)id, caf_look)) return TRUE;
+        if (vvfp_skin_all_command(w, &caf_skin, (unsigned int)id, HIWORD(wp))) return TRUE;
         if (id == VVFP_AX_UNDO) { caf_start(w); return TRUE; }
         if (id == VVFP_AX_RESET) {
             int known, unknown;
@@ -2913,14 +2968,16 @@ __declspec(dllexport) int __stdcall ShowVV5AppearanceForAll(void) {
     HWND owner;
     static vvfp_ax_look_plan looks;
     char done[320];
-    int known, unknown;
+    int known, unknown, skin_only;
     caf_rng = GetTickCount() | 1u;
     caf_look_offered = vvfp_head_look_find(5, &caf_look_api);
+    vvfp_skin_all_open(&caf_skin, 5);
     owner = GetOriginsOwner();
     ok = DialogBoxParamA(module_instance, MAKEINTRESOURCEA(IDD_APPEARANCE_ALL),
                          owner, caf_dialog, 0);
     if (ok != 1) return 0;
-    if (*(int *)VV5_TECH < vvfp_story_price(5, 450000)) {
+    skin_only = !caf_others_chosen() && vvfp_skin_all_chosen(&caf_skin);
+    if (!(skin_only && SKIN_TONE_FOR_ALL_FREE) && *(int *)VV5_TECH < vvfp_story_price(5, 450000)) {
         MessageBoxA(owner, "Not enough tech points. This upgrade costs 450,000.",
                     "Change Appearance for All", MB_OK | MB_ICONWARNING);
         return 0;
@@ -2941,9 +2998,16 @@ __declspec(dllexport) int __stdcall ShowVV5AppearanceForAll(void) {
                     "Change Appearance for All", MB_OK | MB_ICONWARNING);
         return 0;
     }
+    /* The tones right after the looks, in one write; a failure puts the looks back. */
+    caf_plan_skins(&caf_skin);
+    if (!vvfp_skin_all_commit(&caf_skin, 5)) {
+        vvfp_ax_look_plan_undo(&looks, &caf_look_api, 5);
+        MessageBoxA(owner, VVFP_SKIN_ALL_FAILED_TEXT, "Change Appearance for All", MB_OK | MB_ICONWARNING);
+        return 0;
+    }
     {
         int touched = caf_apply() + looks.count;
-        if (touched <= 0) {
+        if (touched + caf_skin.count <= 0) {
             MessageBoxA(owner,
                 "Nothing was changed -- either no appearance options were "
                 "selected, or every villager already had the ones chosen. "
@@ -2951,11 +3015,12 @@ __declspec(dllexport) int __stdcall ShowVV5AppearanceForAll(void) {
                         "Change Appearance for All", MB_OK | MB_ICONINFORMATION);
             return 0;
         }
-        if (vvfp_story_price(5, 450000) != 0) {
+        if (vvfp_story_price(5, 450000) != 0 && vvfp_skin_all_charges(touched, &caf_skin, SKIN_TONE_FOR_ALL_FREE)) {
             caf_charge(-450000);
         }
         WriteMaskSidecar((const unsigned char *)VV5_MASK_TABLE);
-        vvfp_ax_applied_text(done, "Change Appearance for All applied to every villager.", caf_reset, unknown);
+        vvfp_ax_applied_text(done, touched <= 0 && SKIN_TONE_FOR_ALL_FREE ? VVFP_SKIN_ALL_FREE_TEXT
+                             : "Change Appearance for All applied to every villager.", caf_reset, unknown);
         MessageBoxA(owner, done, "Change Appearance for All", MB_OK | MB_ICONINFORMATION);
         return 1;
     }

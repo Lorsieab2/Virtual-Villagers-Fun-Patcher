@@ -75865,8 +75865,7 @@
    ],
    "mechanism": "b",
    "context": "VVFP Story Upgrades.dll",
-   "notes": "a patcher window",
-   "route": "key"
+   "notes": "a patcher window"
   },
   {
    "stem": "vvfp.heathen_life/vvfp_heathen_life.label.sick_go",
@@ -77060,6 +77059,105 @@
    "mechanism": "b",
    "context": "Game Mechanics window (the tick box beside Auto-refresh: show only the vital statistics and numbers)",
    "notes": "a patcher window"
+  },
+  {
+   "stem": "vvfp.shared/skin_tone.VVFP_SKIN_LABEL_TEXT.s0",
+   "english": "Skin tone:",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "shared",
+   "notes": "a patcher window"
+  },
+  {
+   "stem": "vvfp.shared/skin_tone.VVFP_SKIN_RESET_TEXT.s0",
+   "english": "Reset to birth tone",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "shared",
+   "notes": "a patcher window"
+  },
+  {
+   "stem": "vvfp.shared/skin_tone.VVFP_SKIN_TITLE.s0",
+   "english": "Skin tone",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "shared",
+   "notes": "a patcher window"
+  },
+  {
+   "stem": "vvfp.shared/skin_tone.vvfp_skin_window_keep.s0",
+   "english": "The skin tone could not be kept: the patcher's file for this save could not be written. Nothing was changed.",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "shared",
+   "notes": "a patcher window"
+  },
+  {
+   "stem": "vvfp.shared/skin_tone.VVFP_SKIN_ALL_FAILED_TEXT.s0",
+   "english": "The skin tones could not be kept: the patcher's file for this save could not be written. Nothing was changed and no tech points have been deducted.",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "shared",
+   "notes": "a patcher window"
+  },
+  {
+   "stem": "vvfp.shared/skin_tone.VVFP_SKIN_ALL_FREE_TEXT.s0",
+   "english": "Change Appearance for All applied to every villager. Only skin tones changed, which is free: no tech points have been deducted.",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "shared",
+   "notes": "a patcher window"
+  },
+  {
+   "stem": "vvfp.story/story_revive.rv_missed_note.s1",
+   "english": "\r\n\r\nSome of what the patcher keeps for them could not be written now (their head look, gender presentation, skin tone, story traits, mask or custom title): every other detail is back. Set it again in Change Appearance or the Custom Island Event.",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "VVFP Story Upgrades.dll",
+   "notes": "a patcher window",
+   "route": "key"
   }
  ]
 }

@@ -236,6 +236,10 @@ class VV1VV2OriginsPlaytestTests(unittest.TestCase):
                 # selecting it resolves the base in -- the same reason the
                 # parentage tracker sits outside this set.
                 "vv2_improved_pathfinding",
+                # Skin Tones requires the parentage tracker (its conception and birth notices give a baby both
+                # parents' tones; Codex, PR #900), so selecting it resolves the Origins base in -- outside this
+                # set for the same reason.
+                "vv2_skin_tones",
                 "vv2_builders_fix_huts",
                 # Teaching Children Stops at 50: loaded the same way, and it
                 # also depends on the lesson row it caps.

@@ -678,8 +678,10 @@ class ChangeAppearanceForAllTests(unittest.TestCase):
             entry,
         )
         self.assertNotIn("MessageBoxA(NULL", entry)
-        # the buy prompt is its own keyed box (vv4_buy_prompt), with the same captured owner
-        self.assertEqual(entry.count("MessageBoxA(owner"), 6)
+        # the buy prompt is its own keyed box (vv4_buy_prompt), with the same captured owner; the seventh box is
+        # Skin Tones' "the tones could not be kept" (VVFP_SKIN_ALL_FAILED_TEXT)
+        self.assertEqual(entry.count("MessageBoxA(owner"), 7)
+        self.assertIn("MessageBoxA(owner, VVFP_SKIN_ALL_FAILED_TEXT,", entry)
         self.assertIn("vv4_buy_prompt(owner, vv4_row_name(0, 16),", entry)
 
     def test_successful_cure_result_is_foreground_information_popup(self) -> None:

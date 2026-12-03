@@ -287,3 +287,10 @@ that draws the item (walking with twins and triplets, the work poses, a child) e
 for the Golden Mushroom, the plan with the patcher's picture is the stock blits with the companion's swap
 (tests/carried_golden.py, the offsets read from its source). The list itself is pinned by
 tests/test_pictures_carried.py.
+
+## Skin tone
+
+Every villager picture, on From my save and Make your own, can be drawn in the game's own art or any of the Skin
+Tones patch's ten tones, from the player's own sheets exactly as the patch makes them
+([picture-studio.md](picture-studio.md#skin-tones-srcvv_pictures_skinpy)). From my save starts at the villager's
+own tone; the held baby starts in the tone kept for the baby at the conception, as the patch draws it (with none kept, the carrier's own tone), in the village and in the Details portrait.

@@ -45,7 +45,8 @@ from vv_game_text import decode_game_text
 DATA = "Virtual Villagers Fun Patcher Data"
 RELATIVE = DATA + r"\Revive Snapshots\Virtual Villagers {game} Revive Snapshots - Save {slot}.dat"
 MAGIC = 0x31535256                  # 'VRS1'
-VERSION = 1
+VERSION = 2                         # version 2 (Skin Tones): skin_tone, skin_birth after the data
+VERSION_1 = 1                       # still read (revive_snapshot.h vv_rs_upgrade): no tones known
 HEADER = 16
 MAX_ENTRIES = 2048                  # VV_RS_MAX
 DATA_MAX = 0x300                    # VV_RS_DATA_MAX
@@ -54,9 +55,12 @@ CAPTURED, FROM_SAVE, FROM_BACKUP = 0, 1, 2
 EXACT_IDENTITY, EXACT_LATER = 0x01, 0x02
 # vv_rs_entry: check, game, bytes, flags, source, exact, when_lo, when_hi, head_look, presentation, mask, traits,
 # original_head, original_body, original_mask,
-# parent_looks[4], father[32], mother[32], data[0x300]
+# parent_looks[4], father[32], mother[32], data[0x300], and from version 2 skin_tone, skin_birth
 ENTRY_HEAD = struct.Struct("<IIIIIIIIiiiI3i4i32s32s")
-ENTRY = ENTRY_HEAD.size + DATA_MAX
+ENTRY_TAIL = struct.Struct("<ii")
+ENTRY_1 = ENTRY_HEAD.size + DATA_MAX            # a version-1 entry (VV_RS_ENTRY_BYTES_1)
+ENTRY = ENTRY_1 + ENTRY_TAIL.size               # VV_RS_ENTRY_BYTES
+SKIN = 0x40                                     # VV_RS_SKIN: what "VVFP Skin Tones.dll" kept
 
 # The saved windows, record offsets, in the snapshot's order (revive_snapshot.h VV_RS_SAVED_*).
 SAVED = {
@@ -139,6 +143,8 @@ class Snapshot:
     parent_looks: tuple = (-1, -1, -1, -1)
     father: bytes = b""
     mother: bytes = b""
+    skin_tone: int = -1                 # VvfpSkinToneOf's low byte (1..10, 15 the game's own); -1 not known
+    skin_birth: int = -1                # its birth tone (0 none); -1 not known
 
     def pack(self) -> bytes:
         body = ENTRY_HEAD.pack(0, self.game, sum(n for _o, n in SAVED[self.game]), self.flags, self.source,
@@ -146,6 +152,7 @@ class Snapshot:
                                self.presentation, self.mask, self.traits, *self.original, *self.parent_looks,
                                self.father[:NAME - 1].ljust(NAME, b"\0"), self.mother[:NAME - 1].ljust(NAME, b"\0"))
         body += self.data.ljust(DATA_MAX, b"\0")
+        body += ENTRY_TAIL.pack(self.skin_tone, self.skin_birth)
         return struct.pack("<I", _fnv(body[4:])) + body[4:]
 
     def identity(self) -> tuple:
@@ -172,13 +179,15 @@ def parse(raw: bytes, game: int) -> list[Snapshot] | None:
     if len(raw) < HEADER:
         return None
     magic, version, file_game, count = struct.unpack_from("<4I", raw)
-    if (magic != MAGIC or version != VERSION or file_game != game or count > MAX_ENTRIES
-            or len(raw) != HEADER + count * ENTRY):
+    size = ENTRY if version == VERSION else ENTRY_1
+    if (magic != MAGIC or version not in (VERSION, VERSION_1) or file_game != game or count > MAX_ENTRIES
+            or len(raw) != HEADER + count * size):
         return None
     out = []
     want = sum(n for _o, n in SAVED[game])
     for k in range(count):
-        e = raw[HEADER + k * ENTRY: HEADER + (k + 1) * ENTRY]
+        e = raw[HEADER + k * size: HEADER + (k + 1) * size]
+        skin = ENTRY_TAIL.unpack_from(e, ENTRY_1) if version == VERSION else (-1, -1)
         (check, g, nbytes, flags, source, exact, lo, hi, head_look, presentation, mask, traits, *rest) = \
             ENTRY_HEAD.unpack_from(e)
         original, looks, father, mother = tuple(rest[:3]), tuple(rest[3:7]), rest[7], rest[8]
@@ -187,7 +196,7 @@ def parse(raw: bytes, game: int) -> list[Snapshot] | None:
             return None
         out.append(Snapshot(game, bytes(e[ENTRY_HEAD.size:ENTRY_HEAD.size + want]), source, exact, lo | hi << 32,
                             flags, head_look, presentation, mask, traits, original, looks, father.rstrip(b"\0"),
-                            mother.rstrip(b"\0")))
+                            mother.rstrip(b"\0"), *skin))
     return out
 
 
