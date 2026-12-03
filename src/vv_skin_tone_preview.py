@@ -61,13 +61,32 @@ def _cells(game: int, images: Path, name: str, col: int, row: int, edits) -> lis
     sheet = (band.width, band.height, whole[2][first:last])
     out = [band.crop((col * w, 0, (col + 1) * w, h))]
     for tone in range(1, vv_skin_tones.TONE_COUNT + 1):
-        skin = _layer_skin(vv_skin_tone_art._edit(edits, stem, f"skin_{tone:02d}.png"), image, whole, False)
+        painted = vv_skin_tone_art._edit(edits, stem, f"skin_{tone:02d}.png")
+        skin = _layer_skin(painted, image, whole, False)
+        soft = _layer_soft(painted, image, whole) if skin is not None else {}
         skin = mask if skin is None else skin
         here = {i - first for i in skin if first <= i < last}
+        weights = {i - first: share for i, share in soft.items() if first <= i < last}
         made = Image.new("RGBA", band.size)
-        made.putdata(vv_skin_tone_art.recolour(sheet, here, vv_skin_tones.TONE_TABLE[tone - 1], h))
+        made.putdata(vv_skin_tone_art.recolour(sheet, here, vv_skin_tones.TONE_TABLE[tone - 1], h, weights))
         out.append(made.crop((col * w, 0, (col + 1) * w, h)))
     return out
+
+
+def _layer_soft(path, image, whole) -> dict:
+    """How much of the tone each pixel of a soft-edged cut gets ({pixel: 1..254}), read exactly as
+    vv_skin_tone_art.write_tone_sheets reads it: the layer's alpha against the sprite's own."""
+    from PIL import Image
+    with Image.open(path) as opened:
+        layer = opened.convert("RGBA")
+    soft = {}
+    for i, (_r, _g, _b, a) in enumerate(layer.getdata()):
+        own = whole[2][i][3]
+        if a > 0 and own > 0:
+            share = min(255, (a * 255 + own - 1) // own)
+            if share < 255:
+                soft[i] = share
+    return soft
 
 
 def _layer_skin(path, image, whole, is_mask: bool) -> set | None:

@@ -82,6 +82,28 @@ class Preview(unittest.TestCase):
         self.assertGreaterEqual(picture.width, 10 * preview.FIGURE[0])
         self.assertGreaterEqual(picture.height, 2 * preview.FIGURE[1])
 
+    def test_soft_edged_cuts_look_as_the_game_draws_them(self):
+        """Codex, PR #900: the preview gives a soft-edged cut's faint pixels only their share of the tone, exactly as
+        write_tone_sheets makes the sheets the game draws."""
+        import vv_skin_tone_art
+        edits = Path(self.tmp.name) / "edits"
+        cut = Image.new("RGBA", (8 * 40, 12 * 65), (0, 0, 0, 0))
+        for x in range(5 * 40 + 10, 5 * 40 + 30):
+            for y in range(11 * 65 + 10, 11 * 65 + 55):
+                cut.putpixel((x, y), (255, 255, 255, 255 if x < 5 * 40 + 20 else 90))     # half of it a faint cut
+        for tone in range(1, vv_skin_tones.TONE_COUNT + 1):
+            (edits / "male_heads").mkdir(parents=True, exist_ok=True)
+            cut.save(edits / "male_heads" / f"skin_{tone:02d}.png")
+        cells = preview._cells(3, self.images, "male_heads.png", 5, 11, [edits])
+        out = Path(self.tmp.name) / "installed"
+        vv_skin_tone_art.write_tone_sheets(3, self.images, out, edits=[edits], tones=[3, 10])
+        for tone in (3, 10):
+            with Image.open(out / vv_skin_tone_art.installed_name(tone, "male_heads.png")) as made:
+                game = made.convert("RGBA").crop((5 * 40, 11 * 65, 6 * 40, 12 * 65))
+            self.assertEqual(list(cells[tone].getdata()), list(game.getdata()), tone)
+            faint, full = cells[tone].getpixel((25, 30)), cells[tone].getpixel((12, 30))
+            self.assertNotEqual(faint, full, "a faint pixel is not wholly the tone")
+
     def test_the_images_folder_is_found_from_a_game_folder(self):
         self.assertEqual(preview.images_folder(3, [Path(self.tmp.name) / "nowhere", self.images.parent]), self.images)
         self.assertIsNone(preview.images_folder(3, [Path(self.tmp.name) / "nowhere"]))
