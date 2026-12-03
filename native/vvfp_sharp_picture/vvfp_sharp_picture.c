@@ -627,6 +627,10 @@ static int __cdecl sp_update_texture(void *texture, const void *rect, const void
             }
             IDirect3DTexture9_UnlockRect(g_frame, 0);
             g_frame_ready = 1;
+        } else {
+            /* The picture could not be uploaded: stop for the session, so SDL draws its own current picture
+               rather than an old frame, or none (Codex, PR #901). */
+            sp_fail();
         }
     }
     return result;
