@@ -94,8 +94,8 @@ WALK_SITES = (
 )
 
 
-# "VVFP Heathen Aging.dll" with this row's flag, their own all-or-none set (vvfp_heathen_aging.c nurse_stub and
-# rascal_stub; the owner, 2026-11-27/28).
+# "VVFP Heathen Aging.dll" with this row's flag, in the same all-or-none set when both still hold the game's bytes
+# (vvfp_heathen_aging.c nurse_stub and rascal_stub; the owner, 2026-11-27/28).
 LOOK_SITES = (
     (0x46EAB8, "8B8E881B000039994C1C00007407", "E9",
      "the Heathen AI 0x46E9E0's carrier test (`mov ecx, [esi+0x1B88]; cmp [ecx+0x1C4C], ebx; je`): a Heathen carrying "

@@ -2735,9 +2735,11 @@ int __stdcall VvfpHeathenAgingInstalled(void) {
 
 /* Called once by the patcher's start-up chain before WinMain. */
 void __stdcall VvfpStartup(int game, unsigned int shipped) {
-    vvfp_site_write sites[HA_SITES + 1];
+    vvfp_site_write sites[HA_SITES + 3];
     const unsigned char *credit_bytes;
     unsigned int manager_rva;
+    int count = HA_SITES;
+    int looks = 0;
     (void)shipped;
     if (g_installed || game != HA_GAME) {
         return;
@@ -2787,7 +2789,15 @@ void __stdcall VvfpStartup(int game, unsigned int shipped) {
     vvfp_site_branch(&sites[1], SITE_TICK, 9, TICK_STOCK, 0xE9, (const void *)tick_stub);
     if (g_evo) {
         /* the expansion's elder pace site, in the same all-or-none set */
-        vvfp_site_branch(&sites[HA_SITES], SITE_WALK, 11, WALK_STOCK, 0xE9, (const void *)walk_stub);
+        vvfp_site_branch(&sites[count++], SITE_WALK, 11, WALK_STOCK, 0xE9, (const void *)walk_stub);
+        /* The nursing look and the Rascal title join the same set only when both still hold the game's own
+           bytes (a site another row holds leaves the rest of the row working, without them): every site is
+           made writable before any is written. */
+        if (vvfp_site_holds(SITE_NURSE, NURSE_STOCK, 14) && vvfp_site_holds(SITE_RASCAL, RASCAL_STOCK, 8)) {
+            vvfp_site_branch(&sites[count++], SITE_NURSE, 14, NURSE_STOCK, 0xE9, (const void *)nurse_stub);
+            vvfp_site_branch(&sites[count++], SITE_RASCAL, 8, RASCAL_STOCK, 0xE9, (const void *)rascal_stub);
+            looks = 1;
+        }
     }
     if (g_evo) {
         /* "Heathen tribe size": at least HE_TRIBE_MIN, and never into the room kept for believers. */
@@ -2798,17 +2808,10 @@ void __stdcall VvfpStartup(int game, unsigned int shipped) {
             g_tribe_max = (int)g_slots - g_room > HE_TRIBE_MIN ? (int)g_slots - g_room : HE_TRIBE_MIN;
         }
     }
-    if (vvfp_install_sites(sites, HA_SITES + (g_evo ? 1 : 0))) {
+    if (vvfp_install_sites(sites, count)) {
         g_installed = 1;
         g_walk_installed = g_evo;
-        if (g_evo) {
-            /* The nursing look and the Rascal title: their own all-or-none set (a site another row holds leaves
-               the rest of the row working, without them). */
-            vvfp_site_write looks[2];
-            vvfp_site_branch(&looks[0], SITE_NURSE, 14, NURSE_STOCK, 0xE9, (const void *)nurse_stub);
-            vvfp_site_branch(&looks[1], SITE_RASCAL, 8, RASCAL_STOCK, 0xE9, (const void *)rascal_stub);
-            g_looks_installed = vvfp_install_sites(looks, 2);
-        }
+        g_looks_installed = looks;
     }
 }
 
