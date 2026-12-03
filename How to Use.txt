@@ -109,15 +109,20 @@ slots instead (see the 256 VILLAGERS (EXPERIMENTAL) section below).
    experimental "256 Villagers (Experimental)".
    Also optional for New Believers (off by default, on in Owner's Defaults):
    "Heathen Tribe Expansion and Evolution". The Heathen camp ages, pairs, has
-   babies, takes in newcomers, falls sick and is healed by its own doctors,
+   babies (couples embrace as believers do and mothers nurse their babies),
+   takes in newcomers, falls sick and is healed by its own doctors,
    practises its skills and buries its dead at the mud hut (click the hut to
    see the Shrine to the Ancestors). A growing camp makes The Last Heathen
    harder to reach, or impossible. Its Settings... button holds "0.1-10x
    Heathen Tribe Births" (1 unless moved), "0-10x New Heathen Arrivals" (tick
    "New Heathens arrive" and set the number; none by default, 1 in Owner's
    Defaults), the share of show actions (25%), "Keep every new Heathen
-   blue" and how busy the Heathens are (Quiet, Normal or Lively; Normal
-   unless chosen). Patch again after changing them. It replaces "Heathen Tribe Ages,
+   blue", the tribe's growth (tick "Heathen tribe grows" for Heathen babies,
+   up to the tribe size; off by default, so no Heathen baby is conceived;
+   ticked at 50 in Owner's Defaults), "Room kept for believers" (20),
+   "0.1-10x How Often the Tribe Changes" (1) and how busy the Heathens are
+   (Quiet, Normal or Lively; Normal unless chosen). Patch again after changing
+   them. It replaces "Heathen Tribe Ages,
    Dies and Has Children", "All Heathens Leave Skeletons" and "Heathens can be
    selected in Island Events/Heathen-Exclusive Events"; a saved selection with
    any of them ticks it.

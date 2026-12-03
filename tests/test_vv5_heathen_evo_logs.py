@@ -94,8 +94,49 @@ class TookTheRole(unittest.TestCase):
                          "the Chief never retires (the owner)")
         self.assertEqual(self.took(heathen=False, role=5, export="VvfpCauseHeathenRetired", kind=RETIRED), [])
 
+    def masked(self, *, heathen: bool = True, skill: int = 0, worn: int = 1) -> list[dict]:
+        g, w = later("vv5")
+        g.p.api_handlers["GetModuleHandleA"] = lambda proc: ((0x400000 if proc.arg(0) == 0 else 0), 4)
+        r = w.villager(3, "Makoa", 900, 80)
+        g.p.write(r + FACTION, b"\x01" if heathen else b"\x00")
+        g.tick()
+        g.p.export("VvfpCauseHeathenMask", 5, 3, skill, worn)
+        return [e for e in g.of_kind(MASK) if e["record"] == r]
+
+    def test_a_purple_masters_mask_taken_or_given_up_gets_a_mask_changed_record(self):
+        """The owner (2026-11-28): mask changes are logged -- a Heathen taking the purple mask of the camp's master
+        of a skill, or giving it up at a death or a disappearance, marked a Heathen, the skill named."""
+        for skill, name, worn, change in ((0, "Farming", 1, "took the purple mask of the camp's master"),
+                                          (5, "Devotion", 0, "gave up the purple mask of the camp's master")):
+            with self.subTest(skill=skill, worn=worn):
+                records = self.masked(skill=skill, worn=worn)
+                self.assertEqual(len(records), 1)
+                e = records[0]
+                self.assertEqual((e["check"], e["detail"]), (1, 1))
+                self.assertEqual((e["Age"], e["Mask change"], e["Master of"]), ("900", change, name))
+        self.assertEqual(self.masked(heathen=False), [], "never a believer's")
+        for skill in (-1, 6):
+            self.assertEqual(self.masked(skill=skill), [], skill)
+
+
+MASK = 14            # Parentage Export's KIND_MASK / Cause of Death's LOG_MASK (the owner, 2026-11-28)
+
 
 class ExportsPinned(unittest.TestCase):
+    def test_the_mask_changed_record(self):
+        for path in ("native/vvfp_cause_of_death/vvfp_cause_of_death.def",
+                     "native/vvfp_cause_of_death/vvfp_cause_of_death_test.def"):
+            self.assertIn("VvfpCauseHeathenMask=_VvfpCauseHeathenMask@16", (ROOT / path).read_text(encoding="utf-8"))
+        header = (ROOT / "native" / "shared" / "heathen_evo.h").read_text(encoding="utf-8")
+        self.assertIn('"VvfpCauseHeathenMask"', header)
+        source = (ROOT / "native" / "parentage_export" / "parentage_export.c").read_text(encoding="utf-8")
+        self.assertIn("KIND_RETIRED = 13, KIND_MASK = 14", source)
+        self.assertIn('heading = "Mask changed\\n";', source)
+        self.assertIn("kind == KIND_MASK) && record[VV5_FACTION] == 0", source, "a Heathen's only")
+        numbered = source[source.index("static int kind_is_numbered(int kind) {"):]
+        self.assertNotIn("KIND_MASK", numbered[:numbered.index("\n}\n")])
+        self.assertTrue(vv_reconcile.RECORD_HEAD.match("Mask changed"), "the reconciliation reads it as a record")
+
     def test_the_three_exports_are_in_the_def_files(self):
         for path, line in (
                 ("native/vvfp_cause_of_death/vvfp_cause_of_death.def", "VvfpCauseHeathenRole=_VvfpCauseHeathenRole@12"),

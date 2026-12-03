@@ -59,5 +59,6 @@ EXPORTS
     VvfpCauseHeathenArrived=_VvfpCauseHeathenArrived@12
     VvfpCauseHeathenRole=_VvfpCauseHeathenRole@12
     VvfpCauseHeathenRetired=_VvfpCauseHeathenRetired@12
+    VvfpCauseHeathenMask=_VvfpCauseHeathenMask@16
     VvfpCauseWordsFor=_VvfpCauseWordsFor@12
     VvfpCauseReviveSnapshots=_VvfpCauseReviveSnapshots@16
