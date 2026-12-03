@@ -741,6 +741,14 @@ clear (transparent) background.
   smaller year by year, as the game scales them), every head and body the
   game has, the mask, the head look, the pose, the direction and the frame.
   Choices marked (patcher) are the patcher's own art.
+- Skin tone: on both tabs and in every game, draw any villager in the game's
+  own art or any of the Skin Tones patch's ten tones (and the held baby in
+  its own), whether or not the patch is in your game. The tones are made from
+  your own game's pictures exactly as the patch makes them. From my save
+  starts at the villager's own tone when the patch has given them one.
+- Villager Details portrait (The Tree of Life and New Believers): choose it
+  under Picture to draw the big figure of the Villager Details screen, in any
+  of its three head facings, with the babies an expecting villager holds.
 - Saving: Save PNG... saves the picture shown at the game's size, 2x or 4x
   (crisp), or a width and height of your own (smooth). Save all in this
   group... and Save the whole village... save everyone into a new folder.

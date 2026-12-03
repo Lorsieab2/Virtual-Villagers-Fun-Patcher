@@ -514,6 +514,35 @@ def tone_sheet(game: int, spec: dict, sheet, tone: int, mask: set | None = None)
     return recolour(sheet, mask, vv_skin_tones.TONE_TABLE[tone - 1], spec["cell"][1])
 
 
+def spec_named(game: int, name: str) -> dict | None:
+    """The one of sheets_of(game)'s sheets called `name` (any letter case), or None: a sheet skin never shows on."""
+    wanted = str(name).casefold()
+    return next((s for s in sheets_of(game) if s["name"].casefold() == wanted), None)
+
+
+def painted_mask(layer, own) -> set:
+    """The skin the owner's mask.png marks: `layer` and `own` are the same pixels (r, g, b, a) of the mask layer
+    and of the sheet (the whole sheet, or any run of its rows); returns their numbers in that run.  A pixel is
+    skin where the layer is light and opaque enough and the sprite is not clear."""
+    return {i for i, (r, g, b, a) in enumerate(layer) if a >= MASK_ALPHA and max(r, g, b) > 127 and own[i][3] > 0}
+
+
+def painted_skin(layer, own):
+    """(skin, soft) of a tone's own skin_NN.png over the same pixels of the sheet (see painted_mask): every pixel
+    the layer marks where the sprite is not clear, and {pixel: share 1..254} of the part-painted ones -- the layer's
+    alpha against the sprite's own (a colour layer is built with the sprite's alpha, so its faint outline is wholly
+    skin): the owner's cuts have soft edges."""
+    skin, soft = set(), {}
+    for i, (_r, _g, _b, a) in enumerate(layer):
+        mine = own[i][3]
+        if a > 0 and mine > 0:
+            skin.add(i)
+            share = min(255, (a * 255 + mine - 1) // mine)
+            if share < 255:
+                soft[i] = share
+    return skin, soft
+
+
 # ---- the files -----------------------------------------------------------------------------------------
 
 def _find(folder: Path, name: str):
@@ -532,7 +561,8 @@ def _edit(edits, stem: str, leaf: str):
     return None
 
 
-def write_tone_sheets(game: int, images: Path, out: Path, edits=None, tones=None, report=None) -> list[str]:
+def write_tone_sheets(game: int, images: Path, out: Path, edits=None, tones=None, report=None,
+                      names=None) -> list[str]:
     """Every tone's copy of every sheet of `game`, made from the pictures in `images` (the player's own
     game) and written to `out` under the names "VVFP Skin Tones.dll" looks for.  `edits`: folders of the
     owner's marking, the first that has a file winning (default: the shipped OWNER_EDITS of the game) -- a
@@ -540,15 +570,19 @@ def write_tone_sheets(game: int, images: Path, out: Path, edits=None, tones=None
     colour layer), and its mask.png the skin of every tone that has none of its own.  Only WHERE the skin
     is comes from the owner: the colours and the shading are always made here, from the player's own
     picture.  A sheet the game does not have is skipped.  Nothing in `images` is
-    changed (unless `out` is `images`, where only the new names are written).  Returns the names written."""
+    changed (unless `out` is `images`, where only the new names are written).  `names`: only these sheets (any
+    letter case; default every one).  Returns the names written."""
     from PIL import Image
     images, out = Path(images), Path(out)
     if edits is None:
         edits = [OWNER_EDITS / f"vv{game}"]
     tones = list(tones or range(1, vv_skin_tones.TONE_COUNT + 1))
+    only = None if names is None else {str(n).casefold() for n in names}
     out.mkdir(parents=True, exist_ok=True)
     written = []
     for spec in sheets_of(game):
+        if only is not None and spec["name"].casefold() not in only:
+            continue
         source = _find(images, spec["name"])
         if source is None:
             continue
@@ -557,13 +591,12 @@ def write_tone_sheets(game: int, images: Path, out: Path, edits=None, tones=None
             image = opened.convert("RGBA")
         sheet = (image.width, image.height, list(image.getdata()))
         mask = None
-        painted_mask = _edit(edits, stem, "mask.png")
-        if painted_mask is not None:
-            with Image.open(painted_mask) as opened:
+        mask_layer = _edit(edits, stem, "mask.png")
+        if mask_layer is not None:
+            with Image.open(mask_layer) as opened:
                 layer = opened.convert("RGBA")
             if layer.size == image.size:
-                mask = {i for i, (r, g, b, a) in enumerate(layer.getdata())
-                        if a >= MASK_ALPHA and max(r, g, b) > 127 and sheet[2][i][3] > 0}
+                mask = painted_mask(list(layer.getdata()), sheet[2])
         for tone in tones:
             painted = _edit(edits, stem, f"skin_{tone:02d}.png")
             skin, soft = None, None
@@ -571,17 +604,7 @@ def write_tone_sheets(game: int, images: Path, out: Path, edits=None, tones=None
                 with Image.open(painted) as opened:
                     layer = opened.convert("RGBA")
                 if layer.size == image.size:
-                    # its alpha, against the sprite's own (a colour layer is built with the sprite's alpha, so its
-                    # faint outline is wholly skin), is how much of the tone a pixel gets: the owner's cuts have
-                    # soft edges
-                    skin, soft = set(), {}
-                    for i, (_r, _g, _b, a) in enumerate(layer.getdata()):
-                        own = sheet[2][i][3]
-                        if a > 0 and own > 0:
-                            skin.add(i)
-                            share = min(255, (a * 255 + own - 1) // own)
-                            if share < 255:
-                                soft[i] = share
+                    skin, soft = painted_skin(list(layer.getdata()), sheet[2])
             if skin is None:
                 if mask is None:
                     mask = mask_for(game, spec, sheet)

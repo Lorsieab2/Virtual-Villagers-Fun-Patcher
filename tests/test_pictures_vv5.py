@@ -185,6 +185,7 @@ class Village(Game):
         p.put32(0x4DB0E8, wrapper)                   # 0x4080C0's renderer
         p.write(renderer + 0x60, struct.pack("<iiii", 0, 0, 4000, 4000))   # its clip
         p.put32(MGR + 0x3C, wrapper)                 # the manager's constructor 0x46F80A
+        self.wrapper = wrapper
         p.write(MGR + 0x1BB518, struct.pack("<f", 1.0))                    # 0x46F84A
         p.put32(MGR + 0x1BB220, 0xFFFFFFFF)          # 0x46F85A: nobody hovered
         self.water = False
@@ -223,6 +224,100 @@ class Village(Game):
         self.blits = []
         p.call(0x4720E0, [0, _f(1.0)], ecx=MGR)
         return self.blits
+
+
+class Details(Village):
+    """The Villager Details figure 0x466C40 (thiscall on the record; x, y and a y offset) on one record: the
+    record's drawing object +0x2F2C is the village manager's (0x409CA0 / 0x409D00 read through it), rand(1000)
+    answers above 20 so the 1-in-50 new portrait facing (0x452010) is not rolled."""
+
+    def details(self, look: v5.Look, pose: v5.Pose, dy: int = 0) -> list[tuple]:
+        p = self.p
+        r = MGR + 0x48
+        p.write(r, bytes(0x2F44))
+        for off, value in ((0x1C40, look.health), (0x1B8C, look.age), (0x1B90, 0 if look.male else 1),
+                           (0x1BB8, look.head), (0x1BBC, look.body), (0x1C98, 1000), (0x1C9C, 1000),
+                           (0x1CFC, look.rank), (0x1C4C, 1 if look.expecting else 0), (0x1C50, pose.litter),
+                           (0x2F3C, pose.portrait_facing), (0x2F2C, self.wrapper)):
+            p.put32(r + off, value)
+        p.write(r + 0x1CCC, struct.pack("<ff", 1.0, 1.0))
+        p.write(r + 0x1CEC, bytes((look.faction, look.orange, look.red)))
+        self.rand = 999
+        self.blits = []
+        p.call(0x466C40, [pose.x, pose.y, dy], ecx=r)
+        return self.blits
+
+
+def details_keys(renderer, look: v5.Look, pose: v5.Pose, dy: int = 0) -> list[tuple]:
+    return [d.key() for d in renderer.planner.plan_details(look, pose, dy)]
+
+
+def _details_cases():
+    out = []
+    for age in (0, 1, 20, 99, 140, 200, 279, 280, 600, 1099, 1100, 1500):
+        for male in (True, False):
+            for facing in range(3):
+                out.append((v5.Look(male=male, age=age, head=(age // 20 + facing) % 30, body=(age // 7) % 30),
+                            v5.Pose(view="details", portrait_facing=facing, x=515, y=200)))
+    for head in range(30):
+        out.append((v5.Look(head=head, body=29 - head, age=700, male=head % 2 == 0),
+                    v5.Pose(view="details", portrait_facing=head % 3, x=240, y=455)))
+    for litter in (1, 2, 3):
+        for age in (150, 600, 1300):
+            for male in (True, False):
+                out.append((v5.Look(male=male, age=age, head=5, body=litter * 4, expecting=True),
+                            v5.Pose(view="details", portrait_facing=litter % 3, litter=litter, x=515, y=200)))
+    for rank, orange, red in ((0, 0, 0), (0, 1, 0), (13, 0, 0)):
+        out.append((v5.Look(faction=1, rank=rank, orange=orange, red=red, age=640, head=7, body=9),
+                    v5.Pose(view="details", portrait_facing=2, x=515, y=200)))
+    for facing in (3, 4, 5, 7, 300):
+        out.append((v5.Look(age=640, head=8, body=8), v5.Pose(view="details", portrait_facing=facing, x=515, y=200)))
+    return out
+
+
+@unittest.skipUnless(EMULATED, WHY)
+class DetailsDrawMatchesTheGame(unittest.TestCase):
+    """The Villager Details figure: the game's 0x466C40 run on a record, every blit equal to plan_details."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.game = Details()
+        cls.renderer = v5.load(pi.FolderSource(GAME))
+
+    def test_every_portrait_is_drawn_as_the_game_draws_it(self) -> None:
+        cases = _details_cases()
+        self.assertGreater(len(cases), 100)
+        for look, pose in cases:
+            with self.subTest(look=look, pose=pose):
+                self.assertEqual(details_keys(self.renderer, look, pose), self.game.details(look, pose))
+
+    def test_the_y_offset_moves_body_head_and_babies(self) -> None:
+        for dy in (-40, 0, 17):
+            look = v5.Look(male=False, age=500, head=3, body=11, expecting=True)
+            pose = v5.Pose(view="details", portrait_facing=1, litter=3, x=300, y=250)
+            self.assertEqual(details_keys(self.renderer, look, pose, dy), self.game.details(look, pose, dy))
+
+    def test_head_look_only_moves_the_age_compare(self) -> None:
+        """VVFP Head Look.dll changes the age compare at 0x466DC1 too: Old at 30 is the game at 1,100, Young
+        at 60 the game at 1,099."""
+        for male in (True, False):
+            for facing in range(3):
+                pose = v5.Pose(view="details", portrait_facing=facing, x=515, y=200)
+                self.assertEqual(details_keys(self.renderer, v5.Look(male=male, age=600, head=9, old=True), pose),
+                                 self.game.details(v5.Look(male=male, age=1100, head=9), pose))
+                self.assertEqual(details_keys(self.renderer, v5.Look(male=male, age=1200, head=9, old=False), pose),
+                                 self.game.details(v5.Look(male=male, age=1099, head=9), pose))
+
+    def test_the_origins_mask_is_the_head_draw_and_one_more(self) -> None:
+        """A cosmetic mask adds only the patcher's mask blit (bighead_mask) after the stock head draw."""
+        for cosmetic in range(1, 6):
+            for age in (100, 600):
+                look = v5.Look(cosmetic=cosmetic, age=age, head=3, body=4)
+                pose = v5.Pose(view="details", portrait_facing=cosmetic % 3, x=515, y=200)
+                plan = details_keys(self.renderer, look, pose)
+                masks = [k for k in plan if k[0] == v5.BIG_MASK_FILE]
+                self.assertEqual(len(masks), 1)
+                self.assertEqual([k for k in plan if k[0] != v5.BIG_MASK_FILE], self.game.details(look, pose))
 
 
 def plan_keys(renderer, look: v5.Look, pose: v5.Pose) -> list[tuple]:
@@ -489,6 +584,42 @@ class Rules(unittest.TestCase):
         heathen = v5.Look(faction=1, red=1, cosmetic=5)
         self.assertIs(v5.effective(heathen), heathen)          # a real Heathen is never flipped
 
+    def test_details_mask_follows_the_builder(self) -> None:
+        """scripts/build_vv5_task9_native_actions.py bighead_mask: its tables, lift, scale, atlas and the child's
+        nudge are the renderer's."""
+        import re
+        source = (ROOT / "scripts" / "build_vv5_task9_native_actions.py").read_text(encoding="utf-8")
+
+        def value(name: str):
+            return eval(re.search(rf"^{name} = ([^#\n]+)", source, re.M).group(1))   # noqa: S307 -- our own source
+        self.assertEqual(tuple(value("BH_FACE_TABLE")), v5.BIG_MASK_FACE)
+        self.assertEqual(tuple(value("BH_COLDX_TABLE")), v5.BIG_MASK_DX)
+        self.assertEqual(tuple(value("BH_ROWDY_TABLE")), v5.BIG_MASK_DY)
+        self.assertEqual((value("BH_XOFF"), value("BH_LIFT")), (v5.BIG_MASK_X, v5.BIG_MASK_LIFT))
+        self.assertEqual((value("BH_SCALE_MUL"), value("BH_SCALE_SHIFT")), (v5.BIG_MASK_MUL, v5.BIG_MASK_SHIFT))
+        self.assertEqual((value("BIGHEAD_ATLAS_COLS"), value("BIGHEAD_ATLAS_ROWS")),
+                         (v5.BIG_MASK_ATLAS.cols, v5.BIG_MASK_ATLAS.rows))
+        self.assertIn(f'b"{v5.BIG_MASK_FILE}\\0"', source)
+        body = source[source.index('"bighead_mask", f"""'):source.index("ret 0x1C", source.index('"bighead_mask", f"""'))]
+        for line in ("call 0x409CA0", "mov eax, dword ptr [esi + 0x2F3C]", "cmp dword ptr [esi + 0x1B8C], 0x118",
+                     "cmp ecx, 1", "cmp ecx, 3", "cmp ecx, 4", "sub dword ptr [0x{BH_SX:X}], 2",
+                     "add dword ptr [0x{BH_SY:X}], 3", "push 0x{MASK_HANDLE:X}"):
+            self.assertIn(line, body)
+        self.assertEqual(body.count("call 0x409CA0"), 2)   # the head's own draw again, then the mask
+
+    def test_details_choices(self) -> None:
+        r = v5.Renderer(None)
+        for fields in (r.saved_fields(), r.custom_choices()[0].fields):
+            keys = {f.key: f for f in fields}
+            self.assertEqual([o.key for o in keys["view"].options], ["village", "details"])
+            self.assertEqual([o.key for o in keys["portrait_facing"].options], [0, 1, 2])
+        custom = {f.key for f in r.custom_choices()[0].fields}
+        self.assertIn("expecting", custom)
+        self.assertIn("bigheads00.png", [n.casefold() for n in v5.required_files()])
+        self.assertIn("bigbodies.png", [n.casefold() for n in v5.required_files()])
+        self.assertEqual(v5.patcher_art()[v5.BIG_MASK_FILE], v5.BIG_MASK_ART)
+        self.assertTrue(v5.BIG_MASK_ART.is_file())
+
     def test_scales(self) -> None:
         self.assertEqual(v5.child_scale(280), 1.0)
         self.assertEqual(v5.child_scale(0), 0.5)
@@ -545,6 +676,21 @@ class Pictures(unittest.TestCase):
         self.assertIsNotNone(box)
         self.assertGreater(image.height, 60)
         self.assertEqual(len(pi.decode_png(pi.export(image, scale=2).to_png()).data) % 4, 0)
+
+    def test_a_details_portrait_is_drawn(self) -> None:
+        r = v5.load(pi.FolderSource(GAME))
+        spec = {"subject": "villager", "sex": False, "stage": ("adult", 600), "head": 4, "body": 6, "view": "details",
+                "portrait_facing": 2, "mask": ("cosmetic", 3), "expecting": True, "litter": 2, "skin": 9,
+                "baby_skin": 2}
+        plan = r.plan_custom(spec)
+        self.assertEqual([d.what for d in plan], ["body", "head", "mask", "baby", "baby"])
+        self.assertEqual([d.file for d in plan][:2], ["vvfp_skin_09_BigBodies.png", "vvfp_skin_09_BigHeads00.png"])
+        self.assertEqual(plan[2].file, v5.BIG_MASK_FILE)
+        self.assertEqual({d.file for d in plan[3:]}, {"vvfp_skin_02_carrying.png"})
+        image = r.render_custom(spec)
+        self.assertGreater(image.height, 120)
+        with self.assertRaises(pi.PictureError):
+            r.plan_custom(dict(spec, stage=("dead", 600)))
 
 
 if __name__ == "__main__":

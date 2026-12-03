@@ -51,6 +51,7 @@ from pathlib import Path
 import vv_picture_image as pi
 import vv_pictures_carried as carried
 import vv_pictures_common as common
+import vv_pictures_skin as skin
 from vv_game_text import GAME_TEXT  # the games' bytes: Windows-1252, every byte kept
 
 GAME = 2
@@ -570,7 +571,7 @@ class Renderer:
 
     def __init__(self, source) -> None:
         self.source = _WithMasks(source)
-        self.sheets = pi.Sheets(self.source)
+        self.sheets = pi.Sheets(self.source, game=GAME)
         self.problem = getattr(source, "problem", "") or ""
         self._cache: dict = {}
 
@@ -618,7 +619,8 @@ class Renderer:
                       f"{stage}; head {v.head}, body {v.body}; mask: {common.MASK_NAMES[v.mask] if v.mask < 6 else v.mask}; "
                       f"head look: {look}" + (f"; statue {_crem(st.variant, 8) + 1}" if v.statue else "")
                       + (f"; expecting: carries {_babies(st.litter)}" if st.expecting and not (v.dead or v.statue)
-                         else ""))
+                         else "")
+                      + (f"; {skin.detail(v.skin)}" if skin.detail(v.skin) else ""))
             out.append(pi.SavedItem(item_id, label, location, kind, detail))
         order = {"Villagers": 0, "Bodies awaiting burial": 1, "Esteemed Elder statues": 2}
         return sorted(out, key=lambda i: order[i.location])
@@ -626,12 +628,16 @@ class Renderer:
     def saved_fields(self) -> tuple:
         """The save does not keep +0x44 (the packer 0x44B580 saves +0x524..+0x804): after loading, the job
         reset 0x4492A0 gives the baby (3) to a villager whose +0x540 is set, nothing to the rest."""
-        return pose_fields(saved=True)
+        return pose_fields(saved=True) + skin.fields(saved=True)
 
     def plan_saved(self, save_folder, slot: int, item_id: str, **pose) -> list[pi.Draw]:
         saved = self._read(save_folder, slot).get(item_id)
         if saved is None:
             raise pi.PictureError("That villager is no longer in the save.")
+        tones = skin.chosen(GAME, pose, saved.v.skin if saved.v is not None else 0)
+        return skin.toned(GAME, self._plan_saved(saved, skin.without(pose)), *tones)
+
+    def _plan_saved(self, saved: _Saved, pose: dict) -> list[pi.Draw]:
         st = saved.state
         if st.statue or st.health <= 0:
             plan_list = plan(self.sheets, replace(st, selected=pose.get("shadow") == "selected"))
@@ -663,6 +669,7 @@ class Renderer:
             pi.Field("look", "Head look", tuple(pi.Option(k, t, patcher=k != 0) for k, t in common.LOOK_NAMES.items()),
                      common.LOOK_AUTO),
             *pose_fields(),
+            *skin.fields(),
             pi.Field("skeleton", "Skeleton frame", tuple(pi.Option(k, f"Frame {k + 1}") for k in range(4)), 0),
         ), note="The pictures are cut from your own copy of the game. Children are drawn smaller by age, as the "
                 "game draws them; the old (grey) head is the game's own from 55 years. The head look (Change "
@@ -675,6 +682,9 @@ class Renderer:
         return [villager, statue]
 
     def plan_custom(self, spec: dict) -> list[pi.Draw]:
+        return skin.toned(GAME, self._plan_custom(skin.without(spec)), *skin.chosen(GAME, spec))
+
+    def _plan_custom(self, spec: dict) -> list[pi.Draw]:
         subject = spec.get("subject", "villager")
         if subject == "statue":
             # a statue record's health is 0 (the totem maker 0x44D467), so only its own shadow is drawn

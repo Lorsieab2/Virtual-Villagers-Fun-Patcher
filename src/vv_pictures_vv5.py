@@ -47,6 +47,7 @@ from pathlib import Path
 import vv_picture_image as pi
 import vv_pictures_carried as carried
 import vv_pictures_common as common
+import vv_pictures_skin as skin
 
 GAME = 5
 ANIMPTS = "animpts.dat"
@@ -67,10 +68,32 @@ SPRITES = {
     0x104: pi.Atlas("ripple.png", 4, 1),
     0xE8: pi.Atlas("carrying.png", 13, 7),
     0xEC: pi.Atlas("collectables_small.png", 6, 9),
+    0xFF: pi.Atlas("bigheads", 12, 30, (2, 1)),
+    0x100: pi.Atlas("bigbodies.png", 2, 30),
 }
 SHADOW = "peep_shadow1.png"          # id 0x102, a whole picture (0x44FC50)
 SKELLY, RIPPLE, CARRYING, COLLECTABLES = 0x103, 0x104, 0xE8, 0xEC
 MASKS = 0x101
+BIG_HEADS, BIG_BODIES = 0xFF, 0x100
+
+# THE VILLAGER DETAILS FIGURE 0x466C40 (thiscall on the record; x, y and a y offset, 0 at both of the Details
+# screens' calls 0x419DDF and 0x43E0C2): the big body (anim 49) and the big head (head turn 8 + portrait facing).
+DETAILS_POSE = 49
+DETAILS_TURN = 8
+BABY_CELL, BABY_PERCENT = 3, 200                  # carrying.png frame 3 at 200% (0x466E81)
+BABY_LIFT = 36                                    # x the body's percentage / 100 (0x466E17..0x466E2F)
+# The patcher's Details mask (scripts/build_vv5_task9_native_actions.py bighead_mask, on the head's draw
+# 0x466E05): bigheads_masks.png, registered as sprite 0x155 (3 portrait facings x 5 masks), at the head's place
+# moved by its column's x, its row's y and a 50-pixel lift, a child's Orange, Purple or Chief mask 2 left and 3
+# down, at the head's percentage x 3 >> 1.
+BIG_MASK_FILE = "bigheads_masks.png"
+BIG_MASK_ART = Path(__file__).resolve().parents[1] / "assets" / "vv5_bighead_masks" / BIG_MASK_FILE
+BIG_MASK_ATLAS = pi.Atlas(BIG_MASK_FILE, 3, 5)
+BIG_MASK_FACE = (0, 1, 2)                         # BH_FACE_TABLE
+BIG_MASK_DX = (19, 3, -16)                        # BH_COLDX_TABLE
+BIG_MASK_DY = (0, 2, 0, 2, 0)                     # BH_ROWDY_TABLE
+BIG_MASK_X, BIG_MASK_LIFT = 0x00, 0x32            # BH_XOFF, BH_LIFT
+BIG_MASK_MUL, BIG_MASK_SHIFT = 3, 1               # BH_SCALE_MUL, BH_SCALE_SHIFT
 
 # ---------------------------------------------------------------------------------- the table
 
@@ -184,6 +207,8 @@ class Pose:
     litter: int = 1                 # +0x1C50: copies of the carried item (a mother's 2 or 3 babies)
     x: int = 0
     y: int = 0
+    view: str = "village"           # "village" (0x4720E0) or "details" (the Villager Details figure 0x466C40)
+    portrait_facing: int = 1        # +0x2F3C: the Details head's facing is this C-mod 3
 
 
 MASK_ROWS = {12: 3, 13: 4, 14: 3, 15: 3, 16: 3}          # the jump table at 0x472B60
@@ -250,7 +275,68 @@ class Planner:
         file, rect = self.sheets.cell(atlas, across, down)
         return pi.Draw(file, rect, x, y, _percent(f), alpha, what)
 
+    def _cell_percent(self, sprite, row: int, col: int, x: int, y: int, percent: int, what: str) -> pi.Draw:
+        """A cell drawn at a whole percentage (0x409CA0 -> 0x408C20: the linear frame row x columns + column, at
+        percent / 100.0)."""
+        atlas = sprite if isinstance(sprite, pi.Atlas) else SPRITES[sprite]
+        down, across = pi._cdivmod(row * atlas.cols + col, atlas.cols)
+        file, rect = self.sheets.cell(atlas, across, down)
+        return pi.Draw(file, rect, x, y, pi.f32(percent / 100.0), 1.0, what)
+
+    def plan_details(self, look: Look, pose: Pose, dy: int = 0) -> list[pi.Draw]:
+        """0x466C40, the Villager Details figure, at (pose.x, pose.y) with the y offset `dy` (its three
+        arguments).  The faction is not read: a Heathen is drawn without a mask (the patcher's Origins mask is
+        drawn on anyone with one, as its bighead_mask reads only its own table)."""
+        t = self.table
+        if look.health <= 0:
+            raise pi.PictureError("The Villager Details screen does not show a body awaiting burial.")
+        if not 0 <= look.head < 30 or not 0 <= look.body < 30:
+            raise pi.PictureError("New Believers' heads and bodies are rows 0 to 29.")
+        sex = 0 if look.male else 1
+        s = child_scale(look.age, look.scale_factor)
+        hs = head_scale(look.age)
+        body_pct = int(s * 100.0)
+        head_pct = int(hs * 100.0)
+        rec = t.anims[DETAILS_POSE][2 * sex]
+        ax, ay = rec.anchor[look.body]
+        x, y = pose.x - _round(ax, s), pose.y - _round(ay, s)
+        out = [self._cell_percent(rec.sprite, look.body, rec.frame, x, y + dy, body_pct, "body")]
+        nx, ny = rec.neck[look.body]
+        x, y = x + _round(nx, s), y + _round(ny, s)
+        facing = pi._cdivmod(int(pose.portrait_facing), 3)[1]
+        head = t.heads[sex][DETAILS_TURN + facing]
+        hx, hy = head.anchor[look.head]
+        x, y = x - _round(hx, hs), y - _round(hy, hs) + dy
+        old = (look.age >= common.OLD_AGE) if look.old is None else look.old
+        col = head.frame + (SPRITES[head.sprite].cols // 2 if old else 0)
+        out.append(self._cell_percent(head.sprite, look.head, col, x, y, head_pct, "head"))
+        if 1 <= look.cosmetic <= 5:
+            row = look.cosmetic - 1
+            mcol = BIG_MASK_FACE[facing]
+            mx = x + BIG_MASK_X + BIG_MASK_DX[mcol]
+            my = y - BIG_MASK_LIFT + BIG_MASK_DY[row]
+            if look.age < common.ADULT_AGE and row in (1, 3, 4):
+                mx, my = mx - 2, my + 3
+            out.append(self._cell_percent(BIG_MASK_ATLAS, row, mcol, mx, my,
+                                          ((head_pct * BIG_MASK_MUL) & 0xFFFFFFFF) >> BIG_MASK_SHIFT, "mask"))
+        if look.expecting:
+            lift = pi._cdivmod(body_pct * BABY_LIFT, 100)[0]
+            bx = pose.x - 2 * int(20.0 * s) - 10
+            by = pose.y - 2 * int(55.0 * s) + lift + dy
+            spots = [by]
+            if pose.litter > 1:
+                spots.append(by - 8)
+                if pose.litter == 3:
+                    spots.append(by - 13)
+            atlas = SPRITES[CARRYING]
+            for sy in spots:
+                file, rect = self.sheets.cell(atlas, BABY_CELL % atlas.cols, BABY_CELL // atlas.cols)
+                out.append(pi.Draw(file, rect, bx, sy, pi.f32(BABY_PERCENT / 100.0), 1.0, "baby"))
+        return out
+
     def plan(self, look: Look, pose: Pose) -> list[pi.Draw]:
+        if pose.view == "details":
+            return self.plan_details(look, pose)
         t = self.table
         look = effective(look)
         X, Y = pose.x, pose.y
@@ -383,8 +469,15 @@ def _pose_options() -> tuple:
     return tuple(out)
 
 
+VIEW_OPTIONS = (pi.Option("village", "In the village"), pi.Option("details", "Villager Details portrait"))
+PORTRAIT_FACINGS = ("Portrait head 1 (turned right)", "Portrait head 2 (front)", "Portrait head 3 (turned left)")
+
+
 def _pose_fields(saved: bool = False) -> tuple:
     return (
+        pi.Field("view", "Picture", VIEW_OPTIONS, "village"),
+        pi.Field("portrait_facing", "Portrait facing",
+                 tuple(pi.Option(k, t) for k, t in enumerate(PORTRAIT_FACINGS)), 1),
         pi.Field("pose", "Pose", _pose_options(), ("walk", 0)),
         pi.Field("direction", "Direction", tuple(pi.Option(k, d) for k, d in enumerate(DIRECTIONS)), 0),
         pi.Field("turn", "Head turn", tuple(pi.Option(k, t) for k, t in enumerate(TURN_LABELS)), 5),
@@ -413,12 +506,13 @@ def _pose_from(options: dict, look: "Look | None" = None) -> Pose:
                 ripple=int(swim) if swim not in (False, None) else 0,
                 item=carried.resolve(options.get("item", -1), bool(look and look.expecting), -1),
                 litter=(look.litter if look is not None else 1) if options.get("litter") == carried.SAVED
-                else int(options.get("litter", 1) or 1))
+                else int(options.get("litter", 1) or 1),
+                view=options.get("view") or "village", portrait_facing=int(options.get("portrait_facing", 1) or 0))
 
 
 def required_files() -> list[str]:
     files = []
-    for sprite in (0xF9, 0xFA, 0xFB, 0xFC, 0xFD, 0xFE, 0x101, 0x103, 0x104, 0xE8, 0xEC):
+    for sprite in (0xF9, 0xFA, 0xFB, 0xFC, 0xFD, 0xFE, 0x101, 0x103, 0x104, 0xE8, 0xEC, BIG_HEADS, BIG_BODIES):
         files += SPRITES[sprite].files()
     return files + [SHADOW]
 
@@ -429,9 +523,9 @@ def required_data_files() -> list[str]:
 
 
 def patcher_art() -> dict[str, Path]:
-    """Only the Golden Mushroom's picture: New Believers' masks are the game's own (vv5_heathenheads.png), and
-    the patcher's cosmetic masks are drawn with them."""
-    return {carried.GOLDEN_FILE: carried.GOLDEN_ART}
+    """The Golden Mushroom's picture and the Details masks (bigheads_masks.png): New Believers' village masks are
+    the game's own (vv5_heathenheads.png), and the patcher's cosmetic masks are drawn with them there."""
+    return {carried.GOLDEN_FILE: carried.GOLDEN_ART, BIG_MASK_FILE: BIG_MASK_ART}
 
 
 def _read_data(source, name: str) -> bytes | None:
@@ -454,7 +548,7 @@ def load(source) -> "Renderer":
 
 
 class _WithGolden:
-    """A plain source (a game folder), with the patcher's Golden Mushroom picture behind it."""
+    """A plain source (a game folder), with the patcher's own pictures (patcher_art) behind it."""
 
     def __init__(self, base) -> None:
         self.base = base
@@ -465,6 +559,11 @@ class _WithGolden:
         data = self.base.read(name)
         if data is None and name.casefold() == carried.GOLDEN_FILE:
             data = carried.golden_bytes()
+        elif data is None and name.casefold() == BIG_MASK_FILE:
+            try:
+                data = BIG_MASK_ART.read_bytes()
+            except OSError:
+                data = None
         return data
 
 
@@ -473,7 +572,7 @@ class Renderer:
 
     def __init__(self, source) -> None:
         self.source = source
-        self.sheets = pi.Sheets(source)
+        self.sheets = pi.Sheets(source, game=GAME)
         self.problem = getattr(source, "problem", "") or ""
         self.table = None
         data = _read_data(source, ANIMPTS)
@@ -518,6 +617,8 @@ class Renderer:
                 bits.append(f"Head look: {common.LOOK_NAMES[v.look]} (patcher)")
             if look.expecting and look.health > 0:
                 bits.append("expecting: carries " + {2: "twins", 3: "triplets"}.get(look.litter, "a baby"))
+            if skin.detail(v.skin):
+                bits.append(skin.detail(v.skin))
             out.append(pi.SavedItem(f"{v.rank}", label, where, "heathen" if look.faction else stage,
                                     "; ".join(bits)))
         return out
@@ -527,7 +628,7 @@ class Renderer:
         villager (+0x1C4C) gets the baby back from the AI tick or Stop (0x466470, 0x47356D) -- the "As the
         game shows it" choice.  The litter +0x1C50 is saved, and nothing clears it at the birth: a mother of
         twins carries two of whatever she holds until she conceives again (the copies 0x47021C / 0x470249)."""
-        return _pose_fields(saved=True)
+        return _pose_fields(saved=True) + skin.fields(saved=True)
 
     def _saved(self, folder, slot, item_id) -> common.SaveVillager:
         for v in common.read_village(Path(folder), GAME, int(slot)):
@@ -536,10 +637,12 @@ class Renderer:
         raise pi.PictureError("That villager is no longer in the save.")
 
     def plan_saved(self, folder, slot, item_id, **options) -> list[pi.Draw]:
-        look = save_look(self._saved(folder, slot, item_id))
+        v = self._saved(folder, slot, item_id)
+        look = save_look(v)
         if options.get("skeleton") is not None:
             look = replace(look, skeleton=int(options["skeleton"]))
-        return self._need().plan(look, _pose_from(options, look))
+        plan = self._need().plan(look, _pose_from(skin.without(options), look))
+        return skin.toned(GAME, plan, *skin.chosen(GAME, options, v.skin))
 
     def render_saved(self, folder, slot, item_id, **options) -> pi.Image:
         return pi.render_plan(self.sheets, self.plan_saved(folder, slot, item_id, **options))
@@ -563,7 +666,9 @@ class Renderer:
                   pi.Field("stage", "Life stage", stages, ("adult", 600)),
                   pi.Field("head", "Head", heads, 0), pi.Field("body", "Body", bodies, 0),
                   pi.Field("mask", "Mask", masks, ("none", 0)),
-                  pi.Field("look", "Head look", looks, None)) + _pose_fields()
+                  pi.Field("look", "Head look", looks, None),
+                  pi.Field("expecting", "Expecting (Details: holds the babies)",
+                           (pi.Option(False, "No"), pi.Option(True, "Yes")), False)) + _pose_fields() + skin.fields()
         note = ("Every head and body fits every age. The old head is drawn from 55 years (Auto), or always / never "
                 "with Change Appearance's head look. Heathens wear the game's own masks; a Believer can wear the "
                 "patcher's Origins mask. Children are drawn smaller, as the game does from birth to 14.")
@@ -573,7 +678,7 @@ class Renderer:
         kind, age = spec.get("stage", ("adult", 600))
         look = Look(male=bool(spec.get("sex", True)), age=int(age), head=int(spec.get("head", 0)),
                     body=int(spec.get("body", 0)), health=0 if kind == "dead" else 100, old=spec.get("look"),
-                    skeleton=int(spec.get("skeleton") or 0))
+                    skeleton=int(spec.get("skeleton") or 0), expecting=bool(spec.get("expecting")))
         mkind, value = spec.get("mask", ("none", 0))
         if mkind == "heathen":
             orange, red, rank = (value == 1), (value == 2), {3: 12, 4: 13}.get(value, 0)
@@ -583,7 +688,8 @@ class Renderer:
         return look
 
     def plan_custom(self, spec: dict) -> list[pi.Draw]:
-        return self._need().plan(self.custom_look(spec), _pose_from(spec))
+        plan = self._need().plan(self.custom_look(spec), _pose_from(skin.without(spec)))
+        return skin.toned(GAME, plan, *skin.chosen(GAME, spec))
 
     def render_custom(self, spec: dict) -> pi.Image:
         return pi.render_plan(self.sheets, self.plan_custom(spec))
