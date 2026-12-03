@@ -561,6 +561,23 @@ def _edit(edits, stem: str, leaf: str):
     return None
 
 
+def read_rgba(path) -> tuple:
+    """(width, height, [(r, g, b, a), ...]) of a PNG, rows top to bottom, by the patcher's own pure-Python PNG reader
+    (vv_picture_image): players need no extra package (Codex, PR #900)."""
+    import vv_picture_image
+    image = vv_picture_image.decode_png(Path(path).read_bytes())
+    data = image.data
+    return image.width, image.height, [tuple(data[i:i + 4]) for i in range(0, len(data), 4)]
+
+
+def write_rgba(path, width: int, height: int, pixels) -> None:
+    """Write RGBA pixels as a PNG with the patcher's own encoder (no extra package)."""
+    import itertools
+    import vv_picture_image
+    data = bytearray(itertools.chain.from_iterable(pixels))
+    Path(path).write_bytes(vv_picture_image.Image(width, height, data).to_png())
+
+
 def write_tone_sheets(game: int, images: Path, out: Path, edits=None, tones=None, report=None,
                       names=None) -> list[str]:
     """Every tone's copy of every sheet of `game`, made from the pictures in `images` (the player's own
@@ -572,7 +589,6 @@ def write_tone_sheets(game: int, images: Path, out: Path, edits=None, tones=None
     picture.  A sheet the game does not have is skipped.  Nothing in `images` is
     changed (unless `out` is `images`, where only the new names are written).  `names`: only these sheets (any
     letter case; default every one).  Returns the names written."""
-    from PIL import Image
     images, out = Path(images), Path(out)
     if edits is None:
         edits = [OWNER_EDITS / f"vv{game}"]
@@ -587,33 +603,27 @@ def write_tone_sheets(game: int, images: Path, out: Path, edits=None, tones=None
         if source is None:
             continue
         stem = Path(spec["name"]).stem
-        with Image.open(source) as opened:
-            image = opened.convert("RGBA")
-        sheet = (image.width, image.height, list(image.getdata()))
+        sheet = read_rgba(source)
         mask = None
         mask_layer = _edit(edits, stem, "mask.png")
         if mask_layer is not None:
-            with Image.open(mask_layer) as opened:
-                layer = opened.convert("RGBA")
-            if layer.size == image.size:
-                mask = painted_mask(list(layer.getdata()), sheet[2])
+            layer = read_rgba(mask_layer)
+            if layer[:2] == sheet[:2]:
+                mask = painted_mask(layer[2], sheet[2])
         for tone in tones:
             painted = _edit(edits, stem, f"skin_{tone:02d}.png")
             skin, soft = None, None
             if painted is not None:
-                with Image.open(painted) as opened:
-                    layer = opened.convert("RGBA")
-                if layer.size == image.size:
-                    skin, soft = painted_skin(list(layer.getdata()), sheet[2])
+                layer = read_rgba(painted)
+                if layer[:2] == sheet[:2]:
+                    skin, soft = painted_skin(layer[2], sheet[2])
             if skin is None:
                 if mask is None:
                     mask = mask_for(game, spec, sheet)
                 skin = mask
             pixels = recolour(sheet, skin, vv_skin_tones.TONE_TABLE[tone - 1], spec["cell"][1], soft)
-            made = Image.new("RGBA", image.size)
-            made.putdata(pixels)
             name = installed_name(tone, spec["name"])
-            made.save(out / name)
+            write_rgba(out / name, sheet[0], sheet[1], pixels)
             written.append(name)
         if report is not None:
             report(spec["name"])
