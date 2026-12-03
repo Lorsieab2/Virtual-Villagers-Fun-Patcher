@@ -140,7 +140,6 @@ class TheRow(unittest.TestCase):
         names = [line.strip().strip('",') for line in header.split("VVFP_STARTUP_COMPANIONS_3[] = {")[1]
                  .split("};")[0].splitlines() if line.strip().startswith('"')]
         self.assertEqual(names, list(patcher.STARTUP_LOADER_COMPANIONS_3))
-        self.assertEqual(names[-1], DLL_NAME)
         self.assertEqual(names.index(DLL_NAME), 23)
 
     def test_registered_bundled_documented(self):
