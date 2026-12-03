@@ -157,6 +157,84 @@ static int __stdcall h_write_record(int game, int kind, const void *record, int 
     return 1;
 }
 
+/* "VVFP Skin Tones.dll": the tones kept in memory here (low byte: 0 none, 1..10, 15 the game's own), a birth
+   tone each, and how many times the tones were written in one go. */
+#define H_SKIN ((HMODULE)(UINT_PTR)0x40000)
+#define H_SKINS 300
+static int h_skin_there;
+static int h_skin_fail;              /* the next SetMany cannot be written */
+static const void *h_skin_record[H_SKINS];
+static int h_skin_value[H_SKINS], h_skin_birth_of[H_SKINS];
+static int h_skin_count;
+static int h_skin_writes;
+
+static int h_skin_at(const void *record, int add) {
+    int i;
+    for (i = 0; i < h_skin_count; ++i) {
+        if (h_skin_record[i] == record) return i;
+    }
+    if (!add || h_skin_count >= H_SKINS) return -1;
+    h_skin_record[h_skin_count] = record;
+    h_skin_value[h_skin_count] = 0;
+    h_skin_birth_of[h_skin_count] = 0;
+    return h_skin_count++;
+}
+
+static void h_skin_put(const void *record, int tone, int birth) {
+    int i = h_skin_at(record, 1);
+    if (i >= 0) {
+        h_skin_value[i] = tone;
+        h_skin_birth_of[i] = birth;
+    }
+}
+
+static int __stdcall h_skin_drawn(int game) {
+    (void)game;
+    return 1;
+}
+
+static int __stdcall h_skin_of(int game, const void *record) {
+    int i = h_skin_at(record, 0);
+    (void)game;
+    return i < 0 ? 0 : h_skin_value[i] | (h_skin_birth_of[i] << 8);
+}
+
+static int __stdcall h_skin_birth(int game, const void *record) {
+    int i = h_skin_at(record, 0);
+    (void)game;
+    return i < 0 ? 0 : h_skin_birth_of[i];
+}
+
+static int h_skin_ok(int tone) {
+    return (tone >= 1 && tone <= 10) || tone == 15;
+}
+
+static int __stdcall h_skin_set(int game, const void *record, int tone) {
+    int i = h_skin_at(record, 1);
+    (void)game;
+    if (i < 0 || !h_skin_ok(tone)) return 0;
+    h_skin_value[i] = tone;
+    return 1;
+}
+
+static int __stdcall h_skin_set_many(int game, const void *const *records, const int *tones, int count) {
+    int k;
+    (void)game;
+    if (h_skin_fail) {
+        h_skin_fail = 0;
+        return 0;
+    }
+    for (k = 0; k < count; ++k) {
+        if (!h_skin_ok(tones[k])) return 0;
+    }
+    for (k = 0; k < count; ++k) {
+        int i = h_skin_at(records[k], 1);
+        if (i >= 0) h_skin_value[i] = tones[k];
+    }
+    ++h_skin_writes;
+    return 1;
+}
+
 static HMODULE WINAPI h_LoadLibraryExW(LPCWSTR path, HANDLE file, DWORD flags) {
     size_t n = path != NULL ? wcslen(path) : 0;
     static const wchar_t leaf[] = L"VVFP Parentage Export.dll";
@@ -174,6 +252,9 @@ static HMODULE WINAPI h_GetModuleHandleA(LPCSTR name) {
     if (name != NULL && lstrcmpiA(name, "VVFP Head Look.dll") == 0) {
         return h_head_look_there ? H_HEAD_LOOK : NULL;
     }
+    if (name != NULL && lstrcmpiA(name, "VVFP Skin Tones.dll") == 0) {
+        return h_skin_there ? H_SKIN : NULL;
+    }
     return name == NULL ? GetModuleHandleA(NULL) : NULL;   /* no other companion is in this test */
 }
 
@@ -186,6 +267,14 @@ static FARPROC WINAPI h_GetProcAddress(HMODULE module, LPCSTR name) {
         if (lstrcmpA(name, "VvfpHeadLookGet") == 0) return (FARPROC)h_look_get;
         if (lstrcmpA(name, "VvfpHeadLookSet") == 0) return (FARPROC)h_look_set;
         if (lstrcmpA(name, "VvfpHeadLookSetMany") == 0) return (FARPROC)h_look_set_many;
+        return NULL;
+    }
+    if (module == H_SKIN) {
+        if (lstrcmpA(name, "VvfpSkinToneDrawn") == 0) return (FARPROC)h_skin_drawn;
+        if (lstrcmpA(name, "VvfpSkinToneOf") == 0) return (FARPROC)h_skin_of;
+        if (lstrcmpA(name, "VvfpSkinToneSet") == 0) return (FARPROC)h_skin_set;
+        if (lstrcmpA(name, "VvfpSkinToneBirth") == 0) return (FARPROC)h_skin_birth;
+        if (lstrcmpA(name, "VvfpSkinToneSetMany") == 0) return (FARPROC)h_skin_set_many;
         return NULL;
     }
     if (module == H_PARENTAGE) {
@@ -247,6 +336,10 @@ static void h_fresh(void) {
     h_head_look_there = 0;
     h_look_count = 0;
     h_look_writes = 0;
+    h_skin_there = 0;
+    h_skin_fail = 0;
+    h_skin_count = 0;
+    h_skin_writes = 0;
     h_unknown_said = 0;
     h_log_lines = 0;
     h_log_last[0] = '\0';
@@ -325,6 +418,99 @@ static void h_look_rows(void) {
     h_check(h_look_get(HARNESS_GAME, villagers[0]) == VVFP_HEAD_LOOK_AUTO
             && h_look_get(HARNESS_GAME, villagers[1]) == VVFP_HEAD_LOOK_OLD,
             "Reset to original makes the known villager Auto and leaves the unknown one");
+}
+
+/* ---- the shared Change Appearance for All Skin tone list ---------------------------------------------- */
+
+/* Five villagers: 0 tone 4 (born 4), 1 tone 7 (born 2), 2 no tone kept, 3 the game's own (born 9), 4 tone 2
+   (no birth tone kept). */
+static void h_skin_village(unsigned char villagers[5][16]) {
+    h_skin_count = 0;
+    h_skin_writes = 0;
+    h_skin_put(villagers[0], 4, 4);
+    h_skin_put(villagers[1], 7, 2);
+    h_skin_put(villagers[3], 15, 9);
+    h_skin_put(villagers[4], 2, 0);
+}
+
+static void h_skin_rows(void) {
+    static unsigned char villagers[5][16];
+    static vvfp_skin_all all;
+    unsigned int rng = 777u;
+    int i, k, seen[11];
+    h_fresh();
+    vvfp_skin_all_open(&all, HARNESS_GAME);
+    h_check(!all.offered && !vvfp_skin_all_chosen(&all), "no Skin Tones DLL: the list is not offered");
+    all.choice = VVFP_SKIN_ALL_FIRST_TONE;
+    h_check(!vvfp_skin_all_chosen(&all), "a list not offered is never chosen");
+    h_skin_there = 1;
+    vvfp_skin_all_open(&all, HARNESS_GAME);
+    h_check(all.offered && all.choice == VVFP_SKIN_ALL_LEAVE && all.count == 0, "the list opens on Leave as is");
+    h_check(VVFP_SKIN_ALL_FIRST_TONE + VVFP_SKIN_TONE_COUNT == 14, "Leave, Random, Reset, Game's own, ten tones");
+    all.choice = VVFP_SKIN_ALL_FIRST_TONE + 3;
+    vvfp_skin_all_start(NULL, &all);
+    h_check(all.choice == VVFP_SKIN_ALL_LEAVE, "Undo changes puts the list back on Leave as is");
+    h_check(vvfp_skin_all_command(NULL, &all, VVFP_AX_SKIN_LIST, CBN_SELCHANGE) && !vvfp_skin_all_command(NULL, &all,
+            VVFP_AX_SKIN_LIST + 1, CBN_SELCHANGE), "the list's own id only");
+    /* Leave as is: nobody. */
+    h_skin_village(villagers);
+    all.choice = VVFP_SKIN_ALL_LEAVE;
+    all.count = 0;
+    for (i = 0; i < 5; ++i) vvfp_skin_all_plan_add(&all, HARNESS_GAME, villagers[i], &rng);
+    h_check(all.count == 0 && vvfp_skin_all_commit(&all, HARNESS_GAME) && h_skin_writes == 0,
+            "Leave as is changes nobody and writes nothing");
+    /* One tone for everyone: only a change is planned; a villager with none kept counts as the game's own. */
+    all.choice = VVFP_SKIN_ALL_FIRST_TONE + 6;           /* tone 7 */
+    all.count = 0;
+    for (i = 0; i < 5; ++i) vvfp_skin_all_plan_add(&all, HARNESS_GAME, villagers[i], &rng);
+    h_check(all.count == 4, "tone 7: everyone but the one who has it");
+    h_check(vvfp_skin_all_commit(&all, HARNESS_GAME) && h_skin_writes == 1, "the tones are kept in one write");
+    for (i = 0; i < 5; ++i) h_check((h_skin_of(HARNESS_GAME, villagers[i]) & 0xFF) == 7, "everyone is tone 7");
+    vvfp_skin_all_undo(&all, HARNESS_GAME);
+    h_check((h_skin_of(HARNESS_GAME, villagers[0]) & 0xFF) == 4 && (h_skin_of(HARNESS_GAME, villagers[2]) & 0xFF) == 15
+            && (h_skin_of(HARNESS_GAME, villagers[1]) & 0xFF) == 7,
+            "undone when the OK fails later (none kept goes back as the game's own, as it was drawn)");
+    /* Game's own. */
+    h_skin_village(villagers);
+    all.choice = VVFP_SKIN_ALL_OWN;
+    all.count = 0;
+    for (i = 0; i < 5; ++i) vvfp_skin_all_plan_add(&all, HARNESS_GAME, villagers[i], &rng);
+    h_check(all.count == 3 && all.tone[0] == 15, "Game's own: the three with a tone of their own");
+    /* Reset to birth tone: only a villager with a birth tone kept, and only a change. */
+    all.choice = VVFP_SKIN_ALL_BIRTH;
+    all.count = 0;
+    for (i = 0; i < 5; ++i) vvfp_skin_all_plan_add(&all, HARNESS_GAME, villagers[i], &rng);
+    h_check(all.count == 2 && all.record[0] == villagers[1] && all.tone[0] == 2 && all.record[1] == villagers[3]
+            && all.tone[1] == 9, "Reset to birth tone: each to their own birth tone, none for the unknown");
+    /* Random: any of the ten, each villager alone, never the game's own. */
+    for (k = 0; k <= 10; ++k) seen[k] = 0;
+    all.choice = VVFP_SKIN_ALL_RANDOM;
+    for (k = 0; k < 200; ++k) {
+        h_skin_village(villagers);
+        all.count = 0;
+        for (i = 0; i < 5; ++i) vvfp_skin_all_plan_add(&all, HARNESS_GAME, villagers[i], &rng);
+        for (i = 0; i < all.count; ++i) {
+            h_check(all.tone[i] >= 1 && all.tone[i] <= 10, "Random is one of the ten");
+            if (all.tone[i] >= 1 && all.tone[i] <= 10) seen[all.tone[i]] = 1;
+        }
+    }
+    for (k = 1; k <= 10; ++k) h_check(seen[k], "Random reaches every tone");
+    /* A write that fails keeps nothing. */
+    h_skin_village(villagers);
+    all.choice = VVFP_SKIN_ALL_FIRST_TONE;               /* tone 1 */
+    all.count = 0;
+    for (i = 0; i < 5; ++i) vvfp_skin_all_plan_add(&all, HARNESS_GAME, villagers[i], &rng);
+    h_skin_fail = 1;
+    h_check(!vvfp_skin_all_commit(&all, HARNESS_GAME) && (h_skin_of(HARNESS_GAME, villagers[0]) & 0xFF) == 4,
+            "a tone write that fails is told and keeps nothing");
+    /* The price: a tone alone is free while SKIN_TONE_FOR_ALL_FREE is 1; anything else charged keeps the price. */
+    h_check(SKIN_TONE_FOR_ALL_FREE == 1, "a skin tone change alone is free for now (the owner has not decided)");
+    h_check(!vvfp_skin_all_charges(0, &all, 1), "tones alone, free: no charge");
+    h_check(vvfp_skin_all_charges(0, &all, 0), "tones alone, not free: the window's price");
+    h_check(vvfp_skin_all_charges(2, &all, 1) && vvfp_skin_all_charges(2, &all, 0),
+            "tones with another change: the window's full price either way");
+    all.count = 0;
+    h_check(!vvfp_skin_all_charges(0, &all, 0), "no tone changed and nothing else: no charge");
 }
 
 /* ---- each game's per-villager window ---------------------------------------------------------------- */
@@ -454,6 +640,13 @@ static void h_game(void) {
         caf_plan_looks(base, &plan);
         h_check(plan.count == 1 && plan.record[0] == base + 2 * VV2_RECORD_STRIDE,
                 "For All: the women's row reaches the covered women only");
+        h_skin_there = 1;
+        h_skin_count = 0;
+        vvfp_skin_all_open(&caf_skin, 2);
+        caf_skin.choice = VVFP_SKIN_ALL_FIRST_TONE + 4;
+        caf_plan_skins(base, &caf_skin);
+        h_check(caf_skin.count == 3 && caf_skin.record[2] == base + 2 * VV2_RECORD_STRIDE && caf_skin.tone[0] == 5,
+                "For All: the Skin tone list reaches every covered villager, men and women");
         VirtualFree(base, 0, MEM_RELEASE);
     }
 }
@@ -722,6 +915,7 @@ int main(void) {
     h_player = (unsigned char *)VirtualAlloc(NULL, 0x40000, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
 #endif
     h_look_rows();
+    h_skin_rows();
     h_game();
     printf("game %d: %d checks, %d failures\n", HARNESS_GAME, h_checks, h_failures);
     if (h_checks == 0) {

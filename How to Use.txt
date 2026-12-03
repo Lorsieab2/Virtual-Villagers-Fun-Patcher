@@ -746,6 +746,14 @@ clear (transparent) background.
   smaller year by year, as the game scales them), every head and body the
   game has, the mask, the head look, the pose, the direction and the frame.
   Choices marked (patcher) are the patcher's own art.
+- Skin tone: on both tabs and in every game, draw any villager in the game's
+  own art or any of the Skin Tones patch's ten tones (and the held baby in
+  its own), whether or not the patch is in your game. The tones are made from
+  your own game's pictures exactly as the patch makes them. From my save
+  starts at the villager's own tone when the patch has given them one.
+- Villager Details portrait (The Tree of Life and New Believers): choose it
+  under Picture to draw the big figure of the Villager Details screen, in any
+  of its three head facings, with the babies an expecting villager holds.
 - Saving: Save PNG... saves the picture shown at the game's size, 2x or 4x
   (crisp), or a width and height of your own (smooth). Save all in this
   group... and Save the whole village... save everyone into a new folder.
@@ -1619,6 +1627,40 @@ be converted again like any blue one (never a Master or the Chief again).
 Heathens who joined before this patch keep the look they have now; Repair Saves
 & Logs > Restore Heathen Masks... gives their own mask back to villagers who
 already went back. Runs on the Origins upgrades, which the patcher adds with it.
+
+SKIN TONES (ALL FIVE GAMES)
+
+Off by default; on in Owner's Defaults; Select All does not tick it. Every
+villager gets one of ten skin tones (Porcelain, Fair, Light
+golden, Light olive, Copper, Warm brown, Medium brown, Deep brown, Dark,
+Ebony) and is drawn with it in the village, on Villager Details and in island
+event pictures. Babies inherit their tone the way they inherit their heads:
+about 19 in 20 get a tone between their parents' (the average, give or take
+one step), and twins copy the first baby. Now and then (about 1 baby in 20) a
+baby's skin tone is quite different from both parents', just as in real life,
+where a family may carry genes from an ancestor long ago. This is only for fun
+and variety; no real-life offense or controversy is intended. Founders,
+arrivals and everyone already in a village get any tone. Patching makes the
+tones from your own game's pictures: it adds files to the patched game's
+Images folder and takes a few minutes the first time; the game's own pictures
+are never changed. Each villager's tone is kept in the save's own Skin Tones
+file; Start Over clears it. The row's "?" shows a woman and a man in each of the
+ten tones, made from your own game's pictures. Its Settings... button (usable
+while the row is ticked) holds the Preferred skin tone: No preference (the
+default: founders, arrivals, villagers made by events or cheats, and villagers
+already there with no tone and no known parents get any tone), or one tone
+that 4 in 5 of those villagers get, the rest one of the other nine. Babies
+always inherit, whatever is chosen. In The Tree of Life and New Believers the
+baby a villager holds is drawn in the baby's own tone, the one it is born with.
+Each villager's Change Appearance window has a Skin tone list (Game's own or
+any of the ten tones) and Reset to birth tone; a tone change alone costs
+nothing. Change Appearance for All has one Skin tone list for everyone (Leave
+as is, Random, Reset to birth tone, Game's own or one of the ten tones); a
+skin tone change alone costs nothing there too (the owner: "Skin tones and
+gender should be free"), and together with any other change the window's
+full price. In A New Home with Grey Hair at 55, the
+grey heads are drawn in the villager's tone too. Not yet seen in a running
+game.
 
 FOG OF DOOM LETS RED AND ORANGE HEATHENS LISTEN (NEW BELIEVERS)
 

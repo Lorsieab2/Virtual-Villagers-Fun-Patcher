@@ -22,7 +22,7 @@ emulating that code on the vanilla executable.
 - **Make your own**: one tab per subject the renderer offers (a villager; The Lost Children also an
   Esteemed Elder statue), one picker per field: sex, life stage and age (children year by year),
   every head row and body row of the game's sheets, mask, head look, pose, direction, frame, head
-  turn, carried item, litter, shadow... Choices marked **(patcher)** are the patcher's own art.
+  turn, carried item, litter, shadow, skin tone... Choices marked **(patcher)** are the patcher's own art.
 - **Text**: any text in the game's own fonts (Arial Bold and Burweed, and Burweed ICG when it is
   installed) and the colours the game uses. Letters the font has are drawn exactly as the game's own
   text draw draws them. Anything else (accents, other scripts, symbols, emoji) is made in the font's
@@ -110,7 +110,30 @@ Each game's own page has the drawing rules with their addresses, the proofs and 
 | The Lost Children | village compositor `0x445B50` | heads 0-29 (young and old), bodies 0-29, actions; every carried item (26 + 54 collectables) | child, adult, elder (old head from 55), dead (skeleton), Esteemed Elder statues (8) | walk, bending, sitting, arms out, two in-the-air poses, resting, swimming | Origins masks (from the shipped Origins DLL), head look, Elder Totems statues | about 13,300 records on the stock exe; about 4,800 on the patched exe with the real mask code |
 | The Secret City | villager handler `0x4605F0` (+ action overlay) | heads 0-29 (young and old), bodies 0-29 (29 = the Tribal Chief's robe); every carried item (52 + 54 collectables) | child (body age/700+0.5, head (age/14+80)/100), adult, elder, dead (skeleton) | 25 animation frames (walk 17-24 in 4 directions, 17 action poses), 8 head facings, height, swimming | Origins masks (ported from the companion's `VV3WorldMaskDrawAt`), head look | about 6,000 cases on the stock exe through the game's own resource table, atlases, camera and wrappers |
 | The Tree of Life | village figure `0x467DA0`, Villager Details figure `0x45F550` | heads 0-29 (`00` young, `10` old), bodies 0-29 (29 = chief outfit); every carried item (70 + 54 collectables) | child (every year), adult, elder, dead (skeleton), ghost (60 %) | 8 walking steps x 4 directions, 17 action poses, held, standing in water; the Details portrait (3 facings, an expecting mother's babies) | Origins masks in the village and the Details portrait, head look | 2,304 combined states plus every pose x direction, skeletons, ghosts, water, items; masks on the patcher's own bytes; Details figure |
-| New Believers | village draw `0x4720E0` | heads 0-29 (young and old halves), bodies 0-29, actions; every carried item (80 + 54 collectables) | child (per age unit), adult, elder, dead (skeleton, the save's frame) | walk (8 x 4), action poses 32-48, 8 head turns, swimming | the native heathen masks (Blue, Orange, Red, Purple, Chief), the Origins cosmetic mask (as the patcher's mask flip makes the game draw it), head look | the real loader on the real `animpts.dat` (all 50 x 4 records); over 1,300 records through `0x4720E0` |
+| New Believers | village draw `0x4720E0`, Villager Details figure `0x466C40` | heads 0-29 (young and old halves), bodies 0-29, actions; every carried item (80 + 54 collectables) | child (per age unit), adult, elder, dead (skeleton, the save's frame) | walk (8 x 4), action poses 32-48, 8 head turns, swimming; the Details portrait (3 facings, an expecting mother's babies) | the native heathen masks (Blue, Orange, Red, Purple, Chief), the Origins cosmetic mask (as the patcher's mask flip makes the game draw it; in the Details portrait the patcher's `bigheads_masks.png`), head look | the real loader on the real `animpts.dat` (all 50 x 4 records); over 1,300 records through `0x4720E0`; over 100 Details figures through `0x466C40` |
+
+## Skin tones (`src/vv_pictures_skin.py`)
+
+The owner, 2026-12-02: "picture studio should have every single option no matter what". Every villager
+picture in all five games, on From my save and Make your own, has **Skin tone** ("Game's own" and the Skin
+Tones patch's ten tones, `src/vv_skin_tones.py`) and **Baby's skin tone** (the held baby, `carrying.png` cell 3),
+whether or not the Skin Tones patch is in the game.
+
+- **From my save** starts at the villager's own tone when `Skin Tones - Save <S>.dat` keeps one
+  (`vv_pictures_common.skin_tones_by_rank`: each byte goes to the one villager with the identity
+  `VVFP Skin Tones.dll` stores, the Head Looks' identity, never guessed when two share it), else "Game's own".
+  The baby starts as the patch draws it: The Tree of Life and New Believers draw the held baby in the tone
+  kept for it at the conception (the high four bits), and with none kept the Studio uses the carrier's own
+  tone; A New Home, The Lost Children and The Secret City draw it in the game's own art.
+- **The draws**: a toned plan is the game's plan with each head, body and action sheet's draw (and the held
+  baby's) taken from the tone's copy, named as the DLL names it (`vvfp_skin_<NN>_<sheet>`, the same cell). Shadows,
+  masks, items, skeletons and ripples keep the game's own art.
+- **The pixels**: the tone's copy is made from the player's own sheet exactly as the patcher makes the sheets
+  it installs (`vv_skin_tone_art`: the owner's shipped marking -- a tone's own soft-edged cut, else the
+  sheet's mask -- else the colour rule; then the recolour). A tone's shading reads only its own row of cells,
+  so the Studio makes one row of cells at a time, the row the cell is cut from, and keeps it while the
+  window is open. `tests/test_pictures_skin.py` holds the Studio's cells to `write_tone_sheets`' files pixel
+  for pixel, on made-up sheets and on the game's own sheets of all five games.
 
 ## Carried items (`src/vv_pictures_carried.py`)
 
@@ -154,8 +177,8 @@ the full list with the jobs that carry each item and the addresses:
 
 Said plainly, game by game in each page; in short:
 
-- **Screens other than the village**: the Villager Details portrait is drawn for The Tree of Life only.
-  A New Home, The Lost Children, The Secret City and New Believers draw their village figure; their
+- **Screens other than the village**: the Villager Details portrait is drawn for The Tree of Life and New
+  Believers. A New Home, The Lost Children and The Secret City draw their village figure; their
   Details portraits (enlarged draws, which The Lost Children's enlarging blit does not match the
   nearest-pixel model for at 150 %, 172 % and 186 %), the map overview and dialog figures are not drawn.
 - **Transient effects** are left out: the selection ring and splash/sparkle particles (A New Home draws
@@ -165,7 +188,9 @@ Said plainly, game by game in each page; in short:
   saved either; From my save offers what the game gives back on loading (the baby while expecting).
 - **Masks**: The Secret City's mask placement is checked against the companion's C source, not by
   running the companion; New Believers' cosmetic mask is proven by giving the emulated stock exe the
-  flipped fields, not by running the patched exe.
+  flipped fields, not by running the patched exe, and its Details mask is read from the builder's source.
+- **Skin tones** are proven against the patcher's own sheet maker, not by running `VVFP Skin Tones.dll`: which
+  draws it swaps is the DLL's own list (`scripts/build_skin_tones_feature.py`), not emulated here.
 
 ## Patcher bugs found along the way (fixed in v1.35.86)
 

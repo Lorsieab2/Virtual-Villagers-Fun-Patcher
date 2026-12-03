@@ -85,10 +85,14 @@ class Disk:
         return INVALID, 4
 
     def _attrs_ex(self, p):
-        value, _ = self._attrs(p.wstring(p.arg(0)))
+        path = p.wstring(p.arg(0))
+        value, _ = self._attrs(path)
         if value == INVALID:
             return 0, 12
-        p.write(p.arg(2), struct.pack("<I", value) + bytes(32))
+        data = self.files.get(path.lower())
+        size = len(data) if isinstance(data, (bytes, bytearray)) else 0
+        # WIN32_FILE_ATTRIBUTE_DATA: the attributes, three FILETIMEs, then the size's high and low halves.
+        p.write(p.arg(2), struct.pack("<I", value) + bytes(24) + struct.pack("<II", 0, size))
         return 1, 12
 
     def _open(self, path: str):
@@ -176,10 +180,10 @@ GAMES = {
 class Game:
     """One game in the emulator with the DLL started and a village of `villagers` (name, sex, age, head)."""
 
-    def __init__(self, game: int, exe: bytes, *, start: bool = True, slot: int = 1):
+    def __init__(self, game: int, exe: bytes, *, start: bool = True, slot: int = 1, dll: Path = DLL):
         self.game = game
         self.g = GAMES[game]
-        self.p = Process(exe, DLL)
+        self.p = Process(exe, dll)      # another companion of the same store may be run in the same village
         self.disk = Disk(self.p)
         self.p.tick = 1_000_000
         self.g = dict(self.g)

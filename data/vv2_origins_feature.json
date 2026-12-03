@@ -17,7 +17,7 @@
     {
       "source": "assets/origins/VVFP VV2 Origins Icons.dll",
       "destination": "VVFP VV2 Origins Icons.dll",
-      "sha256": "4785C552DBE07E5C66D5A730BD16E37BC29216736AF93B1C2D6167482B85B2AC"
+      "sha256": "8232D4BBC86A3716550E902EC17CEA1370DA37A0270915B72E38B94A9F1FF35C"
     },
     {
       "source": "assets/save_reset/VVFP Save Reset.dll",
@@ -27,7 +27,7 @@
     {
       "source": "assets/head_look/VVFP Head Look.dll",
       "destination": "VVFP Head Look.dll",
-      "sha256": "ECF5CA7134E6E3948FDE866070D12D80DA00C5F891175A8D0C2D27473082B2CD"
+      "sha256": "719F728169BA309CCF39D4028B3845BAB7CF3C8F5822CBF35B7D86A5AA3AE9FB"
     }
   ],
   "pe_append_transaction": {

@@ -14,8 +14,8 @@
     {
       "source": "data/candidates/VVFP VV5 Task9 Origins Icons.dll",
       "destination": "VVFP Origins Icons.dll",
-      "sha256": "07BA0A2FCA426553D195FC66DC6342A6DBA4A55B0F99B661ACF694EA9480B18F",
-      "size": 1902592
+      "sha256": "DE2B70F47041E4FC416F4CA392CD209E50D6B4102F9E1EA0309162ED0332A34B",
+      "size": 1907200
     },
     {
       "source": "assets/vv5_bighead_masks/bigheads_masks.png",
@@ -32,7 +32,7 @@
     {
       "source": "assets/head_look/VVFP Head Look.dll",
       "destination": "VVFP Head Look.dll",
-      "sha256": "ECF5CA7134E6E3948FDE866070D12D80DA00C5F891175A8D0C2D27473082B2CD",
+      "sha256": "719F728169BA309CCF39D4028B3845BAB7CF3C8F5822CBF35B7D86A5AA3AE9FB",
       "size": 136704
     }
   ],
@@ -572,7 +572,7 @@
     },
     "companion_c": {
       "path": "native/vv5_task9_origins/vv5_task9_origins.c",
-      "source_text_sha256": "C037087448CF2E4E3925C26D3920748BF7CEAEAA3CDE101A984262941CA4E064"
+      "source_text_sha256": "62E438824A504A32833AB1DB7030EC32E05E1A17A88071FEF9FE15CC3A1D8A23"
     },
     "companion_def": {
       "path": "native/vv5_task9_origins/vv5_task9_origins.def",
@@ -580,7 +580,7 @@
     },
     "companion_rc": {
       "path": "native/vv5_task9_origins/vv5_task9_origins.rc",
-      "source_text_sha256": "7911C92C189C4D874035C9B98F5DBCC5327E776D303C03F0D4D6485492902FF8"
+      "source_text_sha256": "899CC02AA8A763998F13702C8C56B6BC734031AD0EFA4DD31BDE2635B9D9179E"
     },
     "companion_builder": {
       "path": "scripts/build_vv5_task9_origins_dll.ps1",
@@ -852,5 +852,5 @@
       }
     ]
   },
-  "task9_map_canonical_sha256": "98ADE87F62CF7CAEC2A770737B05825830B9938155242F134D32FC96F73E6E9D"
+  "task9_map_canonical_sha256": "CACDDFFE4CEEA2DC405FD3AC6422CC0169B7D52F8B76F9F1E201FF8CD75A4DFE"
 }

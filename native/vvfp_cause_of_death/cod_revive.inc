@@ -70,7 +70,7 @@ static FARPROC rvs_export(const char *dll, const char *name) {
    stays good for the game's life.  One not found yet -- its companion not installed, or not loaded yet -- is looked
    for again every RVS_RETRY lookups on the tick, and always on a departure (rvs_fresh), so a departure asks exactly
    what it asked before. */
-enum { RVS_HEAD_LOOK, RVS_PRESENTATION, RVS_ORIGINAL, RVS_TRAITS, RVS_VV1_PARENTS, RVS_MASKS, RVS_LOOKUPS };
+enum { RVS_HEAD_LOOK, RVS_PRESENTATION, RVS_ORIGINAL, RVS_TRAITS, RVS_VV1_PARENTS, RVS_MASKS, RVS_SKIN, RVS_LOOKUPS };
 #define RVS_RETRY 64u
 static FARPROC rvs_found[RVS_LOOKUPS];
 static HMODULE rvs_mask_module;
@@ -98,6 +98,22 @@ static int rvs_masks_loaded(void) {
         rvs_mask_module = GetModuleHandleA(VV_MASK_ORIGINS[g_game]);
     }
     return rvs_mask_module != NULL;
+}
+
+/* The skin tone "VVFP Skin Tones.dll" keeps for the villager in `record` (VvfpSkinToneOf: the tone in the low
+   byte, the birth tone in the next), into `e` (snapshot version 2).  The export is found once (rvs_export_at). */
+static void rvs_skin(vv_rs_entry *e, const unsigned char *record) {
+    rvs_record_fn of = (rvs_record_fn)(void *)rvs_export_at(RVS_SKIN, "VVFP Skin Tones.dll", "VvfpSkinToneOf");
+    int kept;
+    if (of == NULL) {
+        return;
+    }
+    kept = of(g_game, record);
+    if (kept != 0 && (kept & ~0xFFFF) == 0) {       /* 0: nothing kept for them (no tone given yet) */
+        e->skin_tone = kept & 0xFF;
+        e->skin_birth = (kept >> 8) & 0xFF;
+        e->flags |= VV_RS_SKIN;
+    }
 }
 
 /* What the patcher's own files keep for the villager in `record` (index `index`), into `e`. */
@@ -158,6 +174,7 @@ static void rvs_sidecars(vv_rs_entry *e, int index, const unsigned char *record)
             e->flags |= VV_RS_PARENTS;
         }
     }
+    rvs_skin(e, record);
 }
 
 /* WHAT THE PATCHER'S FILES KEEP, ASKED WHILE THE VILLAGER IS STILL THERE (Codex, PR #880).  Every departure reaches
@@ -179,6 +196,7 @@ typedef struct {
     int original_head, original_body, original_mask;
     int parent_looks[4];
     char father[VV_RS_NAME], mother[VV_RS_NAME];
+    int skin_tone, skin_birth;        /* VV_RS_SKIN */
 } rvs_side;
 
 static rvs_side rvs_kept[RECORDS_MAX];
@@ -204,6 +222,8 @@ static void rvs_side_from(rvs_side *s, const vv_rs_entry *e, unsigned int who) {
     memcpy(s->parent_looks, e->parent_looks, sizeof s->parent_looks);
     memcpy(s->father, e->father, VV_RS_NAME);
     memcpy(s->mother, e->mother, VV_RS_NAME);
+    s->skin_tone = e->skin_tone;
+    s->skin_birth = e->skin_birth;
 }
 
 static void rvs_side_to(vv_rs_entry *e, const rvs_side *s) {
@@ -218,6 +238,8 @@ static void rvs_side_to(vv_rs_entry *e, const rvs_side *s) {
     memcpy(e->parent_looks, s->parent_looks, sizeof e->parent_looks);
     memcpy(e->father, s->father, VV_RS_NAME);
     memcpy(e->mother, s->mother, VV_RS_NAME);
+    e->skin_tone = s->skin_tone;
+    e->skin_birth = s->skin_birth;
 }
 
 /* The answers for record `index` (present) asked now and kept. */
@@ -322,6 +344,7 @@ static void revive_saved(int slot) {
         return;                           /* kept in memory for the next save */
     }
     if (result == VV_SIDECAR_LOAD_VALID) {
+        (void)vv_rs_upgrade(rvs_file);    /* a version-1 file: written back as version 2 */
         count = ((const unsigned int *)rvs_file)[3];
     }
     for (i = 0; i < rvs_pending_count; ++i) {

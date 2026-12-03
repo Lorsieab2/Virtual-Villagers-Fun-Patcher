@@ -1116,6 +1116,25 @@
       ]
     },
     {
+      "ids": ["vv1_skin_tones", "vv2_skin_tones", "vv3_skin_tones", "vv4_skin_tones", "vv5_skin_tones"],
+      "guide": [
+        "Off by default; on in Owner's Defaults; Select All does not tick it.",
+        "Every villager gets one of ten skin tones and is drawn with it. Babies inherit it as they inherit heads:",
+        "about 19 in 20 get a tone between their parents' (the average, give or take one step); twins copy the first baby.",
+        "Needs Write Births and Conceptions Log to Text File, so babies inherit from both parents (A New Home: the only way); ticking this ticks it.",
+        "Now and then (about 1 baby in 20) a baby's skin tone is quite different from both parents', just as in real life,",
+        "where a family may carry genes from an ancestor long ago. This is only for fun and variety;",
+        "no real-life offense or controversy is intended.",
+        "Patching makes the tones from your own game's pictures: it adds files to the patched game's Images folder and takes a few minutes the first time.",
+        "Its Settings... button (usable while it is ticked) holds the Preferred skin tone: no preference, or a tone 4 in 5 randomly made villagers get.",
+        "Change Appearance has a Skin tone list (Game's own or a tone) and Reset to birth tone; a tone change alone costs nothing.",
+        "Change Appearance for All has one Skin tone list for everyone; a tone change alone costs nothing there too.",
+        "New Believers: the Heathens get tones too; their masks and face paint always keep the game's own art.",
+        "A Heathen couple's baby inherits like any baby (Heathen Tribe Expansion and Evolution); converting keeps the tone.",
+        "Not yet seen in a running game."
+      ]
+    },
+    {
       "ids": ["vv5_fog_of_doom_every_heathen_listens"],
       "guide": [
         "Off by default; on in Owner's Defaults; Select All does not tick it. Cast the Fog of Doom God Power first.",
@@ -1588,6 +1607,7 @@
     "heathen_tribe_births_multiplier": {"title": "0.1-10x Heathen Tribe Births", "guide": ["Heathen Tribe Expansion and Evolution (New Believers): how often the Heathen tribe conceives a baby, each through a couple's visible embrace.", "Only while Heathen tribe grows is ticked: unticked, no Heathen baby is conceived (babies on the way are still born).", "At 1 about one conception for the whole tribe every 6 real hours on Normal speed; 10 is ten times as often, 0.1 a tenth.", "A woman and a man have babies: a couple, or a Heathen titled Parent with a Heathen of the other sex.", "Twins and triplets only with Medicine at level 3. 1 unless moved, Owner's Defaults too. Patch again after a change."]},
     "heathen_arrivals_multiplier": {"title": "0-10x New Heathen Arrivals", "guide": ["Heathen Tribe Expansion and Evolution (New Believers): new Heathens join the camp from elsewhere. Untick New Heathens arrive for none (0).", "At 1 about one arrival every 48 real hours on Normal speed: one to four Heathens, sometimes a couple with up to two children.", "10 is ten times as often, -10 a tenth. Arrivals keep coming after The Last Heathen. Off in Default Patches; 1 in Owner's Defaults.", "A growing camp makes The Last Heathen harder to reach, or impossible. Patch again after a change."]},
     "heathen_show_percent": {"title": "Show actions", "guide": ["Heathen Tribe Expansion and Evolution (New Believers): of an idle adult Heathen's choices, the percent that are a show action:", "a harvest that takes nothing, a visit to a building or a place on the island, a chat with a Heathen or an idle believer, practising a skill, a show meal or praying at the mud hut;", "a child may bring a mushroom or a collectible home (only its picture: nothing is picked or counted). The rest are the game's own Heathen life.", "1 to 100, 25 unless moved (about 1 choice in 4). None of it changes anything of your believers'. Patch again after a change."]},
+    "skin_tone_preferred": {"title": "Preferred skin tone", "guide": ["Skin Tones (The Secret City, The Tree of Life, New Believers): which skin tone randomly made villagers get.", "No preference (the default): founders, arrivals, villagers made by events or cheats, and villagers already there with no tone and no known parents each get any of the ten tones.", "A tone chosen: 4 in 5 of those villagers get that tone, the rest one of the other nine.", "Babies always inherit from their parents, whatever is chosen here. Usable only while Skin Tones is ticked. Patch again after a change."]},
     "heathen_keep_blue": {"title": "Keep every new Heathen blue", "guide": ["Heathen Tribe Expansion and Evolution (New Believers): every new arrival and every Heathen baby wears the blue mask.", "Unticked (the default), they are 90% blue, 7% orange and 3% red; the mask colour changes how a Heathen acts (red ones chase and scare).", "The puzzles' Heathens keep their own masks. Patch again after a change."]},
     "sharp_picture_fit": {"title": "Black bars or stretch", "guide": ["Sharp Full Screen Picture (4K Filter): how the picture fills a screen wider than the game.", "Black bars (the default) keep the picture's shape, with bars at the sides; a click on a bar does nothing.", "Stretch fills the whole screen; everything looks a little wider.", "Patch again after a change."]},
     "heathen_tribe_max": {"title": "Heathen tribe grows and its size", "guide": ["Heathen Tribe Expansion and Evolution (New Believers): tick Heathen tribe grows for Heathen babies, up to the tribe size.", "Unticked (the default): no Heathen is conceived. Island events and New Heathen Arrivals can still bring Heathens.", "The size: 10 up to what the game can hold, babies on the way counted. Near it growth slows; at it, it waits.", "Nobody is ever removed. A camp with few children gets babies twice as often and families as arrivals.", "Owner's Defaults: ticked at 50. Patch again after a change."]},
@@ -1614,7 +1634,7 @@
         "0.1-10x Tech Cost (all five games), Classic VV Difficulty, Change Sex and Gender Presentation, More Frequent Island Events,",
         "The Golden Child May Be Born Female (50:50), One-Time Collectibles Appear Again, Village Solidarity, Esteemed Elders in Every Game,",
         "Fog of Doom Lets Red and Orange Heathens Listen, No Restrictions on Fog of Doom Conversions, Former Villagers Keep Aging Among the Heathens,",
-        "Heathen Tribe Expansion and Evolution, Former Villagers Among the Heathens Leave Skeletons, Max Divine Energy Continues to Increase,",
+        "Heathen Tribe Expansion and Evolution, Former Villagers Among the Heathens Leave Skeletons, Max Divine Energy Continues to Increase, Skin Tones,",
         "the 0.1-10x sliders and the island event controls (Content Notes, every Content Filter, No Safeguards) are not ticked either."
       ]
     },
@@ -1630,7 +1650,7 @@
         "Scrolling Popups, More Island Events, Isola Grand Event Collection, Every Island Event Can Happen, both Island Events Scale patches, One-Time Collectibles Appear Again,",
         "the 0.1-10x sliders and the island event controls. Respecting the Legacy of Isola, Heathens Keep Their Masks When Converted, Memorial Actions Can Also Occur at the Heathen Hovel,",
         "Shrine to the Ancestors, both Fog of Doom patches, Practicing Devotion Builds Faith and Divine Energy, Esteemed Elders in Every Game,",
-        "the three Heathen aging patches, Revive Buried/Disappeared Villagers, Max Divine Energy Continues to Increase, the 4K Filter."
+        "the three Heathen aging patches, Revive Buried/Disappeared Villagers, Max Divine Energy Continues to Increase, the 4K Filter, Skin Tones."
       ]
     },
     "owners_defaults": {

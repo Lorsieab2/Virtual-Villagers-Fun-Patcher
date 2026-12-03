@@ -239,9 +239,22 @@ PATCHER_SETTINGS: frozenset[str] = frozenset({
     # Sharp Full Screen Picture (4K Filter)'s Settings window (src/vv_fun_patcher.py _write_sharp_picture_choice):
     # "bars" or "stretch", beside "VVFP Sharp Picture.dll".
     "VVFP Sharp Picture.txt",
+    # Skin Tones' preferred skin tone (src/vv_fun_patcher.py _write_skin_tone_choice), beside "VVFP Skin Tones.dll".
+    "VVFP Skin Tones.txt",
 })
 
+# Files the patcher MAKES at patch time from the player's own game art, so no manifest names them one by one:
+# by the start of their path (forward slashes, compared casefolded).
+MADE_IN_PLACE: dict[str, str] = {
+    # Skin Tones (src/vv_skin_tone_art.py): each tone's copy of a head / body sheet, "vvfp_skin_NN_<the stock
+    # name>"; "VVFP Skin Tones.dll" points the game's own sprite loader at them by name in Images.
+    "Images/vvfp_skin_": _GAME_IMAGE,
+    # ...and its stamp: what those sheets were made from, kept beside them so a second patch is quick.
+    "Images/vvfp-skin-tones.json": "describes the Skin Tones sheets beside it in Images; made and replaced with them",
+}
+
 _IN_PLACE = {key.casefold() for key in GAME_READS_IN_PLACE}
+_MADE_IN_PLACE = tuple(key.casefold() for key in MADE_IN_PLACE)
 _PATCHER_READS = {key.casefold() for key in PATCHER_READS | PATCHER_SETTINGS}
 _PATCHER_READ_FOLDERS = tuple(folder.casefold() for folder in PATCHER_READ_FOLDERS)
 
@@ -322,8 +335,9 @@ def normalized_destination(destination: str) -> str:
 
 
 def stays_in_place(destination: str) -> bool:
-    """True for a file the game engine itself opens by its own path."""
-    return normalized_destination(destination).casefold() in _IN_PLACE
+    """True for a file the game engine itself opens by its own path (or one MADE_IN_PLACE)."""
+    key = normalized_destination(destination).casefold()
+    return key in _IN_PLACE or key.startswith(_MADE_IN_PLACE)
 
 
 def installed_relative_path(destination: str) -> PurePosixPath:

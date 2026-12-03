@@ -1223,8 +1223,9 @@ class ManifestTests(unittest.TestCase):
         # 89 with Esteemed Elders in Every Game (vv2_esteemed_elders), no executable byte -- its companion writes the
         # panel's and the burial's elder tests at run time; 90 with Revive Buried/Disappeared
         # Villagers (vv2_revive_from_graves), no executable byte -- its flag file the Story / Cheat
-        # Upgrades companion reads.
-        self.assertEqual(len(feature_ids), 90)
+        # Upgrades companion reads; 91 with Skin Tones (vv2_skin_tones), no executable byte -- its companion writes
+        # the two engine draws' sites at run time.
+        self.assertEqual(len(feature_ids), 91)
         expected_safety_offsets = {
             # Unbounded slot-scan guards: trampoline + cave per site.
             0x4C82E, 0x73D30,   # scan at 0x44C823
@@ -4191,6 +4192,8 @@ class StockIntegrationTests(unittest.TestCase):
                 "vv2_story_cheat_upgrades_cost_tech_points",
                 # Revive Buried/Disappeared Villagers: requires Story / Cheat Upgrades too.
                 "vv2_revive_from_graves",
+                # Skin Tones: a companion that writes the engine draws' sites at run time.
+                "vv2_skin_tones",
                 "vv2_firepit_dry_grass_above_wood",
                 "vv2_fix_vanilla_bugs",
                 "vv2_cause_of_death",

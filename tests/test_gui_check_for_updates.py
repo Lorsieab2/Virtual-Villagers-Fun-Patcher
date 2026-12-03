@@ -163,6 +163,8 @@ class ReleasesLinkTests(unittest.TestCase):
                "vv_startup_questions", "vv_graves", "vv_lost_titles", "vv1_parents_restore",
                # Restore Heathen Masks (New Believers, the owner, 2026-11-22).
                "vv5_heathen_masks_restore",
+               # Skin Tones: the tone table and rules, the patch-time tone pictures, the "?" preview (2026-11-28).
+               "vv_skin_tones", "vv_skin_tone_art", "vv_skin_tone_preview",
                "vv_corrupt_skills", "vv_golden_child_revive", "vv5_heathen_ages", "vv_reconcile", "vv_reconcile_view", "vv_titles_file", "vv_history_revision",
                "vv_original_look", "vv_misfiled_records", "vv_sex_changes",
                # Revive's snapshots made afterwards by Repair Saves & Logs (v1.35.101).
@@ -247,7 +249,7 @@ class ReleasesLinkTests(unittest.TestCase):
                "vv_cie_library_window", "vv_cie_graph",
                # Picture Studio (the owner, 2026-10-31): its window, the shared image code and each game's
                # renderer, found by name (importlib) and so listed here for the release zip.
-               "vv_picture_studio", "vv_unicode_font", "vv_picture_image", "vv_pictures_common", "vv_pictures_carried", "vv_pictures_vv1", "vv_pictures_vv2",
+               "vv_picture_studio", "vv_unicode_font", "vv_picture_image", "vv_pictures_common", "vv_pictures_carried", "vv_pictures_skin", "vv_pictures_vv1", "vv_pictures_vv2",
                "vv_pictures_vv3", "vv_pictures_vv4", "vv_pictures_vv5",
                # Its Text tab (the owner, 2026-11-01).
                "vv_pictures_text_tab", "vv_pictures_text", "vv_glyph_maker",
@@ -488,20 +490,27 @@ class ReleasesLinkTests(unittest.TestCase):
             ("vv_unicode_font", {"vv_font_glyphs", "vv_picture_image"}),
             ("vv_pictures_text", {"vv_picture_image", "vv_glyph_maker", "vv_font_glyphs"}),
             ("vv_glyph_maker", {"vv_picture_image"}),
-            ("vv_picture_image", set()),
+            # A toned sheet's name ("vvfp_skin_NN_<sheet>") is made by vv_pictures_skin (function-level).
+            ("vv_picture_image", {"vv_pictures_skin"}),
+            # Skin Tones in Picture Studio: the patch's own marking and recolour, and the tones' names.
+            ("vv_pictures_skin", {"vv_picture_image", "vv_skin_tone_art", "vv_skin_tones"}),
             # The Everything tab: its asset code, which reads each game's table (by name) and the JPEG reader.
             ("vv_picture_studio_everything", {"vv_picture_image", "vv_pictures_assets"}),
             ("vv_pictures_assets", {"vv_picture_image", "vv_jpeg"}),
             ("vv_jpeg", {"vv_picture_image"}),
             *((f"vv_assets_vv{n}", {"vv_picture_image", "vv_pictures_assets"}) for n in range(1, 6)),
-            ("vv_pictures_common", {"vv_picture_image", "vv_log_tools", "vv_save_backup", "vv_save_layout"}),
+            # ...and the Skin Tones file's kept tones (vv_skin_tones).
+            ("vv_pictures_common", {"vv_picture_image", "vv_log_tools", "vv_save_backup", "vv_save_layout",
+                                    "vv_skin_tones"}),
             # ...and every item a villager can carry, named (vv_pictures_carried).
             ("vv_pictures_carried", {"vv_picture_image"}),
-            *((f"vv_pictures_vv{n}", {"vv_picture_image", "vv_pictures_common", "vv_pictures_carried"})
+            *((f"vv_pictures_vv{n}", {"vv_picture_image", "vv_pictures_common", "vv_pictures_carried",
+                                      "vv_pictures_skin"})
               for n in (1, 3, 4, 5)),
             # The Lost Children's Elder Totems store, read and bound to the save by Repair's own reader
             # (function-level; Codex, PR #660).
-            ("vv_pictures_vv2", {"vv_picture_image", "vv_pictures_common", "vv_pictures_carried", "vv_vv2_totem_store"}),
+            ("vv_pictures_vv2", {"vv_picture_image", "vv_pictures_common", "vv_pictures_carried", "vv_vv2_totem_store",
+                                 "vv_pictures_skin"}),
             # Each game's module: the page's words, and the speed found as Back Up Saves finds it.
             # ...and each game's Death and graves lines (src/vv_game_mechanics_death.py) and Island events catalog.
             *((f"vv_game_mechanics_vv{n}", {"vv_game_mechanics", "vv_save_backup", "vv_game_mechanics_life",

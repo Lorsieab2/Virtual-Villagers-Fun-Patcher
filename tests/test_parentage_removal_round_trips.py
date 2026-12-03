@@ -153,6 +153,10 @@ class ParentageRemovalRoundTripTests(unittest.TestCase):
                 # installed, which is why the baseline drops only the feature
                 # being removed rather than re-resolving the request.
                 selected = patcher.resolve_fun_patch_ids(requested, game_id=game_id)
+                # A row that requires the parentage feature (Skin Tones keeps its tones in the parentage
+                # log) cannot stay installed without it, so it is left out of both builds: the feature is
+                # removed from an image that holds everything it can be removed from.
+                selected = [item for item in selected if item == feature_id or feature_id not in needs(item)]
                 baseline = [item for item in selected if item != feature_id]
 
                 for mode in MODES:
