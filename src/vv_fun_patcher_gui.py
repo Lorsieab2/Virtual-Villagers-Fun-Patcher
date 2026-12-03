@@ -105,6 +105,7 @@ from vv_fun_patcher import (
     clear_patch_warnings,
     patch_warnings,
     set_heathen_evolution,
+    set_sharp_picture_fit,
     SKIN_TONE_PREFERRED_DEFAULT,
     set_skin_tone_preferred,
     conflict_ids,
@@ -239,9 +240,16 @@ PATCH_SETTINGS_ROWS = {
                                 ("heathen_tribe_births_multiplier", "heathen_arrivals_multiplier",
                                  "heathen_show_percent", "heathen_keep_blue", "heathen_tribe_max",
                                  "heathen_room_kept", "heathen_change_multiplier", "heathen_busyness")),
+    # Sharp Full Screen Picture (4K Filter): black bars or stretch (the owner, 2026-11-27).
+    "sharp_picture": ("_fill_sharp_picture_settings", ("sharp_picture_fit",)),
     # Skin Tones (The Secret City, The Tree of Life, New Believers): the preferred skin tone.
     "skin_tones": ("_fill_skin_tones_settings", ("skin_tone_preferred",)),
 }
+# Sharp Full Screen Picture (4K Filter)'s Settings window (_fill_sharp_picture_settings): its words.
+SHARP_PICTURE_SETTINGS_INTRO = "How the sharp picture fills a screen wider than the game. Patch again after a change."
+SHARP_PICTURE_BARS_LABEL = "Keep the picture's shape: black bars at the sides (a click on a bar does nothing)"
+SHARP_PICTURE_STRETCH_LABEL = "Stretch the picture to fill the whole screen"
+SHARP_PICTURE_SETTINGS_TEXTS = (SHARP_PICTURE_SETTINGS_INTRO, SHARP_PICTURE_BARS_LABEL, SHARP_PICTURE_STRETCH_LABEL)
 # Rows whose Settings... button works only while the row is ticked (the owner, 2026-11-28, Skin Tones: "settings only
 # while on"), by the id after "vvN_".
 PATCH_SETTINGS_ONLY_WHEN_TICKED = frozenset({"skin_tones"})
@@ -407,6 +415,8 @@ FORMER_VILLAGERS_AGE_ID = "vv5_former_villagers_keep_aging"
 FORMER_SKELETONS_ID = "vv5_former_villager_heathens_leave_skeletons"
 # Max Divine Energy Continues to Increase (New Believers; the owner, 2026-11-25).
 DIVINE_ENERGY_CAP_ID = "vv5_max_divine_energy_increases"
+# Sharp Full Screen Picture (4K Filter) (New Believers first; the owner, 2026-11-27: "off by default").
+SHARP_PICTURE_IDS = ["vv5_sharp_picture"]
 # What Owner's Defaults sets both sliders to (the owner, 2026-11-07: "set the sliders to 2x").
 OWNERS_DEFAULT_SLIDER = 2
 
@@ -572,6 +582,9 @@ DEFAULT_OFF_FUN_PATCH_IDS = frozenset(
     # Max Divine Energy Continues to Increase (New Believers; the owner, 2026-11-25: "owners defaults on only for the
     # divine energy cap"): off here and in Select All, on in Owner's Defaults.
     + [DIVINE_ENERGY_CAP_ID]
+    # Sharp Full Screen Picture (4K Filter): off by default (the owner, 2026-11-27); Owner's Defaults ticks it
+    # (the owner, 2026-11-28: "yes"), as every default-off row it does not name; Select All likewise.
+    + SHARP_PICTURE_IDS
     # Respecting the Legacy of Isola (New Believers): off by default, on in
     # Owner's Defaults and Select All (it ticks its five pieces there too).
     + [LEGACY_OF_ISOLA_FUN_PATCH_ID]
@@ -1917,6 +1930,7 @@ class App(tk.Tk):
             self.heathen_arrivals_var = tk.DoubleVar(value=HEATHEN_ARRIVALS_DEFAULT or HEATHEN_ARRIVALS_OWNERS_DEFAULT)
             self.heathen_show_var = tk.IntVar(value=HEATHEN_SHOW_PERCENT_DEFAULT)
             self.heathen_keep_blue_var = tk.BooleanVar(value=False)
+            self.sharp_picture_fit_var = tk.StringVar(value="bars")   # the 4K filter: bars or stretch
             # The tribe's growth: a tick "Heathen tribe grows" (off unless chosen: no conceptions at all) and the
             # tribe size (50 when first ticked), the room kept for believers (20) and how often the tribe changes (1).
             self.heathen_tribe_on_var = tk.BooleanVar(value=HEATHEN_TRIBE_MAX_DEFAULT > 0)
@@ -2248,6 +2262,9 @@ class App(tk.Tk):
                          self.heathen_busy_var):
             variable.trace_add("write", lambda *_args: self._heathen_evolution_changed())
         self._heathen_evolution_changed()   # the saved settings, loaded before the window was built
+        # The 4K filter's fit (its Settings window): what the patch writes follows it.
+        self.sharp_picture_fit_var.trace_add("write", lambda *_args: self._sharp_picture_fit_changed())
+        self._sharp_picture_fit_changed()
         self.skin_tone_preferred_var.trace_add("write", lambda *_args: self._skin_tone_preferred_changed())
         self._skin_tone_preferred_changed()
         # Each setting stays whole (its label, box or slider and "?" together) and goes to the next line
@@ -3378,6 +3395,8 @@ class App(tk.Tk):
             variable.set(RUNTIME_SLIDER_DEFAULT)
         # Heathen Tribe Expansion and Evolution's settings as the defaults leave them: no new arrivals (decision 3).
         App._set_heathen_evolution_defaults(self, owners=False)
+        if hasattr(self, "sharp_picture_fit_var"):
+            self.sharp_picture_fit_var.set("bars")
         if hasattr(self, "skin_tone_preferred_var"):
             self.skin_tone_preferred_var.set(SKIN_TONE_PREFERRED_DEFAULT)       # no preference
         self._last_fun_selection = set()
@@ -3406,6 +3425,8 @@ class App(tk.Tk):
             variable.set(RUNTIME_SLIDER_DEFAULT)
         # Heathen Tribe Expansion and Evolution (ticked there): births 1x, new arrivals 1x (decision 3).
         App._set_heathen_evolution_defaults(self, owners=True)
+        if hasattr(self, "sharp_picture_fit_var"):
+            self.sharp_picture_fit_var.set("bars")
         if hasattr(self, "skin_tone_preferred_var"):
             self.skin_tone_preferred_var.set(SKIN_TONE_PREFERRED_DEFAULT)       # Skin Tones on, no preference
         # Prerequisites yes, co-ticks no: Story / Cheat Upgrades must not tick its cost row back on (the owner,
@@ -3655,6 +3676,8 @@ class App(tk.Tk):
             self.heathen_room_var.set(room)
             self.heathen_change_var.set(change)
             self.heathen_busy_var.set(saved_heathen_busyness(data))
+        if hasattr(self, "sharp_picture_fit_var"):
+            self.sharp_picture_fit_var.set("stretch" if data.get("sharp_picture_fit") == "stretch" else "bars")
         if hasattr(self, "skin_tone_preferred_var"):
             self.skin_tone_preferred_var.set(saved_skin_tone_preferred(data))
         if hasattr(self, "solidarity_var"):
@@ -3719,6 +3742,8 @@ class App(tk.Tk):
             "heathen_arrivals_multiplier": App._heathen_arrivals(self),
             "heathen_show_percent": App._heathen_show_percent(self),
             "heathen_keep_blue": App._heathen_keep_blue(self),
+            # Sharp Full Screen Picture (4K Filter)'s Settings window.
+            "sharp_picture_fit": App._sharp_picture_fit(self),
             "heathen_tribe_max": App._heathen_tribe_max(self),
             "heathen_room_kept": App._heathen_room_kept(self),
             "heathen_change_multiplier": App._heathen_change(self),
@@ -3868,6 +3893,27 @@ class App(tk.Tk):
                               show_percent=App._heathen_show_percent(self), keep_blue=App._heathen_keep_blue(self),
                               tribe_max=App._heathen_tribe_max(self), room_kept=App._heathen_room_kept(self),
                               change=App._heathen_change(self), busyness=App._heathen_busyness(self))
+
+    def _sharp_picture_fit(self) -> str:
+        """The 4K filter's fit: "bars" (the default) or "stretch"."""
+        try:
+            return "stretch" if self.sharp_picture_fit_var.get() == "stretch" else "bars"
+        except (tk.TclError, AttributeError):
+            return "bars"
+
+    def _sharp_picture_fit_changed(self) -> None:
+        """The 4K filter's fit changed: the next patch writes it beside the companion."""
+        set_sharp_picture_fit(App._sharp_picture_fit(self))
+
+    def _fill_sharp_picture_settings(self, frame) -> None:
+        """Sharp Full Screen Picture (4K Filter)'s settings: black bars (the default) or stretch, saved at once and
+        written beside the companion at the next patch."""
+        ttk.Label(frame, text=gui_text(SHARP_PICTURE_SETTINGS_INTRO, 5), wraplength=640, justify="left").pack(
+            anchor="w", pady=(4, 6))
+        for value, label in (("bars", SHARP_PICTURE_BARS_LABEL), ("stretch", SHARP_PICTURE_STRETCH_LABEL)):
+            ttk.Radiobutton(frame, text=gui_text(label, 5), value=value, variable=self.sharp_picture_fit_var,
+                            command=self._save_settings).pack(anchor="w", pady=1)
+        self._help_button(frame, "sharp_picture_fit").pack(anchor="w", pady=(4, 0))
 
     def _set_heathen_evolution_defaults(self, owners: bool) -> None:
         """The row's settings as Default Patches (arrivals none) or Owner's Defaults (arrivals at 1) leave them:
