@@ -93,7 +93,7 @@ CHANGE = re.compile(r"^\s*(.*?) -> (.*?)\s*$")
 RECORD_HEAD = re.compile(r"^(Birth(?: \d+)?|Conception \d+|Arrived \d+|Death \d+|Disappeared(?: \d+)?|"
                          r"Unaccounted \d+|Island event \d+|Repair \d+|Lost before birth|Left the tribe|"
                          r"Appearance changed|Name changed|Epitaph changed|Couple formed|Took the role|Retired to the encampment|"
-                         r"=== .* ===)\s*$")
+                         r"Mask changed|=== .* ===)\s*$")
 
 
 def _checker():

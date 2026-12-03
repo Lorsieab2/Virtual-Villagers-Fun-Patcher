@@ -118,6 +118,7 @@ _SLOT_FIELD = {
     b"VFK1": 12,    # New Believers' Faith Loss believers kept (vvfp_faith_loss.c)
     b"VHA1": 16,    # New Believers' Heathen Aging (vvfp_heathen_aging.c: magic, version, game, count, slot)
     b"VHC1": 16,    # New Believers' Heathen Couples (heathen_evo.h: magic, version, game, count, slot)
+    b"VHT1": 16,    # New Believers' Heathen Tribe (heathen_evo.h: the same header; Rascal caps, purple masters)
     b"VHS1": 16,    # New Believers' Heathen Training (vvfp_heathen_life.c: magic, version, game, count, slot)
     b"VHM1": 16,    # New Believers' Shrine to the Ancestors (heathen_evo.h / heathen_mausoleum.h: the same header)
 }

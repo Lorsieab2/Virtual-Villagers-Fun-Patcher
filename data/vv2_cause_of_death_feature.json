@@ -43,7 +43,7 @@
     {
       "source": "assets/cause_of_death/VVFP Cause of Death.dll",
       "destination": "VVFP Cause of Death.dll",
-      "sha256": "1231F969497A5D23F231856284AEF3AFD9A3D3FA3A440DE7E6B96D2EEF102052"
+      "sha256": "6A289C8B9962DD1B4DA5EF75FB7699A25ECCB4FB67E9C69D5DB43FE6D809A220"
     }
   ],
   "patches": [],
