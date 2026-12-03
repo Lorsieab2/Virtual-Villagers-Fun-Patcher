@@ -36,7 +36,7 @@ DATA = json.loads((ROOT / "data" / "how_to_use.json").read_text(encoding="utf-8"
 CONTROLS = {
     "select_all", "default_patches", "owners_defaults", "deselect_all",
     "heathen_tribe_births_multiplier", "heathen_arrivals_multiplier", "heathen_show_percent", "heathen_keep_blue",
-    "heathen_busyness",
+    "heathen_tribe_max", "heathen_room_kept", "heathen_change_multiplier", "heathen_busyness",
     # Sharp Full Screen Picture (4K Filter)'s Settings window: black bars or stretch.
     "sharp_picture_fit",
     "patch_selection_settings", "patch_search",
