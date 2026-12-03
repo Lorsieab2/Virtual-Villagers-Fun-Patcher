@@ -259,6 +259,9 @@ SKIN_TONE_PREVIEW_CAPTION = "A woman and a man in each of the ten tones, made fr
 SKIN_TONE_PREVIEW_NO_GAME = ("The picture of the ten tones is made from your own game's pictures: choose this game's "
                              "folder on the main page to see it here.")
 SKIN_TONE_PREVIEW_FAILED = "The picture of the ten tones could not be made from this game's pictures."
+# The words on the preview, sized in pixels (a negative Tk size) so two lines of a tone's name always fit the strip
+# under the figures (vv_skin_tone_preview.LINE, LABEL_HEIGHT) whatever the Windows display scale.
+SKIN_TONE_PREVIEW_FONT = ("Segoe UI", -11)
 
 
 def skin_tones_preview_game(key: str) -> int | None:
@@ -4820,7 +4823,6 @@ class App(tk.Tk):
         game pictures (vv_skin_tone_preview; the game's art is never shipped).  Made on a worker thread (a few
         seconds), kept for the rest of the session."""
         import base64
-        import io
         import threading
         import vv_skin_tone_preview
         holder = ttk.Frame(frame)
@@ -4840,11 +4842,19 @@ class App(tk.Tk):
                 if data is None:
                     note.configure(text=SKIN_TONE_PREVIEW_FAILED)
                     return
-                picture = tk.PhotoImage(data=data)
+                png, rows, names, ground = data
+                picture = tk.PhotoImage(data=png)
                 note.configure(text=SKIN_TONE_PREVIEW_CAPTION)
-                label = ttk.Label(holder, image=picture)
-                label.image = picture
-                label.pack(anchor="w", pady=(4, 0))
+                # The words are Tk's, drawn over the picture (the picture itself is made with no extra package).
+                canvas = tk.Canvas(holder, width=picture.width(), height=picture.height(), highlightthickness=0,
+                                   borderwidth=0, background="#%02x%02x%02x" % tuple(ground[:3]))
+                canvas.create_image(0, 0, image=picture, anchor="nw")
+                for text, x, y in rows:
+                    canvas.create_text(x, y, text=text, anchor="w", fill="white", font=SKIN_TONE_PREVIEW_FONT)
+                for text, x, y in names:
+                    canvas.create_text(x, y, text=text, anchor="n", fill="white", font=SKIN_TONE_PREVIEW_FONT)
+                canvas.image = picture
+                canvas.pack(anchor="w", pady=(4, 0))
             except tk.TclError:
                 pass
 
@@ -4856,9 +4866,9 @@ class App(tk.Tk):
 
         def make() -> None:                     # the worker: no Tk call here
             try:
-                buffer = io.BytesIO()
-                vv_skin_tone_preview.preview(game, images, zoom=1).save(buffer, "PNG")
-                done["data"] = base64.b64encode(buffer.getvalue()).decode("ascii")
+                made = vv_skin_tone_preview.preview(game, images, zoom=1)
+                done["data"] = (base64.b64encode(made.image.to_png()).decode("ascii"), made.rows, made.names,
+                                made.background)
             except Exception:                   # noqa: BLE001 -- no preview, never a failed window
                 done["data"] = None
 

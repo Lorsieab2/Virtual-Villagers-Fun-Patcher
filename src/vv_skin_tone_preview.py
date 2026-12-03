@@ -9,12 +9,17 @@ one), the head lifted 4 pixels above the body, as the village stands an adult.  
 patch makes them (src/vv_skin_tone_art.py, with the owner's shipped marking), so the preview is what the game will
 show.
 
-Only Pillow is needed.  Nothing is written into the game's folder.
+No extra package is needed (Codex, PR #900): the pictures are read with the patcher's own pure-Python PNG code
+(vv_picture_image, as vv_skin_tone_art reads them) and the words are drawn by the window (Tk), not into the picture.
+Nothing is written into the game's folder.
 """
 from __future__ import annotations
 
+import itertools
+from dataclasses import dataclass
 from pathlib import Path
 
+import vv_picture_image
 import vv_skin_tone_art
 import vv_skin_tones
 
@@ -24,6 +29,9 @@ CELL = (40, 65)
 # The two adults shown (head row, body row): the same pair as scripts/skin_tone_sheets.py's previews.
 PEOPLE = (("Woman", "female", 10, 3), ("Man", "male", 11, 6))
 FIGURE = (44, 72)       # one figure's box: body at (2, 6), head at (2, 2), as the village stands an adult
+BACKGROUND = (104, 142, 78, 255)    # the green ground
+COLUMN, LEFT = 84, 56   # a tone's column at least this wide; the row names' margin on the left
+LINE, LABEL_HEIGHT = 14, 32         # a name's line, and the strip under the figures for two lines of it
 
 
 def head_sheet(game: int, sex: str) -> str:
@@ -38,75 +46,78 @@ def _spec(game: int, name: str) -> dict:
     return next(s for s in vv_skin_tone_art.sheets_of(game) if s["name"] == name)
 
 
+def _image(width: int, height: int, pixels) -> vv_picture_image.Image:
+    return vv_picture_image.Image(width, height, bytearray(itertools.chain.from_iterable(pixels)))
+
+
+def _over(canvas: vv_picture_image.Image, src: vv_picture_image.Image, x: int, y: int) -> None:
+    """`src` over `canvas` at (x, y), clipped: Pillow's alpha_composite to the bit (its AlphaComposite.c, 7-bit
+    precision), so the figures are the very pixels the Pillow-made preview had."""
+    x0, y0 = max(0, x), max(0, y)
+    x1, y1 = min(canvas.width, x + src.width), min(canvas.height, y + src.height)
+    sd, dd = src.data, canvas.data
+    for yy in range(y0, y1):
+        s = ((yy - y) * src.width + (x0 - x)) * 4
+        d = (yy * canvas.width + x0) * 4
+        for _ in range(x1 - x0):
+            sa = sd[s + 3]
+            if sa:
+                blend = dd[d + 3] * (255 - sa)
+                outa255 = sa * 255 + blend
+                coef1 = sa * 255 * 255 * 128 // outa255
+                coef2 = 255 * 128 - coef1
+                for k in range(3):
+                    t = sd[s + k] * coef1 + dd[d + k] * coef2 + (0x80 << 7)
+                    dd[d + k] = (((t >> 8) + t) >> 8) >> 7
+                t = outa255 + 0x80
+                dd[d + 3] = ((t >> 8) + t) >> 8
+            s += 4
+            d += 4
+
+
 def _cells(game: int, images: Path, name: str, col: int, row: int, edits) -> list:
-    """[the game's own cell, then each tone's] of one cell of one sheet, as Pillow pictures: the skin exactly as
-    the patch finds it on the whole sheet (the owner's marking, else the colour rule), then the cell's own row
-    recoloured (a tone's shading reads only its row, so this is the patch's own result for that row)."""
-    from PIL import Image
+    """[the game's own cell, then each tone's] of one cell of one sheet, as vv_picture_image pictures: the skin
+    exactly as the patch finds it on the whole sheet (the owner's marking, else the colour rule), then the cell's
+    own row recoloured (a tone's shading reads only its row, so this is the patch's own result for that row).  Read
+    as vv_skin_tone_art.write_tone_sheets reads it (read_rgba, painted_mask, painted_skin)."""
     source = vv_skin_tone_art._find(Path(images), name)
     if source is None:
         raise FileNotFoundError(f"{name} is not in {images}")
-    with Image.open(source) as opened:
-        image = opened.convert("RGBA")
+    whole = vv_skin_tone_art.read_rgba(source)
+    width, height = whole[0], whole[1]
     w, h = CELL
-    if (col + 1) * w > image.width or (row + 1) * h > image.height:
+    if (col + 1) * w > width or (row + 1) * h > height:
         raise ValueError(f"{name} has no cell at column {col}, row {row}")
-    whole = (image.width, image.height, list(image.getdata()))
     stem = Path(name).stem
-    mask = _layer_skin(vv_skin_tone_art._edit(edits, stem, "mask.png"), image, whole, True)
+    mask = None
+    mask_layer = vv_skin_tone_art._edit(edits, stem, "mask.png")
+    if mask_layer is not None:
+        layer = vv_skin_tone_art.read_rgba(mask_layer)
+        if layer[:2] == whole[:2]:
+            mask = vv_skin_tone_art.painted_mask(layer[2], whole[2])
     if mask is None:
         mask = vv_skin_tone_art.mask_for(game, _spec(game, name), whole)
-    first, last = row * h * image.width, (row + 1) * h * image.width
-    band = image.crop((0, row * h, image.width, (row + 1) * h))
-    sheet = (band.width, band.height, whole[2][first:last])
-    out = [band.crop((col * w, 0, (col + 1) * w, h))]
+    first, last = row * h * width, (row + 1) * h * width
+    sheet = (width, h, whole[2][first:last])
+    out = [_image(width, h, sheet[2]).sub(col * w, 0, w, h)]
     for tone in range(1, vv_skin_tones.TONE_COUNT + 1):
         painted = vv_skin_tone_art._edit(edits, stem, f"skin_{tone:02d}.png")
-        skin = _layer_skin(painted, image, whole, False)
-        soft = _layer_soft(painted, image, whole) if skin is not None else {}
+        skin, soft = None, {}
+        if painted is not None:
+            layer = vv_skin_tone_art.read_rgba(painted)
+            if layer[:2] == whole[:2]:
+                skin, soft = vv_skin_tone_art.painted_skin(layer[2], whole[2])
         skin = mask if skin is None else skin
         here = {i - first for i in skin if first <= i < last}
         weights = {i - first: share for i, share in soft.items() if first <= i < last}
-        made = Image.new("RGBA", band.size)
-        made.putdata(vv_skin_tone_art.recolour(sheet, here, vv_skin_tones.TONE_TABLE[tone - 1], h, weights))
-        out.append(made.crop((col * w, 0, (col + 1) * w, h)))
+        made = vv_skin_tone_art.recolour(sheet, here, vv_skin_tones.TONE_TABLE[tone - 1], h, weights)
+        out.append(_image(width, h, made).sub(col * w, 0, w, h))
     return out
 
 
-def _layer_soft(path, image, whole) -> dict:
-    """How much of the tone each pixel of a soft-edged cut gets ({pixel: 1..254}), read exactly as
-    vv_skin_tone_art.write_tone_sheets reads it: the layer's alpha against the sprite's own."""
-    from PIL import Image
-    with Image.open(path) as opened:
-        layer = opened.convert("RGBA")
-    soft = {}
-    for i, (_r, _g, _b, a) in enumerate(layer.getdata()):
-        own = whole[2][i][3]
-        if a > 0 and own > 0:
-            share = min(255, (a * 255 + own - 1) // own)
-            if share < 255:
-                soft[i] = share
-    return soft
-
-
-def _layer_skin(path, image, whole, is_mask: bool) -> set | None:
-    """The skin an edit layer marks, read as vv_skin_tone_art.write_tone_sheets reads it; None when there is none."""
-    from PIL import Image
-    if path is None:
-        return None
-    with Image.open(path) as opened:
-        layer = opened.convert("RGBA")
-    if layer.size != image.size:
-        return None
-    if is_mask:
-        return {i for i, (r, g, b, a) in enumerate(layer.getdata())
-                if a >= vv_skin_tone_art.MASK_ALPHA and max(r, g, b) > 127 and whole[2][i][3] > 0}
-    return {i for i, (_r, _g, _b, a) in enumerate(layer.getdata()) if a > 0 and whole[2][i][3] > 0}
-
-
 def figures(game: int, images: Path, edits=None) -> dict:
-    """{"Woman": [the game's own figure, tone 1 ... tone 10], "Man": [...]} as Pillow pictures of FIGURE size."""
-    from PIL import Image
+    """{"Woman": [the game's own figure, tone 1 ... tone 10], "Man": [...]} as vv_picture_image pictures of FIGURE
+    size."""
     if edits is None:
         edits = [vv_skin_tone_art.OWNER_EDITS / f"vv{game}"]
     out = {}
@@ -115,18 +126,29 @@ def figures(game: int, images: Path, edits=None) -> dict:
         bodies = _cells(game, images, body_sheet(sex, body), BODY_COL, body % 10, edits)
         row = []
         for head_cell, body_cell in zip(heads, bodies):
-            canvas = Image.new("RGBA", FIGURE, (0, 0, 0, 0))
-            canvas.alpha_composite(body_cell, (2, 6))
-            canvas.alpha_composite(head_cell, (2, 2))
+            canvas = vv_picture_image.Image(*FIGURE)
+            _over(canvas, body_cell, 2, 6)
+            _over(canvas, head_cell, 2, 2)
             row.append(canvas)
         out[label] = row
     return out
 
 
-def preview(game: int, images: Path, zoom: int = 2, edits=None, games_own: bool = False):
-    """The preview picture: the woman's row over the man's, one column a tone (light to dark), each tone's name
-    under its column.  `games_own`: the game's own skin first, as "Game's own".  A Pillow RGBA picture."""
-    from PIL import Image, ImageDraw
+@dataclass
+class Preview:
+    """The preview: `image`, the figures on the green ground (a vv_picture_image picture); the words go on it in the
+    window (Tk), never into the picture, so no extra package is needed: `rows` [(name, x, y)], each row's name, its
+    left end and middle at (x, y); `names` [(line, x, y)], each tone's name under its column, a line a word, centred
+    on x with its top at y."""
+    image: vv_picture_image.Image
+    rows: list
+    names: list
+    background: tuple = BACKGROUND
+
+
+def preview(game: int, images: Path, zoom: int = 2, edits=None, games_own: bool = False) -> Preview:
+    """The preview: the woman's row over the man's, one column a tone (light to dark), each tone's name under its
+    column (a line a word).  `games_own`: the game's own skin first, as "Game's own"."""
     rows = figures(game, images, edits)
     names = [vv_skin_tones.tone_name(n) for n in range(1, vv_skin_tones.TONE_COUNT + 1)]
     if games_own:
@@ -134,21 +156,19 @@ def preview(game: int, images: Path, zoom: int = 2, edits=None, games_own: bool 
     else:
         rows = {label: figs[1:] for label, figs in rows.items()}
     fw, fh = FIGURE[0] * zoom, FIGURE[1] * zoom
-    col_w, label_h, left = max(fw, 84), 30, 56
-    picture = Image.new("RGBA", (left + col_w * len(names), fh * len(rows) + label_h), (104, 142, 78, 255))
-    draw = ImageDraw.Draw(picture)
+    col_w, left = max(fw, COLUMN), LEFT
+    picture = vv_picture_image.Image(left + col_w * len(names), fh * len(rows) + LABEL_HEIGHT)
+    picture.data[:] = bytes(BACKGROUND) * (picture.width * picture.height)
+    row_words = []
     for k, (label, figs) in enumerate(rows.items()):
-        draw.text((6, k * fh + fh // 2 - 6), label, fill=(255, 255, 255, 255))
+        row_words.append((label, 6, k * fh + fh // 2))
         for c, fig in enumerate(figs):
-            big = fig.resize((fw, fh), Image.NEAREST)
-            picture.alpha_composite(big, (left + c * col_w + (col_w - fw) // 2, k * fh))
+            _over(picture, fig.scaled(zoom), left + c * col_w + (col_w - fw) // 2, k * fh)
+    name_words = []
     for c, name in enumerate(names):
-        words = name.split(" ")
-        for line, text in enumerate(words if len(words) > 1 else [name]):
-            width = draw.textlength(text)
-            draw.text((left + c * col_w + (col_w - width) / 2, fh * len(rows) + 2 + 12 * line), text,
-                      fill=(255, 255, 255, 255))
-    return picture
+        for line, text in enumerate(name.split(" ")):
+            name_words.append((text, left + c * col_w + col_w // 2, fh * len(rows) + 2 + LINE * line))
+    return Preview(picture, row_words, name_words)
 
 
 def images_folder(game: int, folders) -> Path | None:
