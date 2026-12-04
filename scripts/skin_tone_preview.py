@@ -62,6 +62,8 @@ SHEEN_MAX, SHEEN_POWER, SHEEN_CHROMA = 0.15, 0.9, 0.15
 # "make it a teensy bit less light"; chose 85%): a tone named here keeps only this share of how far its lit skin
 # rises above the tone's own lightness.  Its shadows, chroma and hue are unchanged; every other tone keeps all of it.
 LIT_KEEP = {"Ebony": 0.85}
+SHADOW_TINT = {"Porcelain": "#f2cfcf"}     # src/vv_skin_tone_art.py: the shadows lean to this pink
+SHADING_LIKE = {"Porcelain": "Ebony"}     # and its light and shade follow this tone's
 
 
 def sheen_gain(L):
@@ -357,17 +359,30 @@ def tone_scales(L, down, up):
     return (more_down if s_up < 1 else s_down), (more_up if s_down < 1 else s_up)
 
 
+def _lightness(offset, name, L, down, up, lit):
+    """The lightness a tone named `name` of lightness L gives pixels `offset` from the row's middle skin."""
+    offset, down, up = offset * SHADING, down * SHADING, up * SHADING
+    s_down, s_up = tone_scales(L, down, up)
+    out_L = np.clip(L + np.where(offset < 0, offset * s_down, offset * s_up) + lit * sheen_gain(L), L_FLOOR, L_CEIL)
+    return np.where(out_L > L, L + LIT_KEEP.get(name, 1.0) * (out_L - L), out_L)
+
+
 def shade(offset, tone, down, up):
     """The tone at lightness offsets `offset` from the row's middle skin (OKLab L).  Hue is the tone's own,
     always.  Chroma is the tone's own and grows a little into the shadows; it never shrinks, except where
     sRGB itself cannot hold it (oklch_to_rgb)."""
     _, L, chroma, hue = tone[:4]
     lit = np.clip(np.asarray(offset, float) / max(up, 1e-6), 0, 1) ** SHEEN_POWER     # 0 at the middle, 1 at the top
+    like = next((t for t in TONES if t[4] == SHADING_LIKE.get(tone[4])), None)
+    out_L = _lightness(offset, like[4] if like else tone[4], like[1] if like else L, down, up, lit)
+    if like is not None:
+        out_L = np.clip(L + out_L - like[1], L_FLOOR, L_CEIL)
     offset, down, up = offset * SHADING, down * SHADING, up * SHADING
-    s_down, s_up = tone_scales(L, down, up)
-    out_L = np.clip(L + np.where(offset < 0, offset * s_down, offset * s_up) + lit * sheen_gain(L), L_FLOOR, L_CEIL)
-    out_L = np.where(out_L > L, L + LIT_KEEP.get(tone[4], 1.0) * (out_L - L), out_L)
     depth = np.clip(-offset / max(down, 1e-6), 0, 1)
+    if tone[4] in SHADOW_TINT:
+        _tl, tint_c, tint_h = _model._oklch(SHADOW_TINT[tone[4]])
+        chroma = chroma + (tint_c - chroma) * depth
+        hue = hue + ((tint_h - hue + 180) % 360 - 180) * depth
     return oklch_to_rgb(out_L, chroma * (1 + SHADOW_CHROMA * depth) * (1 + SHEEN_CHROMA * lit), hue,
                         CHROMA_FLOOR * chroma, L)
 

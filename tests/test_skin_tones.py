@@ -393,6 +393,12 @@ class File(unittest.TestCase):
         self.assertEqual(tones.tones_by_identity(data), {0x1234: 7, 0x9999: 2, 0x7777: 0})
         self.assertEqual(tones.pending_baby_tone(values[9]), 4)
         self.assertEqual(tones.pending_baby_tone(values[3]), 0)
+        # A promised Default/Base Game baby is a tone (drawn with the game's own art), not "none" (Codex, PR #910).
+        self.assertEqual(tones.pending_baby_tone((15 << 4) | 8), tones.TONE_GAMES_OWN)
+        import vv_pictures_skin as skin
+        self.assertEqual(skin.chosen(5, {"skin": skin.SAVED, "baby_skin": skin.SAVED}, (15 << 4) | 8), (8, 0))
+        self.assertEqual(skin.chosen(5, {"skin": skin.SAVED, "baby_skin": skin.SAVED}, (4 << 4) | 8), (8, 4))
+        self.assertEqual(skin.chosen(5, {"skin": skin.SAVED, "baby_skin": skin.SAVED}, 8), (8, 8))
 
     def test_another_shape_is_refused(self) -> None:
         good = tones.pack(2, [0] * 256, [0] * 256, [0] * 256, [0] * 256)

@@ -235,9 +235,10 @@ def tone_of(value: int) -> int:
 
 
 def pending_baby_tone(value: int) -> int:
-    """The tone of the baby a carrying mother's kept byte promises: 1..TONE_COUNT, or 0 for none."""
+    """The tone of the baby a carrying mother's kept byte promises: 1..TONE_COUNT, TONE_GAMES_OWN (Default/Base
+    Game, drawn with the game's own art), or 0 for none."""
     tone = (value >> 4) & 0x0F
-    return tone if 1 <= tone <= TONE_COUNT else 0
+    return tone if is_tone(tone) else 0
 
 
 def tones_by_identity(data: bytes) -> dict[int, int]:

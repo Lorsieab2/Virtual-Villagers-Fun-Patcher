@@ -974,6 +974,17 @@ def row_description(patch) -> str:
     return f"{text.rstrip()} {MANUALLY_ON}"
 
 
+def shown_description(patch, has_settings: bool) -> str:
+    """The description a patch row shows: row_description, led by the red IMPORTANT line when the row has a
+    Settings... button (the owner, 2026-12-04)."""
+    text = row_description(patch)
+    if has_settings and not text.startswith(f"**{IMPORTANT_PREFIX}"):
+        line = important_line(patch.id)
+        if line:
+            text = f"{line} {text}"
+    return text
+
+
 def auto_number_tick(auto: bool, misnumbered: bool, ticked: bool, forced: bool) -> tuple[bool, bool]:
     """Repair Saves & Logs' "Number duplicate names" row under "Number villagers who share a name
     automatically": (ticked, forced) after the setting or the names change.  With the setting on and
@@ -1034,7 +1045,7 @@ class RichDescription(tk.Text):
         self.tag_configure("bold", font=bold_font)
         self.tag_configure("important", font=bold_font, foreground=IMPORTANT_COLOR)
         for segment, bold in split_bold(text):
-            tags = ("important",) if bold and segment.startswith(IMPORTANT_PREFIX) else ("bold",) if bold else ()
+            tags = ("bold", "important") if bold and segment.startswith(IMPORTANT_PREFIX) else ("bold",) if bold else ()
             self.insert("end", segment, tags)
         self.configure(state="disabled")
         self.bind("<Configure>", lambda _event: self._fit())
@@ -2731,9 +2742,7 @@ class App(tk.Tk):
                 ttk.Label(frame, text=ISLAND_EVENT_INFO_NOTE, wraplength=620,
                           justify="left").grid(row=line, column=0, sticky="w", pady=(0, 2))
                 line += 1
-        description = row_description(patch)
-        if patch.id in getattr(self, "_patch_settings", {}) and not description.startswith(f"**{IMPORTANT_PREFIX}"):
-            description = f"{important_line(patch.id)} {description}"
+        description = shown_description(patch, patch.id in getattr(self, "_patch_settings", {}))
         RichDescription(frame, description, 620, requirement_font,
                         description_font, background).grid(row=line, column=0, sticky="w", pady=(0, 3))
         ttk.Label(
