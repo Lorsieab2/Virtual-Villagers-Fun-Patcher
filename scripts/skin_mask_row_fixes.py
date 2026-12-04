@@ -47,6 +47,14 @@ CAP = ("cap",)
 B = ("fill", "bald")
 # a long tan skirt (VV3 women 18 and 19): it covers the legs, where most outfits have skin
 SK = ("cloth", "skirt", "fill")
+# the owner's close-ups of 2026-12-04: skin cut off from the mark (FR, HF), and a chest that is dress (NK)
+FR = ("fill", "free")
+HF = ("hair", "fill", "free")
+NK = ("cloth", "fill", "neck")
+MD = ("fill", "free", "midriff")
+NECK_ROWS = 4
+# the held baby on carrying.png: column 3 of row 0 (40 pixels wide), within its top 25 rows in every game
+BABY_X, BABY_ROWS = 120, 25
 CAP_DEPTH = 4
 
 
@@ -59,27 +67,31 @@ ROWS: dict = {
     ("vv1", "male_heads"): {**_rows(H, 0, 2, 3, 4, 5, 7, 13, 17), **_rows(B, 15, 16, 19)},
     ("vv1", "female_heads"): _rows(H, 0, 3, 6, 13, 16, 17, 18),
     ("vv1", "male_bodies00"): _rows(F, 4),
-    ("vv1", "male_bodies01"): _rows(F, 5, 6),
-    ("vv1", "male_bodies11"): _rows(F, 5, 6),
-    ("vv1", "male_actions01"): _rows(F, 5, 6),
-    ("vv1", "female_bodies00"): _rows(C, 5),
-    ("vv1", "female_bodies10"): _rows(C, 5),
-    ("vv1", "female_actions00"): _rows(C, 1, 5),
+    # Man 19's gold robe: the owner, "color the left thigh and the neck" / "and the right knee".
+    ("vv1", "male_bodies01"): {**_rows(F, 5, 6), **_rows(FR, 9)},
+    ("vv1", "male_bodies11"): {**_rows(F, 5, 6), **_rows(FR, 9)},
+    ("vv1", "male_actions01"): {**_rows(F, 5, 6), **_rows(FR, 9)},
+    # Woman 3: "hand uncolored"; woman 5: "only a tiny bit of neck is showing"; woman 9: "fix midriff".
+    ("vv1", "female_bodies00"): {**_rows(FR, 3), **_rows(MD, 9), **_rows(NK, 5)},
+    ("vv1", "female_bodies10"): {**_rows(FR, 3), **_rows(MD, 9), **_rows(NK, 5)},
+    ("vv1", "female_actions00"): {**_rows(C, 1), **_rows(FR, 3), **_rows(MD, 9), **_rows(NK, 5)},
     # VV2.  Man 16 wears a tan shirt and woman 4 a tan dress; man 22 is almost bald and man 29 bald.
     ("vv2", "male_heads"): {**_rows(H, 0, 1, 5, 7, 11, 13, 14, 15, 19, 20, 21, 23, 24, 26, 27),
                             **_rows(CAP, 22), **_rows(B, 29)},
     ("vv2", "male_heads_old"): {**_rows(H, 0, 1, 4, 5, 7, 11, 12, 13, 14, 17, 19, 20, 21, 23, 24, 25, 26, 27,
                                         28),
                                 **_rows(F, 22), **_rows(B, 29)},
-    ("vv2", "female_heads"): _rows(H, 1, 2, 4, 5, 6, 7, 13, 16, 17, 18, 19, 22, 23, 24, 26, 27, 28, 29),
+    ("vv2", "female_heads"): {**_rows(H, 1, 2, 4, 5, 6, 7, 13, 16, 18, 19, 22, 23, 24, 26, 27, 28, 29),
+                              **_rows(HF, 17)},
     ("vv2", "female_heads_old"): _rows(H, 1, 2, 4, 5, 7, 13, 16, 17, 18, 19, 22, 23, 24, 25, 26, 27, 28, 29),
     ("vv2", "female_bodies00"): _rows(C, 4, 7),
     ("vv2", "female_bodies10"): _rows(C, 4),
     ("vv2", "female_actions00"): {**_rows(C, 4), **_rows(F, 1)},
     ("vv2", "female_actions01"): _rows(F, 5, 7),
-    ("vv2", "female_actions02"): _rows(F, 4, 5),
-    ("vv2", "female_bodies02"): {**_rows(C, 0), **_rows(F, 3)},
-    ("vv2", "female_bodies12"): _rows(C, 0),
+    ("vv2", "female_actions02"): {**_rows(F, 4, 5), **_rows(FR, 3), **_rows(MD, 9)},
+    # Women 23 and 29 are VV1 women 3 and 9's sprites.
+    ("vv2", "female_bodies02"): {**_rows(C, 0), **_rows(FR, 3), **_rows(MD, 9)},
+    ("vv2", "female_bodies12"): {**_rows(C, 0), **_rows(FR, 3), **_rows(MD, 9)},
     ("vv2", "male_bodies00"): _rows(F, 4),
     ("vv2", "male_bodies01"): {**_rows(C, 6), **_rows(F, 5)},
     ("vv2", "male_bodies11"): {**_rows(C, 6), **_rows(F, 5)},
@@ -92,7 +104,7 @@ ROWS: dict = {
     ("vv3", "male_heads"): {**_rows(H, 0, 2, 4, 5, 6, 7, 10, 12, 13, 14, 16, 17, 18, 19, 22, 24, 26, 27),
                             **_rows(F, 28)},
     ("vv3", "male_heads_old"): _rows(H, 1, 3, 6, 10, 12, 14, 15, 16, 17, 18, 19, 20, 22, 24, 26, 27),
-    ("vv3", "female_heads"): _rows(H, 0, 2, 3, 4, 5, 7, 8, 17, 23, 25, 28, 29),
+    ("vv3", "female_heads"): {**_rows(H, 0, 2, 3, 4, 5, 7, 23, 25, 28, 29), **_rows(HF, 8, 17)},
     ("vv3", "female_heads_old"): _rows(H, 2, 3, 4, 5, 7, 8, 11, 15, 18, 21, 23, 24, 25, 26, 28, 29),
     ("vv3", "female_bodies01"): _rows(SK, 2, 8, 9),
     ("vv3", "female_bodies11"): _rows(SK, 2, 8, 9),
@@ -176,6 +188,9 @@ def fix_row(game, stem, row, ops, new):
         ds[sel] = S.dist_to(skin, lc_row[sel])
         dr[sel] = S.dist_to(rest, lc_row[sel])
         take = sel & (dr < ds) & ((rf_row < 0.7) | (dr < ds * 0.5))
+        if "free" in ops:
+            # (a close-up face the owner wants whole: only hair where hardly any head has skin comes out)
+            take &= rf_row < 0.15
         # below the waist of a long skirt, nearer the cloth is cloth
         take |= sel & low & (dr < ds)
         if "heads" in stem:
@@ -256,6 +271,65 @@ def fix_row(game, stem, row, ops, new):
             grow[cand] = ok
             m_row |= grow
             in_n += int(grow.sum())
+        if "free" in ops:
+            # the owner's close-ups ("color the left thigh and the neck", "hand uncolored", "fix midriff", a whole
+            # close-up face): skin patches cut off from the mark by cloth, hair or a feature, or where few rows
+            # have skin.  Within four pixels of the mark in the same frame, never into a face's features, any pixel
+            # close to the row's skin and of its hue, and much nearer it than the rest, is put in.
+            for _ in range(8):
+                cand = np.zeros_like(m_row)
+                for c in range(cols):
+                    xs = slice(c * cw, (c + 1) * cw)
+                    cand[:, xs] = ndimage.binary_dilation(m_row[:, xs], N8, iterations=4)
+                cand &= op_row & ~m_row & ~holes
+                if not cand.any():
+                    break
+                lcc = lc_row[cand]
+                ds_c = S.dist_to(skin, lcc)
+                dr_c = S.dist_to(rest, lcc)
+                hue = np.abs((np.degrees(np.arctan2(lcc[:, 2], lcc[:, 1])) - fh + 180) % 360 - 180)
+                ok = (ds_c <= 0.15) & (ds_c < dr_c * 0.8) & (hue < 35)
+                grow = np.zeros_like(m_row)
+                grow[cand] = ok
+                if not grow.any():
+                    break
+                m_row |= grow
+                in_n += int(grow.sum())
+    if "midriff" in ops:
+        # VV1 woman 9 (VV2 woman 29), the owner: "fix midriff".  The bare band between her red crop top and red skirt
+        # is skin in deep shade: muted brown-pink, far darker than the lit skin, so it is told from the saturated
+        # red cloth by its proportions (green at least 0.38 of red, blue 0.6 to 0.95 of green), next to the mark
+        rgb = S.stock(game, stem)[ys][..., :3].astype(float)
+        r_, g_, b_ = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+        shade = (op_row & (r_ >= 110) & (g_ >= 0.38 * r_) & (g_ <= 0.80 * r_)
+                 & (b_ >= 0.6 * g_) & (b_ <= 0.95 * g_))
+        for _ in range(8):
+            cand = np.zeros_like(m_row)
+            for c in range(cols):
+                xs = slice(c * cw, (c + 1) * cw)
+                cand[:, xs] = ndimage.binary_dilation(m_row[:, xs], N8)
+            grow = cand & ~m_row & shade
+            if not grow.any():
+                break
+            m_row |= grow
+            in_n += int(grow.sum())
+    if "neck" in ops:
+        # VV1 woman 5, the owner: "too much of the chest is colored only a tiny bit of neck is showing".  Down the
+        # middle of the chest, from four pixels under the top of the frame to the hot-pink waistband, is dress.
+        rgb = S.stock(game, stem)[ys][..., :3].astype(int)
+        pink = (rgb[..., 0] > 190) & (rgb[..., 1] < 90) & (rgb[..., 2] > 90) & op_row
+        for c in range(cols):
+            xs = slice(c * cw, (c + 1) * cw)
+            vis = np.nonzero((A[ys, xs] > 0).any(1))[0]
+            py, px = np.nonzero(pink[:, xs])
+            if not len(vis) or not len(py):
+                continue
+            cx = int(np.median(px))
+            band = np.zeros((ch, cw), bool)
+            band[vis[0] + NECK_ROWS:py.min(), max(0, cx - 3):cx + 4] = True
+            cut = m_row[:, xs] & band
+            out_n += int(cut.sum())
+            m_row[:, xs] &= ~band
     for c in range(cols):
         xs = slice(c * cw, (c + 1) * cw)
         m = new[ys, xs]
@@ -292,6 +366,20 @@ def main(argv=None):
         if args.write:
             for leaf, alpha in S.tone_marks(game, stem, new).items():
                 Image.fromarray(S.white(alpha)).save(args.marks / game / stem / leaf)
+    if args.only is None:
+        # the held baby: the owner, "the baby sprites are identical across all 5 vv games + vf1 (not vf2)".  Its
+        # cell is pixel-identical in VV1-VV5 (every visible pixel), so VV1-VV3 take VV5's mark, the most complete.
+        src = np.array(Image.open(args.marks / "vv5" / "carrying" / "mask.png").convert("RGBA"))[..., 3] > 0
+        by, bx = slice(0, BABY_ROWS), slice(BABY_X, BABY_X + 40)
+        for game in ("vv1", "vv2", "vv3"):
+            cur = S.current(game, "carrying")
+            new = S.share_of(cur, S.stock(game, "carrying")[..., 3].astype(np.int32)) > 0
+            new[by, bx] = src[by, bx]
+            print(f"{game} carrying baby: {int(new[by, bx].sum())} marked", flush=True)
+            if args.write:
+                for leaf, alpha in S.tone_marks(game, "carrying", new).items():
+                    Image.fromarray(S.white(alpha)).save(args.marks / game / "carrying" / leaf)
+            todo.setdefault((game, "carrying"), {})
     if args.write:
         for game in sorted({g for g, _ in todo}):
             S.match_layers(game)

@@ -85,6 +85,41 @@ filled.
 `cap` (VV2 man 22, almost bald): his short hair has the colors of his scalp's shading, so it is found by place: the
 top four rows of the head in each frame, and the next row where it is darker (L < 0.80), are hair.
 
+### The owner's close-ups (2026-12-04, later the same day)
+
+- VV1 man 19, the gold robe (`male_bodies01`, `male_bodies11` and `male_actions01` row 9): "color the left
+  thigh and the neck", "and the right knee". The owner's word here is newer than the description ("only the hands
+  and feet are uncovered"), so it wins.
+- VV1 woman 3, the slate-purple dress (`female_bodies00`/`10` and `female_actions00` row 3, and VV2 woman 23 on
+  `female_bodies02`/`12` and `female_actions02` row 3): "hand uncolored".
+- VV1 woman 9, the red crop top (row 9 of the same VV1 sheets, and VV2 woman 29 on row 9 of the VV2 ones):
+  "fix midriff". The small pale specks on the thighs between the skirt's strips are bare leg, so they are toned.
+- VV1 woman 5, the pastel kimono (row 5 of the VV1 sheets): "too much of the chest is colored only a tiny bit of
+  neck is showing".
+- The close-up face of VV3 woman 8 and the whole faces of VV2 woman 17 and VV3 woman 17.
+
+Those rows use these operations:
+
+`free` (with `fill`): the skin is cut off from the mark by cloth, hair or a feature, or it lies where few rows have
+skin. Up to eight steps, any unmarked pixel within four pixels of the mark in the same frame (never a face's
+feature hole) is put in. The pixel must be within 0.15 of the skin, nearer the skin than 0.8 times its distance to
+the rest, and within 35 degrees of the skin's hue. On these heads only the hair where under 15% of heads have skin is
+taken out, so the face stays whole.
+
+`midriff`: the bare band is skin in deep shade, muted brown-pink and far darker than the lit skin. It is told
+apart from the saturated red cloth by its proportions: red at least 110, green 0.38 to 0.80 of red, and blue 0.6
+to 0.95 of green. It is grown from the mark a pixel at a time.
+
+`neck`: the mark is cut out of the middle of the chest (within 3 pixels of the hot-pink waistband's middle) from
+four rows under the top of the frame down to the waistband, so only the neck is left.
+
+### The held baby
+
+The owner: "the baby sprites are identical across all 5 vv games + vf1 (not vf2)". The held baby is
+`carrying.png` column 3, row 0 (x 120-159, its top 25 rows). Every visible pixel of it is the same in VV1-VV5. The
+differences VV4 and VV5 show are only the color values of fully transparent pixels. VV5's mark is the most complete
+(the whole face, with the eyes and the purple hair tuft left out), so VV1, VV2 and VV3 take it.
+
 ## Rows left as they are, on purpose
 
 - VV1 and VV2 man 1 (body 1): shirtless; the cream between the red tattoos is skin
