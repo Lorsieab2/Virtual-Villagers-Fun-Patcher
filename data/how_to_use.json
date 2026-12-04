@@ -1188,12 +1188,12 @@
       ]
     },
     {
-      "ids": ["vv5_sharp_picture"],
+      "ids": ["vv1_sharp_picture", "vv2_sharp_picture", "vv3_sharp_picture", "vv4_sharp_picture", "vv5_sharp_picture"],
       "guide": [
         "Makes the game's picture sharp at your screen's own size, up to 4K: smooth, crisp edges and text instead of blocky or blurred.",
         "The window opens bigger (New Believers' size times your Windows scaling); full screen uses every pixel of the screen.",
         "Black bars keep the picture's shape; clicking a bar does nothing. If the graphics card is too slow, a lighter version is used by itself.",
-        "Keep Fix Vanilla Bugs on with it: it puts the mouse in the right spot. Off by default."
+        "Keep Fix Vanilla Bugs on with it: it puts the mouse in the right spot. Off by default; on in Owner's Defaults."
       ]
     },
     {

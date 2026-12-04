@@ -1,7 +1,7 @@
 /* VVFP Sharp Picture -- the 4K filter: the game's picture drawn sharp at the screen's own size (the owner,
    2026-11-26: "I prefer a filter made by you. 4k please"; 2026-11-27: filter E, automatic step-down, bars or
    stretch, VV5's window size for every game, the row off by default).  Design and measurements:
-   docs/4k-filter-design.md.  PROTOTYPE STAGE: New Believers first.
+   docs/4k-filter-design.md.  All five games (the owner, 2026-12-03: "in all games").
 
    WHAT THE GAME DOES.  Each frame its frame routine (A New Home 0x403830 ... New Believers 0x404680) hands SDL 2.0.3
    its finished picture (800x600, or 1024x768 in New Believers) with SDL_UpdateTexture, then SDL_RenderClear,

@@ -414,6 +414,11 @@ FILES = [
     "data/vv5_founder_x_buttons_feature.json",
     # Max Divine Energy Continues to Increase (New Believers).
     "data/vv5_max_divine_energy_increases_feature.json",
+    # Sharp Full Screen Picture (4K Filter) (all five games).
+    "data/vv1_sharp_picture_feature.json",
+    "data/vv2_sharp_picture_feature.json",
+    "data/vv3_sharp_picture_feature.json",
+    "data/vv4_sharp_picture_feature.json",
     "data/vv5_sharp_picture_feature.json",
     # 0.1-10x Tech Cost (all five games; scripts/build_tech_cost_multiplier_features.py).
     "data/vv1_tech_cost_multiplier_feature.json",
