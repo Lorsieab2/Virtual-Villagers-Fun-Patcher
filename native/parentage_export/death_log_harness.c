@@ -145,6 +145,7 @@ static char exe_dir[MAX_PATH];
    looked for, as in a patched game (native/shared/patcher_files.h). */
 static char files_dir[MAX_PATH];
 static HMODULE dll;
+static HMODULE g_skin_stub;   /* argv[2]: a stand-in "VVFP Skin Tones.dll" (section 3d), or NULL */
 static record_t write_record;
 static ensure_village_t ensure_village;
 static const char *dll_path;
@@ -360,6 +361,10 @@ int main(int argc, char **argv) {
     if (argc < 2) { printf("usage: death_log_harness <dll>\n"); return 2; }
     dll_path = argv[1];
     if (!locate()) return 2;
+    if (argc >= 3) {
+        g_skin_stub = LoadLibraryA(argv[2]);
+        CHECK(g_skin_stub != NULL, "the stand-in skin tones companion is loaded");
+    }
     stand_in("VVFP Statistics Export.dll", 1);
     stand_in("VVFP Cause of Death.dll", 1);
 
@@ -739,6 +744,67 @@ int main(int argc, char **argv) {
             }
             rec(5)[g->active] = 0;
             rec(6)[g->active] = 0;
+        }
+
+        /* 3d: the skin tone (the owner, 2026-12-03: "record skin tone in all logs").  With a stand-in "VVFP Skin
+           Tones.dll" (population_export/kept_values_stub.c, KEPT_SKIN: Kiwi Copper, Budi Default/Base Game) the
+           records of a live villager say "Skin tone:" under Head and Body, and a Birth under the child's; a
+           rebuilt copy (check 0) and a villager with no tone kept say nothing. */
+        if (g_skin_stub != NULL) {
+            typedef int (__stdcall *birth_litter_t)(int, const char *, int, int, const char *, int, int,
+                                                    const char *, int, int, const void *, int);
+            birth_litter_t birth_litter = (birth_litter_t)GetProcAddress(dll, "WriteParentageBirthLitter");
+            unsigned char *scratch = (unsigned char *)VirtualAlloc(NULL, g->stride, MEM_RESERVE | MEM_COMMIT,
+                                                                   PAGE_READWRITE);
+            const char *at;
+            villager(8, "Kiwi", 710, 4, 5);
+            villager(9, "Budi", 711, 6, 7);
+            CHECK(write_record(game, DISAPPEARED, rec(8), 1, "  Age: 710\n", NULL, 1) == 1
+                  && write_record(game, DISAPPEARED, rec(9), 1, "  Age: 711\n", NULL, 1) == 1
+                  && read_deaths(game, 1), "(two Disappeared records with a kept tone)");
+            at = strstr(text, "\r\nDisappeared\r\n  Name: Kiwi\r\n  Age: 710\r\n");
+            CHECK(at != NULL && strncmp(strstr(at, "  Head: "), "  Head: 4\r\n  Body: 5\r\n  Skin tone: Copper\r\n  Likes: ",
+                                        strlen("  Head: 4\r\n  Body: 5\r\n  Skin tone: Copper\r\n  Likes: ")) == 0,
+                  "a live villager's record: \"Skin tone: Copper\" under Head and Body");
+            at = strstr(text, "\r\nDisappeared\r\n  Name: Budi\r\n  Age: 711\r\n");
+            CHECK(at != NULL && strstr(at, "  Body: 7\r\n  Skin tone: Default/Base Game\r\n") != NULL,
+                  "Default/Base Game is named as the patcher shows it");
+            at = strstr(text, "\r\nDisappeared\r\n  Name: Ana\r\n");
+            CHECK(at != NULL && (strstr(at, "Skin tone") == NULL || strstr(at, "Skin tone") > strstr(at + 2, "\r\n\r\n")),
+                  "no tone kept: no line");
+            if (scratch != NULL) {
+                strncpy((char *)scratch + g->name, "Kiwi", g->name_cap - 1);
+                CHECK(write_record(game, UNACCOUNTED, scratch, 0, "  What: Harness copy\n", NULL, 2) == 1
+                      && read_unaccounted(game, 1) && (at = strstr(text, "  What: Harness copy\r\n")) != NULL
+                      && (strstr(at, "Skin tone") == NULL || strstr(at, "Skin tone") > strstr(at, "\r\n\r\n")),
+                      "a rebuilt copy names no tone, even of a villager who has one: never a guess");
+                VirtualFree(scratch, 0, MEM_RELEASE);
+            }
+            if (birth_litter != NULL) {
+                birth_litter(game, "Kiwi", 4, 5, "Mama", 8, 8, "Papa", 1, 1, rec(8), 1);
+                read_log("Births and Conceptions", "Births and Conceptions Log", game, 1);
+                at = strstr(text, "  Child: Kiwi\r\n");
+                CHECK(at != NULL && strstr(at, "    Body: 5\r\n    Skin tone: Copper\r\n    Likes: ") != NULL,
+                      "a Birth record: the child's tone under its Head and Body");
+            }
+            {
+                typedef int (__stdcall *conceive_t)(int, const void *, const void *, const void *);
+                conceive_t conceive = (conceive_t)GetProcAddress(dll, "WriteParentageRecordWithFather");
+                if (conceive != NULL && conceive(game, records, rec(8), rec(9)) == 1) {
+                    read_log("Births and Conceptions", "Births and Conceptions Log", game, 1);
+                    at = strstr(text, "  Mother: Kiwi\r\n");
+                    CHECK(at != NULL && strstr(at, "    Body: 5\r\n    Skin tone: Copper\r\n    Likes: ") != NULL,
+                          "a Conception record: the mother's tone under her Head and Body");
+                    at = at != NULL ? strstr(at, "  Father: ") : NULL;
+                    CHECK(at != NULL && (strncmp(at, "  Father: Budi\r\n", 16) != 0
+                                         || strstr(at, "    Body: 7\r\n    Skin tone: Default/Base Game\r\n") != NULL),
+                          "and the father's, when his record is known");
+                } else {
+                    CHECK(0, "a Conception record is written for the tone check");
+                }
+            }
+            rec(8)[g->active] = 0;
+            rec(9)[g->active] = 0;
         }
 
         /* 3e: every like and dislike, as the game's Details panel lists them (v1.35.68: the

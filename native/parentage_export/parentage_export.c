@@ -94,6 +94,7 @@
 #include "vv4_villager_table.h"
 #include "vv5_villager_table.h"
 #include "game_save_slot.h"       /* the slot the game itself saves to */
+#define VVFP_SKIN_TONE_LOGS        /* the records' "Skin tone:" lines (vvfp_skin_log_line) */
 #include "skin_tone.h"            /* a conception's and a birth's skin tone ("VVFP Skin Tones.dll") */
 
 enum {
@@ -4188,6 +4189,7 @@ __declspec(dllexport) int __stdcall WriteParentageRecordWithFather(
     char father_likes[PREFERENCE_TEXT_MAX];
     char father_dislikes[PREFERENCE_TEXT_MAX];
     char carried_note[3 * MAX_NAME_BYTES + 160];
+    char mother_skin[64], father_skin[64];
     int written;
 
     if (game_id < GAME_VV1 || game_id > GAME_VV5) {
@@ -4483,6 +4485,14 @@ __declspec(dllexport) int __stdcall WriteParentageRecordWithFather(
         }
         carried_note[sizeof carried_note - 1] = '\0';
     }
+    /* Skin Tones (the owner, 2026-12-03: "record skin tone in all logs"): each parent's tone at the conception,
+       under their Head and Body -- the father's only from a live record of his (never the game's own default
+       father, never a name alone). */
+    (void)vvfp_skin_log_line(game_id, mother, "    ", mother_skin, (int)sizeof mother_skin);
+    father_skin[0] = '\0';
+    if (father != NULL && !default_father && is_record_slot(g, records, father)) {
+        (void)vvfp_skin_log_line(game_id, father, "    ", father_skin, (int)sizeof father_skin);
+    }
     /* Everything after the "Conception <n>" line. The number is assigned when
        the record is actually written, which for a record held until the
        village's first save is later than now -- see emit_record. */
@@ -4493,6 +4503,7 @@ __declspec(dllexport) int __stdcall WriteParentageRecordWithFather(
         "    Sex: %s\n"
         "    Head: %d\n"
         "    Body: %d\n"
+        "%s"
         "    Likes: %s\n"
         "    Dislikes: %s\n"
         "  Father: %s\n"
@@ -4500,6 +4511,7 @@ __declspec(dllexport) int __stdcall WriteParentageRecordWithFather(
         "    Sex: %s\n"
         "    Head: %s\n"
         "    Body: %s\n"
+        "%s"
         "    Likes: %s\n"
         "    Dislikes: %s\n"
         "  Babies nursing: %d\n"
@@ -4512,6 +4524,7 @@ __declspec(dllexport) int __stdcall WriteParentageRecordWithFather(
         sex_text(g, mother),
         *(const int *)(mother + g->head),
         *(const int *)(mother + g->body),
+        mother_skin,
         mother_likes,
         mother_dislikes,
         father_name,
@@ -4520,6 +4533,7 @@ __declspec(dllexport) int __stdcall WriteParentageRecordWithFather(
         father_from_caller != NULL ? sex_text(g, father_from_caller) : father_age,
         father_head,
         father_body,
+        father_skin,
         father_likes,
         father_dislikes,
         babies,
@@ -4913,7 +4927,9 @@ static int compose_birth(
     char mh[32], mb[32], fh[32], fb[32];
     char child_likes[PREFERENCE_TEXT_MAX], child_dislikes[PREFERENCE_TEXT_MAX];
     char skills[512];
+    char child_skin[64];
     const unsigned char *rec = (const unsigned char *)child_record;
+    const int afterwards = litter < 0;     /* a backfilled birth (its count of babies not known) */
     int written;
 
     /* EVERY GAME, not just VV1.
@@ -5030,6 +5046,14 @@ static int compose_birth(
     if (litter == 0) {
         litter = delivery_litter(game_id, g, mother_name, mother_head, mother_body);
     }
+    /* Skin Tones (the owner, 2026-12-03: "record skin tone in all logs"): the newborn's tone (BIRTH_LINE in
+       src/vv_skin_tones.py), as given at the birth -- the tone rolled at the conception.  Only for a birth
+       written as it happens: a birth recorded afterwards (the backfills' "Recorded afterwards") names no tone, whatever the villager's is
+       now (a tone may have been changed since). */
+    child_skin[0] = '\0';
+    if (rec != NULL && !afterwards) {
+        (void)vvfp_skin_log_line(game_id, rec, "    ", child_skin, (int)sizeof child_skin);
+    }
 
     written = _snprintf(
         text, text_size,
@@ -5038,6 +5062,7 @@ static int compose_birth(
         "    Sex: %s\n"
         "    Head: %d\n"
         "    Body: %d\n"
+        "%s"
         "    Likes: %s\n"
         "    Dislikes: %s\n"
         "%s"
@@ -5051,7 +5076,7 @@ static int compose_birth(
         "%s"
         "%s"
         "\n",
-        child, sex_text(g, rec), child_head, child_body, child_likes, child_dislikes, skills,
+        child, sex_text(g, rec), child_head, child_body, child_skin, child_likes, child_dislikes, skills,
         mother, mh, mb,
         father, fh, fb,
         born_as_line(litter),
@@ -6017,6 +6042,7 @@ __declspec(dllexport) int __stdcall WriteVillageRecord(
     char parents[256];
     char special[192];
     char custom[64];
+    char skin[64];
     char text[RECORD_TEXT_MAX];
     const char *faction;
     int written;
@@ -6081,6 +6107,13 @@ __declspec(dllexport) int __stdcall WriteVillageRecord(
     parents[0] = '\0';
     special[0] = '\0';
     custom[0] = '\0';
+    skin[0] = '\0';
+    if (detail >= 1 && check) {
+        /* Skin Tones (the owner, 2026-12-03: "record skin tone in all logs"): the villager's tone, under the
+           Head and Body lines, only for a live villager the row keeps a tone for (never for a rebuilt copy:
+           a tone is never guessed). */
+        (void)vvfp_skin_log_line(game_id, record, "  ", skin, (int)sizeof skin);
+    }
     if (detail >= 1) {
         const unsigned char *live = records != NULL
                                         && (check || memory_is_readable(records, g->record_base
@@ -6149,6 +6182,7 @@ __declspec(dllexport) int __stdcall WriteVillageRecord(
             "%s"
             "  Head: %d\n"
             "  Body: %d\n"
+            "%s"
             "  Likes: %s\n"
             "  Dislikes: %s\n"
             "%s%s%s"
@@ -6156,7 +6190,7 @@ __declspec(dllexport) int __stdcall WriteVillageRecord(
             heading, name, custom, special, before != NULL ? before : "",
             *(const int *)(record + g->head),
             *(const int *)(record + g->body),
-            likes, dislikes, skills, parents, after != NULL ? after : "");
+            skin, likes, dislikes, skills, parents, after != NULL ? after : "");
     }
     if (written < 0 || (size_t)written >= sizeof(text)) {
         return 0;

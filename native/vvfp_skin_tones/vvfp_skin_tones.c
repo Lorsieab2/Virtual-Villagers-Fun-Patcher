@@ -1698,6 +1698,31 @@ int __stdcall VvfpSkinToneOf(int game, const void *record) {
     return i < 0 ? 0 : ST_TONE(g_look[i]) | ((int)g_second[i] << 8);
 }
 
+/* THE LOGS' READ (the owner, 2026-12-03: "record skin tone in all logs"): the tone a log record names for the
+   villager in `record` -- 1..COUNT, or 15 for Default/Base Game -- or 0 when there is nothing to name: the draws
+   are not in (the row is off, or this is another game), `record` is no villager held here, or no tone is kept.
+   A villager the store already holds is answered at once, as kept (one whose record the game has just cleared
+   at a death is still known by the roster of a moment ago).  Anyone else -- a newborn, a newcomer, a villager
+   just renamed -- is looked at again now, and given a tone by the rules at the top if they have none, exactly
+   as the next draw would give it: a log never names a tone the village does not draw. */
+int __stdcall VvfpSkinToneLogged(int game, const void *record) {
+    const unsigned char *r = (const unsigned char *)record;
+    int i, tone;
+    if (game != g_game || g_game == 0 || !g_drawn || r == NULL) {
+        return 0;
+    }
+    if (g_have_roster) {
+        i = hl_index(r);
+        if (i >= 0 && g_roster[i] != 0 && g_roster[i] == hl_identity(r) && st_known_tone(g_look[i]) != 0) {
+            return st_known_tone(g_look[i]);
+        }
+    }
+    g_sync_tick = GetTickCount() - HL_SYNC_MS;      /* look at the village now, not a moment ago */
+    g_give_tried = 0;
+    tone = st_known_tone(st_value(r));
+    return tone;
+}
+
 /* The birth tone of the villager in `record`: 1..COUNT, or 0 for none kept. */
 int __stdcall VvfpSkinToneBirth(int game, const void *record) {
     int i;

@@ -1110,10 +1110,14 @@ static const char *custom_title_of(int index) {
                                               Look.dll" VvfpHeadLookGet; Auto prints nothing)
      "  Story traits: mute"                   an island event's story trait ("VVFP Story Upgrades.dll"
                                               VvfpStoryTraitsOf, bit 0 mute)
+     "  Skin tone: Copper"                    the villager's skin tone, "Default/Base Game" included ("VVFP Skin
+                                              Tones.dll" VvfpSkinToneLogged / VvfpSkinToneName; nothing with the
+                                              row off -- the owner, 2026-12-03: "record skin tone in all logs")
 
    Each companion is asked only when it is already in the game (GetModuleHandleA never loads one).  0 when a line
    could not be written. */
 typedef int (__stdcall *kept_value_fn)(int game, const void *record);
+typedef void (__stdcall *kept_name_fn)(int value, char *out);
 
 static kept_value_fn kept_value_export(const char *dll, const char *name) {
     HMODULE module = GetModuleHandleA(dll);
@@ -1125,6 +1129,9 @@ static int write_kept_values(FILE *file, const struct game_layout *g, const unsi
     kept_value_fn presentation = kept_value_export("VVFP Gender Presentation.dll", "VvfpGenderPresentationGet");
     kept_value_fn head_look = kept_value_export("VVFP Head Look.dll", "VvfpHeadLookGet");
     kept_value_fn traits = kept_value_export("VVFP Story Upgrades.dll", "VvfpStoryTraitsOf");
+    kept_value_fn skin = kept_value_export("VVFP Skin Tones.dll", "VvfpSkinToneLogged");
+    HMODULE skin_dll = GetModuleHandleA("VVFP Skin Tones.dll");
+    kept_name_fn name_of = skin_dll != NULL ? (kept_name_fn)(void *)GetProcAddress(skin_dll, "VvfpSkinToneName") : NULL;
     int sex = *(const int *)(record + g->sex);
     if (born != NULL && (sex == g->sex_male || sex == g->sex_female)) {
         int female = born(game_id, record) == 1;
@@ -1146,6 +1153,18 @@ static int write_kept_values(FILE *file, const struct game_layout *g, const unsi
     if (traits != NULL && (traits(game_id, record) & 1) != 0
         && fprintf(file, "  Story traits: mute\n") < 0) {
         return 0;
+    }
+    if (skin != NULL && name_of != NULL) {
+        int tone = skin(game_id, record);
+        char words[48];
+        words[0] = '\0';
+        if (tone >= 1 && tone <= 15) {
+            name_of(tone, words);
+            words[sizeof words - 1] = '\0';
+        }
+        if (words[0] != '\0' && fprintf(file, "  Skin tone: %s\n", words) < 0) {
+            return 0;
+        }
     }
     return 1;
 }

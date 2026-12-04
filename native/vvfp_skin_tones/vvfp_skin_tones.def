@@ -6,6 +6,7 @@ EXPORTS
     VvfpSkinToneCount=_VvfpSkinToneCount@0
     VvfpSkinToneGet=_VvfpSkinToneGet@8
     VvfpSkinToneOf=_VvfpSkinToneOf@8
+    VvfpSkinToneLogged=_VvfpSkinToneLogged@8
     VvfpSkinToneGive=_VvfpSkinToneGive@12
     VvfpSkinToneBirth=_VvfpSkinToneBirth@8
     VvfpSkinToneReset=_VvfpSkinToneReset@8

@@ -58,6 +58,37 @@ static int vvfp_skin_born(int game, const void *child, const void *carrier, cons
     return f != NULL && child != NULL ? f(game, child, carrier, first, last) : 0;
 }
 
+#ifdef VVFP_SKIN_TONE_LOGS
+/* THE LOGS (the owner, 2026-12-03: "record skin tone in all logs"): the tone a log record names for the villager
+   in `record` (VvfpSkinToneLogged): 1..COUNT, 15 (Default/Base Game), or 0 -- nothing to name: the row is off,
+   the draws are not in, or no tone is kept for a live villager there.  Only a log writer defines
+   VVFP_SKIN_TONE_LOGS before including this, so no other companion's build changes. */
+static int vvfp_skin_logged(int game, const void *record) {
+    vvfp_skin_get_fn f = (vvfp_skin_get_fn)(void *)vvfp_skin_export("VvfpSkinToneLogged");
+    return f != NULL && record != NULL ? f(game, record) : 0;
+}
+
+/* The line "<indent>Skin tone: <name>\n" (the tone's name as the patcher's windows show it, "Default/Base Game"
+   included) for the villager in `record`, into `out` (`size` bytes); "" when there is no tone to name. */
+static const char *vvfp_skin_log_line(int game, const void *record, const char *indent, char *out, int size) {
+    static const char *const names[VVFP_SKIN_TONE_COUNT] = VVFP_SKIN_TONE_NAMES;
+    int tone = vvfp_skin_logged(game, record);
+    const char *name = tone >= 1 && tone <= VVFP_SKIN_TONE_COUNT ? names[tone - 1]
+                       : tone == VVFP_SKIN_TONE_GAMES_OWN ? VVFP_SKIN_TONE_GAMES_OWN_NAME : NULL;
+    if (out == NULL || size <= 0) {
+        return "";
+    }
+    out[0] = '\0';
+    if (name != NULL && lstrlenA(indent) + lstrlenA(name) + 13 < size) {
+        lstrcpyA(out, indent);                  /* kernel32 only: Parentage Export links no user32 */
+        lstrcatA(out, "Skin tone: ");
+        lstrcatA(out, name);
+        lstrcatA(out, "\n");
+    }
+    return out;
+}
+#endif
+
 /* ---- the Change Appearance windows ---------------------------------------------------------------------- */
 
 typedef struct {
