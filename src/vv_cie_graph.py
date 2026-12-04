@@ -5047,6 +5047,19 @@ def _validate(data: Any, scrolling: bool, shared_pools: Any) -> tuple[dict, list
     # 45: a Heathens-only role never takes what never happens to a Heathen (it could never be cast: the engine's
     # loader refuses it too, story_graph.inc cg_heathen_never_effect).
     only = {rid for rid, r in g["roles"].items() if r.get("heathens") == "only"}
+
+    def maybe_heathen(rid, seen=frozenset()) -> bool:
+        """Whether role `rid` may stand for a Heathen: a villager's own "heathens", an alias's any member (an alias
+        of an alias too, Codex on #912), an "other" role as the alias it follows (one of that alias's members)."""
+        r = g["roles"].get(rid)
+        if r is None or rid in seen:
+            return False
+        if r["kind"] == "alias":
+            return any(maybe_heathen(m, seen | {rid}) for m in r["of"])
+        if r["kind"] == "other":
+            return maybe_heathen(r["of"], seen | {rid})
+        return r["kind"] == "villager" and r.get("heathens", "never") != "never"
+
     for nid, n in nodes.items():
         for e in n.get("effects") or []:
             if e.get("do") in HEATHEN_BARRED_EFFECTS and ({e.get("role"), e.get("partner"), e.get("copy_of")} & only):
@@ -5054,7 +5067,7 @@ def _validate(data: Any, scrolling: bool, shared_pools: Any) -> tuple[dict, list
                                 f"may not take it")
             # 48: join only ever acts on a Heathen, so a role that is never a Heathen may not take it (it would
             # always do nothing, and the page would promise a change that never comes).
-            if e.get("do") == "join" and g["roles"].get(e.get("role"), {}).get("heathens", "never") == "never":
+            if e.get("do") == "join" and not maybe_heathen(e.get("role")):
                 problems.append(f"node {nid}: join only happens to a Heathen, so a role that is never a Heathen "
                                 f"may not take it")
 

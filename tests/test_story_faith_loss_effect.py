@@ -131,6 +131,21 @@ class FaithLossCompiler(unittest.TestCase):
         _, problems = cg.validate(self.graph([{"do": "join", "role": "subject"}], "never"))
         self.assertTrue(any("join only happens to a Heathen" in p for p in problems), problems)
 
+    def test_join_through_an_alias_follows_its_members(self):
+        # Codex on #912: an alias of a Heathens-only villager may take join; an alias of a villager who is never a
+        # Heathen may not.  (An alias of an alias is refused by the compiler on its own.)
+        for heathens, ok in (("only", True), ("never", False)):
+            with self.subTest(heathens=heathens):
+                g = self.graph([{"do": "join", "role": "chosen"}], heathens)
+                g["roles"]["chosen"] = {"kind": "alias", "of": ["subject"]}
+                n, problems = cg.validate(g)
+                if ok:
+                    self.assertEqual(problems, [])
+                    self.assertEqual(cg.decompile_graph(cg.compile_graph(n))["nodes"]["p"]["effects"],
+                                     [{"do": "join", "role": "chosen"}])
+                else:
+                    self.assertTrue(any("join only happens to a Heathen" in p for p in problems), problems)
+
     def test_a_loss_is_harmful_and_a_rise_is_not(self):
         self.assertTrue(cg._harmful({"do": "faith", "role": "subject", "amount": -5}, [5]))
         self.assertFalse(cg._harmful({"do": "faith", "role": "subject", "amount": 5}, [5]))
