@@ -71155,6 +71155,20 @@
    "notes": "a patcher window"
   },
   {
+   "stem": "vvfp.story/story_graph.cg_effect_on.s8",
+   "english": "'s Faith fell.",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "VVFP Story Upgrades.dll",
+   "notes": "a patcher window"
+  },
+  {
    "stem": "vvfp.story/story_graph.cg_effect_on.s3",
    "english": "'s head look is now Young.",
    "games": [
@@ -72490,6 +72504,20 @@
   {
    "stem": "vvfp.story/story_graph.CG_AUTO_LINES.s81",
    "english": "<R>'s Faith rises by <N>.",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "VVFP Story Upgrades.dll",
+   "notes": "a patcher window"
+  },
+  {
+   "stem": "vvfp.story/story_graph.CG_AUTO_LINES.s134",
+   "english": "<R>'s Faith falls by <N>.",
    "games": [
     "vv1",
     "vv2",
@@ -76211,6 +76239,28 @@
   {
    "stem": "vvfp.heathen_life/vvfp_heathen_life.label.mud_hut_at",
    "english": "Practising Devotion at the mud hut",
+   "games": [
+    "vv5"
+   ],
+   "mechanism": "a",
+   "context": "Heathen Tribe Expansion and Evolution: a Heathen's Details text (\"VVFP Heathen Life.dll\")",
+   "notes": "drawn by the game's text routine; at most 38 bytes",
+   "route": "key"
+  },
+  {
+   "stem": "vvfp.heathen_life/vvfp_heathen_life.label.camp_heart_go",
+   "english": "Going to the heart of the encampment",
+   "games": [
+    "vv5"
+   ],
+   "mechanism": "a",
+   "context": "Heathen Tribe Expansion and Evolution: a Heathen's Details text (\"VVFP Heathen Life.dll\")",
+   "notes": "drawn by the game's text routine; at most 38 bytes",
+   "route": "key"
+  },
+  {
+   "stem": "vvfp.heathen_life/vvfp_heathen_life.label.camp_heart_at",
+   "english": "Practising Devotion at the encampment",
    "games": [
     "vv5"
    ],

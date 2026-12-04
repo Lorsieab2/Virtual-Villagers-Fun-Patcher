@@ -256,20 +256,36 @@ The owner's approved draft (2026-11-23): with Guardians of Isola Rewrite every t
 |---|---|---|---|
 | `he01_quiet_hour_encampment` | its texts | A Heathen | An Isolan |
 | `he01_quiet_hour_encampment` | its texts | Heathen | Isolan |
+| `he01_quiet_hour_encampment` | its texts (the camp) | sit by the old mud hut at the edge of the encampment | sit at the quiet edge of the encampment |
+| `he01_quiet_hour_encampment` | its texts (the camp) | sits by the old mud hut at the edge of the encampment | sits at the quiet edge of the encampment |
+| `he01_quiet_hour_encampment` | its texts (the camp) | stays by the hut until long after dark | stays at the edge of the camp until long after dark |
 | `he02_flowers_mud_hut` | its texts | a Heathen | an Isolan |
 | `he02_flowers_mud_hut` | its texts | Heathen | Isolan |
+| `he02_flowers_mud_hut` | its texts (the camp) | Flowers on the Mud Hut | Flowers at the Camp |
+| `he02_flowers_mud_hut` | its texts (the camp) | leaving flowers on the roof of the old mud hut | leaving flowers on the oldest roof in the camp |
+| `he02_flowers_mud_hut` | its texts (the camp) | leaving fresh flowers on the old mud hut | leaving fresh flowers on the oldest roof in the camp |
 | `he03_mask_hung_up_good` | its texts | A Heathen | An Isolan |
+| `he03_mask_hung_up_good` | its texts (the camp) | stands in front of the mud hut holding | stands in the middle of the camp holding |
+| `he03_mask_hung_up_good` | its texts (the camp) | Hang It on the Hut | Hang It Up at the Camp |
+| `he03_mask_hung_up_good` | its texts (the camp) | ties the little mask to the doorpost of the mud hut, | ties the little mask to the camp's oldest doorpost, |
 | `he04_song_ones_before` | its texts | A Heathen | An Isolan |
 | `he05_visit_mausoleum` | its texts | A Heathen | An Isolan |
 | `he06_carved_post` | its texts | A Heathen | An Isolan |
 | `he06_carved_post` | its texts | Heathen | Isolan |
 | `he07_child_asks_about_hut` | its texts | A Heathen | An Isolan |
 | `he07_child_asks_about_hut` | its texts | a Heathen | an Isolan |
+| `he07_child_asks_about_hut` | its texts (the camp) | The Child Who Asks About the Hut | The Child Who Asks About the Quiet Corner |
+| `he07_child_asks_about_hut` | its texts (the camp) | walk past the old mud hut | walk past the quiet corner of the encampment |
+| `he07_child_asks_about_hut` | its texts (the camp) | to the hut. They sit on the step together | to the quiet corner of the camp. They sit there together |
 | `he08_stones_stream` | its texts | a Heathen | an Isolan |
 | `he08_stones_stream` | its texts | Heathens | Isolans |
 | `he09_long_night_fire` | its texts | Heathens | Isolans |
+| `he09_long_night_fire` | its texts (the camp) | a fire burning all night by the mud hut, so that | a fire burning all night at its heart, so that |
+| `he09_long_night_fire` | its texts (the camp) | fire burning all night by the mud hut, for | fire burning all night, for |
+| `he09_long_night_fire` | its texts (the camp) | someone shushes them from a hut. | someone shushes them from somewhere in the dark. |
 | `he10_heathen_day_honor` | its texts | Heathens | Isolans |
 | `he10_heathen_day_honor` | its texts | Heathen | Isolan |
+| `he10_heathen_day_honor` | its texts (the camp) | People sit by the mud hut, walk by the stream | People sit quietly around the camp, walk by the stream |
 | `he11_name_nobody_remembers` | its texts | Heathens | Isolans |
 | `he12_empty_place_fire` | its texts | A Heathen | An Isolan |
 | `he13_two_peoples_one_grief` | its texts | A Heathen | An Isolan |
@@ -280,6 +296,7 @@ The owner's approved draft (2026-11-23): with Guardians of Isola Rewrite every t
 | `he16_straw_hat_encampment` | its texts | Heathens | Isolans |
 | `he17_strange_nectar_camp` | its texts | A Heathen | An Isolan |
 | `he17_strange_nectar_camp` | its texts | Heathens | Isolans |
+| `he17_strange_nectar_camp` | its texts (the camp) | on a shelf in (name1)'s hut, | on a shelf by (name1)'s sleeping mat, |
 | `he18_heathen_children_fruit` | its texts | Heathens | Isolans |
 | `he18_heathen_children_fruit` | its texts | Heathen | Isolan |
 | `he19_doing_their_own_way` | its texts | Heathen | Isolan |
@@ -290,6 +307,8 @@ The owner's approved draft (2026-11-23): with Guardians of Isola Rewrite every t
 | `he23_mushroom_day_encampment` | its texts | Heathens | Isolans |
 | `he23_mushroom_day_encampment` | its texts | Heathen | Isolan |
 | `he24_heathens_remembrance` | its texts | Heathens | Isolans |
+| `he24_heathens_remembrance` | its texts (the camp) | gathers at the mud hut at dusk to remember the people the camp has lost | gathers at dusk to remember the people it has lost |
+| `he24_heathens_remembrance` | its texts (the camp) | gathers at the mud hut at dusk. | gathers at dusk. |
 | `he25_heathen_toy_lost_found` | its texts | A Heathen | An Isolan |
 | `he25_heathen_toy_lost_found` | its texts | a Heathen | an Isolan |
 | `he25_heathen_toy_lost_found` | its texts | Heathen | Isolan |
@@ -302,13 +321,19 @@ The owner's approved draft (2026-11-23): with Guardians of Isola Rewrite every t
 | `he31_baby_first_mask` | its texts | A Heathen | An Isolan |
 | `he32_song_across_stream` | its texts | A Heathen | An Isolan |
 | `he33_snoring_hut` | its texts | Heathen | Isolan |
+| `he33_snoring_hut` | its texts (the camp) | The Snoring Hut | The Snoring Camp |
+| `he33_snoring_hut` | its texts (the camp) | who shares (subject.his/her) hut, | who sleeps beside (subject.him/her), |
 | `he34_teaching_stone` | its texts | Heathen | Isolan |
+| `he34_teaching_stone` | its texts (the camp) | on a flat stone by the hut | on a flat stone at the edge of the camp |
 | `he35_heathen_weaver` | its texts | A Heathen | An Isolan |
 | `he35_heathen_weaver` | its texts | Heathens | Isolans |
 | `he35_heathen_weaver` | its texts | Heathen | Isolan |
+| `he35_heathen_weaver` | its texts (the camp) | a new roof for the mud hut | a new roof for the camp's shelter |
+| `he35_heathen_weaver` | its texts (the camp) | a beautiful new roof for the mud hut | a beautiful new roof for the camp's shelter |
 | `he36_pig_camp` | its texts | a Heathen | an Isolan |
 | `he37_mending_day` | its texts | Heathens | Isolans |
 | `he38_shell_collector` | its texts | A Heathen | An Isolan |
+| `he38_shell_collector` | its texts (the camp) | takes up most of (his/her) hut. | takes up most of (his/her) corner of the camp. |
 | `he39_heathen_cook_pride` | its texts | A Heathen | An Isolan |
 | `he39_heathen_cook_pride` | its texts | Heathen | Isolan |
 | `he40_rain_dance_worked` | its texts | Heathens | Isolans |
@@ -316,5 +341,8 @@ The owner's approved draft (2026-11-23): with Guardians of Isola Rewrite every t
 | `he42_quiet_day_off` | its texts | A Heathen | An Isolan |
 | `he43_elder_long_story` | its texts | Heathen | Isolan |
 | `he45_camp_night` | its texts | Heathens | Isolans |
+| `he45_camp_night` | its texts (the camp) | sit on the step of the mud hut with | sit on a log by the fire with |
+
+The owner (2026-12-04): with the rewrite these events never say "mud hut" (nor "hut" for the Heathens' home): "the camp", "the village camp" or "the encampment", each sentence as it reads best. The rows marked "(the camp)" are those pairs, made after the Heathen pairs.
 
 <!-- end of the HE Guardians rows -->

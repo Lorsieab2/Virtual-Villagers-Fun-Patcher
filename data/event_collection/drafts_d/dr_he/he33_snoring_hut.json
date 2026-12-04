@@ -87,9 +87,26 @@
      "src": "L564"
     }
    ],
-   "auto_text": true
+   "auto_text": true,
+   "variants": [
+    {
+     "if": {
+      "patch": "guardians_of_isola"
+     },
+     "text": "Nobody at the camp has slept properly in a week because (subject) has started snoring like a landslide. (friend), who sleeps beside (subject.him/her), has tried everything: rolling (subject.him/her) over, a pillow over (friend.his/her) own head, singing lullabies. Finally (friend) moves (friend.his/her) mat outside. It turns out to be a lovely place to sleep.",
+     "src": "L563"
+    }
+   ]
   }
  },
+ "title_variants": [
+  {
+   "if": {
+    "patch": "guardians_of_isola"
+   },
+   "title": "The Snoring Camp"
+  }
+ ],
  "patches": [
   "guardians_of_isola"
  ]

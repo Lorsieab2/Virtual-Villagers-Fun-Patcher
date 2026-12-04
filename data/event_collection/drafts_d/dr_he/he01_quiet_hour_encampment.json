@@ -52,7 +52,7 @@
     "if": {
      "patch": "guardians_of_isola"
     },
-    "description": "An Isolan sits by the old mud hut at the edge of the encampment, laying out white shells."
+    "description": "An Isolan sits at the quiet edge of the encampment, laying out white shells."
    }
   ]
  },
@@ -73,6 +73,15 @@
    "name": "The setup",
    "text": "Every so often, when the cooking fires have burned low, (name1) goes to sit by the old mud hut at the edge of the encampment. Nobody asks why. Everyone at the camp knows. Tonight (he/she) brings a handful of white shells and lays them in a row on the ground, one for each person (he/she) remembers.",
    "src": "L41",
+   "variants": [
+    {
+     "if": {
+      "patch": "guardians_of_isola"
+     },
+     "text": "Every so often, when the cooking fires have burned low, (name1) goes to sit at the quiet edge of the encampment. Nobody asks why. Everyone at the camp knows. Tonight (he/she) brings a handful of white shells and lays them in a row on the ground, one for each person (he/she) remembers.",
+     "src": "L41"
+    }
+   ],
    "choices": [
     {
      "label": "Sit Quietly With (Him/Her)",
@@ -128,7 +137,16 @@
      "src": "L49"
     }
    ],
-   "auto_text": true
+   "auto_text": true,
+   "variants": [
+    {
+     "if": {
+      "patch": "guardians_of_isola"
+     },
+     "text": "Some hours belong to one person only. (name1) stays at the edge of the camp until long after dark, naming each shell under (his/her) breath. In the morning the shells are still there, straightened, as though someone came by in the night to make sure none had been knocked out of line.",
+     "src": "L48"
+    }
+   ]
   }
  },
  "patches": [

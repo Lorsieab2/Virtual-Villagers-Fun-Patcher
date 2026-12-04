@@ -412,7 +412,8 @@ V6_EFFECTS = ("celebrate", "action", "mood", "health_change", "damage",     # th
               "lose_name", "change_name", "change_age",                      # ... 31 (33, 34)
               "cure", "repair", "young_look",
               "supply",
-              "trade", "group", "village")                                # ... 32 (35-37); 38-41 (supply, trade, group, village)
+              "trade", "group", "village",                                # ... 32 (35-37); 38-41 (supply, trade, group, village)
+              "faith", "join", "apostasy")                                # 33c / 48: New Believers' Faith (codes 38-40)
 TRAIT_EFFECT_CODE = 26        # cie-v6-binary.md 32
 TRAIT_CODES = {"mute": 1}     # 32: a story trait's bit
 ROLE_SPEAKS = 0x80            # 32: a villager role's byte 13 bit: the role's words have them speak
@@ -452,7 +453,11 @@ EFFECT_CODES.update({"celebrate": 11, "action": 12, "mood": 13, "health_change":
                      "supply": 25,         # 38, 39: The Tree of Life's supplies, every game's goods (the reserved 25)
                      # 39-41: a trade, a group behaviour, the village (#813 had 26-28, round 6's trait / new_villager /
                      # pregnant; 38-40 are the engine's Faith codes)
-                     "trade": 41, "group": 42, "village": 43})
+                     "trade": 41, "group": 42, "village": 43,
+                     # 33c / 48: New Believers' Faith -- raised or lowered (38), a Heathen joins (39), a believer
+                     # becomes a Heathen by their own choice (40)
+                     "faith": 38, "join": 39, "apostasy": 40})
+FAITH_STEP_MAX = 35           # 38: a Faith change is 1..35 either way (vanilla raises by 5..35)
 NEW_VILLAGER_AGES = {"any": 0, "child": 1, "teen": 2, "adult": 3, "elder": 4}
 ANY_BIRTH_SEX_FLAG = 1        # 31: flags bit 0 of a pregnant / nursing effect
 # 31, code 34: change_age mode (the flags byte): child 1-13, teen 14-17, 18, adult 20-49, 50, elder 55-75, or 6 = add a..b years
@@ -507,7 +512,8 @@ EFFECT_CAPS.update({"celebrate": CAP_BEHAVIOUR, "action": CAP_BEHAVIOUR, "mood":
                     "trait": 0,
                     "supply": 0,           # 38: The Tree of Life only; its puzzle solved, known only at run time
                     "trade": 0, "village": 0,   # 39, 41: known only at run time
-                    "group": CAP_BEHAVIOUR})    # 40
+                    "group": CAP_BEHAVIOUR,     # 40
+                    "faith": 0, "join": 0, "apostasy": 0})   # 38-40: New Believers only, known at run time
 # Section 38: the supplies (the item word the .cieg holds) -> the puzzle that invents each in The Tree of Life.
 SUPPLY_ITEMS = {"cutting_tools": "The Cutting Tool", "soap": "Soap Invented", "cloth": "Cloth Invented"}
 SUPPLY_GAME = 4
@@ -541,7 +547,7 @@ VILLAGER_EFFECTS_V6 = VILLAGER_EFFECTS + ("action", "mood", "health_change", "ap
                                           "baby_lost", "birth_then_die", "old_look", "sex_change",
                                           "deliver_early", "presentation", "pregnant", "nursing", "clone",
                                           "body_swap", "lose_name", "change_name", "change_age", "cure",
-                                          "young_look")
+                                          "young_look", "faith", "join", "apostasy")
 GONE_EFFECTS_V6 = GONE_EFFECTS + ("die_unrecovered", "birth_then_die")
 # Section 22: each game's head and body rows (its sprite sheets' rows; the adapters' head_count / body_count).
 HEAD_ROWS = {1: 20, 2: 30, 3: 30, 4: 30, 5: 30}
@@ -1360,6 +1366,16 @@ def _norm_effect(e: Any, where: str, problems: list[str], version: int = 1, game
                 problems.append(f"{where}: presentation on is true (the other sex's look) or false (their own)")
                 on = True
             out["on"] = on
+        elif do == "faith":
+            # 33c / 48, code 38 (New Believers): Faith raised by 1..35 through the game's FAITH_ADD (a Heathen whose
+            # Faith ends above 0 joins, the game's rule), or lowered by 1..35 (-35..-1) without ever changing sides
+            # (a believer stops at 1, a Heathen at the ordinary Heathens' lowest, -67).  Elsewhere nothing.
+            known.add("amount")
+            n = e.get("amount")
+            if not (_int_in(n, 1, FAITH_STEP_MAX) or _int_in(n, -FAITH_STEP_MAX, -1)):
+                problems.append(f"{where}: faith amount is 1..{FAITH_STEP_MAX} (a rise) or "
+                                f"-{FAITH_STEP_MAX}..-1 (a loss)")
+            out["amount"] = n
         if do == "die_unrecovered":
             # The owner's rule: a death with no body is ALWAYS "Unknown causes"; an author cannot word it.
             known.add("cause")
@@ -2790,6 +2806,8 @@ def _harmful(e: dict, games: Iterable[int]) -> bool:
         return "set" not in e and e["min"] < 0
     if do == "mood":
         return e["mood"] == "bad"
+    if do == "faith":
+        return e["amount"] < 0          # 48: Faith lowered (story_graph.inc cg_effect_harmful)
     if do == "action":
         for gn in games:
             a = actions(gn).get(e["action"])
@@ -3514,6 +3532,7 @@ AUTO_LINES = {
     "change_age": "<R> is now <N> years old.",
     # New Believers' Faith (faith 38, join 39, apostasy 40)
     "faith": "<R>'s Faith rises by <N>.",
+    "faith-": "<R>'s Faith falls by <N>.",      # 48: a loss
     "join": "<R> joins the tribe.",
     "apostasy": "<R> becomes a Heathen.",
     "presentation": "<R>'s gender presentation changes.",
@@ -3760,8 +3779,12 @@ def auto_line_options(e: dict, game: int, award: tuple | None = None, fx: list[i
         return [_auto_fill(do + ("_" + e["line"] if e.get("line") else ""), r)]
     if do == "health":
         return [_auto_fill("health", r, number=fx[0] if fx is not None else e["max"])]
+    if do == "faith":
+        # 33c / 48: the Faith really changed (a villager at its limit has no line: story_graph.inc cg_auto_add)
+        n = e["amount"]
+        return [_auto_fill("faith" if n > 0 else "faith-", r, number=n)]
     if do in ("status", "sick", "die_unrecovered", "baby_lost", "old_look", "presentation", "cure", "young_look",
-              "pregnant", "nursing", "clone", "lose_name"):
+              "pregnant", "nursing", "clone", "lose_name", "join", "apostasy"):
         return [_auto_fill(do, r)]
     if do == "body_swap":
         return [_auto_fill("body_swap", r, other=e["with"])]
@@ -5029,6 +5052,11 @@ def _validate(data: Any, scrolling: bool, shared_pools: Any) -> tuple[dict, list
             if e.get("do") in HEATHEN_BARRED_EFFECTS and ({e.get("role"), e.get("partner"), e.get("copy_of")} & only):
                 problems.append(f"node {nid}: {e['do']} never happens to a Heathen, so a role with heathens only "
                                 f"may not take it")
+            # 48: join only ever acts on a Heathen, so a role that is never a Heathen may not take it (it would
+            # always do nothing, and the page would promise a change that never comes).
+            if e.get("do") == "join" and g["roles"].get(e.get("role"), {}).get("heathens", "never") == "never":
+                problems.append(f"node {nid}: join only happens to a Heathen, so a role that is never a Heathen "
+                                f"may not take it")
 
     # Every history in every context.
     memo: dict = {}                    # one graph's walks share their worked-out texts (walk)
@@ -5266,6 +5294,8 @@ def _compile_v6(g: dict) -> bytes:
                 st = s(e["action"])
             elif do == "mood":
                 a = 1 if e["mood"] == "good" else -1
+            elif do == "faith":
+                a = e["amount"]                    # 38: the Faith change, -35..-1 or 1..35
             elif do == "repair":
                 st = s(DAMAGE_ANY if e["structures"] == DAMAGE_ANY else ",".join(e["structures"]))
             elif do == "appearance":
@@ -5575,6 +5605,8 @@ def _decompile_v6(data: bytes) -> dict:
                     e["action"] = s(st)
                 elif do == "mood":
                     e["mood"] = "good" if a > 0 else "bad"
+                elif do == "faith":
+                    e["amount"] = a
                 elif do == "appearance":
                     for part, v in (("head", a), ("body", b)):
                         if v != LOOK_KEEP:

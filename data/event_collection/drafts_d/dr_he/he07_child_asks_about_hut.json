@@ -52,7 +52,7 @@
     "if": {
      "patch": "guardians_of_isola"
     },
-    "description": "An Isolan child asks a grown-up why everyone goes quiet when they walk past the old mud hut."
+    "description": "An Isolan child asks a grown-up why everyone goes quiet when they walk past the quiet corner of the encampment."
    }
   ]
  },
@@ -84,7 +84,7 @@
      "if": {
       "patch": "guardians_of_isola"
      },
-     "text": "(subject), an Isolan child, wants to know why the grown-ups go quiet when they walk past the old mud hut. (subject.He/she) asks (friend), who is mending a net and cannot easily get away.",
+     "text": "(subject), an Isolan child, wants to know why the grown-ups go quiet when they walk past the quiet corner of the encampment. (subject.He/she) asks (friend), who is mending a net and cannot easily get away.",
      "src": "L139"
     }
    ],
@@ -137,9 +137,26 @@
      "src": "L147"
     }
    ],
-   "auto_text": true
+   "auto_text": true,
+   "variants": [
+    {
+     "if": {
+      "patch": "guardians_of_isola"
+     },
+     "text": "(friend) takes (subject)'s hand and walks (subject.him/her) to the quiet corner of the camp. They sit there together without saying anything. After a while (subject) leans against (friend)'s arm. It's enough of an answer for today.",
+     "src": "L146"
+    }
+   ]
   }
  },
+ "title_variants": [
+  {
+   "if": {
+    "patch": "guardians_of_isola"
+   },
+   "title": "The Child Who Asks About the Quiet Corner"
+  }
+ ],
  "patches": [
   "guardians_of_isola"
  ]

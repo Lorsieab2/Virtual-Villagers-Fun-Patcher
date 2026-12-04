@@ -78,6 +78,15 @@
    "name": "The setup",
    "text": "(name1) has a collection of shells that takes up most of (his/her) hut. Today (he/she) has found one (he/she) has never seen before: a long spiral, pink inside, that hums when you hold it to your ear.",
    "src": "L622",
+   "variants": [
+    {
+     "if": {
+      "patch": "guardians_of_isola"
+     },
+     "text": "(name1) has a collection of shells that takes up most of (his/her) corner of the camp. Today (he/she) has found one (he/she) has never seen before: a long spiral, pink inside, that hums when you hold it to your ear.",
+     "src": "L622"
+    }
+   ],
    "choices": [
     {
      "label": "Show It Off",

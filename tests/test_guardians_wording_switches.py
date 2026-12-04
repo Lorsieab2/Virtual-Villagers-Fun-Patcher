@@ -53,6 +53,49 @@ class CollectionTexts(unittest.TestCase):
         self.assertGreater(seen, 4000)
         self.assertEqual(bad, [])
 
+    def test_no_guardians_text_says_mud_hut(self):
+        # The owner (2026-12-04): "don't call the mud hut that in guardians of isola should be called the camp or
+        # whatever" -- "preferred not the mud hut (guardians of isola only)".  Every text shown with the Rewrite on
+        # (a title, page, choice, label or description variant, or a text with no variant) is free of it.
+        g_if = {"patch": "guardians_of_isola"}
+
+        def shown(doc):
+            col = doc.get("collection") or {}
+            titles = [v["title"] for v in doc.get("title_variants") or [] if v.get("if") == g_if]
+            yield titles[0] if titles else doc.get("title", "")
+            descs = [v["description"] for v in col.get("description_variants") or [] if v.get("if") == g_if]
+            yield descs[0] if descs else col.get("description", "")
+            for n in doc["nodes"].values():
+                vs = [v.get("text", "") for v in n.get("variants") or [] if v.get("if") == g_if]
+                yield vs[0] if vs else n.get("text", "")
+                for c in n.get("choices") or []:
+                    if c.get("if") != {"not": g_if}:
+                        yield c.get("label", "")
+
+        bad, seen = [], 0
+        for p in (ROOT / "data" / "event_collection").rglob("*.json"):
+            if p.name in ("manifest.json", "shared_pools.json") or "content_tags" in p.parts:
+                continue
+            doc = json.loads(p.read_text(encoding="utf-8"))
+            if not isinstance(doc, dict) or "nodes" not in doc or 5 not in (doc.get("games") or []):
+                continue
+            seen += 1
+            bad += [f"{p.name}: {t[:80]}" for t in shown(doc) if isinstance(t, str) and cc.CAMP_WORDS.search(t)]
+        self.assertGreater(seen, 4000)
+        self.assertEqual(bad, [])
+
+    def test_check_j_catches_a_guardians_mud_hut(self):
+        # Mutation: a Guardians title that says mud hut is an error of check j.
+        p = next((ROOT / "data" / "event_collection" / "drafts_d" / "dr_he").glob("he02_*.json"))
+        doc = json.loads(p.read_text(encoding="utf-8"))
+        rep = cc.Report(str(p))
+        cc.check_guardians(doc, rep)
+        self.assertEqual(rep.problems, [])
+        doc["title_variants"][0]["title"] = "Flowers on the Mud Hut"
+        rep = cc.Report(str(p))
+        cc.check_guardians(doc, rep)
+        self.assertTrue(any("mud hut" in x.lower() for x in rep.problems), rep.problems)
+
 
 class ProceduralPieces(unittest.TestCase):
     @classmethod

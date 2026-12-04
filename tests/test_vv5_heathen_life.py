@@ -998,13 +998,35 @@ class Labels(_Base):
         import re
         text = SOURCE.read_text(encoding="utf-8")
         labels = re.findall(r'vvfp_trf?\("vvfp\.heathen_life/[^"]+", "([^"]+)"', text)
-        self.assertEqual(len(labels), 83)
+        self.assertEqual(len(labels), 85)
         for english in labels:
             shown = english.replace("%s", "")
             self.assertLessEqual(len(shown), LONGEST_STOCK_DETAILS, english)
             self.assertNotIn("Waiting for someone", english)
         self.assertIn("#define LABEL_LONGEST 37", text)
         self.assertIn("R_DOING_CAP", text)
+
+
+class GuardiansCampLabels(unittest.TestCase):
+    """The owner (2026-12-04): Guardians of Isola calls the Heathens' home the camp or the encampment, never the mud
+    hut ("preferred not the mud hut (guardians of isola only)").  The two mud hut labels switch with the Rewrite;
+    without it the game's own words stay."""
+
+    def test_the_mud_hut_labels_switch_with_guardians_of_isola(self):
+        import re
+        text = SOURCE.read_text(encoding="utf-8")
+        for go_at, guardians, stock in (
+                ("GO", "Going to the heart of the encampment", "Going to the mud hut"),
+                ("AT", "Practising Devotion at the encampment", "Practising Devotion at the mud hut")):
+            case = re.search(r"case L_MUD_HUT_%s:(.*?)(?=case L_)" % go_at, text, re.S)
+            self.assertIsNotNone(case, go_at)
+            body = case.group(1)
+            self.assertIn("vv5_guardians_of_isola()", body)
+            g = body.index('"' + guardians + '"')
+            s = body.index('"' + stock + '"')
+            self.assertLess(g, s, "the Guardians label is the true branch")
+            self.assertNotRegex(guardians, re.compile(r"\bmud[- ]?huts?\b", re.I))
+            self.assertLessEqual(len(guardians), LONGEST_STOCK_DETAILS)
 
 
 AWAY_FIRST = ({TEXT_NONI, TEXT_CROPS, TEXT_FISH, TEXT_POOLS, TEXT_STATUE, TEXT_LAB} | DOORS | set(LEISURE_THEN)

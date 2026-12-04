@@ -220,7 +220,9 @@ enum { CGE_FOOD = 1, CGE_TECH = 2, CGE_PAY = 3, CGE_KILL = 4, CGE_VANISH = 5, CG
           38 Faith +a (1..35) through FAITH_ADD 0x468020 (a Heathen whose Faith ends above 0 joins, the game's rule);
           39 a Heathen joins: SetFaith 0x467F90(20, 1), then 0x466880(0), as The Defector; 40 a believer becomes a
           Heathen by their own choice: SetFaith(-10, 1), then 0x466880(1), as The Spa / The Cracked Mask.  Only in
-          New Believers; elsewhere nothing. */
+          New Believers; elsewhere nothing.  38 with a = -35..-1 (the owner, 2026-12-04: "events to raise and lower
+          heathen and believer faith"): Faith lowered by a plain write that never changes sides (cie-v6-binary.md
+          48): a believer stops at 1, a Heathen at CG_FAITH_FLOOR_HEATHEN; harmful, so the protected stay out. */
        CGE_FAITH = 38, CGE_JOIN = 39, CGE_APOSTASY = 40,
        /* cie-v6-binary.md 39-41: a trade, a group behaviour, the village (#813's 26-28 moved: round 6 holds them) */
        CGE_TRADE = 41, CGE_GROUP = 42, CGE_VILLAGE = 43 };
@@ -1134,8 +1136,10 @@ static int cg_heathen_effect_ok(const unsigned char *e) {
     int a = (int)((unsigned int)e[4] | ((unsigned int)e[5] << 8) | ((unsigned int)e[6] << 16)
                   | ((unsigned int)e[7] << 24));
     switch (e[0]) {
-    case CGE_FAITH: case CGE_JOIN: case CGE_ACTION: case CGE_SICK: case CGE_TRAIT:
+    case CGE_JOIN: case CGE_ACTION: case CGE_SICK: case CGE_TRAIT:
         return 1;
+    case CGE_FAITH:
+        return a > 0;                  /* raised only: vanilla never lowers an Isolan's Faith */
     case CGE_HEALTH_CHANGE:
         return a >= -30;
     default:
@@ -1621,7 +1625,9 @@ static int cg_load(cg_graph *g, const unsigned char *data, unsigned int size) {
                 ok = (a == 0 || a == 1) && b == 0 && str == CG_NONE;
                 break;
             case CGE_STATUS: ok = a == 1; break;
-            case CGE_FAITH: ok = a >= 1 && a <= 35 && b == 0 && str == CG_NONE; break;   /* vanilla: +5..+35 */
+            case CGE_FAITH:            /* vanilla: +5..+35; 48: a loss of 1..35 too */
+                ok = ((a >= 1 && a <= 35) || (a >= -35 && a <= -1)) && b == 0 && str == CG_NONE;
+                break;
             case CGE_JOIN: case CGE_APOSTASY: ok = a == 0 && b == 0 && str == CG_NONE; break;
             case CGE_HEALTH: ok = a >= 1 && a <= 100 && b >= a && b <= 100; break;
             case CGE_SKILL:
@@ -6069,6 +6075,9 @@ static struct {
 } cg_fixes[CG_FIXES];                       /* the display's lines to put right (cg_show) */
 static int cg_fix_count;
 #define CG_FAITH_OFF5 0x1CF0u               /* New Believers' Faith, -100..100 (src/vv_game_mechanics_faith_vv5.py) */
+/* 48: the lowest a Faith loss takes a Heathen: the ordinary Heathens' own lowest (a new village's -38 - rand(30),
+   0x471050..0x471099), so a loss never writes a value the game itself never gives a Heathen. */
+#define CG_FAITH_FLOOR_HEATHEN (-67)
 
 /* Whether the effect being made has its stated amount (a run restored from its file after a quit has its pages
    from the file but not their counts: the rolled amount is made through the game's limits, as before). */
@@ -6280,6 +6289,7 @@ static int cg_effect_harmful(const ce_adapter *a, int game, const unsigned char 
     case CGE_PREF: return (e[2] & 4u) != 0;
     case CGE_SKILL: return lo < 0;
     case CGE_MOOD: return lo < 0;
+    case CGE_FAITH: return lo < 0;     /* 48: Faith lowered */
     case CGE_ACTION: {
         int b = cg_behaviour_of(a, game, e);
         return b >= 0 && (a->behaviours[b].group == CE_GROUP_MOOD || a->behaviours[b].unsafe != NULL);
@@ -7750,6 +7760,37 @@ static void cg_effect_on(const ce_adapter *a, int game, const unsigned char *e, 
         if ((e[0] == CGE_JOIN && !was) || (e[0] == CGE_APOSTASY && was)) {
             return;                    /* a believer already / a Heathen already: nothing */
         }
+        if (e[0] == CGE_FAITH && amount < 0) {
+            /* 48 (the owner, 2026-12-04): Faith lowered by a plain write of the field -- never through the setter,
+               so nobody changes sides: a believer stops at 1, a Heathen at CG_FAITH_FLOOR_HEATHEN.  A conversion is
+               its own effect (39 join, 40 apostasy).  Exactly what the page states (cg_predicted made the same
+               limits), else the roll. */
+            int now = *(const int *)(record + CG_FAITH_OFF5);
+            int lowest = was ? CG_FAITH_FLOOR_HEATHEN : 1;
+            int after = now + (role >= 0 ? cg_told_amount(amount) : amount);
+            after = after < lowest ? lowest : after;
+            if (after >= now) {
+                if (role >= 0) {
+                    cg_told(e, -1, 0);
+                }
+                return;                /* at its side's lowest already: nothing to lower */
+            }
+            __try {
+                *(int *)(record + CG_FAITH_OFF5) = after;
+            } __except (EXCEPTION_EXECUTE_HANDLER) {
+                ce_refuse(r, CE_WHY_OTHER);
+                if (role >= 0) {
+                    cg_told(e, -1, 0);
+                }
+                return;
+            }
+            if (role >= 0) {
+                cg_told(e, -1, after - now);   /* what really changed */
+                cg.identity[role] = ce_identity(a, record);
+            }
+            cg_extra_add(name, "'s Faith fell.");
+            return;
+        }
         if (e[0] == CGE_FAITH && role >= 0) {
             amount = cg_told_amount(amount);   /* exactly what the page states (after the game's clamp at 100) */
             if (amount <= 0) {
@@ -8332,6 +8373,7 @@ static const char *const CG_AUTO_LINES[][2] = {
     { "change_name", "<R> is now called <W>." },
     { "change_age", "<R> is now <N> years old." },
     { "faith", "<R>'s Faith rises by <N>." },
+    { "faith-", "<R>'s Faith falls by <N>." },   /* 48: a loss */
     { "join", "<R> joins the tribe." },
     { "apostasy", "<R> becomes a Heathen." },
     { "presentation", "<R>'s gender presentation changes." },
@@ -8619,6 +8661,8 @@ static void cg_auto_one(int game, const cg_history *h, const unsigned char *e, i
         case CGE_FAITH:
             if (told > 0) {            /* New Believers only, after the game's clamp at 100 (cg_group) */
                 cg_auto_add(out, cap, "faith", role, "", "", told, -1);
+            } else if (told < 0) {     /* 48: a loss, after its side's limit */
+                cg_auto_add(out, cap, "faith-", role, "", "", -told, -1);
             }
             break;
         case CGE_JOIN: cg_auto_add(out, cap, "join", role, "", "", 0, -1); break;
@@ -8844,7 +8888,8 @@ static int cg_predicted(const ce_adapter *a, int game, const unsigned char *e, i
         }
         what = 101;
         now = *(const int *)(record + CG_FAITH_OFF5);
-        lo = -100;
+        /* 48: a loss never changes sides (a believer stops at 1, a Heathen at CG_FAITH_FLOOR_HEATHEN) */
+        lo = rolled >= 0 ? -100 : (cg_heathen(game, record) ? CG_FAITH_FLOOR_HEATHEN : 1);
         hi = 100;
         break;
     }

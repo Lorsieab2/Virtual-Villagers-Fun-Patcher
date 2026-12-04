@@ -1,0 +1,143 @@
+"""A Custom Island Event's Faith loss (effect 38 with an amount of -35..-1, cie-v6-binary.md 48).
+
+The owner (2026-12-04): "i want some events to raise and lower heathen and believer faith too, with the potential
+to convent either. (not chief or puzzle heathens or protected people)".  A loss writes the Faith field itself, never
+through the game's SetFaith 0x467F90 or FAITH_ADD 0x468020, so nobody changes sides: a believer stops at 1, a Heathen
+at -67 (CG_FAITH_FLOOR_HEATHEN).  A conversion is its own effect (39 join, 40 apostasy).  A loss is harmful: never a
+protected villager, never the chief, the Retired Chief or the puzzles' Heathens (roles 12-17).  A rise still goes
+through FAITH_ADD as before.  The test build of the Story DLL runs in the emulator beside New Believers' rendered
+executable (tests/test_story_cie_graph_runtime_v6.py's run).
+"""
+from __future__ import annotations
+
+import struct
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "tests"))
+
+import vv_cie_graph as cg  # noqa: E402
+from test_story_custom_island_event import HAVE_EMULATOR, emulated, have_stock  # noqa: E402
+
+if HAVE_EMULATOR:
+    from test_story_cie_graph_runtime_v6 import V6
+
+FAITH, HEATHEN, ROLE = 0x1CF0, 0x1CEC, 0x1CFC
+SET_FAITH, FAITH_ADD, FACTION_SETTER = 0x467F90, 0x468020, 0x466880
+FAITH_EFFECT = 38
+
+
+@emulated
+class FaithLoss(unittest.TestCase):
+    def run_effect(self, amount: int, *, faith: int, heathen: bool, pregnant: bool = False,
+                   role: int = 0) -> tuple[int, list[str], int]:
+        """(Faith after, the game routines called, refused)."""
+        if not have_stock("vv5"):
+            self.skipTest("no New Believers")
+        r = V6("vv5", [(0, "f", 30, "Eve", 0, pregnant)])
+        p = r.p
+        record = r.v.record(0)
+        p.write(record + HEATHEN, b"\1" if heathen else b"\0")
+        p.put32(record + FAITH, faith & 0xFFFFFFFF)
+        p.put32(record + ROLE, role)
+        called: list[str] = []
+        p.stub(SET_FAITH, lambda q: (called.append("set_faith"), (0, 8))[1])
+        p.stub(FAITH_ADD, lambda q: (called.append("faith_add"), (0, 8))[1])
+        p.stub(FACTION_SETTER, lambda q: (called.append("setter"), (0, 4))[1])
+        from unicorn import UC_HOOK_CODE
+        for va in (SET_FAITH, FAITH_ADD, FACTION_SETTER):
+            p.mu.hook_add(UC_HOOK_CODE, p._on_code, begin=va, end=va)
+        refused = p.export("VvfpStoryProbeFaithEffect", record, FAITH_EFFECT, amount & 0xFFFFFFFF)
+        after = struct.unpack("<i", bytes(p.read(record + FAITH, 4)))[0]
+        return after, called, refused
+
+    def test_a_believer_loses_faith_by_a_plain_write(self):
+        self.assertEqual(self.run_effect(-10, faith=50, heathen=False), (40, [], 0))
+
+    def test_a_believer_never_falls_below_one(self):
+        self.assertEqual(self.run_effect(-35, faith=5, heathen=False), (1, [], 0))
+
+    def test_a_believer_at_one_stays(self):
+        self.assertEqual(self.run_effect(-10, faith=1, heathen=False), (1, [], 0))
+
+    def test_a_heathen_loses_faith_and_stays_a_heathen(self):
+        self.assertEqual(self.run_effect(-10, faith=-20, heathen=True), (-30, [], 0))
+
+    def test_a_heathen_stops_at_the_floor(self):
+        self.assertEqual(self.run_effect(-35, faith=-60, heathen=True), (-67, [], 0))
+
+    def test_a_rise_still_goes_through_the_games_own_routine(self):
+        after, called, refused = self.run_effect(10, faith=-20, heathen=True)
+        self.assertEqual((called, refused), (["faith_add"], 0))
+
+    def test_a_protected_villager_never_loses_faith(self):
+        after, called, refused = self.run_effect(-10, faith=50, heathen=False, pregnant=True)
+        self.assertEqual((after, called), (50, []))
+        self.assertEqual(refused, 1)
+
+    def test_the_chief_and_the_puzzle_heathens_never_lose_faith(self):
+        for role in range(12, 18):
+            with self.subTest(role=role):
+                after, called, refused = self.run_effect(-10, faith=-40, heathen=True, role=role)
+                self.assertEqual((after, called, refused), (-40, [], 1))
+
+    def test_a_loss_is_harmful_to_the_procedural_guard(self):
+        if not have_stock("vv5"):
+            self.skipTest("no New Believers")
+        r = V6("vv5", [(0, "m", 30, "Adam", 0, False)])
+        at = r.p.alloc(32)
+        for amount, harmful in ((-10, 1), (-1, 1), (10, 0)):
+            r.p.write(at, bytes([FAITH_EFFECT, 0, 0, 0]) + struct.pack("<i", amount) + bytes(12))
+            self.assertEqual(r.p.export("VvfpStoryProbeProceduralHarmful", at), harmful, amount)
+
+
+class FaithLossCompiler(unittest.TestCase):
+    """The compiler's side: the JSON do-words faith, join and apostasy (cie-v6-binary.md 48)."""
+
+    @staticmethod
+    def graph(effects: list, heathens: str = "only") -> dict:
+        return {"format": "vvfp-cie-graph", "version": 6, "title": "Faith", "games": [5],
+                "roles": {"subject": {"kind": "villager", "min_age": 18, "heathens": heathens}},
+                "start": "p", "nodes": {"p": {"text": "(Name) thinks it over.", "effects": effects}}}
+
+    def round_trip(self, effects: list, heathens: str = "only") -> list:
+        g, problems = cg.validate(self.graph(effects, heathens))
+        self.assertEqual(problems, [])
+        return cg.decompile_graph(cg.compile_graph(g))["nodes"]["p"]["effects"]
+
+    def test_faith_rises_and_losses_round_trip(self):
+        for amount in (1, 10, 35, -1, -10, -35):
+            with self.subTest(amount=amount):
+                eff = [{"do": "faith", "role": "subject", "amount": amount}]
+                self.assertEqual(self.round_trip(eff), eff)
+
+    def test_join_and_apostasy_round_trip(self):
+        self.assertEqual(self.round_trip([{"do": "join", "role": "subject"}]), [{"do": "join", "role": "subject"}])
+        self.assertEqual(self.round_trip([{"do": "apostasy", "role": "subject"}], "never"),
+                         [{"do": "apostasy", "role": "subject"}])
+
+    def test_a_faith_amount_out_of_range_is_refused(self):
+        for amount in (0, 36, -36):
+            with self.subTest(amount=amount):
+                _, problems = cg.validate(self.graph([{"do": "faith", "role": "subject", "amount": amount}]))
+                self.assertTrue(any("faith amount" in p for p in problems), problems)
+
+    def test_conversions_only_where_they_can_happen(self):
+        _, problems = cg.validate(self.graph([{"do": "apostasy", "role": "subject"}], "only"))
+        self.assertTrue(any("apostasy never happens to a Heathen" in p for p in problems), problems)
+        _, problems = cg.validate(self.graph([{"do": "join", "role": "subject"}], "never"))
+        self.assertTrue(any("join only happens to a Heathen" in p for p in problems), problems)
+
+    def test_a_loss_is_harmful_and_a_rise_is_not(self):
+        self.assertTrue(cg._harmful({"do": "faith", "role": "subject", "amount": -5}, [5]))
+        self.assertFalse(cg._harmful({"do": "faith", "role": "subject", "amount": 5}, [5]))
+
+    def test_the_auto_lines(self):
+        self.assertEqual(cg.AUTO_LINES["faith-"], "<R>'s Faith falls by <N>.")
+
+
+if __name__ == "__main__":
+    unittest.main()
