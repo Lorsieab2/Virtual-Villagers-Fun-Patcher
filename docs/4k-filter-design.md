@@ -289,3 +289,61 @@ python -I make_comparison.py <out> <images> 3840 2160
 python -I make_comparison.py <out> <images> 2560 1600 1.5
 vv4k_gpu_probe.exe <folder with the games' SDL2.dll> vv4k_shaders.hlsl <images>\vv1_scene.argb 800 600 3840 2160 <prefix>
 ```
+
+## 13. All five games (the owner, 2026-12-03: the 4K filter "in all games")
+
+The rows `vv1_sharp_picture` .. `vv5_sharp_picture` all ship the one companion, "VVFP Sharp Picture.dll", unchanged:
+it already held a table of the five games' frame routines and picture sizes (`SP_GAMES`), and VvfpStartup is passed
+the game's number by VVFP More Companions.dll. What was checked, per game, before the four older games' rows were
+added (static: the five stock executables in `research/stock-executables`, and the games' own SDL2.dll):
+
+| | A New Home | The Lost Children | The Secret City | The Tree of Life | New Believers |
+|---|---|---|---|---|---|
+| frame routine | 0x403830 | 0x403AC0 | 0x4040E0 | 0x4046F0 | 0x404680 |
+| its SDL_UpdateTexture call | 0x403845 | 0x403AD5 | 0x4040F5 | 0x404705 | 0x404695 |
+| its SDL_RenderClear / Copy / Present calls | 0x40384E / 0x40385F / 0x403868 | 0x403ADE / 0x403AEF / 0x403AF8 | 0x4040FE / 0x40410F / 0x404118 | 0x40470E / 0x40471F / 0x404728 | 0x40469E / 0x4046AF / 0x4046B8 |
+| SDL_CreateWindow (the only call) | 0x40846A | 0x4086FA | 0x408D2A | 0x408592 | 0x408572 |
+| the picture | 800x600 | 800x600 | 800x600 | 800x600 | 1024x768 |
+
+- **The frame routine is the same machine code in all five** (`thiscall`, `ret 4`): the picture surface's pitch
+  (+0x10) and pixels (+0x14) go to `SDL_UpdateTexture(win+0x3C, NULL, pixels, pitch)`, then
+  `SDL_RenderClear(win+0x34)`, `SDL_RenderCopy(win+0x34, win+0x3C, NULL, NULL)`, `SDL_RenderPresent(win+0x34)`, each
+  through a `jmp [import]` thunk; then the full-screen pointer warp (+0x50, +0x54, +0x58, `SDL_WarpMouseInWindow`).
+  Only the addresses differ. The companion's check (`sp_frame_calls`: the four calls, in order, within the routine's
+  first 0x48 bytes, each reaching its own import's thunk) therefore passes on every stock game and on nothing else.
+- **One call site each.** `SDL_UpdateTexture` and `SDL_RenderCopy` are called only by the frame routine in every
+  game. `SDL_RenderClear` and `SDL_RenderPresent` have one more call each, in the window setup (a black first
+  frame, e.g. A New Home 0x4084EF / 0x4084FB), exactly as in New Believers: while no picture has been uploaded, the
+  companion's present draws nothing and SDL's clear/copy are skipped, so this first black frame is simply not shown.
+- **The window setup is the same** in all five (A New Home 0x40844F, The Lost Children 0x4086DF, The Secret City
+  0x408D0F, The Tree of Life 0x408560, New Believers 0x408540): `SDL_CreateWindow(title, centred, centred, W, H,
+  SDL_WINDOW_RESIZABLE)`, `SDL_SetWindowMinimumSize(W, H)`, `SDL_GetWindowPosition`, `SDL_GetWindowSize`,
+  `SDL_CreateRenderer(-1, 0)`, the ARGB8888 streaming texture, the scale hint and `SDL_RenderSetLogicalSize(W, H)`.
+  The companion opens every game's window at 1024x768 times the Windows scaling (the owner, 2026-11-27: New
+  Believers' window size for every game), so in the four older games even a window at 100% scaling is larger than
+  the 800x600 picture and the filter always draws (2x, then the fit; 4x once the picture is shown more than twice its
+  size). The minimum size stays 800x600.
+- **The full-screen toggle is the same** (A New Home 0x4038B0 ... New Believers 0x404700): it saves the window's
+  position and size with `SDL_GetWindowPosition` / `SDL_GetWindowSize` before `SDL_SetWindowFullscreen(0x1001)` and
+  puts them back afterwards, so leaving full screen returns to the companion's window size. The Tree of Life and New
+  Believers have a second full-screen switch for starting in full screen (0x4094B6 / 0x4096E6); the first three games
+  do not. Neither changes anything for the filter: each present reads the window's client size.
+- **SDL2.dll is the same file** in all five installs (2.0.3, SHA-256 D1972860...FABD), so the event filter's event
+  layout, `SDL_GetWindowWMInfo` and the Direct3D 9 renderer are the ones measured in section 3.
+- **The mouse.** VVFP Fullscreen Mouse.dll (Fix Vanilla Bugs) already covers all five games (their event pumps'
+  three `SDL_GetMouseState` calls are listed in its source) and asks this companion for the picture's rectangle by
+  name, so bars and stretch map the same way in every game. No companion of the four older games reads the mouse
+  straight from SDL2.dll: VVFP VV1 Parentage.dll reads it through the game's own import, which Fullscreen Mouse
+  converts.
+- **No other companion hooks these imports.** Only "VVFP Sharp Picture.dll" changes the game's SDL_CreateWindow,
+  SDL_UpdateTexture, SDL_RenderClear, SDL_RenderCopy and SDL_RenderPresent entries; VVFP Window Restore.dll (bit 20)
+  works on SDL's window state, as in New Believers.
+- **Verdict: all four older games can be done safely**, with the same all-or-none checks as New Believers. The
+  harness (`sharp_picture_harness.c`) runs each game's own frame routine, unchanged, with the companion's test build,
+  the games' SDL2.dll and Direct3D in a hidden window; `tests/test_sharp_picture.py` runs it for all five games (bars,
+  stretch, and a changed frame routine that installs nothing), re-checks the call sites above in every stock
+  executable, and builds each game in stock mode with and without its row (the unpatch round trip).
+- **Still needs the live check, in each of the four older games:** the picture in a window and in full screen at
+  the screen's own size; full screen on and off (the swap chain is made again at the new size); minimize and restore
+  with Window Restore; a click on the picture and on a black bar; the pointer warp 60 frames after the full-screen
+  key; the step-down to 2x on a slow GPU; Win32 dialogs (Change Appearance and the others) over full screen.

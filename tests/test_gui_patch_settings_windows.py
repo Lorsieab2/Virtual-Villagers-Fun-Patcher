@@ -141,7 +141,7 @@ if step == "set":
             # Skin Tones: the Preferred skin tone, set to Copper (5)
             box = next(w for w in widgets if isinstance(w, ttk.Combobox))
             found[key]["choices"] = list(box.cget("values"))
-            box.set(gui.skin_tone_choices()[5])
+            box.set(gui.skin_tone_choices()[gui.skin_tone_choice_values().index(5)])
             box.event_generate("<<ComboboxSelected>>")
             app.update()
         window.close()
@@ -211,18 +211,19 @@ class PatchSettingsWindows(unittest.TestCase):
         games = range(1, 6)
         self.assertEqual(self.set["windows"], sorted([f"vv{g}_mie" for g in games]
                                                      + [f"vv{g}_unicode_font" for g in games]
-                                                     + ["vv5_heathen_tribe_evolution", "vv5_sharp_picture"]
+                                                     + ["vv5_heathen_tribe_evolution"]
+                                                     + [f"vv{g}_sharp_picture" for g in games]
                                                      + [f"vv{g}_skin_tones" for g in games]))
         self.assertEqual(self.set["settings_beside"]["vv5_heathen_tribe_evolution"], ["Settings..."])
-        # Sharp Full Screen Picture (4K Filter): black bars or stretch (the owner, 2026-11-28).
-        self.assertEqual(self.set["settings_beside"]["vv5_sharp_picture"], ["Settings..."])
         self.assertEqual(self.set["mie_buttons"], [f"vv{g}_mie" for g in games])
         for g in games:
             with self.subTest(game=g):
                 self.assertEqual(self.set["settings_beside"][f"vv{g}_unicode_font"], ["Settings..."])
+                # Sharp Full Screen Picture (4K Filter), all five games: black bars or stretch (the owner, 2026-11-28).
+                self.assertEqual(self.set["settings_beside"][f"vv{g}_sharp_picture"], ["Settings..."])
         others = {pid: b for pid, b in self.set["settings_beside"].items()
-                  if not pid.endswith(("_unicode_font", "_skin_tones"))
-                  and pid not in ("vv5_heathen_tribe_evolution", "vv5_sharp_picture")}
+                  if not pid.endswith(("_unicode_font", "_skin_tones", "_sharp_picture"))
+                  and pid not in ("vv5_heathen_tribe_evolution",)}
         self.assertEqual({pid: b for pid, b in others.items() if b}, {}, "Settings... only beside a patch with some")
 
     def test_each_window_holds_its_settings(self):
@@ -242,11 +243,12 @@ class PatchSettingsWindows(unittest.TestCase):
                     # percent's, the tribe size's and the room's boxes; three ticks
                     self.assertEqual((window["scales"], window["spinboxes"], window["fonts"]), (6, 3, 0))
                     self.assertEqual(len(window["ticks"]), 3)
-                elif key == "vv5_sharp_picture":
+                elif key.endswith("_sharp_picture"):
                     # the 4K filter: bars or stretch, a choice with no slider, number box or font box
                     self.assertEqual((window["scales"], window["spinboxes"], window["fonts"]), (0, 0, 0))
                 elif key.endswith("_skin_tones"):
-                    self.assertEqual((window["scales"], window["spinboxes"], window["fonts"]), (0, 0, 1))
+                    # the Preferred skin tone list, and Random inheritance's "Chance of random skin tone" slider
+                    self.assertEqual((window["scales"], window["spinboxes"], window["fonts"]), (1, 0, 1))
                 else:
                     self.assertEqual((window["scales"], window["spinboxes"], window["fonts"]), (0, 0, 1))
         self.assertTrue(self.set["main_enabled"], "the main window is let go when the windows close")
@@ -275,9 +277,10 @@ class PatchSettingsWindows(unittest.TestCase):
                          "read back and handed to the next patch")
 
     def test_the_preferred_skin_tone_saves_and_comes_back(self):
-        """The owner, 2026-11-28: "Preferred skin tone" -- no preference, or one of the ten tones."""
+        """The owner, 2026-11-28: "Preferred skin tone" -- no preference, or one of the eleven tones (2026-12-04:
+        Default/Base Game first)."""
         self.assertEqual(self.set["found"]["vv4_skin_tones"]["choices"][0], "No preference")
-        self.assertEqual(len(self.set["found"]["vv4_skin_tones"]["choices"]), 11)
+        self.assertEqual(len(self.set["found"]["vv4_skin_tones"]["choices"]), 12)
         self.assertEqual(self.set["saved"]["skin_tone_preferred"], 5)
         self.assertEqual(self.read["skin"], 5, "read back and handed to the next patch")
 

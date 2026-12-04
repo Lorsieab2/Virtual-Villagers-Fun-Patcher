@@ -65,7 +65,9 @@ def chosen(game: int, options: dict, kept: int = 0) -> tuple[int, int]:
     baby = options.get("baby_skin", SAME)
     if baby == SAVED:
         if game in HELD_BABY_GAMES:
-            baby = tones.pending_baby_tone(kept) or tones.tone_of(kept)
+            promised = tones.pending_baby_tone(kept)
+            # Default/Base Game (15) is a promised tone, drawn with the game's own art; 0 is none promised.
+            baby = 0 if promised == tones.TONE_GAMES_OWN else promised or tones.tone_of(kept)
         else:
             baby = 0
     elif baby == SAME or baby is None:

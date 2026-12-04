@@ -144,9 +144,9 @@ class Nursing(unittest.TestCase):
                 self.assertIn(f'"Nursing for: {(10 + extra - 41) * speed} min"', shown.text)
                 self.assertTrue(shown.sub)
 
-    def test_a_mother_eats_as_one_and_her_babies_count_in_the_population(self) -> None:
-        """The owner, 2026-10-24: follow the game's code -- a nursing mother is 1 eater, her babies 0 (the game
-        feeds only villagers); the babies still count in the population."""
+    def test_nursing_babies_count_as_eaters_to_plan_ahead(self) -> None:
+        """The owner, 2026-12-04: "for planning ahead ... the food needed to sustain the village should be calculated
+        as if all the villagers ate food" -- each nursing baby counts as one who eats in the food figures."""
         for game in range(1, 6):
             with self.subTest(game=game):
                 data = fixture(game)
@@ -160,10 +160,10 @@ class Nursing(unittest.TestCase):
                                                   if f.text.startswith(start))
                 pop_before = int(count(before, "Population for food: ").split()[3])
                 pop_after = int(count(after, "Population for food: ").split()[3])
-                self.assertEqual(pop_after, pop_before)
-                self.assertIn("nursing babies need no food", count(after, "Population for food: "))
+                self.assertEqual(pop_after, pop_before + 3)
+                self.assertIn("3 nursing babies; nursing babies do not eat", count(after, "Population for food: "))
                 eaten = lambda facts: count(facts, "Food eaten: ")  # noqa: E731
-                self.assertEqual(eaten(after), eaten(before))
+                self.assertNotEqual(eaten(after), eaten(before))
                 self.assertIn("3 babies on the way", count(after, "Population: "))
 
     def test_nobody_carrying(self) -> None:

@@ -1,6 +1,8 @@
 """Write the "Sharp Full Screen Picture (4K Filter)" row (the owner, 2026-11-26: "I prefer a filter made by you. 4k
 please"; 2026-11-27: filter E with the automatic step-down, bars or stretch, New Believers' window size for every
-game, off by default).  PROTOTYPE STAGE: New Believers only until the owner has seen it.
+game, off by default; 2026-12-03: the 4K filter "in all games").  One row per game, vv1..vv5_sharp_picture, all from
+one DLL: the five games' frame routines are the same instructions at their own addresses (docs/4k-filter-design.md
+section 13).
 
 The companion "VVFP Sharp Picture.dll" (native/vvfp_sharp_picture) changes the game's SDL imports at run time, all or
 none; native/vvfp_sharp_picture/sharp_picture_harness.c runs the game's own frame routine with it.  Design and
@@ -18,7 +20,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-GAMES = (5,)   # the prototype: New Believers first (the owner, 2026-11-27)
+GAMES = (1, 2, 3, 4, 5)   # all five games (the owner, 2026-12-03: "in all games")
 NAME = "Sharp Full Screen Picture (4K Filter)"
 DLL_NAME = "VVFP Sharp Picture.dll"
 DLL = ROOT / "assets" / "sharp_picture" / DLL_NAME
