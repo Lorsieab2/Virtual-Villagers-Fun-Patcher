@@ -566,9 +566,10 @@ def bare_skin(game, stem, sex, first, new, keep_out):
     """Every bare skin pixel of a body is toned (the audit of 2026-12-04 found a bare back, a lower leg and foot,
     and a hand and forearm left untoned).  In each frame the mask grows, a pixel a step and up to 15 steps, into
     the opaque pixels beside it whose colour is this frame's own skin (within 0.04 of its masked pixels where at
-    least half of all outfits have skin) and where at least one outfit in five has skin.  For a shirtless or bare
-    outfit that is its own masked pixels anywhere in the frame, and its shadow too (its hue within 15 degrees,
-    its colourfulness, up to 0.30 darker).  Beside a skin-coloured skirt or cloth it grows only where half of
+    least half of all outfits have skin, and with colour: never white or grey) and where at least one outfit in
+    five has skin.  For a shirtless or bare outfit that is its own masked pixels anywhere in the frame, and its
+    shadow too (its hue within 15 degrees, its colourfulness, up to 0.30 darker but never lighter, so lighter
+    markings keep their colour).  Beside a skin-coloured skirt or cloth it grows only where half of
     all outfits have skin, within 0.025, and never into strands (straw, grass).  The pixels the cross-frame
     cloth check took out (`keep_out`) stay out, but for a shirtless or bare outfit, whose skin-coloured parts
     are skin.
@@ -606,13 +607,19 @@ def bare_skin(game, stem, sex, first, new, keep_out):
                 cand = ndimage.binary_dilation(m, N8) & allow & ~m
                 if not cand.any():
                     break
-                ok = dist_to(fs, lc[cand]) <= (0.025 if pale else 0.04)
+                # never into white or grey cloth: skin has colour
+                cc = np.hypot(lc[cand][:, 1], lc[cand][:, 2])
+                ok = ((dist_to(fs, lc[cand]) <= (0.025 if pale else 0.04)) & (cc > max(0.03, medC * 0.5))
+                      & (cc < medC * 1.4))        # nor into brighter-coloured markings and medallions
+                # yellow markings and medallions are yellower and more colourful than the skin beside them
+                hue_c = np.degrees(np.arctan2(lc[cand][:, 2], lc[cand][:, 1]))
+                ok &= ~((((hue_c - fh + 180) % 360 - 180) > 10) & (cc > medC * 1.1))
                 if fl["bare"] and not pale:
                     # a bare back or chest in shadow: the skin's own hue and colourfulness, darker
+                    # (darker only: lighter yellow or tan markings keep their colour)
                     hue = np.degrees(np.arctan2(lc[cand][:, 2], lc[cand][:, 1]))
-                    cc = np.hypot(lc[cand][:, 1], lc[cand][:, 2])
                     ok |= ((np.abs((hue - fh + 180) % 360 - 180) < 15) & (cc > medC * 0.6) & (cc < medC * 1.6)
-                           & (lc[cand][:, 0] > medL - 0.30))
+                           & (lc[cand][:, 0] > medL - 0.30) & (lc[cand][:, 0] < medL + 0.02))
                 grow = np.zeros_like(m)
                 grow[cand] = ok
                 if not grow.any():
@@ -768,8 +775,8 @@ def face_features(game, stem, new):
                 inner = m & op
             if inner.sum() < 15:
                 continue
-            face = lc[inner]
             Lv, aa, bb = lc[..., 0], lc[..., 1], lc[..., 2]
+            face = lc[inner & (Lv >= 0.22)] if (inner & (Lv >= 0.22)).sum() >= 15 else lc[inner]
             C = np.hypot(aa, bb)
             # a pupil or lash is a small dark patch; the hair's big dark mass is not (so a pale forehead under
             # dark hair is not an eye white)
@@ -845,14 +852,15 @@ def face_features(game, stem, new):
                         yellower = ((signed < min(gap / 2, -10)) & (C > 0.05) & (dd > 0.06) & rough
                                     & (Lv < np.median(cheek[:, 0]) - 0.12))
                 # a smooth highlight, or smooth shading near the skin's hue
-                light = ~rough & (C > 0.02) & ((Lv > np.median(cheek[:, 0])) | (hue_off < 25))
+                light = ~rough & (C > medC * 0.5) & ((Lv > np.median(cheek[:, 0])) | (hue_off < 25))
                 skin_like = m & ((dd <= 0.05) | tone | light) & ~yellower
                 lab_s, ns = ndimage.label(skin_like, N8)
                 keep_ids = np.unique(lab_s[ndimage.binary_dilation(ref, N8) & skin_like])
                 # only where the face seldom is (under half of all heads have skin there in this frame): the
                 # face's own highlights and shading inside the face stay skin
                 apart = m & ~np.isin(lab_s, keep_ids[keep_ids > 0])
-                hair_cut = apart & ((rf[:, xs] < 0.5) | ((dd > 0.08) & rough) | yellower)
+                unlike = (dd > 0.08) & (rough | (Lv < np.median(cheek[:, 0]) - 0.25) | (C < medC * 0.5))
+                hair_cut = apart & ((rf[:, xs] < 0.5) | unlike | yellower)
                 # and hair the colour of the skin, joined to it: where hardly any head has skin in this frame
                 # (under 15 in 100), more than two pixels from where most have, and drawn in strands or more than
                 # six pixels from the cheek (a chin or jaw that juts out is still skin)
@@ -864,7 +872,7 @@ def face_features(game, stem, new):
                     out[r] = out.get(r, 0) + int(hair_cut.sum())
             inner = ndimage.binary_erosion(m, N8) & op & (rf[:, xs] >= 0.5)
             if inner.sum() >= 15:
-                face = lc[inner]
+                face = lc[inner & (Lv >= 0.22)] if (inner & (Lv >= 0.22)).sum() >= 15 else lc[inner]
             # every skin pixel of the face goes in, highlights and light patches too (the owner, 2026-12-04: "reads
             # like he has vitiligo with the coloring. Not all the skin is colored"): the holes and gaps inside the
             # face that are its colour (within 0.06) or a lighter highlight of its hue; the features come out below
@@ -878,9 +886,9 @@ def face_features(game, stem, new):
                 if not cand.any():
                     break
                 ok = (dist_to(fs, lc[cand]) <= 0.05) | ((Lv[cand] > medL) & (hue_off[cand] < 20)
-                                                         & (C[cand] > medC * 0.3) & (C[cand] < medC * 1.6))
+                                                         & (C[cand] > medC * 0.5) & (C[cand] < medC * 1.6))
                 # and its smooth shading: the skin's hue, darker, not drawn in strands (the features come out below)
-                ok |= (~rough[cand] & (hue_off[cand] < 25) & (Lv[cand] > medL - 0.30)
+                ok |= (~rough[cand] & (hue_off[cand] < 25) & (Lv[cand] > max(medL - 0.30, 0.45))
                        & (C[cand] > medC * 0.5) & (C[cand] < medC * 1.8))
                 grow = np.zeros_like(m)
                 grow[cand] = ok & ~yellower[cand]       # never back into the hair cut above
@@ -905,8 +913,14 @@ def face_features(game, stem, new):
             if hair_px.sum() >= 15:
                 dh = np.full(m.shape, np.inf)
                 dh[m] = dist_to(subsample(lc[hair_px], 800, 9), lc[m])
-                hair = m & (dh * 2 < d) & (d > 0.04) & rough      # drawn in strands, not a smooth highlight
-            gone = whites | iris | grey | hair | ((coloured | dark) & ~rim)
+                # drawn in strands, or dark, or grey -- not a smooth coloured highlight
+                hair = m & (dh * 2 < d) & (d > 0.04) & (rough | (Lv < medL - 0.25) | (C < medC * 0.5))
+            # nothing near-black is skin: pupils, lashes and black hair the old marks painted
+            black = m & (Lv < 0.22)
+            # and grey or dark-grey hair: much greyer than the cheeks (under 40 in 100 of their chroma) and unlike
+            # the face, or dark and greyish
+            black |= m & (((C < medC * 0.4) & (d > 0.05)) | ((Lv < medL - 0.25) & (C < medC * 0.6)))
+            gone = whites | iris | grey | hair | ((coloured | dark | black) & ~rim)
             # where the eyes are, the brows above them, and the nose and mouth below them (the owner, 2026-12-04:
             # "Mens heads need work esp in ligher tones bc their facial features are getting erased/colored"):
             # light and blond brows are near the face's colour, so these places go by position

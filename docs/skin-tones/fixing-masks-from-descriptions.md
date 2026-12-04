@@ -143,9 +143,12 @@ row's skin.
 3. Bare skin (`bare_skin`, the audit of 2026-12-04: a bare back, a lower leg and foot, and a hand and forearm
    were left untoned). In each body and action frame the mask grows a pixel a step, up to 15 steps, into the
    opaque pixels beside it that are this frame's own skin: within 0.04 of its masked pixels where at least half
-   of all outfits have skin, and where at least one outfit in five has skin. For a shirtless or bare outfit the
+   of all outfits have skin, and coloured like it (chroma above 0.03, between half and 1.4 times the skin's, so
+   never white or grey cloth nor brighter markings and medallions; nothing more than 10 degrees yellower and
+   1.1 times as colourful, as yellow markings are),
+   and where at least one outfit in five has skin. For a shirtless or bare outfit the
    skin is its own masked pixels anywhere in the frame, and its shadow is skin too (its hue within 15 degrees, its
-   colourfulness, up to 0.30 darker); the cross-frame cloth check does not hold those back. Beside a
+   colourfulness, up to 0.30 darker but never lighter, so lighter markings keep their colour); the cross-frame cloth check does not hold those back. Beside a
    skin-coloured skirt or cloth the mask grows only where half of all outfits have skin, within 0.025 of the
    skin, and never into pixels drawn in strands (straw and grass: lightness spread above 0.06 over 3 by 3
    pixels), so the skirt stays cloth.
@@ -178,9 +181,10 @@ row's skin.
      have skin); with no eyes in sight, the neck (the mask's bottom six rows) or where 80 in 100 heads have skin,
      whichever is further from the head's own hair (its pixels away from the mask, and where heads seldom have
      skin). The mask that is that skin -- its colour within 0.05, its hue within 15 degrees at its colourfulness,
-     or a smooth highlight or shading -- and is joined to the cheeks stays. Hair goes:
+     or a smooth highlight or shading with at least half its chroma (grey hair has none) -- and is joined to the cheeks stays. Hair goes:
      - mask not joined to the cheeks, where under half of all heads have skin, or more than 0.08 from the skin and
-       drawn in strands (light and dark side by side: lightness spread above 0.06 over 3 by 3 pixels);
+       drawn in strands (light and dark side by side: lightness spread above 0.06 over 3 by 3 pixels), dark (0.25
+       below the cheeks) or grey (under half the cheeks' chroma) -- smooth shading of the skin stays;
      - hair the skin's colour but another hue: when the head's own hair is more than 12 degrees yellower than the
        skin (blond, straw), a strand pixel past half the way from the skin's hue to the hair's; when it is redder
        (red-brown), a strand pixel past half the way that is also darker by 0.12 and more than 0.06 from the skin;
@@ -190,8 +194,9 @@ row's skin.
    - then all the face's skin goes in (the owner, 2026-12-04: "reads like he has vitiligo with the coloring. Not
      all the skin is colored"). The holes inside the face are filled, then the face grows out a pixel at a time
      (four steps), where at least 30 in 100 heads have skin (any place on a bald head), with every pixel that is the
-     face's colour (within 0.05), a lighter highlight of its hue (within 20 degrees), or its smooth shading (hue
-     within 25 degrees, up to 0.30 darker). The hair cut above and the eye whites are never filled;
+     face's colour (within 0.05), a lighter highlight of its hue (within 20 degrees, at least half its chroma), or
+     its smooth shading (hue within 25 degrees, up to 0.30 darker and never below lightness 0.45, so dark hair
+     stays out). The hair cut above and the eye whites are never filled;
    - by place, around the eyes (the owner: "Mens heads need work esp in ligher tones bc their facial features are
      getting erased/colored"). Light and blond brows are close to the face's colour, so these go by where they are:
      - in the three rows above the eye whites, across them: the brows, where darker than the face's middle by
@@ -207,9 +212,13 @@ row's skin.
      every face colour;
    - the iris: a pixel touching an eye white that is 0.10 darker than the face's middle and more than 0.05 from
      every face colour;
+   - anything near-black (lightness below 0.22: pupils, lashes, black hair), which is also never part of the
+     face's colours; and grey or dark-grey hair: under 40 in 100 of the cheeks' chroma and more than 0.05 from
+     every face colour, or 0.25 darker than the face's middle with under 60 in 100 of the cheeks' chroma;
    - grey or white hair: chroma below 0.035 and more than 0.08 from every face colour;
    - any hair the old marks painted: more than 0.04 from every face colour, less than half as far from the
-     head's own hair, and drawn in strands (a smooth highlight as yellow as blond hair stays skin).
+     head's own hair, and drawn in strands, dark (0.25 below the face's middle) or grey (under half its chroma):
+     a smooth coloured highlight as yellow as blond hair stays skin.
    A lip or brow test never takes the face's outline against the background, which is the face's own shading.
    Then hair specks go: patches of 6 pixels or fewer that do not touch the face. The pixels taken out are in
    `stray sweep.txt`, under each head.
