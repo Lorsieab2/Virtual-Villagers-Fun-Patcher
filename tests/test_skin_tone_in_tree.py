@@ -96,6 +96,26 @@ class TonesInTheTree(unittest.TestCase):
         self.assertEqual({p.skin_tone for p in v.known() if p.name == "Ago"}, {0},
                          "two villagers with one identity: neither is guessed")
 
+    def test_another_villages_file_gives_none(self):
+        # Self-review of #916: a file of this game and slot whose roster is another village's (a village started
+        # again, a save put back from a backup) is one the DLL keeps and never reads (hl_same_village); a namesake
+        # with the same parents there is somebody else, so the tree names no tone from it.
+        path = ln._data_file(self.folder, vv_skin_tones.FOLDER, f"{vv_skin_tones.FOLDER} - Save 1.dat")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        others = [0x1111, 0x2222, 0x3333, 0x4444] + [0] * 146
+        ids, values = [0] * 150, [0] * 150
+        ids[4], values[4] = self.identity(0), 5          # "Ago" kept in a village whose roster is nobody here
+        roster = list(others)
+        roster[4] = self.identity(0)
+        path.write_bytes(vv_skin_tones.pack(3, roster, ids, values, [0] * 150))
+        v = gen.load_village(self.folder, 3, 1)
+        self.assertEqual(self.person(v, "Ago").skin_tone, 0, "another village's file is never read")
+        # The same file with this village's roster (a strict majority shared) is read.
+        roster[:3] = [self.identity(0), self.identity(1), self.identity(2)]
+        path.write_bytes(vv_skin_tones.pack(3, roster, ids, values, [0] * 150))
+        v = gen.load_village(self.folder, 3, 1)
+        self.assertEqual(self.person(v, "Ago").skin_tone, 5)
+
     def test_the_dead_have_the_tone_their_death_record_names(self):
         self.deaths("Death 1\n  Name: Old\n  Head: 1\n  Body: 1\n  Skin tone: Deep brown\n  Likes: a\n\n"
                     "Death 2\n  Name: Plain\n  Head: 2\n  Body: 3\n\n")

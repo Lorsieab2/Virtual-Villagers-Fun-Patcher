@@ -709,18 +709,27 @@ def _save_skin_tones(folder: Path, game: int, slot: int, data: bytes, entries: l
     """{the save's record offset: the tone kept} from "VVFP Skin Tones.dll"'s file for the slot (read only): each
     kept tone goes to the one living villager with its identity (the Head Looks' store's, vv_last_names
     _store_identity); an identity two villagers share is never guessed at.  {} when there is no file, it is another
-    game's, or it can not be read."""
+    game's or another village's, or it can not be read."""
     import vv_last_names as ln
     import vv_skin_tones
     try:
         raw = ln._data_file(folder, vv_skin_tones.FOLDER, f"{vv_skin_tones.FOLDER} - Save {slot}.dat").read_bytes()
-        file_game, _roster, ids, values, _births = vv_skin_tones.unpack(raw)
+        file_game, roster, ids, values, _births = vv_skin_tones.unpack(raw)
     except (OSError, ValueError, AttributeError):
         return {}
     if file_game != game:
         return {}
     f = ln.FIELDS[game]
     mine = {at: ln._store_identity(game, data, at, f) for at in entries}
+    # Another village's file (a village started again in the slot, a save put back from a backup): the DLL keeps
+    # it and reads none of it (head_look_store.inc hl_load / hl_same_village: a STRICT majority of the smaller
+    # roster shared; vv_original_look.same_village is the same test), so neither does the tree -- a namesake
+    # there is somebody else.
+    filed = [x for x in roster if x]
+    living = set(mine.values())
+    need = min(len(filed), len(mine))
+    if need == 0 or sum(1 for x in filed if x in living) < need // 2 + 1:
+        return {}
     shared: dict[int, int] = {}
     for ident in mine.values():
         shared[ident] = shared.get(ident, 0) + 1
