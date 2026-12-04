@@ -339,8 +339,19 @@ def dress_limit(game, stem, sex, num, rm, ra, rl, rf, cw):
         lower = all3 | (ndimage.binary_dilation(all3, N8) & (rf[:, xs] >= 0.7))
         ys = np.nonzero(me.any(1))[0]
         cut = int(ys[0] + 0.45 * (ys[-1] - ys[0]))
+        # outside the dress: in each column, below the dress's lowest clearly-cloth pixel (inside the figure, far
+        # from the arms' colour), or the whole column when the dress does not reach it -- the bare lower legs
+        inner = ndimage.binary_erosion(me, N8)
+        cloth = np.zeros(me.shape, bool)
+        cloth[inner] = dist_to(arm, rl[:, xs][inner]) > 0.08
+        cloth[:cut] = False
+        outside = np.zeros(me.shape, bool)
+        for x in range(me.shape[1]):
+            hit = np.nonzero(cloth[:, x])[0]
+            outside[(hit[-1] + 1) if len(hit) else cut:, x] = True
+        outside &= rf[:, xs] >= 0.3
         limit[:cut, xs] = upper[:cut]
-        limit[cut:, xs] = lower[cut:]
+        limit[cut:, xs] = (lower | outside)[cut:]
     return limit
 
 
@@ -646,6 +657,129 @@ def wrists_and_ankles(game, stem, sex, first, new):
     return added, closed, left
 
 
+def face_features(game, stem, new):
+    """Eyebrows, lips, eyes and eye whites are never skin (the owner, 2026-12-04: "Keep eyebrows lips and eye
+    color normal. And eye whites.").  In each head, against the colours of its own face (the mask's inner pixels
+    where most heads have skin):
+      - eye whites: near-white (lightness above 0.72, chroma below 0.03) beside a pupil or lash (a dark patch,
+        lightness below 0.40, of 20 pixels or fewer -- not the hair -- within two pixels, or a dark pixel up to two
+        pixels to the side,
+        below the top third of the face);
+      - lips and coloured eyes: redder than the face's reddest (97th percentile of a*, + 0.03) or bluer/greener
+        than its least yellow (3rd percentile of b*, - 0.04);
+      - eyebrows, pupils, lashes: darker than the face's darkest (5th percentile, - 0.05) and more than 0.07
+        from every face colour (shading at the face's edge is the face's own colour, only darker);
+      - the iris: a pixel touching an eye white, darker than the face's middle by 0.10 and more than 0.05 from it;
+      - grey or white hair: nearly grey (chroma below 0.035) and more than 0.08 from every face colour;
+      - any hair: more than 0.04 from every face colour and less than half as far from the head's own hair
+        (its unmasked pixels more than two pixels from the mask);
+    a lip or brow pixel on the face's outline against the background is left (that is the face's own shading);
+    then hair specks: patches of 6 pixels or fewer that do not touch the face.
+    First the face's holes and gaps that are its colour or a lighter highlight of its hue are filled, so that no
+    skin of the face is left untoned.  Returns ({row: pixels taken out}, {row: pixels filled}); `new` is changed in
+    place."""
+    a = stock(game, stem)
+    A = a[..., 3]
+    L = lab(a)
+    _, rf = family_cells(game, stem)
+    out, filled = {}, {}
+    for r in range(new.shape[0] // 65):
+        for c in range(new.shape[1] // 40):
+            ys, xs = slice(r * 65, (r + 1) * 65), slice(c * 40, (c + 1) * 40)
+            m, lc, op = new[ys, xs], L[ys, xs], A[ys, xs] == 255
+            inner = ndimage.binary_erosion(m, N8) & op
+            if (inner & (rf[:, xs] >= 0.5)).sum() >= 15:
+                inner &= rf[:, xs] >= 0.5        # the face where most heads have skin, not painted hair
+            if inner.sum() < 15:
+                continue
+            face = lc[inner]
+            Lv, aa, bb = lc[..., 0], lc[..., 1], lc[..., 2]
+            C = np.hypot(aa, bb)
+            # a pupil or lash is a small dark patch; the hair's big dark mass is not (so a pale forehead under
+            # dark hair is not an eye white)
+            dark_px = (Lv < 0.40) & (A[ys, xs] > 0)
+            dl, dn = ndimage.label(dark_px, N8)
+            small = np.isin(dl, 1 + np.nonzero(np.bincount(dl.ravel())[1:] <= 20)[0]) if dn else dark_px
+            pupils = ndimage.binary_dilation(small, N8, iterations=2)
+            # ... or a dark pixel beside it, left or right, below the top third of the face (a pupil joined to the
+            # eye's outline)
+            fy = np.nonzero(m.any(1))[0]
+            side = ndimage.binary_dilation(dark_px, np.ones((3, 5), bool))
+            side[:fy[0] + (fy[-1] - fy[0]) // 3 if len(fy) else 0] = False
+            pupils |= side
+            eye_whites = (Lv > 0.72) & (C < 0.03) & (A[ys, xs] > 0) & pupils
+            # every skin pixel of the face goes in, highlights and light patches too (the owner, 2026-12-04: "reads
+            # like he has vitiligo with the coloring. Not all the skin is colored"): the holes and gaps inside the
+            # face that are its colour (within 0.06) or a lighter highlight of its hue; the features come out below
+            fs = subsample(face, 800, 10)
+            medL = np.median(face[:, 0])
+            fh = np.degrees(np.arctan2(np.median(face[:, 2]), np.median(face[:, 1])))
+            hue_off = np.abs((np.degrees(np.arctan2(bb, aa)) - fh + 180) % 360 - 180)
+            region = ndimage.binary_fill_holes(ndimage.binary_closing(m, N8, iterations=2)) & op
+            for step in range(4):           # the holes, then out into gaps open to the hair, a pixel a step
+                cand = (region if step == 0 else ndimage.binary_dilation(m, N8)) & op & ~m & ~eye_whites
+                if not cand.any():
+                    break
+                ok = (dist_to(fs, lc[cand]) <= 0.06) | ((Lv[cand] > medL) & (C[cand] > 0.015) & (hue_off[cand] < 40))
+                grow = np.zeros_like(m)
+                grow[cand] = ok
+                if not grow.any():
+                    break
+                m |= grow
+                filled[r] = filled.get(r, 0) + int(grow.sum())
+            whites = m & eye_whites
+            coloured = m & ((aa > np.percentile(face[:, 1], 97) + 0.03) |
+                            (bb < np.percentile(face[:, 2], 3) - 0.04))
+            d = np.full(m.shape, np.inf)
+            d[m] = dist_to(subsample(face, 800, 8), lc[m])
+            dark = m & (Lv < np.percentile(face[:, 0], 5) - 0.05) & (d > 0.10)
+            iris = m & ndimage.binary_dilation(eye_whites, N8) & (Lv < np.median(face[:, 0]) - 0.10) & (d > 0.05)
+            # the face's own outline against the background is skin shading, not a feature
+            rim = ndimage.binary_dilation(A[ys, xs] == 0, N8)
+            grey = m & (C < 0.035) & (d > 0.08)      # grey or white hair stays hair
+            # hair the old marks painted: nearer this head's own hair (its unmasked pixels away from the face)
+            # than its face, by half
+            hair_px = op & ~ndimage.binary_dilation(m, N8, iterations=2) & ~eye_whites
+            hair = m & False
+            if hair_px.sum() >= 15:
+                dh = np.full(m.shape, np.inf)
+                dh[m] = dist_to(subsample(lc[hair_px], 800, 9), lc[m])
+                hair = m & (dh * 2 < d) & (d > 0.04)
+            gone = whites | iris | grey | hair | ((coloured | dark) & ~rim)
+            # where the eyes are, the brows above them, and the nose and mouth below them (the owner, 2026-12-04:
+            # "Mens heads need work esp in ligher tones bc their facial features are getting erased/colored"):
+            # light and blond brows are near the face's colour, so these places go by position
+            wy, wx = np.nonzero(eye_whites)
+            if len(wy):
+                y0, y1, x0, x1 = wy.min(), wy.max(), wx.min(), wx.max() + 1
+                medL, meda, medb = (np.median(face[:, k]) for k in range(3))
+                brow = np.zeros_like(m)
+                brow[max(y0 - 3, 0):y0, x0:x1] = True
+                eyes = np.zeros_like(m)
+                eyes[y0:y1 + 1, x0:x1] = True
+                low = np.zeros_like(m)
+                low[y1 + 1:y1 + 11, x0:x1] = True
+                # brows (dark, or blond: yellower than the face), lashes, irises and pupils (darker), and the
+                # nose and mouth lines and lips (darker, or pinker than the face)
+                feat = brow & ((Lv < medL - 0.06) | (bb > medb + 0.03) | (C > np.median(C[inner]) + 0.04))
+                feat |= eyes & (Lv < medL - 0.08) & (d > 0.05)
+                feat |= low & ((Lv < medL - 0.08) | (aa > meda + 0.05))
+                gone |= m & feat & ~rim
+            m[gone] = False
+            lab_, n = ndimage.label(m, N8)
+            if n > 1:
+                sizes = np.bincount(lab_.ravel())[1:]
+                big = ndimage.binary_dilation(lab_ == np.argmax(sizes) + 1, N8)
+                for i in range(n):
+                    comp = lab_ == i + 1
+                    if sizes[i] <= 6 and not (comp & big).any():
+                        m[comp] = False
+                        gone |= comp
+            if gone.any():
+                out[r] = out.get(r, 0) + int(gone.sum())
+    return out, filled
+
+
 def fix_game(game):
     """{sheet: (old share, new mask)}, the counts of the cross-frame checks and the stray sweep's
     {sheet: {row: pixels}}."""
@@ -702,6 +836,14 @@ def fix_game(game):
         counts["gaps_closed"] = counts.get("gaps_closed", 0) + joins[stem][0]
         counts["gap_pixels"] = counts.get("gap_pixels", 0) + joins[stem][1]
         counts["gaps_left"] = counts.get("gaps_left", 0) + joins[stem][2]
+    counts["face_features"], counts["face_filled"] = 0, 0
+    for stem, kind, sex, first in sheets(game):
+        if kind == "heads":
+            took, filled = face_features(game, stem, result[stem][1])
+            if took:
+                strays[stem] = {first + r: n for r, n in took.items()}
+                counts["face_features"] += sum(took.values())
+            counts["face_filled"] += sum(filled.values())
     return result, counts, strays, joins
 
 
@@ -768,6 +910,29 @@ def write_previews(game, stem, share, new, folder):
     Image.fromarray(diff).save(folder / f"{stem} - differences.png")
 
 
+def match_layers(game):
+    """Every tone layer follows its sheet's mask.png (the owner, 2026-12-04: "Use the newest masks for everything
+    even picture studio"; Picture Studio and the patch read skin_NN.png before mask.png).  A layer pixel outside the
+    mask is cleared; a mask pixel the layer lacks gets the mask's alpha (whole skin).  Every sheet folder, the
+    carried baby included.  Returns {sheet: pixels changed in all layers}."""
+    out = {}
+    for sheet_dir in sorted(p for p in (MARKS / game).iterdir() if p.is_dir()):
+        mask_path = sheet_dir / "mask.png"
+        if not mask_path.is_file():
+            continue
+        ma = np.array(Image.open(mask_path).convert("RGBA"))[..., 3]
+        changed = 0
+        for leaf in sorted(sheet_dir.glob("skin_*.png")):
+            la = np.array(Image.open(leaf).convert("RGBA"))[..., 3]
+            fixed = np.where(ma > 0, np.where(la > 0, la, ma), 0).astype(np.uint8)
+            if (fixed != la).any():
+                changed += int((fixed != la).sum())
+                Image.fromarray(white(fixed)).save(leaf)
+        if changed:
+            out[sheet_dir.name] = changed
+    return out
+
+
 def apply_masks(game, folder):
     """Bring in fixed masks made elsewhere (VV4/VV5): "<sheet> - fixed mask.png" in `folder`, white = skin, black =
     not, the sheet's own size.  Every tone's mark and mask.png lose their skin wherever the fixed mask is black;
@@ -827,7 +992,8 @@ def main(argv=None):
             (args.previews / game.upper()).mkdir(parents=True, exist_ok=True)
             (args.previews / game.upper() / "wrist and ankle check.txt").write_text(
                 "\n".join(gaps) + "\n", encoding="utf-8")
-        swept = [f"{stem}: {'man' if stem.startswith('male') else 'woman'} {n}: {px} px"
+        swept = [f"{stem}: {'man' if stem.startswith('male') else 'woman'} {'head ' if 'heads' in stem else ''}"
+                 f"{n}: {px} px{' (eyebrows, lips, eyes, eye whites, hair specks)' if 'heads' in stem else ''}"
                  for stem, rows in strays.items() for n, px in sorted(rows.items())]
         print(game, "stray sweep", *swept, sep="\n  ")
         if args.previews:
@@ -856,6 +1022,9 @@ def main(argv=None):
         if args.previews:
             lines = per["review"] or ["Nothing: every row was decided from its description and the anatomy."]
             (args.previews / game.upper() / "review list.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+        if args.write:
+            matched = match_layers(game)
+            print(game, "tone layers made to follow mask.png:", matched or "none needed")
         summary[game] = per
         print(game, json.dumps({k: v for k, v in per.items() if k != "review"}), "review", len(per["review"]))
     if args.write:

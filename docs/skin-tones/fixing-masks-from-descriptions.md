@@ -17,7 +17,8 @@ a game's art is committed.
 From the owner's directive of 2026-12-03 (`docs/skin-tones/owner-directives`) and the owner's messages that day:
 
 - Mask from anatomy and evidence, never from colour alone. Colour only decides between what the anatomy allows.
-- Eye whites next to pupils are never skin.
+- Eye whites next to pupils are never skin. 2026-12-04: "Keep eyebrows lips and eye color normal. And eye
+  whites." Eyebrows, lips, eyes and eye whites keep the game's own art in every tone.
 - A bald scalp is skin; grey or white hair stays hair; wrinkles stay. Old head N is young head N with balding.
 - Grass and straw skirts and covers are never skin. "mainly the tan grass skirts are the problem".
 - "make sure to fix the skin-cloth problems": skin-coloured cloth is made cloth from garment regions, cross-outfit
@@ -99,7 +100,10 @@ Each outfit line is turned into flags. The functions are `outfit_flags` and `hea
    - in the upper 45% of the figure (the arms): skin where two of them have it, dilated by one pixel;
    - below that (the hands, lower legs and feet outside the dress): skin only where all three have it, plus one
      pixel where the atlas is at least 0.7.
-   This way the swirls lying against the legs stay cloth.
+   - also below that, the bare legs outside the dress: in each column, the pixels below the dress's lowest
+     clearly-cloth pixel, or the whole column when the dress does not reach it, where the atlas is at least 0.3.
+     Clearly cloth means inside the figure and more than 0.08 from the arms' colour.
+   This way the swirls lying against the legs stay cloth, and the lower legs below the hem stay skin.
 7. Men's tops (shirt, top, vest, poncho, robe or overalls, and not bare): the torso zone is removed. The torso
    zone is the positions that are skin in at least 40% of shirtless outfits and under 30% of clothed ones.
 8. Islands in clothed outfits: marked patches wholly off the core (atlas below 0.25) that touch neither core skin
@@ -154,6 +158,35 @@ row's skin.
      anklet or leg band leaves the ankles (the lower 30%) as they are.
    - On a skin-coloured skirt or cloth, only usual bare-skin positions (atlas 0.5 and up) are joined.
    - Where cloth really lies between, nothing is joined, so a sleeve or a pant leg stays cloth.
+5. Faces (`face_features`, the owner, 2026-12-04: "Keep eyebrows lips and eye color normal. And eye whites."). On
+   every head, young and old, eyebrows, lips, eyes and eye whites are never skin. Each is judged against the colours
+   of that head's own face (the mask's inner pixels where most heads have skin):
+   - first, all the face's skin goes in (the owner, 2026-12-04: "reads like he has vitiligo with the coloring. Not
+     all the skin is colored"). The holes inside the face are filled, then the face grows out a pixel at a time
+     (four steps) into gaps open to the hair, with every pixel that is the face's colour (within 0.06) or a lighter
+     highlight of its hue (within 40 degrees, chroma above 0.015). Eye whites are never filled;
+   - eye whites: near-white (lightness above 0.72, chroma below 0.03) within two pixels of a pupil or lash (a dark
+     patch, lightness below 0.40, of 20 pixels or fewer, so not the hair), or up to two pixels beside a dark pixel
+     below the top third of the face;
+   - by place, around the eyes (the owner: "Mens heads need work esp in ligher tones bc their facial features are
+     getting erased/colored"). Light and blond brows are close to the face's colour, so these go by where they are:
+     - in the three rows above the eye whites, across them: the brows, where darker than the face's middle by 0.06,
+       yellower by 0.03, or more saturated by 0.04;
+     - across the eyes: lashes, irises and pupils, where darker by 0.08 and more than 0.05 from every face colour;
+     - in the ten rows below the eyes, across them: the nose and mouth lines and the lips, where darker by 0.08 or
+       pinker (a*) by 0.05;
+   - lips and coloured eyes: redder than the face's reddest (97th percentile of a*, + 0.03), or bluer or greener
+     than its least yellow (3rd percentile of b*, − 0.04);
+   - eyebrows, pupils and lashes: darker than the face's darkest (5th percentile, − 0.05) and more than 0.10 from
+     every face colour;
+   - the iris: a pixel touching an eye white that is 0.10 darker than the face's middle and more than 0.05 from
+     every face colour;
+   - grey or white hair: chroma below 0.035 and more than 0.08 from every face colour;
+   - any hair the old marks painted: more than 0.04 from every face colour and less than half as far from the
+     head's own hair (its unmasked pixels more than two pixels from the mask).
+   A lip or brow test never takes the face's outline against the background, which is the face's own shading.
+   Then hair specks go: patches of 6 pixels or fewer that do not touch the face. The pixels taken out are in
+   `stray sweep.txt`, under each head.
    `wrist and ankle check.txt` lists, per sheet, the gaps closed, their pixels and the outfits, and the gaps left
    with cloth or a named band between them. The pixels taken out are listed per sheet and outfit in `stray sweep.txt`.
 
@@ -164,6 +197,12 @@ For every sheet and every tone:
 - a pixel that is still skin keeps that tone's own soft edge, and a pixel the fix added is whole skin;
 - alpha is share × sprite alpha / 255;
 - `mask.png` is white wherever there is skin.
+
+Then every tone layer of every sheet folder, the carried baby included, is made to follow its `mask.png`
+(`match_layers`; the owner, 2026-12-04: "Use the newest masks for everything even picture studio"). Picture
+Studio and the patch read `skin_NN.png` before `mask.png`. A layer pixel outside the mask is cleared, and a mask
+pixel the layer lacks gets the mask's alpha. `tests/test_skin_tone_layers_follow_mask.py` checks that every
+layer of VV1-VV3 covers exactly its mask's pixels.
 
 Then `assets/skin_tones/owner_edits/manifest.json` is pinned again (`skin_tone_sheets.write_manifest`).
 `scripts/build_release.py` ships every file the manifest names.
