@@ -2434,7 +2434,8 @@ static int __cdecl unit(unsigned char *record) {
             }
         }
         if (g_life != NULL) {
-            (void)g_life(record, HE_LIFE_UNIT | row);
+            /* (the Chief and the Masters, real or for show, stay out of the even share of jobs) */
+            (void)g_life(record, HE_LIFE_UNIT | row | (row != 0 && held_role(record) != 0 ? HE_LIFE_HELD : 0));
         }
     } __except (EXCEPTION_EXECUTE_HANDLER) {
     }

@@ -62,6 +62,14 @@ patcher's own files beside the game. Nothing here patches the exe in place or wr
 
 > oh and heathens can play sounds associated with their actions too / and particles
 
+Added later the same day:
+
+> for the heathen trive, besides the masters and chief there should be a roughly equal amount of all jobs
+
+> when heathens practice skills they should actually gain skills
+
+> Hey. Puzzle heathens = vanilla game. Don't alter their puzzles or curing behavior
+
 ## Rule by rule
 
 Status key:
@@ -87,6 +95,9 @@ File references point to this branch.
 | 10 | Prefer the highest skill; practice like villagers | **built** | See rule 3. Practice raises the skill by the believers' rule (`plan_practice`, the believers' 0x46B270 check). |
 | 11 | Masks on the Shrine portraits | **not built** (see below) | |
 | 12 | Sounds and particles | **built** (was: some, such as the stream's splash) | The lab now has the believers' full research branch: sound 1 at full volume or 0x69 at half, and the sparkle effects (7,-10,-20), (5,-40,-20) and (7,-30,-30), from 0x45A890. The meal and the healing stop their sounds as the believers' scripts do. The swim step's own splash runs 1 time in 10. Everything goes through the game's own sound step (type 0x1B) and effect step (type 0x16), so the runner's distance rule applies. Tests: `OwnerRules1204.test_the_lab_plays_the_believers_sounds_and_effects` and `SoundsAndParticles`. |
+| 13 | Roughly equal jobs, the Chief and the Masters aside | **built** | `choose_job()` in `vvfp_heathen_life.c` weighs each open job by how far it is under its fair share of the tribe's ordinary adults (`job_holder()`: living, adult, not an elder, no puzzle role, not a Chief or Master for show). The highest skill still counts (x3), as does the current job (x2). Over-share jobs are weighted down, never closed, so it is a likelihood. A job is open only where its place is restored (`job_open()`: Farming needs the Fence, the Hydroponic Farm or The Lake; Research needs the Knowing Totem and a drawn lab). The Chief and the Masters (roles 13-16, and the show roles that `held_role()` in `vvfp_heathen_aging.c` reports with the new `HE_LIFE_HELD` flag) are never counted or moved. Tests: `EvenJobs.test_a_tribe_of_farmers_spreads_over_every_job_and_a_master_keeps_his_skill` and `EvenJobs.test_without_the_lab_research_is_no_job`. |
+| 14 | Practice really gains skill | **built** | Practice already raised the skill by the believers' rule (pass on rand(100) <= skill + 33, 66 for a Learning liker, 16 for a disliker; gain (70 - s) / 18, at least 7 from 0, halved or doubled). Missing was the village's Learning tech (tech 2, 0x51D5D4), which the believers' check 0x46B270 adds at 0x46B2BE..0x46B2D9: +15 at level 2, +30 at level 3. `practise()` now adds it the same way. No other tech is used by any skill's case (jump table 0x46BCD8). Only the Heathen's own skill float changes: no trophies (the adder 0x475730 is never called), food or tech points. Tests: `Skills.test_the_villages_learning_tech_raises_a_heathens_practice_as_a_believers` and `Skills.test_practice_changes_only_the_heathens_own_skill`. |
+| 15 | Puzzle Heathens stay vanilla: their puzzles and their curing | **built** | The stock life tick's Heathen skip clears every Heathen's sick byte on every pass (0x472CC0..0x472CD2). Heathen Life now keeps the byte, sends a Heathen healer or allows the self-cure only for an ordinary Heathen (roles 0..11): `life_unit()` and `VvfpHeathenLifeUnit` in `vvfp_heathen_life.c`. A puzzle Heathen (roles 12..17, including the Heathen Doctor of The Sick Heathen, project 1) gets the stock skip. Practice and the even share of jobs were already limited to ordinary Heathens (`ordinary()`). Tests: `PuzzleHeathensVanilla.test_a_puzzle_heathens_sickness_is_left_to_the_stock_skip_and_no_healer_comes` and `PuzzleHeathensVanilla.test_puzzle_heathens_never_practise_hold_a_job_or_move_a_puzzle`. |
 
 ### Rule 11: why the Shrine masks are not built here
 

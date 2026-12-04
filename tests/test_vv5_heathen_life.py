@@ -53,6 +53,7 @@ PRESENT, HELD, FACTION, ROLE, BEHAVIOUR, DOING, LIKES, DISLIKES = (
 FARMING, PARENTING, HEALING, RESEARCH, BUILDING, DEVOTION = range(6)
 LEARNING = 0x27
 MEDICINE, FOOD, PEOPLE_CURED = 0x51D5D0, 0x51D34C, 0x51D368
+LEARNING_TECH = 0x51D5D4                               # tech 2, Learning
 WEATHER, MAP = 0x718EA0, 0x718EE8
 PUZZLE_PROGRESS, PUZZLE_NEEDED = 0x51E008, 0x51DF30
 SITE_OBJECTS = {3: 0x51DAB0, 4: 0x51DB40, 5: 0x51DC50}     # 0x4CBDC0: CClothingHut, CLoveShack, CNurseryHut
@@ -905,8 +906,10 @@ class PeopleCured(_Base):
 
 @unittest.skipIf(_skip(), _skip() or "")
 class Skills(_Base):
-    def _after_show(self, text: str, which: int, value: float) -> float:
+    def _after_show(self, text: str, which: int, value: float, opened: bool = False) -> float:
         camp = Camp(options=FREE)
+        for puzzle in OPEN_ALL if opened else ():           # the lab needs the Knowing Totem (rule 4)
+            camp.solve(puzzle)
         skills = [0.0] * 6
         skills[which] = value
         r = camp.villager(3, role=1, skills=tuple(skills), likes=(LEARNING, 2, 3))
@@ -916,7 +919,7 @@ class Skills(_Base):
 
     def test_a_show_actions_skill_grows_by_the_believers_rule(self):
         # 34 + 66 (liking Learning) passes every roll; (70 - 34) / 18 = 2, doubled: 4.
-        self.assertEqual(self._after_show(TEXT_LAB, RESEARCH, 34.0), 38.0)
+        self.assertEqual(self._after_show(TEXT_LAB, RESEARCH, 34.0, opened=True), 38.0)
         self.assertEqual(self._after_show(TEXT_PRAISING, DEVOTION, 34.0), 38.0, "Devotion at the mud hut")
 
     def test_role_practice_from_nothing(self):
@@ -929,6 +932,47 @@ class Skills(_Base):
                 break
         # A pass: 7 from 0, halved: 3.  A failure at exactly 0: 4 (0x469D90).
         self.assertIn(camp.skill(r, HEALING), (3.0, 4.0))
+
+    def test_the_villages_learning_tech_raises_a_heathens_practice_as_a_believers(self):
+        # The owner, 2026-12-04: "when heathens practice skills they should actually gain skills" -- the believers'
+        # check 0x46B270 adds Learning (tech 2, 0x51D5D4): +15 at level 2, +30 at level 3 (0x46B2BE..0x46B2D9).
+        # From exactly 0 a pass gives 7 and a failure 4 (0x469D90), so the passes are counted.
+        def passes(level: int) -> int:
+            camp = Camp()
+            camp.put32(LEARNING_TECH, level)
+            camp.put32(MEDICINE, 3)                         # sickness rare: practice not paused
+            r = camp.villager(3, role=2)                    # Research, practised on its role's units
+            got = 0
+            for _ in range(150):
+                camp.write(r + SKILLS, bytes(24))
+                for _ in range(600):
+                    camp.unit(r)
+                    camp.write(r + SICK, b"\x00")
+                    if camp.skill(r, RESEARCH) != 0.0:
+                        break
+                got += camp.skill(r, RESEARCH) == 7.0
+            return got
+        low, high = passes(1), passes(3)
+        self.assertTrue(35 <= low <= 70, low)               # rand(100) <= 33: about 34 in 100
+        self.assertTrue(80 <= high <= 112, high)            # rand(100) <= 63: about 64 in 100
+        self.assertGreater(high, low + 25)
+
+    def test_practice_changes_only_the_heathens_own_skill(self):
+        # No food, tech points, trophies or anything else of the village: the skill float of the Heathen's own
+        # record is all that moves.
+        camp = Camp()
+        camp.put32(MEDICINE, 3)
+        r = camp.villager(3, role=2, skills=(0, 0, 0, 30.0, 0, 0), likes=(LEARNING, 2, 3))
+        before = camp.snapshot([(r, STRIDE)])
+        food, tech = camp.read(FOOD, 4), camp.read(MEDICINE - 4, 24)
+        for _ in range(600):
+            camp.unit(r)
+            camp.write(r + SICK, b"\x00")
+            if camp.skill(r, RESEARCH) != 30.0:
+                break
+        self.assertEqual(camp.skill(r, RESEARCH), 34.0, "(70 - 30) / 18 = 2, doubled for a liker")
+        self.assertEqual(camp.snapshot([(r, STRIDE)]), before)
+        self.assertEqual((camp.read(FOOD, 4), camp.read(MEDICINE - 4, 24)), (food, tech))
 
     def test_a_skill_at_100_stays_and_others_are_untouched(self):
         camp = Camp()
@@ -1025,6 +1069,108 @@ AWAY_FIRST = ({TEXT_NONI, TEXT_CROPS, TEXT_FISH, TEXT_POOLS, TEXT_STATUE, TEXT_L
               | set(LEISURE_THEN) | FIND_GOING)
 ENCOUNTER, NEAR_TEST, ORANGE_TEST, BEHAVIOUR_START = 0x46E2E0, 0x476260, 0x4661F0, 0x452BD0
 ORANGE, RED, FAITH, CARRY, SELF = 0x1CED, 0x1CEE, 0x1CF0, 0x1D0C, 0x1B88
+HE_LIFE_HELD = 0x200
+JOB_OF_TEXT = {TEXT_NONI: "farming", TEXT_CROPS: "farming", TEXT_FISH: "farming", TEXT_LAB: "research",
+               TEXT_STATUE: "devotion", TEXT_PRAISING: "devotion", "Going to practise Farming": "farming",
+               "Going to practise Research": "research", "Going to practise Parenting": "parenting",
+               "Going to practise Healing": "healing", "Going to practise Building": "building"}
+
+
+@unittest.skipIf(_skip(), _skip() or "")
+class PuzzleHeathensVanilla(_Base):
+    """The owner, 2026-12-04: "Hey. Puzzle heathens = vanilla game. Don't alter their puzzles or curing behavior".
+    The stock life tick's Heathen skip clears every Heathen's sick byte (0x472CC0..0x472CD2), so a puzzle Heathen
+    (roles 12..17) is never kept sick, never healed or cured by a Heathen healer, never practises, never holds a
+    job, and no puzzle's progress moves."""
+
+    def test_a_puzzle_heathens_sickness_is_left_to_the_stock_skip_and_no_healer_comes(self):
+        for role in range(12, 18):
+            with self.subTest(role=role):
+                camp = Camp(options=FREE)
+                r = camp.villager(3, role=role, health=100, skills=(0, 0, 50, 0, 0, 0))
+                healer = camp.villager(6, role=4, skills=(0, 0, 100, 0, 0, 0))
+                camp.write(r + SICK, b"\x01")
+                for _ in range(40):
+                    answer = camp.unit(r)
+                    self.assertEqual(answer & KEEP_SICK, 0, "the stock skip clears it, as in the stock game")
+                    self.assertEqual(camp.i32(r, HEALTH), 100, "no sick health loss")
+                self.assertEqual(camp.steps(healer), [], "no Heathen healer is sent")
+
+    def test_puzzle_heathens_never_practise_hold_a_job_or_move_a_puzzle(self):
+        camp = Camp(options=FREE)
+        for puzzle in OPEN_ALL:
+            camp.solve(puzzle)
+        camp.put32(MEDICINE, 3)
+        puzzles = [camp.villager(3 + k, age=500, role=12 + k, skills=(30.0, 30.0, 30.0, 30.0, 30.0, 30.0),
+                                 likes=(LEARNING, 2, 3)) for k in range(6)]
+        tribe = [camp.villager(10 + i, age=400 + i) for i in range(8)]
+        progress = camp.read(PUZZLE_PROGRESS, 8 * 32)
+        before = [camp.read(p + SKILLS, 24) for p in puzzles]
+        for _ in range(300):
+            for p in puzzles:
+                camp.unit(p)
+            for r in tribe:
+                camp.unit(r)
+                camp.write(r + SICK, b"\x00")
+        self.assertEqual([camp.read(p + SKILLS, 24) for p in puzzles], before, "no practice")
+        self.assertEqual(camp.read(PUZZLE_PROGRESS, 8 * 32), progress, "no puzzle moved")
+        for p in puzzles:
+            self.assertFalse(camp.sick(p), "never sick by the new onset")
+
+
+@unittest.skipIf(_skip(), _skip() or "")
+class EvenJobs(_Base):
+    """The owner, 2026-12-04: "for the heathen trive, besides the masters and chief there should be a roughly equal
+    amount of all jobs".  Each show action picks or keeps a job by weight (the highest skill 3x, the job held 2x, a
+    job under its even share up to 4x, one at or over it a quarter), so it stays a likelihood."""
+
+    def _jobs(self, texts: list[str]) -> dict[str, int]:
+        out: dict[str, int] = {}
+        for text in texts:
+            if text in JOB_OF_TEXT:
+                out[JOB_OF_TEXT[text]] = out.get(JOB_OF_TEXT[text], 0) + 1
+        return out
+
+    def test_a_tribe_of_farmers_spreads_over_every_job_and_a_master_keeps_his_skill(self):
+        camp = Camp(options=FREE)
+        for puzzle in OPEN_ALL:
+            camp.solve(puzzle)
+        tribe = [camp.villager(i, age=400 + i, skills=(80.0, 0, 0, 0, 0, 0)) for i in range(3, 15)]
+        master = camp.villager(15, age=500, skills=(90.0, 0, 0, 0, 0, 0))   # a Master for show (HE_LIFE_HELD)
+        chief = camp.villager(16, age=600, role=13)
+        seen, master_seen = [], []
+        for rnd in range(16):
+            for r in tribe:
+                (text, _), = self.picks(camp, r, 1)
+                if rnd >= 6:
+                    seen.append(text)
+            camp.unit(master, HE_LIFE_UNIT | HE_LIFE_ROW | HE_LIFE_HELD)
+            camp.write(master + SICK, b"\x00")
+            (text, _), = self.picks(camp, master, 1, advance=False)
+            master_seen.append(text)
+        jobs = self._jobs(seen)
+        total = sum(jobs.values())
+        self.assertGreater(total, 40, seen)
+        for job in ("farming", "research", "devotion", "parenting", "healing", "building"):
+            self.assertGreaterEqual(100 * jobs.get(job, 0) // total, 6, (job, jobs))
+        self.assertLessEqual(100 * jobs.get("farming", 0) // total, 40, jobs)
+        held = self._jobs(master_seen)
+        self.assertGreaterEqual(held.get("farming", 0), max(held.values()), ("the Master keeps his skill", held))
+        camp.pick(chief)
+        self.assertEqual(camp.steps(chief), [], "the Chief keeps the stock AI")
+
+    def test_without_the_lab_research_is_no_job(self):
+        camp = Camp(options=FREE)
+        for puzzle in (2, 5, 10, 12, 14):                   # every place but the Knowing Totem's lab
+            camp.solve(puzzle)
+        tribe = [camp.villager(i, age=400 + i, skills=(0, 0, 0, 80.0, 0, 0)) for i in range(3, 9)]
+        seen = []
+        for _ in range(10):
+            for r in tribe:
+                seen.extend(t for t, _ in self.picks(camp, r, 1))
+        jobs = self._jobs(seen)
+        self.assertNotIn(TEXT_LAB, seen, "the lab is not restored")
+        self.assertGreaterEqual(len(jobs), 3, ("research is not open: they spread over the others", jobs))
 
 
 @unittest.skipIf(_skip(), _skip() or "")

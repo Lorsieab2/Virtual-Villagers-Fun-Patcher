@@ -48,10 +48,12 @@
                           skill + 33 (66 liking Learning, 16 disliking it; preference 0x27 in +0x1F5C / +0x1F68);
                           the gain (70 - skill) / 18, at least 7 from 0, halved for a disliker and doubled for a
                           liker, and when that is 0, 1 on rand(100) <= 50 and rand(100) >= skill; nothing at 100; a
-                          failure at exactly 0 gives 4 (0x469D90 / 0x49893C).  With no tech bonus (Learning and
-                          Spirituality are the believers' techs) and written straight into the float, clamped to
-                          0..100: never the adder 0x475730 (mastery trophies) or the check itself (messages, the
-                          activity stop).  Devotion is practised at the statue and at the mud hut (below).
+                          failure at exactly 0 gives 4 (0x469D90 / 0x49893C).  The village's Learning tech adds to the
+                          roll as it does for believers (0x46B2BE..0x46B2D9: level 2 +15, level 3 +30; the owner,
+                          2026-12-04: "when heathens practice skills they should actually gain skills").  Written
+                          straight into the Heathen's own skill float, clamped to 0..100: never the adder 0x475730
+                          (mastery trophies) or the check itself (messages, the activity stop), so nothing reaches
+                          the village.  Devotion is practised at the statue and at the mud hut (below).
       It answers HE_LIFE_KEEP_SICK while the Heathen is sick (Heathen Aging then keeps the byte the stock skip would
       clear) and HE_LIFE_HANDLED.
 
@@ -239,6 +241,7 @@
                                           it off (0x443412..0x44344C); the time routine 0x425E30 freezes the clock
                                           from it (0x425E38) but still calls the life tick 0x472C90 (0x4260EB) */
 #define G_MEDICINE 0x51D5D0u           /* the tech levels 0x51D5CC, Medicine [1] */
+#define G_LEARNING 0x51D5D4u           /* Learning [2]: the skill check's +15 at level 2, +30 at 3 (0x46B2BE..0x46B2D9) */
 #define G_WEATHER 0x718EA0u            /* 2, 3, 5 rain (0x477040) */
 #define G_MAP 0x718EE8u                /* 320 x 320 cells; walk area = cell >> 4 & 0x7FF (0x477C30) */
 #define G_MAP_CELLS 102400u
@@ -507,7 +510,7 @@ static int prefers(const unsigned char *record, unsigned int list, int what) {  
     return 0;
 }
 
-/* ---- the believers' skill check, for a Heathen (0x46B270, no tech bonus, no trophies) ----------------------- */
+/* ---- the believers' skill check, for a Heathen (0x46B270, with its Learning tech, no trophies) -------------- */
 
 static int practise(unsigned char *record, int which) {
     float *at = (float *)(record + R_SKILLS + 4u * (unsigned int)which);
@@ -515,8 +518,13 @@ static int practise(unsigned char *record, int which) {
     int dislikes = prefers(record, R_DISLIKES, PREF_LEARNING);
     int base = likes ? 66 : dislikes ? 16 : 33;
     int s = (int)*at;                       /* 0x47C9B0 truncates */
+    int learning = *(const volatile int *)(UINT_PTR)G_LEARNING;
     int gain;
     float now;
+    /* The owner, 2026-12-04: "when heathens practice skills they should actually gain skills" -- at the believers'
+       rate, so the village's Learning tech counts as it does for them (0x46B2BE: level 2 +15, level 3 +30); only
+       read, never spent. */
+    base += learning == 2 ? 15 : learning == 3 ? 30 : 0;
     if (rnd(100) > s + base) {
         if (*at == 0.0f) {                  /* 0x469D90: exactly 0 */
             *at = 4.0f;                     /* 0x49893C */
@@ -1643,9 +1651,8 @@ static int g_option_away_max, g_option_same_max, g_option_cooldown, g_option_out
    "even once the totems are torn down and puzzles solved").  Each Heathen's own time is measured on the real clock
    (GetTickCount) at every pick and at every pass of Heathen Aging's life tick (VvfpHeathenLifeUnit, idle passes
    included), so an outing longer than SHARE_STEP_MS is still counted in full; one gap counts at most SHARE_STEP_MS,
-   so a load or the menu is not counted, and nothing is counted while the game is paused (paused()).  It counts as away while their last look left the encampment,
-   else at the camp, over about the last
-   SHARE_WINDOW_MS of play (both halved when the sum passes it).  At a pick a Heathen goes out while their share
+   so a load or the menu is not counted, and nothing is counted while the game is paused (paused()).  It counts as
+   away while their last look left the encampment, else at the camp, over about the last SHARE_WINDOW_MS of play (both halved when the sum passes it).  At a pick a Heathen goes out while their share
    away is under out_percent() -- Normal 25, Quiet 15, Lively 35, or the options file's out_percent -- else stays at
    the camp: the camp's own life (the stock Heathen AI) or, on show_percent of those picks, one of the show actions
    done at the camp.  No puzzle, totem or building state enters it. */
@@ -1893,6 +1900,100 @@ static unsigned char *chat_partner(const unsigned char *record, int believer) {
     return chosen;
 }
 
+/* THE EVEN SHARE OF JOBS (the owner, 2026-12-04: "for the heathen trive, besides the masters and chief there should
+   be a roughly equal amount of all jobs").  A job is a skill whose places are open (THE JOB FOLLOWS THE SKILL below):
+   Farming once the noni bushes, the farm plots or the lake are restored, Research once the lab is, Devotion (the mud
+   hut) and Parenting, Healing and Building (their practice at the camp) always.  Each ordinary adult Heathen below
+   the elder age holds one; the Chief and the Masters -- the real ones are not ordinary, a Master or Chief for show
+   arrives as HE_LIFE_HELD from Heathen Aging -- hold none and are not counted.  At each show action the Heathen picks
+   or keeps a job by weight: 3x for their highest skill (still counted), 2x for the job they hold, up to 4x for a
+   job held by fewer than its even share of the others and a quarter for one at or over its share.  A likelihood,
+   never an assignment: any job can be drawn.  A tribe with fewer job holders than open jobs cannot share them
+   evenly, so there each keeps the job of their highest skill (THE JOB FOLLOWS THE SKILL). */
+static int g_job[256], g_held[256];
+static unsigned int g_job_who[256], g_held_who[256];
+
+static int job_open(int job) {
+    switch (job) {
+    case SKILL_FARMING: return puzzle_done(P_FENCE) || puzzle_done(P_FARM) || puzzle_done(P_LAKE);
+    case SKILL_RESEARCH: return puzzle_done(P_KNOWING) && area_drawn(A_LAB);
+    default: return job >= 0 && job < 6;
+    }
+}
+
+static int held(int index, const unsigned char *record) {
+    return g_held_who[index] == identity(record) && g_held[index];
+}
+
+/* An ordinary adult Heathen below the elder age who holds no Chief's or Master's role: one who has a job. */
+static int job_holder(int index, const unsigned char *r) {
+    return heathen(r) && living(r) && ordinary(r) && i32(r, R_AGE) >= ADULT && !elder(r) && !held(index, r);
+}
+
+static int choose_job(unsigned char *record, int index, int best) {
+    int counts[6] = { 0 }, open[6], weight[6], members = 1, jobs = 0, current = -1, total = 0, j, i, fair, draw;
+    unsigned int who = identity(record);
+    for (j = 0; j < 6; ++j) {
+        open[j] = job_open(j);
+        jobs += open[j];
+    }
+    if (jobs == 0) {
+        return best;
+    }
+    for (i = 0; i < (int)g_slots; ++i) {
+        const unsigned char *r = rec_at(i);
+        if (i == index || !job_holder(i, r)) {
+            continue;
+        }
+        ++members;
+        if (g_job_who[i] == identity(r) && g_job[i] >= 0 && g_job[i] < 6 && open[g_job[i]]) {
+            ++counts[g_job[i]];
+        }
+    }
+    if (members < jobs) {                                 /* too few to share: the highest skill alone */
+        g_job[index] = best;
+        g_job_who[index] = who;
+        return best;
+    }
+    if (g_job_who[index] == who && g_job[index] >= 0 && g_job[index] < 6) {
+        current = g_job[index];
+    }
+    fair =100 * members / jobs;                          /* the even share, in hundredths of a Heathen */
+    for (j = 0; j < 6; ++j) {
+        int w = 0;
+        if (open[j]) {
+            int held_now = 100 * counts[j];
+            w = 100;
+            if (j == best) {
+                w *= 3;
+            }
+            if (j == current) {
+                w *= 2;
+            }
+            if (held_now < fair) {
+                w = w * (100 + 300 * (fair - held_now) / fair) / 100;
+            } else {
+                w /= 4;
+            }
+            if (w < 1) {
+                w = 1;
+            }
+        }
+        weight[j] = w;
+        total += w;
+    }
+    draw = rnd(total);
+    for (j = 0; j < 6; ++j) {
+        if (draw < weight[j]) {
+            break;
+        }
+        draw -= weight[j];
+    }
+    g_job[index] = j < 6 ? j : best;
+    g_job_who[index] = who;
+    return g_job[index];
+}
+
 /* An adult's show action (the age rules: see the header's AGE RULES; the caller has checked the adult test).
    `out` 1: the Heathen is going out (THE TIME OUT): only what leaves the encampment is offered, while fewer than
    away_cap() are out; 0: staying at the camp, only what is done there.  Every place is open only once the believers
@@ -1908,7 +2009,11 @@ static unsigned char *chat_partner(const unsigned char *record, int believer) {
 static int show(unsigned char *record, int out) {
     int open[ACT_COUNT], areas[ACT_COUNT], count = 0, choice, area, age = i32(record, R_AGE), k;
     int tribe, away, same, trains = training(record), best = best_skill(record), may_go_out = out;
+    int index = rec_index(record);
     unsigned char *partner;
+    if (index >= 0 && job_holder(index, record)) {
+        best = choose_job(record, index, best);           /* the job held (THE EVEN SHARE OF JOBS) */
+    }
     tally(&tribe, &away, &same, ACT_NONE);
     if (away >= away_cap(tribe)) {
         may_go_out = 0;
@@ -2230,7 +2335,7 @@ static void heal(int index, unsigned char *patient) {
 }
 
 static void life_unit(int index, unsigned char *record) {
-    int health = i32(record, R_HEALTH), was = health, sick = record[R_SICK] != 0;
+    int health = i32(record, R_HEALTH), was = health, sick = record[R_SICK] != 0 && ordinary(record);
     paced(record, index);
     ++g_units[index];
     train_sync();
@@ -2251,8 +2356,8 @@ static void life_unit(int index, unsigned char *record) {
                 look_sick(record);                        /* as 0x472FAC..0x472FC1 start behaviour 0x20 */
             }
         }
-    } else {
-        heal(index, record);
+    } else if (ordinary(record)) {
+        heal(index, record);                              /* a puzzle Heathen: the stock skip clears it */
     }
     if (record[R_SICK] == 0 && ordinary(record) && i32(record, R_AGE) >= ADULT) {
         int planned = g_practice[index] - 1;
@@ -2288,9 +2393,13 @@ int __stdcall VvfpHeathenLifeUnit(unsigned char *record, int flags) {
             account(index);                               /* every pass: a long outing is counted in full */
         }
         if ((flags & 0xFF) == HE_LIFE_UNIT) {
+            g_held[index] = (flags & HE_LIFE_HELD) != 0;  /* a Chief or Master for show: no job */
+            g_held_who[index] = identity(record);
             life_unit(index, record);
         }
-        answer = (record[R_SICK] != 0 ? HE_LIFE_KEEP_SICK : 0) | HE_LIFE_HANDLED;
+        /* (the owner, 2026-12-04: "Puzzle heathens = vanilla game. Don't alter their puzzles or curing behavior":
+           a puzzle Heathen's sick byte is never kept, so the stock skip 0x472CC0..0x472CD2 clears it as ever) */
+        answer = (record[R_SICK] != 0 && ordinary(record) ? HE_LIFE_KEEP_SICK : 0) | HE_LIFE_HANDLED;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         answer = 0;
     }

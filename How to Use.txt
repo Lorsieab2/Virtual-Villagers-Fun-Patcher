@@ -1760,8 +1760,11 @@ of its own:
   Shack and Clothing Hut doors once built (no embrace, no clothes); a show
   meal; praying at the mud hut. Only what believers of their age do:
   children play in the nursery while someone teaches there.
-- Skills grow by practice, Devotion included (no tech bonus, no trophies); a
-  Heathen keeps them on joining your tribe.
+- Skills grow by practice, Devotion included, with the village's Learning
+  tech as for believers (no trophies); a Heathen keeps them on joining your
+  tribe.
+- Apart from the Chief and the Masters, adult Heathens lean toward a roughly
+  equal share of every job whose place is restored.
 - When one of the camp's own children reaches 14, a new child takes their
   place at once in the same role and mask: the Rascal, the camp's orange-
   masked child, is replaced by a new Rascal. Couples' babies and arrivals'

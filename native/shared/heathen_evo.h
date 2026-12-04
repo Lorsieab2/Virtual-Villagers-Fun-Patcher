@@ -78,7 +78,9 @@
        `record` a living aging Heathen.  flags HE_LIFE_UNIT: one age unit was just processed for it (its processed
        age already advanced, old age and births done; it did not die).  flags HE_LIFE_IDLE: no unit is due this
        pass -- only the sick-byte question below is asked (called every pass, so keep it cheap).
-       HE_LIFE_ROW is or-ed in when the Heathen Tribe Expansion row is on.
+       HE_LIFE_ROW is or-ed in when the Heathen Tribe Expansion row is on; HE_LIFE_HELD with HE_LIFE_UNIT when the
+       Heathen holds the Chief's or a Master's role, real or for show (held_role), so Heathen Life leaves them out
+       of the tribe's even share of jobs.
        Returns HE_LIFE_KEEP_SICK (bit 0): keep the record's sick byte this pass (Heathen Aging then skips the stock
        Heathen skip that clears it), and HE_LIFE_HANDLED (bit 1): Heathen Life did its part.  0: the stock rule.
      VvfpHeathenAgingCoupleOf (exported by Heathen Aging):
@@ -196,6 +198,7 @@
 #define HE_LIFE_IDLE 0
 #define HE_LIFE_UNIT 1
 #define HE_LIFE_ROW 0x100
+#define HE_LIFE_HELD 0x200
 #define HE_LIFE_KEEP_SICK 1
 #define HE_LIFE_HANDLED 2
 typedef int (__stdcall *he_life_unit_fn)(unsigned char *record, int flags);
