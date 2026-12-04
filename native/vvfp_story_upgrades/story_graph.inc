@@ -8844,6 +8844,61 @@ static struct {
     int lost;                          /* health: what its last health_change took (25a "restore"), 0 none */
 } cg_sim[CG_SIM];
 static int cg_sim_n;
+#define CG_SIM_FAITH 101               /* `what`: New Believers' Faith (skills are 0..n, health 100) */
+#define CG_SIM_HEATHEN 102             /* `what`: 1 a Heathen, 0 a believer, as the pages' conversions leave them */
+
+/* The cg_sim slot of `who`'s `what`, -1 none (`make`: a new one when there is room, holding `value`). */
+static int cg_sim_slot(int who, int what, int make, int value) {
+    int i;
+    for (i = 0; i < cg_sim_n && !(cg_sim[i].who == who && cg_sim[i].what == what); ++i) {
+    }
+    if (i < cg_sim_n) {
+        return i;
+    }
+    if (!make || cg_sim_n >= CG_SIM) {
+        return -1;
+    }
+    cg_sim[cg_sim_n].who = who;
+    cg_sim[cg_sim_n].what = what;
+    cg_sim[cg_sim_n].value = value;
+    cg_sim[cg_sim_n].lost = 0;
+    return cg_sim_n++;
+}
+
+/* Whether `who` (record `r`) is a Heathen as the earlier pages' conversions leave them. */
+static int cg_sim_heathen(int game, int who, const unsigned char *r) {
+    int i = cg_sim_slot(who, CG_SIM_HEATHEN, 0, 0);
+    return i >= 0 ? cg_sim[i].value : cg_heathen(game, r);
+}
+
+/* 48 (Codex on #912): a conversion on an earlier page (39 join, 40 apostasy) as it will leave its villager -- the
+   other side, and the Faith its SetFaith gives (20 a joiner, -10 a new Heathen) -- so a later Faith change is
+   predicted (and told) from there.  Nothing when they are on that side already, as the effect itself. */
+static void cg_sim_convert(const ce_adapter *a, int game, const unsigned char *e) {
+    int who, heathen, i;
+    const unsigned char *record;
+    if (a == NULL || game != 5 || e[1] == CG_ROLE_GROUP || e[1] == CG_ROLE_NEWEST || e[1] == CG_ROLE_NEWEST2
+        || e[1] == CG_ROLE_ALIAS_ALL) {
+        return;
+    }
+    who = cg_resolve_role(e[1]);
+    record = who >= 0 ? cg_villager(a, who) : NULL;
+    if (record == NULL) {
+        return;
+    }
+    heathen = cg_sim_heathen(game, who, record);
+    if (e[0] == CGE_JOIN ? !heathen : heathen) {
+        return;                        /* a believer already / a Heathen already: nothing */
+    }
+    i = cg_sim_slot(who, CG_SIM_HEATHEN, 1, 0);
+    if (i >= 0) {
+        cg_sim[i].value = e[0] == CGE_APOSTASY;
+    }
+    i = cg_sim_slot(who, CG_SIM_FAITH, 1, 0);
+    if (i >= 0) {
+        cg_sim[i].value = e[0] == CGE_JOIN ? 20 : -10;
+    }
+}
 
 /* The change effect `e` (rolls va, vb) makes to its cast villager's skill, health or Faith within the game's limits
    (skills 0..100, health 1..100 -- it never kills -- and New Believers' Faith up to 100), against the villager as
@@ -8886,10 +8941,16 @@ static int cg_predicted(const ce_adapter *a, int game, const unsigned char *e, i
         if (game != 5) {
             return 0;                  /* only New Believers has Faith */
         }
-        what = 101;
+        what = CG_SIM_FAITH;
         now = *(const int *)(record + CG_FAITH_OFF5);
-        /* 48: a loss never changes sides (a believer stops at 1, a Heathen at CG_FAITH_FLOOR_HEATHEN) */
-        lo = rolled >= 0 ? -100 : (cg_heathen(game, record) ? CG_FAITH_FLOOR_HEATHEN : 1);
+        /* 48: a loss never changes sides (a believer stops at 1, a Heathen at CG_FAITH_FLOOR_HEATHEN), the side
+           and the Faith as an earlier page's conversion leaves them (cg_sim_convert) */
+        lo = rolled >= 0 ? -100 : (cg_sim_heathen(game, who, record) ? CG_FAITH_FLOOR_HEATHEN : 1);
+        if (rolled < 0 && cg_sim_heathen(game, who, record)
+            && !(e[1] < (unsigned int)cg_g.n_role && (cg_role_at(&cg_g, e[1])[13] & CG_ROLE_HEATHEN_ROW))) {
+            return 0;                  /* a Heathen by then on a role outside the row: vanilla's list, no loss
+                                          (cg_effect_on refuses it), so the page promises none */
+        }
         hi = 100;
         break;
     }
@@ -8915,6 +8976,12 @@ static int cg_predicted(const ce_adapter *a, int game, const unsigned char *e, i
         cg_sim[i].value = after;
         if (what == 100) {
             cg_sim[i].lost = restore || after >= now ? 0 : now - after;
+        }
+    }
+    if (what == CG_SIM_FAITH && d > 0 && after > 0 && cg_sim_heathen(game, who, record)) {
+        int k = cg_sim_slot(who, CG_SIM_HEATHEN, 1, 0);
+        if (k >= 0) {
+            cg_sim[k].value = 0;       /* a Heathen whose Faith ends above 0 joins (the game's FAITH_ADD) */
         }
     }
     return after - now;
@@ -9069,6 +9136,8 @@ static void cg_group(int game, const cg_history *h, int from) {
                 pay_fx = fx < CG_MAX_FX ? fx : -1;
             } else if (e[0] == CGE_SKILL || e[0] == CGE_HEALTH_CHANGE || e[0] == CGE_FAITH) {
                 va = cg_predicted(ad, game, e, va, fx < CG_MAX_FX ? h->fx_b[fx] : 0);
+            } else if (e[0] == CGE_JOIN || e[0] == CGE_APOSTASY) {
+                cg_sim_convert(ad, game, e);   /* a later Faith change counts from the new side and Faith */
             } else if (e[0] == CGE_DAMAGE) {
                 /* none finished in its list: nothing is damaged; else the roll, at most all of it */
                 va = cg_damage_candidates(game, e, NULL) == 0 || va < 1 ? 0 : (va > 100 ? 100 : va);

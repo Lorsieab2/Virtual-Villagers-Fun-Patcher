@@ -94,6 +94,58 @@ class FaithLoss(unittest.TestCase):
             self.assertEqual(r.p.export("VvfpStoryProbeProceduralHarmful", at), harmful, amount)
 
 
+@emulated
+class FaithAfterAConversion(unittest.TestCase):
+    """Codex on #912: a Faith change after a conversion in the same segment is predicted (and told) from the side and
+    the Faith the conversion leaves -- apostasy sets Faith to -10 through SetFaith, so a believer at 1 on a role the
+    row lets a Heathen keep (heathens allowed) who leaves and then loses 10 ends at -20 (the loss made is the amount
+    predicted, cg_told_amount).  On a believers' role the new Heathen takes vanilla's list only: no loss."""
+
+    ROW = "vv5_heathen_tribe_evolution"       # folds "Heathens can be selected in Island Events"
+
+    def run_graph(self, effects: list, *, faith: int, heathens: str = "never") -> tuple[int, int, str]:
+        """A believer at `faith` takes `effects` on one page: (Faith after, the side, the words shown)."""
+        if not have_stock("vv5"):
+            self.skipTest("no New Believers")
+        from test_story_cie_graph_runtime_v6 import compiled
+        g = {"format": "vvfp-cie-graph", "version": 6, "title": "Faith Test", "games": [5],
+             "roles": {"subject": {"kind": "villager", "min_age": 18, "heathens": heathens}},
+             "start": "p", "nodes": {"p": {"text": "(Name) thinks it over.", "effects": effects}}}
+        r = V6("vv5", [(0, "m", 30, "Adam", 0, False)])
+        p = r.p
+        record = r.v.record(0)
+        p.export("VvfpStoryProbeHeathenAging", 1, 0, 0)
+        text = f"vv5\n{self.ROW}\n"
+        buf = p.alloc(len(text) + 1)
+        p.write(buf, text.encode("ascii") + b"\0")
+        p.export("VvfpStoryProbeInstalledPatches", 5, buf)
+        p.put32(record + ROLE, 0)
+        p.write(record + HEATHEN, b"\0")
+        p.put32(record + FAITH, faith & 0xFFFFFFFF)
+        # The game's setter sets the Faith (0x467F90), the faction setter the side (0x466880).
+        p.stub(SET_FAITH, lambda q: (q.put32(q.reg("ecx") + FAITH, q.arg(0)), (0, 8))[1])
+        p.stub(FACTION_SETTER, lambda q: (q.write(q.reg("ecx") + HEATHEN, bytes([q.arg(0) & 0xFF])), (0, 4))[1])
+        from unicorn import UC_HOOK_CODE
+        for va in (SET_FAITH, FACTION_SETTER):
+            p.mu.hook_add(UC_HOOK_CODE, p._on_code, begin=va, end=va)
+        r.rolls([0] * 40)
+        self.assertIsNone(r.queue6(compiled(g)))
+        shown = r.walk_through()
+        words = " ".join(s[1] for s in shown)
+        after = struct.unpack("<i", bytes(p.read(record + FAITH, 4)))[0]
+        return after, p.read(record + HEATHEN, 1)[0], words
+
+    LEAVE_THEN_LOSE = [{"do": "apostasy", "role": "subject"}, {"do": "faith", "role": "subject", "amount": -10}]
+
+    def test_apostasy_then_a_loss_on_a_row_role(self):
+        after, side, words = self.run_graph(self.LEAVE_THEN_LOSE, faith=1, heathens="allowed")
+        self.assertEqual((after, side), (-20, 1), words)
+
+    def test_apostasy_then_a_loss_on_a_believers_role(self):
+        after, side, words = self.run_graph(self.LEAVE_THEN_LOSE, faith=1)
+        self.assertEqual((after, side), (-10, 1), words)
+
+
 class FaithLossCompiler(unittest.TestCase):
     """The compiler's side: the JSON do-words faith, join and apostasy (cie-v6-binary.md 48)."""
 
