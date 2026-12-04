@@ -447,15 +447,19 @@ class _Base(unittest.TestCase):
             _Base.areas = _areas()
 
     def picks(self, camp: Camp, record: int, count: int, want: str | None = None,
-              advance: bool = True) -> list[tuple[str, list]]:
+              advance: bool = True, untrained: bool = False) -> list[tuple[str, list]]:
         """Up to `count` picks of a record with an empty queue: (Details text, steps) of each look queued.  With
         `advance`, one life unit of the record before each (section 5's cool-down counts units; a sickness it
-        brings is taken away again)."""
+        brings is taken away again).  With `untrained`, every skill is 0 again before each pick: a visit practises
+        its skill, and the highest skill's places are then picked 85% of the time (OwnerRules1204), so a test about
+        the places themselves would otherwise see one skill's places for hundreds of picks."""
         out = []
         for _ in range(count):
             if advance:
                 camp.unit(record)
                 camp.write(record + SICK, b"\x00")
+            if untrained:
+                camp.write(record + SKILLS, bytes(24))
             camp.clock += PICK_GAP_MS
             camp.write(record, bytes(STEP * STEPS))
             camp.write(record + DOING, bytes(0x27))
@@ -731,7 +735,7 @@ class Facilities(_Base):
             camp.unit(r)
             camp.write(r + SICK, b"\x00")
             before = camp.snapshot([(r, STRIDE)])
-            (text, steps), = self.picks(camp, r, 1, advance=False)
+            (text, steps), = self.picks(camp, r, 1, advance=False, untrained=True)
             self.assertEqual(camp.snapshot([(r, STRIDE)]), before, text)
             types = {s[0] for s in steps}
             self.assertNotIn(SKILL_CHECK_STEP, types)
@@ -794,7 +798,7 @@ class AgeBands(_Base):
 
     def _seen(self, camp: Camp, record: int, count: int) -> tuple[set[str], set[int]]:
         texts, door_rows = set(), set()
-        for text, steps in self.picks(camp, record, count):
+        for text, steps in self.picks(camp, record, count, untrained=True):
             texts.add(text)
             walks = self.walks(steps)
             if text in DOORS:

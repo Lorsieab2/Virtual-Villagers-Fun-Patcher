@@ -1062,6 +1062,8 @@ FILES = [
     "src/vv1_parents_restore.py",
     # Repair Saves & Logs' Restore Heathen Masks (New Believers; the GUI imports it).
     "src/vv5_heathen_masks_restore.py",
+    # Repair Saves & Logs' Add Heathens to a small tribe (New Believers; the GUI imports it).
+    "src/vv5_heathen_top_up.py",
     # The save folder's folder and file names, old and new: the Family Tree Maker finds its edits and
     # writes its reports through it, and Repair Saves & Logs moves older builds' folders with it.
     "src/vv_save_layout.py",
