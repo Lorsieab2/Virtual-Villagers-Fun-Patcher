@@ -11326,7 +11326,7 @@ def set_skin_tone_preferred(tone) -> int:
 
 # Skin Tones' Random Inheritance (the row's Settings window; the owner, 2026-12-04): the chance, 0..100, that a newborn
 # gets any of the eleven tones instead of the head rule; 0 is off.  Written beside "VVFP Skin Tones.dll" as
-# "VVFP Skin Tones Random Inheritance.txt".  Players' default: off; Owner's Defaults: on at 100.
+# "VVFP Skin Tones Random Inheritance.txt".  Players' default: off; Owner's Defaults: on at 50.
 SKIN_TONE_RANDOM_DEFAULT = 0
 _skin_tone_random_percent = SKIN_TONE_RANDOM_DEFAULT
 

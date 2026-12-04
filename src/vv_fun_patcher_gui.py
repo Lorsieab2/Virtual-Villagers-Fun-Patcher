@@ -265,7 +265,7 @@ SKIN_TONE_NO_PREFERENCE = "No preference"
 SKIN_TONE_RANDOM_LABEL = "Random inheritance"
 SKIN_TONE_RANDOM_CHANCE_LABEL = "Chance of random skin tone:"
 SKIN_TONE_RANDOM_SLIDER_DEFAULT = 20      # the slider's place when the toggle is first turned on
-SKIN_TONE_RANDOM_OWNERS_DEFAULT = 100     # the owner, 2026-12-04: "for every single game even vv and vf"
+SKIN_TONE_RANDOM_OWNERS_DEFAULT = 50      # The owner, 2026-12-04: "maybe for owners defaults there should be a 50:50 random:head inheritance chance." (every game, VV and VF)
 SKIN_TONE_PREFERRED_OWNERS_DEFAULT = 0    # No preference: every tone about equally often (the owner, 2026-12-04: "roughly be equal across all skin tones including default")
 
 
@@ -3505,7 +3505,7 @@ class App(tk.Tk):
             # random skin tone inheritance and 100% random chance in owners defaults" -- "all games vv vf").
             self.skin_tone_preferred_var.set(SKIN_TONE_PREFERRED_OWNERS_DEFAULT)
         if hasattr(self, "skin_tone_random_var"):
-            # Random inheritance on at 100 (the owner, 2026-12-04: "for every single game even vv and vf").
+            # Random inheritance on at 50: half the babies a random tone, half by the head rule (the owner, 2026-12-04: "maybe for owners defaults there should be a 50:50 random:head inheritance chance.").
             self.skin_tone_random_var.set(True)
             self.skin_tone_random_percent_var.set(SKIN_TONE_RANDOM_OWNERS_DEFAULT)
         # Prerequisites yes, co-ticks no: Story / Cheat Upgrades must not tick its cost row back on (the owner,
