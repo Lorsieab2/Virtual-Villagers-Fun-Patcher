@@ -52,7 +52,7 @@
     "if": {
      "patch": "guardians_of_isola"
     },
-    "description": "An older Isolan is teaching a child to count with pebbles on a flat stone by the hut."
+    "description": "An older Isolan is teaching a child to count with pebbles on a flat stone at the edge of the camp."
    }
   ]
  },
@@ -80,6 +80,15 @@
    "name": "The setup",
    "text": "(subject) is teaching (friend) to count, using pebbles on a flat stone by the hut. (friend) keeps getting bored and building towers with the pebbles instead.",
    "src": "L571",
+   "variants": [
+    {
+     "if": {
+      "patch": "guardians_of_isola"
+     },
+     "text": "(subject) is teaching (friend) to count, using pebbles on a flat stone at the edge of the camp. (friend) keeps getting bored and building towers with the pebbles instead.",
+     "src": "L571"
+    }
+   ],
    "choices": [
     {
      "label": "Keep at the Counting",

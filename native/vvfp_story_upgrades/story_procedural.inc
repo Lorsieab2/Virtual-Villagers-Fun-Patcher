@@ -591,7 +591,7 @@ static int pc_harmful(const unsigned char *e) {
     case CGE_APOSTASY:                 /* a believer made a Heathen, as cg_effect_harmful (Codex, #771) */
         return 1;
     case CGE_HEALTH: return b < 100;
-    case CGE_HEALTH_CHANGE: case CGE_SKILL: case CGE_MOOD: return a < 0;
+    case CGE_HEALTH_CHANGE: case CGE_SKILL: case CGE_MOOD: case CGE_FAITH: return a < 0;   /* 48: Faith lowered */
     case CGE_PREF: return (e[2] & 4u) && !(e[2] & CG_PREF_REMOVE);
     default: return 0;
     }
