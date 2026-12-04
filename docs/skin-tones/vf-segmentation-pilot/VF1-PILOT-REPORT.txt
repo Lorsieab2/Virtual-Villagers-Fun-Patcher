@@ -1,0 +1,77 @@
+VF1 SKIN SEGMENTATION PILOT - 2026-12-03
+==========================================
+This is a pilot only. Nothing was written to any .xcf, layers\*\Skin mask.png, game file or save. No GIMP was used.
+Method: METHOD.md (same as VF2).  Limitations: LIMITATIONS.md.  Reproduce with: sh scripts\run_pilot.sh VF1, then sh scripts\eyes_pass.sh VF1.
+
+KEY FINDING
+-----------
+Anatomy helps VF1 much less than VF2.
+- Step 0 (00 measure_invariance.txt): only 9-13% of VF1 body skin pixels repeat exactly across outfits, against 55-62% in VF2. The cloth figure is 10-14%.
+- So VF1 has few anchors. The pilot mask is the current mask minus pieces with no anatomy support, which are flagged uncertain and left unchanged.
+
+Final masks vs current, as % of opaque pixels:
+
+| Sheet            | new-only | current-only (all flagged uncertain) | uncertain |
+|------------------|----------|--------------------------------------|-----------|
+| female_bodies00  | 0.01     | 0.53                                 | 2.47      |
+| male_bodies00    | 0.14     | 1.04                                 | 6.25      |
+| female_actions00 | 0.01     | 0.59                                 | 2.02      |
+| female_sit00     | 0.00     | 0.56                                 | 1.97      |
+| highrez          | 0.04     | 0.60                                 | 4.81      |
+| heads, bigheads  | 0.00     | 0-0.31                               | 1.1-2.8   |
+
+The heads line is before the eye-white rule. That rule removes eye whites from skin; see "eye pass" below.
+
+ACCURACY (stratified visual audit by the pilot; no owner paint exists for VF)
+---------------------------------------------------------------------------
+Numbers are VV-style: wrong % of painted / missed % of skin.
+
+| Sheet                    | NEW         | CURRENT     | where the masks disagree, judged skin                               |
+|--------------------------|-------------|-------------|---------------------------------------------------------------------|
+| female_bodies00 (r2, v5b)| 12.5 / 9.6  | 13.7 / 9.0  | new-only 239 px 62% skin; current-only-flagged 9,689 px 29% skin    |
+
+- The "wrong" figure rests on 1 of 8 samples in the both-skin stratum (a yellow top), so the interval is about +-6% of opaque pixels.
+- The pilot and the current mask are statistically the same on VF1.
+- The flagged pieces are mostly print and shoe (71%), so flagging them instead of painting is the right default.
+
+VV baseline, for comparison:
+- VV5 owner frame + kNN: clothes 0.03-0.4%, missed 1-2.5%.
+- VV anatomy pilot vs owner paint: wrong 3.7-4.4%, missed 4.1-5.6%.
+
+FAILURES
+--------
+1. Yellow and beige tops and skirt prints in skin colours are painted by both masks. VF1 anatomy is too weak to veto them.
+2. Bald old heads: the pale crown highlight stays unpainted (same as VF2).
+3. Skin shown by one outfit only: flagged, not painted.
+
+AGE PAIRS (age pairs VF1.txt)
+-----------------------------
+- male heads: 7 same / 40 local age change / 2 altered hair / 1 mix
+- female heads: 32 / 18
+- bigheads: 16 / 33 / 1
+- Each age is segmented on its own.
+
+RECOLOUR
+--------
+Replace, Ebony LIT_KEEP 0.85.
+- 0 pixels changed outside the mask; 0 uncertain pixels and 0 protected eye whites changed (diff check.txt).
+- Alpha is identical.
+- 0% shading-order flips.
+
+REVIEW SET
+----------
+review\REVIEW LIST.txt + 14 pictures.
+
+GIMP INTEGRATION (only after owner approval)
+--------------------------------------------
+This is the same as VF2: hidden "Suggested skin (auto)" and "Uncertain - review (auto)" layers go under the owner's paint, never replacing it.
+
+EYE PASS (owner rule 2026-12-03: preserve eye whites beside the pupils)
+----------------------------------------------------------------------
+- 10,250 eye-white px the current mask painted are now protected (heads 9.9k-29.7k px per sheet, highrez 1,167).
+- Eye whites are drawn RED (protected) in every head and portrait multiclass map.
+- Edge pixels take the tone only at their skin share.
+- All 15 head/portrait diff checks: protected eye whites changed 0, uncertain changed 0, changed outside the mask 0.
+- The current mask's Ebony leaves dark specks inside the eyes. The pilot keeps them white.
+- Seen in the panels: a pale forehead strip under the fringe (VF1 bigheads00 row 0) is classed as facial detail by both masks, so it stays light on Ebony.
+  That strip needs owner paint or review.
