@@ -141,8 +141,10 @@ class Harnesses(unittest.TestCase):
         # second, "Left the tribe" never marked, Isolan and Heathen again, a believer never; and 41 for the skin
         # tone (the owner, 2026-12-03: "record skin tone in all logs"): the stand-in Skin Tones companion loaded,
         # then 8 in each game (Copper and Default/Base Game named, no tone no line, a copy never named, a Birth's
-        # child, a Conception's mother and father).
-        self.assertEqual(len(re.findall(r"^  ok ", result.stdout, re.M)), 412, result.stdout)
+        # child, a Conception's mother and father); and 17 more from the self-review of #916: 3 in each game (a
+        # Birth with no count of babies still names the tone, WriteParentageBirthAfterwards exported, a Birth
+        # recorded afterwards names none) and 2 in New Believers (a Couple formed record, each Heathen's tone).
+        self.assertEqual(len(re.findall(r"^  ok ", result.stdout, re.M)), 429, result.stdout)
         self.assertEqual(result.stdout.count("  ok   a male carrier: Born as: Twin"), 4)
         self.assertEqual(result.stdout.count("  ok   ...with the parents the game kept on the record, their heads "
                                              "and bodies"), 4)

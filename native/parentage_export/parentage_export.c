@@ -4584,6 +4584,7 @@ __declspec(dllexport) int __stdcall WriteParentageHeathenCouple(
     char names[2][MAX_NAME_BYTES];
     char likes[2][PREFERENCE_TEXT_MAX];
     char dislikes[2][PREFERENCE_TEXT_MAX];
+    char skin[2][64];
     char text[RECORD_TEXT_MAX];
     int k, written;
 
@@ -4605,6 +4606,9 @@ __declspec(dllexport) int __stdcall WriteParentageHeathenCouple(
         copy_villager_name(g, who[k], names[k], sizeof names[k]);
         preference_text(g, who[k], g->likes, likes[k], sizeof likes[k]);
         preference_text(g, who[k], g->dislikes, dislikes[k], sizeof dislikes[k]);
+        /* Skin Tones (the owner, 2026-12-03: "record skin tone in all logs"; self-review of #916): each live
+           Heathen's tone under their Head and Body, as every other record of a villager's looks names it. */
+        (void)vvfp_skin_log_line(game_id, who[k], "    ", skin[k], (int)sizeof skin[k]);
     }
     written = _snprintf(
         text, sizeof(text),
@@ -4614,6 +4618,7 @@ __declspec(dllexport) int __stdcall WriteParentageHeathenCouple(
         "    Sex: %s\n"
         "    Head: %d\n"
         "    Body: %d\n"
+        "%s"
         "    Likes: %s\n"
         "    Dislikes: %s\n"
         "  Second: %s\n"
@@ -4621,14 +4626,15 @@ __declspec(dllexport) int __stdcall WriteParentageHeathenCouple(
         "    Sex: %s\n"
         "    Head: %d\n"
         "    Body: %d\n"
+        "%s"
         "    Likes: %s\n"
         "    Dislikes: %s\n"
         "%s"
         "\n",
         names[0], *(const int *)(who[0] + g->age), sex_text(g, who[0]),
-        *(const int *)(who[0] + g->head), *(const int *)(who[0] + g->body), likes[0], dislikes[0],
+        *(const int *)(who[0] + g->head), *(const int *)(who[0] + g->body), skin[0], likes[0], dislikes[0],
         names[1], *(const int *)(who[1] + g->age), sex_text(g, who[1]),
-        *(const int *)(who[1] + g->head), *(const int *)(who[1] + g->body), likes[1], dislikes[1],
+        *(const int *)(who[1] + g->head), *(const int *)(who[1] + g->body), skin[1], likes[1], dislikes[1],
         faction_line_of(game_id, who[0]));
     if (written < 0 || (size_t)written >= sizeof(text)) {
         return 0;
@@ -4929,7 +4935,11 @@ static int compose_birth(
     char skills[512];
     char child_skin[64];
     const unsigned char *rec = (const unsigned char *)child_record;
-    const int afterwards = litter < 0;     /* a backfilled birth (its count of babies not known) */
+    /* A birth recorded afterwards: the backfills' note (arrival_backfill.inc BIRTH_BACKFILL_NOTE and
+       WriteParentageBirthAfterwards).  Not `litter < 0`: a birth written as it happens may not know its count
+       of babies either (A New Home's companion passes -1 for a delivery it can not count), and it still names
+       the tone (self-review of #916). */
+    const int afterwards = note != NULL && strstr(note, "Recorded afterwards") != NULL;
     int written;
 
     /* EVERY GAME, not just VV1.

@@ -146,6 +146,13 @@ static char exe_dir[MAX_PATH];
 static char files_dir[MAX_PATH];
 static HMODULE dll;
 static HMODULE g_skin_stub;   /* argv[2]: a stand-in "VVFP Skin Tones.dll" (section 3d), or NULL */
+
+/* Whether `needle` is in the record that starts at `at` (up to its blank line), not in a later one. */
+static int in_record(const char *at, const char *needle) {
+    const char *end = at != NULL ? strstr(at, "\r\n\r\n") : NULL;
+    const char *found = at != NULL ? strstr(at, needle) : NULL;
+    return found != NULL && (end == NULL || found < end);
+}
 static record_t write_record;
 static ensure_village_t ensure_village;
 static const char *dll_path;
@@ -784,8 +791,45 @@ int main(int argc, char **argv) {
                 birth_litter(game, "Kiwi", 4, 5, "Mama", 8, 8, "Papa", 1, 1, rec(8), 1);
                 read_log("Births and Conceptions", "Births and Conceptions Log", game, 1);
                 at = strstr(text, "  Child: Kiwi\r\n");
-                CHECK(at != NULL && strstr(at, "    Body: 5\r\n    Skin tone: Copper\r\n    Likes: ") != NULL,
+                CHECK(in_record(at, "    Body: 5\r\n    Skin tone: Copper\r\n    Likes: "),
                       "a Birth record: the child's tone under its Head and Body");
+                /* Self-review of #916: a birth written as it happens whose count of babies is not known (A New
+                   Home's companion passes -1) still names the tone; only a birth recorded afterwards does not. */
+                birth_litter(game, "KiwiOdd", 4, 5, "Mama", 8, 8, "Papa", 1, 1, rec(8), -1);
+                read_log("Births and Conceptions", "Births and Conceptions Log", game, 1);
+                at = strstr(text, "  Child: KiwiOdd\r\n");
+                CHECK(in_record(at, "    Body: 5\r\n    Skin tone: Copper\r\n    Likes: "),
+                      "a Birth with no count of babies, written as it happens: the child's tone all the same");
+            }
+            {
+                typedef int (__stdcall *afterwards_t)(int, const char *, int, int, const char *, int, int,
+                                                      const char *, int, int, const void *);
+                afterwards_t afterwards = (afterwards_t)GetProcAddress(dll, "WriteParentageBirthAfterwards");
+                CHECK(afterwards != NULL, "WriteParentageBirthAfterwards is exported");
+                if (afterwards != NULL) {
+                    afterwards(game, "KiwiLate", 4, 5, "Mama", 8, 8, "Papa", 1, 1, rec(8));
+                    read_log("Births and Conceptions", "Births and Conceptions Log", game, 1);
+                    at = strstr(text, "  Child: KiwiLate\r\n");
+                    CHECK(at != NULL && in_record(at, "Recorded afterwards") && !in_record(at, "Skin tone"),
+                          "a Birth recorded afterwards names no tone, whatever the villager's is now");
+                }
+            }
+            if (game == 5) {
+                /* Self-review of #916: New Believers' "Couple formed" names each Heathen's looks, so their tones. */
+                typedef int (__stdcall *couple_t)(int, const void *, const void *, const void *);
+                couple_t couple = (couple_t)GetProcAddress(dll, "WriteParentageHeathenCouple");
+                rec(8)[0x1CEC] = 1;
+                rec(9)[0x1CEC] = 1;
+                CHECK(couple != NULL && couple(5, records, rec(8), rec(9)) == 1, "(a Couple formed record)");
+                read_log("Births and Conceptions", "Births and Conceptions Log", game, 1);
+                at = strstr(text, "Couple formed\r\n  First: Kiwi\r\n");
+                CHECK(in_record(at, "    Body: 5\r\n    Skin tone: Copper\r\n    Likes: ")
+                      && in_record(at, "  Second: Budi\r\n")
+                      && in_record(at != NULL ? strstr(at, "  Second: Budi\r\n") : NULL,
+                                   "    Body: 7\r\n    Skin tone: Default/Base Game\r\n    Likes: "),
+                      "a Couple formed record: each Heathen's tone under their Head and Body");
+                rec(8)[0x1CEC] = 0;
+                rec(9)[0x1CEC] = 0;
             }
             {
                 typedef int (__stdcall *conceive_t)(int, const void *, const void *, const void *);
@@ -793,11 +837,11 @@ int main(int argc, char **argv) {
                 if (conceive != NULL && conceive(game, records, rec(8), rec(9)) == 1) {
                     read_log("Births and Conceptions", "Births and Conceptions Log", game, 1);
                     at = strstr(text, "  Mother: Kiwi\r\n");
-                    CHECK(at != NULL && strstr(at, "    Body: 5\r\n    Skin tone: Copper\r\n    Likes: ") != NULL,
+                    CHECK(in_record(at, "    Body: 5\r\n    Skin tone: Copper\r\n    Likes: "),
                           "a Conception record: the mother's tone under her Head and Body");
                     at = at != NULL ? strstr(at, "  Father: ") : NULL;
                     CHECK(at != NULL && (strncmp(at, "  Father: Budi\r\n", 16) != 0
-                                         || strstr(at, "    Body: 7\r\n    Skin tone: Default/Base Game\r\n") != NULL),
+                                         || in_record(at, "    Body: 7\r\n    Skin tone: Default/Base Game\r\n")),
                           "and the father's, when his record is known");
                 } else {
                     CHECK(0, "a Conception record is written for the tone check");
