@@ -62,6 +62,7 @@ SHEEN_MAX, SHEEN_POWER, SHEEN_CHROMA = 0.15, 0.9, 0.15
 # "make it a teensy bit less light"; chose 85%): a tone named here keeps only this share of how far its lit skin
 # rises above the tone's own lightness.  Its shadows, chroma and hue are unchanged; every other tone keeps all of it.
 LIT_KEEP = {"Ebony": 0.85}
+LIT_CAP = {"Ebony": 0.12}                  # and its rise above the tone is softly capped: CAP * tanh(rise / CAP)
 SHADOW_TINT = {"Porcelain": "#f2cfcf"}     # src/vv_skin_tone_art.py: the shadows lean to this pink
 
 
@@ -368,6 +369,8 @@ def shade(offset, tone, down, up):
     s_down, s_up = tone_scales(L, down, up)
     out_L = np.clip(L + np.where(offset < 0, offset * s_down, offset * s_up) + lit * sheen_gain(L), L_FLOOR, L_CEIL)
     out_L = np.where(out_L > L, L + LIT_KEEP.get(tone[4], 1.0) * (out_L - L), out_L)
+    if tone[4] in LIT_CAP:
+        out_L = np.where(out_L > L, L + LIT_CAP[tone[4]] * np.tanh((out_L - L) / LIT_CAP[tone[4]]), out_L)
     depth = np.clip(-offset / max(down, 1e-6), 0, 1)
     if tone[4] in SHADOW_TINT:
         _tl, tint_c, tint_h = _model._oklch(SHADOW_TINT[tone[4]])
