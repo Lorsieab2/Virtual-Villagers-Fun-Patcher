@@ -1755,6 +1755,8 @@ either. (not chief or puzzle heathens or protected people)".
 - **A rise** is as before (33c): FAITH_ADD, so a Heathen whose Faith ends above 0 joins the game's own way.
 - **Conversions are their own effects:** `join` (a Heathen chooses to join the tribe) and `apostasy` (a believer
   chooses to leave for the camp). The compiler refuses `apostasy` on a Heathens-only role and `join` on a role that
-  is never a Heathen (it would always do nothing). `apostasy` is harmful, so protected villagers and roles 12-17 are
+  can never be a Heathen (it would always do nothing): a villager role with `heathens` allowed, kin or only, or
+  `heathen_ok`, and an alias with any such member, may take `join`. A `heathen_ok` role takes only vanilla's list
+  (33c), in the compiler as in the engine's loader. `apostasy` is harmful, so protected villagers and roles 12-17 are
   never converted; `join` casts only ordinary Heathens (the row never takes roles 12-17).
 - Tests: `tests/test_story_faith_loss_effect.py`.
