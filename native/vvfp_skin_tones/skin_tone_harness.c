@@ -176,6 +176,12 @@ static int tone(int i) {
     return VvfpSkinToneGet(GAME, rec(i));
 }
 
+/* The tone kept for villager i (1..N or 15, Default/Base Game, a tone since 2026-12-04), given one first. */
+static int kept(int i) {
+    (void)tone(i);
+    return VvfpSkinToneOf(GAME, rec(i)) & 0xFF;
+}
+
 static void file_path(int slot, char *out) {
     wsprintfA(out, "%s\\Virtual Villagers Fun Patcher\\Save %d\\Data\\Skin Tones\\Skin Tones - Save %d.dat",
               g_root, slot, slot);
@@ -224,10 +230,10 @@ static void fresh_village(int slot, const char *stem, unsigned int seed) {
 
 int main(void) {
     static unsigned char file[4096];
-    static int seen[N + 1], near_parents, births;
+    static int seen[N + 2], near_parents, births;
     char path[MAX_PATH], name[32];
     int i, k, a, b, t, ok;
-    unsigned int f, m, r100, r3, rn;
+    unsigned int g, f, m, r100, r3, rn;
     DWORD got;
     static const unsigned int R100[5] = { 0u, 4u, 5u, 50u, 99u };
 
@@ -241,26 +247,39 @@ int main(void) {
     check(VvfpSkinToneDrawn(GAME) == 0, "no draw follows a tone until a draw companion says so");
     check(VvfpSkinToneCount() == N, "ten tones");
 
-    /* The rule, every case. */
-    for (f = 0; f <= 11; ++f) {
-        for (m = 0; m <= 11; ++m) {
-            for (k = 0; k < 5; ++k) {
-                r100 = R100[k];
-                for (r3 = 0; r3 < 3; ++r3) {
-                    for (rn = 0; rn < 3; ++rn) {
-                        printf("INHERIT %u %u %u %u %u %d\n", f, m, r100, r3, rn * 4u,
-                               VvfpSkinToneInherit((int)f, (int)m, r100, r3, rn * 4u));
+    /* The rule, every case, in two scales (A New Home's, New Believers'): parents 0..15 (15 is Default/Base
+       Game, a tone; 11..14 are not). */
+    for (g = 1; g <= 5; g += 4) {
+        for (f = 0; f <= 15; ++f) {
+            for (m = 0; m <= 15; ++m) {
+                for (k = 0; k < 5; ++k) {
+                    r100 = R100[k];
+                    for (r3 = 0; r3 < 3; ++r3) {
+                        for (rn = 0; rn < 3; ++rn) {
+                            printf("INHERIT %u %u %u %u %u %u %d\n", g, f, m, r100, r3, rn * 4u,
+                                   VvfpSkinToneInherit((int)g, (int)f, (int)m, r100, r3, rn * 4u));
+                        }
                     }
                 }
             }
         }
-    }
-
-    /* The preferred-tone rule, every case (RANDOM lines, compared with src/vv_skin_tones.py random_tone). */
-    for (f = 0; f <= 11; ++f) {
-        for (k = 0; k < 100; k += 3) {
-            for (rn = 0; rn < 12; ++rn) {
-                printf("RANDOM %u %u %u %d\n", f, k, rn * 7u, VvfpSkinToneRandom((int)f, k, rn * 7u));
+        /* Random Inheritance (NEWBORN lines): chances 0, 20 and 100 against the roll. */
+        for (k = 0; k < 3; ++k) {
+            unsigned int pct = k == 0 ? 0u : k == 1 ? 20u : 100u, rr;
+            for (rr = 0; rr < 100; rr += 9) {
+                for (rn = 0; rn < 12; ++rn) {
+                    printf("NEWBORN %u %u %u %u %d\n", g, pct, rr, rn * 5u,
+                           VvfpSkinToneNewborn((int)g, 6, 2, pct, rr, 50u, 1u, rn * 5u));
+                }
+            }
+        }
+        /* The preferred-tone rule, every case (RANDOM lines, compared with src/vv_skin_tones.py random_tone). */
+        for (f = 0; f <= 15; ++f) {
+            for (k = 0; k < 100; k += 3) {
+                for (rn = 0; rn < 12; ++rn) {
+                    printf("RANDOM %u %u %u %u %d\n", g, f, k, rn * 7u,
+                           VvfpSkinToneRandom((int)g, (int)f, k, rn * 7u));
+                }
             }
         }
     }
@@ -271,19 +290,21 @@ int main(void) {
         wsprintfA(name, "F%d_", k);
         fresh_village(1 + k % 5, name, 1000u + (unsigned int)k * 7919u);
         for (i = 0; i < 12; ++i) {
-            t = tone(i);
+            t = kept(i);
             if (t >= 1 && t <= N) {
                 ++seen[t];
+            } else if (t == VVFP_SKIN_TONE_GAMES_OWN) {
+                ++seen[N + 1];
             } else {
                 ++seen[0];
             }
         }
     }
     ok = seen[0] == 0;
-    for (i = 1; i <= N; ++i) {
-        ok = ok && seen[i] >= 20;               /* 480 founders over ten tones: about 48 each */
+    for (i = 1; i <= N + 1; ++i) {
+        ok = ok && seen[i] >= 20;               /* 480 founders over eleven tones: about 44 each */
     }
-    check(ok, "every founder gets a tone 1..10, and every tone turns up");
+    check(ok, "every founder gets a tone (one of the eleven, Default/Base Game included), and every tone turns up");
 
     remove_tree(g_root);
     fresh_village(1, "Ann", 4242u);
@@ -296,11 +317,12 @@ int main(void) {
           && *(unsigned int *)(file + 8) == COUNT, "the file: 'VST2', the game, the count, 12 + count x 10 bytes");
     ok = 1;
     for (i = 0; i < 12; ++i) {
-        ok = ok && (file[12 + COUNT * 8 + i] & 0x0F) == VvfpSkinToneGet(GAME, rec(i))
-             && file[12 + COUNT * 9 + i] == VvfpSkinToneGet(GAME, rec(i))
-             && VvfpSkinToneBirth(GAME, rec(i)) == VvfpSkinToneGet(GAME, rec(i));
+        t = file[12 + COUNT * 8 + i] & 0x0F;
+        ok = ok && vvfp_skin_tone_is(t) && VvfpSkinToneGet(GAME, rec(i)) == (t == VVFP_SKIN_TONE_GAMES_OWN ? 0 : t)
+             && file[12 + COUNT * 9 + i] == t && VvfpSkinToneBirth(GAME, rec(i)) == t;
     }
-    check(ok, "the file holds each villager's tone, and the same as their birth tone");
+    check(ok, "the file holds each villager's tone, and the same as their birth tone (Default/Base Game kept as 15, "
+          "drawn as the game's own art)");
     {
         /* The first layout, 'VST1' (one byte each): still read; the tones it holds are the birth tones. */
         static unsigned char old[4096];
@@ -412,7 +434,8 @@ int main(void) {
     }
 
     printf("Babies\n");
-    /* rec 0 is the father (tone 2), rec 1 the mother (tone 8): the head rule gives 4, 5 or 6 on 95%. */
+    /* rec 0 is the father (tone 2, rank 3), rec 1 the mother (tone 8, rank 9): the head rule gives rank 5, 6 or 7
+       -- tones 4, 5 or 6 -- on 95%; the rest any of the eleven, Default/Base Game included. */
     births = near_parents = 0;
     for (k = 0; k < 300; ++k) {
         wsprintfA(name, "Baby%d", k);
@@ -422,7 +445,7 @@ int main(void) {
         if (t >= 4 && t <= 6) {
             ++near_parents;
         }
-        if (t < 1 || t > N) {
+        if (!vvfp_skin_tone_is(t) && t != 0) {
             near_parents = -100000;
         }
         gone(20);
@@ -500,7 +523,7 @@ int main(void) {
             if (held >= 5 && held <= 7) {
                 ++near_parents;
             }
-            if (held < 1 || held > N || VvfpSkinTonePending(GAME, rec(5)) != held) {
+            if (held < 0 || held > N || VvfpSkinTonePending(GAME, rec(5)) != held) {
                 near_parents = -100000;
             }
             *(int *)(rec(5) + l->carrying) = 0;
@@ -531,7 +554,9 @@ int main(void) {
         later();
         *(int *)(rec(6) + l->carrying) = 1;
         held = VvfpSkinToneHeld(GAME, rec(6));
-        check(held >= 1 && held <= N && tone(6) == 0, "a carrier drawn with the game's own art: the baby gets a random tone");
+        check(held >= 0 && held <= N && tone(6) == 0,
+              "a carrier drawn with the game's own art: Default/Base Game is a tone the baby inherits by the head rule "
+              "(held 0 = Default/Base Game)");
         *(int *)(rec(6) + l->carrying) = 0;
 
         (void)hl_set(rec(7), 3);
@@ -563,11 +588,11 @@ int main(void) {
             villager(30, name, 400, "", "");
             rec(30)[HEATHEN_FACTION] = 1;
             rec(30)[HEATHEN_ORANGE] = (unsigned char)(k & 1);
-            t = tone(30);
+            t = kept(30);
             if (t == 4) {
                 ++preferred_seen;
             }
-            if (t < 1 || t > N || VvfpSkinToneBirth(GAME, rec(30)) != t) {
+            if (!vvfp_skin_tone_is(t) || VvfpSkinToneBirth(GAME, rec(30)) != t) {
                 preferred_seen = -100000;
             }
             gone(30);
@@ -593,11 +618,11 @@ int main(void) {
             wsprintfA(name, "HeathenBaby%d", k);
             villager(33, name, 0, father_name, mother_name);
             rec(33)[HEATHEN_FACTION] = 1;
-            t = tone(33);
+            t = kept(33);
             if (t >= 4 && t <= 6) {
                 ++near_parents;
             }
-            if (t < 1 || t > N) {
+            if (!vvfp_skin_tone_is(t)) {
                 near_parents = -100000;
             }
             gone(33);

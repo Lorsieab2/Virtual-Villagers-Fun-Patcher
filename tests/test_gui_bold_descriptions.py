@@ -74,7 +74,8 @@ class WindowTests(unittest.TestCase):
             for patch in vfp.load_public_fun_patches():
                 if "_island_event_filter_f" in patch.id:
                     continue                      # the content filters: a grid of checkboxes, one shared guide
-                shown = gui.row_description(patch)        # with "Needs to be manually turned on." when default-off
+                # with "Needs to be manually turned on." when default-off, and the red IMPORTANT line beside Settings...
+                shown = gui.shown_description(patch, patch.id.split("_", 1)[-1] in gui.PATCH_SETTINGS_ROWS)
                 plain = "".join(segment for segment, _ in gui.split_bold(shown))
                 expected[plain] = "**" in shown
             self.assertEqual(seen, expected)

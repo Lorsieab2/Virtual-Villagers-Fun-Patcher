@@ -3,7 +3,7 @@
 One place for what every part must agree on ("VVFP Skin Tones.dll" in native/vvfp_skin_tones keeps the same
 numbers; tests/test_skin_tones.py holds the two together):
 
-THE TONES.  Tone 0 is the game's own art, called "Game's own" wherever the player sees it.  Tones 1..TONE_COUNT run from light to dark:
+THE TONES.  Tone 0 is the game's own art, called "Default/Base Game" wherever the player sees it.  Tones 1..TONE_COUNT run from light to dark:
 Porcelain ... Ebony, the owner's ten (2026-11-26).  TONE_TABLE gives each tone's lit mid-skin;
 scripts/skin_tone_preview.py turns it into pictures.
 
@@ -44,7 +44,7 @@ from pathlib import Path
 # are the picture's own swatches.  (scripts/build_vv2_skin_atlases.py holds an older list of ten, a little
 # different: its TARGETS.)
 TONE_COLOURS = (
-    ("Porcelain", "#f2cfcf"),
+    ("Porcelain", "#fbe3d7"),      # the owner, 2026-12-04: lighter, "but the shading can stay pink"
     ("Fair", "#e1bd9c"),
     ("Light golden", "#d4aa7f"),
     ("Light olive", "#c19b6b"),
@@ -78,8 +78,46 @@ def _oklch(text: str):
 TONE_TABLE = tuple((name, text) + _oklch(text) for name, text in TONE_COLOURS)
 TONE_COUNT = len(TONE_TABLE)
 TONE_NONE = 0               # no tone kept yet: drawn with the game's own art
-TONE_GAMES_OWN = 15         # the game's own art, chosen in Change Appearance
-GAMES_OWN_NAME = "Game's own"       # the owner, 2026-11-26: never "Default"
+TONE_GAMES_OWN = 15         # the game's own art: an eleventh tone (THE SCALE below)
+GAMES_OWN_NAME = "Default/Base Game"    # the owner, 2026-12-04: "Default/Base Game is my suggestion"
+
+# THE SCALE (the owner, 2026-12-04: "Game default's skin tone is considered a tone ... it can be inherited by
+# villagers too.", then "i think default should be skin tone 1, then porcelain etc."): the game's own skin is the
+# first on the scale in every game, then Porcelain, Fair and the rest light to dark.
+# A RANK is a place on that scale, 1..SCALE; inheritance and the random rolls work on ranks.
+SCALE = 11
+
+
+def is_tone(tone) -> bool:
+    """1..TONE_COUNT or TONE_GAMES_OWN."""
+    return not isinstance(tone, bool) and isinstance(tone, int) and (1 <= tone <= TONE_COUNT or tone == TONE_GAMES_OWN)
+
+
+def base_rank(game: int) -> int:
+    """The game's own skin's rank: first in every game (the owner, 2026-12-04)."""
+    return 1
+
+
+def rank(game: int, tone: int) -> int:
+    """`tone`'s rank in `game`, or 0 when it is not a tone."""
+    base = base_rank(game)
+    if tone == TONE_GAMES_OWN:
+        return base
+    if not is_tone(tone):
+        return 0
+    return tone if tone < base else tone + 1
+
+
+def tone_at(game: int, place: int) -> int:
+    """The tone at rank `place` (held to 1..SCALE) in `game`."""
+    base = base_rank(game)
+    place = min(max(place, 1), SCALE)
+    return TONE_GAMES_OWN if place == base else place if place < base else place - 1
+
+
+def scale(game: int) -> list[int]:
+    """`game`'s eleven tones, light to dark."""
+    return [tone_at(game, k) for k in range(1, SCALE + 1)]
 
 MAGIC = 0x32545356          # 'VST2'
 MAGIC_ONE_BYTE = 0x31545356  # 'VST1': no birth tones; still read
@@ -89,25 +127,47 @@ BIRTH_LINE = "Skin tone"    # "Skin tone: ..." in a Birth record
 
 
 def tone_name(tone: int) -> str:
-    """A tone as the windows and the logs write it: "Copper", or "Game's own" for the game's own art."""
+    """A tone as the windows and the logs write it: "Copper", or "Default/Base Game" for the game's own art."""
     if 1 <= tone <= TONE_COUNT:
         return TONE_TABLE[tone - 1][0]
     return GAMES_OWN_NAME
 
 
-def inherit(father: int, mother: int, r100: int, r3: int, rn: int) -> int:
-    """A newborn's tone by the games' head rule.  `father`, `mother`: 1..TONE_COUNT, or 0 for not known.
-    r100, r3 and rn are the rolls rand(100), rand(3) and rand(TONE_COUNT).  Always 1..TONE_COUNT."""
-    father = father if 1 <= father <= TONE_COUNT else 0
-    mother = mother if 1 <= mother <= TONE_COUNT else 0
-    if r100 < 5 or (father == 0 and mother == 0):
-        return rn % TONE_COUNT + 1
+def inherit(game: int, father: int, mother: int, r100: int, r3: int, rn: int) -> int:
+    """A newborn's tone in `game` by the games' head rule, on ranks.  `father`, `mother`: tones, anything else for
+    not known.  r100, r3 and rn are the rolls rand(100), rand(3) and rand(SCALE).  Always a tone."""
+    father, mother = rank(game, father), rank(game, mother)
+    if r100 % 100 < 5 or (father == 0 and mother == 0):
+        return tone_at(game, rn % SCALE + 1)
     father, mother = father or mother, mother or father
-    return min(max((father + mother) // 2 + r3 % 3 - 1, 1), TONE_COUNT)
+    return tone_at(game, (father + mother) // 2 + r3 % 3 - 1)
+
+
+# RANDOM INHERITANCE (the owner, 2026-12-04: "random inheritance = instead of following the head rules inheritance,
+# villagers get randomly assigned a random skin tone when born, including games own", with "a slider attached to it:
+# chance of random skin tone"; Owner's Defaults: on, at 100% -- "for every single game").  RANDOM_FILE holds the
+# chance "0".."100"; 0 or missing: off.
+RANDOM_FILE = "VVFP Skin Tones Random Inheritance.txt"
+RANDOM_DEFAULT = 0              # players' default: off
+RANDOM_OWNERS_DEFAULT = 100
+
+
+def newborn(game: int, father: int, mother: int, random_percent: int, rr: int, r100: int, r3: int, rn: int) -> int:
+    """A newborn's tone with Random Inheritance's chance (skin_tone_rules.h vvfp_skin_tone_newborn)."""
+    if rr % 100 < random_percent:
+        return tone_at(game, rn % SCALE + 1)
+    return inherit(game, father, mother, r100, r3, rn)
+
+
+def random_text(percent: int) -> str:
+    """RANDOM_FILE's text."""
+    if isinstance(percent, bool) or not isinstance(percent, int) or not 0 <= percent <= 100:
+        raise ValueError(f"the chance of a random skin tone is 0 to 100, not {percent!r}")
+    return f"{percent}\n"
 
 
 # THE PREFERRED SKIN TONE (the owner, 2026-11-28): the row's Settings window holds "No preference" or one of the
-# tones.  The patcher writes it beside the companions as CHOICE_FILE ("0" none, else "1".."10"); with a tone chosen,
+# tones.  The patcher writes it beside the companions as CHOICE_FILE ("0" none, else "1".."10" or "15"); with one,
 # PREFERRED_PERCENT of the villagers given a random tone (founders, arrivals, event and cheat villagers, villagers
 # already there with no tone and no known parents) get it and the rest one of the other tones.  Babies inherit.
 CHOICE_FILE = "VVFP Skin Tones.txt"
@@ -115,21 +175,22 @@ PREFERRED_PERCENT = 80          # 4 in 5 (skin_tone_rules.h VVFP_SKIN_TONE_PREFE
 NO_PREFERENCE = 0
 
 
-def random_tone(preferred: int, r100: int, rn: int) -> int:
-    """A randomly made villager's tone.  `preferred`: 0 none, else 1..TONE_COUNT.  r100, rn: the rolls rand(100)
-    and rand(TONE_COUNT), any whole numbers.  Always 1..TONE_COUNT."""
-    if not 1 <= preferred <= TONE_COUNT:
-        return rn % TONE_COUNT + 1
+def random_tone(game: int, preferred: int, r100: int, rn: int) -> int:
+    """A randomly made villager's tone in `game`.  `preferred`: 0 none, else a tone.  r100, rn: the rolls rand(100)
+    and rand(SCALE), any whole numbers.  Always a tone."""
+    want = rank(game, preferred)
+    if want == 0:
+        return tone_at(game, rn % SCALE + 1)
     if r100 % 100 < PREFERRED_PERCENT:
         return preferred
-    other = rn % (TONE_COUNT - 1) + 1          # one of the other nine
-    return other + 1 if other >= preferred else other
+    other = rn % (SCALE - 1) + 1          # one of the other ten
+    return tone_at(game, other + 1 if other >= want else other)
 
 
 def choice_text(preferred: int) -> str:
     """CHOICE_FILE's text: "0\n" for no preference, else the tone's number."""
-    if isinstance(preferred, bool) or not isinstance(preferred, int) or not 0 <= preferred <= TONE_COUNT:
-        raise ValueError(f"a preferred skin tone is 0 (none) or 1 to {TONE_COUNT}, not {preferred!r}")
+    if preferred != NO_PREFERENCE and not is_tone(preferred):
+        raise ValueError(f"a preferred skin tone is 0 (none), 1 to {TONE_COUNT} or {TONE_GAMES_OWN}, not {preferred!r}")
     return f"{preferred}\n"
 
 
@@ -174,9 +235,10 @@ def tone_of(value: int) -> int:
 
 
 def pending_baby_tone(value: int) -> int:
-    """The tone of the baby a carrying mother's kept byte promises: 1..TONE_COUNT, or 0 for none."""
+    """The tone of the baby a carrying mother's kept byte promises: 1..TONE_COUNT, TONE_GAMES_OWN (Default/Base
+    Game, drawn with the game's own art), or 0 for none."""
     tone = (value >> 4) & 0x0F
-    return tone if 1 <= tone <= TONE_COUNT else 0
+    return tone if is_tone(tone) else 0
 
 
 def tones_by_identity(data: bytes) -> dict[int, int]:

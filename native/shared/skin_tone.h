@@ -88,14 +88,30 @@ static int vvfp_skin_find(int game, vvfp_skin_api *api) {
     return 1;
 }
 
-/* The list's entries: 0 "Game's own" (tone 15), then 1..COUNT the tones.  A tone of 0 (none kept yet) shows
-   as "Game's own", which is how such a villager is drawn. */
-static int vvfp_skin_entry_of(int tone) {
-    return tone >= 1 && tone <= VVFP_SKIN_TONE_COUNT ? tone : 0;
+/* The list's entries: the eleven tones of `game`'s scale, light to dark (skin_tone_rules.h THE SCALE: the
+   game's own art, "Default/Base Game", first).  A tone of 0 (none kept yet) shows as
+   Default/Base Game, which is how such a villager is drawn. */
+static int vvfp_skin_entry_of(int game, int tone) {
+    int rank = vvfp_skin_tone_rank(game, tone);
+    return (rank != 0 ? rank : vvfp_skin_tone_base_rank(game)) - 1;
 }
 
-static int vvfp_skin_tone_of_entry(int entry) {
-    return entry >= 1 && entry <= VVFP_SKIN_TONE_COUNT ? entry : VVFP_SKIN_TONE_GAMES_OWN;
+static int vvfp_skin_tone_of_entry(int game, int entry) {
+    return vvfp_skin_tone_at(game, entry + 1);
+}
+
+/* A tone's name as the lists show it. */
+static const char *vvfp_skin_tone_label(int tone) {
+    static const char *const names[VVFP_SKIN_TONE_COUNT] = VVFP_SKIN_TONE_NAMES;
+    return tone >= 1 && tone <= VVFP_SKIN_TONE_COUNT ? names[tone - 1] : VVFP_SKIN_TONE_GAMES_OWN_NAME;
+}
+
+/* Fill `list` with `game`'s scale, light to dark. */
+static void vvfp_skin_list_tones(HWND list, int game) {
+    int k;
+    for (k = 1; k <= VVFP_SKIN_TONE_SCALE; ++k) {
+        SendMessageA(list, CB_ADDSTRING, 0, (LPARAM)vvfp_skin_tone_label(vvfp_skin_tone_at(game, k)));
+    }
 }
 
 /* The preview's picture for a stock sheet `own` ("Images\\female_heads00.png" etc.) in `tone` -- the tone's
@@ -130,13 +146,15 @@ typedef struct {
     int offered;                 /* the row is shown */
     int tone;                    /* what the preview shows: 1..COUNT, or 15 the game's own */
     int was;                     /* what is kept now (0 none, 1..COUNT, 15) */
+    int game;                    /* the list's scale */
 } vvfp_skin_window;
 
 /* As the window opens for villager `record` of `game`. */
 static void vvfp_skin_window_open(vvfp_skin_window *w, int game, const void *record) {
     w->offered = record != NULL && vvfp_skin_find(game, &w->api);
     w->was = w->offered ? (w->api.get(game, record) & 0xFF) : 0;
-    w->tone = vvfp_skin_tone_of_entry(vvfp_skin_entry_of(w->was));
+    w->game = game;
+    w->tone = vvfp_skin_tone_of_entry(game, vvfp_skin_entry_of(game, w->was));
 }
 
 /* The tone the preview draws with: 1..COUNT, or 0 for the game's own art. */
@@ -146,9 +164,8 @@ static int vvfp_skin_window_drawn(const vvfp_skin_window *w) {
 
 /* WM_INITDIALOG (and after Undo changes): the row filled and shown, or hidden. */
 static void vvfp_skin_window_show(HWND window, const vvfp_skin_window *w, int game, const void *record) {
-    static const char *const names[VVFP_SKIN_TONE_COUNT] = VVFP_SKIN_TONE_NAMES;
     HWND list = GetDlgItem(window, VVFP_AX_SKIN_LIST);
-    int k, show = w->offered ? SW_SHOW : SW_HIDE;
+    int show = w->offered ? SW_SHOW : SW_HIDE;
     ShowWindow(GetDlgItem(window, VVFP_AX_SKIN_LABEL), show);
     ShowWindow(GetDlgItem(window, VVFP_AX_SKIN_RESET), show);
     if (list == NULL) {
@@ -156,12 +173,9 @@ static void vvfp_skin_window_show(HWND window, const vvfp_skin_window *w, int ga
     }
     ShowWindow(list, show);
     if (SendMessageA(list, CB_GETCOUNT, 0, 0) == 0) {
-        SendMessageA(list, CB_ADDSTRING, 0, (LPARAM)VVFP_SKIN_TONE_GAMES_OWN_NAME);
-        for (k = 0; k < VVFP_SKIN_TONE_COUNT; ++k) {
-            SendMessageA(list, CB_ADDSTRING, 0, (LPARAM)names[k]);
-        }
+        vvfp_skin_list_tones(list, game);
     }
-    SendMessageA(list, CB_SETCURSEL, (WPARAM)vvfp_skin_entry_of(w->tone), 0);
+    SendMessageA(list, CB_SETCURSEL, (WPARAM)vvfp_skin_entry_of(game, w->tone), 0);
     EnableWindow(GetDlgItem(window, VVFP_AX_SKIN_RESET),
                  w->offered && w->api.birth != NULL && w->api.birth(game, record) != 0);
 }
@@ -174,13 +188,13 @@ static int vvfp_skin_window_command(HWND window, vvfp_skin_window *w, int game, 
         return 0;
     }
     if (id == VVFP_AX_SKIN_LIST && code == CBN_SELCHANGE) {
-        tone = vvfp_skin_tone_of_entry((int)SendDlgItemMessageA(window, VVFP_AX_SKIN_LIST, CB_GETCURSEL, 0, 0));
+        tone = vvfp_skin_tone_of_entry(game, (int)SendDlgItemMessageA(window, VVFP_AX_SKIN_LIST, CB_GETCURSEL, 0, 0));
     } else if (id == VVFP_AX_SKIN_RESET && code == BN_CLICKED) {
         tone = w->api.birth(game, record);
         if (tone == 0) {
             return 0;
         }
-        SendDlgItemMessageA(window, VVFP_AX_SKIN_LIST, CB_SETCURSEL, (WPARAM)vvfp_skin_entry_of(tone), 0);
+        SendDlgItemMessageA(window, VVFP_AX_SKIN_LIST, CB_SETCURSEL, (WPARAM)vvfp_skin_entry_of(game, tone), 0);
     } else {
         return 0;
     }
@@ -193,12 +207,12 @@ static int vvfp_skin_window_command(HWND window, vvfp_skin_window *w, int game, 
 
 /* Undo changes: back to what is kept. */
 static void vvfp_skin_window_undo(vvfp_skin_window *w) {
-    w->tone = vvfp_skin_tone_of_entry(vvfp_skin_entry_of(w->was));
+    w->tone = vvfp_skin_tone_of_entry(w->game, vvfp_skin_entry_of(w->game, w->was));
 }
 
 /* 1 when OK has a tone to keep. */
 static int vvfp_skin_window_changed(const vvfp_skin_window *w) {
-    return w->offered && w->tone != vvfp_skin_tone_of_entry(vvfp_skin_entry_of(w->was));
+    return w->offered && w->tone != vvfp_skin_tone_of_entry(w->game, vvfp_skin_entry_of(w->game, w->was));
 }
 
 #ifndef VVFP_SKIN_MESSAGE_BOX
@@ -223,8 +237,8 @@ static int vvfp_skin_window_keep(HWND window, vvfp_skin_window *w, int game, con
 
 /* ---- Change Appearance for All: one "Skin tone:" list for everyone --------------------------------------
    The same two ids as the per-villager row (the for-all windows use neither).  The list: Leave as is (the
-   default), Random (any of the ten, each villager rolled alone), Reset to birth tone (a villager with no
-   birth tone kept is left as is), Game's own, then the ten tones.  Shown only when the tone is drawn.
+   default), Random (any of the eleven, each villager rolled alone), Reset to birth tone (a villager with no
+   birth tone kept is left as is), then the game's eleven tones light to dark (Default/Base Game among them).  Shown only when the tone is drawn.
 
    THE PRICE: each game's window names its own SKIN_TONE_FOR_ALL_FREE.  1 (the owner, 2026-11-28: "Skin tones
    and gender should be free"): a change of skin tone ALONE is free, like the per-villager row; 0: it would cost
@@ -234,8 +248,7 @@ static int vvfp_skin_window_keep(HWND window, vvfp_skin_window *w, int game, con
 #define VVFP_SKIN_ALL_LEAVE      0
 #define VVFP_SKIN_ALL_RANDOM     1
 #define VVFP_SKIN_ALL_BIRTH      2
-#define VVFP_SKIN_ALL_OWN        3
-#define VVFP_SKIN_ALL_FIRST_TONE 4      /* the list entry of tone 1; tone k is entry 3 + k */
+#define VVFP_SKIN_ALL_FIRST_TONE 3      /* the list entry of rank 1; rank k is entry 2 + k */
 #define VVFP_SKIN_ALL_MAX        256
 #define VVFP_SKIN_ALL_LEAVE_TEXT  "Leave as is"
 #define VVFP_SKIN_ALL_RANDOM_TEXT "Random"
@@ -256,6 +269,7 @@ typedef struct {
     int tone[VVFP_SKIN_ALL_MAX];
     int was[VVFP_SKIN_ALL_MAX];
     int count;                   /* the planned changes */
+    int game;                    /* the list's scale */
 } vvfp_skin_all;
 
 /* Before the window opens: Leave as is, nothing planned. */
@@ -267,13 +281,13 @@ static void vvfp_skin_all_open(vvfp_skin_all *s, int game) {
     }
     s->choice = VVFP_SKIN_ALL_LEAVE;
     s->count = 0;
+    s->game = game;
 }
 
 /* WM_INITDIALOG and Undo changes: back to Leave as is; the row filled and shown, or hidden. */
 static void vvfp_skin_all_start(HWND window, vvfp_skin_all *s) {
-    static const char *const names[VVFP_SKIN_TONE_COUNT] = VVFP_SKIN_TONE_NAMES;
     HWND list = GetDlgItem(window, VVFP_AX_SKIN_LIST);
-    int k, show = s->offered ? SW_SHOW : SW_HIDE;
+    int show = s->offered ? SW_SHOW : SW_HIDE;
     s->choice = VVFP_SKIN_ALL_LEAVE;
     ShowWindow(GetDlgItem(window, VVFP_AX_SKIN_LABEL), show);
     if (list == NULL) {
@@ -284,10 +298,7 @@ static void vvfp_skin_all_start(HWND window, vvfp_skin_all *s) {
         SendMessageA(list, CB_ADDSTRING, 0, (LPARAM)VVFP_SKIN_ALL_LEAVE_TEXT);
         SendMessageA(list, CB_ADDSTRING, 0, (LPARAM)VVFP_SKIN_ALL_RANDOM_TEXT);
         SendMessageA(list, CB_ADDSTRING, 0, (LPARAM)VVFP_SKIN_RESET_TEXT);
-        SendMessageA(list, CB_ADDSTRING, 0, (LPARAM)VVFP_SKIN_TONE_GAMES_OWN_NAME);
-        for (k = 0; k < VVFP_SKIN_TONE_COUNT; ++k) {
-            SendMessageA(list, CB_ADDSTRING, 0, (LPARAM)names[k]);
-        }
+        vvfp_skin_list_tones(list, s->game);
     }
     SendMessageA(list, CB_SETCURSEL, (WPARAM)VVFP_SKIN_ALL_LEAVE, 0);
 }
@@ -300,7 +311,7 @@ static int vvfp_skin_all_command(HWND window, vvfp_skin_all *s, unsigned int id,
     }
     if (code == CBN_SELCHANGE && s->offered) {
         entry = (int)SendDlgItemMessageA(window, VVFP_AX_SKIN_LIST, CB_GETCURSEL, 0, 0);
-        s->choice = entry >= 0 && entry < VVFP_SKIN_ALL_FIRST_TONE + VVFP_SKIN_TONE_COUNT ? entry : VVFP_SKIN_ALL_LEAVE;
+        s->choice = entry >= 0 && entry < VVFP_SKIN_ALL_FIRST_TONE + VVFP_SKIN_TONE_SCALE ? entry : VVFP_SKIN_ALL_LEAVE;
     }
     return 1;
 }
@@ -310,14 +321,14 @@ static int vvfp_skin_all_chosen(const vvfp_skin_all *s) {
     return s->offered && s->choice != VVFP_SKIN_ALL_LEAVE;
 }
 
-/* xorshift32 over `rng` (never left 0): Random's roll, 1..COUNT. */
-static int vvfp_skin_all_roll(unsigned int *rng) {
+/* xorshift32 over `rng` (never left 0): Random's roll, any of `game`'s eleven tones. */
+static int vvfp_skin_all_roll(int game, unsigned int *rng) {
     unsigned int x = *rng != 0 ? *rng : 0x9E3779B9u;
     x ^= x << 13;
     x ^= x >> 17;
     x ^= x << 5;
     *rng = x;
-    return 1 + (int)(x % (unsigned int)VVFP_SKIN_TONE_COUNT);
+    return vvfp_skin_tone_at(game, 1 + (int)(x % (unsigned int)VVFP_SKIN_TONE_SCALE));
 }
 
 /* Plan a covered villager's tone (Random rolled here, so the plan is what is kept).  Only a change is kept;
@@ -328,18 +339,16 @@ static void vvfp_skin_all_plan_add(vvfp_skin_all *s, int game, const void *recor
         return;
     }
     if (s->choice == VVFP_SKIN_ALL_RANDOM) {
-        want = vvfp_skin_all_roll(rng);
+        want = vvfp_skin_all_roll(game, rng);
     } else if (s->choice == VVFP_SKIN_ALL_BIRTH) {
         want = s->api.birth(game, record);
-        if (want < 1 || want > VVFP_SKIN_TONE_COUNT) {
+        if (!vvfp_skin_tone_is(want)) {
             return;
         }
-    } else if (s->choice == VVFP_SKIN_ALL_OWN) {
-        want = VVFP_SKIN_TONE_GAMES_OWN;
     } else {
-        want = s->choice - VVFP_SKIN_ALL_FIRST_TONE + 1;
+        want = vvfp_skin_tone_at(game, s->choice - VVFP_SKIN_ALL_FIRST_TONE + 1);
     }
-    was = vvfp_skin_tone_of_entry(vvfp_skin_entry_of(s->api.get(game, record) & 0xFF));
+    was = vvfp_skin_tone_of_entry(game, vvfp_skin_entry_of(game, s->api.get(game, record) & 0xFF));
     if (was == want) {
         return;
     }

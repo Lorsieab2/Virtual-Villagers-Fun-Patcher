@@ -148,11 +148,11 @@ class Preview:
 
 def preview(game: int, images: Path, zoom: int = 2, edits=None, games_own: bool = False) -> Preview:
     """The preview: the woman's row over the man's, one column a tone (light to dark), each tone's name under its
-    column (a line a word).  `games_own`: the game's own skin first, as "Game's own"."""
+    column (a line a word).  `games_own`: the game's own skin first, as "Default/Base Game"."""
     rows = figures(game, images, edits)
     names = [vv_skin_tones.tone_name(n) for n in range(1, vv_skin_tones.TONE_COUNT + 1)]
     if games_own:
-        names = ["Game's own"] + names
+        names = [vv_skin_tones.GAMES_OWN_NAME] + names
     else:
         rows = {label: figs[1:] for label, figs in rows.items()}
     fw, fh = FIGURE[0] * zoom, FIGURE[1] * zoom

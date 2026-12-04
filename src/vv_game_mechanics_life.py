@@ -943,12 +943,21 @@ def on_refills(ctx: Context) -> float:
     return refills(ctx)[0] / per_unit if per_unit else 0.0
 
 
+def food_eaters(members: list[Person]) -> int:
+    """The population the food figures plan for: every villager who eats AND every nursing baby, as if each ate (the
+    owner, 2026-12-04: "for planning ahead: in game mechanics please account for the current population number for
+    villagers who eat. even if some of that is taken by nursing babies, the food needed to sustain the village should
+    be calculated as if all the villagers ate food.").  The game's own eating step feeds only villagers (VV1
+    0x42ECCC and the later games' life ticks), so this plans for the babies before they eat."""
+    return sum(1 for p in members if not p.golden) + sum(p.babies for p in members if p.carrying)
+
+
 def glance_lines(ctx: Context, everyone: list[Person]) -> list[str]:
     """Vital statistics' short summary, from the same figures as the Food estimates below (real-life time, the
     save's speed)."""
     members = tribe(everyone)
     on = gm.speed_name(ctx.speed)
-    eaters = sum(1 for p in members if not p.golden)
+    eaters = food_eaters(members)
     per_unit = eat_per_unit(ctx)
     units_hour = 3600.0 / ctx.unit
     per_hour = eaters * per_unit * units_hour
@@ -962,7 +971,7 @@ def glance_lines(ctx: Context, everyone: list[Person]) -> list[str]:
         day = max(0.0, ctx.food - (ctx.low_food + 1) + on_sources + refill_hour * 24) / (per_unit * units_hour * 24)
         out.append(f"Villagers the food can keep at 100% health: about {on_refills(ctx):,.1f} on the "
                    f"refills alone; about {day:,.1f} for the next 24 real-life hours on {on} speed, counting the food in storage and on the "
-                   f"sources too. You have {eaters} who eat"
+                   f"sources too. You have {eaters} to feed (nursing babies do not eat; they are counted only to plan ahead)"
                    + (" (fishing can feed more, as far as your farmers bring it in)"
                       if any(s.unlimited for s in ctx.sources) and fishing_supply(ctx, eaters * per_unit) is None
                       else "") + ".")
@@ -993,17 +1002,19 @@ def food_estimates(ctx: Context, members: list[Person]) -> list[gm.Fact]:
     on = gm.speed_name(ctx.speed)
     mothers = [p for p in members if p.carrying]
     eaters_now = [p for p in members if not p.golden]
-    # The game's own eating step feeds only villagers (VV1 0x42ECCC and the later games' life ticks): a nursing
-    # mother eats as 1 and her babies eat nothing until they are born (the owner, 2026-10-24: follow the code).
-    eaters = len(eaters_now)
+    # The game's own eating step feeds only villagers (VV1 0x42ECCC and the later games' life ticks), but the figures
+    # plan for every nursing baby as if it ate too (food_eaters, the owner, 2026-12-04).
+    eaters = food_eaters(members)
+    babies = eaters - len(eaters_now)
     per_unit = eat_per_unit(ctx)
     units_hour = 3600.0 / ctx.unit
     per_hour = eaters * per_unit * units_hour
     level = ctx.difficulty
     add(f"Food estimates (estimates, not the game's own figures), on {on} speed at difficulty "
         f"{difficulty_words(level)}:")
-    add(f"Population for food: {eaters} villagers who eat; nursing babies need no food, as the game feeds only "
-        f"villagers ({len(mothers)} nursing mother{'s' if len(mothers) != 1 else ''}, each counted once)"
+    add(f"Population for food: {eaters} ({len(eaters_now)} villager{'s' if len(eaters_now) != 1 else ''} who eat and "
+        f"{babies} nursing bab{'ies' if babies != 1 else 'y'}; nursing babies do not eat, they are counted only to plan "
+        f"ahead for when they are born; {len(mothers)} nursing mother{'s' if len(mothers) != 1 else ''})"
         + ("; the Golden Child never eats" if any(p.golden for p in members) else "")
         + ("; Heathens outside the tribe never eat" if ctx.game == 5 else "") + ".", True, gm.SAVE)
     add(f"Eating: {ctx.food_words}"

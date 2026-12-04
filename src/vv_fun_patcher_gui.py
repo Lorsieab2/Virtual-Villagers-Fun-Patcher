@@ -107,7 +107,9 @@ from vv_fun_patcher import (
     set_heathen_evolution,
     set_sharp_picture_fit,
     SKIN_TONE_PREFERRED_DEFAULT,
+    SKIN_TONE_RANDOM_DEFAULT,
     set_skin_tone_preferred,
+    set_skin_tone_random_percent,
     conflict_ids,
     multiplier_text,
     parse_multiplier,
@@ -243,7 +245,7 @@ PATCH_SETTINGS_ROWS = {
     # Sharp Full Screen Picture (4K Filter): black bars or stretch (the owner, 2026-11-27).
     "sharp_picture": ("_fill_sharp_picture_settings", ("sharp_picture_fit",)),
     # Skin Tones (The Secret City, The Tree of Life, New Believers): the preferred skin tone.
-    "skin_tones": ("_fill_skin_tones_settings", ("skin_tone_preferred",)),
+    "skin_tones": ("_fill_skin_tones_settings", ("skin_tone_preferred", "skin_tone_random")),
 }
 # Sharp Full Screen Picture (4K Filter)'s Settings window (_fill_sharp_picture_settings): its words.
 SHARP_PICTURE_SETTINGS_INTRO = "How the sharp picture fills a screen wider than the game. Patch again after a change."
@@ -256,10 +258,15 @@ PATCH_SETTINGS_ONLY_WHEN_TICKED = frozenset({"skin_tones"})
 # Skin Tones' Settings window (_fill_skin_tones_settings).
 SKIN_TONE_SETTINGS_INTRO = (
     "Which skin tone randomly made villagers get: founders, arrivals, villagers made by events or cheats, and "
-    "villagers already in a village with no tone and no known parents. Babies always inherit from their parents. "
-    "Patch again after a change.")
+    "villagers already in a village with no tone and no known parents. Babies inherit from their parents unless "
+    "Random inheritance is on. Patch again after a change.")
 SKIN_TONE_PREFERRED_LABEL = "Preferred skin tone:"
 SKIN_TONE_NO_PREFERENCE = "No preference"
+SKIN_TONE_RANDOM_LABEL = "Random inheritance"
+SKIN_TONE_RANDOM_CHANCE_LABEL = "Chance of random skin tone:"
+SKIN_TONE_RANDOM_SLIDER_DEFAULT = 20      # the slider's place when the toggle is first turned on
+SKIN_TONE_RANDOM_OWNERS_DEFAULT = 100     # the owner, 2026-12-04: "for every single game even vv and vf"
+SKIN_TONE_PREFERRED_OWNERS_DEFAULT = 0    # No preference: every tone about equally often (the owner, 2026-12-04: "roughly be equal across all skin tones including default")
 
 
 SKIN_TONE_PREVIEW_MAKING = "Making the picture of the ten tones from your own game's pictures..."
@@ -279,21 +286,35 @@ def skin_tones_preview_game(key: str) -> int | None:
     return None
 
 
-def skin_tone_choices() -> list[str]:
-    """The Preferred skin tone box's choices, in order: "No preference", then each tone light to dark (index = the
-    number kept: 0 none, 1..10)."""
+def skin_tone_choice_values() -> list[int]:
+    """The tone each Preferred skin tone choice keeps, in the box's order: 0 none, Default/Base Game (15), then the
+    ten tones light to dark."""
     import vv_skin_tones
-    return [SKIN_TONE_NO_PREFERENCE] + [f"{n} - {vv_skin_tones.tone_name(n)} (4 in 5)"
-                                       for n in range(1, vv_skin_tones.TONE_COUNT + 1)]
+    return [0, vv_skin_tones.TONE_GAMES_OWN] + list(range(1, vv_skin_tones.TONE_COUNT + 1))
+
+
+def skin_tone_choices() -> list[str]:
+    """The Preferred skin tone box's choices, in skin_tone_choice_values()'s order."""
+    import vv_skin_tones
+    return [SKIN_TONE_NO_PREFERENCE] + [
+        f"{vv_skin_tones.GAMES_OWN_NAME} (4 in 5)" if n == vv_skin_tones.TONE_GAMES_OWN
+        else f"{n} - {vv_skin_tones.tone_name(n)} (4 in 5)" for n in skin_tone_choice_values()[1:]]
 
 
 def saved_skin_tone_preferred(settings: dict) -> int:
-    """The preferred skin tone a settings file holds: 0 (no preference) to 10; anything else is 0."""
-    import vv_skin_tones
+    """The preferred skin tone a settings file holds: 0 (no preference), a tone 1..10 or 15; anything else is 0."""
     value = settings.get("skin_tone_preferred", SKIN_TONE_PREFERRED_DEFAULT) if isinstance(settings, dict) else 0
-    if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= vv_skin_tones.TONE_COUNT:
-        return SKIN_TONE_PREFERRED_DEFAULT
-    return value
+    return value if value in skin_tone_choice_values() and not isinstance(value, bool) else SKIN_TONE_PREFERRED_DEFAULT
+
+
+def saved_skin_tone_random(settings: dict) -> tuple[bool, int]:
+    """Random Inheritance as a settings file holds it: (on, chance 1..100)."""
+    on = bool(settings.get("skin_tone_random_inheritance", False)) if isinstance(settings, dict) else False
+    chance = settings.get("skin_tone_random_percent", SKIN_TONE_RANDOM_SLIDER_DEFAULT) if isinstance(settings, dict) \
+        else SKIN_TONE_RANDOM_SLIDER_DEFAULT
+    if isinstance(chance, bool) or not isinstance(chance, int) or not 1 <= chance <= 100:
+        chance = SKIN_TONE_RANDOM_SLIDER_DEFAULT
+    return on, chance
 # Heathen Tribe Expansion and Evolution's Settings window (_fill_heathen_evolution_settings): its words, shown in the
 # player's language (the template rows vvfp.gui/heathen_evolution.*, scripts/build_patch_text_inventory.py).
 HEATHEN_SETTINGS_INTRO = (
@@ -954,6 +975,17 @@ def row_description(patch) -> str:
     return f"{text.rstrip()} {MANUALLY_ON}"
 
 
+def shown_description(patch, has_settings: bool) -> str:
+    """The description a patch row shows: row_description, led by the red IMPORTANT line when the row has a
+    Settings... button (the owner, 2026-12-04)."""
+    text = row_description(patch)
+    if has_settings and not text.startswith(f"**{IMPORTANT_PREFIX}"):
+        line = important_line(patch.id)
+        if line:
+            text = f"{line} {text}"
+    return text
+
+
 def auto_number_tick(auto: bool, misnumbered: bool, ticked: bool, forced: bool) -> tuple[bool, bool]:
     """Repair Saves & Logs' "Number duplicate names" row under "Number villagers who share a name
     automatically": (ticked, forced) after the setting or the names change.  With the setting on and
@@ -965,6 +997,30 @@ def auto_number_tick(auto: bool, misnumbered: bool, ticked: bool, forced: bool) 
     if forced:
         return False, False
     return ticked, False
+
+
+# A bold segment that starts "IMPORTANT:" is shown bold and red (the owner, 2026-12-04, of Skin Tones: "Please put in
+# red at the beginning of the patch description").  Plain **bold** in the data, so the Markdown documents stay plain.
+IMPORTANT_PREFIX = "IMPORTANT:"
+IMPORTANT_COLOR = "#c00000"
+# The red line at the start of every row that has a Settings... button (the owner, 2026-12-04: "yeah put the
+# important text for all patches that have a settings button beside it (altered appropriately)"), by the id after
+# "vvN_" ("mie" for the More Island Events and Creator row): what its Settings window sets.
+PATCH_SETTINGS_IMPORTANT = {
+    "unicode_font": "choose the font the game's text is shown in",
+    "heathen_tribe_evolution": "configure how the Heathen tribe grows and lives in-game",
+    "sharp_picture": "choose how the sharp picture fills your screen",
+    "skin_tones": "configure how skin tones work in-game",
+    "mie": "choose the content filters, the partner-carry setting and your own island events",
+}
+
+
+def important_line(patch_id: str) -> str:
+    """The row's bold "IMPORTANT: ..." line (shown red), or "" for a row without a Settings... button."""
+    what = PATCH_SETTINGS_IMPORTANT.get(patch_id.split("_", 1)[-1])
+    if what is None:
+        return ""
+    return f"**{IMPORTANT_PREFIX} Before patching, please check Settings beside this patch's name to {what}.**"
 
 
 def split_bold(text: str) -> list[tuple[str, bool]]:
@@ -988,8 +1044,10 @@ class RichDescription(tk.Text):
                          padx=0, pady=0, cursor="arrow", font=normal_font, background=background,
                          height=1, width=max(20, width_px // max(1, normal_font.measure("0"))))
         self.tag_configure("bold", font=bold_font)
+        self.tag_configure("important", font=bold_font, foreground=IMPORTANT_COLOR)
         for segment, bold in split_bold(text):
-            self.insert("end", segment, ("bold",) if bold else ())
+            tags = ("bold", "important") if bold and segment.startswith(IMPORTANT_PREFIX) else ("bold",) if bold else ()
+            self.insert("end", segment, tags)
         self.configure(state="disabled")
         self.bind("<Configure>", lambda _event: self._fit())
 
@@ -1941,6 +1999,9 @@ class App(tk.Tk):
             self.heathen_busy_var = tk.StringVar(value=HEATHEN_BUSYNESS_DEFAULT)
             # Skin Tones' preferred skin tone (its Settings window): 0 no preference, 1..10 a tone.
             self.skin_tone_preferred_var = tk.IntVar(value=SKIN_TONE_PREFERRED_DEFAULT)
+            # Random Inheritance (the same window): on or off, and its chance in percent.
+            self.skin_tone_random_var = tk.BooleanVar(value=False)
+            self.skin_tone_random_percent_var = tk.IntVar(value=SKIN_TONE_RANDOM_SLIDER_DEFAULT)
             self.pair_rules: dict = {}  # Village Matchmaker's ticks, remembered
             self.tree_window: dict = {}  # the Family Tree Maker window's size and panes
             self.tree_style: dict = {}   # the Family Tree Maker's look, for the next new tree
@@ -2268,6 +2329,9 @@ class App(tk.Tk):
         self._sharp_picture_fit_changed()
         self.skin_tone_preferred_var.trace_add("write", lambda *_args: self._skin_tone_preferred_changed())
         self._skin_tone_preferred_changed()
+        for variable in (self.skin_tone_random_var, self.skin_tone_random_percent_var):
+            variable.trace_add("write", lambda *_args: self._skin_tone_random_changed())
+        self._skin_tone_random_changed()
         # Each setting stays whole (its label, box or slider and "?" together) and goes to the next line
         # when it no longer fits; the row asks only for its widest setting, so it never widens the page.
         vv_genealogy_window.flow_row(fun_settings, natural=False)
@@ -2605,6 +2669,10 @@ class App(tk.Tk):
         settings = self._settings_button(head, settings_key)
         settings.pack(side="left", padx=(4, 0))
         self._patch_settings_buttons = getattr(self, "_patch_settings_buttons", []) + [(settings, settings_key)]
+        ttk.Label(box, text=important_line(settings_key).strip("*"), wraplength=620, justify="left",
+                  font=(requirement_font.actual("family"), requirement_font.actual("size"), "bold")
+                  if hasattr(requirement_font, "actual") else ("Segoe UI", 9, "bold"),
+                  foreground=IMPORTANT_COLOR).pack(anchor="w")
         ttk.Label(box, text=MIE_CREATOR_NOTE, wraplength=620, justify="left",
                   font=requirement_font).pack(anchor="w", pady=(0, 4))
         # each game's row: its tick, what a click on it does, and the rows it ticks
@@ -2675,7 +2743,8 @@ class App(tk.Tk):
                 ttk.Label(frame, text=ISLAND_EVENT_INFO_NOTE, wraplength=620,
                           justify="left").grid(row=line, column=0, sticky="w", pady=(0, 2))
                 line += 1
-        RichDescription(frame, row_description(patch), 620, requirement_font,
+        description = shown_description(patch, patch.id in getattr(self, "_patch_settings", {}))
+        RichDescription(frame, description, 620, requirement_font,
                         description_font, background).grid(row=line, column=0, sticky="w", pady=(0, 3))
         ttk.Label(
             frame,
@@ -3400,6 +3469,9 @@ class App(tk.Tk):
             self.sharp_picture_fit_var.set("bars")
         if hasattr(self, "skin_tone_preferred_var"):
             self.skin_tone_preferred_var.set(SKIN_TONE_PREFERRED_DEFAULT)       # no preference
+        if hasattr(self, "skin_tone_random_var"):
+            self.skin_tone_random_var.set(False)                                # babies by the head rule
+            self.skin_tone_random_percent_var.set(SKIN_TONE_RANDOM_SLIDER_DEFAULT)
         self._last_fun_selection = set()
         self._fun_patch_changed()
 
@@ -3429,7 +3501,13 @@ class App(tk.Tk):
         if hasattr(self, "sharp_picture_fit_var"):
             self.sharp_picture_fit_var.set("bars")
         if hasattr(self, "skin_tone_preferred_var"):
-            self.skin_tone_preferred_var.set(SKIN_TONE_PREFERRED_DEFAULT)       # Skin Tones on, no preference
+            # Default/Base Game preferred (the owner, 2026-12-04: "my preferred skin tone is the game's own, with
+            # random skin tone inheritance and 100% random chance in owners defaults" -- "all games vv vf").
+            self.skin_tone_preferred_var.set(SKIN_TONE_PREFERRED_OWNERS_DEFAULT)
+        if hasattr(self, "skin_tone_random_var"):
+            # Random inheritance on at 100 (the owner, 2026-12-04: "for every single game even vv and vf").
+            self.skin_tone_random_var.set(True)
+            self.skin_tone_random_percent_var.set(SKIN_TONE_RANDOM_OWNERS_DEFAULT)
         # Prerequisites yes, co-ticks no: Story / Cheat Upgrades must not tick its cost row back on (the owner,
         # 2026-11-07: cost row off in Owner's Defaults).
         self._last_fun_selection = set()
@@ -3681,6 +3759,10 @@ class App(tk.Tk):
             self.sharp_picture_fit_var.set("stretch" if data.get("sharp_picture_fit") == "stretch" else "bars")
         if hasattr(self, "skin_tone_preferred_var"):
             self.skin_tone_preferred_var.set(saved_skin_tone_preferred(data))
+        if hasattr(self, "skin_tone_random_var"):
+            on, chance = saved_skin_tone_random(data)
+            self.skin_tone_random_var.set(on)
+            self.skin_tone_random_percent_var.set(chance)
         if hasattr(self, "solidarity_var"):
             self.solidarity_var.set(float(set_village_solidarity_strength(saved_solidarity_strength(data))))
         saved_all = data.get("all_game_folders", data.get("all_game_exes", {}))
@@ -3750,6 +3832,8 @@ class App(tk.Tk):
             "heathen_change_multiplier": App._heathen_change(self),
             "heathen_busyness": App._heathen_busyness(self),
             "skin_tone_preferred": App._skin_tone_preferred(self),
+            "skin_tone_random_inheritance": App._skin_tone_random_on(self),
+            "skin_tone_random_percent": App._skin_tone_random_chance(self),
             "village_solidarity_strength": village_solidarity_strength(),
             "fun_patches": self._selected_fun_patch_ids(),
             "pair_rules": self.pair_rules,
@@ -4049,16 +4133,34 @@ class App(tk.Tk):
         self._help_button(busy, "heathen_busyness").pack(side="left", padx=(4, 0))
 
     def _skin_tone_preferred(self) -> int:
-        """Skin Tones' preferred skin tone: 0 (no preference) to 10."""
+        """Skin Tones' preferred skin tone: 0 (no preference), a tone 1..10 or 15 (Default/Base Game)."""
         try:
             value = int(self.skin_tone_preferred_var.get())
         except (tk.TclError, ValueError, AttributeError):
             return SKIN_TONE_PREFERRED_DEFAULT
-        return value if 0 <= value < len(skin_tone_choices()) else SKIN_TONE_PREFERRED_DEFAULT
+        return value if value in skin_tone_choice_values() else SKIN_TONE_PREFERRED_DEFAULT
 
     def _skin_tone_preferred_changed(self) -> None:
         """The preferred skin tone changed: the next patch writes it beside the companion."""
         set_skin_tone_preferred(App._skin_tone_preferred(self))
+
+    def _skin_tone_random_on(self) -> bool:
+        try:
+            return bool(self.skin_tone_random_var.get())
+        except (tk.TclError, ValueError, AttributeError):
+            return False
+
+    def _skin_tone_random_chance(self) -> int:
+        try:
+            value = int(self.skin_tone_random_percent_var.get())
+        except (tk.TclError, ValueError, AttributeError):
+            return SKIN_TONE_RANDOM_SLIDER_DEFAULT
+        return value if 1 <= value <= 100 else SKIN_TONE_RANDOM_SLIDER_DEFAULT
+
+    def _skin_tone_random_changed(self) -> None:
+        """Random Inheritance changed: the next patch writes its chance (0 when off) beside the companion."""
+        set_skin_tone_random_percent(App._skin_tone_random_chance(self) if App._skin_tone_random_on(self)
+                                     else SKIN_TONE_RANDOM_DEFAULT)
 
     def _fill_skin_tones_settings(self, frame) -> None:
         """Skin Tones' settings: the Preferred skin tone (no preference, or a tone 4 in 5 randomly made villagers
@@ -4068,18 +4170,52 @@ class App(tk.Tk):
         line.pack(fill="x", anchor="w", pady=2)
         ttk.Label(line, text=SKIN_TONE_PREFERRED_LABEL).pack(side="left", padx=(0, 4))
         choices = skin_tone_choices()
-        shown = tk.StringVar(value=choices[App._skin_tone_preferred(self)])
+        values = skin_tone_choice_values()
+        shown = tk.StringVar(value=choices[values.index(App._skin_tone_preferred(self))])
         box = ttk.Combobox(line, name="skin_tone_preferred", textvariable=shown, values=choices, state="readonly",
                            width=max(len(c) for c in choices) + 2)
         box.pack(side="left")
 
         def chosen(_event=None) -> None:
             if shown.get() in choices:
-                self.skin_tone_preferred_var.set(choices.index(shown.get()))
+                self.skin_tone_preferred_var.set(values[choices.index(shown.get())])
                 self._save_settings()
 
         box.bind("<<ComboboxSelected>>", chosen)
         self._help_button(line, "skin_tone_preferred").pack(side="left", padx=(4, 0))
+        # Random inheritance: a tick and its chance (the owner, 2026-12-04).
+        toggle = ttk.Frame(frame)
+        toggle.pack(fill="x", anchor="w", pady=(6, 2))
+        ttk.Checkbutton(toggle, text=SKIN_TONE_RANDOM_LABEL, variable=self.skin_tone_random_var,
+                        command=self._save_settings).pack(side="left")
+        self._help_button(toggle, "skin_tone_random").pack(side="left", padx=(4, 0))
+        chance = ttk.Frame(frame)
+        chance.pack(fill="x", anchor="w", pady=2)
+        ttk.Label(chance, text=SKIN_TONE_RANDOM_CHANCE_LABEL).pack(side="left", padx=(18, 4))
+        percent = ttk.Label(chance, width=5)
+
+        def show_percent(*_args) -> None:
+            percent.configure(text=f"{App._skin_tone_random_chance(self)}%")
+
+        scale = ttk.Scale(chance, from_=1, to=100, orient="horizontal", length=220,
+                          command=lambda value: self.skin_tone_random_percent_var.set(int(round(float(value)))))
+        scale.set(App._skin_tone_random_chance(self))
+        scale.pack(side="left")
+        percent.pack(side="left", padx=(6, 0))
+        scale.bind("<ButtonRelease-1>", lambda _e: self._save_settings(), add="+")
+
+        def follow(*_args) -> None:
+            try:
+                scale.state(["!disabled"] if App._skin_tone_random_on(self) else ["disabled"])
+            except tk.TclError:
+                pass
+
+        follow()
+        show_percent()
+        for variable, act in ((self.skin_tone_random_var, follow), (self.skin_tone_random_percent_var, show_percent)):
+            trace = variable.trace_add("write", act)
+            frame.bind("<Destroy>", lambda event, v=variable, t=trace: (event.widget is frame)
+                       and self._forget_trace(v, t), add="+")
 
     def _settings_follow_tick(self, button, patch_id: str) -> None:
         """A Settings... button usable only while its row is ticked (PATCH_SETTINGS_ONLY_WHEN_TICKED)."""

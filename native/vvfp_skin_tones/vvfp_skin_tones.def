@@ -15,8 +15,10 @@ EXPORTS
     VvfpSkinTonePending=_VvfpSkinTonePending@8
     VvfpSkinToneHeld=_VvfpSkinToneHeld@8
     VvfpSkinToneBorn=_VvfpSkinToneBorn@20
-    VvfpSkinToneInherit=_VvfpSkinToneInherit@20
-    VvfpSkinToneRandom=_VvfpSkinToneRandom@12
+    VvfpSkinToneInherit=_VvfpSkinToneInherit@24
+    VvfpSkinToneNewborn=_VvfpSkinToneNewborn@32
+    VvfpSkinToneRandomPercent=_VvfpSkinToneRandomPercent@0
+    VvfpSkinToneRandom=_VvfpSkinToneRandom@16
     VvfpSkinTonePreferred=_VvfpSkinTonePreferred@0
     VvfpSkinToneName=_VvfpSkinToneName@8
     VvfpVillagersRenamed=_VvfpVillagersRenamed@20

@@ -222,7 +222,7 @@ static unsigned int hl_identity(const unsigned char *r) {
 #define HL_MAGIC 0x32545356u            /* 'VST2' */
 #define HL_SECOND                       /* g_second: each villager's birth tone, 0 none, 1..COUNT */
 #define HL_MAGIC_ONE_BYTE 0x31545356u   /* 'VST1': a tone and no birth tone; still read */
-#define HL_SECOND_OF(v) ((((v) & 0x0Fu) >= 1u && ((v) & 0x0Fu) <= (unsigned int)VVFP_SKIN_TONE_COUNT) ? ((v) & 0x0Fu) : 0u)
+#define HL_SECOND_OF(v) (vvfp_skin_tone_is((int)((v) & 0x0Fu)) ? ((v) & 0x0Fu) : 0u)
 #define HL_MAGIC_V1 0u
 #define HL_READS_V1 0
 #define HL_LOOK_MAX 255                 /* both four-bit halves of the kept byte */
@@ -254,12 +254,19 @@ static unsigned int st_roll(void) {
     return g_seed >> 8;
 }
 
-static int g_preferred;      /* the preferred skin tone: 0 none, 1..COUNT (VVFP_SKIN_TONE_CHOICE_FILE) */
+static int g_preferred;      /* the preferred skin tone: 0 none, a tone (VVFP_SKIN_TONE_CHOICE_FILE) */
+static unsigned int g_random_percent;   /* Random Inheritance's chance, 0..100 (VVFP_SKIN_TONE_RANDOM_FILE) */
 
 /* A randomly made villager's tone (never a baby's). */
 static int st_random_tone(void) {
     unsigned int r100 = st_roll() % 100u;
-    return vvfp_skin_tone_random(g_preferred, r100, st_roll());
+    return vvfp_skin_tone_random(g_game, g_preferred, r100, st_roll());
+}
+
+/* A newborn's tone from its parents' tones (0: not known), with Random Inheritance's chance. */
+static int st_newborn(int father, int mother) {
+    unsigned int rr = st_roll() % 100u, r100 = st_roll() % 100u, r3 = st_roll() % 3u;
+    return vvfp_skin_tone_newborn(g_game, father, mother, g_random_percent, rr, r100, r3, st_roll());
 }
 
 /* ---- who gets which tone -------------------------------------------------------------------------- */
@@ -267,6 +274,12 @@ static int st_random_tone(void) {
 static int st_drawn_tone(unsigned char value) {
     int tone = ST_TONE(value);
     return tone >= 1 && tone <= VVFP_SKIN_TONE_COUNT ? tone : 0;
+}
+
+/* The tone kept in `value` as a parent hands it on: 1..COUNT or 15 (Default/Base Game), or 0 for none. */
+static int st_known_tone(unsigned char value) {
+    int tone = ST_TONE(value);
+    return vvfp_skin_tone_is(tone) ? tone : 0;
 }
 
 static int st_names_parent(const unsigned char *r, unsigned int at) {
@@ -345,8 +358,8 @@ static int st_give(void) {
         if (st_names_parent(r, l->father) || st_names_parent(r, l->mother)) {
             int mother = st_names_parent(r, l->mother) ? st_find_named(r + l->mother) : -1;
             int father = st_names_parent(r, l->father) ? st_find_named(r + l->father) : -1;
-            int mother_tone = mother >= 0 ? st_drawn_tone(g_look[mother]) : 0;
-            int father_tone = father >= 0 ? st_drawn_tone(g_look[father]) : 0;
+            int mother_tone = mother >= 0 ? st_known_tone(g_look[mother]) : 0;
+            int father_tone = father >= 0 ? st_known_tone(g_look[father]) : 0;
             int promised = mother >= 0 ? ST_BABY(g_look[mother]) : 0;
             for (j = 0; j < ngiven && tone == 0; ++j) {         /* a twin or triplet copies the first */
                 if (st_same_parents(r, hl_record(given[j]))) {
@@ -357,12 +370,12 @@ static int st_give(void) {
                conception is told, so a villager with none who names a carrying mother is her newborn --
                also when the birth happened in a catch-up and the baby is no longer age 0.)  The promise
                is then spent: cleared below, after any twin has copied the first. */
-            if (tone == 0 && promised >= 1 && promised <= VVFP_SKIN_TONE_COUNT) {
+            if (tone == 0 && vvfp_skin_tone_is(promised)) {
                 tone = promised;
                 spent[nspent++] = mother;
             }
             if (tone == 0 && (mother_tone != 0 || father_tone != 0)) {
-                tone = vvfp_skin_tone_inherit(father_tone, mother_tone, st_roll() % 100u, st_roll() % 3u, st_roll());
+                tone = st_newborn(father_tone, mother_tone);
             }
         }
         if (tone == 0) {
@@ -400,7 +413,7 @@ static unsigned char st_value(const unsigned char *record) {
 
 static const char *const ST_NAMES[VVFP_SKIN_TONE_COUNT] = VVFP_SKIN_TONE_NAMES;
 
-/* A tone as the windows and the logs write it: "Copper", or "Game's own" for the game's own art.  `out`
+/* A tone as the windows and the logs write it: "Copper", or "Default/Base Game" for the game's own art.  `out`
    holds at least 40 characters. */
 static void st_name(char *out, int tone) {
     lstrcpyA(out, tone >= 1 && tone <= VVFP_SKIN_TONE_COUNT ? ST_NAMES[tone - 1] : VVFP_SKIN_TONE_GAMES_OWN_NAME);
@@ -443,8 +456,8 @@ static int st_held(const unsigned char *carrier) {
         return 0;
     }
     tone = ST_BABY(value);
-    if (tone >= 1 && tone <= VVFP_SKIN_TONE_COUNT) {
-        return tone;
+    if (vvfp_skin_tone_is(tone)) {
+        return tone == VVFP_SKIN_TONE_GAMES_OWN ? 0 : tone;     /* Default/Base Game: drawn with the game's art */
     }
     if (l->carrying == 0 || *(const int *)(carrier + l->carrying) == 0) {
         return 0;
@@ -452,15 +465,15 @@ static int st_held(const unsigned char *carrier) {
     if (failed[i] && (DWORD)(GetTickCount() - failed_at[i]) < HL_SYNC_MS) {
         return 0;
     }
-    own = st_drawn_tone(value);
-    tone = own != 0 ? vvfp_skin_tone_inherit(0, own, st_roll() % 100u, st_roll() % 3u, st_roll()) : st_random_tone();
+    own = st_known_tone(value);
+    tone = own != 0 ? st_newborn(0, own) : st_random_tone();
     if (!hl_set(carrier, (int)((value & 0x0Fu) | ((unsigned int)tone << 4)))) {
         failed[i] = 1;
         failed_at[i] = GetTickCount();
         return 0;
     }
     failed[i] = 0;
-    return tone;
+    return tone == VVFP_SKIN_TONE_GAMES_OWN ? 0 : tone;
 }
 
 /* ---- the draws -----------------------------------------------------------------------------------
@@ -1572,7 +1585,12 @@ void __stdcall VvfpStartup(int game, unsigned int shipped) {
     g_game = game;
 #ifndef VVFP_SKIN_TONE_HARNESS
     /* "0".."10" (read as tenths: 0..100); anything else is no preference. */
-    g_preferred = (int)(vvfp_read_tenths(VVFP_SKIN_TONE_CHOICE_FILE, 0u, 0u, VVFP_SKIN_TONE_COUNT * 10u) / 10u);
+    g_preferred = (int)(vvfp_read_tenths(VVFP_SKIN_TONE_CHOICE_FILE, 0u, 0u, VVFP_SKIN_TONE_GAMES_OWN * 10u) / 10u);
+    if (!vvfp_skin_tone_is(g_preferred)) {
+        g_preferred = 0;
+    }
+    /* "0".."100" percent; missing or anything else: 0, off. */
+    g_random_percent = vvfp_read_tenths(VVFP_SKIN_TONE_RANDOM_FILE, 0u, 0u, 1000u) / 10u;
     if (game == 1) {
         st_install_old(&VV1_DRAWS, &VV1_OLD);
     } else if (game == 2) {
@@ -1687,7 +1705,7 @@ int __stdcall VvfpSkinToneBirth(int game, const void *record) {
         return 0;
     }
     i = st_at((const unsigned char *)record);
-    return i >= 0 && g_second[i] >= 1 && g_second[i] <= VVFP_SKIN_TONE_COUNT ? (int)g_second[i] : 0;
+    return i >= 0 && vvfp_skin_tone_is(g_second[i]) ? (int)g_second[i] : 0;
 }
 
 /* Keep `tone` for the villager in `record`; `birth` not 0: that birth tone too (0: the one kept stays, and
@@ -1701,7 +1719,7 @@ static int st_keep(const unsigned char *record, int tone, int birth) {
     was = g_second[i];
     if (birth != 0) {
         g_second[i] = (unsigned char)birth;
-    } else if (was == 0 && tone >= 1 && tone <= VVFP_SKIN_TONE_COUNT) {
+    } else if (was == 0 && vvfp_skin_tone_is(tone)) {
         g_second[i] = (unsigned char)tone;
     }
     if (!hl_set(record, (int)((value & 0xF0u) | (unsigned int)tone))) {
@@ -1716,7 +1734,7 @@ static int st_keep(const unsigned char *record, int tone, int birth) {
    in `record`, with no log record (nothing was changed by the player).  1 when the file says so. */
 int __stdcall VvfpSkinToneGive(int game, const void *record, int kept) {
     int tone = kept & 0xFF, birth = (kept >> 8) & 0xFF;
-    if (game != g_game || g_game == 0 || record == NULL || !st_tone_ok(tone) || birth > VVFP_SKIN_TONE_COUNT
+    if (game != g_game || g_game == 0 || record == NULL || !st_tone_ok(tone) || (birth != 0 && !vvfp_skin_tone_is(birth))
         || (kept & ~0xFFFF) != 0) {
         return 0;
     }
@@ -1767,7 +1785,7 @@ int __stdcall VvfpSkinToneSetMany(int game, const void *const *records, const in
     memcpy(was_second, g_second, sizeof was_second);
     for (k = 0; k < count; ++k) {
         int i = st_at((const unsigned char *)records[k]);
-        if (i >= 0 && g_second[i] == 0 && tones[k] >= 1 && tones[k] <= VVFP_SKIN_TONE_COUNT) {
+        if (i >= 0 && g_second[i] == 0 && vvfp_skin_tone_is(tones[k])) {
             g_second[i] = (unsigned char)tones[k];
         }
     }
@@ -1791,8 +1809,8 @@ int __stdcall VvfpSkinToneConceived(int game, const void *mother, const void *fa
         return 0;
     }
     value = st_value((const unsigned char *)mother);
-    tone = vvfp_skin_tone_inherit(father != NULL ? st_drawn_tone(st_value((const unsigned char *)father)) : 0,
-                                  st_drawn_tone(value), st_roll() % 100u, st_roll() % 3u, st_roll());
+    tone = st_newborn(father != NULL ? st_known_tone(st_value((const unsigned char *)father)) : 0,
+                      st_known_tone(value));
     return hl_set((const unsigned char *)mother, (int)((value & 0x0Fu) | ((unsigned int)tone << 4))) ? tone : 0;
 }
 
@@ -1808,6 +1826,19 @@ int __stdcall VvfpSkinTonePending(int game, const void *mother) {
     }
     tone = ST_BABY(g_look[i]);
     return tone >= 1 && tone <= VVFP_SKIN_TONE_COUNT ? tone : 0;
+}
+
+/* The tone kept on `mother` at the conception, Default/Base Game included: a tone, or 0 for none. */
+static int st_promised(const void *mother) {
+    int i;
+    if (mother == NULL || !hl_sync()) {
+        return 0;
+    }
+    i = hl_index((const unsigned char *)mother);
+    if (i < 0 || g_roster[i] == 0 || g_roster[i] != hl_identity((const unsigned char *)mother)) {
+        return 0;
+    }
+    return vvfp_skin_tone_is(ST_BABY(g_look[i])) ? ST_BABY(g_look[i]) : 0;
 }
 
 /* The tone the baby `carrier` holds is drawn with (st_held: chosen and kept the first time it is seen when
@@ -1830,10 +1861,10 @@ int __stdcall VvfpSkinToneBorn(int game, const void *child, const void *mother, 
         return 0;
     }
     if (first != NULL) {
-        tone = st_drawn_tone((unsigned char)(VvfpSkinToneOf(game, first) & 0xFF));
+        tone = st_known_tone((unsigned char)(VvfpSkinToneOf(game, first) & 0xFF));
     }
     if (tone == 0) {
-        tone = VvfpSkinTonePending(game, mother);
+        tone = st_promised(mother);
     }
     if (tone == 0) {
         unsigned char hers = 0;
@@ -1841,7 +1872,7 @@ int __stdcall VvfpSkinToneBorn(int game, const void *child, const void *mother, 
         if (i >= 0 && g_roster[i] != 0 && g_roster[i] == hl_identity((const unsigned char *)mother)) {
             hers = g_look[i];
         }
-        tone = vvfp_skin_tone_inherit(0, st_drawn_tone(hers), st_roll() % 100u, st_roll() % 3u, st_roll());
+        tone = st_newborn(0, st_known_tone(hers));
     }
     g_sync_tick = GetTickCount() - HL_SYNC_MS;  /* the newborn is in the village now */
     if (!hl_sync()) {
@@ -1867,21 +1898,33 @@ int __stdcall VvfpSkinToneBorn(int game, const void *child, const void *mother, 
 }
 
 /* A randomly made villager's tone by the preferred-tone rule (skin_tone_rules.h), for the tests. */
-int __stdcall VvfpSkinToneRandom(int preferred, unsigned int r100, unsigned int rn) {
-    return vvfp_skin_tone_random(preferred, r100, rn);
+int __stdcall VvfpSkinToneRandom(int game, int preferred, unsigned int r100, unsigned int rn) {
+    return vvfp_skin_tone_random(game, preferred, r100, rn);
 }
 
-/* The preferred skin tone this DLL read at start: 0 none, 1..COUNT. */
+/* The preferred skin tone this DLL read at start: 0 none, else a tone (1..COUNT or 15). */
 int __stdcall VvfpSkinTonePreferred(void) {
     return g_preferred;
 }
 
 /* The head rule itself (skin_tone_rules.h), for the tests and for anyone who rolls for themselves. */
-int __stdcall VvfpSkinToneInherit(int father, int mother, unsigned int r100, unsigned int r3, unsigned int rn) {
-    return vvfp_skin_tone_inherit(father, mother, r100, r3, rn);
+int __stdcall VvfpSkinToneInherit(int game, int father, int mother, unsigned int r100, unsigned int r3,
+                                  unsigned int rn) {
+    return vvfp_skin_tone_inherit(game, father, mother, r100, r3, rn);
 }
 
-/* A tone's name into `out` (at least 40 characters): "Copper", or "Game's own" for the game's own art. */
+/* Random Inheritance's rule (skin_tone_rules.h vvfp_skin_tone_newborn), for the tests. */
+int __stdcall VvfpSkinToneNewborn(int game, int father, int mother, unsigned int random_percent, unsigned int rr,
+                                  unsigned int r100, unsigned int r3, unsigned int rn) {
+    return vvfp_skin_tone_newborn(game, father, mother, random_percent, rr, r100, r3, rn);
+}
+
+/* Random Inheritance's chance this DLL read at start: 0 (off) to 100. */
+int __stdcall VvfpSkinToneRandomPercent(void) {
+    return (int)g_random_percent;
+}
+
+/* A tone's name into `out` (at least 40 characters): "Copper", or "Default/Base Game" for the game's own art. */
 void __stdcall VvfpSkinToneName(int tone, char *out) {
     if (out != NULL) {
         st_name(out, tone);

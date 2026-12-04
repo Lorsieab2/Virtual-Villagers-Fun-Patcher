@@ -141,7 +141,7 @@ if step == "set":
             # Skin Tones: the Preferred skin tone, set to Copper (5)
             box = next(w for w in widgets if isinstance(w, ttk.Combobox))
             found[key]["choices"] = list(box.cget("values"))
-            box.set(gui.skin_tone_choices()[5])
+            box.set(gui.skin_tone_choices()[gui.skin_tone_choice_values().index(5)])
             box.event_generate("<<ComboboxSelected>>")
             app.update()
         window.close()
@@ -247,7 +247,8 @@ class PatchSettingsWindows(unittest.TestCase):
                     # the 4K filter: bars or stretch, a choice with no slider, number box or font box
                     self.assertEqual((window["scales"], window["spinboxes"], window["fonts"]), (0, 0, 0))
                 elif key.endswith("_skin_tones"):
-                    self.assertEqual((window["scales"], window["spinboxes"], window["fonts"]), (0, 0, 1))
+                    # the Preferred skin tone list, and Random inheritance's "Chance of random skin tone" slider
+                    self.assertEqual((window["scales"], window["spinboxes"], window["fonts"]), (1, 0, 1))
                 else:
                     self.assertEqual((window["scales"], window["spinboxes"], window["fonts"]), (0, 0, 1))
         self.assertTrue(self.set["main_enabled"], "the main window is let go when the windows close")
@@ -276,9 +277,10 @@ class PatchSettingsWindows(unittest.TestCase):
                          "read back and handed to the next patch")
 
     def test_the_preferred_skin_tone_saves_and_comes_back(self):
-        """The owner, 2026-11-28: "Preferred skin tone" -- no preference, or one of the ten tones."""
+        """The owner, 2026-11-28: "Preferred skin tone" -- no preference, or one of the eleven tones (2026-12-04:
+        Default/Base Game first)."""
         self.assertEqual(self.set["found"]["vv4_skin_tones"]["choices"][0], "No preference")
-        self.assertEqual(len(self.set["found"]["vv4_skin_tones"]["choices"]), 11)
+        self.assertEqual(len(self.set["found"]["vv4_skin_tones"]["choices"]), 12)
         self.assertEqual(self.set["saved"]["skin_tone_preferred"], 5)
         self.assertEqual(self.read["skin"], 5, "read back and handed to the next patch")
 
