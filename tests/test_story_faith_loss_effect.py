@@ -146,6 +146,34 @@ class FaithLossCompiler(unittest.TestCase):
                 else:
                     self.assertTrue(any("join only happens to a Heathen" in p for p in problems), problems)
 
+    def test_join_on_a_heathen_ok_role_and_its_alias(self):
+        # Codex on #912: a "heathen_ok" role (33c, cast among the Heathens) may take join, directly and through an
+        # alias; so may every "heathens" mode but never.
+        for target in ("subject", "chosen"):
+            with self.subTest(target=target):
+                g = self.graph([{"do": "join", "role": target}], "never")
+                g["roles"]["subject"] = {"kind": "villager", "min_age": 18, "heathen_ok": True}
+                g["roles"]["chosen"] = {"kind": "alias", "of": ["subject"]}
+                n, problems = cg.validate(g)
+                self.assertEqual(problems, [])
+                cg.compile_graph(n)
+        for mode in ("allowed", "only", "kin"):
+            with self.subTest(mode=mode):
+                g = self.graph([{"do": "join", "role": "subject"}], mode)
+                self.assertFalse([p for p in cg.validate(g)[1] if "join only happens" in p])
+
+    def test_a_heathen_ok_role_keeps_vanillas_list(self):
+        # 33c: the engine's loader refuses a Faith loss (or anything off vanilla's list) on a heathen_ok role, so
+        # the compiler does too; a Faith rise is fine.
+        for eff, ok in (({"do": "faith", "role": "subject", "amount": 10}, True),
+                        ({"do": "faith", "role": "subject", "amount": -10}, False),
+                        ({"do": "apostasy", "role": "subject"}, False)):
+            with self.subTest(eff=eff):
+                g = self.graph([eff], "never")
+                g["roles"]["subject"] = {"kind": "villager", "min_age": 18, "heathen_ok": True}
+                problems = cg.validate(g)[1]
+                self.assertEqual(not any("heathen_ok" in p for p in problems), ok, problems)
+
     def test_a_loss_is_harmful_and_a_rise_is_not(self):
         self.assertTrue(cg._harmful({"do": "faith", "role": "subject", "amount": -5}, [5]))
         self.assertFalse(cg._harmful({"do": "faith", "role": "subject", "amount": 5}, [5]))

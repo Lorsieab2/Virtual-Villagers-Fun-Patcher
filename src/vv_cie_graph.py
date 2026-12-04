@@ -5058,10 +5058,27 @@ def _validate(data: Any, scrolling: bool, shared_pools: Any) -> tuple[dict, list
             return any(maybe_heathen(m, seen | {rid}) for m in r["of"])
         if r["kind"] == "other":
             return maybe_heathen(r["of"], seen | {rid})
-        return r["kind"] == "villager" and r.get("heathens", "never") != "never"
+        # "heathens": allowed / only / kin, or "heathen_ok": true (33c: an Isolan's role, cast among the Heathens)
+        return r["kind"] == "villager" and (r.get("heathens", "never") != "never" or bool(r.get("heathen_ok")))
+
+    def heathen_ok_effect(e) -> bool:
+        """33c: what a "heathen_ok" role may have -- vanilla's own list, as the engine's loader refuses everything
+        else (story_graph.inc cg_heathen_effect_ok): join, action, sick, trait, a Faith rise, health_change from
+        -30 up."""
+        do = e.get("do")
+        if do in ("join", "action", "sick", "trait"):
+            return True
+        if do == "faith":
+            return isinstance(e.get("amount"), int) and e["amount"] > 0
+        if do == "health_change":
+            return isinstance(e.get("min"), int) and e["min"] >= -30
+        return False
 
     for nid, n in nodes.items():
         for e in n.get("effects") or []:
+            if g["roles"].get(e.get("role"), {}).get("heathen_ok") and not heathen_ok_effect(e):
+                problems.append(f"node {nid}: {e.get('do')} is not one a Heathen's role (heathen_ok) may have: "
+                                f"join, action, sick, trait, a Faith rise, health_change from -30")
             if e.get("do") in HEATHEN_BARRED_EFFECTS and ({e.get("role"), e.get("partner"), e.get("copy_of")} & only):
                 problems.append(f"node {nid}: {e['do']} never happens to a Heathen, so a role with heathens only "
                                 f"may not take it")
