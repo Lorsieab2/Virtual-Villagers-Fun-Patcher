@@ -73,6 +73,23 @@ class OwnerEdits(unittest.TestCase):
                 self.assertEqual(not_a_mark(Image.open(path).convert("RGBA")), 0,
                                  "white where skin and transparent elsewhere: no colour, no art")
 
+    def test_vv4_vv5_every_tone_layer_follows_the_newest_mask(self) -> None:
+        """The owner, 2026-12-04: "Use the newest masks for everything even picture studio".  Picture Studio's
+        Toner and the patch read a sheet's skin_NN.png before its mask.png, so in VV4 and VV5 every skin_NN layer
+        marks exactly the pixels its sheet's mask.png marks: an older painted layer can never tone what the
+        newest mask took off (the tan grass skirt), nor leave out what it added."""
+        from PIL import Image
+        for game in ("vv4", "vv5"):
+            for sheet in sorted(p for p in (EDITS / game).glob("*") if p.is_dir()):
+                mask_path = sheet / "mask.png"
+                if not mask_path.is_file():
+                    continue
+                mask = [p[3] > 0 for p in Image.open(mask_path).convert("RGBA").getdata()]
+                for layer in sorted(sheet.glob("skin_*.png")):
+                    with self.subTest(file=layer.relative_to(EDITS).as_posix()):
+                        marked = [p[3] > 0 for p in Image.open(layer).convert("RGBA").getdata()]
+                        self.assertEqual(sum(a != b for a, b in zip(marked, mask)), 0)
+
     def test_the_check_itself(self) -> None:
         """A coloured pixel, or a see-through one that is not black, is caught (so an empty folder is not a
         hollow pass); a part-painted white pixel (a soft edge) is a mark."""

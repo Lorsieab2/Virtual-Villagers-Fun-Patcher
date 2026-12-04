@@ -1224,8 +1224,9 @@ class ManifestTests(unittest.TestCase):
         # panel's and the burial's elder tests at run time; 90 with Revive Buried/Disappeared
         # Villagers (vv2_revive_from_graves), no executable byte -- its flag file the Story / Cheat
         # Upgrades companion reads; 91 with Skin Tones (vv2_skin_tones), no executable byte -- its companion writes
-        # the two engine draws' sites at run time.
-        self.assertEqual(len(feature_ids), 91)
+        # the two engine draws' sites at run time; 92 with Sharp Full Screen Picture (4K Filter) (vv2_sharp_picture),
+        # no executable byte -- its companion changes the game's SDL import entries at run time.
+        self.assertEqual(len(feature_ids), 92)
         expected_safety_offsets = {
             # Unbounded slot-scan guards: trampoline + cave per site.
             0x4C82E, 0x73D30,   # scan at 0x44C823

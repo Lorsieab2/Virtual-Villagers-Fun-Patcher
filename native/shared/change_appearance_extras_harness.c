@@ -437,7 +437,7 @@ static void h_skin_rows(void) {
     static unsigned char villagers[5][16];
     static vvfp_skin_all all;
     unsigned int rng = 777u;
-    int i, k, seen[11];
+    int i, k, seen[16];
     h_fresh();
     vvfp_skin_all_open(&all, HARNESS_GAME);
     h_check(!all.offered && !vvfp_skin_all_chosen(&all), "no Skin Tones DLL: the list is not offered");
@@ -446,7 +446,11 @@ static void h_skin_rows(void) {
     h_skin_there = 1;
     vvfp_skin_all_open(&all, HARNESS_GAME);
     h_check(all.offered && all.choice == VVFP_SKIN_ALL_LEAVE && all.count == 0, "the list opens on Leave as is");
-    h_check(VVFP_SKIN_ALL_FIRST_TONE + VVFP_SKIN_TONE_COUNT == 14, "Leave, Random, Reset, Game's own, ten tones");
+    h_check(VVFP_SKIN_ALL_FIRST_TONE + VVFP_SKIN_TONE_SCALE == 14,
+            "Leave, Random, Reset, then the eleven tones (Default/Base Game among them)");
+    h_check(vvfp_skin_tone_of_entry(HARNESS_GAME, vvfp_skin_tone_base_rank(HARNESS_GAME) - 1) == VVFP_SKIN_TONE_GAMES_OWN
+            && vvfp_skin_entry_of(HARNESS_GAME, 0) == vvfp_skin_tone_base_rank(HARNESS_GAME) - 1,
+            "the list is the game's scale: Default/Base Game at its color's place, none kept shown there");
     all.choice = VVFP_SKIN_ALL_FIRST_TONE + 3;
     vvfp_skin_all_start(NULL, &all);
     h_check(all.choice == VVFP_SKIN_ALL_LEAVE, "Undo changes puts the list back on Leave as is");
@@ -460,7 +464,7 @@ static void h_skin_rows(void) {
     h_check(all.count == 0 && vvfp_skin_all_commit(&all, HARNESS_GAME) && h_skin_writes == 0,
             "Leave as is changes nobody and writes nothing");
     /* One tone for everyone: only a change is planned; a villager with none kept counts as the game's own. */
-    all.choice = VVFP_SKIN_ALL_FIRST_TONE + 6;           /* tone 7 */
+    all.choice = VVFP_SKIN_ALL_FIRST_TONE + vvfp_skin_tone_rank(HARNESS_GAME, 7) - 1;     /* tone 7 */
     all.count = 0;
     for (i = 0; i < 5; ++i) vvfp_skin_all_plan_add(&all, HARNESS_GAME, villagers[i], &rng);
     h_check(all.count == 4, "tone 7: everyone but the one who has it");
@@ -470,9 +474,9 @@ static void h_skin_rows(void) {
     h_check((h_skin_of(HARNESS_GAME, villagers[0]) & 0xFF) == 4 && (h_skin_of(HARNESS_GAME, villagers[2]) & 0xFF) == 15
             && (h_skin_of(HARNESS_GAME, villagers[1]) & 0xFF) == 7,
             "undone when the OK fails later (none kept goes back as the game's own, as it was drawn)");
-    /* Game's own. */
+    /* Default/Base Game. */
     h_skin_village(villagers);
-    all.choice = VVFP_SKIN_ALL_OWN;
+    all.choice = VVFP_SKIN_ALL_FIRST_TONE + vvfp_skin_tone_base_rank(HARNESS_GAME) - 1;
     all.count = 0;
     for (i = 0; i < 5; ++i) vvfp_skin_all_plan_add(&all, HARNESS_GAME, villagers[i], &rng);
     h_check(all.count == 3 && all.tone[0] == 15, "Game's own: the three with a tone of their own");
@@ -482,19 +486,20 @@ static void h_skin_rows(void) {
     for (i = 0; i < 5; ++i) vvfp_skin_all_plan_add(&all, HARNESS_GAME, villagers[i], &rng);
     h_check(all.count == 2 && all.record[0] == villagers[1] && all.tone[0] == 2 && all.record[1] == villagers[3]
             && all.tone[1] == 9, "Reset to birth tone: each to their own birth tone, none for the unknown");
-    /* Random: any of the ten, each villager alone, never the game's own. */
-    for (k = 0; k <= 10; ++k) seen[k] = 0;
+    /* Random: any of the eleven, each villager alone, Default/Base Game included (the owner, 2026-12-04). */
+    for (k = 0; k < 16; ++k) seen[k] = 0;
     all.choice = VVFP_SKIN_ALL_RANDOM;
     for (k = 0; k < 200; ++k) {
         h_skin_village(villagers);
         all.count = 0;
         for (i = 0; i < 5; ++i) vvfp_skin_all_plan_add(&all, HARNESS_GAME, villagers[i], &rng);
         for (i = 0; i < all.count; ++i) {
-            h_check(all.tone[i] >= 1 && all.tone[i] <= 10, "Random is one of the ten");
-            if (all.tone[i] >= 1 && all.tone[i] <= 10) seen[all.tone[i]] = 1;
+            h_check(vvfp_skin_tone_is(all.tone[i]), "Random is one of the eleven");
+            if (vvfp_skin_tone_is(all.tone[i])) seen[all.tone[i]] = 1;
         }
     }
     for (k = 1; k <= 10; ++k) h_check(seen[k], "Random reaches every tone");
+    h_check(seen[15], "Random reaches Default/Base Game");
     /* A write that fails keeps nothing. */
     h_skin_village(villagers);
     all.choice = VVFP_SKIN_ALL_FIRST_TONE;               /* tone 1 */
@@ -643,7 +648,7 @@ static void h_game(void) {
         h_skin_there = 1;
         h_skin_count = 0;
         vvfp_skin_all_open(&caf_skin, 2);
-        caf_skin.choice = VVFP_SKIN_ALL_FIRST_TONE + 4;
+        caf_skin.choice = VVFP_SKIN_ALL_FIRST_TONE + vvfp_skin_tone_rank(2, 5) - 1;   /* tone 5 */
         caf_plan_skins(base, &caf_skin);
         h_check(caf_skin.count == 3 && caf_skin.record[2] == base + 2 * VV2_RECORD_STRIDE && caf_skin.tone[0] == 5,
                 "For All: the Skin tone list reaches every covered villager, men and women");

@@ -40,6 +40,7 @@ CONTROLS = {
     # Sharp Full Screen Picture (4K Filter)'s Settings window: black bars or stretch.
     "sharp_picture_fit",
     "skin_tone_preferred",
+    "skin_tone_random",
     "patch_selection_settings", "patch_search",
     "output_location", "choose_exe", "validate", "dry_run", "create_modified_exe",
     "game_folders", "find_all_5", "validate_all_5", "dry_run_all_5", "patch_all_5",
