@@ -161,6 +161,13 @@ class FaithLossCompiler(unittest.TestCase):
             with self.subTest(mode=mode):
                 g = self.graph([{"do": "join", "role": "subject"}], mode)
                 self.assertFalse([p for p in cg.validate(g)[1] if "join only happens" in p])
+        # "believers_only": false (any faith) may be a Heathen too; true (the default) never.
+        for any_faith, ok in ((False, True), (True, False)):
+            with self.subTest(believers_only=any_faith):
+                g = self.graph([{"do": "join", "role": "subject"}], "never")
+                g["roles"]["subject"] = {"kind": "villager", "min_age": 18, "believers_only": any_faith}
+                refused = [p for p in cg.validate(g)[1] if "join only happens" in p]
+                self.assertEqual(not refused, ok, refused)
 
     def test_a_heathen_ok_role_keeps_vanillas_list(self):
         # 33c: the engine's loader refuses a Faith loss (or anything off vanilla's list) on a heathen_ok role, so

@@ -5058,8 +5058,10 @@ def _validate(data: Any, scrolling: bool, shared_pools: Any) -> tuple[dict, list
             return any(maybe_heathen(m, seen | {rid}) for m in r["of"])
         if r["kind"] == "other":
             return maybe_heathen(r["of"], seen | {rid})
-        # "heathens": allowed / only / kin, or "heathen_ok": true (33c: an Isolan's role, cast among the Heathens)
-        return r["kind"] == "villager" and (r.get("heathens", "never") != "never" or bool(r.get("heathen_ok")))
+        # "heathens": allowed / only / kin, "heathen_ok": true (33c: an Isolan's role, cast among the Heathens), or
+        # "believers_only": false (any faith: the engine casts a Heathen there too, story_graph.inc cg_eligible)
+        return r["kind"] == "villager" and (r.get("heathens", "never") != "never" or bool(r.get("heathen_ok"))
+                                            or r.get("believers_only", True) is False)
 
     def heathen_ok_effect(e) -> bool:
         """33c: what a "heathen_ok" role may have -- vanilla's own list, as the engine's loader refuses everything

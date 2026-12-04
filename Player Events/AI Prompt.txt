@@ -212,7 +212,8 @@ main villager):
 - MOOD GOOD <who>, MOOD BAD <who>, CELEBRATE (everyone dances), ACTION <who> "<the game's own action words>",
   DAMAGE (small|normal|large|huge) (damages huts and buildings), STORY MUTE <who> (never speaks in events),
   OTHER PRESENTATION <who> (dresses and looks as the other sex, staying who they are), OWN PRESENTATION <who> (back).
-- VV5 only: BECOMES HEATHEN <who>.
+- VV5 only: BECOMES HEATHEN <who>, FAITH <who> +<n> / -<n> (1 to 35; a loss never changes sides),
+  JOINS THE TRIBE <who> (a Heathen chooses to join), LEAVES FOR THE ENCAMPMENT <who> (a believer chooses to go).
 - The village's goods, gatherings and island: SUPPLY GAIN <n> <good> or SUPPLY LOSS <n> TO <m> <good> (goods: berries
   VV1; coconuts, fish VV2; collectible VV2-VV5; honey, fruit VV3; blackberries, cutting tools, soap, cloth, yellow
   fruit VV4; noni VV5; food and tech are FOOD GAIN / TECH GAIN), TRADE <n> <good> FOR <m> <good> (all or nothing:
