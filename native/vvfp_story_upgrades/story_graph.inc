@@ -8890,6 +8890,10 @@ static void cg_sim_convert(const ce_adapter *a, int game, const unsigned char *e
     if (e[0] == CGE_JOIN ? !heathen : heathen) {
         return;                        /* a believer already / a Heathen already: nothing */
     }
+    if (e[0] == CGE_APOSTASY && (cg_never_harmed(game, record)
+                                 || ((cg_role_at(&cg_g, who)[1] & CG_ROLE_PROTECTED) && cg_protected(a, game, record)))) {
+        return;                        /* harmful: refused on them as cg_effect_on refuses it, so nothing changes */
+    }
     i = cg_sim_slot(who, CG_SIM_HEATHEN, 1, 0);
     if (i >= 0) {
         cg_sim[i].value = e[0] == CGE_APOSTASY;
@@ -8967,6 +8971,9 @@ static int cg_predicted(const ce_adapter *a, int game, const unsigned char *e, i
     after = after < lo ? lo : (after > hi ? hi : after);
     if ((d > 0 && after < now) || (d < 0 && after > now)) {
         after = now;                   /* outside the limits already: never moved the wrong way */
+    }
+    if (what == CG_SIM_FAITH && d > 0 && after > 0 && after < 5 && cg_sim_heathen(game, who, record)) {
+        after = 55;                    /* the setter 0x467F90 raises a convert below 5 to 55 (33c; Codex on #912) */
     }
     if (i == cg_sim_n && cg_sim_n < CG_SIM) {
         cg_sim[cg_sim_n].who = who;

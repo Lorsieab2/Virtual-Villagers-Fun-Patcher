@@ -1753,9 +1753,11 @@ either. (not chief or puzzle heathens or protected people)".
   Not on a vanilla `heathen_ok` role (33c: a Heathen's Faith only rises there); a Heathen cast through the row of
   section 45 may lose Faith.
 - **After a conversion on an earlier page of the same run** (Codex on #912): the stated change counts from the side
-  and the Faith the conversion leaves (`cg_sim_convert`: a joiner at 20, a new Heathen at -10; a rise that takes a
-  Heathen past 0 makes them a believer). A believer who left on a role outside the row is a Heathen there, so vanilla's
-  list holds and a later loss is nothing (stated as nothing); on a row role it is a Heathen's loss, down to -67.
+  and the Faith the conversion leaves, by the game's setter's rules (`cg_sim_convert`): a joiner at 20, a new Heathen
+  at -10, Faith kept within -100..100, and a rise that takes a Heathen past 0 makes them a believer, a convert below 5
+  raised to 55. An apostasy refused (a protected villager, roles 12-17) changes nothing. A believer who left on a
+  role outside the row is a Heathen there, so vanilla's list holds and a later loss is nothing (stated as nothing); on
+  a row role (the resolved role's, through an alias too) it is a Heathen's loss, down to -67.
 - **A rise** is as before (33c): FAITH_ADD, so a Heathen whose Faith ends above 0 joins the game's own way.
 - **Conversions are their own effects:** `join` (a Heathen chooses to join the tribe) and `apostasy` (a believer
   chooses to leave for the camp). The compiler refuses `apostasy` on a Heathens-only role and `join` on a role that

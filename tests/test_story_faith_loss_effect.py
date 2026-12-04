@@ -125,11 +125,23 @@ class FaithAfterAConversion(unittest.TestCase):
         p.put32(record + ROLE, 0)
         p.write(record + HEATHEN, b"\1" if heathen else b"\0")
         p.put32(record + FAITH, faith & 0xFFFFFFFF)
-        # The game's setter sets the Faith (0x467F90), the faction setter the side (0x466880).
+        # The game's setter sets the Faith (0x467F90), the faction setter the side (0x466880); FAITH_ADD (0x468020)
+        # adds through the setter's rules: -100..100, a Heathen above 0 joins, a convert below 5 is raised to 55.
         p.stub(SET_FAITH, lambda q: (q.put32(q.reg("ecx") + FAITH, q.arg(0)), (0, 8))[1])
         p.stub(FACTION_SETTER, lambda q: (q.write(q.reg("ecx") + HEATHEN, bytes([q.arg(0) & 0xFF])), (0, 4))[1])
+
+        def faith_add(q):
+            at = q.reg("ecx")
+            old = struct.unpack("<i", bytes(q.read(at + FAITH, 4)))[0]
+            new = max(-100, min(100, old + struct.unpack("<i", struct.pack("<I", q.arg(0)))[0]))
+            if q.read(at + HEATHEN, 1)[0] and new > 0:
+                q.write(at + HEATHEN, b"\0")
+                new = 55 if new < 5 else new
+            q.put32(at + FAITH, new & 0xFFFFFFFF)
+            return 0, 4
+        p.stub(FAITH_ADD, faith_add)
         from unicorn import UC_HOOK_CODE
-        for va in (SET_FAITH, FACTION_SETTER):
+        for va in (SET_FAITH, FACTION_SETTER, FAITH_ADD):
             p.mu.hook_add(UC_HOOK_CODE, p._on_code, begin=va, end=va)
         r.rolls([0] * 40)
         self.assertIsNone(r.queue6(compiled(g)))
@@ -154,6 +166,20 @@ class FaithAfterAConversion(unittest.TestCase):
         after, side, words = self.run_graph([{"do": "faith", "role": "chosen", "amount": -10}],
                                             faith=-20, heathens="only", heathen=True, alias=True)
         self.assertEqual((after, side), (-30, 1), words)
+
+    def test_a_rise_that_converts_below_five_then_a_loss(self):
+        # Codex on #912: a Heathen at -5 rises by 6 -- the setter makes the convert 55, not 1 -- then loses 10: 45.
+        after, side, words = self.run_graph([{"do": "faith", "role": "subject", "amount": 6},
+                                             {"do": "faith", "role": "subject", "amount": -10}],
+                                            faith=-5, heathens="only", heathen=True)
+        self.assertEqual((after, side), (45, 0), words)
+
+    def test_join_then_a_loss(self):
+        # join's SetFaith(20): a believer at 20 then, so a loss of 10 leaves 10.
+        after, side, words = self.run_graph([{"do": "join", "role": "subject"},
+                                             {"do": "faith", "role": "subject", "amount": -10}],
+                                            faith=-30, heathens="only", heathen=True)
+        self.assertEqual((after, side), (10, 0), words)
 
 
 class FaithLossCompiler(unittest.TestCase):
