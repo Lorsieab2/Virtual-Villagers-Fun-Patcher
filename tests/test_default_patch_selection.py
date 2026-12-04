@@ -219,8 +219,8 @@ class DefaultPatchSelectionTests(unittest.TestCase):
                   # Max Divine Energy Continues to Increase (New Believers, new 2026-11-25: on in Owner's Defaults
                   # only).
                   or p == "vv5_max_divine_energy_increases"
-                  # Sharp Full Screen Picture (4K Filter) (the owner, 2026-11-27: off by default).
-                  or p == "vv5_sharp_picture"})
+                  # Sharp Full Screen Picture (4K Filter) (all five games; the owner, 2026-11-27: off by default).
+                  or p.endswith("_sharp_picture")})
 
     def test_birth_control_is_on_by_default_in_all_five_games(self) -> None:
         """The owner (2026-11-19): the new The Tree of Life and New Believers Birth Control rows are ON BY DEFAULT,
@@ -263,6 +263,17 @@ class DefaultPatchSelectionTests(unittest.TestCase):
         self.assertFalse(default_fun_patch_selection(patch_id))
         self.assertTrue(owners_default_fun_patch_selection(patch_id))
         self.assertFalse(select_all_fun_patch_selection(patch_id))
+
+    def test_sharp_picture_is_off_by_default_and_on_in_owners_defaults_in_all_five(self) -> None:
+        """The owner (2026-11-27: "off by default"; 2026-12-03: Owner's Defaults turns the 4K filter on in all
+        games): Sharp Full Screen Picture (4K Filter) in every game as New Believers' row."""
+        for game in range(1, 6):
+            patch_id = f"vv{game}_sharp_picture"
+            with self.subTest(patch_id):
+                self.assertIn(patch_id, fun_patch_ids())
+                self.assertFalse(default_fun_patch_selection(patch_id))
+                self.assertTrue(owners_default_fun_patch_selection(patch_id))
+                self.assertTrue(select_all_fun_patch_selection(patch_id))
 
     def test_max_divine_energy_increases_is_on_in_owners_defaults_only(self) -> None:
         """The owner (2026-11-25): "owners defaults on only for the divine energy cap" -- off by default and, like

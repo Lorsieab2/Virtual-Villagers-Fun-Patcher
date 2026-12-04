@@ -415,8 +415,9 @@ FORMER_VILLAGERS_AGE_ID = "vv5_former_villagers_keep_aging"
 FORMER_SKELETONS_ID = "vv5_former_villager_heathens_leave_skeletons"
 # Max Divine Energy Continues to Increase (New Believers; the owner, 2026-11-25).
 DIVINE_ENERGY_CAP_ID = "vv5_max_divine_energy_increases"
-# Sharp Full Screen Picture (4K Filter) (New Believers first; the owner, 2026-11-27: "off by default").
-SHARP_PICTURE_IDS = ["vv5_sharp_picture"]
+# Sharp Full Screen Picture (4K Filter) (all five games; the owner, 2026-11-27: "off by default"; 2026-12-03: "in all
+# games", and Owner's Defaults turns it on in every game).
+SHARP_PICTURE_IDS = ["vv%d_sharp_picture" % game for game in (1, 2, 3, 4, 5)]
 # What Owner's Defaults sets both sliders to (the owner, 2026-11-07: "set the sliders to 2x").
 OWNERS_DEFAULT_SLIDER = 2
 
@@ -3908,10 +3909,10 @@ class App(tk.Tk):
     def _fill_sharp_picture_settings(self, frame) -> None:
         """Sharp Full Screen Picture (4K Filter)'s settings: black bars (the default) or stretch, saved at once and
         written beside the companion at the next patch."""
-        ttk.Label(frame, text=gui_text(SHARP_PICTURE_SETTINGS_INTRO, 5), wraplength=640, justify="left").pack(
+        ttk.Label(frame, text=gui_text(SHARP_PICTURE_SETTINGS_INTRO), wraplength=640, justify="left").pack(
             anchor="w", pady=(4, 6))
         for value, label in (("bars", SHARP_PICTURE_BARS_LABEL), ("stretch", SHARP_PICTURE_STRETCH_LABEL)):
-            ttk.Radiobutton(frame, text=gui_text(label, 5), value=value, variable=self.sharp_picture_fit_var,
+            ttk.Radiobutton(frame, text=gui_text(label), value=value, variable=self.sharp_picture_fit_var,
                             command=self._save_settings).pack(anchor="w", pady=1)
         self._help_button(frame, "sharp_picture_fit").pack(anchor="w", pady=(4, 0))
 

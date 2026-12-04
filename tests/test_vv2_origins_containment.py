@@ -39,6 +39,8 @@ REMAINING = {
     *(f"vv2_island_event_filter_f{n:02d}" for n in range(1, 29)),
     # companion only: detours at run time, owns no executable bytes
     "vv2_totems_out_of_entries",
+    # Sharp Full Screen Picture (4K Filter): companion only, the game's SDL import entries at run time
+    "vv2_sharp_picture",
     # companion only: detours the island event trigger's three wait draws at run time, owns no bytes
     "vv2_more_frequent_island_events",
     # companion only: detours the panel's and the burial's elder tests at run time, owns no bytes (Esteemed Elders)

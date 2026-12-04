@@ -211,18 +211,19 @@ class PatchSettingsWindows(unittest.TestCase):
         games = range(1, 6)
         self.assertEqual(self.set["windows"], sorted([f"vv{g}_mie" for g in games]
                                                      + [f"vv{g}_unicode_font" for g in games]
-                                                     + ["vv5_heathen_tribe_evolution", "vv5_sharp_picture"]
+                                                     + ["vv5_heathen_tribe_evolution"]
+                                                     + [f"vv{g}_sharp_picture" for g in games]
                                                      + [f"vv{g}_skin_tones" for g in games]))
         self.assertEqual(self.set["settings_beside"]["vv5_heathen_tribe_evolution"], ["Settings..."])
-        # Sharp Full Screen Picture (4K Filter): black bars or stretch (the owner, 2026-11-28).
-        self.assertEqual(self.set["settings_beside"]["vv5_sharp_picture"], ["Settings..."])
         self.assertEqual(self.set["mie_buttons"], [f"vv{g}_mie" for g in games])
         for g in games:
             with self.subTest(game=g):
                 self.assertEqual(self.set["settings_beside"][f"vv{g}_unicode_font"], ["Settings..."])
+                # Sharp Full Screen Picture (4K Filter), all five games: black bars or stretch (the owner, 2026-11-28).
+                self.assertEqual(self.set["settings_beside"][f"vv{g}_sharp_picture"], ["Settings..."])
         others = {pid: b for pid, b in self.set["settings_beside"].items()
-                  if not pid.endswith(("_unicode_font", "_skin_tones"))
-                  and pid not in ("vv5_heathen_tribe_evolution", "vv5_sharp_picture")}
+                  if not pid.endswith(("_unicode_font", "_skin_tones", "_sharp_picture"))
+                  and pid not in ("vv5_heathen_tribe_evolution",)}
         self.assertEqual({pid: b for pid, b in others.items() if b}, {}, "Settings... only beside a patch with some")
 
     def test_each_window_holds_its_settings(self):
@@ -242,7 +243,7 @@ class PatchSettingsWindows(unittest.TestCase):
                     # percent's, the tribe size's and the room's boxes; three ticks
                     self.assertEqual((window["scales"], window["spinboxes"], window["fonts"]), (6, 3, 0))
                     self.assertEqual(len(window["ticks"]), 3)
-                elif key == "vv5_sharp_picture":
+                elif key.endswith("_sharp_picture"):
                     # the 4K filter: bars or stretch, a choice with no slider, number box or font box
                     self.assertEqual((window["scales"], window["spinboxes"], window["fonts"]), (0, 0, 0))
                 elif key.endswith("_skin_tones"):
