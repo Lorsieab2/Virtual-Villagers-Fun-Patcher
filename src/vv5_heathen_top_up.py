@@ -34,6 +34,10 @@ GAME = 5
 LABEL = "Add Heathens to a small tribe"
 MAGIC, VERSION, HEADER = 0x31554856, 1, 20          # 'VHU1' (heathen_evo.h)
 LEAST, MOST, BELOW = 5, 10, 20                      # HE_TOPUP_MIN, HE_TOPUP_MAX, HE_TOPUP_BELOW
+ROOM_MIN, ROOM_MAX, ROOM_DEFAULT = 10, 100, 20          # HE_ROOM_MIN, HE_ROOM_MAX, HE_ROOM_DEFAULT
+TRIBE_MIN = 10                                      # HE_TRIBE_MIN
+PROJECTS = 0x16D30                                  # the save's projects, (progress, time) each (G_PUZZLE_PROGRESS)
+LAST_HEATHEN = 25                                   # The Last Heathen: solved at progress 1 (0x437171 registers it)
 FOLDER = "Heathen Tribe"
 FLAG = "VVFP Heathen Tribe Evolution.txt"
 OPTIONS = "VVFP Heathen Options.txt"
@@ -49,7 +53,9 @@ class TopUpError(Exception):
 @dataclass
 class Survey:
     tribe: int = 0                                  # the tribe as the game's companion counts it
-    tribe_max: int = 0                              # the row's tribe size (0: off)
+    tribe_max: int = 0                              # the tribe size the companion keeps (0: off)
+    spare: int = 256                                # free records beyond the room kept for believers
+    dormant: bool = False                           # no Heathen alive before The Last Heathen: the request is dropped
     notes: list[str] = field(default_factory=list)
 
     @property
@@ -58,11 +64,14 @@ class Survey:
 
     @property
     def offered(self) -> bool:
-        return self.tribe_max > 0 and self.below >= BELOW
+        """The companion would add at least LEAST: the tribe 20 or more below its size, LEAST records free beyond
+        the room kept for believers (heathens_fit), and not the case keep_topup drops (no Heathen alive while The
+        Last Heathen is unsolved)."""
+        return self.tribe_max > 0 and self.below >= BELOW and self.spare >= LEAST and not self.dormant
 
     def most(self) -> int:
-        """The largest chunk offered: up to 10, never past the tribe size."""
-        return max(LEAST, min(MOST, self.below))
+        """The largest chunk offered: up to 10, never past the tribe size or the free records."""
+        return max(LEAST, min(MOST, self.below, self.spare))
 
     def summary(self) -> str:
         return (f"the tribe has {self.tribe} of its size {self.tribe_max}, {self.below} below; add {LEAST} to "
@@ -87,43 +96,128 @@ def tribe_count(data: bytes) -> int:
     return n
 
 
-def row_settings(game_folder: Path) -> tuple[bool, int]:
-    """(the row is installed, its tribe_max) for the game in `game_folder` (the patcher's files folder beside it)."""
+def _option(text: str, key: str, fallback: int, minimum: int, maximum: int) -> int:
+    """heathen_evo.h he_option(): the first line "key=value" (spaces around either ignored, a decimal integer, '-'
+    allowed, digits read until the first other character), kept within [minimum, maximum]; `fallback` when the key
+    or its number is missing."""
+    for raw in text[:4095].split("\n"):
+        line = raw.lstrip(" \t\r\n")
+        if line.startswith("#") or len(line) <= len(key) or not line.startswith(key):
+            continue
+        rest = line[len(key):].lstrip(" \t")
+        if not rest.startswith("="):
+            continue
+        rest = rest[1:].lstrip(" \t")
+        negative = rest.startswith("-")
+        digits = ""
+        for ch in rest[1:] if negative else rest:
+            if not ch.isdigit() or not ch.isascii():
+                break
+            digits += ch
+        if not digits:
+            return fallback
+        value = -int(digits) if negative else int(digits)
+        return max(minimum, min(maximum, value))
+    return fallback
+
+
+def row_settings(game_folder: Path) -> tuple[bool, int, int]:
+    """(the row is installed, its tribe_max, its room_kept) for the game in `game_folder` (the patcher's files
+    folder beside it), read as the companion reads them (HE_OPT_TRIBE_MAX 0..256, HE_OPT_ROOM 10..100, 20)."""
     files = Path(game_folder)
     flag = files / patcher_files.installed_relative_path(FLAG)
     options = files / patcher_files.installed_relative_path(OPTIONS)
     if not flag.is_file():
-        return False, 0
-    tribe_max = 0
+        return False, 0, ROOM_DEFAULT
     try:
-        for line in options.read_text(encoding="ascii", errors="replace").splitlines():
-            key, sep, value = line.split("#", 1)[0].partition("=")
-            if sep and key.strip() == "tribe_max":
-                tribe_max = int(value.strip()) if value.strip().isdigit() else 0
+        text = options.read_bytes()[:4095].decode("ascii", errors="replace")
     except OSError:
-        tribe_max = 0
-    return True, max(0, tribe_max)
+        text = ""
+    return (True, _option(text, "tribe_max", 0, 0, 256),
+            _option(text, "room_kept", ROOM_DEFAULT, ROOM_MIN, ROOM_MAX))
 
 
-def game_folder(folder: Path, game_folders: list[Path]) -> Path | None:
-    """The folder of the game that saves into `folder`, when exactly one is found (vv_game_mechanics._game_exes,
+def slot_count(exe: Path) -> int:
+    """The villager table's size, as native/shared/vv5_villager_table.h reads it from the executable's own
+    instructions: 256 only when the manager immediate (RVA 0x94051, after B9, before E9) is 0x800000 and the slot
+    immediate (RVA 0x1F1E6) is 256; else the stock 150."""
+    try:
+        data = Path(exe).read_bytes()
+        pe = struct.unpack_from("<I", data, 0x3C)[0]
+        sections = struct.unpack_from("<H", data, pe + 6)[0]
+        table = pe + 24 + struct.unpack_from("<H", data, pe + 20)[0]
+
+        def at(rva: int, size: int) -> bytes:
+            for k in range(sections):
+                virtual_size, address, raw_size, raw = struct.unpack_from("<IIII", data, table + 40 * k + 8)
+                if address <= rva and rva + size <= address + max(virtual_size, raw_size) \
+                        and rva + size - address <= raw_size:
+                    return data[raw + rva - address:raw + rva - address + size]
+            raise ValueError(rva)
+
+        manager = at(0x94051 - 1, 6)
+        if manager[0] == 0xB9 and manager[5] == 0xE9 and struct.unpack_from("<I", manager, 1)[0] == 0x800000 \
+                and struct.unpack("<I", at(0x1F1E6, 4))[0] == 256:
+            return 256
+    except (OSError, ValueError, struct.error):
+        pass
+    return 150
+
+
+def effective_tribe_max(tribe_max: int, room: int, slots: int) -> int:
+    """The tribe size the companion keeps (VvfpStartup): at least HE_TRIBE_MIN, and never into the room kept for
+    believers (the table's slots less room_kept, at least HE_TRIBE_MIN); 0 stays off."""
+    if tribe_max <= 0:
+        return 0
+    tribe_max = max(tribe_max, TRIBE_MIN)
+    if tribe_max > slots - room:
+        tribe_max = max(slots - room, TRIBE_MIN)
+    return tribe_max
+
+
+def game_exe(folder: Path, game_folders: list[Path]) -> Path | None:
+    """The executable of the game that saves into `folder`, when exactly one is found (vv_game_mechanics._game_exes,
     the repair window's own search)."""
     import vv_game_mechanics
     exes = vv_game_mechanics._game_exes(Path(folder), list(game_folders))
-    return exes[0].parent if len(exes) == 1 else None
+    return exes[0] if len(exes) == 1 else None
+
+
+def game_folder(folder: Path, game_folders: list[Path]) -> Path | None:
+    """The folder of that game (see game_exe)."""
+    exe = game_exe(folder, game_folders)
+    return exe.parent if exe is not None else None
 
 
 def survey(folder: Path, slot: int, game_folders: list[Path]) -> Survey | None:
     """The offer for this save, or None when it is not offered at all (no single game found, the row not installed
-    or its tribe size off).  Reads only."""
-    found = game_folder(folder, game_folders)
-    if found is None:
+    or its tribe size off).  The tribe size is the one the companion keeps (effective_tribe_max).  Reads only."""
+    exe = game_exe(folder, game_folders)
+    if exe is None:
         return None
-    installed, tribe_max = row_settings(found)
+    installed, tribe_max, room = row_settings(exe.parent)
+    tribe_max = effective_tribe_max(tribe_max, room, slot_count(exe))
     if not installed or tribe_max <= 0:
         return None
     data = ln.save_path(folder, GAME, slot).read_bytes()
-    return Survey(tribe=tribe_count(data), tribe_max=tribe_max)
+    return Survey(tribe=tribe_count(data), tribe_max=tribe_max, spare=spare(data, slot_count(exe), room),
+                  dormant=dormant(data))
+
+
+def spare(data: bytes, slots: int, room: int) -> int:
+    """heathens_fit(): the records the save leaves free (the table's slots less every record the game loads,
+    statues and bodies included) less the room kept for believers; 0 when the table is not found."""
+    try:
+        used = len(tools.load_checker().villager_offsets(GAME, data, []))
+    except ValueError:
+        return 0
+    return max(0, slots - used - room)
+
+
+def dormant(data: bytes) -> bool:
+    """keep_topup() drops a request while no Heathen is alive and The Last Heathen is unsolved."""
+    alive = any(data[at + FACTION] != 0 for at in ln._entries(GAME, data))
+    return not alive and struct.unpack_from("<i", data, PROJECTS + 8 * LAST_HEATHEN)[0] < 1
 
 
 def payload(slot: int, count: int) -> bytes:

@@ -158,14 +158,95 @@ class TopUp(unittest.TestCase):
     def test_the_rows_tribe_size_is_read_from_the_options_beside_the_game(self):
         with tempfile.TemporaryDirectory() as work:
             game = Path(work)
-            self.assertEqual(top.row_settings(game), (False, 0), "the row not installed: no offer")
+            self.assertEqual(top.row_settings(game), (False, 0, 20), "the row not installed: no offer")
             flag = game / patcher_files.installed_relative_path(top.FLAG)
             flag.parent.mkdir(parents=True, exist_ok=True)
             flag.write_text("", encoding="ascii")
-            self.assertEqual(top.row_settings(game), (True, 0))
-            (game / patcher_files.installed_relative_path(top.OPTIONS)).write_text(
-                "# options\nshow_percent=25\ntribe_max=60\n", encoding="ascii")
-            self.assertEqual(top.row_settings(game), (True, 60))
+            self.assertEqual(top.row_settings(game), (True, 0, 20))
+            options = game / patcher_files.installed_relative_path(top.OPTIONS)
+            options.write_text("# options\nshow_percent=25\ntribe_max=60\n", encoding="ascii")
+            self.assertEqual(top.row_settings(game), (True, 60, 20))
+            # he_option's rules: the first line wins, kept within the bounds, spaces around '=' allowed
+            options.write_text("tribe_max = 300\ntribe_max=40\nroom_kept=5\n", encoding="ascii")
+            self.assertEqual(top.row_settings(game), (True, 256, 10))
+            options.write_text("tribe_max=-4\nroom_kept=x\n", encoding="ascii")
+            self.assertEqual(top.row_settings(game), (True, 0, 20))
+
+    def test_the_offer_uses_the_tribe_size_the_companion_keeps(self):
+        """Codex (#914): VvfpStartup keeps tribe_max at least HE_TRIBE_MIN and never into the room kept for
+        believers (slots less room_kept); the survey uses the same size, so a tribe at that size is not offered."""
+        startup = (ROOT / "native" / "vvfp_heathen_aging" / "vvfp_heathen_aging.c").read_text(encoding="utf-8")
+        self.assertIn("g_tribe_max = (int)g_slots - g_room > HE_TRIBE_MIN ? (int)g_slots - g_room : HE_TRIBE_MIN;",
+                      startup)
+        evo = EVO_H.read_text(encoding="utf-8")
+        for name, value in (("HE_ROOM_MIN", top.ROOM_MIN), ("HE_ROOM_MAX", top.ROOM_MAX),
+                            ("HE_ROOM_DEFAULT", top.ROOM_DEFAULT), ("HE_TRIBE_MIN", top.TRIBE_MIN)):
+            self.assertRegex(evo, rf"#define {name} {value}\b")
+        self.assertEqual(top.effective_tribe_max(246, 20, 150), 130)
+        self.assertEqual(top.effective_tribe_max(246, 20, 256), 236)
+        self.assertEqual(top.effective_tribe_max(5, 20, 150), 10)
+        self.assertEqual(top.effective_tribe_max(60, 20, 150), 60)
+        self.assertEqual(top.effective_tribe_max(0, 20, 150), 0)
+        self.assertFalse(top.Survey(tribe=130, tribe_max=top.effective_tribe_max(246, 20, 150)).offered)
+        self.assertTrue(top.Survey(tribe=110, tribe_max=top.effective_tribe_max(246, 20, 150)).offered)
+
+    def test_the_offer_needs_record_room_and_a_tribe_the_companion_acts_on(self):
+        """heathens_fit(): an arrival needs records free beyond room_kept; keep_topup(): a request is dropped while
+        no Heathen is alive and The Last Heathen (project 25, registered with 1 at 0x437171) is unsolved."""
+        self.assertFalse(top.Survey(tribe=10, tribe_max=60, spare=4).offered, "fewer than 5 records free")
+        self.assertEqual(top.Survey(tribe=10, tribe_max=60, spare=7).most(), 7)
+        self.assertEqual(top.Survey(tribe=10, tribe_max=60, spare=30).most(), 10)
+        self.assertFalse(top.Survey(tribe=0, tribe_max=60, dormant=True).offered)
+        inc = TRIBE_INC.read_text(encoding="utf-8")
+        self.assertIn("if (!puzzle_done(LAST_HEATHEN) && living_heathens() <= 0) {", inc)
+        aging = (ROOT / "native" / "vvfp_heathen_aging" / "vvfp_heathen_aging.c").read_text(encoding="utf-8")
+        self.assertIn("int spare = free_records() - g_room;", aging)
+        self.assertIn("#define LAST_HEATHEN 25 ", aging)
+        data = bytearray(0x20000)
+        name = 0x18000
+        entries = top.ln._entries
+        top.ln._entries = lambda game, blob: [name]
+        try:
+            self.assertTrue(top.dormant(bytes(data)), "a believer only, The Last Heathen unsolved")
+            struct.pack_into("<i", data, top.PROJECTS + 8 * top.LAST_HEATHEN, 1)
+            self.assertFalse(top.dormant(bytes(data)), "solved: the companion adds them")
+            struct.pack_into("<i", data, top.PROJECTS + 8 * top.LAST_HEATHEN, 0)
+            data[name + top.FACTION] = 1
+            self.assertFalse(top.dormant(bytes(data)), "a Heathen alive")
+        finally:
+            top.ln._entries = entries
+
+    def test_the_spare_records_count_every_loaded_record(self):
+        class Checker:
+            @staticmethod
+            def villager_offsets(game, data, hints):
+                return list(range(120))
+        load = top.tools.load_checker
+        top.tools.load_checker = lambda: Checker
+        try:
+            self.assertEqual(top.spare(b"", 150, 20), 10)
+            self.assertEqual(top.spare(b"", 256, 20), 116)
+            self.assertEqual(top.spare(b"", 130, 20), 0)
+        finally:
+            top.tools.load_checker = load
+
+    @unittest.skipUnless(STOCK_EXE.is_file(), "the stock executable is not present (inputs/)")
+    def test_the_slot_count_is_read_from_the_executable_as_the_companions_read_it(self):
+        self.assertEqual(top.slot_count(STOCK_EXE), 150)
+        with tempfile.TemporaryDirectory() as work:
+            self.assertEqual(top.slot_count(Path(work) / "missing.exe"), 150)
+            pe = bytearray(STOCK_EXE.read_bytes())
+            import pefile
+            info = pefile.PE(data=bytes(pe), fast_load=True)
+            manager, slots = info.get_offset_from_rva(0x94051), info.get_offset_from_rva(0x1F1E6)
+            struct.pack_into("<I", pe, manager, 0x800000)
+            struct.pack_into("<I", pe, slots, 256)
+            fake = Path(work) / "pop256.exe"
+            fake.write_bytes(bytes(pe))
+            self.assertEqual(top.slot_count(fake), 256)
+            struct.pack_into("<I", pe, slots, 150)
+            fake.write_bytes(bytes(pe))
+            self.assertEqual(top.slot_count(fake), 150, "both immediates must say 256")
 
     def test_the_companion_reads_it_once_and_never_before_the_last_heathen_with_none_alive(self):
         text = TRIBE_INC.read_text(encoding="utf-8")

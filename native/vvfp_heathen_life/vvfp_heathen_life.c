@@ -234,6 +234,10 @@
 /* The game. */
 #define G_GAME 0x425950u               /* cdecl: the village object */
 #define G_DIFFICULTY 0x17D54u          /* +: 0 the easiest */
+#define G_SPEED 0x17D7Cu               /* +: the game speed, PAUSED_SPEED and up while paused */
+#define PAUSED_SPEED 999               /* the pause adds 999 to the speed (0x41B562..0x41B57E), the unpause takes
+                                          it off (0x443412..0x44344C); the time routine 0x425E30 freezes the clock
+                                          from it (0x425E38) but still calls the life tick 0x472C90 (0x4260EB) */
 #define G_MEDICINE 0x51D5D0u           /* the tech levels 0x51D5CC, Medicine [1] */
 #define G_WEATHER 0x718EA0u            /* 2, 3, 5 rain (0x477040) */
 #define G_MAP 0x718EE8u                /* 320 x 320 cells; walk area = cell >> 4 & 0x7FF (0x477C30) */
@@ -481,6 +485,12 @@ static int raining(void) {
 static int easiest(void) {
     const unsigned char *game = ((game_fn)(UINT_PTR)G_GAME)();
     return game != NULL && *(const int *)(game + G_DIFFICULTY) == 0;
+}
+
+/* The game is paused: its speed carries the pause's 999 (see G_SPEED). */
+static int paused(void) {
+    const unsigned char *game = ((game_fn)(UINT_PTR)G_GAME)();
+    return game != NULL && *(const int *)(game + G_SPEED) >= PAUSED_SPEED;
 }
 
 static float skill(const unsigned char *record, int which) {
@@ -1633,7 +1643,7 @@ static int g_option_away_max, g_option_same_max, g_option_cooldown, g_option_out
    "even once the totems are torn down and puzzles solved").  Each Heathen's own time is measured on the real clock
    (GetTickCount) at every pick and at every pass of Heathen Aging's life tick (VvfpHeathenLifeUnit, idle passes
    included), so an outing longer than SHARE_STEP_MS is still counted in full; one gap counts at most SHARE_STEP_MS,
-   so a pause, a load or the menu is not counted.  It counts as away while their last look left the encampment,
+   so a load or the menu is not counted, and nothing is counted while the game is paused (paused()).  It counts as away while their last look left the encampment,
    else at the camp, over about the last
    SHARE_WINDOW_MS of play (both halved when the sum passes it).  At a pick a Heathen goes out while their share
    away is under out_percent() -- Normal 25, Quiet 15, Lively 35, or the options file's out_percent -- else stays at
@@ -1676,9 +1686,15 @@ static int cooldown(void) {
     return g_option_cooldown > 0 ? g_option_cooldown : 0;
 }
 
-/* The time since this Heathen's last pick, counted as away or at the camp by what that look was. */
+/* The time since this Heathen's last count, as away or at the camp by what their last look was.  Paused time is
+   never counted: the life tick still runs while the game is paused (see G_SPEED), so a pass then only moves the
+   mark on. */
 static void account(int index) {
     DWORD now = GetTickCount(), gap = now - g_seen_at[index];
+    if (paused()) {
+        g_seen_at[index] = now;
+        return;
+    }
     if (gap > SHARE_STEP_MS) {
         gap = SHARE_STEP_MS;
     }

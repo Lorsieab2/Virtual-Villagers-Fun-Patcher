@@ -58,6 +58,7 @@ PUZZLE_PROGRESS, PUZZLE_NEEDED = 0x51E008, 0x51DF30
 SITE_OBJECTS = {3: 0x51DAB0, 4: 0x51DB40, 5: 0x51DC50}     # 0x4CBDC0: CClothingHut, CLoveShack, CNurseryHut
 GAME_OBJECT = 0x30000000
 DIFFICULTY, NONI, CROPS = 0x17D54, 0x17D58, 0x17D5C
+SPEED = 0x17D7C                                       # the game speed; 999 and up while paused
 PICK_SITE, PICK_FRAME = 0x46F0BA, 0x10
 RAND, GAME, TEXTS, TEXT, STOP, START, POSITION, HEATHEN_AI = (
     0x403660, 0x425950, 0x450D40, 0x4506D0, 0x473440, 0x473590, 0x466350, 0x46E9E0)
@@ -1088,6 +1089,28 @@ class Pace(_Base):
             camp.unit(r, HE_LIFE_IDLE | HE_LIFE_ROW)
         texts = [t for t, _ in self.picks(camp, r, 20)]
         self.assertFalse(set(texts) & AWAY_FIRST, texts)
+
+    def test_paused_time_is_never_counted(self):
+        # The game's pause adds 999 to the speed at game +0x17D7C (0x41B562..0x41B57E); the time routine 0x425E30
+        # freezes the clock from it but still calls the life tick (0x4260EB), so its passes then count nothing.
+        # The same ten minutes as above, paused: the Heathen goes out again within the next 20 picks.
+        camp = Camp(options="show_percent=100\naway_max=64\nsame_action_max=64\n")
+        for puzzle in OPEN_ALL:
+            camp.solve(puzzle)
+        r = camp.villager(3)
+        text = ""
+        for _ in range(200):
+            (text, _), = self.picks(camp, r, 1)
+            if text in AWAY_FIRST:
+                break
+        self.assertIn(text, AWAY_FIRST)
+        camp.put32(GAME_OBJECT + SPEED, 999 + 6)            # paused at speed 6
+        for _ in range(60):
+            camp.clock += 10000
+            camp.unit(r, HE_LIFE_IDLE | HE_LIFE_ROW)
+        camp.put32(GAME_OBJECT + SPEED, 6)                  # unpaused
+        texts = [t for t, _ in self.picks(camp, r, 20)]
+        self.assertTrue(set(texts) & AWAY_FIRST, texts)
 
     def test_each_heathen_waits_its_cool_down_between_outings(self):
         camp = Camp(options="show_percent=100\nouting_cooldown=5\nout_percent=100\n")
