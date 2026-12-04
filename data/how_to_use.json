@@ -1706,7 +1706,7 @@
         "How many times as often the game's own island events come with the More Frequent Island Events patch: 0.1 to 10 in steps of 0.1, 4 unless you move it.",
         "The slider reads -10 (a tenth) to 10 (10 times); 1, the middle, is the normal game, and -2 is half. Drag it or type the number in the box (then press Enter).",
         "The wait between events is divided by it: at 10, The Secret City's 8 to 15 hours become 48 to 90 minutes.",
-        "It is written into each game the next time you patch with More Frequent Island Events ticked; patch again after changing it. Owner's Defaults sets it to 2.",
+        "It is written into each game the next time you patch with More Frequent Island Events ticked; patch again after changing it. Owner's Defaults sets it to 4.",
         "It does nothing while the patch is not ticked."
       ]
     },
