@@ -45,6 +45,10 @@ SHEEN_MAX, SHEEN_POWER, SHEEN_CHROMA = 0.15, 0.9, 0.15
 # Less light on Ebony (the owner, 2026-12-01, chose 85%): a tone named here keeps only this share of how far its lit
 # skin rises above the tone's own lightness; the same rule and numbers as scripts/skin_tone_preview.py.
 LIT_KEEP = {"Ebony": 0.85}
+# A tone whose SHADOWS take another color's hue and chroma, more the deeper the shadow (the owner, 2026-12-04, of
+# Porcelain: "mske porcelain more like this but the shading can stay pink" -- its lit skin #fbe3d7, its shading the
+# pink of the earlier Porcelain #f2cfcf).
+SHADOW_TINT = {"Porcelain": "#f2cfcf"}
 
 
 def sheen_gain(L):
@@ -418,6 +422,10 @@ def shade(offset, tone, down, up):
     if out_L > L:
         out_L = L + LIT_KEEP.get(_name, 1.0) * (out_L - L)
     depth = min(max(-offset / max(down, 1e-6), 0.0), 1.0)
+    if _name in SHADOW_TINT and depth > 0:
+        _tl, tint_c, tint_h = vv_skin_tones._oklch(SHADOW_TINT[_name])
+        c = c + (tint_c - c) * depth
+        hue = hue + ((tint_h - hue + 180) % 360 - 180) * depth
     return oklch_to_rgb(out_L, c * (1 + SHADOW_CHROMA * depth) * (1 + SHEEN_CHROMA * lit), hue, CHROMA_FLOOR * c, L)
 
 

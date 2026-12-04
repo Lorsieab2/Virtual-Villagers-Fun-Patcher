@@ -54,8 +54,62 @@ class Table(unittest.TestCase):
 
     def test_names(self) -> None:
         self.assertEqual(tones.tone_name(5), "Copper")
-        self.assertEqual(tones.tone_name(0), "Game's own")
-        self.assertEqual(tones.tone_name(tones.TONE_GAMES_OWN), "Game's own")
+        self.assertEqual(tones.tone_name(0), "Default/Base Game")
+        self.assertEqual(tones.tone_name(tones.TONE_GAMES_OWN), "Default/Base Game")
+
+    def test_porcelain_is_the_owners_lighter_one(self) -> None:
+        """The owner, 2026-12-04: Porcelain lit #fbe3d7, its shading the pink of #f2cfcf."""
+        import vv_skin_tone_art as art
+        self.assertEqual(tones.TONE_TABLE[0][:2], ("Porcelain", "#fbe3d7"))
+        self.assertEqual(art.SHADOW_TINT, {"Porcelain": "#f2cfcf"})
+        lit = art.shade(0.0, tones.TONE_TABLE[0], 0.2, 0.1)
+        deep = art.shade(-0.2, tones.TONE_TABLE[0], 0.2, 0.1)
+        self.assertGreater(deep[0] - deep[2], lit[0] - lit[2] - 1, "the shadow is no less pink than the lit skin")
+
+
+class Scale(unittest.TestCase):
+    """The owner, 2026-12-04: "Game default's skin tone is considered a tone, sort it by color within the skin tone
+    scale. it can be inherited by villagers too." """
+
+    def test_the_game_s_own_place(self) -> None:
+        # The owner, 2026-12-04: "i think default should be skin tone 1, then porcelain etc."
+        for game in range(1, 6):
+            self.assertEqual(tones.scale(game), [15, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+
+    def test_rank_and_tone_are_one_to_one(self) -> None:
+        for game in range(1, 6):
+            for place in range(1, tones.SCALE + 1):
+                self.assertEqual(tones.rank(game, tones.tone_at(game, place)), place)
+            for bad in (0, 11, 14, 16, -1):
+                self.assertEqual(tones.rank(game, bad), 0)
+
+    def test_the_dll_has_the_same_places(self) -> None:
+        text = RULES_H.read_text(encoding="utf-8")
+        self.assertIn("(void)game;" + chr(10) + "    return 1;", text)
+        self.assertIn("#define VVFP_SKIN_TONE_SCALE (VVFP_SKIN_TONE_COUNT + 1)", text)
+
+
+class RandomInheritance(unittest.TestCase):
+    """The owner, 2026-12-04: a Random inheritance toggle with a "chance of random skin tone" slider; Owner's
+    Defaults on at 100 "for every single game"."""
+
+    def test_the_chance(self) -> None:
+        for game in (1, 5):
+            for rr in range(100):
+                for rn in range(11):
+                    self.assertEqual(tones.newborn(game, 6, 2, 0, rr, 50, 1, rn), tones.inherit(game, 6, 2, 50, 1, rn))
+                    self.assertEqual(tones.newborn(game, 6, 2, 100, rr, 50, 1, rn), tones.tone_at(game, rn + 1))
+            got = {tones.newborn(game, 6, 2, 100, 0, 50, 1, rn) for rn in range(11)}
+            self.assertEqual(got, set(range(1, 11)) | {15}, "all eleven, Default/Base Game included")
+
+    def test_the_file(self) -> None:
+        self.assertEqual(tones.random_text(0), "0\n")
+        self.assertEqual(tones.random_text(100), "100\n")
+        for bad in (101, -1, True, "3", 2.0):
+            with self.assertRaises(ValueError):
+                tones.random_text(bad)
+        text = RULES_H.read_text(encoding="utf-8")
+        self.assertIn(f'#define VVFP_SKIN_TONE_RANDOM_FILE "{tones.RANDOM_FILE}"', text)
 
     def test_the_dll_has_the_same_numbers(self) -> None:
         text = RULES_H.read_text(encoding="utf-8")
@@ -91,17 +145,20 @@ class PreferredTone(unittest.TestCase):
     villagers get; the rest random."""
 
     def test_no_preference_is_every_tone_alike(self) -> None:
-        for preferred in (0, 11, 15, -1):
-            self.assertEqual([tones.random_tone(preferred, r100, rn) for r100 in (0, 99) for rn in range(10)],
-                             list(range(1, 11)) * 2)
+        for game in (1, 5):
+            for preferred in (0, 11, 14, -1):
+                self.assertEqual([tones.random_tone(game, preferred, r100, rn) for r100 in (0, 99) for rn in range(11)],
+                                 tones.scale(game) * 2)
 
     def test_four_in_five_get_the_preferred_tone(self) -> None:
-        for preferred in range(1, tones.TONE_COUNT + 1):
-            got = [tones.random_tone(preferred, r100, rn) for r100 in range(100) for rn in range(90)]
-            self.assertEqual(got.count(preferred), 80 * 90)
-            rest = [t for t in got if t != preferred]
-            self.assertEqual({t: rest.count(t) for t in set(rest)},
-                             {t: 20 * 10 for t in range(1, 11) if t != preferred}, "the rest: the other nine alike")
+        for game in (1, 5):
+            for preferred in list(range(1, tones.TONE_COUNT + 1)) + [15]:
+                got = [tones.random_tone(game, preferred, r100, rn) for r100 in range(100) for rn in range(100)]
+                self.assertEqual(got.count(preferred), 80 * 100)
+                rest = [t for t in got if t != preferred]
+                self.assertEqual({t: rest.count(t) for t in set(rest)},
+                                 {t: 20 * 10 for t in tones.scale(game) if t != preferred},
+                                 "the rest: the other ten alike")
 
     def test_the_percent_is_the_dlls(self) -> None:
         text = (ROOT / "native" / "vvfp_skin_tones" / "skin_tone_rules.h").read_text(encoding="utf-8")
@@ -111,40 +168,50 @@ class PreferredTone(unittest.TestCase):
     def test_the_file(self) -> None:
         self.assertEqual(tones.choice_text(0), "0\n")
         self.assertEqual(tones.choice_text(10), "10\n")
-        for bad in (11, -1, True, "3", 2.0):
+        self.assertEqual(tones.choice_text(15), "15\n")
+        for bad in (11, 14, -1, True, "3", 2.0):
             with self.assertRaises(ValueError):
                 tones.choice_text(bad)
 
 
 class Inherit(unittest.TestCase):
-    def test_it_is_the_head_rule_on_the_tone_numbers(self) -> None:
-        """Wherever both parents have a tone and the head rule stays inside 1..COUNT, a tone is the head the
-        games would roll; outside, it is held to the range as the head is held to 0..29."""
-        n = tones.TONE_COUNT
-        for father in range(1, n + 1):
-            for mother in range(1, n + 1):
-                for r100 in (0, 4, 5, 50, 99):
-                    for r3 in range(3):
-                        for rn in range(n):
-                            got = tones.inherit(father, mother, r100, r3, rn)
-                            self.assertTrue(1 <= got <= n)
-                            if r100 < 5:
-                                self.assertEqual(got, rn + 1)                   # any tone, each as likely
-                            else:
-                                head = tones.head_rule(father, mother, r100, r3, rn, count=30)
-                                self.assertEqual(got, min(max(head, 1), n))
+    def test_it_is_the_head_rule_on_the_ranks(self) -> None:
+        """The head rule on each tone's place in the game's scale, held to the scale; 5 in 100 any of the eleven."""
+        for game in (1, 3, 5):
+            line = tones.scale(game)
+            for father in line:
+                for mother in line:
+                    for r100 in (0, 4, 5, 50, 99):
+                        for r3 in range(3):
+                            for rn in range(tones.SCALE):
+                                got = tones.inherit(game, father, mother, r100, r3, rn)
+                                if r100 < 5:
+                                    self.assertEqual(got, line[rn])
+                                else:
+                                    a, b = line.index(father), line.index(mother)
+                                    head = tones.head_rule(a + 1, b + 1, r100, r3, rn, count=30)
+                                    self.assertEqual(got, line[min(max(head, 1), tones.SCALE) - 1])
+
+    def test_default_base_game_is_inherited(self) -> None:
+        for game in (1, 5):
+            base = tones.base_rank(game)
+            for r3 in range(3):
+                self.assertEqual(tones.inherit(game, 15, 15, 50, r3, 0), tones.tone_at(game, base + r3 - 1))
 
     def test_a_parent_not_known(self) -> None:
-        for r3 in range(3):
-            self.assertEqual(tones.inherit(0, 6, 50, r3, 0), 5 + r3)        # the other parent's tone, +-1
-            self.assertEqual(tones.inherit(6, 0, 50, r3, 0), 5 + r3)
-            self.assertEqual(tones.inherit(99, 6, 50, r3, 0), 5 + r3)       # 15, the game's own chosen, is not a tone either
-        self.assertEqual({tones.inherit(0, 0, 50, 1, rn) for rn in range(10)}, set(range(1, 11)))
+        for game in (1, 5):
+            for r3 in range(3):
+                want = tones.tone_at(game, tones.rank(game, 6) + r3 - 1)
+                self.assertEqual(tones.inherit(game, 0, 6, 50, r3, 0), want)        # the other parent's, +-1
+                self.assertEqual(tones.inherit(game, 6, 0, 50, r3, 0), want)
+                self.assertEqual(tones.inherit(game, 99, 6, 50, r3, 0), want)
+            self.assertEqual({tones.inherit(game, 0, 0, 50, 1, rn) for rn in range(11)}, set(tones.scale(game)))
 
     def test_nothing_depends_on_which_parent(self) -> None:
-        for a in range(1, 11):
-            for b in range(1, 11):
-                self.assertEqual(tones.inherit(a, b, 50, 1, 0), tones.inherit(b, a, 50, 1, 0))
+        for game in (1, 5):
+            for a in tones.scale(game):
+                for b in tones.scale(game):
+                    self.assertEqual(tones.inherit(game, a, b, 50, 1, 0), tones.inherit(game, b, a, 50, 1, 0))
 
 
 class HeadRule(unittest.TestCase):
@@ -282,11 +349,11 @@ class HeadRule(unittest.TestCase):
         self.assertIn("head = base + game_rand(3) - 1;", source)
         rules = (ROOT / "native" / "vvfp_skin_tones" / "skin_tone_rules.h").read_text(encoding="utf-8")
         self.assertIn("if (r100 % 100u < 5u || (father == 0 && mother == 0)) {", rules)
-        self.assertIn("tone = (father + mother) / 2 + (int)(r3 % 3u) - 1;", rules)
-        for mother in range(1, 11):                 # the mother's alone: the missing father counts as her
+        self.assertIn("rank = (father + mother) / 2 + (int)(r3 % 3u) - 1;", rules)
+        line = tones.scale(1)
+        for k, mother in enumerate(line):           # the mother's alone: the missing father counts as her
             for r3 in range(3):
-                self.assertEqual(tones.inherit(0, mother, 50, r3, 0),
-                                 max(1, min(10, mother + r3 - 1)))
+                self.assertEqual(tones.inherit(1, 0, mother, 50, r3, 0), line[max(0, min(10, k + r3 - 1))])
 
     def test_parentage_export_tells_the_tones(self) -> None:
         """Parentage Export calls the conception and the birth (native/shared/skin_tone.h): the conception
@@ -363,17 +430,22 @@ class Harness(unittest.TestCase):
         seen = 0
         for line in text.splitlines():
             if line.startswith("INHERIT "):
-                father, mother, r100, r3, rn, got = (int(v) for v in line.split()[1:])
-                self.assertEqual(got, tones.inherit(father, mother, r100, r3, rn), line)
+                game, father, mother, r100, r3, rn, got = (int(v) for v in line.split()[1:])
+                self.assertEqual(got, tones.inherit(game, father, mother, r100, r3, rn), line)
                 seen += 1
-        self.assertEqual(seen, 12 * 12 * 5 * 3 * 3)
-        randoms = 0
+        self.assertEqual(seen, 2 * 16 * 16 * 5 * 3 * 3)
+        randoms = newborns = 0
         for line in text.splitlines():
             if line.startswith("RANDOM "):
-                preferred, r100, rn, got = (int(v) for v in line.split()[1:])
-                self.assertEqual(got, tones.random_tone(preferred, r100, rn), line)
+                game, preferred, r100, rn, got = (int(v) for v in line.split()[1:])
+                self.assertEqual(got, tones.random_tone(game, preferred, r100, rn), line)
                 randoms += 1
-        self.assertEqual(randoms, 12 * 34 * 12)
+            if line.startswith("NEWBORN "):
+                game, pct, rr, rn, got = (int(v) for v in line.split()[1:])
+                self.assertEqual(got, tones.newborn(game, 6, 2, pct, rr, 50, 1, rn), line)
+                newborns += 1
+        self.assertEqual(randoms, 2 * 16 * 34 * 12)
+        self.assertEqual(newborns, 2 * 3 * 12 * 12)
 
 
 # The Change Appearance windows that offer the Skin tone row (native/shared/skin_tone.h), game by game.

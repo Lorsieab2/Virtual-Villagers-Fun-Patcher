@@ -134,8 +134,8 @@ FOUNDATION_OUTPUT = (
     # Change sex warning no longer says a born-male villager won't conceive (merged with main, 2026-11-26).
 # Recertified for Skin Tones (native/shared/sex_change.h, 2026-11-28): "VVFP Skin Tones.dll" is told of a sex change
 # too, so a villager keeps their tone and birth tone; nothing else changed.
-SOURCE_SHA256 = "1D27553FC843C2D1585BE6BF67D21C1B19FEBACDBA7DA31A4B8466B7599F197B"
-SOURCE_SIZE = 2027008
+SOURCE_SHA256 = "C0B64BEECBC917FD8F97F4192B303B1B8FA94FF08B4D1EAD4BA9F82071A7149A"
+SOURCE_SIZE = 2027520
 TARGET_COUNTS = {201: 26, 202: 2, 203: 31}
 PUBLIC_TARGET_COUNTS = {201: 46, 202: 26, 203: 31}
 
