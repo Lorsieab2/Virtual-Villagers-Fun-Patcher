@@ -59,11 +59,32 @@ class PatcherSheen(unittest.TestCase):
                 self.assertEqual(now[2], before[row[0]][2], (row[0], "every other tone is unchanged"))
 
 
+    def test_ebony_lit_skin_is_softly_capped(self):
+        # the owner, 2026-12-04: Ebony "lightens the skin too much" on some sprites -> chose "B: medium cap"
+        self.assertEqual(art.LIT_CAP, {"Ebony": 0.12})
+        ebony = next(row for row in tones.TONE_TABLE if row[0] == "Ebony")
+        old = dict(art.LIT_CAP)
+        try:
+            art.LIT_CAP.clear()
+            before = [art.shade(o, ebony, 0.2, 0.3) for o in (-0.1, 0.0, 0.05, 0.3)]
+        finally:
+            art.LIT_CAP.update(old)
+        now = [art.shade(o, ebony, 0.2, 0.3) for o in (-0.1, 0.0, 0.05, 0.3)]
+        self.assertEqual(now[:2], before[:2], "shadows and the middle stay as they were")
+        self.assertLess(sum(now[3]), sum(before[3]), "the lightest skin is darker than it was")
+        self.assertGreater(sum(now[3]), sum(now[2]), "and still lighter than a less lit pixel (order kept)")
+        self.assertLessEqual(art.lightness(*now[3]) - ebony[2], 0.12 + 0.01, "never more than the cap above Ebony")
+        for row in tones.TONE_TABLE:
+            if row[0] != "Ebony":
+                self.assertNotIn(row[0], art.LIT_CAP, "every other tone is uncapped")
+
+
 @unittest.skipUnless(HAVE, "numpy is missing")
 class WorkbenchMatchesPatcher(unittest.TestCase):
     def test_the_patcher_and_the_workbench_shade_alike(self):
         self.assertEqual(core.SHEEN_MAX, art.SHEEN_MAX)
         self.assertEqual(core.LIT_KEEP, art.LIT_KEEP)
+        self.assertEqual(core.LIT_CAP, art.LIT_CAP)
         for k, row in enumerate(tones.TONE_TABLE):
             for offset in np.linspace(-0.25, 0.25, 51):
                 a = np.asarray(core.shade(np.array([offset]), core.TONES[k], 0.2, 0.18))[0]
