@@ -8946,10 +8946,11 @@ static int cg_predicted(const ce_adapter *a, int game, const unsigned char *e, i
         /* 48: a loss never changes sides (a believer stops at 1, a Heathen at CG_FAITH_FLOOR_HEATHEN), the side
            and the Faith as an earlier page's conversion leaves them (cg_sim_convert) */
         lo = rolled >= 0 ? -100 : (cg_sim_heathen(game, who, record) ? CG_FAITH_FLOOR_HEATHEN : 1);
-        if (rolled < 0 && cg_sim_heathen(game, who, record)
-            && !(e[1] < (unsigned int)cg_g.n_role && (cg_role_at(&cg_g, e[1])[13] & CG_ROLE_HEATHEN_ROW))) {
-            return 0;                  /* a Heathen by then on a role outside the row: vanilla's list, no loss
-                                          (cg_effect_on refuses it), so the page promises none */
+        if (rolled < 0 && cg_sim_heathen(game, who, record) && !(cg_role_at(&cg_g, who)[13] & CG_ROLE_HEATHEN_ROW)) {
+            /* a Heathen by then on a role outside the row: vanilla's list, no loss (cg_effect_on refuses it), so
+               the page promises none.  The resolved role, as cg_effect_on is given it (an alias or "other" role's
+               own spec never has the row bits: Codex on #912). */
+            return 0;
         }
         hi = 100;
         break;

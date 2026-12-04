@@ -103,13 +103,16 @@ class FaithAfterAConversion(unittest.TestCase):
 
     ROW = "vv5_heathen_tribe_evolution"       # folds "Heathens can be selected in Island Events"
 
-    def run_graph(self, effects: list, *, faith: int, heathens: str = "never") -> tuple[int, int, str]:
-        """A believer at `faith` takes `effects` on one page: (Faith after, the side, the words shown)."""
+    def run_graph(self, effects: list, *, faith: int, heathens: str = "never", heathen: bool = False,
+                  alias: bool = False) -> tuple[int, int, str]:
+        """A villager at `faith` (a Heathen with `heathen`) takes `effects` on one page; `alias` adds "chosen", an
+        alias of subject: (Faith after, the side, the words shown)."""
         if not have_stock("vv5"):
             self.skipTest("no New Believers")
         from test_story_cie_graph_runtime_v6 import compiled
         g = {"format": "vvfp-cie-graph", "version": 6, "title": "Faith Test", "games": [5],
-             "roles": {"subject": {"kind": "villager", "min_age": 18, "heathens": heathens}},
+             "roles": {"subject": {"kind": "villager", "min_age": 18, "heathens": heathens},
+                       **({"chosen": {"kind": "alias", "of": ["subject"]}} if alias else {})},
              "start": "p", "nodes": {"p": {"text": "(Name) thinks it over.", "effects": effects}}}
         r = V6("vv5", [(0, "m", 30, "Adam", 0, False)])
         p = r.p
@@ -120,7 +123,7 @@ class FaithAfterAConversion(unittest.TestCase):
         p.write(buf, text.encode("ascii") + b"\0")
         p.export("VvfpStoryProbeInstalledPatches", 5, buf)
         p.put32(record + ROLE, 0)
-        p.write(record + HEATHEN, b"\0")
+        p.write(record + HEATHEN, b"\1" if heathen else b"\0")
         p.put32(record + FAITH, faith & 0xFFFFFFFF)
         # The game's setter sets the Faith (0x467F90), the faction setter the side (0x466880).
         p.stub(SET_FAITH, lambda q: (q.put32(q.reg("ecx") + FAITH, q.arg(0)), (0, 8))[1])
@@ -144,6 +147,13 @@ class FaithAfterAConversion(unittest.TestCase):
     def test_apostasy_then_a_loss_on_a_believers_role(self):
         after, side, words = self.run_graph(self.LEAVE_THEN_LOSE, faith=1)
         self.assertEqual((after, side), (-10, 1), words)
+
+    def test_a_loss_through_an_alias_of_a_heathens_only_role(self):
+        # Codex on #912: the prediction reads the resolved role's row bits (the alias's own spec has none), as the
+        # run-time guard does -- a Heathen at -20 cast through `chosen` loses 10.
+        after, side, words = self.run_graph([{"do": "faith", "role": "chosen", "amount": -10}],
+                                            faith=-20, heathens="only", heathen=True, alias=True)
+        self.assertEqual((after, side), (-30, 1), words)
 
 
 class FaithLossCompiler(unittest.TestCase):
