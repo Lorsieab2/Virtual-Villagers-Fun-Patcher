@@ -793,6 +793,16 @@ def face_features(game, stem, new):
             side[:fy[0] + (fy[-1] - fy[0]) // 3 if len(fy) else 0] = False
             pupils |= side
             eye_whites = (Lv > 0.72) & (C < 0.03) & (A[ys, xs] > 0) & pupils
+            # an eye white lies level with the pupils (a row above or below at most): on a very pale face the
+            # near-white skin of the eyelids and the eye corners is skin
+            low_small = small.copy()
+            if len(fy):
+                low_small[:fy[0] + (fy[-1] - fy[0]) // 3] = False
+            py = np.nonzero(low_small.any(1))[0]
+            if len(py):
+                band = np.zeros_like(m)
+                band[max(py.min() - 1, 0):py.max() + 2] = True
+                eye_whites &= band
             # hair is never skin, light, blond, grey or red (the owner through the audit of 2026-12-04): the face's
             # own skin is sampled where it must be -- the cheeks under the eyes, or the neck in a back view -- and
             # only the mask that is that skin (or its highlight or shading, joined to it) is kept
@@ -849,8 +859,10 @@ def face_features(game, stem, new):
                         # blond hair, but smooth)
                         yellower = (signed > max(gap / 2, 10)) & (C > 0.03) & rough
                     elif gap < -12:
+                        # (and about as dark as that hair: the face's own orange shading at its edge, beside the
+                        # hair, is redder than the cheeks too but much lighter than the hair)
                         yellower = ((signed < min(gap / 2, -10)) & (C > 0.05) & (dd > 0.06) & rough
-                                    & (Lv < np.median(cheek[:, 0]) - 0.12))
+                                    & (Lv < np.median(cheek[:, 0]) - 0.12) & (Lv < np.median(Lv[hp]) + 0.12))
                 # a smooth highlight, or smooth shading near the skin's hue
                 light = ~rough & (C > medC * 0.5) & ((Lv > np.median(cheek[:, 0])) | (hue_off < 25))
                 skin_like = m & ((dd <= 0.05) | tone | light) & ~yellower
@@ -859,7 +871,8 @@ def face_features(game, stem, new):
                 # only where the face seldom is (under half of all heads have skin there in this frame): the
                 # face's own highlights and shading inside the face stay skin
                 apart = m & ~np.isin(lab_s, keep_ids[keep_ids > 0])
-                unlike = (dd > 0.08) & (rough | (Lv < np.median(cheek[:, 0]) - 0.25) | (C < medC * 0.5))
+                cl = np.median(cheek[:, 0])
+                unlike = (dd > 0.08) & (rough | (Lv < cl - 0.25) | ((C < medC * 0.5) & (Lv < cl - 0.05)))
                 hair_cut = apart & ((rf[:, xs] < 0.5) | unlike | yellower)
                 # and hair the colour of the skin, joined to it: where hardly any head has skin in this frame
                 # (under 15 in 100), more than two pixels from where most have, and drawn in strands or more than
@@ -867,32 +880,69 @@ def face_features(game, stem, new):
                 far = ndimage.distance_transform_edt(~ref) > 6
                 hair_cut |= (m & (rf[:, xs] < 0.15) & (rough | far)
                              & ~ndimage.binary_dilation(rf[:, xs] >= 0.4, N8, iterations=2))
+                # never where nearly every head has skin (80 in 100): the chin, jaw, neck and middle of the face
+                hair_cut &= rf[:, xs] < 0.8
+                # nor the face's own light rim beside the hair (the owner's Ebony check, 2026-12-04: a light band at
+                # the outer eye corners, the jaw and the chin): no darker than the cheeks' middle by more than 0.20,
+                # the skin's own hue and colourfulness, strands or not (beside the hair every pixel is rough)
+                hair_cut &= ~(~yellower & (hue_off < 20) & (C > medC * 0.6) & (C < medC * 1.6)
+                              & (Lv > cl - 0.20))
+                # and its orange shading beside red-brown hair: redder than the cheeks (up to 45 degrees) but
+                # lighter than that hair by more than 0.12, where a face often is (35 heads in 100: not orange hair
+                # on top of the head)
+                if hp.sum() >= 10:
+                    hair_cut &= ~(~yellower & (hue_off < 45) & (C > medC * 0.6) & (C < medC * 1.6)
+                                  & (Lv > np.median(Lv[hp]) + 0.12) & (Lv > cl - 0.45) & (rf[:, xs] >= 0.35)
+                                  & ndimage.binary_dilation(m & (dd <= 0.05), N8))
                 m[hair_cut] = False
                 if hair_cut.any():
                     out[r] = out.get(r, 0) + int(hair_cut.sum())
             inner = ndimage.binary_erosion(m, N8) & op & (rf[:, xs] >= 0.5)
             if inner.sum() >= 15:
                 face = lc[inner & (Lv >= 0.22)] if (inner & (Lv >= 0.22)).sum() >= 15 else lc[inner]
+            # the face's colours are skin: hair the old marks painted over the forehead or the side of the face
+            # (grey or white hair most of all) is not one of them, else the fill below grows into it -- so a colour
+            # nearer the head's own hair than the cheeks' skin is left out
+            pale_face = np.median(cheek[:, 0]) > 0.85     # a very pale face (its cheeks lighter than 0.85)
+            if ref.sum() >= 6 and hp.sum() >= 10:
+                near_skin = (dist_to(subsample(cheek, 800, 14), face)
+                             <= dist_to(subsample(lc[hp], 800, 15), face))
+                if near_skin.sum() >= 15:
+                    face = face[near_skin]
             # every skin pixel of the face goes in, highlights and light patches too (the owner, 2026-12-04: "reads
             # like he has vitiligo with the coloring. Not all the skin is colored"): the holes and gaps inside the
             # face that are its colour (within 0.06) or a lighter highlight of its hue; the features come out below
             fs = subsample(face, 800, 10)
             medL = np.median(face[:, 0])
             region = ndimage.binary_fill_holes(ndimage.binary_closing(m, N8, iterations=2)) & op
-            for step in range(4):           # the holes, then out into gaps open to the hair, a pixel a step
+            # around the eyes of a very pale face (its cheeks lighter than 0.85), the near-white eyelids and eye
+            # corners are skin: the rows from two above the eye whites to two below, five pixels either side
+            around = np.zeros_like(m)
+            ewy, ewx = np.nonzero(eye_whites)
+            if len(ewy) and pale_face:
+                around[max(ewy.min() - 2, 0):ewy.max() + 3, max(ewx.min() - 5, 0):ewx.max() + 6] = True
+            # the holes first, on their own; then out into gaps open to the hair, a pixel a step, for four steps
+            # (always at least the first: a face with no holes, or none of its colour, still grows to its edge)
+            for step in range(5):
                 cand = (region if step == 0 else ndimage.binary_dilation(m, N8)) & op & ~m & ~eye_whites
                 if not bald:
                     cand &= rf[:, xs] >= 0.3      # never out into where hair usually is
                 if not cand.any():
+                    if step == 0:
+                        continue
                     break
                 ok = (dist_to(fs, lc[cand]) <= 0.05) | ((Lv[cand] > medL) & (hue_off[cand] < 20)
                                                          & (C[cand] > medC * 0.5) & (C[cand] < medC * 1.6))
                 # and its smooth shading: the skin's hue, darker, not drawn in strands (the features come out below)
                 ok |= (~rough[cand] & (hue_off[cand] < 25) & (Lv[cand] > max(medL - 0.30, 0.45))
                        & (C[cand] > medC * 0.5) & (C[cand] < medC * 1.8))
+                # (with some of the skin's colour: grey or white hair over the brows is not an eyelid)
+                ok |= around[cand] & (Lv[cand] > 0.35) & (C[cand] >= medC * 0.3) & (C[cand] < medC * 1.6)
                 grow = np.zeros_like(m)
                 grow[cand] = ok & ~yellower[cand]       # never back into the hair cut above
                 if not grow.any():
+                    if step == 0:
+                        continue
                     break
                 m |= grow
                 filled[r] = filled.get(r, 0) + int(grow.sum())
@@ -903,6 +953,12 @@ def face_features(game, stem, new):
             d[m] = dist_to(subsample(face, 800, 8), lc[m])
             dark = m & (Lv < np.percentile(face[:, 0], 5) - 0.05) & (d > 0.10)
             iris = m & ndimage.binary_dilation(eye_whites, N8) & (Lv < np.median(face[:, 0]) - 0.10) & (d > 0.05)
+            # (not the face's own orange shading at the eye's outer corner: redder than the skin by 20 to 60
+            # degrees -- a blond brow is not --, as colourful, and lighter than 0.50: the irises are black, grey,
+            # blue, green or a dark brown)
+            redder = (fh - np.degrees(np.arctan2(bb, aa)) + 180) % 360 - 180
+            orange_rim = (redder > 20) & (redder < 60) & (C > medC * 0.6) & (C < medC * 1.6) & (Lv > 0.50)
+            iris &= ~orange_rim
             # the face's own outline against the background is skin shading, not a feature
             rim = ndimage.binary_dilation(A[ys, xs] == 0, N8)
             grey = m & (C < 0.035) & (d > 0.08)      # grey or white hair stays hair
@@ -910,16 +966,30 @@ def face_features(game, stem, new):
             # than its face, by half
             hair_px = op & ~ndimage.binary_dilation(m, N8, iterations=2) & ~eye_whites
             hair = m & False
+            # the face's orange rim beside red-brown hair is that hair's hue (and redder than the face), but much
+            # lighter than it: skin, not hair nor a lip
+            # (on the face's edge only, its outermost pixels: a lip inside the face is no rim)
+            # and beside the face's own skin (an orange hair highlight is not)
+            rim_skin = (orange_rim & ~ndimage.binary_erosion(ndimage.binary_fill_holes(m), N8)
+                        & ndimage.binary_dilation(m & (d <= 0.05), N8))
+            if hair_px.sum() >= 15:
+                rim_skin &= Lv > np.median(Lv[hair_px]) + 0.15
+            coloured &= ~rim_skin
             if hair_px.sum() >= 15:
                 dh = np.full(m.shape, np.inf)
                 dh[m] = dist_to(subsample(lc[hair_px], 800, 9), lc[m])
                 # drawn in strands, or dark, or grey -- not a smooth coloured highlight
-                hair = m & (dh * 2 < d) & (d > 0.04) & (rough | (Lv < medL - 0.25) | (C < medC * 0.5))
+                hair = m & (dh * 2 < d) & (d > 0.04) & (rough | (Lv < medL - 0.25)
+                                                        | ((C < medC * 0.5) & (Lv < medL - 0.05)))
+                hair &= ~rim_skin
+
             # nothing near-black is skin: pupils, lashes and black hair the old marks painted
             black = m & (Lv < 0.22)
             # and grey or dark-grey hair: much greyer than the cheeks (under 40 in 100 of their chroma) and unlike
             # the face, or dark and greyish
-            black |= m & (((C < medC * 0.4) & (d > 0.05)) | ((Lv < medL - 0.25) & (C < medC * 0.6)))
+            # (a very pale face's own near-white highlights are lighter than its middle, grey hair is darker)
+            black |= m & (((C < medC * 0.4) & (d > 0.05) & (Lv < medL - 0.05))
+                                    | ((Lv < medL - 0.25) & (C < medC * 0.6)))
             gone = whites | iris | grey | hair | ((coloured | dark | black) & ~rim)
             # where the eyes are, the brows above them, and the nose and mouth below them (the owner, 2026-12-04:
             # "Mens heads need work esp in ligher tones bc their facial features are getting erased/colored"):
@@ -939,10 +1009,17 @@ def face_features(game, stem, new):
                 # (a line is darker than the pixels around it -- broad shading of the eyelids, cheeks and chin
                 # is not a line)
                 line = (ndimage.grey_closing(np.where(op, Lv, 1.0), size=(3, 3)) - Lv) > 0.08
-                feat = brow & ((Lv < medL - 0.15) | (line & (Lv < medL - 0.08)) | (bb > medb + 0.03))
+                # (a blond brow is yellower and still darker than the face; a light yellowish eyelid is skin)
+                feat = brow & ((Lv < medL - 0.15) | (line & (Lv < medL - 0.08))
+                               | ((bb > medb + 0.03) & (Lv < medL - 0.04)))
                 feat |= eyes & (Lv < medL - 0.08) & (d > 0.05)
-                feat |= low & ((line & (Lv < medL - 0.10)) | ((aa > meda + 0.06) & (d > 0.04)))
+                # (the face's own edge, beside the hair or its outline, is no nose or mouth line: shading; nor is
+                # a line that is one of the face's own colours -- the shading at the mouth's corners and the chin)
+                inside = ndimage.binary_erosion(m, N8)
+                feat |= low & ((line & inside & (Lv < medL - 0.10) & (d > 0.04)) | ((aa > meda + 0.06) & (d > 0.04)))
                 gone |= m & feat & ~rim
+            # nor is the orange rim of the face beside red-brown hair a brow, lash, mouth line or lip
+            gone &= ~(rim_skin & ~whites)
             m[gone] = False
             lab_, n = ndimage.label(m, N8)
             if n > 1:

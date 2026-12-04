@@ -175,7 +175,8 @@ row's skin.
    the face, ears and neck is. Each test is against that head's own colours:
    - eye whites: near-white (lightness above 0.72, chroma below 0.03) within two pixels of a pupil or lash (a dark
      patch, lightness below 0.40, of 20 pixels or fewer, so not the hair), or up to two pixels beside a dark pixel
-     below the top third of the face that is not the face's own outline;
+     below the top third of the face that is not the face's own outline, and level with the pupils (a row above
+     or below at most): on a very pale face the near-white eyelids and eye corners are skin;
    - hair (the audit of 2026-12-04: blond, white, grey and light hair was toned; "Hair is never skin"). The
      head's skin is sampled where it must be: the cheeks, rows 2 to 8 under the eyes (eye whites where most heads
      have skin); with no eyes in sight, the neck (the mask's bottom six rows) or where 80 in 100 heads have skin,
@@ -187,23 +188,38 @@ row's skin.
        below the cheeks) or grey (under half the cheeks' chroma) -- smooth shading of the skin stays;
      - hair the skin's colour but another hue: when the head's own hair is more than 12 degrees yellower than the
        skin (blond, straw), a strand pixel past half the way from the skin's hue to the hair's; when it is redder
-       (red-brown), a strand pixel past half the way that is also darker by 0.12 and more than 0.06 from the skin;
+       (red-brown), a strand pixel past half the way that is also darker by 0.12, more than 0.06 from the skin and
+       no more than 0.12 lighter than the head's own hair (the face's orange edge beside it is much lighter);
      - hair the skin's colour and hue: where under 15 in 100 heads have skin, more than two pixels from where 40
        in 100 have, and drawn in strands or more than six pixels from the cheeks (a jutting chin stays skin).
-     A head described as bald, shaved or buzz-cut keeps its scalp: the owner says its scalp is skin.
+     Nothing is cut where 80 in 100 heads have skin (the chin, jaw, neck and middle of the face), and the grey
+     tests take only pixels darker than the cheeks (a very pale face's near-white highlights are skin). Nor is the
+     face's own rim beside the hair (the owner's Ebony check, 2026-12-04: a light band at the outer eye corners,
+     the jaw and the chin): the skin's hue within 20 degrees, 0.6 to 1.6 times its chroma and no more than 0.20
+     darker than the cheeks; or, where 35 in 100 heads have skin, its orange shading beside red-brown hair (hue
+     within 45 degrees, the same chroma, more than 0.12 lighter than the head's hair and no more than 0.45 darker
+     than the cheeks, beside a pixel of the face's own skin). A head
+     described as bald, shaved or buzz-cut keeps its scalp: the owner says its scalp is skin.
    - then all the face's skin goes in (the owner, 2026-12-04: "reads like he has vitiligo with the coloring. Not
-     all the skin is colored"). The holes inside the face are filled, then the face grows out a pixel at a time
-     (four steps), where at least 30 in 100 heads have skin (any place on a bald head), with every pixel that is the
+     all the skin is colored"). The face's colours are its inner pixels nearer the cheeks' skin than the head's
+     own hair, so hair the old marks painted over the forehead or the side of the face (grey and white hair most
+     of all) is not one of them and is not filled. The holes inside the face are filled, on their own; then the
+     face grows out a pixel at a time (four steps, always run even when there were no holes to fill), where at
+     least 30 in 100 heads have skin (any place on a bald head), with every pixel that is the
      face's colour (within 0.05), a lighter highlight of its hue (within 20 degrees, at least half its chroma), or
      its smooth shading (hue within 25 degrees, up to 0.30 darker and never below lightness 0.45, so dark hair
-     stays out). The hair cut above and the eye whites are never filled;
+     stays out). On a very pale face (its cheeks lighter than 0.85) the near-white eyelids and eye corners
+     (from two rows above the eye whites to two below, five pixels either side) are filled
+     too (lightness above 0.35, with at least 30 in 100 of the cheeks' chroma: grey or white hair over the brows
+     is not an eyelid). The hair cut above and the eye whites are never filled;
    - by place, around the eyes (the owner: "Mens heads need work esp in ligher tones bc their facial features are
      getting erased/colored"). Light and blond brows are close to the face's colour, so these go by where they are:
      - in the three rows above the eye whites, across them: the brows, where darker than the face's middle by
-       0.15, a dark line (0.08 darker than the pixels around it) darker by 0.08, or yellower by 0.03 -- broad
-       eyelid shading stays skin;
+       0.15, a dark line (0.08 darker than the pixels around it) darker by 0.08, or yellower by 0.03 and darker
+       by 0.04 (a blond brow) -- broad eyelid shading and light eyelids stay skin;
      - across the eyes: lashes, irises and pupils, where darker by 0.08 and more than 0.05 from every face colour;
-     - in the ten rows below the eyes, across them: the nose and mouth lines (a dark line darker by 0.10) and the
+     - in the ten rows below the eyes, across them: the nose and mouth lines (a dark line darker by 0.10, inside
+       the face rather than on its edge, and more than 0.04 from every face colour) and the
        lips (pinker, a*, by 0.06 and more than 0.04 from every face colour) -- broad cheek and chin shading stays
        skin;
    - lips and coloured eyes: redder than the face's reddest (97th percentile of a*, + 0.03), or bluer or greener
@@ -211,15 +227,20 @@ row's skin.
    - eyebrows, pupils and lashes: darker than the face's darkest (5th percentile, − 0.05) and more than 0.10 from
      every face colour;
    - the iris: a pixel touching an eye white that is 0.10 darker than the face's middle and more than 0.05 from
-     every face colour;
+     every face colour -- but not the face's orange shading at the eye's outer corner (20 to 60 degrees redder
+     than the skin, 0.6 to 1.6 times its chroma, lighter than 0.50: irises are black, grey, blue, green or dark
+     brown);
    - anything near-black (lightness below 0.22: pupils, lashes, black hair), which is also never part of the
-     face's colours; and grey or dark-grey hair: under 40 in 100 of the cheeks' chroma and more than 0.05 from
-     every face colour, or 0.25 darker than the face's middle with under 60 in 100 of the cheeks' chroma;
+     face's colours; and grey or dark-grey hair: under 40 in 100 of the cheeks' chroma, more than 0.05 from
+     every face colour and darker than its middle, or 0.25 darker than the face's middle with under 60 in 100 of the cheeks' chroma;
    - grey or white hair: chroma below 0.035 and more than 0.08 from every face colour;
    - any hair the old marks painted: more than 0.04 from every face colour, less than half as far from the
      head's own hair, and drawn in strands, dark (0.25 below the face's middle) or grey (under half its chroma):
      a smooth coloured highlight as yellow as blond hair stays skin.
-   A lip or brow test never takes the face's outline against the background, which is the face's own shading.
+   A lip or brow test never takes the face's outline against the background, which is the face's own shading,
+   and no test takes that orange shading on the face's outermost pixels, beside a pixel of the face's own colour,
+   when it is more than 0.15 lighter than the head's own hair (it is the hair's hue and redder than the face, but
+   skin).
    Then hair specks go: patches of 6 pixels or fewer that do not touch the face. The pixels taken out are in
    `stray sweep.txt`, under each head.
    `wrist and ankle check.txt` lists, per sheet, the gaps closed, their pixels and the outfits, and the gaps left
