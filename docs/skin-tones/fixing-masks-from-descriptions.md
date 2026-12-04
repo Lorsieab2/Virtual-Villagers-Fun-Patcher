@@ -140,15 +140,24 @@ row's skin.
    dresses' hands and feet. This way the hem stays cloth.
    With a described same sprite ("same as woman 4"), they come back only where that outfit has skin, one pixel
    either way.
-3. Stray pixels (`stray_sweep`, the owner, 2026-12-04: "some clothes still have stray pixels on them"). This runs
-   last, on every body and action frame. Each 8-connected patch of the mask is cloth when it is:
+3. Bare skin (`bare_skin`, the audit of 2026-12-04: a bare back, a lower leg and foot, and a hand and forearm
+   were left untoned). In each body and action frame the mask grows a pixel a step, up to 15 steps, into the
+   opaque pixels beside it that are this frame's own skin: within 0.04 of its masked pixels where at least half
+   of all outfits have skin, and where at least one outfit in five has skin. For a shirtless or bare outfit the
+   skin is its own masked pixels anywhere in the frame, and its shadow is skin too (its hue within 15 degrees, its
+   colourfulness, up to 0.30 darker); the cross-frame cloth check does not hold those back. Beside a
+   skin-coloured skirt or cloth the mask grows only where half of all outfits have skin, within 0.025 of the
+   skin, and never into pixels drawn in strands (straw and grass: lightness spread above 0.06 over 3 by 3
+   pixels), so the skirt stays cloth.
+4. Stray pixels (`stray_sweep`, the owner, 2026-12-04: "some clothes still have stray pixels on them"). This runs
+   on every body and action frame. Each 8-connected patch of the mask is cloth when it is:
    - 2 pixels or fewer, and nowhere a usual hand, foot or forearm (atlas below 0.7);
    - 8 pixels or fewer, and nowhere usual bare skin (atlas below 0.5);
    - 20 pixels or fewer, and wholly off the core (atlas below 0.25).
    A patch that touches the figure's outline (a hand or the neck showing past the cloth) or lies in the bottom
    eight rows of the figure (a foot) is kept, so bare hands, necks and feet stay toned. A speck on cloth sits
    inside the figure.
-4. Wrists and ankles (`wrists_and_ankles`, the owner, 2026-12-04: "please account for hands connected to arms
+5. Wrists and ankles (`wrists_and_ankles`, the owner, 2026-12-04: "please account for hands connected to arms
    and wrists. and legs and feet. if i didn't specify any bracelets or anklets assume theyre connected"). In each
    body and action frame, a hand- or foot-sized patch of skin (60 pixels or fewer) no more than four pixels from
    another patch is joined to it. The join goes through the pixels between them that are where limbs usually are
@@ -158,23 +167,40 @@ row's skin.
      anklet or leg band leaves the ankles (the lower 30%) as they are.
    - On a skin-coloured skirt or cloth, only usual bare-skin positions (atlas 0.5 and up) are joined.
    - Where cloth really lies between, nothing is joined, so a sleeve or a pant leg stays cloth.
-5. Faces (`face_features`, the owner, 2026-12-04: "Keep eyebrows lips and eye color normal. And eye whites."). On
-   every head, young and old, eyebrows, lips, eyes and eye whites are never skin. Each is judged against the colours
-   of that head's own face (the mask's inner pixels where most heads have skin):
-   - first, all the face's skin goes in (the owner, 2026-12-04: "reads like he has vitiligo with the coloring. Not
-     all the skin is colored"). The holes inside the face are filled, then the face grows out a pixel at a time
-     (four steps) into gaps open to the hair, with every pixel that is the face's colour (within 0.06) or a lighter
-     highlight of its hue (within 40 degrees, chroma above 0.015). Eye whites are never filled;
+6. Faces (`face_features`, the owner, 2026-12-04: "Keep eyebrows lips and eye color normal. And eye whites."). On
+   every head, young and old, eyebrows, lips, eyes, eye whites and hair are never skin, and every other pixel of
+   the face, ears and neck is. Each test is against that head's own colours:
    - eye whites: near-white (lightness above 0.72, chroma below 0.03) within two pixels of a pupil or lash (a dark
      patch, lightness below 0.40, of 20 pixels or fewer, so not the hair), or up to two pixels beside a dark pixel
-     below the top third of the face;
+     below the top third of the face that is not the face's own outline;
+   - hair (the audit of 2026-12-04: blond, white, grey and light hair was toned; "Hair is never skin"). The
+     head's skin is sampled where it must be: the cheeks, rows 2 to 8 under the eyes (eye whites where most heads
+     have skin); with no eyes in sight, the neck (the mask's bottom six rows) or where 80 in 100 heads have skin,
+     whichever is further from the head's own hair (its pixels away from the mask, and where heads seldom have
+     skin). The mask that is that skin -- its colour within 0.05, its hue within 15 degrees at its colourfulness,
+     or a smooth highlight or shading -- and is joined to the cheeks stays. Hair goes:
+     - mask not joined to the cheeks, where under half of all heads have skin, or more than 0.08 from the skin and
+       drawn in strands (light and dark side by side: lightness spread above 0.06 over 3 by 3 pixels);
+     - hair the skin's colour but another hue: when the head's own hair is more than 12 degrees yellower than the
+       skin (blond, straw), a strand pixel past half the way from the skin's hue to the hair's; when it is redder
+       (red-brown), a strand pixel past half the way that is also darker by 0.12 and more than 0.06 from the skin;
+     - hair the skin's colour and hue: where under 15 in 100 heads have skin, more than two pixels from where 40
+       in 100 have, and drawn in strands or more than six pixels from the cheeks (a jutting chin stays skin).
+     A head described as bald, shaved or buzz-cut keeps its scalp: the owner says its scalp is skin.
+   - then all the face's skin goes in (the owner, 2026-12-04: "reads like he has vitiligo with the coloring. Not
+     all the skin is colored"). The holes inside the face are filled, then the face grows out a pixel at a time
+     (four steps), where at least 30 in 100 heads have skin (any place on a bald head), with every pixel that is the
+     face's colour (within 0.05), a lighter highlight of its hue (within 20 degrees), or its smooth shading (hue
+     within 25 degrees, up to 0.30 darker). The hair cut above and the eye whites are never filled;
    - by place, around the eyes (the owner: "Mens heads need work esp in ligher tones bc their facial features are
      getting erased/colored"). Light and blond brows are close to the face's colour, so these go by where they are:
-     - in the three rows above the eye whites, across them: the brows, where darker than the face's middle by 0.06,
-       yellower by 0.03, or more saturated by 0.04;
+     - in the three rows above the eye whites, across them: the brows, where darker than the face's middle by
+       0.15, a dark line (0.08 darker than the pixels around it) darker by 0.08, or yellower by 0.03 -- broad
+       eyelid shading stays skin;
      - across the eyes: lashes, irises and pupils, where darker by 0.08 and more than 0.05 from every face colour;
-     - in the ten rows below the eyes, across them: the nose and mouth lines and the lips, where darker by 0.08 or
-       pinker (a*) by 0.05;
+     - in the ten rows below the eyes, across them: the nose and mouth lines (a dark line darker by 0.10) and the
+       lips (pinker, a*, by 0.06 and more than 0.04 from every face colour) -- broad cheek and chin shading stays
+       skin;
    - lips and coloured eyes: redder than the face's reddest (97th percentile of a*, + 0.03), or bluer or greener
      than its least yellow (3rd percentile of b*, − 0.04);
    - eyebrows, pupils and lashes: darker than the face's darkest (5th percentile, − 0.05) and more than 0.10 from
@@ -182,8 +208,8 @@ row's skin.
    - the iris: a pixel touching an eye white that is 0.10 darker than the face's middle and more than 0.05 from
      every face colour;
    - grey or white hair: chroma below 0.035 and more than 0.08 from every face colour;
-   - any hair the old marks painted: more than 0.04 from every face colour and less than half as far from the
-     head's own hair (its unmasked pixels more than two pixels from the mask).
+   - any hair the old marks painted: more than 0.04 from every face colour, less than half as far from the
+     head's own hair, and drawn in strands (a smooth highlight as yellow as blond hair stays skin).
    A lip or brow test never takes the face's outline against the background, which is the face's own shading.
    Then hair specks go: patches of 6 pixels or fewer that do not touch the face. The pixels taken out are in
    `stray sweep.txt`, under each head.

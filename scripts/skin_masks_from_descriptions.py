@@ -553,6 +553,77 @@ def hands_and_feet(game, stem, sex, first, share, new):
     return back
 
 
+def strands(Lv, op):
+    """Hair, straw and grass are drawn in strands, light and dark side by side; skin, its highlights and shading
+    too, shades smoothly: the spread of lightness over 3 by 3 opaque pixels is above 0.06."""
+    w = op.astype(float)
+    n3 = np.maximum(ndimage.uniform_filter(w, 3), 1e-6)
+    mu = ndimage.uniform_filter(Lv * w, 3) / n3
+    return np.sqrt(np.maximum(ndimage.uniform_filter(Lv * Lv * w, 3) / n3 - mu * mu, 0)) > 0.06
+
+
+def bare_skin(game, stem, sex, first, new, keep_out):
+    """Every bare skin pixel of a body is toned (the audit of 2026-12-04 found a bare back, a lower leg and foot,
+    and a hand and forearm left untoned).  In each frame the mask grows, a pixel a step and up to 15 steps, into
+    the opaque pixels beside it whose colour is this frame's own skin (within 0.04 of its masked pixels where at
+    least half of all outfits have skin) and where at least one outfit in five has skin.  For a shirtless or bare
+    outfit that is its own masked pixels anywhere in the frame, and its shadow too (its hue within 15 degrees,
+    its colourfulness, up to 0.30 darker).  Beside a skin-coloured skirt or cloth it grows only where half of
+    all outfits have skin, within 0.025, and never into strands (straw, grass).  The pixels the cross-frame
+    cloth check took out (`keep_out`) stay out, but for a shirtless or bare outfit, whose skin-coloured parts
+    are skin.
+    Returns {row: pixels added}; `new` is changed in place."""
+    a = stock(game, stem)
+    A = a[..., 3]
+    L = lab(a)
+    _, rf = family_cells(game, stem)
+    added = {}
+    for r in range(new.shape[0] // 65):
+        fl = outfit_flags(DESC.get((game, "outfits", sex, first + r)))
+        pale = fl["tan_skirt"] or fl["skin_cloth"]
+        ys = slice(r * 65, (r + 1) * 65)
+        for c in range(new.shape[1] // 40):
+            xs = slice(c * 40, (c + 1) * 40)
+            m, lc, op = new[ys, xs], L[ys, xs], A[ys, xs] == 255
+            core = ndimage.binary_erosion(m, N8) & op
+            if core.sum() < 10:             # thin limbs only: all of the mask
+                core = m & op
+            if not fl["bare"]:
+                core &= rf[:, xs] >= 0.5
+            if core.sum() < 10:
+                continue
+            fs = subsample(lc[core], 800, 13)
+            fh = np.degrees(np.arctan2(np.median(lc[core][:, 2]), np.median(lc[core][:, 1])))
+            medC = np.median(np.hypot(lc[core][:, 1], lc[core][:, 2]))
+            medL = np.median(lc[core][:, 0])
+            allow = op.copy()
+            if pale:                    # beside skin-coloured cloth: only usual bare skin, and never strands
+                allow &= (rf[:, xs] >= 0.5) & ~keep_out[ys, xs] & ~strands(lc[..., 0], op)
+            elif not fl["bare"]:        # a shirtless back or chest is skin wherever it is
+                allow &= (rf[:, xs] >= 0.2) & ~keep_out[ys, xs]
+            n = 0
+            for _ in range(15):
+                cand = ndimage.binary_dilation(m, N8) & allow & ~m
+                if not cand.any():
+                    break
+                ok = dist_to(fs, lc[cand]) <= (0.025 if pale else 0.04)
+                if fl["bare"] and not pale:
+                    # a bare back or chest in shadow: the skin's own hue and colourfulness, darker
+                    hue = np.degrees(np.arctan2(lc[cand][:, 2], lc[cand][:, 1]))
+                    cc = np.hypot(lc[cand][:, 1], lc[cand][:, 2])
+                    ok |= ((np.abs((hue - fh + 180) % 360 - 180) < 15) & (cc > medC * 0.6) & (cc < medC * 1.6)
+                           & (lc[cand][:, 0] > medL - 0.30))
+                grow = np.zeros_like(m)
+                grow[cand] = ok
+                if not grow.any():
+                    break
+                m |= grow
+                n += int(grow.sum())
+            if n:
+                added[r] = added.get(r, 0) + n
+    return added
+
+
 def stray_sweep(game, stem, new):
     """Stray toned specks on cloth (the owner, 2026-12-04): in each frame, every 8-connected patch of the mask is
     looked at with the anatomy atlas.  A patch is cloth when it is
@@ -675,8 +746,11 @@ def face_features(game, stem, new):
         (its unmasked pixels more than two pixels from the mask);
     a lip or brow pixel on the face's outline against the background is left (that is the face's own shading);
     then hair specks: patches of 6 pixels or fewer that do not touch the face.
-    First the face's holes and gaps that are its colour or a lighter highlight of its hue are filled, so that no
-    skin of the face is left untoned.  Returns ({row: pixels taken out}, {row: pixels filled}); `new` is changed in
+    Before that, hair is cut from the mask (hair is never skin): the mask not joined to the cheeks' own skin, or
+    of the head's own hair hue and drawn in strands, or where hardly any head has skin; then the face's holes and
+    gaps that are its colour, a lighter highlight or smooth shading of its hue are filled, so that no skin of the
+    face is left untoned (docs/skin-tones/fixing-masks-from-descriptions.md, step 6, gives every threshold).
+    Returns ({row: pixels taken out}, {row: pixels filled}); `new` is changed in
     place."""
     a = stock(game, stem)
     A = a[..., 3]
@@ -690,6 +764,8 @@ def face_features(game, stem, new):
             inner = ndimage.binary_erosion(m, N8) & op
             if (inner & (rf[:, xs] >= 0.5)).sum() >= 15:
                 inner &= rf[:, xs] >= 0.5        # the face where most heads have skin, not painted hair
+            if inner.sum() < 15:            # a small or broken face: all of its mask
+                inner = m & op
             if inner.sum() < 15:
                 continue
             face = lc[inner]
@@ -704,25 +780,110 @@ def face_features(game, stem, new):
             # ... or a dark pixel beside it, left or right, below the top third of the face (a pupil joined to the
             # eye's outline)
             fy = np.nonzero(m.any(1))[0]
-            side = ndimage.binary_dilation(dark_px, np.ones((3, 5), bool))
+            # (not the face's own dark outline against the background: a light highlight beside it is skin)
+            edge_dark = ndimage.binary_dilation(A[ys, xs] == 0, N8, iterations=2)
+            side = ndimage.binary_dilation(dark_px & ~edge_dark, np.ones((3, 5), bool))
             side[:fy[0] + (fy[-1] - fy[0]) // 3 if len(fy) else 0] = False
             pupils |= side
             eye_whites = (Lv > 0.72) & (C < 0.03) & (A[ys, xs] > 0) & pupils
+            # hair is never skin, light, blond, grey or red (the owner through the audit of 2026-12-04): the face's
+            # own skin is sampled where it must be -- the cheeks under the eyes, or the neck in a back view -- and
+            # only the mask that is that skin (or its highlight or shading, joined to it) is kept
+            sex = "male" if stem.startswith("male") else "female"
+            bald = head_flags(DESC.get((game, "heads", sex, r)))["bald"]
+            # (the eyes are the whites where faces are; a white glint in the hair is not one)
+            wy, wx = np.nonzero(eye_whites & (rf[:, xs] >= 0.5))
+            win = np.zeros_like(m)
+            if len(wy):
+                ey = int(np.median(wy))
+                win[ey + 2:ey + 9, max(int(np.percentile(wx, 10)) - 3, 0):int(np.percentile(wx, 90)) + 4] = True
+            ref = win & op & m
+            hp = op & ((~ndimage.binary_dilation(m, N8, iterations=2)) | (rf[:, xs] < 0.2)) & ~eye_whites
+            if ref.sum() < 6:
+                # no eyes in sight (a back view) or none found: the neck (the mask's bottom rows) or where nearly
+                # every head has skin in this frame, whichever is further from the head's own hair (its pixels away
+                # from the mask, and where heads seldom have skin)
+                tries = []
+                if len(fy):
+                    low = np.zeros_like(m)
+                    low[max(fy[-1] - 5, 0):fy[-1] + 1] = True
+                    tries.append(low & op & m)
+                tries.append(op & m & (rf[:, xs] >= 0.8))
+                tries = [t for t in tries if t.sum() >= 6]
+                if len(tries) > 1 and hp.sum() >= 10:
+                    hs = subsample(lc[hp], 400, 12)
+                    tries.sort(key=lambda t: -np.median(dist_to(hs, lc[t])))
+                ref = tries[0] if tries else ref
+            if ref.sum() >= 6:
+                rl_ = lc[ref]
+                core = np.abs(rl_[:, 0] - np.median(rl_[:, 0])) < 0.12
+                cheek = rl_[core] if core.sum() >= 6 else rl_
+            else:
+                cheek = face
+            fh = np.degrees(np.arctan2(np.median(cheek[:, 2]), np.median(cheek[:, 1])))
+            hue_off = np.abs((np.degrees(np.arctan2(bb, aa)) - fh + 180) % 360 - 180)
+            medC = np.median(np.hypot(cheek[:, 1], cheek[:, 2]))
+            yellower = np.zeros_like(m)
+            rough = strands(Lv, op)
+            if not bald and ref.sum() >= 6:
+                dd = np.full(m.shape, np.inf)
+                dd[m] = dist_to(subsample(cheek, 800, 11), lc[m])
+                tone = (hue_off < 15) & (C > medC * 0.6) & (C < medC * 1.6)      # its highlight or shading
+                # hair close in colour to the skin is told by its hue: blond and straw hair is yellower than the skin
+                # (hue 85-105 against the skin's 65-85), red-brown hair redder (48 against 65).  The head's own hair
+                # (its pixels away from the mask, and where heads seldom have skin) says which way; a pixel past half
+                # the way from the cheek's hue to the hair's is hair.  Grey and white hair has no hue and is left
+                # to the grey rule below
+                signed = (np.degrees(np.arctan2(bb, aa)) - fh + 180) % 360 - 180
+                if hp.sum() >= 10 and np.median(C[hp]) > 0.05:
+                    gap = np.median(signed[hp])
+                    if gap > 12:
+                        # (only where it is drawn in strands: a face's own light highlight is often as yellow as
+                        # blond hair, but smooth)
+                        yellower = (signed > max(gap / 2, 10)) & (C > 0.03) & rough
+                    elif gap < -12:
+                        yellower = ((signed < min(gap / 2, -10)) & (C > 0.05) & (dd > 0.06) & rough
+                                    & (Lv < np.median(cheek[:, 0]) - 0.12))
+                # a smooth highlight, or smooth shading near the skin's hue
+                light = ~rough & (C > 0.02) & ((Lv > np.median(cheek[:, 0])) | (hue_off < 25))
+                skin_like = m & ((dd <= 0.05) | tone | light) & ~yellower
+                lab_s, ns = ndimage.label(skin_like, N8)
+                keep_ids = np.unique(lab_s[ndimage.binary_dilation(ref, N8) & skin_like])
+                # only where the face seldom is (under half of all heads have skin there in this frame): the
+                # face's own highlights and shading inside the face stay skin
+                apart = m & ~np.isin(lab_s, keep_ids[keep_ids > 0])
+                hair_cut = apart & ((rf[:, xs] < 0.5) | ((dd > 0.08) & rough) | yellower)
+                # and hair the colour of the skin, joined to it: where hardly any head has skin in this frame
+                # (under 15 in 100), more than two pixels from where most have, and drawn in strands or more than
+                # six pixels from the cheek (a chin or jaw that juts out is still skin)
+                far = ndimage.distance_transform_edt(~ref) > 6
+                hair_cut |= (m & (rf[:, xs] < 0.15) & (rough | far)
+                             & ~ndimage.binary_dilation(rf[:, xs] >= 0.4, N8, iterations=2))
+                m[hair_cut] = False
+                if hair_cut.any():
+                    out[r] = out.get(r, 0) + int(hair_cut.sum())
+            inner = ndimage.binary_erosion(m, N8) & op & (rf[:, xs] >= 0.5)
+            if inner.sum() >= 15:
+                face = lc[inner]
             # every skin pixel of the face goes in, highlights and light patches too (the owner, 2026-12-04: "reads
             # like he has vitiligo with the coloring. Not all the skin is colored"): the holes and gaps inside the
             # face that are its colour (within 0.06) or a lighter highlight of its hue; the features come out below
             fs = subsample(face, 800, 10)
             medL = np.median(face[:, 0])
-            fh = np.degrees(np.arctan2(np.median(face[:, 2]), np.median(face[:, 1])))
-            hue_off = np.abs((np.degrees(np.arctan2(bb, aa)) - fh + 180) % 360 - 180)
             region = ndimage.binary_fill_holes(ndimage.binary_closing(m, N8, iterations=2)) & op
             for step in range(4):           # the holes, then out into gaps open to the hair, a pixel a step
                 cand = (region if step == 0 else ndimage.binary_dilation(m, N8)) & op & ~m & ~eye_whites
+                if not bald:
+                    cand &= rf[:, xs] >= 0.3      # never out into where hair usually is
                 if not cand.any():
                     break
-                ok = (dist_to(fs, lc[cand]) <= 0.06) | ((Lv[cand] > medL) & (C[cand] > 0.015) & (hue_off[cand] < 40))
+                ok = (dist_to(fs, lc[cand]) <= 0.05) | ((Lv[cand] > medL) & (hue_off[cand] < 20)
+                                                         & (C[cand] > medC * 0.3) & (C[cand] < medC * 1.6))
+                # and its smooth shading: the skin's hue, darker, not drawn in strands (the features come out below)
+                ok |= (~rough[cand] & (hue_off[cand] < 25) & (Lv[cand] > medL - 0.30)
+                       & (C[cand] > medC * 0.5) & (C[cand] < medC * 1.8))
                 grow = np.zeros_like(m)
-                grow[cand] = ok
+                grow[cand] = ok & ~yellower[cand]       # never back into the hair cut above
                 if not grow.any():
                     break
                 m |= grow
@@ -744,7 +905,7 @@ def face_features(game, stem, new):
             if hair_px.sum() >= 15:
                 dh = np.full(m.shape, np.inf)
                 dh[m] = dist_to(subsample(lc[hair_px], 800, 9), lc[m])
-                hair = m & (dh * 2 < d) & (d > 0.04)
+                hair = m & (dh * 2 < d) & (d > 0.04) & rough      # drawn in strands, not a smooth highlight
             gone = whites | iris | grey | hair | ((coloured | dark) & ~rim)
             # where the eyes are, the brows above them, and the nose and mouth below them (the owner, 2026-12-04:
             # "Mens heads need work esp in ligher tones bc their facial features are getting erased/colored"):
@@ -761,9 +922,12 @@ def face_features(game, stem, new):
                 low[y1 + 1:y1 + 11, x0:x1] = True
                 # brows (dark, or blond: yellower than the face), lashes, irises and pupils (darker), and the
                 # nose and mouth lines and lips (darker, or pinker than the face)
-                feat = brow & ((Lv < medL - 0.06) | (bb > medb + 0.03) | (C > np.median(C[inner]) + 0.04))
+                # (a line is darker than the pixels around it -- broad shading of the eyelids, cheeks and chin
+                # is not a line)
+                line = (ndimage.grey_closing(np.where(op, Lv, 1.0), size=(3, 3)) - Lv) > 0.08
+                feat = brow & ((Lv < medL - 0.15) | (line & (Lv < medL - 0.08)) | (bb > medb + 0.03))
                 feat |= eyes & (Lv < medL - 0.08) & (d > 0.05)
-                feat |= low & ((Lv < medL - 0.08) | (aa > meda + 0.05))
+                feat |= low & ((line & (Lv < medL - 0.10)) | ((aa > meda + 0.06) & (d > 0.04)))
                 gone |= m & feat & ~rim
             m[gone] = False
             lab_, n = ndimage.label(m, N8)
@@ -818,6 +982,13 @@ def fix_game(game):
         back = hands_and_feet(game, stem, sex, first, share, new)
         counts["hands_and_feet"] += int(back.sum())
         new |= back
+    counts["bare_skin"] = 0
+    for stem, kind, sex, first in sheets(game):
+        if kind == "heads":
+            continue
+        grown = bare_skin(game, stem, sex, first, result[stem][1],
+                          flagged.get(stem, np.zeros(result[stem][1].shape, bool)))
+        counts["bare_skin"] += sum(grown.values())
     strays = {}
     for stem, kind, sex, first in sheets(game):
         if kind == "heads":
