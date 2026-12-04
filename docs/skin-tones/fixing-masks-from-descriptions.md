@@ -1,0 +1,242 @@
+# Fixing the skin masks from the owner's descriptions (2026-12-03)
+
+The shipped skin marks (`assets/skin_tones/owner_edits/<game>/<sheet>/mask.png` and `skin_01.png` ..
+`skin_10.png`) are fixed from the owner's outfit and head descriptions
+(`docs/skin-tones/outfit-and-head-descriptions.md`) and the anatomy of the sheets. This file is the method in
+full, so the work can be done again from the repository alone.
+
+- VV1, VV2 and VV3: `scripts/skin_masks_from_descriptions.py` does every step below.
+- VV4 and VV5: a second helper made the fixed masks by the method in the section "VV4 and VV5" below. They are
+  brought into the shipped marks by `scripts/skin_masks_from_descriptions.py --apply-masks`.
+
+No `.xcf` is opened or written. The shipped marks are read from the repository and written back to it. Nothing of
+a game's art is committed.
+
+## The owner's rules this follows
+
+From the owner's directive of 2026-12-03 (`docs/skin-tones/owner-directives`) and the owner's messages that day:
+
+- Mask from anatomy and evidence, never from colour alone. Colour only decides between what the anatomy allows.
+- Eye whites next to pupils are never skin.
+- A bald scalp is skin; grey or white hair stays hair; wrinkles stay. Old head N is young head N with balding.
+- Grass and straw skirts and covers are never skin. "mainly the tan grass skirts are the problem".
+- "make sure to fix the skin-cloth problems": skin-coloured cloth is made cloth from garment regions, cross-outfit
+  anatomy and the descriptions. The review list is only for pixels that truly cannot be decided.
+- VV2 woman 5: the cream swirls are part of the cloth, including where they touch the arms and legs. Skin stays
+  only on the arms, lower legs and feet outside the dress. This answer is recorded in the descriptions file.
+- "make sure the clothes are consistently unshaded by skin": no garment pixel may be skin in one frame while the
+  same garment is cloth in the others.
+- "be careful and make sure to color hands and feet when walking or doing other animations": bare hands and bare
+  feet are skin in every frame.
+- "some clothes still have stray pixels on them": small toned specks on cloth, away from real skin, are swept
+  out of every frame.
+- "if i didn't specify any bracelets or anklets assume theyre connected": skin runs unbroken from the arm into
+  the hand and from the leg into the foot in every frame, unless a bracelet, cuff or anklet is described there.
+
+## Inputs
+
+1. The game's own art: each game's `Images` folder. It is passed on the command line and never copied:
+   `--images <folder>`, where `<folder>` holds `Virtual Villagers - A New Home/Images`,
+   `Virtual Villagers - The Lost Children/Images` and `Virtual Villagers - The Secret City/Images`.
+2. The shipped marks: `--marks`, which defaults to `assets/skin_tones/owner_edits`.
+3. The descriptions: `--descriptions`, which defaults to `docs/skin-tones/outfit-and-head-descriptions.md`.
+   The `## VVn outfits` and `## VVn heads` sections are read, one `- man N:` or `- woman N:` line each.
+
+## Sheets, rows and families
+
+- Each row of a body or action sheet is one outfit, in every frame (column) of that row.
+  Row `r` of `<sex>_bodies<across><down>` or `<sex>_actions0<down>` is outfit `10 * down + r`.
+- Heads (`<sex>_heads`, and `<sex>_heads_old` in VV2 and VV3): row `r` is head `r`.
+- A family is the set of sheets that share the same frames:
+  - all `bodies0*` sheets;
+  - all `bodies1*` sheets;
+  - all `actions*` sheets;
+  - the heads together with the old heads.
+- The anatomy atlas of a family gives, for each pixel position of a cell, the share of all its rows whose shipped
+  mark has skin there. Arms, hands, legs and feet are skin in most outfits, so they score high. A torso inside a
+  shirt scores low.
+- The carried baby (`carrying`) is not changed.
+- Colours are compared in OKLab, from `scripts/skin_tone_preview.py`'s `to_oklab`.
+- An outfit's own skin colours come from its interior mark pixels where the atlas is at least 0.5.
+
+## What the descriptions turn into
+
+Each outfit line is turned into flags. The functions are `outfit_flags` and `head_flags` in the script.
+
+| Flag | Words that set it | Region rule |
+|---|---|---|
+| covered | "only (the) hands and feet" | no growth; a stricter colour test off the core |
+| bare | shirtless, bare midriff, bikini, tube top, shoulderless, one-shoulder, one-sleeved, sleeveless | the torso may be skin; growth is allowed further from the core |
+| same_as N | "same as man/woman N" (not "same sprite as") | anatomy is taken from outfit N, cell by cell |
+| tan_skirt | "tan/beige/cream skirt" | a skin-coloured skirt: no skin below the top except hands and feet |
+| long | "long ... dress/skirt", "robe", "feet show" | a long dress: below the top, skin only where long dresses show it |
+| skin_cloth | "part of the cloth" | skin-coloured pattern on a dress: skin only outside the dress outline |
+| bald (heads) | bald, shaved, buzz cut | the scalp may grow skin |
+
+## Steps for each row (`fix_sheet`)
+
+### 1. Removals
+
+1. Off-hue pixels: a marked pixel whose hue is more than 12 degrees outside the row's skin hue band, with chroma
+   above 0.045. These are cloth, accessories and markings.
+2. Eye whites (heads): near-white pixels (lightness above 0.72, chroma below 0.035) touching a dark pixel
+   (lightness below 0.40).
+3. Same sprite (`same_as N`):
+   - where the frame's silhouette matches outfit N's (IoU at least 0.9), skin only where N has skin, plus one
+     pixel into atlas-core positions;
+   - elsewhere, N's skin with a two-pixel margin.
+4. Off the atlas core: a marked pixel where the atlas is below 0.25 stays only if its colour is within 0.035
+   (0.022 when covered) of the outfit's own core skin.
+5. Long skirts and dresses (`tan_skirt`, or `long` and not covered):
+   - The waist is the last row in the upper 60% of the figure where clearly-not-skin pixels span at least 40% of
+     the figure's width. Clearly not skin means more than 0.05 from the arm colour.
+   - Below the waist, skin is kept only where two of the three long-dress outfits (excluding skin-coloured ones)
+     with the closest outline in that frame have skin, dilated by one pixel. These are the hands and feet.
+   - For a tan skirt this cuts everywhere below the waist. For other long dresses it cuts only where the atlas is
+     below 0.5, so a leg in a slit or a foot under the hem stays skin.
+6. Skin-coloured pattern (`skin_cloth`, VV2 woman 5). In each frame, the three plain dresses with the closest
+   outline in that frame say where skin shows:
+   - in the upper 45% of the figure (the arms): skin where two of them have it, dilated by one pixel;
+   - below that (the hands, lower legs and feet outside the dress): skin only where all three have it, plus one
+     pixel where the atlas is at least 0.7.
+   This way the swirls lying against the legs stay cloth.
+7. Men's tops (shirt, top, vest, poncho, robe or overalls, and not bare): the torso zone is removed. The torso
+   zone is the positions that are skin in at least 40% of shirtless outfits and under 30% of clothed ones.
+8. Islands in clothed outfits: marked patches wholly off the core (atlas below 0.25) that touch neither core skin
+   nor the figure's edge are cloth. A hand ends an arm and a shoulder joins one; a pattern patch on a dress joins
+   nothing.
+
+### 2. Additions
+
+The mask grows into pixels of skin material that have at least 3 marked neighbours and are within 0.022 of the
+row's skin.
+
+- Skin material: lightness, chroma and hue inside the row's skin range, from the 3rd to 98th percentiles.
+- Gates:
+  - bodies: atlas at least 0.5, or at least 0.12 when bare;
+  - long, tan-skirt and skin-cloth rows: never into a removed pixel;
+  - heads: only bald heads (atlas at least 0.03, up to 6 steps);
+  - covered outfits: never.
+- Growth runs 3 steps.
+
+## Checks across frames (`fix_game`)
+
+1. Cloth consistency (`cloth_consistency`). This runs one pass over the fixer's masks, per outfit, across all its
+   frames in bodies0, bodies1 and actions:
+   - cloth = colours of its unmasked inner pixels;
+   - skin = colours of its masked pixels where the atlas is at least 0.5;
+   - a masked pixel within 0.012 of the cloth, and 2.5 times nearer the cloth than the skin, is cloth.
+   The palettes are never rebuilt from an already-fixed mask, so the check cannot feed on itself.
+2. Hands and feet (`hands_and_feet`). In each frame, these pixels are restored when a rule took them out and
+   their colour is within 0.035 of the outfit's own hands and feet:
+   - pixels the old marks called skin where the atlas is at least 0.7 (hands, feet and forearms in nearly every
+     outfit);
+   - pixels in the bottom eight rows of the figure (the feet).
+   A tan skirt or skin-coloured cloth is left as its rule made it, because that rule already keeps the closest
+   dresses' hands and feet. This way the hem stays cloth.
+   With a described same sprite ("same as woman 4"), they come back only where that outfit has skin, one pixel
+   either way.
+3. Stray pixels (`stray_sweep`, the owner, 2026-12-04: "some clothes still have stray pixels on them"). This runs
+   last, on every body and action frame. Each 8-connected patch of the mask is cloth when it is:
+   - 2 pixels or fewer, and nowhere a usual hand, foot or forearm (atlas below 0.7);
+   - 8 pixels or fewer, and nowhere usual bare skin (atlas below 0.5);
+   - 20 pixels or fewer, and wholly off the core (atlas below 0.25).
+   A patch that touches the figure's outline (a hand or the neck showing past the cloth) or lies in the bottom
+   eight rows of the figure (a foot) is kept, so bare hands, necks and feet stay toned. A speck on cloth sits
+   inside the figure.
+4. Wrists and ankles (`wrists_and_ankles`, the owner, 2026-12-04: "please account for hands connected to arms
+   and wrists. and legs and feet. if i didn't specify any bracelets or anklets assume theyre connected"). In each
+   body and action frame, a hand- or foot-sized patch of skin (60 pixels or fewer) no more than four pixels from
+   another patch is joined to it. The join goes through the pixels between them that are where limbs usually are
+   (atlas 0.35 and up) and are the outfit's skin, not its cloth: within 0.035 of its skin colours, and a quarter
+   nearer them than its cloth colours. At most 12 pixels join one pair.
+   - A described bracelet, bangle or cuff leaves the wrists (the upper 70% of the figure) as they are. A described
+     anklet or leg band leaves the ankles (the lower 30%) as they are.
+   - On a skin-coloured skirt or cloth, only usual bare-skin positions (atlas 0.5 and up) are joined.
+   - Where cloth really lies between, nothing is joined, so a sleeve or a pant leg stays cloth.
+   `wrist and ankle check.txt` lists, per sheet, the gaps closed, their pixels and the outfits, and the gaps left
+   with cloth or a named band between them. The pixels taken out are listed per sheet and outfit in `stray sweep.txt`.
+
+## Writing the marks (`--write`)
+
+For every sheet and every tone:
+
+- a pixel that is still skin keeps that tone's own soft edge, and a pixel the fix added is whole skin;
+- alpha is share × sprite alpha / 255;
+- `mask.png` is white wherever there is skin.
+
+Then `assets/skin_tones/owner_edits/manifest.json` is pinned again (`skin_tone_sheets.write_manifest`).
+`scripts/build_release.py` ships every file the manifest names.
+
+## Commands, in order
+
+```
+python scripts/skin_masks_from_descriptions.py --images <game images folder> --previews <out folder>
+python scripts/skin_masks_from_descriptions.py --images <game images folder> --write
+python scripts/skin_masks_from_descriptions.py --apply-masks vv5 <VV5 fixed-mask folder>
+python -m pytest tests/test_skin_tone_owner_edits.py tests/test_skin_tone_workbench.py
+```
+
+The first command only reads. For each game it writes these into `<out folder>/<GAME>/`:
+
+- `<sheet> - fixed mask.png`
+- `<sheet> - before and after.png`: each row is Porcelain, Warm brown and Ebony, with the shipped marks on the
+  left and the fixed marks on the right;
+- `<sheet> - differences.png`: grey kept, green added, red taken out;
+- `review list.txt`;
+- `stray sweep.txt`: the stray pixels taken out, per sheet and outfit;
+- `wrist and ankle check.txt`: the wrist and ankle gaps closed and left, per sheet.
+
+## Validation
+
+- Every fixed mask is the sheet's own size. There is no skin on a clear pixel.
+- Recolouring with the fixed marks (`vv_skin_tone_art.recolour`) leaves alpha and every non-skin pixel exactly
+  as the game's art.
+- The before and after pictures and the difference maps were looked at sheet by sheet. Particular care went to:
+  - the women's outfits;
+  - long and tan skirts (VV3 women 12, 18 and 19; VV2 women 6, 7, 12, 17 and 20);
+  - VV2 woman 5's dress;
+  - VV1 woman 5's kimono, which is the same sprite as woman 4;
+  - grass skirts (VV2 woman 21, VV3 woman 4, VV3 men 26 and 27, VV1/VV2 man 14);
+  - faces looking up.
+- `tests/test_skin_tone_owner_edits.py` checks the marks against the manifest and the sheets.
+
+## VV4 and VV5
+
+These were made by the method the helper wrote in "How these were made.txt", summarized here.
+
+### Start
+
+- The current mask is the workbench's `edits/<sheet>/skin_10.png`. All ten tones are identical in VV4 and VV5.
+- Only removals are made.
+- The output is a `<sheet> - fixed mask.png` per sheet: white is skin, black is not.
+
+### Bodies
+
+The same pose is compared across all 30 outfits of one sex.
+
+- Skin marked in at least 40% of outfits at a spot is usual bare skin and is never touched.
+- Rarer skin is judged by the description:
+  - a shirtless torso or a bare midriff keeps its skin;
+  - a covered torso loses rare skin over the torso;
+  - inside a skirt, dress or pants area, rare skin cut off from the limbs is cloth;
+  - for skin-coloured clothing, rare skin in the lower body is removed except within 2 px of usual bare skin.
+- Grass and straw garments are removed in every frame.
+  - The garment's colours are learned where only the garment can be, and the person's skin from their arms and
+    shoulders. Each marked garment pixel goes to the nearer of the two.
+  - Where legs or hands usually are, only strand-textured pixels count as grass.
+  - Nothing below the garment's lowest pixel in each column is touched.
+- Necklaces, bands and straps are removed where they were marked.
+- The top 5 rows (the neck) are never removed.
+
+### Heads and the carried baby
+
+- Eye whites beside a pupil are removed.
+- Specks of 8 px or less apart from the face are removed.
+- Old heads were checked against the young head of the same number.
+- The carried baby is unchanged.
+
+### Bringing them in
+
+`--apply-masks <game> <folder>` sets alpha to 0 in every tone file and in `mask.png` wherever the sheet's fixed
+mask is black. Nothing is added. It then pins the manifest again.

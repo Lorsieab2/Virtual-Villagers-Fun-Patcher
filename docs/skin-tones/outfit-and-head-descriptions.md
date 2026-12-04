@@ -136,7 +136,7 @@ each 2026-12-03 and Heads - describe each 2026-12-03.
 - woman 1: maroon wrap dress, bare midriff (described by Claude, owner confirmed)
 - woman 2: purple dress with a pink band, pink anklets, bare midriff (described by Claude, owner confirmed)
 - woman 3: light blue and white patterned dress (described by Claude, owner confirmed)
-- woman 5: orange and white patterned dress (described by Claude, owner confirmed)
+- woman 5: orange and white patterned dress (described by Claude, owner confirmed); owner 2026-12-03: the cream swirls are part of the cloth, including where they touch the arms and legs; skin only on the arms, lower legs and feet outside the dress
 - woman 6: long dark red dress (described by Claude, owner confirmed)
 - woman 7: long white dress (described by Claude, owner confirmed)
 - woman 8: blue dress with a dark blue sash, bare midriff (described by Claude, owner confirmed)
