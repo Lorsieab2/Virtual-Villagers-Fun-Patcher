@@ -38,6 +38,8 @@ static const char *const TR_KEY_STEMS[] = {
     "vvfp.heathen_life/vvfp_heathen_life.label.back",
     "vvfp.heathen_life/vvfp_heathen_life.label.bath_at",
     "vvfp.heathen_life/vvfp_heathen_life.label.bath_go",
+    "vvfp.heathen_life/vvfp_heathen_life.label.camp_heart_at",
+    "vvfp.heathen_life/vvfp_heathen_life.label.camp_heart_go",
     "vvfp.heathen_life/vvfp_heathen_life.label.chat_at",
     "vvfp.heathen_life/vvfp_heathen_life.label.chat_at_any",
     "vvfp.heathen_life/vvfp_heathen_life.label.chat_go",

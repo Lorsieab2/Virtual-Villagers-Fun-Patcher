@@ -52,7 +52,7 @@
     "if": {
      "patch": "guardians_of_isola"
     },
-    "description": "An Isolan has woven a beautiful new roof for the mud hut. It also leaks."
+    "description": "An Isolan has woven a beautiful new roof for the camp's shelter. It also leaks."
    }
   ]
  },
@@ -90,7 +90,7 @@
      "if": {
       "patch": "guardians_of_isola"
      },
-     "text": "(name1) has woven a new roof for the mud hut out of palm fronds, red vine and something shiny (he/she) found on the beach. It is, everyone agrees, the most beautiful roof the camp has ever had. It also leaks. (name1) says the leaks are part of the design. The Isolans' village has a new roof. \\(no effect\\)",
+     "text": "(name1) has woven a new roof for the camp's shelter out of palm fronds, red vine and something shiny (he/she) found on the beach. It is, everyone agrees, the most beautiful roof the camp has ever had. It also leaks. (name1) says the leaks are part of the design. The Isolans' village has a new roof. \\(no effect\\)",
      "src": "L588"
     }
    ]

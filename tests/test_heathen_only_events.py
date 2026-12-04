@@ -486,10 +486,15 @@ class TheEventsRun(unittest.TestCase):
         patches = (ROW, "vv5_guardians_of_isola_rewrite") if guardians else (ROW,)
         for name, doc in he_docs().items():
             data = he_compiled(doc)
-            answers = len(doc["nodes"]["setup"].get("choices", [])) or 1
+            # The choices shown in this context: a Guardians label pair (HE-03's "Hang It Up at the Camp", the
+            # owner 2026-12-04) shows one of its two choices, by the patch.
+            g_if = {"patch": "guardians_of_isola"}
+            shown_if = g_if if guardians else {"not": g_if}
+            answers = [k for k, c in enumerate(doc["nodes"]["setup"].get("choices", []))
+                       if c.get("if") in (None, shown_if)] or [0]
             believers = [k for k, (rid, s) in enumerate(doc["roles"].items())
                          if s["kind"] == "villager" and not s.get("heathens")]
-            for answer in range(answers if not guardians else 1):
+            for answer in (answers if not guardians else answers[:1]):
                 with self.subTest(name=name, answer=answer, guardians=guardians):
                     r = self.village(patches)
                     before = stores(r)

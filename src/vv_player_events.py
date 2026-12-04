@@ -659,7 +659,8 @@ EFFECT_VOCABULARY = (
     "LOSE NAME <who>", "CHANGE NAME <who>", "CHANGE NAME <who> TO <name>", "CHANGE AGE <who> YOUNGER|OLDER <n> YEARS",
     "CHANGE AGE <who> TO child|teen|18|adult|50|elder", "MOOD GOOD|BAD <who>", "CELEBRATE [<who>|everyone]",
     "ACTION <who> \"<the game's action words>\"", "DAMAGE (small|normal|large|huge) [ON <structures>]",
-    "BECOMES HEATHEN <who>", "STORY MUTE <who>", "CURE <who>", "REPAIR", "YOUNG LOOK <who>",
+    "BECOMES HEATHEN <who>", "FAITH <who> +10", "FAITH <who> -10", "JOINS THE TRIBE <who>",
+    "LEAVES FOR THE ENCAMPMENT <who>", "STORY MUTE <who>", "CURE <who>", "REPAIR", "YOUNG LOOK <who>",
     "OTHER PRESENTATION <who>", "OWN PRESENTATION <who>",
     "SKILL + BEST a little|some|a lot|hugely", "EVERYONE: MOOD GOOD", "EVERY HEALER: SKILL + Healing some",
     "3 RANDOM VILLAGERS: ILLNESS", "NEW VILLAGER (adult woman)", "NEW BABY OF THE NEWCOMERS",
@@ -932,6 +933,21 @@ def plain_effect(line: str) -> PlainEffect | str:
             if what == "becomes heathen":
                 return PlainEffect([fx(do="status", role=rid, status="heathen")], roles)
             return PlainEffect([fx(do=do, role=rid)], roles, note)
+        # New Believers' Faith (cie-v6-binary.md 48): a rise (the game's own; a Heathen past 0 joins), a loss (never
+        # changes sides; harmful), a Heathen who chooses to join the tribe, a believer who chooses the encampment.
+        m = re.fullmatch(r"faith " + _T + r" ([+-]\d+)", s, re.I)
+        if m:
+            amount = int(m.group(2))
+            if not 1 <= abs(amount) <= cie.FAITH_STEP_MAX:
+                return f"FAITH takes +1 to +{cie.FAITH_STEP_MAX} or -1 to -{cie.FAITH_STEP_MAX}"
+            rid = need(_target(m.group(1)), **({"harm": True} if amount < 0 else {}))
+            return PlainEffect([fx(do="faith", role=rid, amount=amount)], roles)
+        m = re.fullmatch(r"joins the tribe " + _T, s, re.I)
+        if m:
+            return PlainEffect([fx(do="join", role=need(_target(m.group(1)), any_faith=True))], roles)
+        m = re.fullmatch(r"leaves for the encampment " + _T, s, re.I)
+        if m:
+            return PlainEffect([fx(do="apostasy", role=need(_target(m.group(1)), harm=True))], roles)
         m = re.fullmatch(r"body swap " + _T + r" with " + _T, s, re.I)
         if m:
             a = need(_target(m.group(1)))
@@ -1718,6 +1734,10 @@ def _finish_simple(it: Item) -> None:
                 role["min_age"] = facts["min_age"]
             if facts.get("special") and not role.get("special"):
                 role["special"] = facts["special"]
+            if facts.get("any_faith") and "believers_only" not in role:
+                # JOINS THE TRIBE names someone who may be a Heathen: "any faith" unless the author said otherwise
+                # (the compiler then refuses a join on a believers-only role).
+                role["believers_only"] = False
             if role.get("special") and role.get("protected") is None and rid in harmed:
                 # A special role (it MUST be that villager) that the event harms: the author's "allow" (as the
                 # collection's own events do), else its own villager would be kept out.
@@ -2812,6 +2832,8 @@ def _effect_record(e: dict, local: dict[str, int], game: int) -> tuple[int, int,
             a = cie.STATUS_CODES[e["status"]]
         elif do == "trait":
             a = cie.TRAIT_CODES[e["trait"]]
+        elif do == "faith":
+            a = e["amount"]                      # 1..35 a rise, -35..-1 a loss (cie-v6-binary.md 48)
         elif do == "presentation":
             a = 1 if e.get("on", True) else 0      # 1 the other sex's look, 0 the villager's own again
         elif do == "repair":
@@ -2845,7 +2867,7 @@ class _NoPieceLayout(Exception):
 
 # The effects whose record carries nothing but the code and the role (vv_cie_graph's compiler writes no value for them).
 _EFFECTS_WITHOUT_VALUES = frozenset({"pay_award", "vanish", "sick", "celebrate", "baby_lost", "old_look", "sex_change",
-                                     "lose_name", "cure", "young_look"})
+                                     "lose_name", "cure", "young_look", "join", "apostasy"})
 
 
 def _filter_id(f: str) -> str | None:
@@ -3376,7 +3398,8 @@ main villager):
 - MOOD GOOD <who>, MOOD BAD <who>, CELEBRATE (everyone dances), ACTION <who> "<the game's own action words>",
   DAMAGE (small|normal|large|huge) (damages huts and buildings), STORY MUTE <who> (never speaks in events),
   OTHER PRESENTATION <who> (dresses and looks as the other sex, staying who they are), OWN PRESENTATION <who> (back).
-- VV5 only: BECOMES HEATHEN <who>.
+- VV5 only: BECOMES HEATHEN <who>, FAITH <who> +<n> / -<n> (1 to 35; a loss never changes sides),
+  JOINS THE TRIBE <who> (a Heathen chooses to join), LEAVES FOR THE ENCAMPMENT <who> (a believer chooses to go).
 - The village's goods, gatherings and island: SUPPLY GAIN <n> <good> or SUPPLY LOSS <n> TO <m> <good> (goods: berries
   VV1; coconuts, fish VV2; collectible VV2-VV5; honey, fruit VV3; blackberries, cutting tools, soap, cloth, yellow
   fruit VV4; noni VV5; food and tech are FOOD GAIN / TECH GAIN), TRADE <n> <good> FOR <m> <good> (all or nothing:
@@ -4010,6 +4033,12 @@ def _plain_words(e: dict) -> str:
         return ""
     if do == "status":
         return f"BECOMES HEATHEN {who(r)}" if e.get("status") == "heathen" else ""
+    if do == "faith":
+        return f"FAITH {who(r)} {e['amount']:+d}" if isinstance(e.get("amount"), int) else ""
+    if do == "join":
+        return f"JOINS THE TRIBE {who(r)}"
+    if do == "apostasy":
+        return f"LEAVES FOR THE ENCAMPMENT {who(r)}"
     if do == "trait":
         return f"STORY MUTE {who(r)}" if e.get("trait") == "mute" else ""
     if do == "presentation":

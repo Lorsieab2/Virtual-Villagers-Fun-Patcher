@@ -57,7 +57,7 @@
     "if": {
      "patch": "guardians_of_isola"
     },
-    "description": "Someone has been leaving fresh flowers on the old mud hut, and an Isolan finally sees who."
+    "description": "Someone has been leaving fresh flowers on the oldest roof in the camp, and an Isolan finally sees who."
    }
   ]
  },
@@ -83,7 +83,7 @@
      "if": {
       "patch": "guardians_of_isola"
      },
-     "text": "Someone has been leaving flowers on the roof of the old mud hut. Fresh ones, every morning, tucked into the thatch. (name1) is the one who finally sees who it is, just before dawn: an old Isolan woman, reaching up on her toes with a fistful of red blossoms. She sees (name1) and does not seem at all embarrassed.",
+     "text": "Someone has been leaving flowers on the oldest roof in the camp. Fresh ones, every morning, tucked into the thatch. (name1) is the one who finally sees who it is, just before dawn: an old Isolan woman, reaching up on her toes with a fistful of red blossoms. She sees (name1) and does not seem at all embarrassed.",
      "src": "L57"
     }
    ],
@@ -140,6 +140,14 @@
    "auto_text": true
   }
  },
+ "title_variants": [
+  {
+   "if": {
+    "patch": "guardians_of_isola"
+   },
+   "title": "Flowers at the Camp"
+  }
+ ],
  "patches": [
   "guardians_of_isola"
  ]

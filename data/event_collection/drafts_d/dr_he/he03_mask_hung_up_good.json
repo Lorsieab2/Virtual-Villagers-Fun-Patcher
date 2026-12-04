@@ -52,7 +52,7 @@
     "if": {
      "patch": "guardians_of_isola"
     },
-    "description": "An Isolan stands in front of the mud hut holding a small mask that belonged to someone they lost."
+    "description": "An Isolan stands in the middle of the camp holding a small mask that belonged to someone they lost."
    }
   ]
  },
@@ -73,11 +73,33 @@
    "name": "The setup",
    "text": "(name1) has carried a second mask for as long as anyone at the camp can remember: a small one, worn smooth, too small for (his/her) own face. It belonged to someone (he/she) lost a long time ago. Today (name1) stands in front of the mud hut holding it, and seems to be deciding something.",
    "src": "L74",
+   "variants": [
+    {
+     "if": {
+      "patch": "guardians_of_isola"
+     },
+     "text": "(name1) has carried a second mask for as long as anyone at the camp can remember: a small one, worn smooth, too small for (his/her) own face. It belonged to someone (he/she) lost a long time ago. Today (name1) stands in the middle of the camp holding it, and seems to be deciding something.",
+     "src": "L74"
+    }
+   ],
    "choices": [
     {
      "label": "Hang It on the Hut",
      "next": "o1",
-     "src": "L76"
+     "src": "L76",
+     "if": {
+      "not": {
+       "patch": "guardians_of_isola"
+      }
+     }
+    },
+    {
+     "label": "Hang It Up at the Camp",
+     "next": "o1",
+     "src": "L76",
+     "if": {
+      "patch": "guardians_of_isola"
+     }
     },
     {
      "label": "Keep Carrying It",
@@ -98,7 +120,16 @@
      "src": "L78"
     }
    ],
-   "auto_text": true
+   "auto_text": true,
+   "variants": [
+    {
+     "if": {
+      "patch": "guardians_of_isola"
+     },
+     "text": "(name1) ties the little mask to the camp's oldest doorpost, where everyone who passes will see it. Some of the children stop and look at it. A few touch it, gently, the way they have been taught. (name1) walks a little lighter after that, though (he/she) still stops by the doorpost most days.",
+     "src": "L77"
+    }
+   ]
   },
   "o2": {
    "name": "Outcome B",

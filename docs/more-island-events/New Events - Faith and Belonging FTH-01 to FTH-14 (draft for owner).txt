@@ -1,0 +1,311 @@
+FAITH AND BELONGING EVENTS (FTH-01 to FTH-14, draft for the owner, 2026-12-04)
+New Believers only. Island events where a Heathen's or a believer's Faith rises or falls, and where a Heathen may choose to join the tribe or a believer may choose to go and live at the encampment.
+The owner's request (2026-12-04): "i want some events to raise and lower heathen and believer faith too, with the potential to convent either. (not chief or puzzle heathens or protected people)".
+Written in the style of the owner's own events. Edit anything and send it back; nothing ships until you approve. These are drafts only: none of them is built into the game.
+(name1)/(name2) fill in with the cast villagers' names; (he/she), (him/her), (his/her), (himself/herself) follow (name1).
+All Isola rules apply (the 13 sensitivity rules, the 28 hard rules, the scope answers, the style guide, Stop the Overediting). Event titles and choices are in Title Case; event text is in sentence case.
+
+WHO IS CAST
+- "a Heathen" = an ordinary Heathen only: never the Heathen Doctor, the Heathen Chief, the Retired Chief, the Master Scientist, the Master Builder, the Master Farmer or the Heathen Mommy (roles 12-17), never a Heathen who is sick or at 0 health. Heathens are cast only with the row "Heathens can be selected in Island Events/Heathen-Exclusive Events" installed; without it the events that need a Heathen cannot happen.
+- "a believer" = a member of the tribe. Never the chief or anyone else the game keeps out of harm (the protected villagers: anyone pregnant or nursing, the special villagers). A believer who could lose Faith or leave for the encampment is never one of them; if nobody else qualifies, the event cannot happen.
+- Every event needs its people to be there. When every Heathen has joined the tribe, the events that need a Heathen cannot happen any more.
+
+THE RULES APPLIED HERE
+- Joining the tribe and going to live at the encampment are always the person's own choice, made in their own time, after thinking it over. Nobody is pushed, tricked, rewarded or punished into either side. Both ways of life are shown with the same respect: the tribe's ceremonies and the camp's own ways are both real, loved, and worth something. Gods and spirits stay unconfirmed either way.
+- A Faith change is never a reward or a punishment. A rise means the person feels closer to the tribe's ways; a fall means they feel less sure of them (a believer) or more at home in the camp's own ways (a Heathen). Doubt and certainty are both ordinary.
+- Owner's global rule (2026-11-23): ANY outcome that changes nothing in the game ends with "(no effect)". Every such outcome below does.
+- Every ending within a choice is equally likely (the style guide).
+- Statistics never count Heathens. A believer who leaves for the encampment leaves the tribe's population the game's own way; a Heathen who joins enters it the game's own way.
+
+GUARDIANS OF ISOLA REWRITE (every event below)
+With "Guardians of Isola Rewrite" installed, every text below reads with the owner's pairs: Heathen -> Isolan, Heathens -> Isolans, Heathens' -> Isolans', a Heathen -> an Isolan, "believer(s)" -> "tribe member(s)". Nothing calls the Heathens' home a mud hut in any form of these events: it is the camp or the encampment. Where a title holds a changed word, its Guardians title is written out under the event. Nothing calls anyone "the Guardians".
+
+EFFECTS (what each effect line means)
+- "+N Faith": the game's own Faith rise. For a Heathen, a rise that carries their Faith past 0 makes them join the tribe, the game's own rule (as the game's own events do). The page tells the Faith really gained.
+- "-N Faith": a Faith loss (new in this PR). It never makes anyone change sides: a believer never falls below 1, a Heathen never below -67. Never a protected villager, never roles 12-17. The page tells the Faith really lost.
+- "chooses to join the tribe": the Heathen joins, the game's own way (its message, role, counters).
+- "chooses to go and live at the encampment": the believer becomes a Heathen, the game's own way. Never a protected villager.
+Odds: every event takes an equal share of the island-event draw like the other added events (the owner's 30-50% replacement rule). None of them is deadly.
+
+
+################################################################################
+A. HEATHENS (FTH-01 to FTH-05)
+################################################################################
+Only Heathens are cast. Believers may appear in the story text, never as a cast villager.
+
+==========================================================================
+FTH-01. The Singing Through the Trees
+(picks a Heathen adult, 18 or older)
+Requirement: at least one Heathen. Odds: equal.
+
+(name1) is out gathering sticks at dusk when the singing starts. The tribe is holding its evening ceremony, and the sound carries all the way to the edge of the trees. (name1) has heard it a hundred times from the camp, but never this close. (He/she) stops with an armful of sticks and listens. Should (he/she) stay a while, or head back before it gets dark?
+
+Stay and Listen:
+(name1) puts the sticks down and stays until the very last song. Then (he/she) picks them up again and walks back to the encampment humming a tune (he/she) didn't know an hour ago.
+Effects: (name1) +10 Faith.
+OR
+(name1) stays until the last song, and then a while longer. (He/she) has been thinking about the tribe for a long time, and tonight (he/she) knows. In the morning (name1) says a warm goodbye at the camp and walks into the village. (His/her) friends at the encampment hug (him/her) and tell (him/her) to come and visit. (He/she) promises to.
+Effects: (name1) chooses to join the tribe.
+
+Head Back to the Camp:
+(name1) listens to one more verse, then turns for home. At the encampment the fires are lit and somebody is telling the old story about the turtle who carried the island on its back. (name1) sits down in (his/her) usual spot. The tribe's songs are lovely. So is this.
+Effects: (name1) -10 Faith.
+Outcome odds: equal.
+
+==========================================================================
+FTH-02. A Question by the Fire
+(picks two Heathens, both 16 or older)
+Requirement: at least two Heathens. Odds: equal.
+
+(name2) has been asking about the tribe a lot lately: what they eat, what their ceremonies are like, whether they are as strict as people say. Tonight by the fire (name2) finally asks (name1) straight out: "Do you ever think about living over there?" Everyone near the fire goes a little quiet. How should (name1) answer?
+
+Tell (Name2) to Go and See:
+"I think about it sometimes," says (name1). "You should go and see for yourself. Not because of what I think. Because you want to know." (name2) goes over the next day and comes back full of stories about the tribe's enormous cooking pot.
+Effects: (name2) +10 Faith.
+OR
+"Go and see," says (name1). (name2) goes over the next day, and the day after that. On the third day (name2) comes back only to pack. "I think I belong there," (name2) says. (name1) helps carry everything as far as the edge of the camp, and the two of them agree to meet at the stream every new moon.
+Effects: (name2) chooses to join the tribe.
+
+Tell (Name2) About the Camp's Ways:
+"I think about our own ways more," says (name1), and tells (name2) the story of the first mask ever carved at the encampment, and who carved it, and why. (name2) has heard pieces of it before, but never the whole thing. (name2) goes to sleep thinking about masks instead of cooking pots.
+Effects: (name2) -10 Faith.
+Outcome odds: equal.
+
+==========================================================================
+FTH-03. The Unfinished Mask
+(picks a Heathen adult, 18 or older)
+Requirement: at least one Heathen. Odds: equal.
+
+(name1) has been carving a new mask for weeks. The shape is right and the wood is good, but (his/her) hands keep stopping. (He/she) has started wondering whether the old patterns still mean to (him/her) what they meant when (he/she) was small. Should (name1) finish it anyway, or set it aside for now?
+
+Finish the Mask:
+(name1) sits down and carves until it is done. Somewhere around the eyes, (his/her) hands stop hesitating. When (he/she) holds it up to the light, it looks exactly like the masks (his/her) grandmother made, and (name1) is surprised by how glad that makes (him/her).
+Effects: (name1) -10 Faith; (name1) +10 Building.
+
+Set It Aside for Now:
+(name1) wraps the mask in a leaf and puts it on the shelf. Instead (he/she) takes a long walk, all the way to the edge of the village, and watches the tribe's builders arguing cheerfully over a roof. (He/she) finds (himself/herself) curious about a lot of things.
+Effects: (name1) +5 Faith.
+Outcome odds: equal.
+
+==========================================================================
+FTH-04. The Storm at the Encampment
+(picks two Heathens, both 16 or older)
+Requirement: at least two Heathens. Odds: equal.
+
+A storm blows in off the sea, and the encampment takes the worst of it. (name1) and (name2) are holding down a flapping shelter cover when two people from the tribe come running over with an armful of rope. "Want a hand?" one of them shouts over the wind. (name1) and (name2) look at each other. What should they say?
+
+Accept the Help:
+"Yes!" shouts (name1). The four of them tie the cover down together, laughing and soaked to the skin. Afterwards the two from the tribe won't take anything for it except a bowl of hot soup. (name1) and (name2) talk about them for days.
+Effects: (name1) +10 Faith; (name2) +5 Faith.
+
+Thank Them and Manage Alone:
+"We've got it, thank you!" shouts (name2). The camp has weathered worse. Half the encampment turns out in the rain, and by midnight every cover is down tight. (name1) and (name2) sit by the rebuilt fire, steaming, and agree that nobody does storms like the camp.
+Effects: (name1) -5 Faith; (name2) -5 Faith.
+Outcome odds: equal.
+
+==========================================================================
+FTH-05. Where the Old Ones Go
+(picks a Heathen elder, 55 or older)
+Requirement: at least one Heathen 55 or older. Odds: equal.
+
+(name1) has been thinking about the people (he/she) has lost, and where they might be now. The tribe says one thing about where people go. The camp's old songs say something else. (name1) has heard both all (his/her) life. Tonight, alone by the embers, (he/she) wonders which one (he/she) believes. Should (name1) hold on to the camp's old words, or keep wondering?
+
+Keep the Camp's Old Words:
+(name1) sings the old song about the island of the ancestors under (his/her) breath, the way (his/her) mother used to. By the last verse (he/she) feels steadier than (he/she) has in weeks. (He/she) falls asleep by the embers and nobody wakes (him/her).
+Effects: (name1) -10 Faith.
+
+Keep Wondering:
+(name1) decides that nobody has to know tonight. Not (him/her), not the tribe, not the camp. (He/she) pokes the embers once more, watches the sparks go up, and goes to bed. (no effect)
+Effects: none.
+Outcome odds: equal.
+
+
+################################################################################
+B. BELIEVERS (FTH-06 to FTH-10)
+################################################################################
+Only believers are cast.
+
+==========================================================================
+FTH-06. The Prayer for Rain
+(picks a believer adult, 18 or older)
+Requirement: none. Odds: equal.
+
+For two weeks (name1) has gone to the temple every evening to pray for rain. (His/her) little garden by the hut is turning brown at the edges, and the sky stays stubbornly blue. Tonight (he/she) kneels at the temple again and wonders whether anyone is listening at all. Should (name1) keep praying, or try something else?
+
+Keep Praying:
+(name1) keeps going every evening. On the third night it rains so hard the temple roof drums. (name1) can't say for certain whether it was the prayers. (He/she) decides it doesn't matter, and says thank you anyway.
+Effects: (name1) +10 Faith.
+OR
+(name1) keeps going every evening, but the words start to feel thin, like a song sung once too often. When the rain finally comes a week later, (name1) is glad of it, and a little unsure who to thank.
+Effects: (name1) -10 Faith.
+
+Water It by Hand:
+(name1) gets up before dawn and hauls water up from the stream, bucket after bucket, until (his/her) arms ache. The garden perks up. (name1) still stops by the temple in the evenings, though more out of habit than hope.
+Effects: (name1) -5 Faith; (name1) +10 Farming.
+Outcome odds: equal.
+
+==========================================================================
+FTH-07. How Do We Know?
+(picks a believer child, 8 to 13, and a believer adult)
+Requirement: none. Odds: equal.
+
+(name1) has been quiet all through dinner. Finally (he/she) puts down (his/her) bowl and asks (name2): "How do we KNOW anyone is listening when we pray?" (name2) was not expecting that one tonight. How should (name2) answer?
+
+Show (Him/Her) the Temple at Dawn:
+"Come with me tomorrow," says (name2). They get up in the dark and sit on the temple steps as the sun comes up and the first birds start singing. (name2) doesn't say anything at all. (name1) doesn't need (him/her) to.
+Effects: (name1) +10 Faith.
+
+Say That Nobody Knows for Sure:
+"Honestly? Nobody knows for sure," says (name2). "Some people feel it. Some people don't. Some people are still wondering." (name1) thinks about this very seriously, and then decides to keep wondering too. (no effect)
+Effects: none.
+Outcome odds: equal.
+
+==========================================================================
+FTH-08. The Long Way Home
+(picks a believer adult, 18 or older)
+Requirement: at least one Heathen at the encampment. Odds: equal.
+
+Lately (name1) has been taking the long way home, the path that runs past the encampment. (He/she) tells (himself/herself) it's for the view. Tonight the Heathens are drumming, and a few of them wave as (name1) passes. (name1) has felt restless in the village for months now, though (he/she) couldn't say why. Should (he/she) stop for a while, or keep walking home?
+
+Stop and Listen:
+(name1) sits on a log at the edge of the camp until the drumming ends. Somebody hands (him/her) a cup of something warm. (He/she) walks home late, thinking about how easily (he/she) laughed.
+Effects: (name1) -10 Faith.
+OR
+(name1) sits down at the edge of the camp, and stays. (He/she) has been thinking about this for a long time, and tonight (he/she) is sure. The next day (name1) says goodbye to everyone in the village, gently and in person, and carries one small bundle to the encampment. The Heathens make room for (him/her) by the fire. (His/her) friends in the tribe still wave when they pass.
+Effects: (name1) chooses to go and live at the encampment.
+
+Keep Walking Home:
+(name1) waves back and keeps walking. On the way (he/she) stops at the temple and sits on the step for a while in the dark. Whatever was restless in (him/her) is a little quieter by the time (he/she) gets home.
+Effects: (name1) +5 Faith.
+Outcome odds: equal.
+
+==========================================================================
+FTH-09. The Ceremony That Felt Empty
+(picks a believer adult with Devotion 40 or more, or any believer adult; and a believer elder, 55 or older)
+Requirement: none. Odds: equal.
+
+(name1) has led the evening ceremony more times than (he/she) can count. Lately, though, (he/she) says all the right words and feels nothing at all, like a fire that gives off no heat. (He/she) hasn't told anyone. (name2), the oldest believer in the village, noticed anyway. Should (name1) talk it over with (name2), or take a rest from the temple?
+
+Talk to (Name2):
+"Oh, that," says (name2), when (name1) finally explains. "That happens to everybody who does it long enough. It happened to me twice." (name2) doesn't fix it. (name2) just keeps (name1) company at the next three ceremonies. By the third one, something warm comes back.
+Effects: (name1) +15 Faith.
+
+Take a Rest From the Temple:
+(name1) asks someone else to lead the ceremonies and spends a week fishing instead. (He/she) catches almost nothing and has a wonderful time. (He/she) doesn't miss the temple as much as (he/she) expected to, and isn't sure what to make of that.
+Effects: (name1) -10 Faith.
+OR
+(name1) asks someone else to lead and spends a week fishing. On the eighth evening (he/she) hears the ceremony starting from the beach and finds (himself/herself) walking toward it before (he/she) has decided to.
+Effects: (name1) +5 Faith.
+Outcome odds: equal.
+
+==========================================================================
+FTH-10. The First Festival Dance
+(picks two believers, both 14 or older)
+Requirement: none. Odds: equal.
+
+It's the night of the festival, and the whole tribe is dancing around the great fire. (name1) has always watched from the edge. This year (name2) holds out a hand. "Come on. Nobody's watching your feet, I promise." Should (name1) join in?
+
+Join the Dance:
+(name1) gets it wrong immediately and keeps getting it wrong for three whole songs. Nobody minds. By the fourth song (he/she) has stopped thinking about (his/her) feet, and is just dancing with everyone under the stars.
+Effects: (name1) +10 Faith; (name2) +5 Faith.
+
+Watch From the Edge:
+"Next year," says (name1). (name2) grins and dances off. (name1) watches from the edge, clapping along, perfectly happy where (he/she) is. (no effect)
+Effects: none.
+Outcome odds: equal.
+
+
+################################################################################
+C. HEATHENS AND BELIEVERS TOGETHER (FTH-11 to FTH-14)
+################################################################################
+Each event casts one Heathen and one believer.
+
+==========================================================================
+FTH-11. The Heathen at the Temple Step
+Guardians of Isola title: The Isolan at the Temple Step
+(picks a Heathen adult, 18 or older, as (name1), and a believer adult, 18 or older, as (name2))
+Requirement: at least one Heathen. Odds: equal.
+
+(name2) is closing up the temple for the night when (he/she) notices someone sitting on the bottom step: (name1), from the encampment. (name1) jumps up. "Sorry. I just like it here when it's quiet." (name2) can see (name1) has something on (his/her) mind. What should (name2) do?
+
+Invite (Him/Her) In:
+"Come in, if you like," says (name2). "There's nobody inside." (name1) hesitates, then steps in and looks around for a long time at the carvings and the candles. "Thank you," (he/she) says on the way out, and means it.
+Effects: (name1) +10 Faith.
+OR
+"Come in, if you like," says (name2). (name1) steps inside, sits down, and stays a long time. When (he/she) finally comes out, (he/she) says, "I think I've been working up to this for a year." The next morning (name1) moves into the village, with half the camp walking over to help carry (his/her) things.
+Effects: (name1) chooses to join the tribe.
+
+Sit Outside Together:
+(name2) sits down on the step beside (name1). They talk until the stars come out: about the temple, about the encampment, about the old songs (name1) grew up with. (name2) has never heard most of them. (He/she) walks home with one of them stuck in (his/her) head.
+Effects: (name1) +5 Faith; (name2) -5 Faith.
+Outcome odds: equal.
+
+==========================================================================
+FTH-12. Fish and Arguments at the Stream
+(picks a believer adult, 18 or older, as (name1), and a Heathen adult, 18 or older, as (name2))
+Requirement: at least one Heathen. Odds: equal.
+
+For years now, (name1) and (name2) have met at the stream to trade fish and argue. Today the argument has turned to the big question: whose way of life is better, the tribe's or the camp's. Each of them is sure they are right. Who should make their case first?
+
+(Name1) Goes First:
+(name1) talks about the temple at dawn, the songs, the feeling of the whole tribe together at the festival. (name2) means to argue back, but ends up asking questions instead, which is worse. "I'm only asking," (name2) insists.
+Effects: (name2) +10 Faith.
+
+(Name2) Goes First:
+(name2) talks about the camp's fires, the masks, the stories that go back further than anyone can count. (name1) has no answer ready, which almost never happens.
+Effects: (name1) -10 Faith.
+OR
+(name2) talks about the camp, and (name1) talks about the tribe, and before long they are both laughing too hard to finish. They agree, as they always do, that neither of them is going to convince the other, and trade fish as usual. (no effect)
+Effects: none.
+Outcome odds: equal.
+
+==========================================================================
+FTH-13. The Invitation to the Gathering
+(picks a believer adult, 18 or older, as (name1), and a Heathen adult, 18 or older, as (name2))
+Requirement: at least one Heathen. Odds: equal.
+
+(name2) catches (name1) on the beach. "We're having the full moon gathering at the encampment tonight. Masks, drums, the lot. You should come." (name1) has always wondered what goes on there on full moon nights. (He/she) has also never been. Should (he/she) go?
+
+Go to the Gathering:
+(name1) goes. The drums are loud, the masks are wonderful, and (name2) explains everything in a whisper, mostly wrong, on purpose, to make (him/her) laugh. (name1) walks home at dawn feeling oddly far from the temple.
+Effects: (name1) -10 Faith; (name2) -5 Faith.
+OR
+(name1) goes, and something about the night feels like coming home. (He/she) goes back the next full moon, and the next. After the third one, (name1) tells the village that (he/she) is moving to the encampment. It is not a sudden decision, and nobody is angry. (name2) waits at the edge of the camp to walk (him/her) in.
+Effects: (name1) chooses to go and live at the encampment.
+
+Thank (Name2) but Stay Home:
+"Thank you. Really," says (name1). "But tonight I'd like to be at the temple." (name2) shrugs and grins. "Offer stands." That evening (name1) sits through the ceremony and finds (himself/herself) listening to the drums drifting over from the camp, and to the singing, both at once.
+Effects: (name1) +5 Faith.
+Outcome odds: equal.
+
+==========================================================================
+FTH-14. The Shared Blessing
+(picks a believer adult, 18 or older, as (name1), and a Heathen adult, 18 or older, as (name2))
+Requirement: at least one Heathen. Odds: equal.
+
+It's harvest time, and (name1) has had an idea: this year, why not invite someone from the encampment to the harvest blessing? (name2) has agreed to come, and is now standing at the edge of the circle looking unsure where to put (his/her) hands. The blessing is about to start. How should they do it?
+
+Bless the Food Together:
+(name1) holds out a hand, and (name2) takes it. They say the tribe's words together, (name2) a half-beat behind. Afterwards (name2) teaches (name1) the camp's own thanks for a good harvest, which turns out to be mostly a song about yams.
+Effects: (name1) +10 Faith; (name2) +10 Faith.
+
+Each Says Their Own Words:
+"You say yours, I'll say mine," suggests (name2). So they do: the tribe's blessing and the camp's thanks, side by side, at the same time. It is a little noisy. Nobody minds. Both of them say afterwards that it was the best blessing they've been to.
+Effects: (name1) +5 Faith; (name2) -5 Faith.
+Outcome odds: equal.
+
+
+################################################################################
+SUMMARY
+################################################################################
+14 events: 5 Heathens only (FTH-01 to 05), 5 believers only (FTH-06 to 10), 4 with a Heathen and a believer (FTH-11 to 14).
+A Heathen may choose to join the tribe in FTH-01, FTH-02 and FTH-11. A believer may choose to go and live at the encampment in FTH-08 and FTH-13.
+Outcomes that change nothing ("(no effect)"): FTH-05 Keep Wondering, FTH-07 Say That Nobody Knows for Sure, FTH-10 Watch From the Edge, FTH-12 the laughing ending.
+Faith amounts: rises +5 to +15, losses -5 to -10 (the engine allows up to 35 either way).
+
+QUESTIONS FOR THE OWNER
+1. A Faith rise on a Heathen whose Faith is already near 0 can carry them past it, and the game itself then has them join the tribe. Keep that (the game's own rule), or should these events never convert anyone except through the "chooses to join the tribe" endings?
+2. A Faith loss never makes anyone change sides here: a believer stops at 1 and a Heathen at -67 (the lowest the game itself gives a Heathen). Is that right, or should a believer whose Faith runs out leave for the encampment?
+3. Are the amounts right (+5 to +15, -5 to -10), or should they be bigger or smaller?
+4. Are 3 joining endings and 2 leaving endings the right balance, and is one ending in two the right chance for a conversion in those choices?
+5. FTH-09 asks for Devotion 40 or more where possible. Keep it, or any believer adult?

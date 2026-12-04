@@ -268,10 +268,53 @@ def role_spec(spec: str) -> dict:
     return out
 
 
-def guardians_form(text: str) -> str:
+# The owner (2026-12-04): "don't call the mud hut that in guardians of isola should be called the camp or whatever" and
+# "you can call the camp of the heathens the "village camp" or the encampment or the camp, preferred not the mud hut
+# (guardians of isola only)".  With Guardians of Isola Rewrite these events never say "mud hut", nor "hut" for the
+# Heathens' home; each pair is one sentence's words, made after the Heathen pairs, so the sentence reads naturally
+# (the camp is never named twice in one sentence).  Without the rewrite the owner's text is as written.
+CAMP_PAIRS: dict[int, list[tuple[str, str]]] = {
+    1: [("sit by the old mud hut at the edge of the encampment", "sit at the quiet edge of the encampment"),
+        ("sits by the old mud hut at the edge of the encampment", "sits at the quiet edge of the encampment"),
+        ("stays by the hut until long after dark", "stays at the edge of the camp until long after dark")],
+    2: [("Flowers on the Mud Hut", "Flowers at the Camp"),
+        ("leaving flowers on the roof of the old mud hut", "leaving flowers on the oldest roof in the camp"),
+        ("leaving fresh flowers on the old mud hut", "leaving fresh flowers on the oldest roof in the camp")],
+    3: [("stands in front of the mud hut holding", "stands in the middle of the camp holding"),
+        ("Hang It on the Hut", "Hang It Up at the Camp"),
+        ("ties the little mask to the doorpost of the mud hut,", "ties the little mask to the camp's oldest doorpost,")],
+    7: [("The Child Who Asks About the Hut", "The Child Who Asks About the Quiet Corner"),
+        ("walk past the old mud hut", "walk past the quiet corner of the encampment"),
+        ("to the hut. They sit on the step together", "to the quiet corner of the camp. They sit there together")],
+    9: [("a fire burning all night by the mud hut, so that", "a fire burning all night at its heart, so that"),
+        ("fire burning all night by the mud hut, for", "fire burning all night, for"),
+        ("someone shushes them from a hut.", "someone shushes them from somewhere in the dark.")],
+    10: [("People sit by the mud hut, walk by the stream", "People sit quietly around the camp, walk by the stream")],
+    17: [("on a shelf in (name1)'s hut,", "on a shelf by (name1)'s sleeping mat,")],
+    24: [("gathers at the mud hut at dusk to remember the people the camp has lost",
+          "gathers at dusk to remember the people it has lost"),
+         ("gathers at the mud hut at dusk.", "gathers at dusk.")],
+    33: [("The Snoring Hut", "The Snoring Camp"),
+         ("who shares (subject.his/her) hut,", "who sleeps beside (subject.him/her),")],
+    34: [("on a flat stone by the hut", "on a flat stone at the edge of the camp")],
+    35: [("a new roof for the mud hut", "a new roof for the camp's shelter"),
+         ("a beautiful new roof for the mud hut", "a beautiful new roof for the camp's shelter")],
+    38: [("takes up most of (his/her) hut.", "takes up most of (his/her) corner of the camp.")],
+    45: [("sit on the step of the mud hut with", "sit on a log by the fire with")],
+}
+
+
+def guardians_form(text: str, num: int | None = None) -> str:
     for before, after in HEATHEN_PAIRS:
         text = text.replace(before, after)
+    for before, after in CAMP_PAIRS.get(num, []):
+        text = text.replace(before, after)
     return text
+
+
+def guardians_changes(text: str, num: int) -> bool:
+    """Whether the text has a Guardians of Isola Rewrite form: a Heathen word, or a camp pair of event `num`."""
+    return bool(cc.GUARDIANS_WORDS.search(text)) or any(b in text for b, _a in CAMP_PAIRS.get(num, []))
 
 
 def L(n: int) -> str:
@@ -424,8 +467,8 @@ def build(row: dict) -> tuple[dict, list[str]]:
                            "reason": "the game's own action \"Celebrating mushrooms\", made as the action effect"})
         if to:
             nd["text_only"] = to
-        if cc.GUARDIANS_WORDS.search(text):
-            nd["variants"] = [{"if": G_IF, "text": guardians_form(text), "src": nd["src"]}]
+        if guardians_changes(text, ev.num):
+            nd["variants"] = [{"if": G_IF, "text": guardians_form(text, ev.num), "src": nd["src"]}]
         return nd
 
     if ev.choices:
@@ -433,9 +476,9 @@ def build(row: dict) -> tuple[dict, list[str]]:
         choices = []
         for k in range(1, ev.choices + 1):
             ch = {"label": shown[f"L{k}"], "next": f"o{k}", "src": L(ev.parts[f"L{k}"][0])}
-            if cc.GUARDIANS_WORDS.search(ch["label"]):
+            if guardians_changes(ch["label"], ev.num):
                 choices += [dict(ch, **{"if": {"not": G_IF}}),
-                            dict(ch, label=guardians_form(ch["label"]), **{"if": G_IF})]
+                            dict(ch, label=guardians_form(ch["label"], ev.num), **{"if": G_IF})]
             else:
                 choices.append(ch)
         nodes = {"setup": {"type": "question", **q, "choices": choices}}
@@ -450,8 +493,8 @@ def build(row: dict) -> tuple[dict, list[str]]:
     col: dict = {"id": row["id"], "title_src": L(ev.title_line), "ledger": ev.ledger, "description": desc,
                  "label_case": "title",
                  "exact_amounts": True}          # the owner's own numbers ("+10 to +20", "+25", "-5 health")
-    if cc.GUARDIANS_WORDS.search(desc):
-        col["description_variants"] = [{"if": G_IF, "description": guardians_form(desc)}]
+    if guardians_changes(desc, ev.num):
+        col["description_variants"] = [{"if": G_IF, "description": guardians_form(desc, ev.num)}]
     cast_only = [r for r, s in roles.items() if s["kind"] == "villager" and r not in used]
     if cast_only:
         col["cast_only"] = cast_only
@@ -461,11 +504,28 @@ def build(row: dict) -> tuple[dict, list[str]]:
                  "nodes": nodes}
     if spec.get("graves"):
         doc["requirement"]["if"] = {"min_graves": spec["graves"]}
-    if cc.GUARDIANS_WORDS.search(row["title"]):
-        doc["title_variants"] = [{"if": G_IF, "title": guardians_form(row["title"])}]
-    if any(cc.GUARDIANS_WORDS.search(json.dumps(x)) for x in (row["title"], desc, nodes)):
+    if guardians_changes(row["title"], ev.num):
+        doc["title_variants"] = [{"if": G_IF, "title": guardians_form(row["title"], ev.num)}]
+    if any(guardians_changes(json.dumps(x, ensure_ascii=False), ev.num) for x in (row["title"], desc, nodes)):
         doc["patches"] = ["guardians_of_isola"]
+    everything = json.dumps([row["title"], desc, nodes], ensure_ascii=False)
+    for before, _after in CAMP_PAIRS.get(ev.num, []):
+        if before not in everything:
+            problems.append(f"HE-{ev.num:02d}: the camp pair {before!r} is in none of its texts")
+    if guardians_says_mud_hut(doc):
+        problems.append(f"HE-{ev.num:02d}: a Guardians of Isola Rewrite text still says mud hut")
     return doc, problems
+
+
+def guardians_says_mud_hut(doc: dict) -> bool:
+    """Whether a text New Believers shows with Guardians of Isola Rewrite still says "mud hut"."""
+    shown = [t["title"] for t in doc.get("title_variants", [])] or [doc["title"]]
+    col = doc["collection"]
+    shown += [v["description"] for v in col.get("description_variants", [])] or [col["description"]]
+    for nd in doc["nodes"].values():
+        shown += [v["text"] for v in nd.get("variants", [])] or [nd.get("text", "")]
+        shown += [c["label"] for c in nd.get("choices", []) if c.get("if") != {"not": G_IF}]
+    return any(cc.CAMP_WORDS.search(t) for t in shown)
 
 
 # ---- guardians-wording.md ---------------------------------------------------------------------------------------------
@@ -489,7 +549,11 @@ def write_guardians_doc(docs: list[dict]) -> None:
             if before in texts:
                 body.append(f"| `{doc['collection']['id']}` | its texts | {before} | {after} |")
                 texts = texts.replace(before, after)
-    body += ["", GUARDIANS_END]
+        for before, after in CAMP_PAIRS.get(int(doc["collection"]["id"][2:4]), []):
+            body.append(f"| `{doc['collection']['id']}` | its texts (the camp) | {before} | {after} |")
+    body += ["", "The owner (2026-12-04): with the rewrite these events never say \"mud hut\" (nor \"hut\" for the "
+             "Heathens' home): \"the camp\", \"the village camp\" or \"the encampment\", each sentence as it reads "
+             "best. The rows marked \"(the camp)\" are those pairs, made after the Heathen pairs.", "", GUARDIANS_END]
     s = p.read_text(encoding="utf-8")
     if GUARDIANS_START in s:
         a, b = s.index(GUARDIANS_START), s.index(GUARDIANS_END) + len(GUARDIANS_END)

@@ -33,7 +33,9 @@ The checks (each problem names its check):
               is the title
   j GUARDIANS every text New Believers can show (title, page, variant, label, list item, description) that says
               Heathen or convert has a Guardians of Isola Rewrite form ({"patch": "guardians_of_isola"}): the
-              same text with the event's pairs of docs/event-collection/guardians-wording.md made, saying neither
+              same text with the event's pairs of docs/event-collection/guardians-wording.md made, saying neither;
+              nor "mud hut" (the owner, 2026-12-04: with the rewrite it is the camp / the encampment), and a text
+              one of the event's pairs changes has that form too
 
 ENGINE SEAM.  Track A owns src/vv_cie_graph.py and its v6 format.  graph_for_engine() takes the authoring-only keys
 out of a collection file ("src", node "text_only" and "set", child / item "rarity", collection "ledger",
@@ -99,6 +101,9 @@ DESCRIPTION_RE = re.compile(r"[A-Z][A-Za-z0-9 .,!?:;'-]*[.!?]")
 GUARDIANS_PATCH = "guardians_of_isola"
 GUARDIANS_IF = {"patch": GUARDIANS_PATCH}
 GUARDIANS_WORDS = re.compile(r"heathen|convert|(?<!new )\bbelievers?\b", re.I)   # believers: the owner, 2026-11-16
+# The owner, 2026-12-04: "don't call the mud hut that in guardians of isola should be called the camp or whatever" --
+# "the village camp", "the encampment" or "the camp" with the rewrite; the stock words stay without it.
+CAMP_WORDS = re.compile(r"\bmud[- ]?huts?\b", re.I)
 
 # The effects keyword table (design E4e): source words that promise a change -> the effect kinds that keep it.
 KEYWORDS = [
@@ -1315,7 +1320,7 @@ def heathen_ok_problems(doc: dict, rid: str, r: dict) -> list[str]:
                 out.append(f"heathen_ok: {do} may never reach a Heathen")
             elif do == "health_change" and not (-30 <= e.get("min", 0) <= e.get("max", 0) <= -5):
                 out.append("heathen_ok: a Heathen's health may change by -5..-30 only")
-            elif do == "faith" and not (5 <= e.get("min", 0) <= e.get("max", 0) <= 35):
+            elif do == "faith" and not 5 <= e.get("amount", 0) <= 35:   # the engine's code 38: one amount
                 out.append("heathen_ok: a Heathen's faith may only rise, by 5..35")
     return out
 
@@ -1479,8 +1484,12 @@ def check_guardians(doc: dict, rep: Report) -> None:
     pairs = lib.guardians_pairs().get(col.get("id"), [])
     used: set[int] = set()
 
+    def changed(text: str) -> bool:
+        return bool(GUARDIANS_WORDS.search(text) or CAMP_WORDS.search(text)
+                    or any(before in text for _w, before, _a in pairs))
+
     def want(where: str, text: str, forms: list[str]) -> None:
-        if not GUARDIANS_WORDS.search(text):
+        if not changed(text):
             return
         good = guardians_form(text, pairs)
         for k, (_w, before, _a) in enumerate(pairs):
@@ -1489,11 +1498,16 @@ def check_guardians(doc: dict, rep: Report) -> None:
         if GUARDIANS_WORDS.search(good):
             rep.add("j GUARDIANS", f"{where}: {text!r} has no pair in guardians-wording.md for every Heathen / "
                                    "convert word")
+        elif CAMP_WORDS.search(good):
+            rep.add("j GUARDIANS", f"{where}: {text!r} has no pair in guardians-wording.md for its \"mud hut\" (the "
+                                   "camp with the rewrite)")
+        elif good == text:
+            return                     # a pair's words inside a longer pair's: nothing left to change
         elif good not in forms:
             rep.add("j GUARDIANS", f"{where}: says Heathen or convert, and has no Guardians of Isola Rewrite form "
                                    f"{good!r}")
 
-    if GUARDIANS_WORDS.search(doc.get("title", "")) or any(tv.get("if") == GUARDIANS_IF
+    if changed(doc.get("title", "")) or any(tv.get("if") == GUARDIANS_IF
                                                            for tv in doc.get("title_variants") or []):
         if GUARDIANS_PATCH not in (doc.get("patches") or []):
             rep.add("j GUARDIANS", f"patches does not name {GUARDIANS_PATCH}")
@@ -1501,25 +1515,26 @@ def check_guardians(doc: dict, rep: Report) -> None:
     want("the title", doc.get("title", ""),
          [tv.get("title") for tv in tvs[:1] if tv.get("if") == GUARDIANS_IF])
     for i, tv in enumerate(tvs):
-        if tv.get("if") == GUARDIANS_IF and GUARDIANS_WORDS.search(tv.get("title", "")):
-            rep.add("j GUARDIANS", f"title variant {i + 1} says Heathen or convert")
+        if tv.get("if") == GUARDIANS_IF and (GUARDIANS_WORDS.search(tv.get("title", ""))
+                                             or CAMP_WORDS.search(tv.get("title", ""))):
+            rep.add("j GUARDIANS", f"title variant {i + 1} says Heathen, convert or mud hut")
     for nid, n in (doc.get("nodes") or {}).items():
         vs = n.get("variants") or []
-        if GUARDIANS_WORDS.search(n.get("text", "")) and GUARDIANS_PATCH not in (doc.get("patches") or []):
+        if changed(n.get("text", "")) and GUARDIANS_PATCH not in (doc.get("patches") or []):
             rep.add("j GUARDIANS", f"patches does not name {GUARDIANS_PATCH}")
         # the first variant whose condition holds wins: the Guardians form comes first
         want(f"node {nid}", n.get("text", ""), [v.get("text") for v in vs[:1] if v.get("if") == GUARDIANS_IF])
         for i, v in enumerate(vs):
             if v.get("if") == GUARDIANS_IF:
-                if GUARDIANS_WORDS.search(v.get("text", "")):
-                    rep.add("j GUARDIANS", f"node {nid} variant {i + 1} (Guardians) says Heathen or convert")
-            elif GUARDIANS_WORDS.search(v.get("text", "")):
+                if GUARDIANS_WORDS.search(v.get("text", "")) or CAMP_WORDS.search(v.get("text", "")):
+                    rep.add("j GUARDIANS", f"node {nid} variant {i + 1} (Guardians) says Heathen, convert or mud hut")
+            elif changed(v.get("text", "")):
                 want(f"node {nid} variant {i + 1}", v["text"], [])
         chs = n.get("choices") or []
         for i, c in enumerate(chs):
             if c.get("if") == GUARDIANS_IF:
-                if GUARDIANS_WORDS.search(c.get("label", "")):
-                    rep.add("j GUARDIANS", f"node {nid} choice {i + 1} (Guardians) says Heathen or convert")
+                if GUARDIANS_WORDS.search(c.get("label", "")) or CAMP_WORDS.search(c.get("label", "")):
+                    rep.add("j GUARDIANS", f"node {nid} choice {i + 1} (Guardians) says Heathen, convert or mud hut")
                 continue
             # a label shown only without the patch: its Guardians form is the sibling choice (same next) shown
             # only with it
@@ -1531,8 +1546,8 @@ def check_guardians(doc: dict, rep: Report) -> None:
         for i, it in enumerate(items):
             base, mode = lib.guardians_split(it.get("if"))
             if mode == "with":
-                if GUARDIANS_WORDS.search(it.get("text", "")):
-                    rep.add("j GUARDIANS", f"pool {pname} item {i + 1} (Guardians) says Heathen or convert")
+                if GUARDIANS_WORDS.search(it.get("text", "")) or CAMP_WORDS.search(it.get("text", "")):
+                    rep.add("j GUARDIANS", f"pool {pname} item {i + 1} (Guardians) says Heathen, convert or mud hut")
                 continue
             # an item shown only without the patch: its Guardians form is the twin (the same condition) shown only
             # with it
