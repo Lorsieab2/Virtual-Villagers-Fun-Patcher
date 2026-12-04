@@ -134,6 +134,27 @@ class TopUp(unittest.TestCase):
                 top.request(folder, 2, 5, top.Survey(tribe=30, tribe_max=40), processes=_Processes())
             self.assertFalse(path.exists())
 
+    def test_the_tribe_counts_every_baby_on_the_way_as_the_companion_does(self):
+        """Codex (#914): a Heathen expecting twins or triplets adds her litter, as the DLL's tribe_count does
+        (R_LITTER, record +0x1C50 = the name +0xB4); an unset litter counts 1."""
+        self.assertEqual(top.LITTER, 0xB4)
+        self.assertIn("(i32(r, R_LITTER) > 0 ? i32(r, R_LITTER) : 1)",
+                      (ROOT / "native" / "vvfp_heathen_aging" / "vvfp_heathen_aging.c").read_text(encoding="utf-8"))
+        stride, base = 0x200, 0x40
+        data = bytearray(base + 5 * stride)
+        names = [base + k * stride for k in range(5)]
+        # (Heathen, expecting, litter): a believer, a Heathen, twins, triplets, an unset litter
+        for name, (heathen, expecting, litter) in zip(names, ((0, 1, 2), (1, 0, 0), (1, 1, 2), (1, 1, 3), (1, 1, 0))):
+            data[name + top.FACTION] = heathen
+            struct.pack_into("<i", data, name + top.PREGNANCY, expecting)
+            struct.pack_into("<i", data, name + top.LITTER, litter)
+        entries = top.ln._entries
+        top.ln._entries = lambda game, blob: iter(names)
+        try:
+            self.assertEqual(top.tribe_count(bytes(data)), 4 + 2 + 3 + 1)
+        finally:
+            top.ln._entries = entries
+
     def test_the_rows_tribe_size_is_read_from_the_options_beside_the_game(self):
         with tempfile.TemporaryDirectory() as work:
             game = Path(work)

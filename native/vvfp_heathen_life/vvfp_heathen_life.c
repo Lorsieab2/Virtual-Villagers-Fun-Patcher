@@ -1631,8 +1631,10 @@ static int g_option_away_max, g_option_same_max, g_option_cooldown, g_option_out
 
 /* THE TIME OUT (the owner, 2026-12-04: "75% of the time is spent at their camp, 25% they are out doing things",
    "even once the totems are torn down and puzzles solved").  Each Heathen's own time is measured on the real clock
-   between their picks (GetTickCount; one gap counts at most SHARE_STEP_MS, so a pause, a load or the menu is not
-   counted), as away while their last look left the encampment, else at the camp, over about the last
+   (GetTickCount) at every pick and at every pass of Heathen Aging's life tick (VvfpHeathenLifeUnit, idle passes
+   included), so an outing longer than SHARE_STEP_MS is still counted in full; one gap counts at most SHARE_STEP_MS,
+   so a pause, a load or the menu is not counted.  It counts as away while their last look left the encampment,
+   else at the camp, over about the last
    SHARE_WINDOW_MS of play (both halved when the sum passes it).  At a pick a Heathen goes out while their share
    away is under out_percent() -- Normal 25, Quiet 15, Lively 35, or the options file's out_percent -- else stays at
    the camp: the camp's own life (the stock Heathen AI) or, on show_percent of those picks, one of the show actions
@@ -2265,6 +2267,9 @@ int __stdcall VvfpHeathenLifeUnit(unsigned char *record, int flags) {
                 forget_visits_of(index);
             }
             return 0;
+        }
+        if (g_paced_who[index] == identity(record)) {
+            account(index);                               /* every pass: a long outing is counted in full */
         }
         if ((flags & 0xFF) == HE_LIFE_UNIT) {
             life_unit(index, record);

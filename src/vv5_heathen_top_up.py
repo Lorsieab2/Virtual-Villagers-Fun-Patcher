@@ -39,6 +39,7 @@ FLAG = "VVFP Heathen Tribe Evolution.txt"
 OPTIONS = "VVFP Heathen Options.txt"
 FACTION = -0x1F                                     # record +0x1CEC from the name, not 0: a Heathen
 PREGNANCY = ln.PREGNANCY[GAME]                      # record +0x1C4C, not 0: expecting
+LITTER = PREGNANCY + 4                              # record +0x1C50: the babies on the way (R_LITTER)
 
 
 class TopUpError(Exception):
@@ -74,12 +75,15 @@ def request_path(folder: Path, slot: int) -> Path:
 
 
 def tribe_count(data: bytes) -> int:
-    """The save's living Heathens, plus one for each expecting one (the companion's tribe_count counts each baby
-    on the way; the save keeps no litter size, so a twin or triplet pregnancy counts one here: never too few)."""
+    """The save's living Heathens plus every baby on the way, as the companion's tribe_count counts them: an
+    expecting Heathen adds her litter (twins 2, triplets 3), or 1 when the litter field is not set."""
     n = 0
     for at in ln._entries(GAME, data):
         if data[at + FACTION] != 0:
-            n += 1 + (struct.unpack_from("<i", data, at + PREGNANCY)[0] != 0)
+            n += 1
+            if struct.unpack_from("<i", data, at + PREGNANCY)[0] != 0:
+                litter = struct.unpack_from("<i", data, at + LITTER)[0]
+                n += litter if litter > 0 else 1
     return n
 
 

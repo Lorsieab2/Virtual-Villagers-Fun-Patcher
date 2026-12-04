@@ -1068,6 +1068,27 @@ class Pace(_Base):
                 share = 100 * sum(t in AWAY_FIRST for t in texts) // len(texts)
                 self.assertTrue(low <= share <= high, (busy, share))
 
+    def test_a_long_outing_counts_in_full(self):
+        # Codex (#914): an outing longer than one gap's limit (60 s) is counted in full, by the life tick's passes
+        # (VvfpHeathenLifeUnit, idle ones included), not cut to 60 s at the next pick.  Ten minutes away put the
+        # Heathen far over a quarter, so the next 20 picks (400 s) are all at the camp; counted as 60 s, they would
+        # go out again within about a dozen.
+        camp = Camp(options="show_percent=100\naway_max=64\nsame_action_max=64\n")
+        for puzzle in OPEN_ALL:
+            camp.solve(puzzle)
+        r = camp.villager(3)
+        text = ""
+        for _ in range(200):
+            (text, _), = self.picks(camp, r, 1)
+            if text in AWAY_FIRST:
+                break
+        self.assertIn(text, AWAY_FIRST)
+        for _ in range(60):                                 # ten minutes out, a life-tick pass every 10 s
+            camp.clock += 10000
+            camp.unit(r, HE_LIFE_IDLE | HE_LIFE_ROW)
+        texts = [t for t, _ in self.picks(camp, r, 20)]
+        self.assertFalse(set(texts) & AWAY_FIRST, texts)
+
     def test_each_heathen_waits_its_cool_down_between_outings(self):
         camp = Camp(options="show_percent=100\nouting_cooldown=5\nout_percent=100\n")
         for puzzle in OPEN_ALL:
