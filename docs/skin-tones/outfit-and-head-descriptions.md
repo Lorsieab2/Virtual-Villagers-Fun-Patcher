@@ -1,0 +1,647 @@
+# The owner's descriptions of outfits and heads (2026-12-03)
+
+The owner describes each outfit and head in plain words; skin is worked out from these and spread to every frame of
+that outfit/head, in every game that shares the sprite.  Pictures: Downloads\VVFP Skin Tone Previews\Outfits - describe
+each 2026-12-03 and Heads - describe each 2026-12-03.
+
+## VV1 outfits
+- man 0: white shirt, black pants
+- man 1: shirtless, blue pants, red chest tattoos (NOT a striped shirt: the cream between the red is skin; the red
+  tattoos keep their colour)
+- man 2: blue-gray sleeved shirt and pants, black arm and foot markings (markings keep their colour)
+- man 3: brown clothes with bare skin showing, black and red arm and foot markings
+- man 4: blue shirt, green pants and anklets
+- man 5: brown shirt and pants with yellow sleeves (the yellow sleeves are cloth, not skin)
+- man 6: green shirt, brown pants and anklet
+- man 7: black shirt and pants, arm markings
+- man 8: cow-pattern shirt (its white patches are cloth), red and black pants
+- man 9: yellow-brown shirt, green pants, anklet
+- man 10: same as man 9 but green and blue (green shirt, blue pants, anklet)
+- man 11: blue and black (blue shirt, black pants)
+- man 12: yellow shirt, armbands, red pants, anklet
+- man 13: brown-tan vest over a black shirt, blue pants
+- man 14: shirtless, black tattoo lines (they keep their colour), green pants
+- man 15: shirtless, red and white pants
+- man 16: shirtless, red pants with black details
+- man 17: yellow-green shirt and pants
+- man 18: red and black shirt, gray-tan pants
+- man 19: gold Buddhist robes with a cape; only the hands and feet are uncovered (the only skin)
+- woman 0: short green dress; hands and legs showing (skin)
+- woman 1: yellow-green dress, anklets
+- woman 2: black and white dress, anklet
+- woman 3: purple dress with armbands
+- woman 4: blue multicoloured kimono, blue armbands
+- woman 5: same as woman 4 but a yellow-pink kimono
+- woman 6: green dress, pink armbands
+- woman 7: short purple dress, armbands
+- woman 8: short green dress, armbands, anklets
+- woman 9: red top and skirt, red leg bands
+- woman 10: turquoise dress
+- woman 11: sleeveless magenta dress
+- woman 12: long orange dress with yellow details
+- woman 13: pink top and skirt, arm and leg bands
+- woman 14: navy dress, armbands, lei
+- woman 15: sleeveless dark purple dress
+- woman 16: red-scarlet-orange striped dress with purple details
+- woman 17: white tube-top dress top and necklace, purple skirt
+- woman 18: white necklace, short green dress
+- woman 19: yellow-white necklace, short pink and purple dress
+
+## VV1 heads
+(Eyes, lips, blush, hair ties, flowers, earrings and tattoos keep their colour; only the face/scalp skin is toned.)
+- man 0: blonde hair, red eyebrows
+- man 1: brown afro
+- man 2: brownish hair
+- man 3: brown moplike hair
+- man 4: gray hair
+- man 5: reddish hair
+- man 6: reddish hair, tan skin (the tan face is skin)
+- man 7: light blonde hair
+- man 8: dark brown ponytail, green face tattoos (the tattoos keep their colour)
+- man 9: black afro, green face tattoos
+- man 10: red hair
+- man 11: black hair and eyebrows
+- man 12: short black hair
+- man 13: brown-coffee coloured hair
+- man 14: dark brown-black afro
+- man 15: bald (the bare scalp is skin), black sideburns, green tattoos (they keep their colour)
+- man 16: bald, no hair at all (the whole scalp is skin), green face markings (they keep their colour)
+- man 17: short black-and-white hair
+- man 18: orange hair and eyebrows, green pupils (they keep their colour)
+- man 19: completely bald (the whole scalp is skin), blue eyes (they keep their colour)
+- woman 0: red ponytail with a purple hair tie, red eyebrows, lipstick (lips keep their colour)
+- woman 1: black hair, white hoop earrings, red lips (earrings and lips keep their colour)
+- woman 2: yellow ponytail, blue hair tie
+- woman 3: light blonde straight hair
+- woman 4: black ponytail, pink eyes, red lips, orange hair tie
+- woman 5: brown hair, green eyes, red lips
+- woman 6: greyish-white hair, purple eyes, red lips
+- woman 7: black hair, green headband
+- woman 8: orange hair, yellow flower in the hair, pink blush and lips (the blush keeps its colour)
+- woman 9: black hair with red flowers and details
+- woman 10: orange curly hair
+- woman 11: pink pigtails
+- woman 12: straight yellow bob
+- woman 13: dark red hair with black and yellow details
+- woman 14: red bob
+- woman 15: pink bob with pink details
+- woman 16: short blue-black hair
+- woman 17: blue-black pigtails
+- woman 18: blonde curly hair
+- woman 19: dark fuchsia straight hair
+
+## VV2 outfits
+(Matched to VV1 by picture, allowing a 3-pixel shift and small colour changes.)
+- man 0: same sprite as VV1 man 0: white shirt, black pants
+- man 1: same sprite as VV1 man 1: shirtless, blue pants, red chest tattoos (NOT a striped shirt: the cream between the red is skin; the red
+- man 2: same sprite as VV1 man 2: blue-gray sleeved shirt and pants, black arm and foot markings (markings keep their colour)
+- man 4: same sprite as VV1 man 4: blue shirt, green pants and anklets
+- man 5: same sprite as VV1 man 5: brown shirt and pants with yellow sleeves (the yellow sleeves are cloth, not skin)
+- man 6: same sprite as VV1 man 6: green shirt, brown pants and anklet
+- man 7: same sprite as VV1 man 7: black shirt and pants, arm markings
+- man 8: same sprite as VV1 man 8: cow-pattern shirt (its white patches are cloth), red and black pants
+- man 11: same sprite as VV1 man 11: blue and black (blue shirt, black pants)
+- man 12: same sprite as VV1 man 12: yellow shirt, armbands, red pants, anklet
+- man 13: same sprite as VV1 man 13: brown-tan vest over a black shirt, blue pants
+- man 14: same sprite as VV1 man 14: shirtless, black tattoo lines (they keep their colour), green pants
+- man 15: same sprite as VV1 man 15: shirtless, red and white pants
+- woman 10: same sprite as VV1 woman 10: turquoise dress
+- woman 12: same sprite as VV1 woman 12: long orange dress with yellow details
+- woman 15: same sprite as VV1 woman 15: sleeveless dark purple dress
+- woman 16: same sprite as VV1 woman 16: red-scarlet-orange striped dress with purple details
+- woman 18: same sprite as VV1 woman 18: white necklace, short green dress
+- woman 19: same sprite as VV1 woman 19: yellow-white necklace, short pink and purple dress
+- woman 22: same sprite as VV1 woman 2: black and white dress, anklet
+- woman 23: same sprite as VV1 woman 3: purple dress with armbands
+- woman 29: same sprite as VV1 woman 9: red top and skirt, red leg bands
+- man 9: same sprite as VV1 man 9 (pixel-identical): yellow-brown shirt, green pants, anklet
+- man 16: tan shirt and pants, armbands
+- woman 4: tan one-sleeved dress
+- man 3: shirtless, black-and-tan tiger-stripe markings on chest and arms (markings keep their colour), brown shorts (described by Claude, owner confirmed)
+- man 10: gray sleeveless top, purple-gray pants (described by Claude, owner confirmed)
+- man 17: green sleeveless top, orange-brown pants (described by Claude, owner confirmed)
+- man 18: shirtless, black-and-yellow markings on chest and arms, yellow medallions on the front (keep their colour), green pants (described by Claude, owner confirmed)
+- man 19: shirtless, black markings, red and black pants (described by Claude, owner confirmed)
+- man 20: shirtless, black arm markings, blue pants with a black waistband (described by Claude, owner confirmed)
+- man 21: black sleeveless top, red pants (described by Claude, owner confirmed)
+- man 22: shirtless, black markings, green and yellow patterned pants (described by Claude, owner confirmed)
+- man 23: white shirt and pants with a red-brown sash (described by Claude, owner confirmed)
+- man 24: black shirt and pants with a red-blue stripe (described by Claude, owner confirmed)
+- man 25: green shirt, dark green pants, brown belt (described by Claude, owner confirmed)
+- man 26: shirtless, black, white and pink patterned pants (described by Claude, owner confirmed)
+- man 27: orange-red and yellow shirt, blue pants, green anklets (described by Claude, owner confirmed)
+- man 28: shirtless, brown pants (described by Claude, owner confirmed)
+- man 29: orange shirt, purple-blue pants (described by Claude, owner confirmed)
+- woman 0: yellow dress with pink flowers, pink anklets (described by Claude, owner confirmed)
+- woman 1: maroon wrap dress, bare midriff (described by Claude, owner confirmed)
+- woman 2: purple dress with a pink band, pink anklets, bare midriff (described by Claude, owner confirmed)
+- woman 3: light blue and white patterned dress (described by Claude, owner confirmed)
+- woman 5: orange and white patterned dress (described by Claude, owner confirmed)
+- woman 6: long dark red dress (described by Claude, owner confirmed)
+- woman 7: long white dress (described by Claude, owner confirmed)
+- woman 8: blue dress with a dark blue sash, bare midriff (described by Claude, owner confirmed)
+- woman 9: magenta top with a white frill, skirt, white-pink necklace, pink leg bands (described by Claude, owner confirmed)
+- woman 11: purple dress with a ragged hem (described by Claude, owner confirmed)
+- woman 13: teal dress with a green ragged hem (described by Claude, owner confirmed)
+- woman 14: long dark green dress, lei of red and green flowers, light green belt; only hands and feet show (described by Claude, owner confirmed)
+- woman 17: white top over a long blue dress (described by Claude, owner confirmed)
+- woman 20: long coral dress (described by Claude, owner confirmed)
+- woman 21: orange top, brown-red grass skirt (described by Claude, owner confirmed)
+- woman 24: brown dress, leg bands, no midriff (described by Claude, owner confirmed)
+- woman 25: yellow dress with a white collar, leg bands (described by Claude, owner confirmed)
+- woman 26: red and yellow top, yellow necklace, green skirt (described by Claude, owner confirmed)
+- woman 27: teal dress, teal leg bands (described by Claude, owner confirmed)
+- woman 28: green top band and green skirt, bare midriff, brown armbands (described by Claude, owner confirmed)
+
+## VV3 outfits
+(Nothing matches VV1/VV2. Markings, cuffs and jewellery keep their colour.)
+- man 0: teal top, orange-red flame-pattern pants (described by Claude, owner corrected/confirmed)
+- man 1: green top, light yellow-green pants (described by Claude, owner corrected/confirmed)
+- man 2: red-maroon top and pants with a sash, brown feathered arm cuffs (described by Claude, owner corrected/confirmed)
+- man 3: maroon top, blue sash, maroon pants, arm markings (described by Claude, owner corrected/confirmed)
+- man 4: olive-green layered top and green pants (described by Claude, owner corrected/confirmed)
+- man 5: brown layered overalls over a brown sleeved shirt (described by Claude, owner corrected/confirmed)
+- man 6: orange top with a blue sash, maroon pants (described by Claude, owner corrected/confirmed)
+- man 7: navy top and pants, green vine-wrap (described by Claude, owner corrected/confirmed)
+- man 8: purple top, red sash belt across the chest, red pants (described by Claude, owner corrected/confirmed)
+- man 9: dark green top with yellow stars, light green pants, maybe a tiny bare midriff at the back (described by Claude, owner corrected/confirmed)
+- man 10: shirtless with black stripe markings, pink and yellow shorts (described by Claude, owner corrected/confirmed)
+- man 11: dark green camouflage top and pants (described by Claude, owner corrected/confirmed)
+- man 12: red patterned top and pants with a blue belt (described by Claude, owner corrected/confirmed)
+- man 13: white and black top, black pants (described by Claude, owner corrected/confirmed)
+- man 14: crossed leaf collar over the chest down to the pants, teal pants (described by Claude, owner corrected/confirmed)
+- man 15: shirtless, green leaf pauldron on the right shoulder, tiger-stripe orange and black shorts (described by Claude, owner corrected/confirmed)
+- man 16: shirtless with purple markings and arm cuffs, black and purple pants, pink anklets (described by Claude, owner corrected/confirmed)
+- man 17: shirtless with blue markings, red and blue pants (described by Claude, owner corrected/confirmed)
+- man 18: shirtless with brown suspenders and brown pants (described by Claude, owner corrected/confirmed)
+- man 19: maroon top, orange pants (described by Claude, owner corrected/confirmed)
+- man 20: shirtless with black markings, blue bracelets, blue pants with a black belt (described by Claude, owner corrected/confirmed)
+- man 21: shirtless with a purple band, purple arm markings, purple striped pants (described by Claude, owner corrected/confirmed)
+- man 22: white top and pants, yellow-teal sash (described by Claude, owner corrected/confirmed)
+- man 23: navy top, black pants with yellow flames (described by Claude, owner corrected/confirmed)
+- man 24: olive green top and pants (described by Claude, owner corrected/confirmed)
+- man 25: dark green-black top and pants (described by Claude, owner corrected/confirmed)
+- man 26: shirtless with a red belt, green grass skirt (described by Claude, owner corrected/confirmed)
+- man 27: shirtless with a brown grass skirt (described by Claude, owner corrected/confirmed)
+- man 28: shirtless with a black-gray necktie, black pants (described by Claude, owner corrected/confirmed)
+- man 29: shirtless, red and yellow back cape and pants, black necklace with a white pendant (described by Claude, owner corrected/confirmed)
+- woman 0: red dress with white patterns (described by Claude, owner corrected/confirmed)
+- woman 1: orange flame-pattern dress (described by Claude, owner corrected/confirmed)
+- woman 2: purple top and skirt, purple leg bands, bare midriff (described by Claude, owner corrected/confirmed)
+- woman 3: black feathered shoulderless dress, black leg bands (described by Claude, owner corrected/confirmed)
+- woman 4: sunset-coloured outfit: orange-purple top, green grass skirt, purple leg bands (described by Claude, owner corrected/confirmed)
+- woman 5: purple top, blue feather skirt, purple leg bands (described by Claude, owner corrected/confirmed)
+- woman 6: pink-magenta long dress with a flower, pink lei (described by Claude, owner corrected/confirmed)
+- woman 7: dark blue dress with a blue sash and a feathered skirt (described by Claude, owner corrected/confirmed)
+- woman 8: blue robe with rainbow stripes (described by Claude, owner corrected/confirmed)
+- woman 9: red flower-pattern dress (described by Claude, owner corrected/confirmed)
+- woman 10: short white feathered dress (described by Claude, owner corrected/confirmed)
+- woman 11: long pink dress with a light pink sash (described by Claude, owner corrected/confirmed)
+- woman 12: purple sleeveless tube top and lavender skirt; feet show (described by Claude, owner corrected/confirmed)
+- woman 13: maroon and red striped dress (described by Claude, owner corrected/confirmed)
+- woman 14: tan-olive top and skirt, leg bands (described by Claude, owner corrected/confirmed)
+- woman 15: gray-purple patterned dress with a yellow belt and collar (described by Claude, owner corrected/confirmed)
+- woman 16: brown sleeveless dress with a single short skirt, no midriff (described by Claude, owner corrected/confirmed)
+- woman 17: teal top and skirt, white belt with a flower, teal leg bands (described by Claude, owner corrected/confirmed)
+- woman 18: red-green top, long tan skirt (described by Claude, owner corrected/confirmed)
+- woman 19: pink and green top, white necklace, tan skirt with pink and green details (described by Claude, owner corrected/confirmed)
+- woman 20: green bikini-like top tied at the back, green skirt, maroon leg bands (described by Claude, owner corrected/confirmed)
+- woman 21: yellow-orange dress (described by Claude, owner corrected/confirmed)
+- woman 22: tiger-stripe orange and black dress, leg bands (described by Claude, owner corrected/confirmed)
+- woman 23: zebra-stripe black and white dress, leg bands (described by Claude, owner corrected/confirmed)
+- woman 24: green and red patterned top and skirt (described by Claude, owner corrected/confirmed)
+- woman 25: white dress, blue necklace and belt (described by Claude, owner corrected/confirmed)
+- woman 26: yellow-green leafy dress, pink details (described by Claude, owner corrected/confirmed)
+- woman 27: red top, green and red skirt, bare midriff (described by Claude, owner corrected/confirmed)
+- woman 28: navy top, green and navy skirt, bare midriff (same as woman 27 but navy) (described by Claude, owner corrected/confirmed)
+- woman 29: red top, yellow skirt, red and yellow cape, black necklace with a white pendant; only hands and feet show (described by Claude, owner corrected/confirmed)
+
+## VV2 heads
+(Face markings, eyes and headbands keep their colour.)
+- man 0: dark brown bowl-cut hair (described by Claude, owner corrected/confirmed)
+- man 1: black round hair, green face markings (described by Claude, owner corrected/confirmed)
+- man 2: spiky black hair (described by Claude, owner corrected/confirmed)
+- man 3: short black flat-top (described by Claude, owner corrected/confirmed)
+- man 4: short spiky black hair (described by Claude, owner corrected/confirmed)
+- man 5: dark green spiky hair (described by Claude, owner corrected/confirmed)
+- man 6: slicked black hair with a grey streak (described by Claude, owner corrected/confirmed)
+- man 7: grey-white messy hair (described by Claude, owner corrected/confirmed)
+- man 8: navy-black hair (no headband) (described by Claude, owner corrected/confirmed)
+- man 9: brown curly hair (described by Claude, owner corrected/confirmed)
+- man 10: dark red ponytail, green face markings (no headband) (described by Claude, owner corrected/confirmed)
+- man 11: messy brown spiky hair (described by Claude, owner corrected/confirmed)
+- man 12: brown afro (described by Claude, owner corrected/confirmed)
+- man 13: very short dark buzz cut (described by Claude, owner corrected/confirmed)
+- man 14: olive-brown curly hair, slight face markings (described by Claude, owner corrected/confirmed)
+- man 15: red swept hair, green eyes (described by Claude, owner corrected/confirmed)
+- man 16: auburn wavy hair (described by Claude, owner corrected/confirmed)
+- man 17: spiky orange-red hair (described by Claude, owner corrected/confirmed)
+- man 18: orange messy hair, green eyes (described by Claude, owner corrected/confirmed)
+- man 19: brown bowl cut (described by Claude, owner corrected/confirmed)
+- man 20: reddish-brown wavy hair (described by Claude, owner corrected/confirmed)
+- man 21: blonde hair with brown shading (described by Claude, owner corrected/confirmed)
+- man 22: blond buzz cut, almost bald (scalp mostly skin), green eyes (described by Claude, owner corrected/confirmed)
+- man 23: straight blond-olive hair (described by Claude, owner corrected/confirmed)
+- man 24: blond curly hair, blue eyes (described by Claude, owner corrected/confirmed)
+- man 25: sandy blond bowl cut, black eyes (described by Claude, owner corrected/confirmed)
+- man 26: spiky blond hair, blue headband (described by Claude, owner corrected/confirmed)
+- man 27: blond mohawk (described by Claude, owner corrected/confirmed)
+- man 28: yellow bowl cut (described by Claude, owner corrected/confirmed)
+- man 29: bald (whole scalp is skin), green face markings (described by Claude, owner corrected/confirmed)
+- woman 0: long straight black hair (described by Claude, owner corrected/confirmed)
+- woman 1: black bob, red lips, white hoop earrings (described by Claude, owner corrected/confirmed)
+- woman 2: black pigtails, white flowers, pink eyes (described by Claude, owner corrected/confirmed)
+- woman 3: black hair, teal headscarf (described by Claude, owner corrected/confirmed)
+- woman 4: black curly hair, red flowers (described by Claude, owner corrected/confirmed)
+- woman 5: dark plum hair in buns (described by Claude, owner corrected/confirmed)
+- woman 6: long dark brown hair with a light streak (described by Claude, owner corrected/confirmed)
+- woman 7: grey bob (described by Claude, owner corrected/confirmed)
+- woman 8: dark blue-purple pigtails (described by Claude, owner corrected/confirmed)
+- woman 9: dark red hair, yellow flower, green eyes (described by Claude, owner corrected/confirmed)
+- woman 10: dark red short hair, green eyes, red lips (described by Claude, owner corrected/confirmed)
+- woman 11: long brown hair, gold headband (described by Claude, owner corrected/confirmed)
+- woman 12: brown updo with a gold band (described by Claude, owner corrected/confirmed)
+- woman 13: short grey hair, blue flower, green eyes (described by Claude, owner corrected/confirmed)
+- woman 14: olive-brown shoulder-length hair (described by Claude, owner corrected/confirmed)
+- woman 15: long magenta-red hair (described by Claude, owner corrected/confirmed)
+- woman 16: red updo with colourful flowers (described by Claude, owner corrected/confirmed)
+- woman 17: red ponytail with a purple tie, red lips (described by Claude, owner corrected/confirmed)
+- woman 18: orange ringlet curls (described by Claude, owner corrected/confirmed)
+- woman 19: red-orange curly hair, two yellow flowers on opposite sides (described by Claude, owner corrected/confirmed)
+- woman 20: brown ringlet curls (described by Claude, owner corrected/confirmed)
+- woman 21: long ginger hair, pink flower (described by Claude, owner corrected/confirmed)
+- woman 22: short blonde hair, green and pink flowers, green eyes (described by Claude, owner corrected/confirmed)
+- woman 23: yellow hair in side buns, blue eyes (described by Claude, owner corrected/confirmed)
+- woman 24: yellow pigtails, teal ties (described by Claude, owner corrected/confirmed)
+- woman 25: long straight yellow hair (described by Claude, owner corrected/confirmed)
+- woman 26: yellow single ponytail, blue tie (described by Claude, owner corrected/confirmed)
+- woman 27: yellow bob (described by Claude, owner corrected/confirmed)
+- woman 28: curly yellow ringlets (described by Claude, owner corrected/confirmed)
+- woman 29: white hair, pink eyes (described by Claude, owner corrected/confirmed)
+
+## VV3 heads
+(Face paint, beads, headbands, eyes keep their colour.)
+- man 0: spiky black hair with green leaves (described by Claude, owner corrected/confirmed)
+- man 1: black messy hair (described by Claude, owner corrected/confirmed)
+- man 2: long spiky navy-black hair, red hair ties (described by Claude, owner corrected/confirmed)
+- man 3: short black hair (described by Claude, owner corrected/confirmed)
+- man 4: black afro (described by Claude, owner corrected/confirmed)
+- man 5: long dark brown hair, blue eyes (described by Claude, owner corrected/confirmed)
+- man 6: dark messy hair, red headband, orange face paint (described by Claude, owner corrected/confirmed)
+- man 7: dark brown hair, olive headband (described by Claude, owner corrected/confirmed)
+- man 8: black hair, green face paint, green-yellow leafy headband (described by Claude, owner corrected/confirmed)
+- man 9: brown dreadlocks, green headband (described by Claude, owner corrected/confirmed)
+- man 10: short brown hair (described by Claude, owner corrected/confirmed)
+- man 11: brownish hair with purple and red beads (described by Claude, owner corrected/confirmed)
+- man 12: short brown curly hair (described by Claude, owner corrected/confirmed)
+- man 13: brown bowl cut (described by Claude, owner corrected/confirmed)
+- man 14: auburn swept hair, green eyes (described by Claude, owner corrected/confirmed)
+- man 15: spiky auburn hair (described by Claude, owner corrected/confirmed)
+- man 16: brown hair with red beads (described by Claude, owner corrected/confirmed)
+- man 17: messy olive-blond hair, blue eyes (described by Claude, owner corrected/confirmed)
+- man 18: wavy blond-brown hair, green eyes, gray face paint (described by Claude, owner corrected/confirmed)
+- man 19: spiky red hair (described by Claude, owner corrected/confirmed)
+- man 20: spiky orange-red hair, green eyes (described by Claude, owner corrected/confirmed)
+- man 21: orange bowl cut (described by Claude, owner corrected/confirmed)
+- man 22: shaggy orange hair (described by Claude, owner corrected/confirmed)
+- man 23: spiky golden hair (described by Claude, owner corrected/confirmed)
+- man 24: slicked blond hair (described by Claude, owner corrected/confirmed)
+- man 25: spiky yellow hair, navy headband (described by Claude, owner corrected/confirmed)
+- man 26: wavy yellow hair, gray face paint (described by Claude, owner corrected/confirmed)
+- man 27: sandy light hair (described by Claude, owner corrected/confirmed)
+- man 28: bald except faint light brown hair in the middle (like VV2 man 22); the rest of the scalp is skin (described by Claude, owner corrected/confirmed)
+- man 29: bald (scalp is skin), red eyebrows (owner wrote '28 = eyebrows are red'; taken as 29, whose red marks are the eyebrows) (described by Claude, owner corrected/confirmed)
+
+- woman 0: dark purple-black hair with green-yellow leaves (described by Claude, owner corrected/confirmed)
+- woman 1: long black hair, red flowers, green ties (described by Claude, owner corrected/confirmed)
+- woman 2: black bob (described by Claude, owner corrected/confirmed)
+- woman 3: spiky black-purple updo, red flowers (described by Claude, owner corrected/confirmed)
+- woman 4: black pigtails, gold ties (described by Claude, owner corrected/confirmed)
+- woman 5: long straight black hair (described by Claude, owner corrected/confirmed)
+- woman 6: dark hair, blue bows (described by Claude, owner corrected/confirmed)
+- woman 7: auburn hair, blue flower (described by Claude, owner corrected/confirmed)
+- woman 8: dark auburn curls, teal tie (described by Claude, owner corrected/confirmed)
+- woman 9: brown curly hair (described by Claude, owner corrected/confirmed)
+- woman 10: long brown hair, gold circlet (described by Claude, owner corrected/confirmed)
+- woman 11: short brown bob (described by Claude, owner corrected/confirmed)
+- woman 12: brown shoulder-length hair with bangs (described by Claude, owner corrected/confirmed)
+- woman 13: dark maroon hair, white flower, pink eyebrows (described by Claude, owner corrected/confirmed)
+- woman 14: brown-plum hair, pink beads (described by Claude, owner corrected/confirmed)
+- woman 15: brown hair, green leaves (described by Claude, owner corrected/confirmed)
+- woman 16: brown hair, green leaves, green eyes (described by Claude, owner corrected/confirmed)
+- woman 17: olive-blond pigtails (described by Claude, owner corrected/confirmed)
+- woman 18: purple spiky hair (described by Claude, owner corrected/confirmed)
+- woman 19: maroon bob, green flower crown (described by Claude, owner corrected/confirmed)
+- woman 20: long bright red spiky hair, purple eyeshadow (described by Claude, owner corrected/confirmed)
+- woman 21: auburn curly hair, pink headband (described by Claude, owner corrected/confirmed)
+- woman 22: red-orange hair, blue headband (described by Claude, owner corrected/confirmed)
+- woman 23: golden-brown hair, yellow flower (described by Claude, owner corrected/confirmed)
+- woman 24: long golden-brown hair (described by Claude, owner corrected/confirmed)
+- woman 25: long yellow hair (described by Claude, owner corrected/confirmed)
+- woman 26: curly yellow hair (described by Claude, owner corrected/confirmed)
+- woman 27: yellow pigtails, red and pink flowers (described by Claude, owner corrected/confirmed)
+- woman 28: blond hair, green ties (described by Claude, owner corrected/confirmed)
+- woman 29: pale blond curly updo, brown hair tie (described by Claude, owner corrected/confirmed)
+## VV4 outfits
+- man 0: shirtless, black necklace, white and black pants (described by Claude, owner corrected/confirmed)
+- man 1: blue shirt, red belt, purple pants (described by Claude, owner corrected/confirmed)
+- man 2: shirtless, red cross-straps on the chest, red armbands, yellow pants, red anklets (described by Claude, owner corrected/confirmed)
+- man 3: shirtless, blue necklace and arm bands, blue pants (described by Claude, owner corrected/confirmed)
+- man 4: lime green shirt, yellow pants with a brown belt (described by Claude, owner corrected/confirmed)
+- man 5: shirtless, green leaf necklace, lime-green pants (described by Claude, owner corrected/confirmed)
+- man 6: shirtless, green-orange-black strap, orange pants, black leg bands (described by Claude, owner corrected/confirmed)
+- man 7: shirtless, blue and white patterned scarf, black and white pants (described by Claude, owner corrected/confirmed)
+- man 8: red Hawaiian-flower shirt, olive shorts (described by Claude, owner corrected/confirmed)
+- man 9: blue striped shirt, green pants with a black belt (described by Claude, owner corrected/confirmed)
+- man 10: dark red spiky top and pants with a red belt (described by Claude, owner corrected/confirmed)
+- man 11: shirtless with arm markings, maroon and purple patterned pants (described by Claude, owner corrected/confirmed)
+- man 12: dark green leafy top and pants with a light green belt (described by Claude, owner corrected/confirmed)
+- man 13: shirtless, blue camouflage pants (described by Claude, owner corrected/confirmed)
+- man 14: shirtless with blue arm markings, orange and blue patterned pants, anklets (described by Claude, owner corrected/confirmed)
+- man 15: red-orange striped poncho, yellow belt, purple pants (described by Claude, owner corrected/confirmed)
+- man 16: shirtless, gold crossed leaf straps, gold pants (described by Claude, owner corrected/confirmed)
+- man 17: shirtless, brown fur vest, brown pants (described by Claude, owner corrected/confirmed)
+- man 18: yellow vest, shirtless underneath (like man 17), green pants (described by Claude, owner corrected/confirmed)
+- man 19: shirtless, green leaf shawl, olive pants (described by Claude, owner corrected/confirmed)
+- man 20: shirtless, red and yellow necklace and bracelets matching the yellow, blue and red checked pants (described by Claude, owner corrected/confirmed)
+- man 21: shirtless, yellow-gold grass skirt (described by Claude, owner corrected/confirmed)
+- man 22: shirtless, teal and green striped skirt (described by Claude, owner corrected/confirmed)
+- man 23: black and white patterned top, yellow pants (described by Claude, owner corrected/confirmed)
+- man 24: shirtless, blue necklace and bracelets, blue and white pants (described by Claude, owner corrected/confirmed)
+- man 25: green overalls with shoulder straps (described by Claude, owner corrected/confirmed)
+- man 26: shirtless, red hair-like shawl, red pants and anklets (described by Claude, owner corrected/confirmed)
+- man 27: shirtless, white feather shawl, white pants (described by Claude, owner corrected/confirmed)
+- man 28: shirtless, tan shawl with a light tan collar (like men 26-27), olive-brown pants (described by Claude, owner corrected/confirmed)
+- man 29: black overalls with shoulder straps, green anklets (described by Claude, owner corrected/confirmed)
+- woman 0: black and white striped dress (described by Claude, owner corrected/confirmed)
+- woman 1: turquoise dress (described by Claude, owner corrected/confirmed)
+- woman 2: pink and red top, pink skirt, bare midriff (described by Claude, owner corrected/confirmed)
+- woman 3: long red striped dress, bare midriff; green leaf collar covers the neck (described by Claude, owner corrected/confirmed)
+- woman 4: green leaf collar, black top, blue belt, tan grass cover over the brown and red skirt (described by Claude, owner corrected/confirmed)
+- woman 5: rainbow zigzag dress, bare midriff (described by Claude, owner corrected/confirmed)
+- woman 6: green tube top, green grass skirt, rainbow leis, anklets, bare midriff (described by Claude, owner corrected/confirmed)
+- woman 7: navy and light blue dress, bare midriff (described by Claude, owner corrected/confirmed)
+- woman 8: brown dress with gold giraffe-like lines (described by Claude, owner corrected/confirmed)
+- woman 9: leopard-pattern orange dress, leg bands (described by Claude, owner corrected/confirmed)
+- woman 10: white bikini top, red belt, tan layered grass skirt; bare midriff at the back (described by Claude, owner corrected/confirmed)
+- woman 11: white one-shoulder dress with red details and a sash (described by Claude, owner corrected/confirmed)
+- woman 12: long white dress, green leaf collar, white bracelets (described by Claude, owner corrected/confirmed)
+- woman 13: olive green top and skirt, leg bands (described by Claude, owner corrected/confirmed)
+- woman 14: yellow dress, green leaf collar, yellow-green bracelets (same as woman 12 but yellow and green) (described by Claude, owner corrected/confirmed)
+- woman 15: olive dress with flowers along the hem, brown feathered bracelets (described by Claude, owner corrected/confirmed)
+- woman 16: seafoam green dress with olive green lines, anklets (described by Claude, owner corrected/confirmed)
+- woman 17: yellow top and skirt with orange details, white necklace, bare midriff (described by Claude, owner corrected/confirmed)
+- woman 18: top and pants with pink and blue details, white necklace, bare midriff (same as woman 17) (described by Claude, owner corrected/confirmed)
+- woman 19: magenta-red ragged dress (described by Claude, owner corrected/confirmed)
+- woman 20: orange dress with black spots (described by Claude, owner corrected/confirmed)
+- woman 21: purple top, faint yellow belt, pink skirt, bare midriff (described by Claude, owner corrected/confirmed)
+- woman 22: dark gray top, grey ragged skirt, bare midriff (described by Claude, owner corrected/confirmed)
+- woman 23: white flower lei, black top, green striped skirt, bare midriff (described by Claude, owner corrected/confirmed)
+- woman 24: dark olive ragged dress, green leaf collar, yellow flower, black anklets and bracelets (described by Claude, owner corrected/confirmed)
+- woman 25: blue top, green skirt, blue anklets (described by Claude, owner corrected/confirmed)
+- woman 26: blue-green plaid dress (described by Claude, owner corrected/confirmed)
+- woman 27: purple top, green skirt (described by Claude, owner corrected/confirmed)
+- woman 28: green patterned dress with a pink flower (described by Claude, owner corrected/confirmed)
+- woman 29: same sprite as VV3 woman 0: red dress with white patterns
+
+## VV4 heads (young sheet heads00)
+- man 0: black messy hair with green streaks (described by Claude, owner corrected/confirmed)
+- man 1: spiky dark brown hair, green face markings (described by Claude, owner corrected/confirmed)
+- man 2: spiky dark brown hair with red streaks (described by Claude, owner corrected/confirmed)
+- man 4: black hair with a red streak (described by Claude, owner corrected/confirmed)
+- man 5: black mohawk with red beads; the rest of the scalp is shaved (skin) (described by Claude, owner corrected/confirmed)
+- man 6: brown hair with green leaves (described by Claude, owner corrected/confirmed)
+- man 7: spiky dark brown hair with blue beads (described by Claude, owner corrected/confirmed)
+- man 8: spiky brown hair, green headband (described by Claude, owner corrected/confirmed)
+- man 9: short brown hair (described by Claude, owner corrected/confirmed)
+- man 10: shaggy brown dreadlocks with green beads (described by Claude, owner corrected/confirmed)
+- man 11: auburn messy hair, blue eyes (described by Claude, owner corrected/confirmed)
+- man 13: short brown hair (described by Claude, owner corrected/confirmed)
+- man 14: curly orange-brown hair (described by Claude, owner corrected/confirmed)
+- man 15: very short light brown hair (described by Claude, owner corrected/confirmed)
+- man 16: wavy blond hair, red headband, green eyes (described by Claude, owner corrected/confirmed)
+- man 17: long olive-blond dreadlocks with green beads, green eyes (described by Claude, owner corrected/confirmed)
+- man 18: short slicked blond hair (described by Claude, owner corrected/confirmed)
+- man 19: dark red spiky hair, orange headband (described by Claude, owner corrected/confirmed)
+- man 20: spiky orange-red hair, green eyes (described by Claude, owner corrected/confirmed)
+- man 21: orange hair with green leaves, green eyes (described by Claude, owner corrected/confirmed)
+- man 22: messy auburn hair (described by Claude, owner corrected/confirmed)
+- man 23: light golden-brown wavy hair (described by Claude, owner corrected/confirmed)
+- man 24: yellow bowl cut, green eyes (described by Claude, owner corrected/confirmed)
+- man 25: spiky yellow hair (described by Claude, owner corrected/confirmed)
+- man 26: yellow hair with green streaks (described by Claude, owner corrected/confirmed)
+- man 27: blond hair, blue striped headband (described by Claude, owner corrected/confirmed)
+- man 29: bald (whole scalp is skin) (described by Claude, owner corrected/confirmed)
+- man 3: same sprite as VV3 man 8: black hair, green face paint, green-yellow leafy headband
+- man 12: same sprite as VV3 man 12: short brown curly hair
+- man 28: same sprite as VV3 man 28: bald except faint light brown hair in the middle (like VV2 man 22); the rest of the scalp is skin
+- woman 4: same sprite as VV3 woman 5: long straight black hair
+- woman 10: same sprite as VV3 woman 10: long brown hair, gold circlet
+- woman 15: same sprite as VV3 woman 15: brown hair, green leaves
+- woman 28: same sprite as VV3 woman 29: pale blond curly updo, brown hair tie
+
+- woman 0: black hair with teal streaks (described by Claude, owner corrected/confirmed)
+- woman 1: long straight navy-black hair (described by Claude, owner corrected/confirmed)
+- woman 2: black hair, orange headband (described by Claude, owner corrected/confirmed)
+- woman 3: black hair, blue and gold headdress (described by Claude, owner corrected/confirmed)
+- woman 5: black spiky hair, red beads (described by Claude, owner corrected/confirmed)
+- woman 6: brown messy hair, white specks (described by Claude, owner corrected/confirmed)
+- woman 7: long auburn hair, colourful flowers (described by Claude, owner corrected/confirmed)
+- woman 8: brown wavy hair, pink flower, green eyes (described by Claude, owner corrected/confirmed)
+- woman 9: brown hair in buns with an orange streak (described by Claude, owner corrected/confirmed)
+- woman 11: auburn spiky hair with yellow streaks, yellow headband under the hair (described by Claude, owner corrected/confirmed)
+- woman 12: brown topknot, red tie (described by Claude, owner corrected/confirmed)
+- woman 13: brown bob, pink earrings and eyebrows (described by Claude, owner corrected/confirmed)
+- woman 14: brown ponytail, pink tie, blue eyes (described by Claude, owner corrected/confirmed)
+- woman 16: auburn hair, flower crown (described by Claude, owner corrected/confirmed)
+- woman 17: olive-brown wavy hair, pink flower (described by Claude, owner corrected/confirmed)
+- woman 18: greenish-blonde pigtails (described by Claude, owner corrected/confirmed)
+- woman 19: red bob (described by Claude, owner corrected/confirmed)
+- woman 20: auburn shaggy hair (described by Claude, owner corrected/confirmed)
+- woman 21: magenta-auburn spiky hair (described by Claude, owner corrected/confirmed)
+- woman 22: auburn hair, blue headband (described by Claude, owner corrected/confirmed)
+- woman 23: golden-brown hair, red and orange flowers on opposite sides, red earrings (described by Claude, owner corrected/confirmed)
+- woman 24: long golden hair, purple headband (described by Claude, owner corrected/confirmed)
+- woman 25: long golden hair, green leaves (described by Claude, owner corrected/confirmed)
+- woman 26: golden hair in buns (described by Claude, owner corrected/confirmed)
+- woman 27: golden messy hair (described by Claude, owner corrected/confirmed)
+- woman 29: pale blond spiky short hair (described by Claude, owner corrected/confirmed)
+## VV5 outfits
+- man 0: orange shawl top with a yellow belt, navy pants (described by Claude, owner corrected/confirmed)
+- man 1: purple top, light yellow-green grass skirt over yellow-tan pants (described by Claude, owner corrected/confirmed)
+- man 3: shirtless, black necklace with a teal pendant, teal pants (described by Claude, owner corrected/confirmed)
+- man 4: shirtless with maroon markings, maroon pants, dark leg bands (described by Claude, owner corrected/confirmed)
+- man 5: shirtless, green leaf straps, green and yellow pants (owner: kinda similar to man 3) (described by Claude, owner corrected/confirmed)
+- man 7: shirtless, yellow-green leaf strap, olive pants (described by Claude, owner corrected/confirmed)
+- man 8: shirtless, red-brown shawl, teal pants with a yellow belt (described by Claude, owner corrected/confirmed)
+- man 12: green leafy top and pants (described by Claude, owner corrected/confirmed)
+- man 17: light blue and white top and ragged pants (described by Claude, owner corrected/confirmed)
+- man 18: brown shirt, gold medallion and belt, green pants (described by Claude, owner corrected/confirmed)
+- man 23: shirtless, blue necklace with feathers, bracelets, blue pants with yellow feathers (described by Claude, owner corrected/confirmed)
+- man 24: shirtless, black necklace and armbands, black and white pants (described by Claude, owner corrected/confirmed)
+- man 28: navy top, maroon pants (described by Claude, owner corrected/confirmed)
+- man 29: shirtless, blue strap, blue pants (described by Claude, owner corrected/confirmed)
+- man 2: same sprite as VV4 man 2: shirtless, red cross-straps on the chest, red armbands, yellow pants, red anklets
+- man 6: same sprite as VV4 man 6: shirtless, green-orange-black strap, orange pants, black leg bands
+- man 9: same sprite as VV4 man 9: blue striped shirt, green pants with a black belt
+- man 10: same sprite as VV4 man 10: dark red spiky top and pants with a red belt
+- man 11: same sprite as VV4 man 11: shirtless with arm markings, maroon and purple patterned pants
+- man 13: same sprite as VV4 man 13: shirtless, blue camouflage pants
+- man 14: same sprite as VV4 man 14: shirtless with blue arm markings, orange and blue patterned pants, anklets
+- man 15: same sprite as VV4 man 15: red-orange striped poncho, yellow belt, purple pants
+- man 16: same sprite as VV4 man 16: shirtless, gold crossed leaf straps, gold pants
+- man 19: same sprite as VV4 man 19: shirtless, green leaf shawl, olive pants
+- man 20: same sprite as VV4 man 20: shirtless, red and yellow necklace and bracelets matching the yellow, blue and red checked pants
+- man 21: same sprite as VV4 man 21: shirtless, yellow-gold grass skirt
+- man 22: same sprite as VV4 man 22: shirtless, teal and green striped skirt
+- man 25: same sprite as VV4 man 25: green overalls with shoulder straps
+- man 26: same sprite as VV4 man 26: shirtless, red hair-like shawl, red pants and anklets
+- man 27: same sprite as VV4 man 27: shirtless, white feather shawl, white pants
+- woman 3: same sprite as VV4 woman 3: long red striped dress, bare midriff; green leaf collar covers the neck
+- woman 4: same sprite as VV4 woman 4: green leaf collar, black top, blue belt, tan grass cover over the brown and red skirt
+- woman 5: same sprite as VV4 woman 5: rainbow zigzag dress, bare midriff
+- woman 8: same sprite as VV4 woman 8: brown dress with gold giraffe-like lines
+- woman 9: same sprite as VV4 woman 9: leopard-pattern orange dress, leg bands
+- woman 20: same sprite as VV4 woman 20: orange dress with black spots
+- woman 22: same sprite as VV4 woman 22: dark gray top, grey ragged skirt, bare midriff
+- woman 23: same sprite as VV4 woman 23: white flower lei, black top, green striped skirt, bare midriff
+- woman 29: same sprite as VV4 woman 29: same sprite as VV3 woman 0: red dress with white patterns
+- woman 0: pink-magenta dress, purple anklets, bare midriff (owner corrected)
+- woman 6: green top with straps and a collar, long green skirt, bare midriff (owner corrected)
+- woman 7: maroon and pink dress, bare midriff (owner corrected)
+- woman 10: coconut-brown bikini top, pink and purple belt, tan layered grass skirt (owner corrected)
+- woman 1: red top and skirt, red anklets, bare midriff (described by Claude, owner corrected/confirmed)
+- woman 2: yellow top and skirt with white feathers (described by Claude, owner corrected/confirmed)
+- woman 11: white top and skirt with teal and orange sashes, teal beads, teal and orange anklets (described by Claude, owner corrected/confirmed)
+- woman 12: white and pink long dress, green leaf lei, green bracelets (described by Claude, owner corrected/confirmed)
+- woman 13: maroon dress, dark anklets (described by Claude, owner corrected/confirmed)
+- woman 14: blue dress, dark anklets (described by Claude, owner corrected/confirmed)
+- woman 15: orange-red dress with a teal belt (described by Claude, owner corrected/confirmed)
+- woman 16: yellow top, purple straps, purple and yellow striped skirt, bracelets, anklets (described by Claude, owner corrected/confirmed)
+- woman 17: gray top, hide-like tan and white skirt (described by Claude, owner corrected/confirmed)
+- woman 18: pink one-shoulder top, orange and brown striped skirt, bare midriff (described by Claude, owner corrected/confirmed)
+- woman 19: teal-cyan ragged dress, bracelets, anklets (described by Claude, owner corrected/confirmed)
+- woman 21: red spiky feather dress, dark anklets (described by Claude, owner corrected/confirmed)
+- woman 24: orange bikini top, orange ragged skirt, orange anklet, bare midriff (described by Claude, owner corrected/confirmed)
+- woman 25: yellow top and skirt, rainbow flower necklace and anklets, bare midriff (described by Claude, owner corrected/confirmed)
+- woman 26: cyan top and skirt with a dark belt, anklet, bare midriff (described by Claude, owner corrected/confirmed)
+- woman 27: red top and skirt, rainbow flower anklets, bare midriff (described by Claude, owner corrected/confirmed)
+- woman 28: green and white leafy dress (described by Claude, owner corrected/confirmed)
+
+## VV5 heads (young sheet heads00)
+- man 0: black hair with red streaks (described by Claude, owner corrected/confirmed)
+- man 1: black hair, blue headband, green face markings (described by Claude, owner corrected/confirmed)
+- man 2: spiky dark brown hair, green streaks (described by Claude, owner corrected/confirmed)
+- man 3: dark hair with grey streaks, green face paint (described by Claude, owner corrected/confirmed)
+- man 4: black hair with a blue streak (described by Claude, owner corrected/confirmed)
+- man 5: black mohawk with yellow beads; the rest of the scalp is shaved (skin) (described by Claude, owner corrected/confirmed)
+- man 6: brown swept hair (described by Claude, owner corrected/confirmed)
+- man 7: spiky dark teal hair (described by Claude, owner corrected/confirmed)
+- man 8: auburn hair, red headband (described by Claude, owner corrected/confirmed)
+- man 9: short brown hair, green headband under the hair (described by Claude, owner corrected/confirmed)
+- man 10: messy auburn hair (described by Claude, owner corrected/confirmed)
+- man 11: auburn hair with a red streak, blue eyes (described by Claude, owner corrected/confirmed)
+- man 12: short light brown hair (described by Claude, owner corrected/confirmed)
+- man 13: brown messy hair (described by Claude, owner corrected/confirmed)
+- man 14: auburn hair with blue beads (described by Claude, owner corrected/confirmed)
+- man 16: golden-brown hair, black band (described by Claude, owner corrected/confirmed)
+- man 17: messy olive-blond hair (described by Claude, owner corrected/confirmed)
+- man 18: short slicked blond hair (described by Claude, owner corrected/confirmed)
+- man 19: dark red hair, blue headband (described by Claude, owner corrected/confirmed)
+- man 20: spiky orange-red hair (described by Claude, owner corrected/confirmed)
+- man 21: orange hair with green leaves (described by Claude, owner corrected/confirmed)
+- man 22: curly auburn hair (described by Claude, owner corrected/confirmed)
+- man 23: wavy golden hair (described by Claude, owner corrected/confirmed)
+- man 24: yellow bowl cut, green headband (described by Claude, owner corrected/confirmed)
+- man 25: spiky yellow hair, navy headband (described by Claude, owner corrected/confirmed)
+- man 26: yellow hair, lime leaf headband crown (described by Claude, owner corrected/confirmed)
+- man 27: blond hair, green leafy headband (described by Claude, owner corrected/confirmed)
+- man 28: mostly bald: light brown hair only at the very top; the rest of the scalp is skin (described by Claude, owner corrected/confirmed)
+- man 29: bald (scalp is skin), brown headband (described by Claude, owner corrected/confirmed)
+- man 15: same sprite as VV4 man 15: very short light brown hair
+
+- woman 0: black hair with orange streaks (described by Claude, owner confirmed)
+- woman 1: long navy-black hair with grey streaks (described by Claude, owner confirmed)
+- woman 2: spiky black hair with magenta streaks (described by Claude, owner confirmed)
+- woman 3: black hair with gold bands (described by Claude, owner confirmed)
+- woman 4: black hair, colourful flowers (described by Claude, owner confirmed)
+- woman 5: black spiky hair with green leaves (described by Claude, owner confirmed)
+- woman 6: spiky dark brown hair, blue beads (described by Claude, owner confirmed)
+- woman 7: auburn hair, colourful flowers (described by Claude, owner confirmed)
+- woman 8: brown hair with green leaves, green eyes (described by Claude, owner confirmed)
+- woman 9: red-maroon pigtails (described by Claude, owner confirmed)
+- woman 10: brown hair, light blue headband and ties (described by Claude, owner confirmed)
+- woman 11: auburn hair with teal streaks (described by Claude, owner confirmed)
+- woman 12: brown topknot, green tie (described by Claude, owner confirmed)
+- woman 13: brown hair with purple beads (described by Claude, owner confirmed)
+- woman 14: spiky auburn hair (described by Claude, owner confirmed)
+- woman 15: shaggy orange-brown hair, pink headband (described by Claude, owner confirmed)
+- woman 16: brown bob with blue ends (described by Claude, owner confirmed)
+- woman 17: olive-brown hair with green leaves (described by Claude, owner confirmed)
+- woman 18: long lime-green hair (described by Claude, owner confirmed)
+- woman 19: red pigtails (described by Claude, owner confirmed)
+- woman 20: auburn hair, blue beads (described by Claude, owner confirmed)
+- woman 21: magenta spiky pigtails (described by Claude, owner confirmed)
+- woman 22: orange-red hair, black headband (described by Claude, owner confirmed)
+- woman 23: golden-brown hair, green leaves (described by Claude, owner confirmed)
+- woman 24: golden-brown straight hair (described by Claude, owner confirmed)
+- woman 25: golden hair with green leaves (described by Claude, owner confirmed)
+- woman 26: golden wavy hair (described by Claude, owner confirmed)
+- woman 27: golden hair, green headband (described by Claude, owner confirmed)
+- woman 28: pale golden messy hair (described by Claude, owner confirmed)
+- woman 29: pale cream curly hair (described by Claude, owner confirmed)
+## Old heads (owner 2026-12-03)
+Old heads are the young heads of the same number with balding and other alterations: start from the young head's answer; any balded scalp is skin.  The owner describes young heads only.
+
+## VF carried baby (carrying.png, owner 2026-12-03)
+- the carried baby: blue eyes, gray lips, white swaddling clothes; only the face (and any bare hands) is skin
+
+## VF rule (owner 2026-12-03)
+- No one in Virtual Families is bare-chested: every torso is cloth (skin-coloured tops included).
+
+## VF1 outfits (only the unclear ones; the rest are obvious: skin = hands, forearms below sleeves, neck, bare lower legs/feet)
+- man 0: brown overalls and shirt, no shoes (bare feet are skin; owner: copied from a VV creator mistake)
+- man 18: peach-pink shirt (cloth, per the no-bare-chest rule)
+- man 30: Hawaiian shirt, tan pants, white socks; a bit of leg skin, the neck and the arms show
+- man 39: cream long-sleeved sweater with brown lines
+- man 43: pale yellow shirt, orange vest, long brown pants
+- man 45: light camo shirt, cream pants, white socks (same as man 30: a bit of leg, neck and arms show)
+- woman 3: orange-yellow sleeveless dress with a short skirt; arms and most of the leg (from slightly above the knee) are skin
+- woman 10: orange shoulderless top (shoulders are skin), green skirt
+- woman 16: red bell-sleeved top, red and tan patterned long skirt, ballet flats
+- woman 24: orange top, peach skirt (cloth), long boots
+- woman 28: sleeveless yellow top with an orange flower, orange bracelets, orange pants
+- woman 29: white and yellow floral dress
+- woman 48: orange shirt, yellow shorts, short socks and shoes
+
+## VF1 heads (only the unclear ones; the rest are obvious)
+- man 24: short hair, a small bit of forehead shows (skin)
+- man 27: short hair, more forehead shows than man 24
+- man 47: all bald (whole scalp is skin) (owner wrote "27 all bald"; taken as 47, the bald-or-blond question)
+- man 48: mohawk with shaved sides (the shaved sides are skin)
+- woman 0: hair pulled back into a bun; everything in front of the bun is forehead (skin)
+- woman 8: same as woman 0 (bun, forehead is skin), with pink chopsticks in the bun (keep their colour)
+- woman 38: short orange hair in a short bun at the back; the hairline on the forehead slopes from high on the right to low on the left (below the line is skin)
+- woman 47: same as woman 38, but bright yellow blonde
+
+## VF2 (all its own art; owner 2026-12-03: "just ask which ones you're unsure about", so the rest are as described)
+VF2 men's outfits (skin = neck and hands; forearms on short sleeves; lower legs on shorts):
+0 blue T-shirt "1", black knee shorts | 1 red plaid long sleeves, dark pants | 2 brown T-shirt, camo cargo shorts, sandals (ASKED) | 3 light blue T-shirt, olive knee shorts | 4 red T-shirt "6", black knee shorts | 5 green T-shirt, tan knee shorts | 6 white T-shirt, green knee shorts | 7 red T-shirt, grey knee shorts | 8 blue plaid long sleeves, jeans | 9 pink plaid rolled sleeves, khaki pants | 10 orange-yellow striped T-shirt, brown pants | 11 purple long sleeves with orange stripe, dark olive pants | 12 mustard hoodie, jeans | 13 dark green hoodie, jeans | 14 red/white baseball shirt, jeans | 15 black open jacket over white shirt, jeans | 16 orange T-shirt, jeans | 17 grey striped T-shirt, jeans | 18 white thin-striped T-shirt, jeans | 19 green collared long sleeves, jeans | 20 navy patterned long sleeves, khakis | 21 red T-shirt white stripe, camo pants | 22 black/white striped long sleeves red trim, black pants | 23 white T-shirt, jeans | 24 mustard hooded jacket, olive shorts, white socks (ASKED) | 25 white long sleeves, black suspenders, black pants | 26 black pinstripe vest over white shirt, grey pants | 27 orange vest over pale yellow shirt, brown pants | 28 green/black striped T-shirt, dark pants | 29 mustard hoodie, rust pants | 30 white sweater red-brown stripe, brown pants | 31 maroon long sleeves, jeans | 32 all-blue denim | 33 black vest over blue shirt, grey pants | 34 white T-shirt, blue collar/bandana, olive pants (ASKED) | 35 black T-shirt white stripe, grey baggy pants | 36 green Hawaiian shirt, tan knee shorts | 37 pale green Hawaiian shirt, tan knee shorts | 38 white jumpsuit red trim (ASKED) | 39 black tracksuit white stripes | 40 maroon jacket over black shirt, black pants | 41 yellow polo, khaki knee shorts | 42 white shirt, green suspenders, green pants | 43 white shirt red tie, navy pants | 44 red/black jacket, grey pants | 45 black skull T-shirt, grey baggy pants | 46 red tracksuit | 47 black tracksuit yellow stripes | 48 brown/tan patterned sweater, navy pants | 49 white suit, teal shirt (ASKED)
+VF2 men's outfit answers (owner): 2 sandals (lower legs and feet skin) | 24 yes, lower legs skin above white socks | 34 the blue is a collar (cloth) | 38 yes, Elvis-style open collar, some chest skin | 49 no, only neck and hands are skin
+VF2 women's outfits (skin = neck and hands; arms per sleeves; legs per skirt/shorts), owner answers:
+- 4 blue tank top, jeans: shoulders and whole arms skin
+- 5 pink tank top, purple pants: shoulders and whole arms skin; pink necklace (cloth/keep colour)
+- 12 black skirt, white off-shoulder top: shoulders skin | 13 same with a purple top
+- 14 lime dress, yellow shoulderless sleeves: shoulders and upper chest skin
+- 20 yellow-orange strapless top and skirt, boots: shoulders/upper chest skin, knees above the boots skin
+- 28 black strapless dress, boots: shoulders and upper chest skin
+- 42 yellow top with a daisy, blue pants, sandals: belly is NOT skin; feet skin
+- 47 white dress with brown flowers, white straps: shoulders and upper chest skin
+- 48 leopard print strapless dress, bracelets (keep colour): shoulders and upper chest skin
+- the rest as seen (dresses/skirts: legs below the hem skin; short sleeves: forearms skin)
+VF2 heads (owner answers; all others as seen: hair, eyes, glasses and hair things keep their colour):
+- man 46 bald, whole scalp skin | man 47 bald with glasses, whole scalp skin | man 48 mohawk, shaved sides skin
+- man 42 short spikes: the spikes are continuous hair (no scalp skin between them)
+- woman 0 black bun; forehead skin in front of the bun, close to the eyebrows
+- woman 8 bun with red sticks, woman 17 bun with green sticks: bun only, forehead skin
+- woman 26 messy bun like woman 0 (forehead skin), red earrings (keep colour)
