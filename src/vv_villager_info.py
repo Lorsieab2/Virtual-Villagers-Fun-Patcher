@@ -97,6 +97,10 @@ def info_lines(village: gen.Village, edits: ft.Edits, pid: int, names: dict | No
                               [(age_words(edits, p), style, None)]]
     if p.sex in ("Male", "Female") and not p.upcoming:
         lines.append([(p.sex, "plain", None)])
+    if getattr(p, "skin_tone", 0) and not p.upcoming:
+        # The skin tone (the owner, 2026-12-03: "record skin tone in all ... family trees"): only one known.
+        import vv_skin_tones
+        lines.append([(f"Skin tone: {vv_skin_tones.logged_name(p.skin_tone)}", "plain", None)])
 
     # Partners: the other parent of each child, in the order of their first child's birth.
     groups: dict[int | None, list[gen.Person]] = {}
@@ -433,7 +437,7 @@ class VillagerInfoTab:
     def _face(self, p: gen.Person):
         """The face the portrait shows, at ICON_ZOOM, or None (no sprite for them)."""
         ed = self.editor
-        sheet = ft.sheet_name(ed.game, p)
+        sheet = ft.sheet_name(ed.game, p, getattr(ed, "present", None))
         path = (getattr(ed, "present", None) or {}).get(sheet) if sheet else None
         row = ft.look_of(ed.edits, ed.village, p)[0]
         if path is None or row is None or row < 0:      # head 0 is a real head

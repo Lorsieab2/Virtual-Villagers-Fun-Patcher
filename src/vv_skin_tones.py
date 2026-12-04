@@ -228,6 +228,19 @@ def unpack(data: bytes):
     return game, roster, ids, values, births
 
 
+def tone_from_name(text) -> int:
+    """The tone a log line names ("Copper" -> 5, "Default/Base Game" -> TONE_GAMES_OWN), or 0 for anything else."""
+    words = str(text or "").strip()
+    if words == GAMES_OWN_NAME:
+        return TONE_GAMES_OWN
+    return next((n for n in range(1, TONE_COUNT + 1) if tone_name(n) == words), 0)
+
+
+def logged_name(tone: int) -> str:
+    """The name a kept tone (1..TONE_COUNT or TONE_GAMES_OWN) is written with in the logs and shown with: "" for 0."""
+    return tone_name(tone) if is_tone(tone) else ""
+
+
 def tone_of(value: int) -> int:
     """The tone a kept byte draws: 0 for none yet and for the game's own, else 1..TONE_COUNT."""
     tone = value & 0x0F

@@ -326,6 +326,15 @@ class RepairBackfill(unittest.TestCase):
                 traits_path = ln._data_file(folder, "Island Events", "Island Event Story Traits - Save 1.dat")
                 traits_path.parent.mkdir(parents=True, exist_ok=True)
                 traits_path.write_bytes(bytes(traits))
+                # The skin tones (VVFP Skin Tones.dll's file, 'VST2': two bytes a villager): the child keeps their
+                # tone and birth tone (it was left out, and the child lost both).
+                import vv_skin_tones
+                skin_ids = [0] * count
+                skin_values, skin_births = [0] * count, [0] * count
+                skin_ids[record], skin_values[record], skin_births[record] = worn, 7, 3
+                skin_path = ln._data_file(folder, "Skin Tones", "Skin Tones - Save 1.dat")
+                skin_path.parent.mkdir(parents=True, exist_ok=True)
+                skin_path.write_bytes(vv_skin_tones.pack(game, skin_ids, skin_ids, skin_values, skin_births))
                 fruit_path = ln._data_file(folder, "Fruit Trees", "Virtual Villagers 4 Yellow Fruit Tree - Save 1.dat")
                 if game == 4:
                     fruit = bytearray(b"VV4F" + struct.pack("<7I", 1, 4, 1, 500, 3, 1, 0) + bytes(256 * 4))
@@ -353,6 +362,10 @@ class RepairBackfill(unittest.TestCase):
                 raw = traits_path.read_bytes()
                 self.assertEqual(struct.unpack_from("<I", raw, 12 + 4 * record)[0], new_worn)
                 self.assertEqual(struct.unpack_from("<I", raw, 12 + 4 * count + 4 * record)[0], new_worn)
+                self.assertEqual(vv_skin_tones.tones_by_identity(skin_path.read_bytes()), {new_worn: 7},
+                                 "the child's skin tone follows them")
+                self.assertEqual(vv_skin_tones.birth_tones_by_identity(skin_path.read_bytes()), {new_worn: 3},
+                                 "and so does their birth tone")
                 if game == 4:
                     self.assertEqual(struct.unpack_from("<I", fruit_path.read_bytes(), 32 + 4 * record)[0],
                                      ln._mask_identities(game, data, child.at)[0])

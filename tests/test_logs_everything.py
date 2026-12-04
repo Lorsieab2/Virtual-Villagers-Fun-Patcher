@@ -367,7 +367,8 @@ def snapshot(date: str, *people: str) -> str:
 
 
 class RepairAddsTheNewLines(unittest.TestCase):
-    KEPT = "  Sex at birth: Female\n  Gender presentation: Other sex's look\n  Head look: Old\n  Story traits: mute\n"
+    KEPT = ("  Sex at birth: Female\n  Gender presentation: Other sex's look\n  Head look: Old\n  Story traits: mute\n"
+            "  Skin tone: Copper\n")
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -386,7 +387,7 @@ class RepairAddsTheNewLines(unittest.TestCase):
                         snapshot("2026-11-01 10:00", villager(1, "Kiwi", 7, 3), villager(2, "Budi", 4, 4))
                         + snapshot("2026-11-02 10:00", villager(1, "Kiwi", 7, 3), villager(2, "Budi", 4, 4)))
         kinds = self.kinds()
-        ids = ("sex_at_birth", "presentation", "head_look", "story_traits")
+        ids = ("sex_at_birth", "presentation", "head_look", "story_traits", "skin_tone")
         for kind_id in ids:
             with self.subTest(kind=kind_id):
                 kind = kinds[kind_id]
@@ -405,7 +406,7 @@ class RepairAddsTheNewLines(unittest.TestCase):
         self.assertNotIn("Head look", text[:second], "the first snapshot is left as it was")
         self.assertIn("  Name: Kiwi\r\n  Age: 400\r\n  Sex: Male\r\n  Sex at birth: Female\r\n"
                       "  Gender presentation: Other sex's look\r\n  Head look: Old\r\n  Story traits: mute\r\n"
-                      "  Head: 7", text[second:], "after Sex, in the exporter's order")
+                      "  Skin tone: Copper\r\n  Head: 7", text[second:], "after Sex, in the exporter's order")
         self.assertEqual(text.count("Head look"), 1, "Budi has none")
         again = self.kinds()
         self.assertEqual([q.options for q in again["head_look"].questions.values()],
@@ -417,7 +418,7 @@ class RepairAddsTheNewLines(unittest.TestCase):
         write(self.folder, "Tribe History/Village History 1.txt",
               snapshot("2026-11-01 10:00", villager(1, "Kiwi", 7, 3)))
         kinds = self.kinds()
-        for kind_id in ("sex_at_birth", "presentation", "head_look", "story_traits"):
+        for kind_id in ("sex_at_birth", "presentation", "head_look", "story_traits", "skin_tone"):
             self.assertEqual(kinds[kind_id].questions, {}, kind_id)
             self.assertEqual(kinds[kind_id].inserts, [], kind_id)
 
@@ -429,6 +430,24 @@ class RepairAddsTheNewLines(unittest.TestCase):
         kind = self.kinds()["head_look"]
         self.assertEqual(kind.questions, {})
         self.assertTrue(any("Two or more villagers named Kiwi" in n for n in kind.notes), kind.notes)
+
+    def test_a_skin_tone_changed_since_is_never_added(self):
+        """The owner, 2026-12-03 ("record skin tone in ... repair logs"), and a tone is never guessed: a villager whose
+        tone Change Appearance changed (an "Appearance changed" record with Old/New skin tone) gets no line in an
+        older snapshot -- which tone it showed then can not be told.  Budi, never changed, is asked as usual."""
+        write(self.folder, "Tribe Population/Village Population 1.txt",
+              "Village: Tribe (Save 1)\n" + villager(1, "Kiwi", 7, 3, "  Skin tone: Copper\n")
+              + villager(2, "Budi", 4, 4, "  Skin tone: Default/Base Game\n"))
+        write(self.folder, "Tribe History/Village History 1.txt",
+              snapshot("2026-11-01 10:00", villager(1, "Kiwi", 7, 3), villager(2, "Budi", 4, 4)))
+        write(self.folder, "Births and Conceptions/Virtual Villagers 3 Births and Conceptions Log 1.txt",
+              "Village: Tribe (Save 1)\nAppearance changed\n  Name: Kiwi\n  Old head: 7\n  Old body: 3\n"
+              "  New head: 7\n  New body: 3\n  Old skin tone: Fair\n  New skin tone: Copper\n\n")
+        kind = self.kinds()["skin_tone"]
+        self.assertEqual([q.who for q in kind.questions.values()], [(("Budi", 4, 4),)], "Budi only")
+        self.assertIn('the skin tone "Default/Base Game"', next(iter(kind.questions.values())).text)
+        self.assertTrue(any("Kiwi's skin tone was changed" in n for n in kind.notes), kind.notes)
+        self.assertFalse([i for i in kind.inserts if i.question and "Kiwi" in i.question])
 
 
 if __name__ == "__main__":

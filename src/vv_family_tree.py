@@ -5114,20 +5114,35 @@ def _separate(drawn: list, lay: Layout | None = None, widths: dict | None = None
 # Head pictures
 # ---------------------------------------------------------------------------
 
-def sheet_name(game: int, p: gen.Person) -> str | None:
+def sheet_name(game: int, p: gen.Person, present: dict | None = None) -> str | None:
+    """The head sheet a villager's portrait is drawn from: the game's own young heads, or -- the owner, 2026-12-03:
+    "record skin tone in all logs / family trees" -- the sheet of the villager's own skin tone (1..10) as "VVFP Skin
+    Tones.dll" draws them in the game, when that sheet is in `present` (the game's Images folder holds it: the Skin
+    Tones row patched it in).  Default/Base Game (15), a tone not known, or a sheet not there: the game's own."""
     if p.upcoming or p.sex not in ("Male", "Female"):
         return None
-    return SHEETS[game][0] if p.sex == "Male" else SHEETS[game][1]
+    own = SHEETS[game][0] if p.sex == "Male" else SHEETS[game][1]
+    tone = getattr(p, "skin_tone", 0)
+    if present and 1 <= tone <= 10:
+        import vv_skin_tone_art
+        toned = vv_skin_tone_art.installed_name(tone, own)
+        if toned in present:
+            return toned
+    return own
 
 
 def sheets_present(game: int, images: Path | None) -> dict[str, Path]:
+    """The head sheets in the game's Images folder: the game's own, and each skin tone's copy of them that the
+    Skin Tones row installed ("vvfp_skin_NN_<sheet>")."""
     if images is None:
         return {}
+    import vv_skin_tone_art
     out = {}
     for name in SHEETS[game]:
-        path = Path(images) / name
-        if path.is_file():
-            out[name] = path
+        for sheet in (name, *(vv_skin_tone_art.installed_name(tone, name) for tone in range(1, 11))):
+            path = Path(images) / sheet
+            if path.is_file():
+                out[sheet] = path
     return out
 
 
@@ -5697,7 +5712,7 @@ def face_inside(lay: Layout, p: gen.Person, present: dict, y: float, fy: float, 
     have the face standing out over its top.  The words keep their place under the face; where the
     frame is too short for them they run on below it, or, kept inside the shape (Edits.text_inside),
     are made smaller by the usual fitting."""
-    sheet = sheet_name(lay.village.game, p)
+    sheet = sheet_name(lay.village.game, p, present)
     box = face_box(present, sheet, look_of(lay.edits, lay.village, p)[0])
     _left, head_top, _text_top, _lines = placement(lay, p, box)
     pic, _words = inner_sizes(lay, p)
@@ -5717,7 +5732,7 @@ def fixed_words_reach(lay: Layout, p: gen.Person, fw: float, fh: float, present:
     run on below it.  As _node draws them."""
     scale = fixed_scale(lay, p, fw, fh)
     pic, words = inner_sizes(lay, p)
-    sheet = sheet_name(lay.village.game, p)
+    sheet = sheet_name(lay.village.game, p, present)
     box = face_box(present or {}, sheet, look_of(lay.edits, lay.village, p)[0])
     _left, head_top, text_top, lines = placement(lay, p, box)
     shift = face_inside(lay, p, present or {}, 0.0, (NODE_H - fh) / 2, fh, scale)
@@ -8484,7 +8499,7 @@ def _node(lay: Layout, p: gen.Person, present: dict, add) -> None:
                      bold=k == 0, centre=True, pid=p.id, role="names" if k == 0 else "portraits",
                      edit=f"person:{p.id}"))
         return
-    sheet = sheet_name(lay.village.game, p)
+    sheet = sheet_name(lay.village.game, p, present)
     head = look_of(lay.edits, lay.village, p)[0]
     box = face_box(present, sheet, head)
     head_left, head_top, text_top, lines = placement(lay, p, box)
