@@ -213,6 +213,30 @@ class FaithLossCompiler(unittest.TestCase):
                 _, problems = cg.validate(self.graph([{"do": "faith", "role": "subject", "amount": amount}]))
                 self.assertTrue(any("faith amount" in p for p in problems), problems)
 
+    def test_a_bad_faith_amount_is_a_problem_never_a_crash(self):
+        # Codex on #912: missing, "10", None or a float -- reported, and the later checks never trip over it.
+        for heathens in ("never", "only"):
+            for eff in ({"do": "faith", "role": "subject"},
+                        {"do": "faith", "role": "subject", "amount": "10"},
+                        {"do": "faith", "role": "subject", "amount": None},
+                        {"do": "faith", "role": "subject", "amount": 1.5},
+                        {"do": "faith", "role": "subject", "amount": -2.0}):
+                with self.subTest(heathens=heathens, eff=eff):
+                    _, problems = cg.validate(self.graph([eff], heathens))
+                    self.assertTrue(any("faith amount" in p for p in problems), problems)
+
+    def test_no_wrong_kind_of_value_crashes_the_validator(self):
+        # Codex on #912, "fixed in one go": a field of the wrong kind on any effect is a problem, never an exception.
+        keys = ("amount", "min", "max", "target", "partner", "with", "size", "age", "babies", "status", "item")
+        for do in sorted(cg.EFFECT_CODES):
+            for key in keys:
+                for bad in (None, "10", 1.5, []):
+                    with self.subTest(do=do, key=key, bad=bad):
+                        g = self.graph([{"do": do, "role": "subject", key: bad}], "never")
+                        g["roles"]["friend"] = {"kind": "villager", "min_age": 18}
+                        _, problems = cg.validate(g)        # never raises
+                        self.assertIsInstance(problems, list)
+
     def test_conversions_only_where_they_can_happen(self):
         _, problems = cg.validate(self.graph([{"do": "apostasy", "role": "subject"}], "only"))
         self.assertTrue(any("apostasy never happens to a Heathen" in p for p in problems), problems)

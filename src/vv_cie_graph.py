@@ -973,6 +973,18 @@ _EFFECTS_V1_5 = ("food", "tech", "pay_award", "kill", "vanish", "status", "healt
 
 def _norm_effect(e: Any, where: str, problems: list[str], version: int = 1, games: list[int] | None = None,
                  default_role: str = "subject") -> dict | None:
+    """One effect normalized (_norm_effect_fields), or None with a problem.  A field of the wrong type (a list or a
+    dict where a word or a number goes, a string where a number goes) is a problem, never a crash (Codex on #912)."""
+    try:
+        return _norm_effect_fields(e, where, problems, version, games, default_role)
+    except (TypeError, AttributeError, KeyError, ValueError):
+        problems.append(f"{where}: an effect's field has the wrong kind of value (a word, number or list where "
+                        f"another goes)")
+        return None
+
+
+def _norm_effect_fields(e: Any, where: str, problems: list[str], version: int = 1, games: list[int] | None = None,
+                        default_role: str = "subject") -> dict | None:
     v6 = version >= VERSION_V6
     dos = _EFFECTS_V1_5 + (V6_EFFECTS if v6 else ())
     if not isinstance(e, dict) or e.get("do") not in dos:
@@ -1375,6 +1387,7 @@ def _norm_effect(e: Any, where: str, problems: list[str], version: int = 1, game
             if not (_int_in(n, 1, FAITH_STEP_MAX) or _int_in(n, -FAITH_STEP_MAX, -1)):
                 problems.append(f"{where}: faith amount is 1..{FAITH_STEP_MAX} (a rise) or "
                                 f"-{FAITH_STEP_MAX}..-1 (a loss)")
+                n = 1                  # reported: a safe number for the later checks (Codex on #912)
             out["amount"] = n
         if do == "die_unrecovered":
             # The owner's rule: a death with no body is ALWAYS "Unknown causes"; an author cannot word it.
@@ -4081,6 +4094,13 @@ def walk(g: dict, ctx: Context, problems: list[str] | None = None, memo: dict | 
                         say(f"node {nid}: status {e.get('status')} is not in {game.name}")
                     if do == "preference" and e.get("preference") not in game.preferences + (PREF_RANDOM,):
                         say(f"node {nid}: {e.get('preference')!r} is not one of {game.name}'s preferences")
+                for key in ("partner", "with"):
+                    # the second villager (a pregnancy's partner, a body swap's other): a role too, never a crash
+                    # when it is not one (Codex on #912)
+                    o = e.get(key)
+                    if isinstance(o, str) and o not in NEW_ROLES and o != "@default" and \
+                            g["roles"].get(o, {}).get("kind") not in ("villager", "alias", "other"):
+                        say(f"node {nid}: {do}'s {key} {o!r} is not a villager role")
                 effects.append((nid, e))
                 continue
             if do in VILLAGER_EFFECTS:
@@ -4880,6 +4900,14 @@ def validate(data: Any, scrolling: bool = False, shared_pools: Any = None) -> tu
     token = _SCROLL_CAPS.set(bool(scrolling))
     try:
         return _validate(data, scrolling, shared_pools)
+    except (TypeError, AttributeError, KeyError, ValueError):
+        # A later check met a value the normalizer already reported as wrong (a missing or non-number amount, a
+        # target that is not {...}): those problems are the answer, never a crash (Codex on #912).  Nothing
+        # reported: a real fault, raised.
+        g, problems = normalize(data, shared_pools)
+        if problems:
+            return g, problems
+        raise
     finally:
         _SCROLL_CAPS.reset(token)
 
