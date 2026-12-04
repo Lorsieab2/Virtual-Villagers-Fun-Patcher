@@ -48,7 +48,11 @@
                            away_max             (default 0)   W-B: at most this many away (0: from busyness);
                            same_action_max      (default 0)   W-B: at most this many on one action (0: busyness);
                            outing_cooldown      (default 0)   W-B: life units between one Heathen's outings
-                                                (0: from busyness).
+                                                (0: none; the time out below is the pace);
+                           out_percent          (default 0)   W-B: the share of each Heathen's time spent out of
+                                                the encampment (0: from busyness -- Quiet 15, Normal 25 (the owner,
+                                                2026-12-04: "75% of the time is spent at their camp, 25% they are
+                                                out doing things"), Lively 35).
                          W-D need not write the file: every default is the owner's decision.
 
    2. THE RATES (W-A; decision 4, the owner's of 2026-11-28).  Every roll is drawn from the companion's own xorshift
@@ -155,6 +159,7 @@
 #define HE_OPT_AWAY_MAX "away_max"
 #define HE_OPT_SAME_MAX "same_action_max"
 #define HE_OPT_OUTING_COOLDOWN "outing_cooldown"
+#define HE_OPT_OUT_PERCENT "out_percent"
 #define HE_MASK_ORANGE_DEFAULT 7
 #define HE_MASK_RED_DEFAULT 3
 #define HE_GROUP_MAX_DEFAULT 4
@@ -268,6 +273,21 @@ typedef struct {
 #define HE_TRIBE_FOLDER "Heathen Tribe"
 #define HE_TRIBE_FILE "Heathen Tribe - Save %d.dat"
 
+/* The top-up (the owner, 2026-12-04: "for mid-save games, repair saves should offer to add more heathens to the
+   heathen tribe if like 20 below the heathen tribe cap. (in chunks of 5-10?)"): Data\Heathen Tribe\Heathen Top-up -
+   Save <S>.dat, written only by Repair Saves & Logs when the player ticks its offer (src/vv5_heathen_top_up.py) while
+   the game is closed, and read once by Heathen Aging when that village is next played:
+       header  HE_TOPUP_MAGIC 'VHU1', HE_TOPUP_VERSION 1, game 5, count 1, slot   (20 bytes; slot at +16)
+       one word: how many Heathens to add, HE_TOPUP_MIN..HE_TOPUP_MAX.
+   Heathen Aging adds them as arrivals (each with its Arrived record) as far as the tribe size and the room kept for
+   believers let in, then deletes the file, so the offer is used once. */
+#define HE_TOPUP_MAGIC 0x31554856u       /* 'VHU1' */
+#define HE_TOPUP_VERSION 1u
+#define HE_TOPUP_HEADER 20u
+#define HE_TOPUP_FILE "Heathen Top-up - Save %d.dat"
+#define HE_TOPUP_MIN 5
+#define HE_TOPUP_MAX 10
+#define HE_TOPUP_BELOW 20                /* offered only while the tribe is this many or more below its size */
 #define HE_MAUSOLEUM_MAGIC 0x314D4856u   /* 'VHM1' */
 #define HE_MAUSOLEUM_VERSION 1u
 #define HE_MAUSOLEUM_HEADER 20u

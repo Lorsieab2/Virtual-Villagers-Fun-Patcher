@@ -373,7 +373,12 @@ class Embraces(unittest.TestCase):
 
     def _start(self, births: str | None, roll, **kw) -> tuple[Evo, int, int]:
         v = Grow(births=births, **kw)
-        man, woman = _couple(v)
+        # a couple already (the couples file), with no unit on the clock yet: a pairing unit's own conception roll
+        # (at 10x twice as likely in a tribe of two, the owner's 2026-12-04 small-tribe rule) never comes first
+        man = v.villager(1, heathen=True, sex=0, name="Kalo")
+        woman = v.villager(2, heathen=True, sex=1, name="Mele")
+        _preset(v, [(1, 2)])
+        v.look(1)
         v.seed(first_output((1200000, lambda r: True), (600000, roll), (2, 1)))   # she seeks him
         v.behaviours.clear()
         v.steps.clear()
@@ -382,13 +387,14 @@ class Embraces(unittest.TestCase):
         return v, man, woman
 
     def test_the_roll_boundaries_at_0_1x_1x_and_10x(self):
-        # b x c x F x 2 (no children: short of them) of 600,000: 2,000 x t
+        # b x c x F x 2 (no children: short of them) x 2 (the owner, 2026-12-04: two Heathens of a tribe size of
+        # 50, at most half of it: twice the chance) of 600,000: 4,000 x t
         for births, tenths in (("0.1", 1), ("1", 10), (None, 10), ("0.5", 5), ("10", 100), ("25", 100)):
             with self.subTest(births=births):
-                v, man, woman = self._start(births, lambda r, t=tenths: 2000 * t - 100 <= r < 2000 * t)
+                v, man, woman = self._start(births, lambda r, t=tenths: 4000 * t - 100 <= r < 4000 * t)
                 self.assertEqual(v.behaviours, [(man, 6)], "below t: an embrace -- the partner waits (behaviour 6)")
                 self.assertEqual(v.rand_calls, [], "the game's rand is never drawn for the roll")
-                v, man, woman = self._start(births, lambda r, t=tenths: 2000 * t <= r < 2000 * t + 100)
+                v, man, woman = self._start(births, lambda r, t=tenths: 4000 * t <= r < 4000 * t + 100)
                 self.assertEqual(v.behaviours, [], "t and above: none")
 
     def test_the_seeker_walks_to_the_partner_with_the_believers_embrace_look(self):
@@ -1536,6 +1542,61 @@ class ElderPace(unittest.TestCase):
         v = Evo(flags=(TRIBE,))
         self.assertEqual(v.read(WALK_TEST, 11), bytes.fromhex("8D8E8C1B0000E8C09D0000"))
 
+
+
+TOP_UP = ("C:\\Docs\\LDW\\Game\\Virtual Villagers Fun Patcher\\Save 1\\Data\\Heathen Tribe\\"
+          "Heathen Top-up - Save 1.dat")
+
+
+@unittest.skipIf(_skip(), _skip() or "")
+class TopUpAndSmallTribes(unittest.TestCase):
+    """The owner, 2026-12-04: "if the heathen tribe is low, they should make more babies!" (the chance raised, never
+    forced) and Repair Saves & Logs' offer to add 5 to 10 Heathens (src/vv5_heathen_top_up.py), read once here."""
+
+    def _village(self, heathens: int, options: str = "tribe_max=50\n", request: int | None = 10,
+                 slot_word: int = 1) -> Evo:
+        v = Evo(arrivals="0", options=options)
+        for i in range(heathens):
+            v.villager(i, heathen=True, name=f"H{i}", age=600, sex=i % 2)
+        if request is not None:
+            v.files[TOP_UP] = struct.pack("<6I", 0x31554856, 1, 5, 1, slot_word, request)
+        return v
+
+    def test_the_request_brings_that_many_once_and_is_deleted(self):
+        v = self._village(3, request=7)
+        v.look(0)
+        self.assertEqual(len(v.created), 7)
+        self.assertNotIn(TOP_UP, v.files, "used once: deleted")
+        self.assertEqual(len(v.arrived), 7, "each with its Arrived record")
+        self.assertTrue(all(words.startswith("Arrived at the Heathen camp") for _, words in v.arrived))
+        v.look(0)
+        self.assertEqual(len(v.created), 7, "never twice")
+
+    def test_never_past_the_tribe_size(self):
+        v = self._village(45, request=10)
+        v.look(0)
+        self.assertEqual(len(v.created), 5, "45 of 50: five places left")
+
+    def test_ignored_with_the_tribe_size_off_or_a_bad_file(self):
+        for options, word, count in (("", 1, 10), ("tribe_max=50\n", 2, 10), ("tribe_max=50\n", 1, 11),
+                                     ("tribe_max=50\n", 1, 4)):
+            with self.subTest(options=options, slot=word, count=count):
+                v = self._village(3, options=options, request=count, slot_word=word)
+                v.look(0)
+                self.assertEqual(v.created, [])
+
+    def test_never_from_nothing_before_the_last_heathen(self):
+        v = self._village(0, request=10)
+        v.look(0)
+        self.assertEqual(v.created, [])
+        self.assertNotIn(TOP_UP, v.files, "read and used up even so: the offer is not repeated")
+
+    def test_a_small_tribe_rolls_its_conceptions_up_to_twice_as_often(self):
+        text = (ROOT / "native" / "vvfp_heathen_aging" / "heathen_tribe.inc").read_text(encoding="utf-8")
+        body = text[text.index("static unsigned int low_tribe_halves(void)"):]
+        body = body[:body.index("\n}\n")]
+        self.assertIn("2 * n <= g_tribe_max ? 4u : 4 * n <= 3 * g_tribe_max ? 3u : 2u", body)
+        self.assertIn("* low / 2u", text, "in halves: x2, x1.5, x1 of the same 600,000 roll")
 
 if __name__ == "__main__":
     unittest.main()

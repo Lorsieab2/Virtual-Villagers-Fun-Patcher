@@ -370,6 +370,7 @@ TEXT_LOVE, TEXT_CLOTHING = "Going to the love shack", "Going to the clothing hut
 TEXT_NURSERY = "T35"                                        # the game's own "Going to play in the nursery"
 TEXT_SICK, TEXT_EATING, TEXT_PRAISING = "Going home to the camp, sick", "Going to eat at the camp", "Going to the mud hut"
 TEXT_WAITING = "Waiting for the healer"
+TEXT_SWIM, TEXT_FALLS = "Going swimming in the lake", "Going to the waterfall"
 BACK = "Going back to the camp"
 THEN = {
     TEXT_NONI: ["Practising Farming at the noni bushes", "Bringing noni home to the camp",
@@ -378,10 +379,10 @@ THEN = {
                  "Dropping off crops at the camp"],
     TEXT_FISH: ["Practising Farming at the lake", "Bringing a fish home to the camp",
                 "Dropping off a fish at the camp"],
-    TEXT_POOLS: ["Relaxing by the pools", BACK],
+    TEXT_POOLS: ["Soaking in the pools", BACK],
     TEXT_STATUE: ["Practising Devotion at the statue", BACK],
     TEXT_LAB: ["Practising Research at the lab", BACK],
-    TEXT_LOVE: ["Waiting at the love shack", BACK],
+    TEXT_LOVE: ["Looking at the love shack", BACK],
     TEXT_CLOTHING: ["Looking at the clothes", BACK],
     TEXT_NURSERY: ["Playing in the nursery", BACK],
     TEXT_SICK: ["Resting at the camp, sick"],
@@ -394,7 +395,8 @@ LEISURE_THEN = {
     "Going off to relax": ["Relaxing for a while", BACK],
     "Going to watch the clouds": ["Watching the clouds go by", BACK],
     "Going to the lake": ["Relaxing by the lake", BACK],
-    "Going to the waterfall": ["Admiring the waterfall", BACK],
+    "Going to the waterfall": ["Swimming at the waterfall", BACK],
+    "Going swimming in the lake": ["Swimming in the lake", BACK],
     "Going off to dance": ["Dancing for fun", BACK],
     "Going to bathe": ["Having a bath", BACK],
 }
@@ -410,11 +412,15 @@ FINDS = {
     "Picking up a relic": ("Bringing a relic to camp", "Dropping off a relic", set(range(0x68, 0x80))),
 }
 FIND_GOING = {"Going to look for mushrooms", "Going to look for collectibles"}
-# Section 5's pace, out of the way of the tests of the looks: every Heathen may go out after one unit.
-FREE = "show_percent=100\nouting_cooldown=1\naway_max=64\nsame_action_max=64\n"
+# Section 5's pace, out of the way of the tests of the looks: half the time out (picks() moves the clock).
+FREE = "show_percent=100\nout_percent=50\naway_max=64\nsame_action_max=64\n"
 DOORS = {TEXT_LOVE, TEXT_CLOTHING}
 HARVESTS = {TEXT_NONI: (2, NONI_AREA, 0), TEXT_CROPS: (5, CROP_AREA, 0), TEXT_FISH: (10, LAKE, 0x38)}
 TEXT_STEP = 6
+# Every place open (the owner, 2026-12-04: a place only once the villagers restored it): the Fence, the Knowing
+# Totem (the lab), the Hydroponic Farm, The Lake, the Rainbow Totem (the pools) and the carved Idol.
+OPEN_ALL = (2, 4, 5, 10, 12, 14)
+PICK_GAP_MS = 20000                 # the real time between two picks of one Heathen in these tests
 LONGEST_STOCK_DETAILS = 37          # "Talking "mommy to mommy" with heathen" (0x268), the game's longest
 
 
@@ -450,6 +456,7 @@ class _Base(unittest.TestCase):
             if advance:
                 camp.unit(record)
                 camp.write(record + SICK, b"\x00")
+            camp.clock += PICK_GAP_MS
             camp.write(record, bytes(STEP * STEPS))
             camp.write(record + DOING, bytes(0x27))
             camp.pick(record)
@@ -711,7 +718,8 @@ class Facilities(_Base):
         r = camp.villager(3)
         believer = camp.villager(4, heathen=False, skills=(50,) * 6)   # a believer whose record must not move
         camp.positions[believer] = (6000, 6000)            # away from every place (section 5: believers first)
-        camp.solve(14)                                      # the Believer Idol carved
+        for puzzle in (4, 12, 14):                          # the lab, the pools, the Believer Idol carved
+            camp.solve(puzzle)
         camp.build(5, 24, 0x20)                             # the Nursery Hut: never an adult's visit
         camp.build(4, 23, 0x11)                             # the Love Shack
         camp.build(3, 22, 0x10)                             # the Clothing Hut
@@ -751,8 +759,9 @@ class Facilities(_Base):
         camp = Camp(options=FREE)
         r = camp.villager(3)
         seen = {text for text, _ in self.picks(camp, r, 300)}
-        self.assertFalse(seen & ({TEXT_STATUE, TEXT_NURSERY} | DOORS))
-        self.assertTrue({TEXT_POOLS, TEXT_LAB, TEXT_EATING, TEXT_PRAISING} <= seen)
+        self.assertFalse(seen & ({TEXT_STATUE, TEXT_NURSERY, TEXT_POOLS, TEXT_LAB, TEXT_SWIM} | DOORS),
+                         "nothing the villagers have not restored")
+        self.assertTrue({TEXT_EATING, TEXT_PRAISING} <= seen)
 
     def test_children_puzzle_heathens_and_believers_keep_the_stock_ai(self):
         camp = Camp(options=FREE)
@@ -776,7 +785,7 @@ class AgeBands(_Base):
 
     def _camp(self) -> Camp:
         camp = Camp(options=FREE)
-        for puzzle in (2, 5, 10, 14):
+        for puzzle in OPEN_ALL:
             camp.solve(puzzle)
         camp.build(4, 23, 0x11)                             # the Love Shack, its cells in row 4
         camp.build(3, 22, 0x10)                             # the Clothing Hut, row 3
@@ -933,7 +942,7 @@ class Labels(_Base):
 
     def _camp(self) -> Camp:
         camp = Camp(options=FREE)
-        for puzzle in (2, 5, 10, 14):
+        for puzzle in OPEN_ALL:
             camp.solve(puzzle)
         camp.build(4, 23, 0x11)
         camp.build(3, 22, 0x10)
@@ -998,7 +1007,7 @@ class Labels(_Base):
         import re
         text = SOURCE.read_text(encoding="utf-8")
         labels = re.findall(r'vvfp_trf?\("vvfp\.heathen_life/[^"]+", "([^"]+)"', text)
-        self.assertEqual(len(labels), 83)
+        self.assertEqual(len(labels), 85)
         for english in labels:
             shown = english.replace("%s", "")
             self.assertLessEqual(len(shown), LONGEST_STOCK_DETAILS, english)
@@ -1007,8 +1016,8 @@ class Labels(_Base):
         self.assertIn("R_DOING_CAP", text)
 
 
-AWAY_FIRST = ({TEXT_NONI, TEXT_CROPS, TEXT_FISH, TEXT_POOLS, TEXT_STATUE, TEXT_LAB} | DOORS | set(LEISURE_THEN)
-              | FIND_GOING)
+AWAY_FIRST = ({TEXT_NONI, TEXT_CROPS, TEXT_FISH, TEXT_POOLS, TEXT_STATUE, TEXT_LAB, TEXT_SWIM} | DOORS
+              | set(LEISURE_THEN) | FIND_GOING)
 ENCOUNTER, NEAR_TEST, ORANGE_TEST, BEHAVIOUR_START = 0x46E2E0, 0x476260, 0x4661F0, 0x452BD0
 ORANGE, RED, FAITH, CARRY, SELF = 0x1CED, 0x1CEE, 0x1CF0, 0x1D0C, 0x1B88
 
@@ -1020,7 +1029,7 @@ class Pace(_Base):
 
     def _tribe(self, options: str, size: int) -> tuple[Camp, list[int]]:
         camp = Camp(options=options)
-        for puzzle in (2, 5, 10, 14):
+        for puzzle in OPEN_ALL:
             camp.solve(puzzle)
         records = [camp.villager(i, age=400 + i) for i in range(size)]
         for r in records:
@@ -1030,19 +1039,35 @@ class Pace(_Base):
         return camp, records
 
     def test_a_tribe_of_fifty_never_goes_out_en_masse(self):
-        for busy, away_cap, same_cap in (("1", 3, 1), ("2", 6, 2), ("3", 8, 3)):
+        # away_cap: the share out plus ten points of the tribe, rounded up; same_cap a quarter of it
+        for busy, away_cap, same_cap in (("1", 13, 4), ("2", 18, 5), ("3", 23, 6)):
             with self.subTest(busyness=busy):
                 camp, records = self._tribe(f"show_percent=100\nbusyness={busy}\n", 50)
                 texts = [self.picks(camp, r, 1, advance=False)[0][0] for r in records]
                 out = [t for t in texts if t in AWAY_FIRST]
                 self.assertLessEqual(len(out), away_cap, out)
                 self.assertGreater(len(out), 0)
-                for text in set(texts) - {""}:
+                for text in set(out):
                     self.assertLessEqual(texts.count(text), same_cap, text)
-                self.assertGreater(texts.count(""), 30, "most of the camp goes on with the game's own life")
+                self.assertGreater(len(texts) - len(out), 25, "most of the camp stays at the camp")
+
+    def test_about_a_quarter_of_each_heathens_time_is_spent_out(self):
+        # the owner, 2026-12-04: "75% of the time is spent at their camp, 25% they are out doing things", "even
+        # once the totems are torn down and puzzles solved" (every place open here); Quiet 15, Lively 35
+        for busy, low, high in (("1", 8, 24), ("2", 17, 34), ("3", 26, 45)):
+            with self.subTest(busyness=busy):
+                camp = Camp(options=f"show_percent=100\nbusyness={busy}\naway_max=64\nsame_action_max=64\n")
+                for puzzle in OPEN_ALL:
+                    camp.solve(puzzle)
+                r = camp.villager(3)
+                texts = [t for t, _ in self.picks(camp, r, 240)]
+                share = 100 * sum(t in AWAY_FIRST for t in texts) // len(texts)
+                self.assertTrue(low <= share <= high, (busy, share))
 
     def test_each_heathen_waits_its_cool_down_between_outings(self):
-        camp = Camp(options="show_percent=100\nouting_cooldown=5\n")
+        camp = Camp(options="show_percent=100\nouting_cooldown=5\nout_percent=100\n")
+        for puzzle in OPEN_ALL:
+            camp.solve(puzzle)
         r = camp.villager(3)
         for _ in range(6):
             camp.unit(r)
@@ -1060,13 +1085,13 @@ class Pace(_Base):
         self.assertTrue(all(gap >= 5 for gap in gaps), gaps)   # 5 units between outings
         self.assertIn(5, gaps, "and out again once the cool-down has passed")
 
-    def test_nobody_stays_at_the_encampment_for_ever(self):
-        camp = Camp(options="show_percent=1\nouting_cooldown=2\n")
+    def test_a_heathen_at_the_camp_goes_out_once_their_time_comes(self):
+        camp = Camp(options="show_percent=1\n")
+        for puzzle in OPEN_ALL:
+            camp.solve(puzzle)
         r = camp.villager(3)
-        for _ in range(9):                                # 4 cool-downs and more
-            camp.unit(r)
-        (text, _), = self.picks(camp, r, 1, advance=False)
-        self.assertNotEqual(text, "", "overdue: the next idle moment is a show action, whatever show_percent says")
+        texts = [t for t, _ in self.picks(camp, r, 60)]
+        self.assertTrue(set(texts) & AWAY_FIRST, "out on their own time, whatever show_percent says")
 
     def test_a_place_a_believer_stands_in_is_left_to_the_believers(self):
         camp = Camp(options=FREE)
@@ -1425,6 +1450,97 @@ class UnfinishedStatue(_Base):
             camp.put32(0x51D950 + 8, stage)
             self.assertNotIn(TEXT_STATUE, {t for t, _ in self.picks(camp, r, 300)}, "not carved / not unfinished")
 
+
+
+SWIM_STEP, DIVE_STEP, SOUND_STEP, EFFECT_STEP = 8, 0x0D, 0x1B, 0x16
+OUT_FREE = "show_percent=100\nout_percent=100\naway_max=64\nsame_action_max=64\n"
+
+
+@unittest.skipIf(_skip(), _skip() or "")
+class OwnerRules1204(_Base):
+    """The owner's rules of 2026-12-04: the villagers' own jobs with their animations, sounds and effects, for looks
+    only; each place only once restored; the highest skill preferred (the game's tie-break), never forced; long
+    stays; "Looking at", never "Waiting at"."""
+
+    def _camp(self, puzzles=OPEN_ALL, options: str = OUT_FREE) -> Camp:
+        camp = Camp(options=options)
+        for puzzle in puzzles:
+            camp.solve(puzzle)
+        return camp
+
+    def _looks(self, camp: Camp, record: int, count: int) -> list[tuple[str, list]]:
+        return [(t, steps) for t, steps in self.picks(camp, record, count) if t]
+
+    def test_each_place_waits_for_its_puzzle(self):
+        for puzzle, text in ((4, TEXT_LAB), (12, TEXT_POOLS), (10, TEXT_SWIM), (10, TEXT_FISH)):
+            with self.subTest(puzzle=puzzle, text=text):
+                camp = self._camp(tuple(p for p in OPEN_ALL if p != puzzle))
+                r = camp.villager(3)
+                self.assertNotIn(text, {t for t, _ in self._looks(camp, r, 250)})
+
+    def test_swimming_soaking_and_the_waterfall_are_the_believers_water_steps(self):
+        camp = self._camp()
+        r = camp.villager(3)
+        want = {TEXT_SWIM: SWIM_STEP, TEXT_POOLS: SWIM_STEP, TEXT_FALLS: DIVE_STEP}
+        before = camp.snapshot([(r, STRIDE)])
+        for text, steps in self.picks(camp, r, 600):
+            types = [s[0] for s in steps]
+            self.assertNotIn(PAYOFF_STEP, types)
+            self.assertNotIn(SKILL_CHECK_STEP, types)
+            if text in want:
+                self.assertIn(want.pop(text), types, text)
+                self.assertIn(SWIM_STEP, types, "a swim in the water")
+            if not want:
+                break
+        self.assertEqual(want, {})
+        self.assertEqual(camp.snapshot([(r, STRIDE)]), before, "nothing of the believers' changed")
+
+    def test_a_heathen_who_dislikes_water_never_swims(self):
+        camp = self._camp()
+        r = camp.villager(3, dislikes=(0x25, 5, 6))
+        texts = {t for t, _ in self._looks(camp, r, 300)}
+        self.assertFalse(texts & {TEXT_SWIM, TEXT_POOLS, TEXT_FALLS})
+
+    def test_the_lab_plays_the_believers_sounds_and_effects(self):
+        camp = self._camp()
+        r = camp.villager(3)
+        for text, steps in self.picks(camp, r, 400, want=TEXT_LAB):
+            if text == TEXT_LAB:
+                types = [s[0] for s in steps]
+                self.assertIn(SOUND_STEP, types)
+                self.assertIn(EFFECT_STEP, types)
+                self.assertNotIn(PAYOFF_STEP, types)
+                break
+        else:
+            self.fail("no lab visit")
+
+    def test_the_highest_skill_is_preferred_and_a_tie_goes_to_the_earlier_skill(self):
+        for skills, favored in (((10, 0, 0, 80, 0, 0), {TEXT_LAB}),
+                                ((50, 0, 0, 50, 0, 0), {TEXT_NONI, TEXT_CROPS, TEXT_FISH})):
+            with self.subTest(skills=skills):
+                camp = self._camp()
+                r = camp.villager(3, skills=tuple(float(x) for x in skills))
+                texts = [t for t, _ in self._looks(camp, r, 300) if t in AWAY_FIRST]
+                share = sum(t in favored for t in texts) / max(1, len(texts))
+                self.assertGreater(share, 0.6, (skills, share))
+                self.assertLess(share, 1.0, "never forced: about 1 in 7 something else")
+
+    def test_a_stay_lasts_one_to_three_rounds(self):
+        camp = self._camp()
+        r = camp.villager(3)
+        rounds = set()
+        for text, steps in self.picks(camp, r, 600):
+            if text == TEXT_SWIM:
+                rounds.add(sum(s[0] == SWIM_STEP for s in steps))
+            if len(rounds) >= 3:
+                break
+        self.assertEqual(rounds, {1, 2, 3})
+
+    def test_no_look_says_waiting_but_the_real_waits(self):
+        text = SOURCE.read_text(encoding="utf-8")
+        labels = re.findall(r'vvfp_trf?\("vvfp\.heathen_life/[^"]+", "([^"]+)"', text)
+        self.assertEqual([x for x in labels if x.startswith("Waiting")], ["Waiting for the healer"])
+        self.assertIn("Looking at the love shack", labels)
 
 if __name__ == "__main__":
     unittest.main()

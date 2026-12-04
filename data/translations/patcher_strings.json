@@ -76077,8 +76077,30 @@
    "route": "key"
   },
   {
-   "stem": "vvfp.heathen_life/vvfp_heathen_life.label.pools_at",
-   "english": "Relaxing by the pools",
+   "stem": "vvfp.heathen_life/vvfp_heathen_life.label.soak_at",
+   "english": "Soaking in the pools",
+   "games": [
+    "vv5"
+   ],
+   "mechanism": "a",
+   "context": "Heathen Tribe Expansion and Evolution: a Heathen's Details text (\"VVFP Heathen Life.dll\")",
+   "notes": "drawn by the game's text routine; at most 38 bytes",
+   "route": "key"
+  },
+  {
+   "stem": "vvfp.heathen_life/vvfp_heathen_life.label.swim_go",
+   "english": "Going swimming in the lake",
+   "games": [
+    "vv5"
+   ],
+   "mechanism": "a",
+   "context": "Heathen Tribe Expansion and Evolution: a Heathen's Details text (\"VVFP Heathen Life.dll\")",
+   "notes": "drawn by the game's text routine; at most 38 bytes",
+   "route": "key"
+  },
+  {
+   "stem": "vvfp.heathen_life/vvfp_heathen_life.label.swim_at",
+   "english": "Swimming in the lake",
    "games": [
     "vv5"
    ],
@@ -76143,8 +76165,8 @@
    "route": "key"
   },
   {
-   "stem": "vvfp.heathen_life/vvfp_heathen_life.label.love_at",
-   "english": "Waiting at the love shack",
+   "stem": "vvfp.heathen_life/vvfp_heathen_life.label.love_look_at",
+   "english": "Looking at the love shack",
    "games": [
     "vv5"
    ],
@@ -76396,8 +76418,8 @@
    "route": "key"
   },
   {
-   "stem": "vvfp.heathen_life/vvfp_heathen_life.label.falls_at",
-   "english": "Admiring the waterfall",
+   "stem": "vvfp.heathen_life/vvfp_heathen_life.label.falls_swim_at",
+   "english": "Swimming at the waterfall",
    "games": [
     "vv5"
    ],

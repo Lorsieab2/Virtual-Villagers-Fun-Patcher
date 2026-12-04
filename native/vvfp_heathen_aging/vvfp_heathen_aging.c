@@ -1451,17 +1451,20 @@ static int arrival_child(const unsigned char *mother, const unsigned char *fathe
 }
 
 /* `family` (the camp is short of children: keep_children below): a couple with one or two children of theirs, as
-   many as the group size option and the room let in. */
-static void arrive(int family) {
+   many as the group size option and the room let in.  `wanted` > 0 (Repair Saves' top-up, below): a group of at
+   most that many (1..4), whatever the group size option.  Returns how many came. */
+static int arrive_group(int family, int wanted) {
     int made[4], n = 0, size, roll = he_below(100), i, couple;
     char words[64];
     size = family ? 3 + (roll >= 50) : roll < 40 ? 1 : roll < 70 ? 2 : roll < 90 ? 3 : 4;
-    if (size > g_group_max) {
+    if (wanted > 0) {
+        size = wanted > 4 ? 4 : wanted;
+    } else if (size > g_group_max) {
         size = g_group_max;
     }
     size = tribe_fit(size);
     if (size <= 0) {
-        return;
+        return 0;
     }
     couple = size >= 2 && (family || he_below(2) == 0);
     for (i = 0; i < size; ++i) {
@@ -1484,6 +1487,11 @@ static void arrive(int family) {
     if (couple && n >= 2) {
         (void)couple_add(rec_at(made[0]), rec_at(made[1]));
     }
+    return n;
+}
+
+static void arrive(int family) {
+    (void)arrive_group(family, 0);
 }
 
 /* An arrival may come now: before The Last Heathen only while a Heathen is alive (the puzzle is solved when none
@@ -1671,6 +1679,7 @@ static void forget_tribe(void);
 static void purple_masters(void);
 static void embraces_follow(void);
 static void growth(void);
+static void keep_topup(void);
 
 /* ---- the throttled look of the expansion (the age credit's, every HA_KEEP_MS) --------------------------------- */
 static void evo_pass(void) {
@@ -1687,6 +1696,7 @@ static void evo_pass(void) {
         pair_one_couple();                 /* gradually: at most one a look, as the village's clock moves */
     }
     keep_tribe();                          /* the tribe file: the Rascal caps, the purple masters */
+    keep_topup();                          /* Repair Saves' top-up, once a village */
     purple_masters();
     embraces_follow();                     /* the embraces under way: met, the conception */
     growth();                              /* the clock's units: conceptions (embraces) and arrivals */

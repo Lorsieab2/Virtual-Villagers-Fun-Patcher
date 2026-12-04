@@ -12115,7 +12115,8 @@ def _patcher_owned_companion_keys(build: Build, output_folder: Path) -> set[str]
     # (an older patcher's layout) or in the patcher's folder, instead of carrying them over as the player's.
     for setting in (LOUDER_FLUTES_CHOICE_FILE, ISLAND_FREQUENCY_CHOICE_FILE, MEAL_SCALE_CHOICE_FILE,
                     UNICODE_FONT_CHOICE_FILE, MORE_COMPANIONS_CHOICE_FILE, vv_village_scores.SOLIDARITY_CHOICE_FILE,
-                    SKIN_TONES_CHOICE_FILE, *(slider.choice_file for slider in RUNTIME_SLIDERS)):
+                    SKIN_TONES_CHOICE_FILE, HEATHEN_BIRTHS_FILE, HEATHEN_ARRIVALS_FILE, HEATHEN_OPTIONS_FILE,
+                    *(slider.choice_file for slider in RUNTIME_SLIDERS)):
         own(setting)
     for feature in _load_fun_patch_records():
         if feature.raw.get("game_id") != build.id:
@@ -15415,8 +15416,8 @@ def _add_fun_patch_args(parser: argparse.ArgumentParser) -> None:
         "--heathen-busyness",
         choices=list(HEATHEN_BUSYNESS_CHOICES),
         default=None,
-        help=("Heathen Tribe Expansion and Evolution: how many Heathens may be out at once and how often each "
-              f"goes out (default {HEATHEN_BUSYNESS_DEFAULT})"),
+        help=("Heathen Tribe Expansion and Evolution: the share of each Heathen's time spent out of the camp: "
+              f"quiet 15%%, normal 25%%, lively 35%% (default {HEATHEN_BUSYNESS_DEFAULT})"),
     )
     parser.add_argument(
         "--heathen-keep-blue",
