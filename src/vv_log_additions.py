@@ -533,6 +533,10 @@ KEPT_LINES = (
     ("presentation", "Gender presentation", "Gender presentation in older History snapshots", 7),
     ("head_look", "Head look", "Head looks (Young / Old) in older History snapshots", 8),
     ("story_traits", "Story traits", "Story traits (mute) in older History snapshots", 9),
+    # The skin tone (the owner, 2026-12-03: "record skin tone in all logs ... repair logs"): "VVFP Skin Tones.dll"
+    # prints it since v1.35.103.  Only for a villager whose tone the logs never record changing (_tone_changed):
+    # which older snapshot had which tone can not be told for the others, and a tone is never guessed.
+    ("skin_tone", "Skin tone", "Skin tones in older History snapshots (only while the Skin Tones patch was on)", 10),
 )
 for _id, _label, _words, _rank in KEPT_LINES:
     CHECKED[_id] = (f"the older Village History snapshots of villagers whose \"{_label}\" line the latest Village "
@@ -549,13 +553,37 @@ def _kept_after(b: Block) -> int:
     return at if at is not None else _after_name(b, "mask")
 
 
-def plan_kept(folder: Path, slot: int, people: list[Block], current: dict, kind_id: str) -> Kind:
+def _tone_changed(folder: Path, game: int, slot: int) -> set[str]:
+    """The names of every villager an "Appearance changed" record of this village gives a new skin tone ("Old skin
+    tone" / "New skin tone": Change Appearance, either window), in any Births and Conceptions log -- older layouts
+    too.  By name alone, so a namesake is left out with them: never a guessed tone."""
+    checker = tools.load_checker()
+    villages = current_villages(folder, game, slot)
+    current = births_files(folder, game)
+    older = [path for path in checker.log_files(folder) if "Births and Conceptions" in path.name
+             and path not in current and f"Virtual Villagers {game} " in path.name]
+    out = set()
+    for path in older + current:
+        for b in blocks(path):
+            if (b.heading == "Appearance changed" and b.of(slot, game, villages) and b.value("Name")
+                    and (b.value("Old skin tone") is not None or b.value("New skin tone") is not None)):
+                out.add(b.value("Name"))
+    return out
+
+
+def plan_kept(folder: Path, slot: int, people: list[Block], current: dict, kind_id: str,
+              game: int | None = None) -> Kind:
     label, words, rank = next((lb, w, r) for k, lb, w, r in KEPT_LINES if k == kind_id)
     kind = Kind(kind_id, words)
     persons = _persons(current)
     blocks_of = getattr(current, "blocks", {})
+    changed = _tone_changed(folder, game, slot) if kind_id == "skin_tone" and game is not None else set()
     for identity, now in current.items():
         value = now.value(label)
+        if value and identity[0] in changed:
+            kind.notes.append(f"{identity[0]}'s skin tone was changed in Change Appearance, so which tone each older "
+                              "Village History snapshot showed can not be told; nothing is added to their records.")
+            continue
         if len({b.value(label) for b in blocks_of.get(identity, [now])}) > 1:
             kind.notes.append(f"Two or more villagers named {identity[0]} (head {identity[1]}, body {identity[2]}) "
                               f"are on the latest Village Population page with a different \"{label}\" line, so "
@@ -1991,7 +2019,7 @@ def plan(folder: Path, game: int, slot: int, game_folders: list[Path] | None = N
         plan_special(folder, game, slot, people, current),
         plan_custom_titles(folder, slot, people, current),
         plan_masks(folder, slot, people, current, page),
-        *(plan_kept(folder, slot, people, current, kind_id) for kind_id, _l, _w, _r in KEPT_LINES),
+        *(plan_kept(folder, slot, people, current, kind_id, game) for kind_id, _l, _w, _r in KEPT_LINES),
         plan_born_as(folder, game, slot),
         plan_golden(folder, game, slot),
         plan_appearance(folder, game, slot),

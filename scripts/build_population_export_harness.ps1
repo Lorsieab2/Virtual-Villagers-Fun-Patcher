@@ -86,7 +86,8 @@ try {
     foreach ($stub in @(
             @{ Define = "KEPT_GP"; Name = "VVFP Gender Presentation.dll" },
             @{ Define = "KEPT_HL"; Name = "VVFP Head Look.dll" },
-            @{ Define = "KEPT_STORY"; Name = "VVFP Story Upgrades.dll" })) {
+            @{ Define = "KEPT_STORY"; Name = "VVFP Story Upgrades.dll" },
+            @{ Define = "KEPT_SKIN"; Name = "VVFP Skin Tones.dll" })) {
         $objDir = Join-Path $OutDir ("kept_" + $stub.Define)
         New-Item -ItemType Directory -Path $objDir -Force | Out-Null
         & (Join-Path $vsTools "bin\Hostx64\x86\cl.exe") `

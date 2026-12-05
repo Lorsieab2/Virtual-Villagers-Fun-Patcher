@@ -501,14 +501,19 @@ static void run_game(const struct game *g, write_population_t write) {
                 CHECK(block != NULL && block_has(block, length, "  Head look: Old"), "%s: Kiwi's head look", which);
                 CHECK(block != NULL && block_has(block, length, "  Story traits: mute"),
                       "%s: Kiwi's story trait", which);
+                CHECK(block != NULL && block_has(block, length, "  Skin tone: Copper"),
+                      "%s: Kiwi's skin tone (the owner, 2026-12-03: \"record skin tone in all logs\")", which);
                 block = villager_block(log, 2, &length);
                 CHECK(block != NULL && block_has(block, length, "  Head look: Young"), "%s: Budi's head look", which);
+                CHECK(block != NULL && block_has(block, length, "  Skin tone: Default/Base Game"),
+                      "%s: Budi's skin tone, Default/Base Game named as the patcher shows it", which);
                 CHECK(block != NULL && !block_has(block, length, "Sex at birth")
                       && !block_has(block, length, "Gender presentation") && !block_has(block, length, "Story traits"),
                       "%s: Budi: nothing else (born as he is, his own look, no trait)", which);
                 block = villager_block(log, 4, &length);
-                CHECK(block != NULL && !block_has(block, length, "Head look") && !block_has(block, length, "Sex at birth"),
-                      "%s: Zea: none of the lines (Auto prints nothing)", which);
+                CHECK(block != NULL && !block_has(block, length, "Head look") && !block_has(block, length, "Sex at birth")
+                      && !block_has(block, length, "Skin tone"),
+                      "%s: Zea: none of the lines (Auto prints nothing; no tone kept, none named)", which);
             }
             free(log);
         }
@@ -787,18 +792,18 @@ int main(int argc, char **argv) {
     /* argv[2]: the folder of the stand-in companions (kept_values_stub.c), loaded so the exporter finds them with
        GetModuleHandleA as it finds the real ones in the game. */
     if (argc >= 3) {
-        static const char *const STUBS[3] = {
-            "VVFP Gender Presentation.dll", "VVFP Head Look.dll", "VVFP Story Upgrades.dll"
+        static const char *const STUBS[4] = {
+            "VVFP Gender Presentation.dll", "VVFP Head Look.dll", "VVFP Story Upgrades.dll", "VVFP Skin Tones.dll"
         };
         char path[MAX_PATH];
         int k, loaded = 0;
-        for (k = 0; k < 3; ++k) {
+        for (k = 0; k < 4; ++k) {
             _snprintf(path, sizeof path, "%s\\%s", argv[2], STUBS[k]);
             path[sizeof path - 1] = '\0';
             loaded += LoadLibraryA(path) != NULL;
         }
-        CHECK(loaded == 3, "the three stand-in companions are loaded");
-        g_kept_stubs = loaded == 3;
+        CHECK(loaded == 4, "the four stand-in companions are loaded");
+        g_kept_stubs = loaded == 4;
     }
     /* Every export runs on a thread whose stack is only SMALL_STACK: the game calls the roster from inside its
        save, already deep in its own 1 MB stack (The Lost Children's save routine alone holds a 193 KB frame).

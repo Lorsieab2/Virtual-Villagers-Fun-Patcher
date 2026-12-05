@@ -434,13 +434,19 @@ def plan_save(folder: Path, game: int, slot: int, kind: additions.Kind,
             return changes, who
         result.changes.append(ln.Change(path, original, bytes(buf), "the save"))
         ln._plan_masks(result, game, slot, data_dir, mask_map, {})
-        for subfolder, name, magics, what in (
-                ("Head Looks", f"Head Looks - Save {slot}.dat", (b"VHL2", b"VHL1"), "the head looks"),
+        for subfolder, name, magics, what, value_bytes in (
+                ("Head Looks", f"Head Looks - Save {slot}.dat", (b"VHL2", b"VHL1"), "the head looks", None),
                 ("Gender Presentation", f"Gender Presentation - Save {slot}.dat", (b"VGP1",),
-                 "the gender presentations"),
-                *((("Heathens Keep Masks", f"Masks Worn - Save {slot}.dat", (b"VKM1",), "the masks worn"),)
+                 "the gender presentations", None),
+                # The skin tones (native/vvfp_skin_tones): the same store, two bytes a villager in 'VST2' (the
+                # tone and the birth tone).  Left out before, a child whose parents were put by their sex lost
+                # their tone: the DLL no longer found them under the identity the file kept.
+                ("Skin Tones", f"Skin Tones - Save {slot}.dat", (b"VST2", b"VST1"), "the skin tones",
+                 {b"VST2": 2}),
+                *((("Heathens Keep Masks", f"Masks Worn - Save {slot}.dat", (b"VKM1",), "the masks worn", None),)
                   if game == 5 else ())):
-            ln._plan_look_store(result, ln._data_file(folder, subfolder, name), magics, game, worn_map, {}, what)
+            ln._plan_look_store(result, ln._data_file(folder, subfolder, name), magics, game, worn_map, {}, what,
+                                value_bytes=value_bytes)
         # Every other per-villager file whose identity holds the parents' names, in their order (Codex, #887):
         # Change Appearance's Original Looks (VVFP Original Look.dll ol_identity: its roster, its owners and its
         # logged looks), the island events' story traits (native/vvfp_story_upgrades/story_traits.inc: the head

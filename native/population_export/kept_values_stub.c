@@ -1,10 +1,11 @@
 /* Stand-ins, for population_export_harness.c only (never shipped), of the companions whose values the rosters print
-   for a villager (population_export.c write_kept_values): built three times by
+   for a villager (population_export.c write_kept_values): built four times by
    scripts/build_population_export_harness.ps1, each under the name of the companion it stands in for --
 
      KEPT_GP     "VVFP Gender Presentation.dll"  VvfpBornFemale, VvfpGenderPresentationGet
      KEPT_HL     "VVFP Head Look.dll"            VvfpHeadLookGet
      KEPT_STORY  "VVFP Story Upgrades.dll"       VvfpStoryTraitsOf
+     KEPT_SKIN   "VVFP Skin Tones.dll"           VvfpSkinToneLogged, VvfpSkinToneName
 
    Each answers by the villager's name (the harness's villagers): Kiwi was born female, is drawn with the other sex's
    look, has the Old head look and the story trait mute; Budi has the Young head look; everyone else nothing. */
@@ -42,6 +43,19 @@ int __stdcall VvfpHeadLookGet(int game, const void *record) {
 #pragma comment(linker, "/EXPORT:VvfpStoryTraitsOf=_VvfpStoryTraitsOf@8")
 int __stdcall VvfpStoryTraitsOf(int game, const void *record) {
     return named(game, record, "Kiwi") ? 1 : 0;
+}
+#endif
+
+#ifdef KEPT_SKIN
+/* Kiwi is kept as Copper (5), Budi as Default/Base Game (15); nobody else has a tone. */
+#pragma comment(linker, "/EXPORT:VvfpSkinToneLogged=_VvfpSkinToneLogged@8")
+#pragma comment(linker, "/EXPORT:VvfpSkinToneName=_VvfpSkinToneName@8")
+int __stdcall VvfpSkinToneLogged(int game, const void *record) {
+    return named(game, record, "Kiwi") ? 5 : named(game, record, "Budi") ? 15 : 0;
+}
+
+void __stdcall VvfpSkinToneName(int tone, char *out) {
+    lstrcpyA(out, tone == 5 ? "Copper" : tone == 15 ? "Default/Base Game" : "?");
 }
 #endif
 

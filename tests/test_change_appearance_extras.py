@@ -112,6 +112,37 @@ class ThePrice(unittest.TestCase):
                     self.assertIn(name, body)
 
 
+class ResetToOriginalPutsTheBirthToneBack(unittest.TestCase):
+    """The owner (2026-12-04): Reset to original also puts the skin tone back to the birth tone -- the tone the
+    Skin tone row's Reset to birth tone gives, logged and priced as any tone; nothing when the Skin Tones row is
+    off or no birth tone is kept (native/shared/skin_tone.h vvfp_skin_window_reset, vvfp_skin_all_plan_reset).
+    The harness drives this in A New Home's, The Lost Children's, The Secret City's and New Believers' windows;
+    The Tree of Life's per-villager window and Change Appearance for All are checked from the source here."""
+
+    def test_every_per_villager_reset_puts_the_birth_tone_back(self) -> None:
+        for game, (stem, _, _) in GAMES.items():
+            src = (ROOT / f"{stem}.c").read_text(encoding="utf-8")
+            at = src.index("command == VVFP_AX_RESET")
+            branch = src[at: src.index("command == VVFP_AX_RANDOM_HEAD", at)]
+            with self.subTest(game=game):
+                self.assertIn("vvfp_skin_window_reset(window, &", branch)
+                # Only once the original look is known: "Original look not known" still changes nothing.
+                self.assertLess(branch.index(VVFP_UNKNOWN), branch.index("vvfp_skin_window_reset("))
+
+    def test_every_for_all_reset_plans_the_birth_tones(self) -> None:
+        for game, (stem, _, _) in GAMES.items():
+            src = (ROOT / f"{stem}.c").read_text(encoding="utf-8")
+            with self.subTest(game=game):
+                self.assertNotIn("vvfp_skin_all_plan_add(", src, "every plan goes through the reset")
+                plan = re.search(r"vvfp_skin_all_plan_reset\([^;]*;", src).group(0)
+                self.assertRegex(plan, r"(caf_reset|fa_reset|forall_state\.reset) && \w+_original\(")
+                ask = re.search(r"vvfp_ax_reset_all_ask\([^;]*\)\)", src).group(0)
+                self.assertRegex(ask, r"(caf_skin|fa_skin|forall_skin)\.offered\)\)$")
+
+
+VVFP_UNKNOWN = "VVFP_ORIGINAL_LOOK_UNKNOWN"
+
+
 @unittest.skipUnless(os.name == "nt" and CL.is_file(), "needs Windows and the Visual Studio x86 compiler")
 class TheHarness(unittest.TestCase):
     def test_every_game(self) -> None:

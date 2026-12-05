@@ -58,6 +58,37 @@ static int vvfp_skin_born(int game, const void *child, const void *carrier, cons
     return f != NULL && child != NULL ? f(game, child, carrier, first, last) : 0;
 }
 
+#ifdef VVFP_SKIN_TONE_LOGS
+/* THE LOGS (the owner, 2026-12-03: "record skin tone in all logs"): the tone a log record names for the villager
+   in `record` (VvfpSkinToneLogged): 1..COUNT, 15 (Default/Base Game), or 0 -- nothing to name: the row is off,
+   the draws are not in, or no tone is kept for a live villager there.  Only a log writer defines
+   VVFP_SKIN_TONE_LOGS before including this, so no other companion's build changes. */
+static int vvfp_skin_logged(int game, const void *record) {
+    vvfp_skin_get_fn f = (vvfp_skin_get_fn)(void *)vvfp_skin_export("VvfpSkinToneLogged");
+    return f != NULL && record != NULL ? f(game, record) : 0;
+}
+
+/* The line "<indent>Skin tone: <name>\n" (the tone's name as the patcher's windows show it, "Default/Base Game"
+   included) for the villager in `record`, into `out` (`size` bytes); "" when there is no tone to name. */
+static const char *vvfp_skin_log_line(int game, const void *record, const char *indent, char *out, int size) {
+    static const char *const names[VVFP_SKIN_TONE_COUNT] = VVFP_SKIN_TONE_NAMES;
+    int tone = vvfp_skin_logged(game, record);
+    const char *name = tone >= 1 && tone <= VVFP_SKIN_TONE_COUNT ? names[tone - 1]
+                       : tone == VVFP_SKIN_TONE_GAMES_OWN ? VVFP_SKIN_TONE_GAMES_OWN_NAME : NULL;
+    if (out == NULL || size <= 0) {
+        return "";
+    }
+    out[0] = '\0';
+    if (name != NULL && lstrlenA(indent) + lstrlenA(name) + 13 < size) {
+        lstrcpyA(out, indent);                  /* kernel32 only: Parentage Export links no user32 */
+        lstrcatA(out, "Skin tone: ");
+        lstrcatA(out, name);
+        lstrcatA(out, "\n");
+    }
+    return out;
+}
+#endif
+
 /* ---- the Change Appearance windows ---------------------------------------------------------------------- */
 
 typedef struct {
@@ -203,6 +234,14 @@ static int vvfp_skin_window_command(HWND window, vvfp_skin_window *w, int game, 
     }
     w->tone = tone;
     return 1;
+}
+
+/* Reset to original (the owner, 2026-12-04: Reset to original also puts the skin tone back to the birth tone):
+   the same tone as the row's own Reset to birth tone (VvfpSkinToneBirth).  Nothing when the row is not shown
+   (the Skin Tones row is off) or no birth tone is kept.  OK keeps it like any choice of tone: the same price
+   and the same "Appearance changed" record.  1 when the tone changed. */
+static int vvfp_skin_window_reset(HWND window, vvfp_skin_window *w, int game, const void *record) {
+    return vvfp_skin_window_command(window, w, game, record, VVFP_AX_SKIN_RESET, BN_CLICKED);
 }
 
 /* Undo changes: back to what is kept. */
@@ -356,6 +395,21 @@ static void vvfp_skin_all_plan_add(vvfp_skin_all *s, int game, const void *recor
     s->tone[s->count] = want;
     s->was[s->count] = was;
     ++s->count;
+}
+
+/* As vvfp_skin_all_plan_add, for a villager Reset to original reaches (`reset`: the window's Reset to original
+   is set and this villager's original look is known -- the same villagers it puts back): with the list on Leave
+   as is, the tone goes back to the birth tone, as the list's Reset to birth tone does (the owner, 2026-12-04).
+   Any other choice of the list is applied over the reset, as every other choice is. */
+static void vvfp_skin_all_plan_reset(vvfp_skin_all *s, int game, const void *record, unsigned int *rng, int reset) {
+    int choice = s->choice;
+    if (reset && s->offered && choice == VVFP_SKIN_ALL_LEAVE) {
+        s->choice = VVFP_SKIN_ALL_BIRTH;
+        vvfp_skin_all_plan_add(s, game, record, rng);
+        s->choice = choice;
+        return;
+    }
+    vvfp_skin_all_plan_add(s, game, record, rng);
 }
 
 /* Keep the planned tones in one write (VvfpSkinToneSetMany logs each "Appearance changed"): 1 when kept (or

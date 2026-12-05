@@ -3066,6 +3066,7 @@ static int appearance_extra(HWND window, unsigned int command) {
         if (appearance_look_offered) {
             appearance_look = VVFP_HEAD_LOOK_AUTO;
         }
+        (void)vvfp_skin_window_reset(window, &appearance_skin, 1, appearance_state.villager);   /* the birth tone */
     } else if (command == VVFP_AX_RANDOM_HEAD
                || (command >= VVFP_AX_HAIR_FIRST && command <= VVFP_AX_HAIR_LAST)) {
         if (!vv1_confirm_head_genetics_warning(window)) {
@@ -3409,15 +3410,16 @@ static void forall_plan_looks(vvfp_ax_look_plan *plan) {
     }
 }
 
-/* The Skin tone list's tones for every occupied villager, planned first. */
+/* The Skin tone list's tones (and Reset to original's birth tones) for every occupied villager, planned first. */
 static void forall_plan_skins(vvfp_skin_all *plan) {
     unsigned char *base = VV_MASK_MANAGER;
-    int i;
+    int i, h, b, m;
     plan->count = 0;
     for (i = 0; base != NULL && i < VV_MASK_SLOTS; i++) {
         const unsigned char *rec = base + (size_t)i * VV_RECORD_STRIDE;
         if (rec[VV_OCCUPIED_OFFSET] != 1) continue;
-        vvfp_skin_all_plan_add(plan, VV_STORY_GAME, rec, &forall_state.rng);
+        vvfp_skin_all_plan_reset(plan, VV_STORY_GAME, rec, &forall_state.rng,
+                                 forall_state.reset && forall_original(rec, &h, &b, &m));
     }
 }
 
@@ -3664,7 +3666,7 @@ static INT_PTR CALLBACK forall_dialog(HWND window, UINT message,
             if (id == VVFP_AX_RESET) {
                 int known, unknown;
                 forall_count_originals(&known, &unknown);
-                if (vvfp_ax_reset_all_ask(window, "Change Appearance for All", known, unknown)) {
+                if (vvfp_ax_reset_all_ask(window, "Change Appearance for All", known, unknown, forall_skin.offered)) {
                     forall_state.reset = 1;
                 }
                 return TRUE;

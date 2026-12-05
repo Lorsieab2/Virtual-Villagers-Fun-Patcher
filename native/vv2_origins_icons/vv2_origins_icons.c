@@ -1574,6 +1574,9 @@ static INT_PTR CALLBACK vv2_appearance_dialog(
             if (vv2_appearance_look_offered) {
                 vv2_appearance_look = VVFP_HEAD_LOOK_AUTO;
             }
+            if (vv2_appearance_live != NULL) {   /* the birth tone */
+                (void)vvfp_skin_window_reset(window, &vv2_appearance_skin, 2, vv2_appearance_live);
+            }
             vv2_appearance_show(window);
             return TRUE;
         }
@@ -3080,14 +3083,15 @@ static void caf_plan_looks(const unsigned char *base, vvfp_ax_look_plan *plan) {
     }
 }
 
-/* The Skin tone list's tones for every active villager, planned before anything is written. */
+/* The Skin tone list's tones (and Reset to original's birth tones) for every active villager, planned before
+   anything is written. */
 static void caf_plan_skins(const unsigned char *base, vvfp_skin_all *plan) {
-    int i;
+    int i, h, b, m;
     const unsigned char *rec = base;
     plan->count = 0;
     for (i = 0; i < VV2_RECORD_COUNT; ++i, rec += VV2_RECORD_STRIDE) {
         if (rec[VV2_ACTIVE_OFFSET] == 0) continue;
-        vvfp_skin_all_plan_add(plan, 2, rec, &caf_rng);
+        vvfp_skin_all_plan_reset(plan, 2, rec, &caf_rng, caf_reset && caf_original(rec, &h, &b, &m));
     }
 }
 
@@ -3223,7 +3227,7 @@ static INT_PTR CALLBACK caf_dialog(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         if (cmd == VVFP_AX_RESET) {
             int known, unknown;
             caf_count_originals(caf_base, &known, &unknown);
-            if (vvfp_ax_reset_all_ask(w, "Change Appearance for All", known, unknown)) caf_reset = 1;
+            if (vvfp_ax_reset_all_ask(w, "Change Appearance for All", known, unknown, caf_skin.offered)) caf_reset = 1;
             return TRUE;
         }
         if (cmd >= 3250 && cmd <= 3256) { caf_set_head_mode(w, (int)cmd); return TRUE; }

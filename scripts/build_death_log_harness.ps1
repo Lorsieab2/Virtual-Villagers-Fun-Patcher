@@ -65,7 +65,33 @@ try {
     if ($LASTEXITCODE -ne 0) {
         throw "Deaths log harness compilation failed."
     }
-    & (Join-Path $OutDir "death_log_harness.exe") $dll
+    # A stand-in "VVFP Skin Tones.dll" (population_export\kept_values_stub.c, KEPT_SKIN) for the skin tone lines
+    # (section 3d), in a folder of its own.  Never shipped; it lives only in $OutDir.
+    $skinDir = Join-Path $OutDir "skin"
+    New-Item -ItemType Directory -Path $skinDir -Force | Out-Null
+    & (Join-Path $vsTools "bin\Hostx64\x86\cl.exe") `
+        /nologo `
+        /LD `
+        /DKEPT_SKIN `
+        ("/Fo" + $skinDir + "\") `
+        /O2 `
+        /MT `
+        /I (Join-Path $vsTools "include") `
+        /I (Join-Path $sdkRoot "Include\$sdkVersion\um") `
+        /I (Join-Path $sdkRoot "Include\$sdkVersion\shared") `
+        /I (Join-Path $sdkRoot "Include\$sdkVersion\ucrt") `
+        (Join-Path $projectRoot "native\population_export\kept_values_stub.c") `
+        /link `
+        ("/LIBPATH:" + (Join-Path $vsTools "lib\x86")) `
+        ("/LIBPATH:" + (Join-Path $sdkRoot "Lib\$sdkVersion\um\x86")) `
+        ("/LIBPATH:" + (Join-Path $sdkRoot "Lib\$sdkVersion\ucrt\x86")) `
+        ("/IMPLIB:" + (Join-Path $skinDir "kept_stub.lib")) `
+        ("/OUT:" + (Join-Path $skinDir "VVFP Skin Tones.dll")) `
+        kernel32.lib
+    if ($LASTEXITCODE -ne 0) {
+        throw "Stand-in skin tones companion compilation failed."
+    }
+    & (Join-Path $OutDir "death_log_harness.exe") $dll (Join-Path $skinDir "VVFP Skin Tones.dll")
     if ($LASTEXITCODE -ne 0) {
         throw "Deaths log harness reported failures."
     }

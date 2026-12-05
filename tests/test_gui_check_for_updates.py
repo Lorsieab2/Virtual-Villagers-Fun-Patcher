@@ -403,7 +403,10 @@ class ReleasesLinkTests(unittest.TestCase):
                               # Custom title as the Villager Info tab reads them (function-level, 2026-10-22).
                               "vv_graves", "vv_villager_info",
                               # Master of a skill: the save's skills as Reset Corrupted Skills reads them.
-                              "vv_corrupt_skills"}),
+                              "vv_corrupt_skills",
+                              # Each villager's skin tone, from the Skin Tones file and the logs' names
+                              # (function-level, the owner 2026-12-03: "record skin tone in all ... family trees").
+                              "vv_skin_tones"}),
             # Restoring cut names renames through Last Names; likes compare as vv_log_tools says (v1.35.68).
             ("vv_cut_names", {"vv_last_names", "vv_save_backup", "vv_log_additions", "vv_log_tools"}),
             # Fix grave information: the graves' fingerprints and writes through Last Names.
@@ -444,7 +447,9 @@ class ReleasesLinkTests(unittest.TestCase):
                                     # the tribe's name binds a file of a village with no villager left
                                     # (function-level, as vv_corrupt_skills's)
                                     "vv_tribe_rename"}),
-            ("vv_family_tree", {"vv_genealogy", "vv_log_tools", "vv_gdiplus", "vv_save_layout", "vv_line_colours"}),
+            ("vv_family_tree", {"vv_genealogy", "vv_log_tools", "vv_gdiplus", "vv_save_layout", "vv_line_colours",
+                                # each skin tone's head sheet name (function-level, 2026-12-03)
+                                "vv_skin_tone_art"}),
             ("vv_gdiplus", {"vv_family_tree"}),
             ("vv_line_colours", {"vv_family_tree", "vv_gdiplus"}),
             ("vv_genealogy_window", {"vv_family_tree", "vv_gdiplus", "vv_line_colours", "vv_genealogy", "vv_save_backup",
@@ -457,7 +462,8 @@ class ReleasesLinkTests(unittest.TestCase):
             ("vv_history_revision", {"vv_log_tools", "vv_log_additions", "vv_reconcile", "vv_save_backup", "vv_long_paths"}),
             # The Family Tree Maker's Villager Info tab (the owner, 2026-10-10).
             ("vv_villager_info", {"vv_family_tree", "vv_genealogy", "vv_last_names",
-                                 "vv_save_layout", "vv_log_additions", "vv_titles_file", "vv_relationships"}),
+                                 "vv_save_layout", "vv_log_additions", "vv_titles_file", "vv_relationships",
+                                 "vv_skin_tones"}),      # the skin tone's name (function-level, 2026-12-03)
             # Its Relationships section (the owner, 2026-10-28): the village model, and the tab's own words
             # for a name (function-level).
             ("vv_relationships", {"vv_genealogy", "vv_villager_info"}),
