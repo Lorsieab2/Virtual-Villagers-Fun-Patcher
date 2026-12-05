@@ -8,7 +8,9 @@
    when long); another question puts its choices at the end again; the game's own OK ends the event.
 
    Scrolling Popups draws the choices (each a row with the game's own answer-button picture and the label in the
-   body text's own font, as written: never upper-cased) after the text and hit-tests them at their scrolled place;
+   game's own ldwBurweed27, the font its own answer buttons use -- the owner, 2026-12-05: "for the events the game
+   should use Burweed", "the choices" -- as written: never upper-cased) after the text and hit-tests them at their
+   scrolled place; the text and the title keep the dialog's own font (ldwarialbold);
    the companion owning the popup keeps everything else: the text in the dialog's own field, the game's buttons
    (its two answers always hidden, OK hidden while the choices are asked), the keys 1 to 7, the effects and the log.
 

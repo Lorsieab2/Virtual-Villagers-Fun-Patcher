@@ -12,7 +12,8 @@ The new rule, in every game, for 2, 4 and 7 choices (the companion owning the po
 the protocol exactly as one_popup.h has it; tests/test_one_popup_runtime.py runs the companion itself):
   * the text is drawn and visible, above the choices;
   * the choices are rows at the END of the text, INSIDE the scrolled content, reachable by scrolling, drawn with the
-    game's own answer-button picture and the body text's own font in the label's own case;
+    game's own answer-button picture in the label's own case (in the game's Burweed, its default font: shown by
+    tests/test_event_choices_burweed.py; here the default font is the text's own, which the labels then keep);
   * a click on a scrolled row picks that choice (and is not passed to the game);
   * the outcome replaces the text in the same popup (the same panel), from its top, with no rows while OK shows.
 

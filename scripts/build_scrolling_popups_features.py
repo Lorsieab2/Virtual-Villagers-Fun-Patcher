@@ -29,6 +29,9 @@ GAMES = (1, 2, 3, 4, 5)
 TITLES = {1: "A New Home", 2: "The Lost Children", 3: "The Secret City", 4: "The Tree of Life", 5: "New Believers"}
 SCREEN = {1: (800, 600), 2: (800, 600), 3: (800, 600), 4: (800, 600), 5: (1024, 768)}
 
+# Each game's ldwBurweed27 font object's virtual table (native/shared/scroll_popup.h burweed_vtable): the choices'
+# font is the drawing context's default font when it is this one.
+BURWEED_VTABLE = {1: 0x459274, 2: 0x476294, 3: 0x4807D4, 4: 0x48D5A0, 5: 0x4987E8}
 # The event pump's call of the mouse dispatcher: (site, its stock target).
 MOUSE = {1: (0x403C6E, 0x401FE0), 2: (0x403EFE, 0x402070), 3: (0x40451E, 0x4020A0), 4: (0x404B02, 0x402320),
          5: (0x404A92, 0x4022D0)}
@@ -158,7 +161,8 @@ def description(game: int) -> str:
         "unlimited text: a text longer than the game's popup holds is shown whole, a long title wraps onto as many "
         "lines as it needs"
         + (" (A New Home and The Lost Children lead the text with it)" if game in (1, 2) else "")
-        + ", and in every new island event's popup (those and More Island Events') each choice's box grows to as "
+        + ", and in every new island event's popup (those and More Island Events') the choices are drawn in the "
+        "game's own Burweed letters, as its own answer buttons are, and each choice's box grows to as "
         "many lines as its words need (the choices below move down; each is clicked anywhere on its box"
         + "). There is no keyboard scrolling. Nothing is saved, so the patch can be ticked or "
         "unticked at any time. **Needs no other patch.** Off by default; Owner's Defaults ticks it. **Unverified in "
@@ -330,7 +334,10 @@ def behavior_changes(game: int) -> list[str]:
            "when the field holds only its start)" if game in WHOLE_SITES else "")
         + ". The choices drawn after the text wrap each label into as many lines as it needs within its row; the "
         "row (the game's answer-button picture, its ends kept and its middle repeated) grows to hold them, the rows "
-        "below move down, and each row is clicked anywhere on its own height.",
+        "below move down, and each row is clicked anywhere on its own height. Each label is drawn in the game's own "
+        "ldwBurweed27 (the owner, 2026-12-05), the font the game's own answer buttons use: the drawing context's "
+        f"default font (+0x5C), told by its virtual table 0x{BURWEED_VTABLE[game]:X} (else the text's own font); the "
+        "title and the text keep the dialog's own ldwarialbold.",
         f"The scrollbars are the game's own pictures ({ART[game]}): Up/DownArrowButton, VerticalScrollTrack fitted "
         "to the bar's height, VerticalScrollKnob; the horizontal bar is WideSlider2 fitted to the vertical track's "
         "width (18 px) with sliderhandle fitted to the knob's size turned sideways.",

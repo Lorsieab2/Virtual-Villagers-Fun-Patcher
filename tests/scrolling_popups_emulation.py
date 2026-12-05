@@ -53,6 +53,11 @@ FIELD_BYTES = {"vv1": 9999, "vv2": 9999, "vv3": 2000, "vv4": 2000, "vv5": 2000} 
 # DLL exports none of them.  It is loaded in the shipped DLL's place.
 DLL_NAME = "VVFP Scrolling Popups.dll"
 TEST_DLL = ROOT / "tests" / "test_dlls" / "VVFP Scrolling Popups.test.dll"
+# Each game's ldwBurweed27 constructor (thiscall(font object), the 8-byte object's own virtual table) and that table:
+# the game makes the font with it at start-up and makes it the drawing context's default font ([ctx+0x5C]), the font
+# its own answer buttons draw their labels in (native/shared/scroll_popup.h burweed_vtable).
+BURWEED = {"vv1": (0x4126F0, 0x459274), "vv2": (0x4130F0, 0x476294), "vv3": (0x4244B0, 0x4807D4),
+           "vv4": (0x41D890, 0x48D5A0), "vv5": (0x41E8B0, 0x4987E8)}
 
 # Per game: the dialog constructor, its base constructor (this, fade flag), the base draw (panel + body), the body
 # draw, the tail [start, the `mov byte [esi+0x4C], 1` it ends at), the frame slots of the image manager and the
@@ -207,7 +212,9 @@ def _tables() -> dict:
 class Dialog:
     """One published build of `game` with the island-event dialog to make, draw and click."""
 
-    def __init__(self, game: str, selection=None, font: str = "ldwarialbold") -> None:
+    def __init__(self, game: str, selection=None, font: str = "ldwarialbold", game_default_font: bool = False) -> None:
+        """`font`: the dialog's own (its text's) font.  `game_default_font`: the drawing context's default font is
+        the game's ldwBurweed27, made by the game's own constructor, as the running game has it (else `font`)."""
         self.game = game
         self.g = dict(GAMES[game])
         self.watch = None
@@ -291,7 +298,12 @@ class Dialog:
         self.ctx = heap.alloc(0x400)
         self.mu.mem_write(self.ctx + 0x08, struct.pack("<ii", w, h))
         self.mu.mem_write(self.ctx + 0x30, struct.pack("<I", self.screen))
-        self.mu.mem_write(self.ctx + 0x5C, struct.pack("<I", self.font))
+        self.burweed = None
+        if game_default_font:
+            ctor, _vtable = BURWEED[game]
+            self.burweed = heap.alloc(0x40)
+            self.run._call(ctor, self.burweed)
+        self.mu.mem_write(self.ctx + 0x5C, struct.pack("<I", self.burweed or self.font))
         self.mu.mem_write(self.ctx + 0x60, struct.pack("<4i", 0, 0, w, h))
         self.holder = heap.alloc(16)
         self.mu.mem_write(self.holder, struct.pack("<I", self.ctx))
@@ -1136,6 +1148,27 @@ class Dialog:
         """The blits of text: glyphs (not the panel's picture, the scrollbar art or a button's picture)."""
         fonts = self.font_surfaces()
         return [b for b in blits if b[0] in fonts]
+
+    def font_of(self, blit) -> str | None:
+        """The font a glyph's blit comes from ("ldwBurweed27", "ldwarialbold"), or None (not a glyph): its picture,
+        or the coloured copy of it the font makes for a text drawn in a colour (the same size as the picture)."""
+        sizes = {}
+        for name in ("ldwBurweed27", "ldwarialbold"):
+            for s in self.loaded.get(f"{name.lower()}.png", set()):
+                sizes[self.run.surface(s)[:2]] = name
+                if blit[0] == s:
+                    return name
+        if any(blit[0] in s for n, s in self.loaded.items() if not n.startswith("ldw")):
+            return None
+        return sizes.get(self.run.surface(blit[0])[:2])
+
+    def blits_of_font(self, blits, font: str) -> list:
+        """The glyphs drawn from one font (`font`: "ldwBurweed27" or "ldwarialbold"), in any colour."""
+        return [b for b in blits if self.font_of(b) == font]
+
+    def glyph_blits(self, blits) -> list:
+        """Every glyph of either font, in any colour."""
+        return [b for b in blits if self.font_of(b) is not None]
 
     # -- drawing ----------------------------------------------------------------------------------------------------
     def draw(self, with_panel: bool = True) -> list:
