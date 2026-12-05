@@ -3637,6 +3637,7 @@ static int vv3_appearance_extra(HWND window, unsigned int command) {
         if (vv3_appearance_look_offered) {
             vv3_appearance_look = VVFP_HEAD_LOOK_AUTO;
         }
+        (void)vvfp_skin_window_reset(window, &vv3_appearance_skin, 3, vv3_appearance_record);   /* the birth tone */
     } else if (command == VVFP_AX_RANDOM_HEAD) {
         vv3_appearance_head = vvfp_ax_pick_other(&vv3_appearance_rng, VV3_HEAD_COUNT, vv3_appearance_head);
     } else if (command >= VVFP_AX_HAIR_FIRST && command <= VVFP_AX_HAIR_LAST) {
@@ -4312,8 +4313,10 @@ static void caf_plan_one(const unsigned char *rec, void *ctx) {
                           caf_reset && vv3_caf_original(rec, &h, &b, &m), &caf_rng);
 }
 
+/* The Skin tone list's tone, and Reset to original's birth tone, for one covered villager. */
 static void caf_plan_skin(const unsigned char *rec, void *ctx) {
-    vvfp_skin_all_plan_add((vvfp_skin_all *)ctx, 3, rec, &caf_rng);
+    int h, b, m;
+    vvfp_skin_all_plan_reset((vvfp_skin_all *)ctx, 3, rec, &caf_rng, caf_reset && vv3_caf_original(rec, &h, &b, &m));
 }
 
 /* Every control to its start: the window opening, and Undo changes. */
@@ -4447,7 +4450,7 @@ static INT_PTR CALLBACK vv3_caf_dialog(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         if (id == VVFP_AX_RESET) {
             int counts[2] = { 0, 0 };
             caf_each_covered(caf_count_one, counts);
-            if (vvfp_ax_reset_all_ask(w, "Change Appearance for All", counts[0], counts[1])) caf_reset = 1;
+            if (vvfp_ax_reset_all_ask(w, "Change Appearance for All", counts[0], counts[1], caf_skin.offered)) caf_reset = 1;
             return TRUE;
         }
         if (id >= IDC_CAF_HEAD_FIRST && id <= IDC_CAF_HEAD_LAST) {

@@ -236,6 +236,14 @@ static int vvfp_skin_window_command(HWND window, vvfp_skin_window *w, int game, 
     return 1;
 }
 
+/* Reset to original (the owner, 2026-12-04: Reset to original also puts the skin tone back to the birth tone):
+   the same tone as the row's own Reset to birth tone (VvfpSkinToneBirth).  Nothing when the row is not shown
+   (the Skin Tones row is off) or no birth tone is kept.  OK keeps it like any choice of tone: the same price
+   and the same "Appearance changed" record.  1 when the tone changed. */
+static int vvfp_skin_window_reset(HWND window, vvfp_skin_window *w, int game, const void *record) {
+    return vvfp_skin_window_command(window, w, game, record, VVFP_AX_SKIN_RESET, BN_CLICKED);
+}
+
 /* Undo changes: back to what is kept. */
 static void vvfp_skin_window_undo(vvfp_skin_window *w) {
     w->tone = vvfp_skin_tone_of_entry(w->game, vvfp_skin_entry_of(w->game, w->was));
@@ -387,6 +395,21 @@ static void vvfp_skin_all_plan_add(vvfp_skin_all *s, int game, const void *recor
     s->tone[s->count] = want;
     s->was[s->count] = was;
     ++s->count;
+}
+
+/* As vvfp_skin_all_plan_add, for a villager Reset to original reaches (`reset`: the window's Reset to original
+   is set and this villager's original look is known -- the same villagers it puts back): with the list on Leave
+   as is, the tone goes back to the birth tone, as the list's Reset to birth tone does (the owner, 2026-12-04).
+   Any other choice of the list is applied over the reset, as every other choice is. */
+static void vvfp_skin_all_plan_reset(vvfp_skin_all *s, int game, const void *record, unsigned int *rng, int reset) {
+    int choice = s->choice;
+    if (reset && s->offered && choice == VVFP_SKIN_ALL_LEAVE) {
+        s->choice = VVFP_SKIN_ALL_BIRTH;
+        vvfp_skin_all_plan_add(s, game, record, rng);
+        s->choice = choice;
+        return;
+    }
+    vvfp_skin_all_plan_add(s, game, record, rng);
 }
 
 /* Keep the planned tones in one write (VvfpSkinToneSetMany logs each "Appearance changed"): 1 when kept (or

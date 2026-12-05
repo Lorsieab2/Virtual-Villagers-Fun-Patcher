@@ -23,8 +23,8 @@ VV4_MAP_OUT = ROOT / "data/candidates/vv4_expanded_time_warp_map.json"
 VV5_OUT = ROOT / "data/vv5_expanded_time_warp.json"
 VV5_MAP_OUT = ROOT / "data/candidates/vv5_expanded_time_warp_map.json"
 
-COMPANION_SHA256 = "32E3EEF7EADEC33059F3189DCC20CCD4768743D16AD4488918826FC90CADE7A2"
-COMPANION_SIZE = 1907712
+COMPANION_SHA256 = "7FCCF0A9F3C6F0540BE05155033B210E7B02E7AED82B96536C109DECEA780042"
+COMPANION_SIZE = 1908224
 EXPANDED_MODES = (
     "experimental_expanded_256",
     "experimental_expanded_256_progression",

@@ -513,7 +513,8 @@ class ChangeAppearance(unittest.TestCase):
                 self.assertNotIn("3515", body)
                 self.assertRegex(source, r"#define SKIN_TONE_FOR_ALL_FREE 1")
                 for call in ("vvfp_skin_all_open(", "vvfp_skin_all_start(", "vvfp_skin_all_command(",
-                             "vvfp_skin_all_plan_add(", "vvfp_skin_all_commit(", "vvfp_skin_all_charges(",
+                             # plan_reset: the list's choice, and Reset to original's birth tone (2026-12-04)
+                             "vvfp_skin_all_plan_reset(", "vvfp_skin_all_commit(", "vvfp_skin_all_charges(",
                              "VVFP_SKIN_ALL_FREE_TEXT", "VVFP_SKIN_ALL_FAILED_TEXT"):
                     self.assertIn(call, source)
                 looks = source.rindex("vvfp_ax_look_plan_commit(")
