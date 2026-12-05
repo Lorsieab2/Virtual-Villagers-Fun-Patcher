@@ -1286,7 +1286,7 @@ class Roles(unittest.TestCase):
 
     def test_for_show_before_the_last_heathen(self):
         for role, puzzle, skills, mask, title in (
-                (13, 16, (100.0,) * 6, (0, 1), "Heathen Chief"),
+                (13, 16, (100.0,) * 6, (0, 1), "Heathen Tribal Chief"),   # the owner, 2026-12-05
                 (16, 5, (90.0, 0, 0, 0, 0, 0), (1, 0), "Heathen Master Farmer"),
                 (14, 13, (0, 0, 0, 90.0, 0, 0), (1, 0), "Heathen Master Scientist"),
                 (15, 9, (0, 0, 0, 0, 90.0, 0), (1, 0), "Heathen Master Builder")):
