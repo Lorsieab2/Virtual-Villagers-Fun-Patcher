@@ -10,6 +10,7 @@ Virtual Families games without asking the owner again.
 | `vf-segmentation-pilot/` | The VF segmentation pilot of 2026-12-03: METHOD (what was tried, what failed and why, the method that works) and the PILOT REPORT numbers, for VF1 and VF2. |
 | `workbench-README.txt`, `how-to-mark-skin-in-GIMP.txt` | How the GIMP workbench files are laid out and how the owner marks skin by hand. |
 | `fixing-masks-from-descriptions.md` | (added with the mask PRs) How the descriptions are turned into the fixed masks, step by step, with the commands. |
+| `head-sweep.md` | The VV1-VV3 head sweep of 2026-12-04 (no light pixels left in a face; whole skin in every tone; VV1 man 7's tan bands), with `scripts/skin_head_sweep.py`. |
 | `../../scripts/skin_tones/describe_sheets.py` | Makes the numbered pictures used for describing, and matches sprites between games. |
 
 Game art is never in the repository. Every script takes the game's own `Images` folder as an argument.
