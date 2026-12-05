@@ -5,8 +5,9 @@ tests/story_emulator.py, the villagers laid out by tests/story_custom_fixtures.p
 
   * THE DECISION: once for each natural island event, 3 seconds (SC_WINDOW) or less before its island timer is due,
     with nothing armed or on its way and no God Power armed: never during the village's two opening events, never
-    in trouble, at any population; the game's own random routine passes 50 of 100 (SC_REPLACE_PERCENT, one roll: the
-    owner, 2026-11-27) and a new event is armed in the natural one's place;
+    in trouble, at any population; the game's own random routine passes the player's chance of 100 (one roll: the
+    owner, 2026-11-27; a slider since 2026-12-05, "# event_replace_percent=N" in the installed patches' list, 30 when
+    none: SC_REPLACE_PERCENT) and a new event is armed in the natural one's place;
   * THE POPULATION the gate counts: the living villagers the game lists and the babies being carried (New Believers'
     believers only);
   * THE TROUBLE GUARD in every game on the game's own records: the stock rescue predicate (both sexes' rules, the
@@ -37,7 +38,7 @@ NEEDS = unittest.skipUnless(sci.HAVE_EMULATOR and sci.TEST_DLL.is_file() and aa.
                             "needs unicorn, pefile, the stock executables and the Story TEST build")
 
 GAMES = (1, 2, 3, 4, 5)
-CHANCE = 50                                            # SC_REPLACE_PERCENT: a flat 50 in 100 (the owner, 2026-11-27)
+CHANCE = 30                                            # SC_REPLACE_PERCENT: the slider's default (the owner, 2026-12-05)
 SC_NONE, SC_ARM = 0, 3
 HOUR = 3600
 
@@ -55,6 +56,12 @@ class Roll:
         self.p = self.story.proc
         self.io = self.p.alloc(16 * 4)
         self.p.export("VvfpStoryProbeCollectionReset")
+
+    def installed(self, text: str) -> None:
+        """The installed patches' list the engine reads (its "# event_replace_percent=N" line: the slider)."""
+        buf = self.p.alloc(len(text) + 1)
+        self.p.write(buf, text.encode("ascii") + b"\0")
+        self.p.export("VvfpStoryProbeInstalledPatches", self.game, buf)
 
     def rolls(self, *values: int) -> None:
         at = self.p.alloc(4 * max(1, len(values)))
@@ -74,26 +81,58 @@ class Roll:
 
 @NEEDS
 class TheDecision(unittest.TestCase):
-    def test_a_flat_50_percent_each_time(self) -> None:
-        """One roll of 100, the game's own: 0..49 replaces the natural event, 50..99 does not -- no chance of its own
-        rolled first (the old 30..50).  The second value is never read: a roll of 0 there would arm."""
+    def test_30_percent_unless_moved(self) -> None:
+        """No slider line in the installed patches' list (or no list): one roll of 100, the game's own -- 0..29
+        replaces the natural event, 30..99 does not.  The second value is never read: a roll of 0 there would arm."""
         for game in GAMES:
-            for roll, expected in ((0, SC_ARM), (29, SC_ARM), (30, SC_ARM), (49, SC_ARM), (50, SC_NONE),
-                                   (99, SC_NONE)):
-                with self.subTest(game=game, roll=roll):
+            for listed in (None, f"vv{game}\nvv{game}_more_island_events\n"):
+                for roll, expected in ((0, SC_ARM), (29, SC_ARM), (30, SC_NONE), (49, SC_NONE), (99, SC_NONE)):
+                    with self.subTest(game=game, listed=listed is not None, roll=roll):
+                        r = Roll(game)
+                        if listed is not None:
+                            r.installed(listed)
+                        r.rolls(roll, 0)
+                        self.assertEqual(r.step(5, 1000, 1003)["action"], expected)
+                        self.assertEqual(expected, SC_ARM if roll < CHANCE else SC_NONE)
+
+    def test_the_slider_decides_the_same_in_every_game(self) -> None:
+        """The player's slider ("# event_replace_percent=N"; the owner, 2026-12-05: 0 to 100 in steps of 5, Owner's
+        Defaults 50): a roll below N replaces, at N or above it does not; 0 never, 100 always.  One roll each time."""
+        for game in GAMES:
+            for percent, roll, expected in ((50, 49, SC_ARM), (50, 50, SC_NONE), (0, 0, SC_NONE), (100, 99, SC_ARM),
+                                            (35, 34, SC_ARM), (35, 35, SC_NONE)):
+                with self.subTest(game=game, percent=percent, roll=roll):
                     r = Roll(game)
+                    r.installed(f"vv{game}\n# partner_carry_percent=10\n# event_replace_percent={percent}\n")
                     r.rolls(roll, 0)
-                    self.assertEqual(r.step(5, 1000, 1003)["action"], SC_ARM if roll < CHANCE else SC_NONE)
-                    self.assertEqual(expected, SC_ARM if roll < CHANCE else SC_NONE)
+                    self.assertEqual(r.step(5, 1000, 1003)["action"], expected)
+
+    def test_an_unreadable_slider_line_is_the_default(self) -> None:
+        for line in ("# event_replace_percent=", "# event_replace_percent=101", "# event_replace_percent=x"):
+            for roll, expected in ((29, SC_ARM), (30, SC_NONE)):
+                with self.subTest(line=line, roll=roll):
+                    r = Roll(4)
+                    r.installed(f"vv4\n{line}\n")
+                    r.rolls(roll, 0)
+                    self.assertEqual(r.step(5, 1000, 1003)["action"], expected)
+
+    def test_the_slider_never_lifts_the_other_rules(self) -> None:
+        """At 100: still never an opening event, never in trouble, never while anything is armed."""
+        r = Roll(5)
+        r.installed("vv5\n# event_replace_percent=100\n")
+        r.rolls(0, 0, 0, 0)
+        self.assertEqual(r.step(1, 1000, 1002)["action"], SC_NONE)
+        self.assertEqual(r.step(5, 2000, 2002, trouble=1)["action"], SC_NONE)
+        self.assertEqual(r.step(5, 3000, 3002, busy=1)["action"], SC_NONE)
 
     def test_the_chance_is_the_same_at_any_population(self) -> None:
         for population in (3, 20, 60, 61, 150):
             with self.subTest(population=population):
                 r = Roll(4)
-                r.rolls(49, 0)
+                r.rolls(CHANCE - 1, 0)
                 self.assertEqual(r.step(5, 1000, 1003, population=population)["action"], SC_ARM)
                 r = Roll(4)
-                r.rolls(50, 0)
+                r.rolls(CHANCE, 0)
                 self.assertEqual(r.step(5, 1000, 1003, population=population)["action"], SC_NONE)
 
     def test_once_for_each_natural_time(self) -> None:

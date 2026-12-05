@@ -45,10 +45,20 @@ def never_picked(game: int) -> str:
 # Story / Cheat Upgrades replaces a natural island event with one of the patcher's events this often, percent; below
 # this population an event one of whose endings can take more than REPLACE_MAX_GONE villagers stays out of that draw:
 # SC_REPLACE_PERCENT, SC_MIN_POPULATION and SC_MAX_GONE in native/vvfp_story_upgrades/story_collection.inc
-# (tests/test_more_island_events_stock_odds.py keeps them equal; the owner, 2026-11-15 and 2026-11-27).
-REPLACE_PERCENT = 50                # a flat 50 in 100 each time (SC_REPLACE_PERCENT)
+# (tests/test_more_island_events_stock_odds.py keeps them equal; the owner, 2026-11-15 and 2026-11-27).  The chance is
+# the player's slider since 2026-12-05 (the owner: "Slider, 50% in OD"): REPLACE_PERCENT unless moved,
+# REPLACE_OWNERS_PERCENT in Owner's Defaults (vv_fun_patcher EVENT_REPLACE_DEFAULT / EVENT_REPLACE_OWNERS_DEFAULT).
+REPLACE_PERCENT = 30                # one roll in 100 each time, unless the slider is moved (SC_REPLACE_PERCENT)
+REPLACE_OWNERS_PERCENT = 50         # Owner's Defaults
 REPLACE_MIN_POPULATION = 61         # below it the casualty limit holds (SC_MIN_POPULATION)
 REPLACE_MAX_GONE = 2                # ... at most this many villagers killed or made to disappear (SC_MAX_GONE)
+
+
+def replace_chance_words() -> str:
+    """The replacement chance in plain words, after "each natural island event" (every page that states it)."""
+    return (f"has a {REPLACE_PERCENT}% chance (the island event replacement chance, a slider in the More Island Events "
+            f"and Creator row's Settings: 0 to 100%, {REPLACE_PERCENT}% unless moved, {REPLACE_OWNERS_PERCENT}% in "
+            "Owner's Defaults)")
 
 
 def casualty_limit_words() -> str:
@@ -63,8 +73,8 @@ def rare(game: int) -> str:
     change; 2026-11-15: in a natural event's place; 2026-11-27: half of the natural events, at most 2 villagers
     taken below 61): never through the game's own draw, only in a natural event's place or through Pick Island
     Event."""
-    return ("it never takes a share of the game's own draw: each natural island event has a "
-            f"{REPLACE_PERCENT}% chance to be one of the patcher's new "
+    return ("it never takes a share of the game's own draw: each natural island event "
+            f"{replace_chance_words()} to be one of the patcher's new "
             "events instead (Story / Cheat Upgrades; the game's own event then does not come that time, and the game's "
             "own events keep their chances among themselves), never one of the village's two opening events and never while "
             "the village is in trouble (the game's own rescue rule -- a rescue event "

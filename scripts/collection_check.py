@@ -34,7 +34,8 @@ The checks (each problem names its check):
   j GUARDIANS every text New Believers can show (title, page, variant, label, list item, description) that says
               Heathen or convert has a Guardians of Isola Rewrite form ({"patch": "guardians_of_isola"}): the
               same text with the event's pairs of docs/event-collection/guardians-wording.md made, saying neither;
-              nor "mud hut" (the owner, 2026-12-04: with the rewrite it is the camp / the encampment), and a text
+              nor "mud hut" or "encampment" (the owner, 2026-12-04: with the rewrite it is the camp / the
+              village camp), and a text
               one of the event's pairs changes has that form too
 
 ENGINE SEAM.  Track A owns src/vv_cie_graph.py and its v6 format.  graph_for_engine() takes the authoring-only keys
@@ -102,8 +103,9 @@ GUARDIANS_PATCH = "guardians_of_isola"
 GUARDIANS_IF = {"patch": GUARDIANS_PATCH}
 GUARDIANS_WORDS = re.compile(r"heathen|convert|(?<!new )\bbelievers?\b", re.I)   # believers: the owner, 2026-11-16
 # The owner, 2026-12-04: "don't call the mud hut that in guardians of isola should be called the camp or whatever" --
-# "the village camp", "the encampment" or "the camp" with the rewrite; the stock words stay without it.
-CAMP_WORDS = re.compile(r"\bmud[- ]?huts?\b", re.I)
+# "the village camp", "the encampment" or "the camp" with the rewrite; the stock words stay without it.  The owner,
+# 2026-12-04, later: "i prefer "village" or "village camp" rather than encampment in guardians of isola".
+CAMP_WORDS = re.compile(r"\bmud[- ]?huts?\b|\bencampments?\b", re.I)
 
 # The effects keyword table (design E4e): source words that promise a change -> the effect kinds that keep it.
 KEYWORDS = [

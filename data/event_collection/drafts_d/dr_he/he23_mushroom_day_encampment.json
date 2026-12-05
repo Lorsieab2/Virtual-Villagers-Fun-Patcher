@@ -46,7 +46,15 @@
   ],
   "description": "After a night of rain, the ground around the encampment is covered in mushrooms.",
   "label_case": "title",
-  "exact_amounts": true
+  "exact_amounts": true,
+  "description_variants": [
+   {
+    "if": {
+     "patch": "guardians_of_isola"
+    },
+    "description": "After a night of rain, the ground around the village camp is covered in mushrooms."
+   }
+  ]
  },
  "requirement": {
   "min_eligible": 1
@@ -113,12 +121,20 @@
      "if": {
       "patch": "guardians_of_isola"
      },
-     "text": "After a night of rain, the ground around the encampment is covered in mushrooms. (name1) and the other Isolan children run from patch to patch, shrieking every time they find a new kind. An adult follows them with a basket and a long list of which ones not to eat. The Isolans' village gains food. \\(no effect\\)",
+     "text": "After a night of rain, the ground around the village camp is covered in mushrooms. (name1) and the other Isolan children run from patch to patch, shrieking every time they find a new kind. An adult follows them with a basket and a long list of which ones not to eat. The Isolans' village gains food. \\(no effect\\)",
      "src": "L415"
     }
    ]
   }
  },
+ "title_variants": [
+  {
+   "if": {
+    "patch": "guardians_of_isola"
+   },
+   "title": "Mushroom Day at the Village Camp"
+  }
+ ],
  "patches": [
   "guardians_of_isola"
  ]

@@ -82,6 +82,10 @@ from vv_fun_patcher import (
     ISLAND_FREQUENCY_MULTIPLIER_RANGE,
     PARTNER_CARRY_DEFAULT,
     PARTNER_CARRY_RANGE,
+    EVENT_REPLACE_DEFAULT,
+    EVENT_REPLACE_OWNERS_DEFAULT,
+    EVENT_REPLACE_RANGE,
+    set_event_replace_percent,
     RUNTIME_SLIDER_DEFAULT,
     RUNTIME_SLIDER_RANGE,
     RUNTIME_SLIDERS,
@@ -228,8 +232,10 @@ MIE_CREATOR_NOTE = (
     "Every island event the patcher adds, in one row: ticking it ticks More Island Events and the Isola Grand Event "
     "Collection below (each can still be unticked on its own). Needs Story / Cheat Upgrades and Scrolling Popups; "
     "ticking it ticks them. Owner's Defaults, Select All and Classic VV Difficulty tick the whole row. Its "
-    "Settings... button holds the content filters, the partner-carry setting, the Custom Island Event Library and "
-    "Player Events.")
+    "Settings... button holds the island event replacement chance, the content filters, the partner-carry setting, "
+    "the Custom Island Event Library and Player Events.")
+# The island event replacement chance's slider in that Settings window (_build_event_replace).
+EVENT_REPLACE_LABEL = "Island event replacement chance (% of natural island events):"
 # Each patch's own settings (the owner, 2026-11-19: "the patches should be the focus, any auxiliary settings go in
 # separate button-hidden menus next to the respective patches"): a row with settings shows one "Settings..." button
 # beside its "?", and the button opens a window of its own (held the Windows way, _hold) with that patch's sliders,
@@ -242,7 +248,8 @@ PATCH_SETTINGS_ROWS = {
     # Heathen Tribe Expansion and Evolution (New Believers): its two sliders and two options.
     "heathen_tribe_evolution": ("_fill_heathen_evolution_settings",
                                 ("heathen_tribe_births_multiplier", "heathen_arrivals_multiplier",
-                                 "heathen_show_percent", "heathen_keep_blue", "heathen_tribe_max",
+                                 "heathen_stop_after_last", "heathen_show_percent", "heathen_keep_blue",
+                                 "heathen_tribe_max",
                                  "heathen_room_kept", "heathen_change_multiplier", "heathen_busyness")),
     # Sharp Full Screen Picture (4K Filter): black bars or stretch (the owner, 2026-11-27).
     "sharp_picture": ("_fill_sharp_picture_settings", ("sharp_picture_fit",)),
@@ -325,6 +332,9 @@ HEATHEN_SETTINGS_INTRO = (
 HEATHEN_BIRTHS_LABEL = "0.1-10x Heathen Tribe Births:"
 HEATHEN_ARRIVALS_TICK = "New Heathens arrive"
 HEATHEN_ARRIVALS_LABEL = "0-10x New Heathen Arrivals:"
+# The owner, 2026-12-05: "Default Patches: ON. Owner's Defaults: OFF." (a fresh install or a missing saved setting:
+# ON).  Only new arrivals stop once The Last Heathen is solved; births go on.
+HEATHEN_STOP_AFTER_LAST_LABEL = "Stop new Heathens arriving after The Last Heathen"
 HEATHEN_SHOW_LABEL = "Show actions (% of an idle Heathen's choices):"
 HEATHEN_KEEP_BLUE_LABEL = "Keep every new Heathen blue (no orange or red masks for arrivals and babies)"
 # The owner, 2026-11-28: the tribe's size, the room kept for believers and how often the tribe changes.
@@ -336,7 +346,7 @@ HEATHEN_CHANGE_LABEL = "0.1-10x How Often the Tribe Changes:"
 HEATHEN_BUSY_LABEL = "How busy the Heathens are:"
 HEATHEN_BUSY_NAMES = ("Quiet", "Normal", "Lively")       # HEATHEN_BUSYNESS_CHOICES, in order
 HEATHEN_SETTINGS_TEXTS = (HEATHEN_SETTINGS_INTRO, HEATHEN_BIRTHS_LABEL, HEATHEN_ARRIVALS_TICK, HEATHEN_ARRIVALS_LABEL,
-                          HEATHEN_SHOW_LABEL, HEATHEN_KEEP_BLUE_LABEL, HEATHEN_TRIBE_TICK, HEATHEN_TRIBE_LABEL,
+                          HEATHEN_STOP_AFTER_LAST_LABEL, HEATHEN_SHOW_LABEL, HEATHEN_KEEP_BLUE_LABEL, HEATHEN_TRIBE_TICK, HEATHEN_TRIBE_LABEL,
                           HEATHEN_ROOM_LABEL, HEATHEN_CHANGE_LABEL, HEATHEN_BUSY_LABEL, *HEATHEN_BUSY_NAMES)
 # No Safeguards for Island Events (and Additional Events too) sits under Classic VV Difficulty in the main list (the
 # owner, 2026-11-15), with its title colour -- never ticked by it (off everywhere).
@@ -809,6 +819,27 @@ def saved_partner_carry(settings: dict) -> int:
     return value
 
 
+def event_replace_step(value) -> int:
+    """The island event replacement chance a slider, box or file gives, as the slider holds it: a whole number 0 to
+    100 in steps of 5 (the nearest step; anything else is the default 30)."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return EVENT_REPLACE_DEFAULT
+    if isinstance(value, bool) or not math.isfinite(number):
+        return EVENT_REPLACE_DEFAULT
+    step = EVENT_REPLACE_RANGE.step
+    return min(max(int(math.floor(number / step + 0.5)) * step, EVENT_REPLACE_RANGE[0]), EVENT_REPLACE_RANGE[-1])
+
+
+def saved_event_replace(settings: dict) -> int:
+    """The island event replacement chance a settings file holds: 0 to 100 in steps of 5, else the default 30."""
+    value = settings.get("event_replace_percent", EVENT_REPLACE_DEFAULT) if isinstance(settings, dict) else None
+    if isinstance(value, bool) or not isinstance(value, int) or value not in EVENT_REPLACE_RANGE:
+        return EVENT_REPLACE_DEFAULT
+    return value
+
+
 def saved_meal_multiplier(settings: dict):
     """Hungrier Villagers' multiplier a settings file holds (saved_multiplier; default 2)."""
     return saved_multiplier(settings, "meal_multiplier", MEAL_MULTIPLIER_RANGE, MEAL_MULTIPLIER_DEFAULT)
@@ -842,6 +873,12 @@ def saved_heathen_evolution(settings: dict) -> tuple:
     if isinstance(show, bool) or not isinstance(show, int) or show not in HEATHEN_SHOW_PERCENT_RANGE:
         show = HEATHEN_SHOW_PERCENT_DEFAULT
     return births, arrivals, show, settings.get("heathen_keep_blue") is True
+
+
+def saved_heathen_stop_after_last(settings: dict) -> bool:
+    """"Stop new Heathens arriving after The Last Heathen" as a settings file holds it: ticked unless saved unticked
+    (the owner, 2026-12-05: a fresh install or a missing saved setting is ON)."""
+    return not (isinstance(settings, dict) and settings.get("heathen_stop_after_last") is False)
 
 
 def saved_heathen_tribe(settings: dict) -> tuple:
@@ -1971,6 +2008,10 @@ class App(tk.Tk):
             # "A man may carry the baby by chance" (the owner, 2026-11-16): 0 to 100 percent, 10 unless moved; the
             # slider and its box in every game's Island Events section share it.
             self.partner_carry_var = tk.IntVar(value=PARTNER_CARRY_DEFAULT)
+            # The island event replacement chance (the owner, 2026-12-05): 0 to 100 percent in steps of 5, 30 unless
+            # moved, 50 in Owner's Defaults; the slider in every game's More Island Events and Creator Settings
+            # shares it ("same rules all games").
+            self.event_replace_var = tk.IntVar(value=EVENT_REPLACE_DEFAULT)
             # Use Unicode Font's typeface (the owner, 2026-11-01: "a font picker defaulting to Segoe UI"), made
             # before the settings are read so the saved face is the one shown (it was made after, and reset).
             self.unicode_font_var = tk.StringVar(value=UNICODE_FONT_DEFAULT_FACE)
@@ -1991,6 +2032,8 @@ class App(tk.Tk):
             self.heathen_arrivals_var = tk.DoubleVar(value=HEATHEN_ARRIVALS_DEFAULT or HEATHEN_ARRIVALS_OWNERS_DEFAULT)
             self.heathen_show_var = tk.IntVar(value=HEATHEN_SHOW_PERCENT_DEFAULT)
             self.heathen_keep_blue_var = tk.BooleanVar(value=False)
+            # "Stop new Heathens arriving after The Last Heathen" (the owner, 2026-12-05): ticked unless chosen.
+            self.heathen_stop_after_last_var = tk.BooleanVar(value=True)
             self.sharp_picture_fit_var = tk.StringVar(value="bars")   # the 4K filter: bars or stretch
             # The tribe's growth: a tick "Heathen tribe grows" (off unless chosen: no conceptions at all) and the
             # tribe size (50 when first ticked), the room kept for believers (20) and how often the tribe changes (1).
@@ -2311,6 +2354,8 @@ class App(tk.Tk):
         self._louder_flutes_changed()       # the saved number, loaded before the window was built
         self.island_frequency_var.trace_add("write", lambda *_args: self._island_frequency_changed())
         self._island_frequency_changed()    # the saved number, loaded before the window was built
+        self.event_replace_var.trace_add("write", lambda *_args: self._event_replace_changed())
+        self._event_replace_changed()       # the saved number, loaded before the window was built
         for slider in RUNTIME_SLIDERS:
             variable = self.runtime_slider_vars[slider.key]
             variable.trace_add("write", lambda *_args, key=slider.key: self._runtime_slider_changed(key))
@@ -2321,7 +2366,8 @@ class App(tk.Tk):
         self.solidarity_var.trace_add("write", lambda *_args: self._solidarity_changed())
         # Heathen Tribe Expansion and Evolution's settings (its Settings window): what the patch writes follows them.
         for variable in (self.heathen_births_var, self.heathen_arrivals_on_var, self.heathen_arrivals_var,
-                         self.heathen_show_var, self.heathen_keep_blue_var, self.heathen_tribe_on_var,
+                         self.heathen_show_var, self.heathen_keep_blue_var, self.heathen_stop_after_last_var,
+                         self.heathen_tribe_on_var,
                          self.heathen_tribe_var, self.heathen_room_var, self.heathen_change_var,
                          self.heathen_busy_var):
             variable.trace_add("write", lambda *_args: self._heathen_evolution_changed())
@@ -2477,7 +2523,8 @@ class App(tk.Tk):
                 settings_key, f"{MIE_CREATOR_NAME} ({game_name})",
                 lambda frame, g=game, n=game_name, j=tuple(joined), f=tuple(filters):
                     self._fill_mie_settings(frame, g, n, j, f, requirement_font),
-                ("partner_carry_percent", "custom_island_event_library", "island_event_content_filters"))
+                ("event_replace_percent", "partner_carry_percent", "custom_island_event_library",
+                 "island_event_content_filters"))
         if joined:
             self._build_mie_creator(box, game_name, joined, requirement_font, settings_key)
         elif game is not None and filters:
@@ -2563,6 +2610,10 @@ class App(tk.Tk):
                            requirement_font) -> None:
         """The More Island Events and Creator row's settings: "A man may carry the baby by chance", the game's Custom
         Island Event Library, the content filters and Player Events, each saved as it was on the main page."""
+        if joined:
+            # More Island Events' and the Isola Grand Event Collection's events both come only in a replaced natural
+            # event's place: one chance for both (story_collection.inc sc_replace_percent).
+            self._build_event_replace(frame)
         if any(i.endswith("_more_island_events") for i in joined):
             self._build_partner_carry(frame)
         if joined:
@@ -2679,6 +2730,28 @@ class App(tk.Tk):
                   font=requirement_font).pack(anchor="w", pady=(0, 4))
         # each game's row: its tick, what a click on it does, and the rows it ticks
         self._mie_creator_rows = getattr(self, "_mie_creator_rows", []) + [(master, ticked, tuple(joined))]
+
+    def _build_event_replace(self, box) -> None:
+        """The island event replacement chance (the owner, 2026-12-05: "Slider, 50% in OD"): how often each natural
+        island event is one of the patcher's new events instead -- More Island Events', the Isola Grand Event
+        Collection's, the Living Event Engine's and the procedural ones -- a slider and a box to type in, 0 to 100
+        percent in steps of 5, 30 unless moved (Owner's Defaults 50).  One number for every game."""
+        group = ttk.Frame(box)
+        group.pack(fill="x", pady=(8, 0))
+        # a number typed and the window closed at once is kept to a step of 5 and saved, as leaving the box does
+        getattr(box.winfo_toplevel(), "_vvfp_closers", []).append(
+            lambda: (self.event_replace_var.set(self._event_replace()), self._save_settings()))
+        ttk.Label(group, text=EVENT_REPLACE_LABEL).pack(side="left", padx=(0, 4))
+        tk.Scale(group, variable=self.event_replace_var, orient="horizontal", from_=EVENT_REPLACE_RANGE[0],
+                 to=EVENT_REPLACE_RANGE[-1], resolution=EVENT_REPLACE_RANGE.step, length=160, showvalue=False,
+                 command=lambda _value: self._save_settings()).pack(side="left")
+        entry = ttk.Spinbox(group, from_=EVENT_REPLACE_RANGE[0], to=EVENT_REPLACE_RANGE[-1],
+                            increment=EVENT_REPLACE_RANGE.step, width=5, textvariable=self.event_replace_var,
+                            command=self._save_settings)
+        entry.pack(side="left", padx=(6, 0))
+        entry.bind("<FocusOut>", lambda _e: (self.event_replace_var.set(self._event_replace()), self._save_settings()))
+        entry.bind("<Return>", lambda _e: (self.event_replace_var.set(self._event_replace()), self._save_settings()))
+        self._help_button(group, "event_replace_percent").pack(side="left", padx=(4, 0))
 
     def _build_partner_carry(self, box) -> None:
         """"A man may carry the baby by chance" (the owner, 2026-11-16: "Or the player sets it!"): with More Island
@@ -3465,6 +3538,8 @@ class App(tk.Tk):
                 getattr(self, name).set(default)
         for variable in getattr(self, "runtime_slider_vars", {}).values():
             variable.set(RUNTIME_SLIDER_DEFAULT)
+        if hasattr(self, "event_replace_var"):
+            self.event_replace_var.set(EVENT_REPLACE_DEFAULT)     # 30% (the owner, 2026-12-05: 50 "in owners defaults only")
         # Heathen Tribe Expansion and Evolution's settings as the defaults leave them: no new arrivals (decision 3).
         App._set_heathen_evolution_defaults(self, owners=False)
         if hasattr(self, "sharp_picture_fit_var"):
@@ -3495,6 +3570,9 @@ class App(tk.Tk):
             self.island_frequency_var.set(ISLAND_FREQUENCY_MULTIPLIER_DEFAULT)
         if hasattr(self, "partner_carry_var"):
             self.partner_carry_var.set(PARTNER_CARRY_DEFAULT)     # 10% in Owner's Defaults too
+        if hasattr(self, "event_replace_var"):
+            # The owner, 2026-12-05: "Raise the island event replacement chance to 50%" -- "In owners defaulta only".
+            self.event_replace_var.set(EVENT_REPLACE_OWNERS_DEFAULT)
         # The 0.1x-10x sliders at 1, the normal game (their rows are ticked there; the owner, 2026-11-17).
         for variable in getattr(self, "runtime_slider_vars", {}).values():
             variable.set(RUNTIME_SLIDER_DEFAULT)
@@ -3742,6 +3820,8 @@ class App(tk.Tk):
             self.island_frequency_var.set(saved_island_frequency_multiplier(data))
         if hasattr(self, "partner_carry_var"):
             self.partner_carry_var.set(saved_partner_carry(data))
+        if hasattr(self, "event_replace_var"):
+            self.event_replace_var.set(saved_event_replace(data))
         for key, variable in getattr(self, "runtime_slider_vars", {}).items():
             variable.set(saved_runtime_slider_multiplier(data, key))
         if hasattr(self, "heathen_births_var"):
@@ -3751,6 +3831,8 @@ class App(tk.Tk):
             self.heathen_arrivals_var.set(arrivals if arrivals > 0 else HEATHEN_ARRIVALS_OWNERS_DEFAULT)
             self.heathen_show_var.set(show)
             self.heathen_keep_blue_var.set(blue)
+            if hasattr(self, "heathen_stop_after_last_var"):
+                self.heathen_stop_after_last_var.set(saved_heathen_stop_after_last(data))
             tribe, room, change = saved_heathen_tribe(data)
             self.heathen_tribe_on_var.set(tribe > 0)
             self.heathen_tribe_var.set(tribe if tribe > 0 else HEATHEN_TRIBE_MAX_OWNERS_DEFAULT)
@@ -3821,12 +3903,15 @@ class App(tk.Tk):
                                             else ISLAND_FREQUENCY_MULTIPLIER_DEFAULT),
             "partner_carry_percent": (App._partner_carry(self) if hasattr(self, "partner_carry_var")
                                       else PARTNER_CARRY_DEFAULT),
+            "event_replace_percent": (App._event_replace(self) if hasattr(self, "event_replace_var")
+                                      else EVENT_REPLACE_DEFAULT),
             **{f"{slider.key}_multiplier": App._runtime_slider_number(self, slider.key) for slider in RUNTIME_SLIDERS},
             # Heathen Tribe Expansion and Evolution's Settings window (arrivals 0: none).
             "heathen_tribe_births_multiplier": App._heathen_births(self),
             "heathen_arrivals_multiplier": App._heathen_arrivals(self),
             "heathen_show_percent": App._heathen_show_percent(self),
             "heathen_keep_blue": App._heathen_keep_blue(self),
+            "heathen_stop_after_last": App._heathen_stop_after_last(self),
             # Sharp Full Screen Picture (4K Filter)'s Settings window.
             "sharp_picture_fit": App._sharp_picture_fit(self),
             "heathen_tribe_max": App._heathen_tribe_max(self),
@@ -3859,6 +3944,19 @@ class App(tk.Tk):
             value = set_village_solidarity_strength(vv_village_scores.STRENGTH_DEFAULT)
         self._save_settings()
         return value
+
+    def _event_replace(self) -> int:
+        """The island event replacement chance: the slider's percent, kept to a step of 5 within 0 to 100."""
+        try:
+            value = self.event_replace_var.get()
+        except (tk.TclError, ValueError):
+            value = EVENT_REPLACE_DEFAULT
+        return event_replace_step(value)
+
+    def _event_replace_changed(self) -> int:
+        """The replacement slider (or its box, the settings, Defaults, Owner's Defaults): its percent for the next
+        patch's installed patches' list (vv_fun_patcher.set_event_replace_percent)."""
+        return set_event_replace_percent(App._event_replace(self))
 
     def _partner_carry(self) -> int:
         """"A man may carry the baby by chance": the slider's percent, kept within 0 to 100."""
@@ -3942,6 +4040,13 @@ class App(tk.Tk):
         except (tk.TclError, AttributeError):
             return False
 
+    def _heathen_stop_after_last(self) -> bool:
+        """"Stop new Heathens arriving after The Last Heathen": ticked unless chosen (the owner, 2026-12-05)."""
+        try:
+            return bool(self.heathen_stop_after_last_var.get())
+        except (tk.TclError, AttributeError):
+            return True
+
     def _heathen_tribe_max(self) -> int:
         """"Heathen tribe size": 0 (Off: no conceptions) while "Heathen tribe grows" is unticked, else 10 to 246 (50
         unless moved)."""
@@ -3979,7 +4084,8 @@ class App(tk.Tk):
         set_heathen_evolution(births=App._heathen_births(self), arrivals=App._heathen_arrivals(self),
                               show_percent=App._heathen_show_percent(self), keep_blue=App._heathen_keep_blue(self),
                               tribe_max=App._heathen_tribe_max(self), room_kept=App._heathen_room_kept(self),
-                              change=App._heathen_change(self), busyness=App._heathen_busyness(self))
+                              change=App._heathen_change(self), busyness=App._heathen_busyness(self),
+                              stop_after_last=App._heathen_stop_after_last(self))
 
     def _sharp_picture_fit(self) -> str:
         """The 4K filter's fit: "bars" (the default) or "stretch"."""
@@ -4012,6 +4118,9 @@ class App(tk.Tk):
         self.heathen_arrivals_on_var.set(owners)
         self.heathen_show_var.set(HEATHEN_SHOW_PERCENT_DEFAULT)
         self.heathen_keep_blue_var.set(False)
+        # The owner, 2026-12-05: "Default Patches: ON. Owner's Defaults: OFF."
+        if hasattr(self, "heathen_stop_after_last_var"):
+            self.heathen_stop_after_last_var.set(not owners)
         # The tribe size (the owner, 2026-11-28): Off for players, on at 50 in Owner's Defaults; room 20; 1x.
         self.heathen_tribe_var.set(HEATHEN_TRIBE_MAX_OWNERS_DEFAULT)
         self.heathen_tribe_on_var.set(owners)
@@ -4063,6 +4172,12 @@ class App(tk.Tk):
         arrivals.bind("<Destroy>", lambda event: (event.widget is arrivals) and self._forget_trace(
             self.heathen_arrivals_on_var, trace), add="+")
         grey()
+        # The owner, 2026-12-05: stops new arrivals after The Last Heathen only; births go on.
+        stop = ttk.Frame(frame)
+        stop.pack(fill="x", anchor="w", pady=2)
+        ttk.Checkbutton(stop, text=gui_text(HEATHEN_STOP_AFTER_LAST_LABEL, 5),
+                        variable=self.heathen_stop_after_last_var, command=self._save_settings).pack(side="left")
+        self._help_button(stop, "heathen_stop_after_last").pack(side="left", padx=(4, 0))
         show = ttk.Frame(frame)
         show.pack(fill="x", anchor="w", pady=(6, 2))
         getattr(show.winfo_toplevel(), "_vvfp_closers", []).append(

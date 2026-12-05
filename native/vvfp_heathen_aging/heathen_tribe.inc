@@ -191,8 +191,10 @@ static void read_tribe(int slot) {
     g_tribe_synced_at = GetTickCount() - HA_WRITE_MS;
 }
 
+static int g_embrace_count;            /* the embraces under way (below) */
+
 static void write_tribe(int slot, int now) {
-    unsigned int header[5];
+    unsigned int header[5], words[HE_TRIBE_WORDS];
     const void *parts[2];
     DWORD sizes[2];
     char path[MAX_PATH];
@@ -209,8 +211,15 @@ static void write_tribe(int slot, int now) {
     header[4] = (unsigned int)slot;
     parts[0] = header;
     sizes[0] = sizeof header;
-    parts[1] = g_tribe_words;
-    sizes[1] = sizeof g_tribe_words;
+    /* The conceptions whose embraces are under way are still owed (Codex, PR #929): the file keeps them as due, so
+       a quit or a village switch mid-walk never loses one (within the file's HE_BIRTHS_DUE_MAX). */
+    memcpy(words, g_tribe_words, sizeof words);
+    words[HE_TRIBE_BIRTHS_DUE] += (unsigned int)g_embrace_count;
+    if (words[HE_TRIBE_BIRTHS_DUE] > HE_BIRTHS_DUE_MAX) {
+        words[HE_TRIBE_BIRTHS_DUE] = HE_BIRTHS_DUE_MAX;
+    }
+    parts[1] = words;
+    sizes[1] = sizeof words;
     if (vv_sidecar_publish(&g_tribe_gate, path, parts, sizes, 2)) {
         g_tribe_dirty = 0;
     }
@@ -306,7 +315,6 @@ typedef struct {
     unsigned int units;
 } he_embrace;
 static he_embrace g_embrace[EMBRACE_MAX];
-static int g_embrace_count;
 
 static int embracing(int index) {
     int k;
@@ -426,6 +434,10 @@ static int best_skill(const unsigned char *r) {          /* 0x4755C0 */
     return best;
 }
 
+/* In a catch-up, how many units before now the conception being made fell due (growth): the conception is dated
+   then, so its birth comes when the same time played would bring it ("catch up is the most important thing"). */
+static unsigned int g_conceive_ago;
+
 /* The woman conceives by the man: the game's own conception, forced, with 0x467D20's baby skill and value; the
    litter its Medicine rule, as many as fit; the statistics' counters put back; the Conception record.  1 done. */
 static int conceive(unsigned char *woman, unsigned char *man) {
@@ -446,6 +458,10 @@ static int conceive(unsigned char *woman, unsigned char *man) {
     if (i32(woman, R_PREGNANT) == 0) {
         *(int *)(woman + R_PREGNANT) = i32(woman, R_PROCESSED) > 0 ? i32(woman, R_PROCESSED) : 1;
     }
+    if (g_conceive_ago > 0u) {
+        int dated = i32(woman, R_PREGNANT) - (int)(g_conceive_ago > 100000u ? 100000u : g_conceive_ago);
+        *(int *)(woman + R_PREGNANT) = dated > 0 ? dated : 1;   /* the catch-up's own time: born as played */
+    }
     babies = i32(woman, R_LITTER);
     babies = babies < 1 ? 1 : babies > 3 ? 3 : babies;
     *(int *)(woman + R_LITTER) = babies < fit ? babies : fit;   /* as many as the room and the tribe size let in */
@@ -464,6 +480,7 @@ static int conceive_pair(int a, int b) {
 static void embrace_drop(int k) {
     memmove(&g_embrace[k], &g_embrace[k + 1], sizeof g_embrace[0] * (size_t)(g_embrace_count - k - 1));
     --g_embrace_count;
+    g_tribe_dirty = 1;                                  /* the conceptions owed in the file follow (write_tribe) */
 }
 
 /* A due conception: one pair embraces (live: the walk, then the conception when they meet; in the catch-up at once).
@@ -659,6 +676,7 @@ static void growth(void) {
     if (units > 100000u) {
         units = 100000u;
     }
+    g_conceive_ago = at_once ? units : 0u;
     (void)pay_births(at_once);                          /* a conception due since the last look */
     for (u = 0; u < units; ++u) {
         if (arrival_clock() && arrival_open()) {
@@ -666,9 +684,11 @@ static void growth(void) {
         }
         birth_clock();
         if (g_tribe_words[HE_TRIBE_BIRTHS_DUE] != 0u) {
+            g_conceive_ago = at_once ? units - 1u - u : 0u;
             (void)pay_births(at_once);
         }
     }
+    g_conceive_ago = 0u;
 }
 
 /* ---- Repair Saves' top-up (heathen_evo.h section 5, HE_TOPUP_FILE) ----------------------------------------------- */
@@ -712,7 +732,7 @@ static void keep_topup(void) {
     if (!DeleteFileA(path)) {
         return;                        /* never twice: only a file that is gone has been used */
     }
-    if (!puzzle_done(LAST_HEATHEN) && living_heathens() <= 0) {
+    if ((!puzzle_done(LAST_HEATHEN) && living_heathens() <= 0) || arrivals_stopped()) {
         return;
     }
     wanted = (int)buffer[5];
@@ -779,7 +799,8 @@ static void purple_masters(void) {
                the mastery goes back to blue. */
             unsigned char *holder = living_heathen_of(*word);
             int holder_role = i32(holder, R_ROLE);
-            int ordinary = holder_role >= 0 && holder_role <= 11 && held_role(holder) == 0;
+            int ordinary = holder_role >= 0 && holder_role <= 11 && held_role(holder) == 0
+                && master_place(holder) == 0;
             if (!ordinary || ((const float *)(holder + R_SKILLS))[k] < 100.0f) {
                 log_mask(holder, (int)k, 0);
                 if (ordinary) {
@@ -795,7 +816,7 @@ static void purple_masters(void) {
         for (i = 0; i < g_slots; ++i) {
             unsigned char *r = rec_at((int)i);
             int role = i32(r, R_ROLE);
-            if (r[R_FACTION] == 0 || !living(r) || role < 0 || role > 11 || held_role(r) != 0
+            if (r[R_FACTION] == 0 || !living(r) || role < 0 || role > 11 || held_role(r) != 0 || master_place(r) != 0
                 || i32(r, R_AGE) < ADULT || ((const float *)(r + R_SKILLS))[k] < 100.0f
                 || purple_already(identity(r))) {
                 continue;

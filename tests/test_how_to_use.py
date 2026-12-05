@@ -37,6 +37,7 @@ CONTROLS = {
     "select_all", "default_patches", "owners_defaults", "deselect_all",
     "heathen_tribe_births_multiplier", "heathen_arrivals_multiplier", "heathen_show_percent", "heathen_keep_blue",
     "heathen_tribe_max", "heathen_room_kept", "heathen_change_multiplier", "heathen_busyness",
+    "heathen_stop_after_last",
     # Sharp Full Screen Picture (4K Filter)'s Settings window: black bars or stretch.
     "sharp_picture_fit",
     "skin_tone_preferred",
@@ -55,7 +56,7 @@ CONTROLS = {
     "weather_frequency_multiplier", "divine_energy_gain_multiplier",    # the owner, 2026-11-25 (v1.35.101)
     # The Difficulty Sliders page's button (the owner, 2026-11-18): every slider is on that page.
     "difficulty_sliders",
-    "island_event_content_filters", "partner_carry_percent", "more_island_events_and_creator",  # the Island Events section's filters (the owner, 2026-11-15)
+    "island_event_content_filters", "partner_carry_percent", "event_replace_percent", "more_island_events_and_creator",  # the Island Events section's filters (the owner, 2026-11-15)
     "village_solidarity_strength",
 }
 

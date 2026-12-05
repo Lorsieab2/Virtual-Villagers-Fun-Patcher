@@ -100,7 +100,8 @@ class TheRow(unittest.TestCase):
         guide = json.loads((ROOT / "data" / "how_to_use.json").read_text(encoding="utf-8"))
         self.assertEqual(len([e for e in guide["patches"] if ROW in e["ids"]]), 1)
         for key in ("heathen_tribe_births_multiplier", "heathen_arrivals_multiplier", "heathen_show_percent",
-                    "heathen_keep_blue", "heathen_tribe_max", "heathen_room_kept", "heathen_change_multiplier"):
+                    "heathen_keep_blue", "heathen_stop_after_last", "heathen_tribe_max", "heathen_room_kept",
+                    "heathen_change_multiplier"):
             self.assertIn(key, guide["controls"])
         release = (ROOT / "scripts" / "build_release.py").read_text(encoding="utf-8")
         self.assertIn(f'"data/{ROW}_feature.json"', release)
@@ -259,10 +260,10 @@ class Settings(unittest.TestCase):
         values = dict(line.split("=", 1) for line in text.splitlines() if line and not line.startswith("#"))
         self.assertEqual(values, {"show_percent": "7", "busyness": "2", "mask_orange_percent": "0",
                                   "mask_red_percent": "0", "tribe_max": "0", "room_kept": "20",
-                                  "change_tenths": "10"})
+                                  "change_tenths": "10", "stop_after_last": "1"})
         header = (ROOT / "native" / "shared" / "heathen_evo.h").read_text(encoding="utf-8")
         for key in ("show_percent", "mask_orange_percent", "mask_red_percent", "tribe_max", "room_kept",
-                    "change_tenths"):
+                    "change_tenths", "stop_after_last"):
             self.assertIn(f'"{key}"', header)
 
     def test_the_patch_log_names_the_settings_only_with_the_row(self):
@@ -270,7 +271,8 @@ class Settings(unittest.TestCase):
         self.assertIsNone(vfp._heathen_evolution_in([]))
         self.assertEqual(vfp._heathen_evolution_in([row]),
                          {"heathen_tribe_births_multiplier": 1, "heathen_arrivals_multiplier": 0,
-                          "heathen_show_percent": 25, "heathen_keep_blue": False, "heathen_tribe_max": 0,
+                          "heathen_show_percent": 25, "heathen_keep_blue": False, "heathen_stop_after_last": True,
+                          "heathen_tribe_max": 0,
                           "heathen_room_kept": 20, "heathen_change_multiplier": 1,
                           "heathen_busyness": "normal"})
 

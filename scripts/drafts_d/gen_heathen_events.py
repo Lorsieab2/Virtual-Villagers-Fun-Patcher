@@ -274,8 +274,8 @@ def role_spec(spec: str) -> dict:
 # Heathens' home; each pair is one sentence's words, made after the Heathen pairs, so the sentence reads naturally
 # (the camp is never named twice in one sentence).  Without the rewrite the owner's text is as written.
 CAMP_PAIRS: dict[int, list[tuple[str, str]]] = {
-    1: [("sit by the old mud hut at the edge of the encampment", "sit at the quiet edge of the encampment"),
-        ("sits by the old mud hut at the edge of the encampment", "sits at the quiet edge of the encampment"),
+    1: [("sit by the old mud hut at the edge of the encampment", "sit at the quiet edge of the village camp"),
+        ("sits by the old mud hut at the edge of the encampment", "sits at the quiet edge of the village camp"),
         ("stays by the hut until long after dark", "stays at the edge of the camp until long after dark")],
     2: [("Flowers on the Mud Hut", "Flowers at the Camp"),
         ("leaving flowers on the roof of the old mud hut", "leaving flowers on the oldest roof in the camp"),
@@ -284,7 +284,7 @@ CAMP_PAIRS: dict[int, list[tuple[str, str]]] = {
         ("Hang It on the Hut", "Hang It Up at the Camp"),
         ("ties the little mask to the doorpost of the mud hut,", "ties the little mask to the camp's oldest doorpost,")],
     7: [("The Child Who Asks About the Hut", "The Child Who Asks About the Quiet Corner"),
-        ("walk past the old mud hut", "walk past the quiet corner of the encampment"),
+        ("walk past the old mud hut", "walk past the quiet corner of the village camp"),
         ("to the hut. They sit on the step together", "to the quiet corner of the camp. They sit there together")],
     9: [("a fire burning all night by the mud hut, so that", "a fire burning all night at its heart, so that"),
         ("fire burning all night by the mud hut, for", "fire burning all night, for"),
@@ -303,18 +303,32 @@ CAMP_PAIRS: dict[int, list[tuple[str, str]]] = {
     45: [("sit on the step of the mud hut with", "sit on a log by the fire with")],
 }
 
+# The owner (2026-12-04, later): "i prefer "village" or "village camp" rather than encampment in guardians of isola".
+# Made in every event after its camp pairs; "village camp", since plain "village" could be the believers' own.
+ENCAMPMENT_PAIRS: list[tuple[str, str]] = [("Encampment", "Village Camp"), ("encampment", "village camp")]
+
 
 def guardians_form(text: str, num: int | None = None) -> str:
     for before, after in HEATHEN_PAIRS:
         text = text.replace(before, after)
-    for before, after in CAMP_PAIRS.get(num, []):
+    for before, after in CAMP_PAIRS.get(num, []) + ENCAMPMENT_PAIRS:
         text = text.replace(before, after)
     return text
 
 
 def guardians_changes(text: str, num: int) -> bool:
     """Whether the text has a Guardians of Isola Rewrite form: a Heathen word, or a camp pair of event `num`."""
-    return bool(cc.GUARDIANS_WORDS.search(text)) or any(b in text for b, _a in CAMP_PAIRS.get(num, []))
+    return bool(cc.GUARDIANS_WORDS.search(text)) or any(b in text for b, _a in CAMP_PAIRS.get(num, []) +
+                                                        ENCAMPMENT_PAIRS)
+
+
+def stock_texts(doc: dict) -> list[str]:
+    """The texts New Believers shows without the rewrite: the title, the description, each page and label."""
+    out = [doc["title"], doc["collection"]["description"]]
+    for nd in doc["nodes"].values():
+        out.append(nd.get("text", ""))
+        out += [c["label"] for c in nd.get("choices", []) if c.get("if") != G_IF]
+    return out
 
 
 def L(n: int) -> str:
@@ -551,9 +565,15 @@ def write_guardians_doc(docs: list[dict]) -> None:
                 texts = texts.replace(before, after)
         for before, after in CAMP_PAIRS.get(int(doc["collection"]["id"][2:4]), []):
             body.append(f"| `{doc['collection']['id']}` | its texts (the camp) | {before} | {after} |")
+        shown = stock_texts(doc)
+        for before, after in ENCAMPMENT_PAIRS:
+            if any(before in t for t in shown):
+                body.append(f"| `{doc['collection']['id']}` | its texts (the camp) | {before} | {after} |")
     body += ["", "The owner (2026-12-04): with the rewrite these events never say \"mud hut\" (nor \"hut\" for the "
-             "Heathens' home): \"the camp\", \"the village camp\" or \"the encampment\", each sentence as it reads "
-             "best. The rows marked \"(the camp)\" are those pairs, made after the Heathen pairs.", "", GUARDIANS_END]
+             "Heathens' home): \"the camp\" or \"the village camp\", each sentence as it reads best; and, later the "
+             "same day, \"i prefer \"village\" or \"village camp\" rather than encampment in guardians of isola\", so "
+             "\"encampment\" becomes \"village camp\". The rows marked \"(the camp)\" are those pairs, made after the "
+             "Heathen pairs.", "", GUARDIANS_END]
     s = p.read_text(encoding="utf-8")
     if GUARDIANS_START in s:
         a, b = s.index(GUARDIANS_START), s.index(GUARDIANS_END) + len(GUARDIANS_END)

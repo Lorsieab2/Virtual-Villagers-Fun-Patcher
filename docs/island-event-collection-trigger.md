@@ -10,7 +10,8 @@ How the new island events come into a game, in all five games (v1.35.97). The co
 - The stock island events' chances among themselves never change (the game's own draw is never widened).
 - Since 2026-11-15 (the owner) a new event takes a natural event's place; the game's own event does not come that
   time. This replaced the separate rare roll of 2026-11-14. Since 2026-11-27 (the owner: "additional events should
-  replace vanilla ones 50% of the time") that is a flat 50% (it was a chance rolled in 30-50% each time).
+  replace vanilla ones 50% of the time") that was a flat 50% (it was a chance rolled in 30-50% each time); since 2026-12-05 it is the player's
+  slider (the owner: "Slider, 50% in OD"): 0 to 100% in steps of 5, 30% unless moved, 50% in Owner's Defaults.
 - Since 2026-11-27 (the owner: "all events at any size; below 61 population a max of 1-2 villagers can die or
   disappear to prevent mass casualties") every new event may come at any population; below 61 villagers one that can
   take more than 2 villagers in one of its endings stays out of the draw (the casualty limit below).
@@ -45,7 +46,8 @@ The separate rare roll between natural events is gone. Instead:
 
 1. **At each natural island event** the game is about to deliver -- 3 seconds before its island timer is due, once
    for that natural time, with nothing else armed or on its way (and in New Believers no God Power armed) -- the game's
-   own random routine passes 50 in 100 (`SC_REPLACE_PERCENT`), one roll, at any population.
+   own random routine passes the player's chance in 100 (`sc_replace_percent`: "# event_replace_percent=N" in the
+   installed patches' list, 30 when none, `SC_REPLACE_PERCENT`), one roll, at any population.
 2. **On a pass**, one new event (More Island Events' or the collection's, the draw below) is armed **instead**: the
    game's own event does not happen that time. When no new event can be cast, the game's own event comes as always.
 3. **Never replaced:** the village's two opening events (`CE_OPENING_EVENTS`), a rescue event (the trouble guard holds
@@ -75,7 +77,7 @@ The separate rare roll between natural events is gone. Instead:
 7. **The choice** (unchanged): every event equally likely whichever source it comes from; a series counts as one
    event; strict casting; a candidate that cannot be cast is left out and the draw made again.
 
-Pick Island Event and Custom Island Events (player-chosen) ignore the casualty limit and the 50%. No Safeguards for
+Pick Island Event and Custom Island Events (player-chosen) ignore the casualty limit and the replacement chance. No Safeguards for
 Island Events (and Additional Events too) lifts the casualty limit too.
 
 ## Pick Island Event and the library

@@ -46,6 +46,11 @@
                                                  (HE_ROOM_MIN .. HE_ROOM_MAX);
                            change_tenths        (default 10 = 1x)  "How often the tribe changes", 1..100 tenths:
                                                  scales both timers' waits (2x half as long);
+                           stop_after_last      (default 1)   "Stop new Heathens arriving after The Last Heathen"
+                                                 (the owner, 2026-12-05: "Default Patches: ON. Owner's
+                                                 Defaults: OFF."): 1, no arrivals at all once The Last
+                                                 Heathen is solved -- the timer's groups, the Repair top-up
+                                                 and grown camp children's replacements; births go on;
                            busyness            (default 2)   W-B's pace: 1 Quiet, 2 Normal, 3 Lively --
                                                 how many Heathens may be out at once, how often each goes;
                            away_max             (default 0)   W-B: at most this many away (0: from busyness);
@@ -77,7 +82,8 @@
                   HE_GROUP_MIN..HE_GROUP_MAX (cut to group_max, then to the tribe size and the room kept for
                   believers: none when the camp is full), then the next wait.  About half the groups are a couple
                   with their children aged 2-12 (every group while the camp is short of children).  Before The
-                  Last Heathen a group comes only while a Heathen is alive; after it, to an empty camp too.  a = 0:
+                  Last Heathen a group comes only while a Heathen is alive; after it, to an empty camp too, unless
+                  stop_after_last is 1 (then none after it).  a = 0:
                   no arrivals, the timer stands still.  tribe_max off (no limit but the records): the old rare
                   roll, 1 in HE_ARRIVAL_ROLL / a a unit (one group every 480 units, 48 hours, at 1x).
       A long catch-up runs every due wait in turn (the catch-up conceives at once), so a long time away brings what
@@ -202,6 +208,8 @@
 #define HE_OPT_TRIBE_MAX "tribe_max"
 #define HE_OPT_ROOM "room_kept"
 #define HE_OPT_CHANGE "change_tenths"
+#define HE_OPT_STOP_AFTER_LAST "stop_after_last"   /* 1: no arrivals after The Last Heathen (births go on) */
+#define HE_STOP_AFTER_LAST_DEFAULT 1               /* the owner, 2026-12-05: ON unless Owner's Defaults */
 /* The litter: the believers' own conception 0x465E00 sets it (0x465ECD..0x465F2D): one, unless Medicine is 3, then
    rand(100) < 7 a multiple birth, of which rand(100) < 25 triplets (1.75%), else twins (5.25%). */
 /* Masks (the owner, 2026-11-28; fixed rules): at most HE_MASK_CAP orange and HE_MASK_CAP red Heathens (or the stock
