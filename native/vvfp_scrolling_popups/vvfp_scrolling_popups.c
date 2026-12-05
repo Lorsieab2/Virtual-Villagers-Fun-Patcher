@@ -521,6 +521,26 @@ static int sp_line_h(void *font) {
     return h > 0 && h < 512 ? h : 16;
 }
 
+/* The choices' font (scroll_popup.h burweed_vtable): the game's ldwBurweed27, the drawing context's default font
+   ([ctx+0x5C]) that the game's own answer buttons draw their labels in -- read each time it is needed, never kept --,
+   or `body` (the dialog's text font, also an in-game font) when the default is not that font at this moment. */
+static void *sp_choice_font(void *body) {
+    void *font = NULL;
+    if (g_game->burweed_vtable != 0) {
+        __try {
+            void *holder = sp_holder();
+            unsigned char *ctx = holder != NULL ? *(unsigned char **)holder : NULL;
+            font = ctx != NULL ? *(void **)(ctx + 0x5C) : NULL;
+            if (font != NULL && *(const unsigned int *)font != g_game->burweed_vtable) {
+                font = NULL;
+            }
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            font = NULL;
+        }
+    }
+    return font != NULL ? font : body;
+}
+
 #define SP_ROW_PAD 10              /* a label's lines keep this far from its row's sides */
 
 /* The rows of the choices asked now laid out from 0 (the first row's top): each row's top and height (a label of n
@@ -529,8 +549,11 @@ static int sp_line_h(void *font) {
 static int g_lay_top[OP_MAX_ROWS], g_lay_h[OP_MAX_ROWS], g_lay_lines[OP_MAX_ROWS], g_lay_wide[OP_MAX_ROWS];
 
 static int sp_rows_layout(void *font) {
-    int k, y = 0, lh = sp_line_h(font), margin = g_row.h > lh ? g_row.h - lh : 0;
+    int k, y = 0, lh, margin;
     int width = g_row.w - 2 * SP_ROW_PAD > 16 ? g_row.w - 2 * SP_ROW_PAD : 16;
+    font = sp_choice_font(font);
+    lh = sp_line_h(font);
+    margin = g_row.h > lh ? g_row.h - lh : 0;
     for (k = 0; k < g_op.r.rows && k < OP_MAX_ROWS; ++k) {
         int lines = sp_wrap(font, sp_label(k), width, NULL, NULL, &g_lay_wide[k]);
         g_lay_lines[k] = lines > 0 ? lines : 1;
@@ -552,6 +575,7 @@ static int sp_rows_h(void *font) {
    past its button while it stays readable, the owner 2026-11-12). */
 static int sp_rows_w(void *font) {
     int w = sp_row_ready() ? g_row.w : 0, k;
+    font = sp_choice_font(font);
     if (font == NULL || g_game->width_fn == 0 || g_op.r.rows <= 0 || w <= 0) {
         return w;
     }
@@ -618,20 +642,22 @@ static void sp_draw_tall(void *holder, int *clip, const int *box, const struct s
 /* One line of a label, centred on its row (sp_wrap's callback). */
 typedef struct sp_label_line {
     void *holder;
+    void *font;                   /* the choices' font (sp_choice_font) */
     int rx, y0, lh;
 } sp_label_line;
 
 static void sp_draw_label_line(void *data, const char *line, int index, int width) {
     sp_label_line *d = (sp_label_line *)data;
     ((sp_text_draw_fn)(UINT_PTR)g_game->text_draw)(d->holder, NULL, line, d->rx + (g_row.w - width) / 2,
-                                                    d->y0 + index * d->lh, g_op_draw.colour, g_op_draw.font);
+                                                    d->y0 + index * d->lh, g_op_draw.colour, d->font);
 }
 
 /* The rows at (x, y0) (the first row's top), centred on `cw` from x, under the clip the caller set (the box): each
    the game's answer-button picture (taller for a label of several lines: its ends kept, its middle repeated) with
-   its label's lines centred on it. */
+   its label's lines centred on it, in the choices' font (Burweed, as the game's own answer buttons). */
 static void sp_draw_rows(void *holder, int x, int y0, int cw) {
-    int k, rx = x + (cw - g_row.w) / 2, hover = sp_row_at(g_mx, g_my), lh = sp_line_h(g_op_draw.font);
+    void *font = sp_choice_font(g_op_draw.font);
+    int k, rx = x + (cw - g_row.w) / 2, hover = sp_row_at(g_mx, g_my), lh = sp_line_h(font);
     int *clip = sp_clip(holder), box[4];
     int width = g_row.w - 2 * SP_ROW_PAD > 16 ? g_row.w - 2 * SP_ROW_PAD : 16;
     if (clip == NULL) {
@@ -659,11 +685,12 @@ static void sp_draw_rows(void *holder, int x, int y0, int cw) {
             sp_draw_tall(holder, clip, box, &g_row, frame, rx, ry, rh, g_row.h / 3);
         }
         line.holder = holder;
+        line.font = font;
         line.rx = rx;
         line.lh = lh;
         line.y0 = ry + (rh - g_lay_lines[k] * lh) / 2;
-        if (g_op_draw.font != NULL && g_game->width_fn != 0) {
-            sp_wrap(g_op_draw.font, sp_label(k), width, sp_draw_label_line, &line, NULL);
+        if (font != NULL && g_game->width_fn != 0) {
+            sp_wrap(font, sp_label(k), width, sp_draw_label_line, &line, NULL);
         }
     }
 }
