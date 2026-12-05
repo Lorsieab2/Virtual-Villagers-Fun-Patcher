@@ -271,18 +271,23 @@ def main(argv=None):
     args = p.parse_args(argv)
     S.IMAGES, S.MARKS = args.images, args.marks
     games = set()
+    want = [o.split(":") for o in args.only] if args.only is not None else None
     for game in ("vv1", "vv2", "vv3"):
         for stem in SHEETS:
             if not (args.marks / game / stem).is_dir():
                 continue
+            # a sheet --only does not name is not even loaded (its game's art need not be there)
+            if want is not None and not any(w[:2] == [game, stem] for w in want):
+                continue
             a = S.stock(game, stem)
-            rows = range(a.shape[0] // S.cell_size(game, stem)[1])
-            if args.only is not None:
-                want = [o.split(":") for o in args.only]
+            ch = S.cell_size(game, stem)[1]
+            rows = range(a.shape[0] // ch)
+            if want is not None:
                 rows = [r for r in rows if any(w[:2] == [game, stem] and (len(w) == 2 or int(w[2]) == r)
                                                for w in want)]
             if not rows:
                 continue
+            all_rows = len(rows) == a.shape[0] // ch
             new = S.share_of(S.current(game, stem), a[..., 3].astype(np.int32)) > 0
             total = 0
             for row in rows:
@@ -293,7 +298,14 @@ def main(argv=None):
             if args.write:
                 games.add(game)
                 for leaf, alpha in full_marks(game, stem, new).items():
-                    Image.fromarray(S.white(alpha)).save(args.marks / game / stem / leaf)
+                    path = args.marks / game / stem / leaf
+                    if not all_rows:
+                        # only the rows asked for change; every other row of the sheet stays as it was
+                        kept = np.array(Image.open(path).convert("RGBA"))[..., 3]
+                        for row in rows:
+                            kept[row * ch:(row + 1) * ch] = alpha[row * ch:(row + 1) * ch]
+                        alpha = kept
+                    Image.fromarray(S.white(alpha)).save(path)
     for game, stem, row in sorted(BANDS):
         if args.only is not None and not any(o in (f"{game}:{stem}", f"{game}:{stem}:{row}") for o in args.only):
             continue
