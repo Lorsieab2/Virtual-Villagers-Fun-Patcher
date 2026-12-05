@@ -505,12 +505,20 @@ class Embraces(unittest.TestCase):
     def test_the_catch_up_dates_a_conception_when_it_fell_due(self):
         # "Catch up is the most important thing": the conception is dated at the unit its wait ran out, so the baby
         # is born when the same time played would bring it.
-        v = Grow(birth_wait=5)
-        man, woman = _couple(v)                           # one unit: 4 left
-        v.put32(woman + 0x1C3C, 5000)                     # her processed age, as the game's catch-up left it
-        v.credit(man, 30)                                 # due at the 4th unit of 30: 26 units ago
-        self.assertEqual(len(v.conceived), 1)
-        self.assertEqual(v.u32(woman + 0x1C4C), 5000 - 26)
+        # Codex, PR #929: dated from her age at the catch-up's END, whether the game has credited her own units yet
+        # or not -- never from her age before it (the baby would come during the catch-up).
+        for she_first in (False, True):
+            with self.subTest(she_first=she_first):
+                v = Grow(birth_wait=5)
+                man, woman = _couple(v)                   # one unit: 4 left
+                v.put32(woman + AGE, 600)
+                v.put32(woman + 0x1C3C, 600)              # her processed age: the catch-up not yet run for her
+                if she_first:
+                    v.credit(woman, 30)                   # her own 30 units credited before the clock's
+                v.credit(man, 30)                         # due at the 4th unit of 30: 26 units before its end
+                self.assertEqual(len(v.conceived), 1)
+                self.assertEqual(v.u32(woman + 0x1C4C), 600 + 30 - 26, "at her age when it fell due")
+                self.assertGreater(v.u32(woman + 0x1C4C), 600, "never before the catch-up began")
 
     def test_two_due_a_couple_and_a_parent_each_conceive(self):
         v = Grow()

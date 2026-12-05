@@ -434,9 +434,18 @@ static int best_skill(const unsigned char *r) {          /* 0x4755C0 */
     return best;
 }
 
-/* In a catch-up, how many units before now the conception being made fell due (growth): the conception is dated
-   then, so its birth comes when the same time played would bring it ("catch up is the most important thing"). */
-static unsigned int g_conceive_ago;
+/* In a catch-up, how many units before the catch-up's end the conception being made fell due (growth), and the
+   catch-up's units: the conception is dated then, so its birth comes when the same time played would bring it
+   ("catch up is the most important thing"). */
+static unsigned int g_conceive_ago, g_conceive_units;
+
+/* A woman's age at the end of the catch-up under way: her age, plus the catch-up's units her own age credit has not
+   given her yet (the game credits each record in turn, in any order; Codex, PR #929). */
+static int age_at_catch_up_end(const unsigned char *woman) {
+    int index = rec_index(woman);
+    unsigned int had = index >= 0 && index < 256 ? g_credit_since[index] : g_conceive_units;
+    return i32(woman, R_AGE) + (int)(had >= g_conceive_units ? 0u : g_conceive_units - had);
+}
 
 /* The woman conceives by the man: the game's own conception, forced, with 0x467D20's baby skill and value; the
    litter its Medicine rule, as many as fit; the statistics' counters put back; the Conception record.  1 done. */
@@ -458,9 +467,10 @@ static int conceive(unsigned char *woman, unsigned char *man) {
     if (i32(woman, R_PREGNANT) == 0) {
         *(int *)(woman + R_PREGNANT) = i32(woman, R_PROCESSED) > 0 ? i32(woman, R_PROCESSED) : 1;
     }
-    if (g_conceive_ago > 0u) {
-        int dated = i32(woman, R_PREGNANT) - (int)(g_conceive_ago > 100000u ? 100000u : g_conceive_ago);
-        *(int *)(woman + R_PREGNANT) = dated > 0 ? dated : 1;   /* the catch-up's own time: born as played */
+    if (g_conceive_units > 0u) {
+        /* the catch-up's own time, from her age at its end (never her age before it): born as played */
+        int dated = age_at_catch_up_end(woman) - (int)g_conceive_ago;
+        *(int *)(woman + R_PREGNANT) = dated > 0 ? dated : 1;
     }
     babies = i32(woman, R_LITTER);
     babies = babies < 1 ? 1 : babies > 3 ? 3 : babies;
@@ -676,7 +686,8 @@ static void growth(void) {
     if (units > 100000u) {
         units = 100000u;
     }
-    g_conceive_ago = at_once ? units : 0u;
+    g_conceive_units = at_once ? units : 0u;
+    g_conceive_ago = g_conceive_units;
     (void)pay_births(at_once);                          /* a conception due since the last look */
     for (u = 0; u < units; ++u) {
         if (arrival_clock() && arrival_open()) {
@@ -689,6 +700,8 @@ static void growth(void) {
         }
     }
     g_conceive_ago = 0u;
+    g_conceive_units = 0u;
+    memset(g_credit_since, 0, sizeof g_credit_since);   /* the clock's units are used: counted afresh */
 }
 
 /* ---- Repair Saves' top-up (heathen_evo.h section 5, HE_TOPUP_FILE) ----------------------------------------------- */
