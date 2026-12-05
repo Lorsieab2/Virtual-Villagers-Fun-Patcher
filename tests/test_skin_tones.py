@@ -91,7 +91,11 @@ class Scale(unittest.TestCase):
 
 class RandomInheritance(unittest.TestCase):
     """The owner, 2026-12-04: a Random inheritance toggle with a "chance of random skin tone" slider; Owner's
-    Defaults on at 100 "for every single game"."""
+    Defaults on at 50 ("maybe for owners defaults there should be a 50:50 random:head inheritance chance.")."""
+
+    def test_owners_defaults_are_fifty_fifty(self) -> None:
+        import vv_fun_patcher_gui as gui
+        self.assertEqual(gui.SKIN_TONE_RANDOM_OWNERS_DEFAULT, 50)
 
     def test_the_chance(self) -> None:
         for game in (1, 5):

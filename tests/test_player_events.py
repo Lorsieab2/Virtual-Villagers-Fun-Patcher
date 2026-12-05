@@ -191,6 +191,8 @@ class EveryEffectWord(unittest.TestCase):
         "CHANGE AGE fisher YOUNGER 5 YEARS": "change_age", "CHANGE AGE fisher TO elder": "change_age",
         "MOOD GOOD fisher": "mood", "CELEBRATE": "celebrate", "DAMAGE (small)": "damage",
         "BECOMES HEATHEN fisher": "status", "STORY MUTE fisher": "trait",
+        "FAITH fisher +10": "faith", "FAITH fisher -10": "faith", "JOINS THE TRIBE fisher": "join",
+        "LEAVES FOR THE ENCAMPMENT fisher": "apostasy",
         "ACTION fisher \"Dance\"": "action",
         "CURE fisher": "cure", "REPAIR": "repair", "YOUNG LOOK fisher": "young_look",
         "SKILL + BEST some": "skill", "EVERYONE: MOOD GOOD": "mood", "EVERY HEALER: SKILL + Healing some": "skill",

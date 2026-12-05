@@ -131,7 +131,7 @@
      "if": {
       "patch": "guardians_of_isola"
      },
-     "text": "(name1) carries it back to the camp. Everyone sniffs it, nobody drinks it, and it ends up on a shelf in (name1)'s hut, glowing quietly to itself, as a curiosity. The Isolans' village gains tech points. \\(no effect\\)",
+     "text": "(name1) carries it back to the camp. Everyone sniffs it, nobody drinks it, and it ends up on a shelf by (name1)'s sleeping mat, glowing quietly to itself, as a curiosity. The Isolans' village gains tech points. \\(no effect\\)",
      "src": "L315"
     }
    ]

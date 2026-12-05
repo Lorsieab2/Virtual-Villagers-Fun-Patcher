@@ -225,7 +225,7 @@ here before per-node titles, and nothing with that shipped)**. The loader refuse
 ## 7. Harm and the protected filter
 
 Harmful effects: `kill`, `vanish`, `die_unrecovered`, `baby_lost`, `birth_then_die`, `deliver_early`, `sick`, `health`
-with max < 100, `health_change` with min < 0, `preference` dislikes, `skill` with a negative amount, `mood` bad, `action` from the
+with max < 100, `health_change` with min < 0, `preference` dislikes, `skill` with a negative amount, `mood` bad, `faith` with a negative amount and `apostasy` (section 48), `action` from the
 MOOD group or marked (Unsafe) in the game's action list (`data/cie_actions.json`). `appearance` is harmless.
 
 - A role is harm-capable when a harmful effect anywhere in the graph acts on it, or on an alias whose members
@@ -1105,6 +1105,7 @@ only as far as the game's room allows, so the text says how many actually came:
 - **What may happen to a Heathen's role** (refused when the file is loaded, whatever is ticked, No Safeguards too):
   `faith`, `join`, `action` (stopped, walked, posed), `health_change` down to -30 (minor harm, as The Missing Kids),
   `sick`, `trait`. Never a death, a disappearance, an age, a skill, a like or dislike, a lower Faith.
+  (A Heathen cast through the row of section 45 may lose Faith: section 48.)
 - **`faith` (code 38):** role; a = the Faith gained, 1..35 (vanilla +5..+35); b 0; no string. The game's
   FAITH_ADD `0x468020`: a Heathen whose Faith ends above 0 joins the tribe the game's own way (its message, role,
   counters, puzzle check; below 5 becomes 55). Auto line "<R>'s Faith rises by <N>." with the Faith really gained
@@ -1733,3 +1734,35 @@ whose games are not `[5]`.
   the dead finish, or pulls them back to the camp at once. Either way nothing is lost: the action is the game's own,
   started as the ceremony starts it, and a Heathen who is pulled back simply carries on with camp life.
 - Tests: `tests/test_heathen_only_events.py`.
+
+## 48. Faith that rises and falls, and conversions (the owner, 2026-12-04)
+
+The owner: "i want some events to raise and lower heathen and believer faith too, with the potential to convent
+either. (not chief or puzzle heathens or protected people)".
+
+- **JSON do-words:** `{"do": "faith", "role": R, "amount": N}` with N 1..35 (a rise) or -35..-1 (a loss);
+  `{"do": "join", "role": R}`; `{"do": "apostasy", "role": R}`. Codes 38, 39 and 40 (section 33c). New Believers
+  only; the other games do nothing. Before this section the compiler (`src/vv_cie_graph.py`) did not accept the
+  three words, only the engine read the codes.
+- **A loss (`faith` with a negative a):** a plain write of the Faith field `+0x1CF0`, never SetFaith `0x467F90` or
+  FAITH_ADD `0x468020`, so nobody ever changes sides through a loss: a believer stops at 1, a Heathen at -67
+  (`CG_FAITH_FLOOR_HEATHEN`: the lowest the game itself gives an ordinary Heathen, -38 - rand(30) at
+  `0x471050`). The page states what really changed; a villager
+  at their side's lowest has no line. Auto line "<R>'s Faith falls by <N>." (`faith-`); the effect list's line
+  "<name>'s Faith fell.". Harmful (section 7): never a protected villager, never roles 12-17 (`cg_never_harmed`).
+  Not on a vanilla `heathen_ok` role (33c: a Heathen's Faith only rises there); a Heathen cast through the row of
+  section 45 may lose Faith.
+- **After a conversion on an earlier page of the same run** (Codex on #912): the stated change counts from the side
+  and the Faith the conversion leaves, by the game's setter's rules (`cg_sim_convert`): a joiner at 20, a new Heathen
+  at -10, Faith kept within -100..100, and a rise that takes a Heathen past 0 makes them a believer, a convert below 5
+  raised to 55. An apostasy refused (a protected villager, roles 12-17) changes nothing. A believer who left on a
+  role outside the row is a Heathen there, so vanilla's list holds and a later loss is nothing (stated as nothing); on
+  a row role (the resolved role's, through an alias too) it is a Heathen's loss, down to -67.
+- **A rise** is as before (33c): FAITH_ADD, so a Heathen whose Faith ends above 0 joins the game's own way.
+- **Conversions are their own effects:** `join` (a Heathen chooses to join the tribe) and `apostasy` (a believer
+  chooses to leave for the camp). The compiler refuses `apostasy` on a Heathens-only role and `join` on a role that
+  can never be a Heathen (it would always do nothing): a villager role with `heathens` allowed, kin or only,
+  `heathen_ok`, or `believers_only` false (any faith), and an alias with any such member, may take `join`. A `heathen_ok` role takes only vanilla's list
+  (33c), in the compiler as in the engine's loader. `apostasy` is harmful, so protected villagers and roles 12-17 are
+  never converted; `join` casts only ordinary Heathens (the row never takes roles 12-17).
+- Tests: `tests/test_story_faith_loss_effect.py`.

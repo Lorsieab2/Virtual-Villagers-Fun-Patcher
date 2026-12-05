@@ -52,7 +52,7 @@
     "if": {
      "patch": "guardians_of_isola"
     },
-    "description": "Three Isolans keep the camp's fire burning all night by the mud hut, for the ones they have lost."
+    "description": "Three Isolans keep the camp's fire burning all night, for the ones they have lost."
    }
   ]
  },
@@ -83,6 +83,15 @@
    "name": "The setup",
    "text": "Once a year the camp keeps a fire burning all night by the mud hut, so that, as the old people say, \"nobody we've lost has to sit in the dark.\" (subject), (friend) and (third) are the fire-keepers this year.",
    "src": "L171",
+   "variants": [
+    {
+     "if": {
+      "patch": "guardians_of_isola"
+     },
+     "text": "Once a year the camp keeps a fire burning all night at its heart, so that, as the old people say, \"nobody we've lost has to sit in the dark.\" (subject), (friend) and (third) are the fire-keepers this year.",
+     "src": "L171"
+    }
+   ],
    "choices": [
     {
      "label": "Take Turns Through the Night",
@@ -156,7 +165,16 @@
      "src": "L179"
     }
    ],
-   "auto_text": true
+   "auto_text": true,
+   "variants": [
+    {
+     "if": {
+      "patch": "guardians_of_isola"
+     },
+     "text": "They stay up together all night, and talk and laugh more than any of them expected. At one point they are laughing so hard someone shushes them from somewhere in the dark. \"They'd have laughed too,\" (friend) says, and nobody disagrees.",
+     "src": "L178"
+    }
+   ]
   }
  },
  "patches": [

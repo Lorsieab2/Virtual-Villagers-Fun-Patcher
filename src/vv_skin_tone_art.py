@@ -45,6 +45,11 @@ SHEEN_MAX, SHEEN_POWER, SHEEN_CHROMA = 0.15, 0.9, 0.15
 # Less light on Ebony (the owner, 2026-12-01, chose 85%): a tone named here keeps only this share of how far its lit
 # skin rises above the tone's own lightness; the same rule and numbers as scripts/skin_tone_preview.py.
 LIT_KEEP = {"Ebony": 0.85}
+# A soft cap on how far a tone's lit skin may rise above the tone's own lightness (the owner, 2026-12-04: "Some of the
+# ebony shading on certain sprites lightens the skin too much", then chose "B: medium cap" from the picture): the rise
+# r becomes CAP * tanh(r / CAP), so small rises are almost unchanged, the order of light and dark is kept, and the
+# lightest skin never reaches more than CAP above the tone.  Shadows and every other tone are untouched.
+LIT_CAP = {"Ebony": 0.12}
 # A tone whose SHADOWS take another color's hue and chroma, more the deeper the shadow (the owner, 2026-12-04, of
 # Porcelain: "mske porcelain more like this but the shading can stay pink" -- its lit skin #fbe3d7, its shading the
 # pink of the earlier Porcelain #f2cfcf).
@@ -423,6 +428,8 @@ def shade(offset, tone, down, up):
     out_L = min(max(L + (offset * s_down if offset < 0 else offset * s_up) + lit * sheen_gain(L), L_FLOOR), L_CEIL)
     if out_L > L:
         out_L = L + LIT_KEEP.get(_name, 1.0) * (out_L - L)
+        if _name in LIT_CAP:
+            out_L = L + LIT_CAP[_name] * math.tanh((out_L - L) / LIT_CAP[_name])
     depth = min(max(-offset / max(down, 1e-6), 0.0), 1.0)
     if _name in SHADOW_TINT and depth > 0:
         _tl, tint_c, tint_h = vv_skin_tones._oklch(SHADOW_TINT[_name])
@@ -642,9 +649,9 @@ def write_tone_sheets(game: int, images: Path, out: Path, edits=None, tones=None
 
 # ---- at patch time (vv_fun_patcher._write_skin_tone_sheets) --------------------------------------------------
 STAMP = "vvfp-skin-tones.json"      # in Images: what the sheets there were made from, so a second patch is quick
-MAKER = 5                           # raised whenever the sheets this file makes change (3: soft-edged cuts;
+MAKER = 6                           # raised whenever the sheets this file makes change (3: soft-edged cuts;
                                     # 4: Porcelain shaded like Ebony; 5: Porcelain #fbe3d7 with pink shadows,
-                                    # its own shading again, 2026-12-04)
+                                    # its own shading again, 2026-12-04; 6: Ebony's lit skin softly capped)
 PREFIX = "vvfp_skin_"               # every file this makes (installed_name); no game has a file named so
 
 

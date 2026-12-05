@@ -194,6 +194,7 @@
 #include "../shared/custom_titles.h"
 #include "../shared/heathen_evo.h"
 #include "../shared/vvfp_translate.h"
+#include "../shared/heathen_word.h"     /* vv5_guardians_of_isola: the rewrite's words in the running game */
 
 #define HL_GAME 5
 
@@ -629,8 +630,16 @@ static const char *label(int which) {
     case L_CLOTHING_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.clothing_at", "Looking at the clothes", R_DOING_CAP);
     case L_MEAL_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.meal_go", "Going to eat at the camp", R_DOING_CAP);
     case L_MEAL_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.meal_at", "Eating at the camp", R_DOING_CAP);
-    case L_MUD_HUT_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.mud_hut_go", "Going to the mud hut", R_DOING_CAP);
-    case L_MUD_HUT_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.mud_hut_at", "Practising Devotion at the mud hut", R_DOING_CAP);
+    /* The owner, 2026-12-04: with Guardians of Isola Rewrite the mud hut is never called that ("the camp", "the
+       encampment"); the rewrite itself says "Decorating the encampment" for the game's own eFixUpMudHut. */
+    case L_MUD_HUT_GO:
+        return vv5_guardians_of_isola()
+            ? vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.camp_heart_go", "Going to the heart of the encampment", R_DOING_CAP)
+            : vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.mud_hut_go", "Going to the mud hut", R_DOING_CAP);
+    case L_MUD_HUT_AT:
+        return vv5_guardians_of_isola()
+            ? vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.camp_heart_at", "Practising Devotion at the encampment", R_DOING_CAP)
+            : vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.mud_hut_at", "Practising Devotion at the mud hut", R_DOING_CAP);
     case L_NURSERY_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.nursery_at", "Playing in the nursery", R_DOING_CAP);
     case L_CHAT_GO_ANY: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.chat_go_any", "Going to chat with someone", R_DOING_CAP);
     case L_CHAT_AT_ANY: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.chat_at_any", "Chatting with a neighbour", R_DOING_CAP);
