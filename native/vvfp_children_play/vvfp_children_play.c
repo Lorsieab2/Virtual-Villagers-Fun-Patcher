@@ -4,11 +4,13 @@
    art for sandcastles. but the children should build sandcastles near the ocean in each game if they don't already
    do that", then: tag is a normal play choice like sandcastles; "all children should participate in tag. Same
    rules as VV2 or whatever games have them natively. Same for making sandcastles."
+   The owner (2026-12-05): "have them meet up on the beach in their respective games to play tag! Otherwise same
+   behaviors as what i said", and, asked, chose "Meet at the beach".
 
    WHAT EACH GAME GETS.  Every game picks a child's pastime in one routine (the "pastime pick"), reached from the
    villager's life tick when the child has nothing to do:
      A New Home        0x4479B0 (called at 0x448299)                     adds tag and sandcastles
-     The Lost Children 0x45EE00 (0x4618C9)                               adds sandcastles; its own tag more often
+     The Lost Children 0x45EE00 (0x4618C9)                               adds sandcastles and tag at the beach
      The Secret City   0x45B9B0 (0x45C16A, 0x45BDC9, the potion 0x4269C9) adds tag (its sandcastles are stock)
      The Tree of Life  0x465260 (0x4658D7)                               adds tag (its sandcastles are stock)
      New Believers     0x46E3F0 (0x46F125)                               its own tag more often
@@ -19,24 +21,31 @@
    stock 5% roll in front of The Lost Children's and New Believers' tag is not made on this slot (their stock slot is
    left as it is).
 
-   TAG.  The Lost Children (0x455CF0) and New Believers (0x46E705..0x46E769: the group recruiter 0x4710B0 and
-   behaviour 0xEE) are started exactly as their stock slot starts them.  A New Home, The Secret City and The Tree of
-   Life have none, so The Lost Children's own rule is ported: every child -- in use, alive, under 14 (age < 0x118),
-   not sick, hands empty -- joins, and the game is played only when at least two such children are there (else the
-   stock pick runs).  The starter is "It" (`Playing tag - "It" `), everyone else `Playing tag`, the stock words.  The
-   Secret City and The Tree of Life use their own (unused) strings for them; A New Home has none, so the words are
-   The Lost Children's, translatable.  New Believers' rule (80% each, up to three in four) is not used: The Lost
-   Children's applies in all three games and is the one the owner named.
-     - A New Home: each player is stopped (0x439470), then four rounds of a run (queue step 3, speed 150 as The Lost
-       Children's tag) to a random point of one 120 by 120 square of the open village centre (845..964 by 659..778,
-       inside the stock "Going to village center" area) and a pause (step 5, 10..13 as The Lost Children's).  No hop:
-       A New Home has no picture of a child in the air.
+   TAG AT THE BEACH (A New Home, The Lost Children, The Secret City, The Tree of Life).  New Believers' tag
+   (0x46E705..0x46E769: the group recruiter 0x4710B0 and behaviour 0xEE) is started exactly as its stock slot starts
+   it.  In the first four games The Lost Children's own rule (0x455D20..0x455E76) decides who plays: every child --
+   in use, alive, under 14 (age < 0x118), not sick, hands empty -- joins, and the game is played only when at least
+   two such children are there (else the stock pick runs).  The starter is "It" (`Playing tag - "It" `), everyone
+   else `Playing tag`, the stock words: The Lost Children's own (0x48B4A4, its text 0x15E), The Secret City's and The
+   Tree of Life's own unused strings; A New Home has none, so the words are The Lost Children's, translatable.
+   Every player is stopped and then MEETS AT THE BEACH: a run (speed 150, The Lost Children's tag speed) to a random
+   point of the meeting place, the first of the game's beach places below, and the wait The Lost Children's tag
+   makes at its own meeting point (10..13 s), so the children gather there; then six runs at speed 150 among the
+   beach places, a random point of each, in one order shared by every player of that game (never the meeting place
+   first); then the game's own end, and the child goes back to normal life.  Pathfinding is the game's own walk.
+   The beach places are the ones the sandcastles use (below; The Tree of Life has one, so its first three "Relaxing
+   at the beach" places on the same east beach are added, 0x452430).  The Lost Children's stock tag slot (the 5%
+   roll, at the village centre) is left as it is.
+     - A New Home: stop 0x439470; queue 0x4399F0 step 3 (run) and step 5 (wait).  No hop: A New Home has no picture
+       of a child in the air.
+     - The Lost Children: stop 0x4492A0; queue 0x449B70 step 3 (run), step 5 (wait) and step 0xA (the hop of its own
+       tag, after the wait and at the end, left out when the starter dislikes Jumping, word 0x30, as 0x455CF0 does).
      - The Secret City / The Tree of Life: each player is stopped, started on the game's own "Running around"
        (behaviour 0x94 / 0x46, so the action the game records is a stock one), stopped again (the queue and the text
-       cleared; the action kept), given the tag text, and six runs at speed 150 through the six places of the stock
-       "Running around" (the same six in both games), in one order shared by every player of that game of tag, ending
-       with "Running around"'s own last step; then the queue is started (0x461BF0 / 0x46A030), as every stock action
-       ends.  Children who dislike Playing, and The Secret City's Tribal Chief, do not join.
+       cleared; the action kept), given the tag text, the runs (0x4611B0 / 0x469050) and the wait (0x461250 /
+       0x4691D0, the stock stand-and-wait), ending with "Running around"'s own last step; then the queue is started
+       (0x461BF0 / 0x46A030), as every stock action ends.  Children who dislike Playing, and The Secret City's Tribal
+       Chief, do not join.
 
    SANDCASTLES (A New Home, The Lost Children: ported from The Secret City's 0x44DE40).  One child, as in every game
    that has them.  `Making sandcastles` (The Secret City's words, translatable); one of three places on the beach
@@ -71,8 +80,10 @@ typedef char *(__cdecl *copy_fn)(char *dst, const char *src, int cap);
 #define CP_SLOT_TAG 0
 #define CP_SLOT_SAND 1
 #define CP_PLAYING 0x12                  /* the word "Playing" in the likes and dislikes lists */
+#define CP_JUMPING 0x30                  /* the word "Jumping" (The Lost Children's hop gate) */
 #define CP_CHILD_AGE 0x118
 #define CP_TAG_SPEED 150
+#define CP_TAG_RUNS 6                    /* runs among the beach places after the meeting */
 #define CP_WALK_SPEED 100
 #define CP_TEXT_BYTES 48                 /* A New Home's and The Lost Children's Details text: +0x314 / +0x4FC .. health */
 
@@ -113,66 +124,17 @@ static void put_text(unsigned char *at, const char *stem, const char *english) {
     lstrcpynA((char *)at, text, CP_TEXT_BYTES);
 }
 
-/* ---- A New Home and The Lost Children: the array's records and its queue --------------------------------------- */
-
-typedef struct old_game {
-    UINT_PTR stop, queue;
-    unsigned int stride;
-    int count;
-    unsigned int in_use, health, age, sick, carried, text;
-    int nothing;                         /* the carried value for empty hands */
-} old_game;
-
-static const old_game VV1 = { 0x439470u, 0x4399F0u, 0x3D8u, 256, 0x28u, 0x344u, 0x348u, 0x354u, 0x3Cu, 0x314u, 0x13 };
-static const old_game VV2 = { 0x4492A0u, 0x449B70u, 0xE48Cu, 256, 0x30u, 0x52Cu, 0x530u, 0x53Cu, 0x44u, 0x4FCu, 0x1A };
-
-static unsigned char *old_record(const old_game *g, unsigned char *array, int i) {
-    return array + (size_t)i * g->stride;
-}
-
-static void old_queue(const old_game *g, unsigned char *array, int i, int step, int p1, int p2, int p3, int p5) {
-    ((tc7_fn)g->queue)(array, NULL, i, step, p1, p2, p3, 0, p5);
-}
-
-/* The Lost Children's tag rule (0x455D20..0x455E76): in use, under 14, alive, not sick, hands empty. */
-static int old_tag_player(const old_game *g, const unsigned char *r) {
-    return r[g->in_use] != 0 && *(const int *)(r + g->age) < CP_CHILD_AGE && *(const int *)(r + g->health) > 0
-           && *(const int *)(r + g->sick) == 0 && *(const int *)(r + g->carried) == g->nothing;
-}
-
-/* A New Home's tag (the port of The Lost Children's 0x455CF0). 1 when it was started. */
-static int vv1_tag(unsigned char *array, int starter) {
-    const old_game *g = &VV1;
-    int i, players = 0;
-    for (i = 0; i < g->count; ++i) {
-        players += old_tag_player(g, old_record(g, array, i));
-    }
-    if (players < 2) {
-        return 0;
-    }
-    for (i = 0; i < g->count; ++i) {
-        unsigned char *r = old_record(g, array, i);
-        int round;
-        if (i != starter && !old_tag_player(g, r)) {
-            continue;
-        }
-        ((tc1_fn)g->stop)(array, NULL, i);
-        if (i == starter) {
-            put_text(r + g->text, "vvfp.children_play/vvfp_children_play.IT_WORDS.s0", IT_WORDS);
-        } else {
-            put_text(r + g->text, "vvfp.children_play/vvfp_children_play.TAG_WORDS.s0", TAG_WORDS);
-        }
-        for (round = 0; round < 4; ++round) {
-            old_queue(g, array, i, 3, in_range(845, 120), in_range(659, 120), 0, CP_TAG_SPEED);
-            old_queue(g, array, i, 5, 0, 0, in_range(10, 4), 0);
-        }
-    }
-    return 1;
-}
-
 typedef struct place {
     int x_base, x_spread, x_times, y_base, y_spread, y_times;
 } place;
+
+/* A random point of a place, y rolled first as the stock code does. */
+static void place_point(const place *at, int *x, int *y) {
+    *y = in_range(at->y_base, at->y_spread) * at->y_times;
+    *x = in_range(at->x_base, at->x_spread) * at->x_times;
+}
+
+/* ---- the beaches: the sandcastles' places at the water; the first is where tag's players meet ------------------ */
 
 /* A New Home: three stock "Cleaning up the beach" places (0x444690: x = 3 (base + rand), y likewise), the
    south shore at the water. */
@@ -188,16 +150,141 @@ static const place VV2_BEACH[3] = {
     { 0x8E, 40, 1, 0x36E, 40, 1 },       /* 142..181 by 878..917 (0x451FC6) */
     { 0x91, 40, 1, 0x2F0, 40, 1 },       /* 145..184 by 752..791 (0x452008) */
 };
+/* The Secret City: the three places of its own "Making sandcastles" (0x44DE40), the beach below the reef lagoon. */
+static const place VV3_BEACH[3] = {
+    { 0x54B, 0x56, 1, 0x28A, 0x2A, 1 },  /* 1355..1440 by 650..691 */
+    { 0x4FD, 0x4A, 1, 0x24A, 0x2E, 1 },  /* 1277..1350 by 586..631 */
+    { 0x58F, 0x50, 1, 0x2C5, 0x2A, 1 },  /* 1423..1502 by 709..750 */
+};
+/* The Tree of Life: its own "Making sandcastles" place at the water (0x4576F0) and the first three places of its
+   "Relaxing at the beach" walk (0x452430), the east beach. */
+static const place VV4_BEACH[4] = {
+    { 0x6F9, 0x4C, 1, 0x2E4, 0x3E, 1 },  /* 1785..1860 by 740..801 (0x45774C) */
+    { 0x657, 0x18, 1, 0x373, 0x14, 1 },  /* 1623..1646 by 883..902 (0x452481) */
+    { 0x61E, 0x14, 1, 0x3D2, 0x16, 1 },  /* 1566..1585 by 978..999 (0x4524FF) */
+    { 0x608, 0x26, 1, 0x46B, 0x26, 1 },  /* 1544..1581 by 1131..1168 (0x45252A) */
+};
+
+/* The places of one game of tag after the meeting, shared by every player: the beach places in a random order,
+   never the meeting place first, again from the start when there are fewer than CP_TAG_RUNS. */
+static void tag_order(int count, int *order) {
+    int deck[4], i;
+    for (i = 0; i < count; ++i) {
+        deck[i] = i;
+    }
+    for (i = count - 1; i > 0; --i) {
+        int j = game_rand(i + 1), t = deck[i];
+        deck[i] = deck[j];
+        deck[j] = t;
+    }
+    if (deck[0] == 0) {
+        deck[0] = deck[1];
+        deck[1] = 0;
+    }
+    for (i = 0; i < CP_TAG_RUNS; ++i) {
+        order[i] = deck[i % count];
+    }
+}
+
+/* ---- A New Home and The Lost Children: the array's records and its queue --------------------------------------- */
+
+typedef struct old_game {
+    UINT_PTR stop, queue;
+    unsigned int stride;
+    int count;
+    unsigned int in_use, health, age, sick, carried, text;
+    int nothing;                         /* the carried value for empty hands */
+    const place *beach;
+    int beach_count;
+} old_game;
+
+static const old_game VV1 = { 0x439470u, 0x4399F0u, 0x3D8u, 256, 0x28u, 0x344u, 0x348u, 0x354u, 0x3Cu, 0x314u, 0x13,
+                              VV1_BEACH, 3 };
+static const old_game VV2 = { 0x4492A0u, 0x449B70u, 0xE48Cu, 256, 0x30u, 0x52Cu, 0x530u, 0x53Cu, 0x44u, 0x4FCu, 0x1A,
+                              VV2_BEACH, 3 };
+
+static unsigned char *old_record(const old_game *g, unsigned char *array, int i) {
+    return array + (size_t)i * g->stride;
+}
+
+static void old_queue(const old_game *g, unsigned char *array, int i, int step, int p1, int p2, int p3, int p5) {
+    ((tc7_fn)g->queue)(array, NULL, i, step, p1, p2, p3, 0, p5);
+}
+
+/* The Lost Children's tag rule (0x455D20..0x455E76): in use, under 14, alive, not sick, hands empty. */
+static int old_tag_player(const old_game *g, const unsigned char *r) {
+    return r[g->in_use] != 0 && *(const int *)(r + g->age) < CP_CHILD_AGE && *(const int *)(r + g->health) > 0
+           && *(const int *)(r + g->sick) == 0 && *(const int *)(r + g->carried) == g->nothing;
+}
+
+/* The tag words.  A New Home has none: The Lost Children's, translatable.  The Lost Children: its own 'Playing tag -
+   "It" ' (0x48B4A4) and its text table's "Playing tag" (0x15E through 0x441680 on the game's +0xE574F0), as
+   0x455CF0 gives them. */
+static void old_words(const old_game *g, unsigned char *array, unsigned char *r, int it) {
+    if (g == &VV1) {
+        if (it) {
+            put_text(r + g->text, "vvfp.children_play/vvfp_children_play.IT_WORDS.s0", IT_WORDS);
+        } else {
+            put_text(r + g->text, "vvfp.children_play/vvfp_children_play.TAG_WORDS.s0", TAG_WORDS);
+        }
+    } else if (it) {
+        lstrcpynA((char *)(r + g->text), (const char *)(UINT_PTR)0x48B4A4u, CP_TEXT_BYTES);
+    } else {
+        void *table = *(void **)(array + 0xE574F0u);
+        const char *words = table != NULL ? (const char *)((tc1_fn)0x441680u)(table, NULL, 0x15E) : NULL;
+        lstrcpynA((char *)(r + g->text), words != NULL ? words : TAG_WORDS, CP_TEXT_BYTES);
+    }
+}
+
+static void old_run(const old_game *g, unsigned char *array, int i, const place *at) {
+    int x, y;
+    place_point(at, &x, &y);
+    old_queue(g, array, i, 3, x, y, 0, CP_TAG_SPEED);
+}
+
+/* Tag at the beach in A New Home and The Lost Children (The Lost Children's rule; see the top). 1 when it was
+   started. */
+static int old_tag(const old_game *g, unsigned char *array, int starter) {
+    int i, k, players = 0, hop, order[CP_TAG_RUNS];
+    for (i = 0; i < g->count; ++i) {
+        players += old_tag_player(g, old_record(g, array, i));
+    }
+    if (players < 2) {
+        return 0;
+    }
+    tag_order(g->beach_count, order);
+    hop = g == &VV2 && !dislikes(old_record(g, array, starter) + 0x6E8, 62, CP_JUMPING);
+    for (i = 0; i < g->count; ++i) {
+        unsigned char *r = old_record(g, array, i);
+        if (i != starter && !old_tag_player(g, r)) {
+            continue;
+        }
+        ((tc1_fn)g->stop)(array, NULL, i);
+        old_words(g, array, r, i == starter);
+        old_run(g, array, i, &g->beach[0]);
+        old_queue(g, array, i, 5, 0, 0, in_range(10, 4), 0);
+        if (hop) {
+            old_queue(g, array, i, 0xA, 0, 0, 0, 0);
+        }
+        for (k = 0; k < CP_TAG_RUNS; ++k) {
+            old_run(g, array, i, &g->beach[order[k]]);
+        }
+        if (hop) {
+            old_queue(g, array, i, 0xA, 0, 0, 0, 0);
+        }
+    }
+    return 1;
+}
 
 /* Sandcastles in A New Home and The Lost Children (the port of The Secret City's 0x44DE40). */
-static void old_sandcastles(const old_game *g, const place *beach, const char *stem, unsigned char *array, int i) {
-    const place *at = &beach[game_rand(3)];
+static void old_sandcastles(const old_game *g, const char *stem, unsigned char *array, int i) {
+    const place *at = &g->beach[game_rand(3)];
     unsigned char *r = old_record(g, array, i);
     int round;
     put_text(r + g->text, stem, SAND_WORDS);
     for (round = 0; round < 6; ++round) {
-        int y = in_range(at->y_base, at->y_spread) * at->y_times;
-        int x = in_range(at->x_base, at->x_spread) * at->x_times;
+        int x, y;
+        place_point(at, &x, &y);
         old_queue(g, array, i, 3, x, y, 0, CP_WALK_SPEED);
         if (game_rand(100) < 20) {
             old_queue(g, array, i, 2, 0, 0, in_range(5, 10), 0);
@@ -213,26 +300,22 @@ static void old_sandcastles(const old_game *g, const place *beach, const char *s
    builds it when missing (a getter called from a hook can run inside a constructor: the New Believers start-up
    crash, 2026-11-18).  The game has its text by the time villagers play; 0: no words. */
 typedef struct new_game {
-    UINT_PTR strings_word, lookup, copy, stop, act, walk, last, start;
+    UINT_PTR strings_word, lookup, copy, stop, act, walk, wait, last, start;
     int running, tag_id, it_id;
     unsigned int text, in_use, health, age, sick, carried, dislike, chief, corpse;
     unsigned int stride, records_from;   /* records = manager + records_from */
+    const place *beach;
+    int beach_count;
 } new_game;
 
-static const new_game VV3 = { 0x593A74u, 0x42F190u, 0x46F780u, 0x460F70u, 0x455570u, 0x4611B0u, 0x461B50u, 0x461BF0u,
-                              0x94, 0x190, 0x191,
+static const new_game VV3 = { 0x593A74u, 0x42F190u, 0x46F780u, 0x460F70u, 0x455570u, 0x4611B0u, 0x461250u, 0x461B50u,
+                              0x461BF0u, 0x94, 0x190, 0x191,
                               0xF28u, 0xF10u, 0xE78u, 0xDC4u, 0xE89u, 0xF20u, 0xFC0u, 0xE80u, 0u,
-                              0x1F8Cu, 0x14u };
-static const new_game VV4 = { 0x4DFF28u, 0x44D3D0u, 0x4724E0u, 0x468C60u, 0x45DEC0u, 0x469050u, 0x469EC0u, 0x46A030u,
-                              0x46, 0x1EB, 0x1EC,
+                              0x1F8Cu, 0x14u, VV3_BEACH, 3 };
+static const new_game VV4 = { 0x4DFF28u, 0x44D3D0u, 0x4724E0u, 0x468C60u, 0x45DEC0u, 0x469050u, 0x4691D0u, 0x469EC0u,
+                              0x46A030u, 0x46, 0x1EB, 0x1EC,
                               0x1CE4u, 0x1CC4u, 0x1C40u, 0x1B8Cu, 0x1C48u, 0x1CDCu, 0x1E6Cu, 0u, 0x1CC7u,
-                              0x2E3Cu, 0x44u };
-
-/* The six places of "Running around" (The Secret City 0x4444B0, The Tree of Life 0x450F10: the same six). */
-static const place RUNNING[6] = {
-    { 0x3B4, 0x20, 1, 0x3B8, 0x20, 1 }, { 0x2F5, 0x1E, 1, 0x3C5, 0x20, 1 }, { 0x2CB, 0x1E, 1, 0x428, 0x20, 1 },
-    { 0x3A4, 0x22, 1, 0x4AD, 0x24, 1 }, { 0x41C, 0x24, 1, 0x428, 0x24, 1 }, { 0x3DA, 0x24, 1, 0x3EB, 0x26, 1 },
-};
+                              0x2E3Cu, 0x44u, VV4_BEACH, 4 };
 
 static void new_table(const new_game *g, unsigned char **records, int *count) {
     unsigned int rva, slots;
@@ -272,11 +355,13 @@ static void new_player(const new_game *g, unsigned char *r, int it, const int *o
     if (words != NULL) {
         ((copy_fn)g->copy)((char *)(r + g->text), words, 0x27);
     }
-    for (k = 0; k < 6; ++k) {
-        const place *at = &RUNNING[order[k]];
-        int y = in_range(at->y_base, at->y_spread);
-        int x = in_range(at->x_base, at->x_spread);
+    for (k = -1; k < CP_TAG_RUNS; ++k) {
+        int x, y;
+        place_point(&g->beach[k < 0 ? 0 : order[k]], &x, &y);
         ((tc4_fn)g->walk)(r, NULL, x, y, CP_TAG_SPEED, 0);
+        if (k < 0) {
+            ((tc1_fn)g->wait)(r, NULL, in_range(10, 4));
+        }
     }
     if (g == &VV3) {
         ((tc4_fn)g->last)(r, NULL, 1, 0, 1, 0);
@@ -287,10 +372,11 @@ static void new_player(const new_game *g, unsigned char *r, int it, const int *o
     }
 }
 
-/* Tag in The Secret City and The Tree of Life (The Lost Children's rule; see the top). 1 when it was started. */
+/* Tag at the beach in The Secret City and The Tree of Life (The Lost Children's rule; see the top). 1 when it was
+   started. */
 static int new_tag(const new_game *g, unsigned char *starter) {
     unsigned char *records;
-    int count, i, players = 0, order[6];
+    int count, i, players = 0, order[CP_TAG_RUNS];
     new_table(g, &records, &count);
     for (i = 0; i < count; ++i) {
         players += new_tag_player(g, records + (size_t)i * g->stride);
@@ -298,14 +384,7 @@ static int new_tag(const new_game *g, unsigned char *starter) {
     if (players < 2) {
         return 0;
     }
-    for (i = 0; i < 6; ++i) {
-        order[i] = i;
-    }
-    for (i = 5; i > 0; --i) {
-        int j = game_rand(i + 1), t = order[i];
-        order[i] = order[j];
-        order[j] = t;
-    }
+    tag_order(g->beach_count, order);
     new_player(g, starter, 1, order);
     for (i = 0; i < count; ++i) {
         unsigned char *r = records + (size_t)i * g->stride;
@@ -343,12 +422,12 @@ static int __fastcall pick1(void *self, void *edx, int arg) {
         unsigned char *r = old_record(&VV1, (unsigned char *)self, arg);
         if (*(const int *)(r + 0x36C) != 0xC7) {          /* the Golden Child: his own branch */
             slot = game_rand(CP_SLOTS);
-            if (slot == CP_SLOT_TAG && vv1_tag((unsigned char *)self, arg)) {
+            if (slot == CP_SLOT_TAG && old_tag(&VV1, (unsigned char *)self, arg)) {
                 return 1;
             }
             if (slot == CP_SLOT_SAND) {
-                old_sandcastles(&VV1, VV1_BEACH, "vvfp.children_play/vvfp_children_play.SAND_WORDS.s0",
-                                (unsigned char *)self, arg);
+                old_sandcastles(&VV1, "vvfp.children_play/vvfp_children_play.SAND_WORDS.s0", (unsigned char *)self,
+                                arg);
                 return 1;
             }
         }
@@ -356,13 +435,12 @@ static int __fastcall pick1(void *self, void *edx, int arg) {
         unsigned char *r = old_record(&VV2, (unsigned char *)self, arg);
         if (!dislikes(r + 0x6E8, 62, CP_PLAYING)) {
             slot = game_rand(CP_SLOTS);
-            if (slot == CP_SLOT_TAG) {
-                ((tc1_fn)0x455CF0u)(self, NULL, arg);
+            if (slot == CP_SLOT_TAG && old_tag(&VV2, (unsigned char *)self, arg)) {
                 return 1;
             }
             if (slot == CP_SLOT_SAND) {
-                old_sandcastles(&VV2, VV2_BEACH, "vvfp.children_play/vvfp_children_play.SAND_WORDS.s0",
-                                (unsigned char *)self, arg);
+                old_sandcastles(&VV2, "vvfp.children_play/vvfp_children_play.SAND_WORDS.s0", (unsigned char *)self,
+                                arg);
                 return 1;
             }
         }

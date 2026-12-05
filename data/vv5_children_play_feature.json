@@ -21,7 +21,7 @@
     {
       "source": "assets/children_play/VVFP Children Play.dll",
       "destination": "VVFP Children Play.dll",
-      "sha256": "D959E99B4FB771201E2956959E0AA82BDD92B3162ACF3B76C8205760CDDA2B35"
+      "sha256": "80E99EBAE581A5D8DE63DE0F8BCA09AC190EEAA17CB69A62618A5DCEFA60F2FB"
     }
   ],
   "patches": [],
