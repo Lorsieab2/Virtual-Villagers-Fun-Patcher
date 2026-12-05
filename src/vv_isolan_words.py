@@ -38,6 +38,8 @@ REPLACED = {
     "Replaced a Heathen who died of starvation": "Replaced an Isolan who died of starvation",
     # a camp child made in the place of one who grew up (Heathen Tribe Expansion and Evolution, v1.35.101)
     "Replaced a Heathen child who grew up": "Replaced an Isolan child who grew up",
+    # a puzzle Heathen made again while the puzzle is unsolved (the owner, 2026-12-05)
+    "Replaced a puzzle Heathen before the puzzle was solved": "Replaced a puzzle Isolan before the puzzle was solved",
 }
 
 # Heathen Tribe Expansion and Evolution (v1.35.101; native/shared/heathen_evo.h HE_ARRIVED_*): a new Heathen's
