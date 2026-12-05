@@ -516,9 +516,10 @@ class Installs(_Base):
         camp.write(last + SICK, b"\x01")
         self.assertEqual(camp.unit(last, HE_LIFE_IDLE | HE_LIFE_ROW), KEEP_SICK | HANDLED)
         camp.write(last + SICK, b"\x00")
-        camp.pick(last)
-        self.assertEqual(camp.started, [last])
-        self.assertEqual(camp.stock_ai, [])
+        # One pick can be the camp's own life (the stock Heathen AI, by the time-out share and the cool-downs); one
+        # of a few picks queues a look.
+        self.picks(camp, last, 10, advance=False)
+        self.assertIn(last, camp.started)
 
 
 @unittest.skipIf(_skip(), _skip() or "")
