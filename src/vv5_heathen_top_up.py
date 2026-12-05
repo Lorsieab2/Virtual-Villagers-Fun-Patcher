@@ -14,7 +14,7 @@ once (native/shared/heathen_evo.h HE_TOPUP_*):
     Documents\\LDW\\<game>\\Virtual Villagers Fun Patcher\\Save <S>\\Data\\Heathen Tribe\\Heathen Top-up - Save <S>.dat
     header  'VHU1', version 1, game 5, count 1, slot   (five little-endian words), then one word: how many.
 When that village is next played, "VVFP Heathen Aging.dll" deletes the file and adds that many Heathens as the
-tribe's ordinary arrivals (groups of at most four, each with its Arrived record), as far as the tribe size and the
+tribe's ordinary arrivals (groups of at most five, each with its Arrived record), as far as the tribe size and the
 room kept for believers let in -- never before The Last Heathen while no Heathen lives.  Refused while the game
 runs.  Ticking it again before playing replaces the request; it never adds twice.
 """
