@@ -68,7 +68,15 @@
   ],
   "description": "A huge cloud of fruit bats has settled on the noni bushes near the encampment.",
   "label_case": "title",
-  "exact_amounts": true
+  "exact_amounts": true,
+  "description_variants": [
+   {
+    "if": {
+     "patch": "guardians_of_isola"
+    },
+    "description": "A huge cloud of fruit bats has settled on the noni bushes near the village camp."
+   }
+  ]
  },
  "requirement": {
   "min_eligible": 1
@@ -88,6 +96,15 @@
    "name": "The setup",
    "text": "A huge cloud of fruit bats has settled on the noni bushes near the encampment. (name1) has never seen so many in (his/her) life.",
    "src": "L325",
+   "variants": [
+    {
+     "if": {
+      "patch": "guardians_of_isola"
+     },
+     "text": "A huge cloud of fruit bats has settled on the noni bushes near the village camp. (name1) has never seen so many in (his/her) life.",
+     "src": "L325"
+    }
+   ],
    "choices": [
     {
      "label": "Watch Them",

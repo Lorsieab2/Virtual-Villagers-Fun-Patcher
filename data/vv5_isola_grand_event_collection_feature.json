@@ -214,7 +214,7 @@
     {
       "source": "assets/event_collection/vv5/manifest-dr_he.txt",
       "destination": "Events/dr_he.lst",
-      "sha256": "048ACCC7E8C541C96279494B6FB78AF87DBA90E0941BC4FD637806C53209B707"
+      "sha256": "01FF9920443DC68DEF7CEAFF09AECD2920702998F7A19914407EE86D4DE5D703"
     },
     {
       "source": "assets/event_collection/vv5/manifest-dr_hea.txt",
@@ -774,7 +774,7 @@
     {
       "source": "assets/event_collection/vv5/manifest-st_heathen_.txt",
       "destination": "Events/st_heathen_.lst",
-      "sha256": "610F06ABDA1E9236242D637193C4EDB7CC63FADAECCE6656F4F941780031B65D"
+      "sha256": "F5177B17D6E5C4DC04C1984C79460A7D758C6E9F2FFD80C10B94055527E3B3E7"
     },
     {
       "source": "assets/event_collection/vv5/manifest-st_horizon.txt",
@@ -1244,7 +1244,7 @@
     {
       "source": "assets/event_collection/vv5/living-st_heathen_.pak",
       "destination": "Events/st_heathen_.pak",
-      "sha256": "35F79D03E5B97E0BD49599233BB2A6D9E76E38785020DA3F5834EE008E20019A"
+      "sha256": "302B0220810C9C31D077467329168C5AF9742456EF90F450161E02C98635DF5E"
     },
     {
       "source": "assets/event_collection/vv5/living-st_horizon.pak",
@@ -10984,7 +10984,7 @@
     {
       "source": "assets/event_collection/he01_quiet_hour_encampment.cieg",
       "destination": "Events/4483.cieg",
-      "sha256": "2A794CF8A4FAB5B1DDF08DF222614870E35736B05BCABFB0BCE72EF5BA9894FE"
+      "sha256": "A7A2CC4590E00A06180B617E269EA499A454C6CE2723FAF3B2CE65303BAFA789"
     },
     {
       "source": "assets/event_collection/he02_flowers_mud_hut.cieg",
@@ -10999,22 +10999,22 @@
     {
       "source": "assets/event_collection/he04_song_ones_before.cieg",
       "destination": "Events/4486.cieg",
-      "sha256": "92D1DFCCAF24C0FE83EB5727384552C27756E6E874E43BBE3EA1EAEB1493A26F"
+      "sha256": "C619FAACA0E1D116A237058BE3BFB1B66525DE12C47AB4443503E7AF8AFB69FD"
     },
     {
       "source": "assets/event_collection/he05_visit_mausoleum.cieg",
       "destination": "Events/4487.cieg",
-      "sha256": "69AD94A7BB08FD6FF6A7A7EC6D64C29B2984D49CCEA831DD23E539FDD86B93F2"
+      "sha256": "0C4B3F9134B4ED3A1A3F75CC55535BCE591E32B6C2F3B18F71E56FE14BCE4CE5"
     },
     {
       "source": "assets/event_collection/he06_carved_post.cieg",
       "destination": "Events/4488.cieg",
-      "sha256": "D864A75FEA4817255E54C3A50550CA4FBE94EB0212EFE80A0A08A16E051BA476"
+      "sha256": "9AAF87BADEBA3C45D226A9087752A0102E180D86DE459100BC2AABDAB93A9B7F"
     },
     {
       "source": "assets/event_collection/he07_child_asks_about_hut.cieg",
       "destination": "Events/4489.cieg",
-      "sha256": "FF19A91EFDC13283737A1ECB8867D8BBB0007A56558C9A7A68C70D654790FC03"
+      "sha256": "0DDC276F1D44F83FD9E07FFCE71896C72D54C87A976EB95A9004C5F600F962C0"
     },
     {
       "source": "assets/event_collection/he08_stones_stream.cieg",
@@ -11029,7 +11029,7 @@
     {
       "source": "assets/event_collection/he10_heathen_day_honor.cieg",
       "destination": "Events/4492.cieg",
-      "sha256": "552A339BB52164F40AC0BDB043B5A647592B95A1E79F5B5E88BD8A2496B5A0B2"
+      "sha256": "7A767ED4E8E17E063D5B1E35F1A1B313876F25EC20416BC91D943571DAA1240B"
     },
     {
       "source": "assets/event_collection/he11_name_nobody_remembers.cieg",
@@ -11059,7 +11059,7 @@
     {
       "source": "assets/event_collection/he16_straw_hat_encampment.cieg",
       "destination": "Events/4498.cieg",
-      "sha256": "CB18F1B23CF3458AAB2D1D5BE8B4422C831D5AAEF8F329D67395D71B2804EF50"
+      "sha256": "4E9F82023309D82D1CD9AE4888FF3592AD8128FB802BFD433AAFF113B8888D67"
     },
     {
       "source": "assets/event_collection/he17_strange_nectar_camp.cieg",
@@ -11069,7 +11069,7 @@
     {
       "source": "assets/event_collection/he18_heathen_children_fruit.cieg",
       "destination": "Events/4500.cieg",
-      "sha256": "EE002717A8F84C37A6B44F67F7B6475B6242F217F3D143EB2BCF6119F2C67BA1"
+      "sha256": "77D92550219842E8BE8EAA197A68BC7B8BF054BCC66D2F6438DA54B88C00F5BA"
     },
     {
       "source": "assets/event_collection/he19_doing_their_own_way.cieg",
@@ -11089,17 +11089,17 @@
     {
       "source": "assets/event_collection/he22_cold_snap_camp.cieg",
       "destination": "Events/4504.cieg",
-      "sha256": "622594EE252D42C5069C9F565707BA318D45152CAD26E4A3655D06DC477FE16B"
+      "sha256": "E527BC2D0AB0688F0249B7250D2918DE02A9710E4C31284F970E29FBEA7B0A37"
     },
     {
       "source": "assets/event_collection/he23_mushroom_day_encampment.cieg",
       "destination": "Events/4505.cieg",
-      "sha256": "627AB491CD522519C3ECB64DCA64C17854124290D843BC6BD92C0E8810BB1696"
+      "sha256": "24359C169DED467952F240D0E454FC906C4948D3AB3AE3DB46C72836806D6581"
     },
     {
       "source": "assets/event_collection/he24_heathens_remembrance.cieg",
       "destination": "Events/4506.cieg",
-      "sha256": "F1D9599B7DA1985297CDA56EF67B684A78BE95CE88B776EFED8D35BB71E08E73"
+      "sha256": "F96EF3F99C8C54128276CB9A850B6363A6430C47D23BA767FE8CE6DF984EB97B"
     },
     {
       "source": "assets/event_collection/he25_heathen_toy_lost_found.cieg",
@@ -11159,7 +11159,7 @@
     {
       "source": "assets/event_collection/he36_pig_camp.cieg",
       "destination": "Events/4518.cieg",
-      "sha256": "779CA4D606D12BF4C6973347B070992F8788883BA85C0605C1FC7E7E5CBC5613"
+      "sha256": "588D4FE33FEBFB07715533B2CDA8BFDBDA106919AB361FFE6911A087E728D337"
     },
     {
       "source": "assets/event_collection/he37_mending_day.cieg",
@@ -11204,7 +11204,7 @@
     {
       "source": "assets/event_collection/he45_camp_night.cieg",
       "destination": "Events/4527.cieg",
-      "sha256": "B711D3ED9118917488A7124FCA619F794BEC87FB1B9BA0BCC775FA5EDF60A60C"
+      "sha256": "4586FF017220384856F8F4348ECF99E2CDD7455F33A5CDC3E1E744056FE3D20A"
     },
     {
       "source": "assets/event_collection/hea01_count_four_count.cieg",

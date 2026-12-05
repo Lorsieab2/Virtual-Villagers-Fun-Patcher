@@ -51,7 +51,15 @@
   ],
   "description": "A cold fog has rolled in overnight and the encampment's fire has gone out.",
   "label_case": "title",
-  "exact_amounts": true
+  "exact_amounts": true,
+  "description_variants": [
+   {
+    "if": {
+     "patch": "guardians_of_isola"
+    },
+    "description": "A cold fog has rolled in overnight and the village camp's fire has gone out."
+   }
+  ]
  },
  "requirement": {
   "min_eligible": 2
@@ -75,6 +83,15 @@
    "name": "The setup",
    "text": "A cold fog rolls in from the sea overnight and the encampment's fire has gone out. (subject) and (friend) are the first ones up.",
    "src": "L397",
+   "variants": [
+    {
+     "if": {
+      "patch": "guardians_of_isola"
+     },
+     "text": "A cold fog rolls in from the sea overnight and the village camp's fire has gone out. (subject) and (friend) are the first ones up.",
+     "src": "L397"
+    }
+   ],
    "choices": [
     {
      "label": "Relight the Fire Together",
@@ -135,5 +152,8 @@
    ],
    "auto_text": true
   }
- }
+ },
+ "patches": [
+  "guardians_of_isola"
+ ]
 }
