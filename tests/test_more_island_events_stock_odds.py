@@ -305,9 +305,13 @@ class TheMechanicsPages(unittest.TestCase):
         gone = int(re.search(r"#define SC_MAX_GONE (\d+)", source).group(1))
         self.assertEqual((gm.REPLACE_PERCENT, gm.REPLACE_MIN_POPULATION, gm.REPLACE_MAX_GONE),
                          (percent, population, gone))
-        self.assertEqual((percent, population, gone), (50, 61, 2))     # the owner, 2026-11-27
+        self.assertEqual((percent, population, gone), (30, 61, 2))     # the owner, 2026-11-27; 30 unless moved (12-05)
         self.assertNotIn("SC_REPLACE_PERCENT_MIN", source)             # no chance of its own rolled first any more
-        self.assertIn("sc_rand(in->game, 100) < SC_REPLACE_PERCENT", source)
+        self.assertIn("sc_rand(in->game, 100) < sc_replace_percent()", source)   # the player's slider, one roll
+        self.assertIn('cg_installed_percent("# event_replace_percent=", SC_REPLACE_PERCENT)', source)
+        import vv_fun_patcher as vfp
+        self.assertEqual((vfp.EVENT_REPLACE_DEFAULT, vfp.EVENT_REPLACE_OWNERS_DEFAULT), (percent, 50))
+        self.assertEqual(gm.REPLACE_OWNERS_PERCENT, vfp.EVENT_REPLACE_OWNERS_DEFAULT)
 
 
 if __name__ == "__main__":

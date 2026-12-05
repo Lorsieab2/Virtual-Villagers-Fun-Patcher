@@ -115,8 +115,9 @@ if step == "set":
                       "filters": sorted(patch_vars[str(w.cget("variable"))] for w in filters),
                       "buttons": sorted(str(w.cget("text")) for w in widgets if isinstance(w, ttk.Button))}
         if key == "vv5_mie":
-            spin = next(w for w in widgets if isinstance(w, ttk.Spinbox))
-            spin.set("55")                      # typed, then the window closed straight away
+            spins = [w for w in widgets if isinstance(w, ttk.Spinbox)]
+            spins[0].set("43")                  # the replacement chance, typed: kept to a step of 5 (45)
+            spins[1].set("55")                  # the partner carry, typed, then the window closed straight away
             filters[0].invoke()
             found[key]["ticked"] = patch_vars[str(filters[0].cget("variable"))]
         if key == "vv2_unicode_font":
@@ -175,12 +176,20 @@ if step == "set":
     out["main_enabled"] = not app.wm_attributes("-disabled")
 else:
     out["partner"] = app._partner_carry()
+    out["replace"] = app._event_replace()
     out["font"] = app.unicode_font_var.get()
     out["solidarity"] = app.solidarity_var.get()
     out["ticked"] = sorted(pid for pid, v in app.fun_patch_vars.items() if v.get() and "_filter_f" in pid)
     import vv_fun_patcher
     out["heathen"] = vv_fun_patcher.heathen_evolution()
     out["skin"] = vv_fun_patcher.skin_tone_preferred()
+    out["replace_written"] = vv_fun_patcher.event_replace_percent()
+    app._default_fun_patches()
+    out["replace_defaults"] = [app._event_replace(), vv_fun_patcher.event_replace_percent()]
+    app._owners_default_fun_patches()
+    out["replace_owners"] = [app._event_replace(), vv_fun_patcher.event_replace_percent()]
+    app._select_all_fun_patches()
+    out["replace_select_all"] = app._event_replace()
 app.destroy()
 print(json.dumps(out))
 """
@@ -234,7 +243,8 @@ class PatchSettingsWindows(unittest.TestCase):
                 self.assertTrue(window["closed"])
                 if key.endswith("_mie"):
                     game = key[:3]
-                    self.assertEqual((window["scales"], window["spinboxes"], window["fonts"]), (1, 1, 0))
+                    # the island event replacement chance and the partner carry: a slider and a box each
+                    self.assertEqual((window["scales"], window["spinboxes"], window["fonts"]), (2, 2, 0))
                     self.assertEqual(window["filters"], [f"{game}_island_event_filter_f{n:02d}" for n in range(1, 29)])
                     self.assertIn("Custom Island Event Library...", window["buttons"])
                     self.assertIn("Show Player Events...", window["buttons"])
@@ -257,6 +267,8 @@ class PatchSettingsWindows(unittest.TestCase):
         saved = self.set["saved"]
         ticked = self.set["found"]["vv5_mie"]["ticked"]
         self.assertEqual(saved["partner_carry_percent"], 55)
+        self.assertEqual(saved["event_replace_percent"], 45)
+        self.assertEqual((self.read["replace"], self.read["replace_written"]), (45, 45))
         self.assertEqual(saved["unicode_font"], "Arial")
         self.assertEqual(saved["village_solidarity_strength"], 2.5)
         self.assertIn(ticked, saved["fun_patches"])
@@ -264,6 +276,13 @@ class PatchSettingsWindows(unittest.TestCase):
         self.assertEqual(self.read["font"], "Arial")
         self.assertEqual(self.read["solidarity"], 2.5)
         self.assertEqual(self.read["ticked"], [ticked])
+
+    def test_the_replacement_chance_follows_the_buttons(self):
+        """The owner (2026-12-05): "Slider, 50% in OD" -- Default Patches 30, Owner's Defaults 50, and the number the
+        next patch writes follows; Select All ticks rows and leaves every slider where it is."""
+        self.assertEqual(self.read["replace_defaults"], [30, 30])
+        self.assertEqual(self.read["replace_owners"], [50, 50])
+        self.assertEqual(self.read["replace_select_all"], 50)
 
     def test_the_heathen_settings_save_and_come_back(self):
         saved = self.set["saved"]

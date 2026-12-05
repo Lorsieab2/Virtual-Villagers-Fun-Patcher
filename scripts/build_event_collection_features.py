@@ -466,7 +466,9 @@ def compile_events(src: Path = DATA, only: set[str] | None = None) -> list[dict]
 
 
 # How the new events come (the owner, 2026-11-15 and 2026-11-27), the plain words every island-event row says.
-PLAIN = ("Each natural island event has a 50% chance to be one of these instead (never a rescue event or the "
+PLAIN = ("Each natural island event has a 30% chance (the island event replacement chance, a slider in the More "
+         "Island Events and Creator row's Settings: 0 to 100%, 30% unless moved, 50% in Owner's Defaults) to be one "
+         "of these instead (never a rescue event or the "
          "two opening events). Every event can come at any population, but while the village has fewer than 61 "
          "villagers an event that can kill or make disappear more than 2 villagers in one of its endings is left "
          "out (a lost pregnancy counts as no one). From 61 villagers the food and tech points they give or take "
@@ -672,7 +674,8 @@ def row(game: int, files: list[tuple[str, str, bytes]], count: int, living_count
             "Story / Cheat Upgrades (native/vvfp_story_upgrades/story_collection.inc), once for each natural island "
             "event, 3 seconds before it is due with nothing armed or on its way (and no God Power armed in New "
             "Believers): past the two opening events and outside trouble (the stock rescue predicate, little food, "
-            "much sickness, few grown villagers), the game's own random routine passes 50 in 100 (SC_REPLACE_PERCENT), "
+            "much sickness, few grown villagers), the game's own random routine passes the player's chance in 100 "
+            "(\"# event_replace_percent=N\" in the installed patches' list, 30 when none: SC_REPLACE_PERCENT), "
             "and one new event is armed in the natural one's place; below 61 villagers (the living "
             "villagers the game lists and the babies being carried; New Believers' believers only) an event one of "
             "whose endings can kill or make disappear more than 2 villagers is left out of the draw (unless No Safeguards "
