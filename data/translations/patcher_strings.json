@@ -75918,6 +75918,72 @@
    "route": "key"
   },
   {
+   "stem": "vvfp.heathen_life/vvfp_heathen_life.label.hospital_go",
+   "english": "Going to the hospital, sick",
+   "games": [
+    "vv5"
+   ],
+   "mechanism": "a",
+   "context": "Heathen Tribe Expansion and Evolution: a Heathen's Details text (\"VVFP Heathen Life.dll\")",
+   "notes": "drawn by the game's text routine; at most 38 bytes",
+   "route": "key"
+  },
+  {
+   "stem": "vvfp.heathen_life/vvfp_heathen_life.label.hospital_at",
+   "english": "Recovering at the hospital",
+   "games": [
+    "vv5"
+   ],
+   "mechanism": "a",
+   "context": "Heathen Tribe Expansion and Evolution: a Heathen's Details text (\"VVFP Heathen Life.dll\")",
+   "notes": "drawn by the game's text routine; at most 38 bytes",
+   "route": "key"
+  },
+  {
+   "stem": "vvfp.heathen_life/vvfp_heathen_life.label.medicine_go",
+   "english": "Going to study medicine",
+   "games": [
+    "vv5"
+   ],
+   "mechanism": "a",
+   "context": "Heathen Tribe Expansion and Evolution: a Heathen's Details text (\"VVFP Heathen Life.dll\")",
+   "notes": "drawn by the game's text routine; at most 38 bytes",
+   "route": "key"
+  },
+  {
+   "stem": "vvfp.heathen_life/vvfp_heathen_life.label.medicine_at",
+   "english": "Practising Healing: studying medicine",
+   "games": [
+    "vv5"
+   ],
+   "mechanism": "a",
+   "context": "Heathen Tribe Expansion and Evolution: a Heathen's Details text (\"VVFP Heathen Life.dll\")",
+   "notes": "drawn by the game's text routine; at most 38 bytes",
+   "route": "key"
+  },
+  {
+   "stem": "vvfp.heathen_life/vvfp_heathen_life.label.exercise_go",
+   "english": "Going to do exercise",
+   "games": [
+    "vv5"
+   ],
+   "mechanism": "a",
+   "context": "Heathen Tribe Expansion and Evolution: a Heathen's Details text (\"VVFP Heathen Life.dll\")",
+   "notes": "drawn by the game's text routine; at most 38 bytes",
+   "route": "key"
+  },
+  {
+   "stem": "vvfp.heathen_life/vvfp_heathen_life.label.exercise_at",
+   "english": "Practising Building: doing exercise",
+   "games": [
+    "vv5"
+   ],
+   "mechanism": "a",
+   "context": "Heathen Tribe Expansion and Evolution: a Heathen's Details text (\"VVFP Heathen Life.dll\")",
+   "notes": "drawn by the game's text routine; at most 38 bytes",
+   "route": "key"
+  },
+  {
    "stem": "vvfp.heathen_life/vvfp_heathen_life.label.wait_healer",
    "english": "Waiting for the healer",
    "games": [

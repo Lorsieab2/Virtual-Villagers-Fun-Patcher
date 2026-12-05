@@ -33,6 +33,9 @@ NO_GRAVE_ISOLANS = "no grave (died among the Isolans: nothing was left)"
 REPLACED = {
     "Replaced a Heathen who died of old age": "Replaced an Isolan who died of old age",
     "Replaced a Heathen lost in an island event": "Replaced an Isolan lost in an island event",
+    # one who died of disease or starvation (Heathen Tribe Expansion, the owner's 2026-12-04 deaths rule)
+    "Replaced a Heathen who died of disease": "Replaced an Isolan who died of disease",
+    "Replaced a Heathen who died of starvation": "Replaced an Isolan who died of starvation",
     # a camp child made in the place of one who grew up (Heathen Tribe Expansion and Evolution, v1.35.101)
     "Replaced a Heathen child who grew up": "Replaced an Isolan child who grew up",
 }

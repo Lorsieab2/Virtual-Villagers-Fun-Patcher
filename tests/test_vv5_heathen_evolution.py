@@ -1232,6 +1232,94 @@ class LifeBridge(unittest.TestCase):
                 self.assertEqual(v.life_calls, [])
 
 
+FOOD = 0x51D34C
+HE_LIFE_HANDLED, HE_LIFE_DIES, HE_LIFE_STARVED = 2, 4, 8
+
+
+@unittest.skipIf(_skip(), _skip() or "")
+class DeathsFromLife(unittest.TestCase):
+    """The owner, 2026-12-04: "nonprotected heathens can die from events, starvation, disease like normal villagers."
+    and, on replacing them in a famine, "Only after food is back".  Heathen Life's HE_LIFE_DIES (HE_LIFE_STARVED: of
+    starvation) is a death by gone() with the game's cause; while the food store is 0 its replacement is owed, then
+    made once there is food, its Arrived record saying the real cause."""
+
+    def _village(self, food: int) -> tuple[Evo, int, int]:
+        v = Evo(life=True)
+        h = v.villager(1, heathen=True)
+        other = v.villager(9, heathen=True, name="Other")   # another Heathen alive: never from nothing
+        v.look(1)
+        v.put32(FOOD, food)
+        return v, h, other
+
+    def test_starvation_in_a_famine_is_replaced_only_after_food_is_back(self):
+        v, h, other = self._village(0)
+        v.life_answer = HE_LIFE_HANDLED | HE_LIFE_DIES | HE_LIFE_STARVED
+        v.put32(h + AGE, 601)
+        v.life_tick()
+        self.assertEqual(v.i32(h, HEALTH), 0, "died")
+        self.assertEqual(v.created, [], "no replacement while the food store is 0")
+        v.life_answer = HE_LIFE_HANDLED
+        v.put32(other + AGE, 601)
+        v.life_tick()
+        self.assertEqual(v.created, [], "still none")
+        self.assertEqual(v.u32(FOOD), 0, "the food store is never changed")
+        v.put32(FOOD, 50)
+        v.put32(other + AGE, 602)
+        v.life_tick()
+        self.assertEqual(len(v.created), 1)
+        self.assertEqual(v.arrived[-1][1], "Replaced a Heathen who died of starvation")
+
+    def test_a_death_of_disease_with_food_is_replaced_at_once(self):
+        v, h, _other = self._village(400)
+        v.life_answer = HE_LIFE_HANDLED | HE_LIFE_DIES
+        v.put32(h + AGE, 601)
+        v.life_tick()
+        self.assertEqual(v.i32(h, HEALTH), 0)
+        self.assertEqual(len(v.created), 1)
+        self.assertEqual(v.arrived[-1][1], "Replaced a Heathen who died of disease")
+
+
+@unittest.skipIf(_skip(), _skip() or "")
+class DeathByAnotherPath(unittest.TestCase):
+    """Approved 2026-12-04 as a bug fix: a stock island event's damage (AddHealth 0x4758F0, e.g. 0x416F49 or the
+    group harm 0x470BF0) can take an ordinary Heathen to 0 health without gone(); the next look gives it gone()'s
+    bookkeeping as an island event's loss (the replacement, the partner), leaving the health and the body as the
+    game left them.  A save's old bodies are never taken for new deaths, and a puzzle Heathen stays the stock
+    game's."""
+
+    def test_a_heathen_seen_alive_then_dead_is_replaced_as_an_event_loss(self):
+        v = Evo()
+        h = v.villager(1, heathen=True)
+        v.villager(9, heathen=True, name="Other")
+        v.look(1)                                         # seen alive
+        v.put32(h + HEALTH, 0)                            # a stock event's AddHealth took the last point
+        v.look(9)
+        self.assertEqual(len(v.created), 1)
+        self.assertEqual(v.arrived[-1][1], "Replaced a Heathen lost in an island event")
+        self.assertEqual(v.read(h + PRESENT, 1), b"\x01", "the body is the game's")
+        v.look(9)
+        self.assertEqual(len(v.created), 1, "once")
+
+    def test_an_old_body_in_a_save_is_never_a_new_death(self):
+        v = Evo()
+        h = v.villager(1, heathen=True)
+        v.villager(9, heathen=True, name="Other")
+        v.put32(h + HEALTH, 0)                            # dead before the village was opened
+        v.look(9)
+        v.look(9)
+        self.assertEqual(v.created, [])
+
+    def test_a_puzzle_heathen_stays_the_stock_games(self):
+        v = Evo()
+        h = v.villager(1, heathen=True, role=12)
+        v.villager(9, heathen=True, name="Other")
+        v.look(1)
+        v.put32(h + HEALTH, 0)
+        v.look(9)
+        self.assertEqual(v.created, [])
+        self.assertEqual(v.i32(h, ROLE), 12)
+
+
 class OfflineFiles(unittest.TestCase):
     def test_copy_slot_retags_the_couples_file(self):
         import vv_copy_slot
@@ -1597,6 +1685,91 @@ class TopUpAndSmallTribes(unittest.TestCase):
         body = body[:body.index("\n}\n")]
         self.assertIn("2 * n <= g_tribe_max ? 4u : 4 * n <= 3 * g_tribe_max ? 3u : 2u", body)
         self.assertIn("* low / 2u", text, "in halves: x2, x1.5, x1 of the same 600,000 roll")
+
+
+CHIEF_AND_MASTERS = ((13, 16), (14, 13), (15, 9), (16, 5))      # (role, its puzzle): puzzle_of_role()
+
+
+@unittest.skipIf(_skip(), _skip() or "")
+class RecoveryFromTheChiefAndMasters(unittest.TestCase):
+    """The owner, 2026-12-04: "and the heathen population can recover from just the masters and the chief.", "oh and
+    heathen parents can embrace heathens and conceive children", "including the heathen mommy", then "Hey. Puzzle
+    heathens = vanilla game. Don't alter their puzzles or curing behavior".  A tribe of only the Chief and the
+    Masters grows back by arrivals (no minimum of ordinary Heathens); once their own puzzle is solved they embrace
+    and conceive as any Heathen; before it they keep the stock life; the Heathen Mommy's unsolved puzzle is the
+    infant she carries, so no new pregnancy ever replaces it."""
+
+    def _tribe(self, v: Evo) -> list[int]:
+        return [v.villager(k, heathen=True, role=role, sex=k % 2, name="Ka%d" % k)
+                for k, (role, _puzzle) in enumerate(CHIEF_AND_MASTERS)]
+
+    def test_a_tribe_of_only_the_chief_and_the_masters_grows_back_by_arrivals(self):
+        v = Evo(arrivals="10")
+        self._tribe(v)
+        _preset(v, [(0, 1), (2, 3)])                      # paired already: no pairing roll comes first
+        made = _force_arrival(v, *SINGLE)
+        self.assertEqual(len(made), 1, "an arrival with no ordinary Heathen left")
+        self.assertIn(v.created[0][1][7], (1, 2, 4, 5, 6), "an ordinary Heathen of the stock camp")
+
+    def _embrace(self, solved: bool) -> Evo:
+        v = Grow()
+        chief = v.villager(1, heathen=True, sex=0, role=13, name="Kalo")
+        master = v.villager(2, heathen=True, sex=1, role=14, name="Mele")
+        if solved:
+            v.solve(16)
+            v.solve(13)
+        _preset(v, [(1, 2)])
+        v.look(1)
+        v.seed(first_output((1200000, lambda r: True), (600000, lambda r: r < 1000), (2, 1)))
+        v.behaviours.clear()
+        v.credit(chief, 1)
+        v.spots[chief] = v.spots[master] = (400, 400)
+        v.look(1)
+        return v
+
+    def test_once_their_puzzles_are_solved_the_chief_and_a_master_are_parents(self):
+        v = self._embrace(solved=True)
+        self.assertEqual(len(v.conceived), 1, "the game's own embrace and conception")
+        self.assertEqual(len(v.conceptions), 1, "the Conception record (births are never logged)")
+
+    def test_before_their_puzzles_are_solved_they_keep_the_stock_life(self):
+        v = self._embrace(solved=False)
+        self.assertEqual(v.conceived, [])
+        self.assertEqual(v.behaviours, [], "no embrace walk")
+
+    def test_the_heathen_mommys_puzzle_infant_is_never_replaced(self):
+        v = Grow()
+        man = v.villager(1, heathen=True, sex=0, name="Kalo")
+        mommy = v.villager(2, heathen=True, sex=1, role=17, name="Mele")
+        v.put32(mommy + PREGNANT, 1)                      # carrying her puzzle's infant
+        v.put32(mommy + LITTER, 1)
+        carried = v.read(mommy + PREGNANT, 4)
+        _preset(v, [(1, 2)])
+        v.look(1)
+        v.seed(first_output((1200000, lambda r: True), (600000, lambda r: r < 1000), (2, 1)))
+        v.behaviours.clear()
+        v.credit(man, 1)                                  # a conception roll that hits: nobody free to embrace
+        v.spots[man] = v.spots[mommy] = (400, 400)
+        v.look(1)
+        self.assertEqual(v.conceived, [])
+        self.assertEqual(v.behaviours, [], "no embrace walk")
+        self.assertEqual(v.read(mommy + PREGNANT, 4), carried, "her pregnancy field is her puzzle's")
+
+    def test_after_her_puzzle_the_heathen_mommy_conceives_like_any_heathen(self):
+        # The owner, 2026-12-04, on the Mommy: "After her puzzle".
+        v = Grow()
+        man = v.villager(1, heathen=True, sex=0, name="Kalo")
+        mommy = v.villager(2, heathen=True, sex=1, role=17, name="Mele")
+        v.solve(17)
+        _preset(v, [(1, 2)])
+        v.look(1)
+        v.seed(first_output((1200000, lambda r: True), (600000, lambda r: r < 1000), (2, 1)))
+        v.credit(man, 1)
+        v.spots[man] = v.spots[mommy] = (400, 400)
+        v.look(1)
+        self.assertEqual([c for c, _ in v.conceived], [mommy])
+        self.assertEqual(len(v.conceptions), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

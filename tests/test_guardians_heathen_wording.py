@@ -254,6 +254,8 @@ LOG_PAIRS = {
     "no grave (died among the Heathens: nothing was left)": "no grave (died among the Isolans: nothing was left)",
     "Replaced a Heathen who died of old age": "Replaced an Isolan who died of old age",
     "Replaced a Heathen lost in an island event": "Replaced an Isolan lost in an island event",
+    "Replaced a Heathen who died of disease": "Replaced an Isolan who died of disease",
+    "Replaced a Heathen who died of starvation": "Replaced an Isolan who died of starvation",
     "Replaced a Heathen child who grew up": "Replaced an Isolan child who grew up",
     "Heathens Converted": "Isolans Converted",
     "Former Heathen (blue mask)": "Former Isolan (blue mask)",
@@ -304,7 +306,8 @@ class TheLogWords(unittest.TestCase):
         checks = {
             "vvfp_cause_of_death/cod_arrivals.inc": "lstrcpynA(arrivals[i].how, vv5_word_converted(), ARRIVAL_HOW);",
             "vvfp_cause_of_death/cod_cie_words.inc": "cod_log_death(record, cause, vv5_word_no_grave(), NULL);",
-            "vvfp_heathen_aging/vvfp_heathen_aging.c": "tell_arrived(index, vv5_word_replaced(g_replace_words == REPLACED_EVENT));",
+            # a replacement's words, by how the one replaced died (disease and starvation: the owner, 2026-12-04)
+            "vvfp_heathen_aging/vvfp_heathen_aging.c": ": vv5_word_replaced(g_replace_words == REPLACED_EVENT);",
             "vvfp_faith_notice/vvfp_faith_notice.c": '"  %s: %s no -> yes\\n  %s: Faith %d -> %d\\n", g_left[i].name, vv5_heathen_word(),',
             "statistics_export/statistics_export.c": 'fprintf(file, "%s: %d\\n", vv5_word_converted_row(),',
             "shared/special_title.h": "return vv5_role_title(role);",
@@ -317,6 +320,11 @@ class TheLogWords(unittest.TestCase):
         for rel, site in checks.items():
             with self.subTest(writer=rel):
                 self.assertIn(site, src(rel))
+        aging = src("vvfp_heathen_aging/vvfp_heathen_aging.c")
+        for site in ("tell_arrived(index, replaced_words());", "vv5_word_replaced_disease()",
+                     "vv5_word_replaced_starvation()"):
+            with self.subTest(aging=site):
+                self.assertIn(site, aging)
         former = src("shared/former_heathens.h")
         for heathen, isolan in LOG_PAIRS.items():
             if heathen.startswith(("Former", "Retired")):

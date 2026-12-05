@@ -19,12 +19,13 @@
       believers' half of the unit (0x472EA0..0x472FC1), every chance drawn from this companion's own xorshift
       (native/shared/slider_scale.h's rule: the game's rand is never drawn more or less often):
         sickness damage   (0x472EA0..0x472ED1) on a roll of 60 or less in 100, when health is over 20 or a second
-                          roll is 30 or less: -1 health, never below the floor (decision 8: 21, the options file's
-                          sick_floor; the game's "low health" line is 20), written straight into +0x1C40 -- never
-                          AddHealth, never a cause that can kill: a sick Heathen never dies of it;
+                          roll is 30 or less: -1 health.  A protected Heathen (a Chief's or Master's role, real or
+                          for show) never goes below the floor (decision 8: 21, the options file's sick_floor; the
+                          game's "low health" line is 20) and never dies of it; an ordinary one can, and starves as
+                          believers do (DEATHS AND THE FOOD, at life_unit);
         recovery          (0x472F44..0x472F77) a Heathen who is not sick gains 1 health (an elder, 0x46F790, only on
-                          a roll under 20 in 100), at most 100.  The believers' food, hospital and Medicine gate
-                          (0x472EE2..0x472F42) is not applied: the food store is the believers';
+                          a roll under 20 in 100), at most 100 -- an ordinary Heathen only while the village has
+                          food, as believers.  The hospital and Medicine part of that gate is not applied;
         getting sick      the believers' onset 0x465F50, rule for rule: on the easiest difficulty (game +0x17D54 = 0,
                           0x472F81 and 0x465F58) half the units never roll; Medicine 1 rand(1440) <= 3, Medicine 2
                           rand(2460) <= 3, Medicine 3 rand(5400) <= 2; then an elder (age >= 160 x Medicine + 840,
@@ -89,7 +90,8 @@
           area field the walk picker 0x477B90 reads: cell >> 4 & 0x7FF), so a walk never aims at a spot the game
           has not drawn;
         a show meal, at the encampment: the believers' eating look (0x457D30: animation 0x6F, gestures) with no
-        payoff step 0x57, so the food store is never touched -- Heathens never eat from it and never starve;
+        payoff step 0x57, so the food store is never touched -- Heathens never eat from it (an ordinary Heathen
+        still starves when the village does: DEATHS AND THE FOOD);
         devotion at the mud hut: the believers' praising pose (gesture 0x1E of animation 0x10, as 0x4598A0's) on the walkable ground
         in front of the hovel (2176..2271 x 1576..1599, the Memorial Actions at the Heathen Hovel row's points);
         Devotion practised.
@@ -178,8 +180,9 @@
    NOT LOGGED.  The believers' logs have no sickness, recovery or skill records, so none are written for Heathens.
    Nothing depends on a Heathen's sex.
 
-   SAFETY.  Five splices (0x46F0BA, 8 bytes; the carry setter's two listener calls 0x466434 and 0x466464, 5 each,
-   so a pretend find never reaches a pick-up or release listener; 0x468C3C, 8; 0x468D4D, 7 -- the last two only when
+   SAFETY.  Six splices (0x46F0BA, 8 bytes; the carry setter's two listener calls 0x466434 and 0x466464, 5 each,
+   so a pretend find never reaches a pick-up or release listener; the drop cure's 0x443D1A, 9 (THE DROP CURE, by
+   SITE_DROP); 0x468C3C, 8; 0x468D4D, 7 -- the last two only when
    the Statistics row's are not there), stock bytes checked first, all or none (native/shared/install_sites.h).  Every step
    of ours runs under structured exception handling; a fault leaves the stock behaviour.  No debug output; the only
    file written is section 5's training file, and the only text shown is the Details text of section 4. */
@@ -274,6 +277,8 @@
 #define G_POSE_29 0x474BA0u            /* type 0x29 (watching the clouds, 0x462C45) */
 #define G_POSE_2E 0x474C40u            /* type 0x2E (0x465B40) */
 #define G_POSE_26 0x474AB0u            /* type 0x26 */
+#define G_POSE_EXERCISE 0x474C90u      /* type 0x2E, (n): Doing exercise's stretch between laps (0x456EAF) */
+#define G_POSE_24 0x474A10u            /* type 0x24, (n): Doing exercise's last pose (0x45702A) */
 #define G_SOUND_END 0x4751D0u          /* type 0x1C, (): stops the sound a 0x475160 step played (0x44C0A0) */
 #define G_EFFECT 0x474F50u             /* type 0x16, (a, b, c); ret 0xC: an effect at the villager (0x41D460) */
 #define G_GESTURE_AT 0x474370u         /* type 3, (count, 0, frame, frame); ret 0x10: Confused's head shakes (0x4594CA) */
@@ -370,6 +375,25 @@
 #define SITE_CURE_COUNT 0x468D4Du
 #define CURE_COUNTED 0x468D54u
 #define G_PEOPLE_CURED 0x51D368u
+
+/* THE DROP CURE (the owner, 2026-12-04: "oh and believers cure sickness from heathens before speaking to them", then
+   "manual drop only for curing sick heathens"; the coordinator: "the drop cure matches stock. A drop cures only the
+   sick colors that stock cures for believers; nothing extra").  The drop handler 0x443BF0, an adult dropped on a
+   Heathen (edi the dropped villager, esi the Heathen, ebx 0), tests the role at 0x443D1A: the Heathen Doctor (12)
+   gets the cure pair at 0x443D23 (the Heathen waits, behaviour 6; the dropped villager cures, 0x26), everyone else
+   the mask test 0x443D4D (orange or red: nothing, or Fog Listening's; blue: the talk pair, 6 and 0x27).  The
+   believers' own drop cure is 0x443DB6 (after 0x443DA2's health and 0x443DAE's sickness tests): the same pair as
+   the Doctor's.  In place of 0x443D1A: the Doctor as stock; an ordinary Heathen (role 0..11) who is alive, sick and
+   blue -- one stock would talk to -- goes to 0x443DB6, so the drop cures first and the next drop talks; everyone
+   else to 0x443D4D as before (the puzzle Heathens 13..17 included: "Puzzle heathens = vanilla game").  The cure
+   itself is the game's 0x468C10 (its +1 to People Cured skipped by section 3); no believer cures a Heathen
+   unasked: the healer's patient finder 0x470B40 takes believers only (0x470B7F). */
+#define SITE_DROP 0x443D1Au
+#define DROP_DOCTOR 0x443D23u
+#define DROP_MASKS 0x443D4Du
+#define DROP_CURE 0x443DB6u
+#define R_ORANGE 0x1CEDu
+#define R_RED 0x1CEEu
 
 typedef void (__fastcall *tc0_fn)(void *self, void *unused_edx);
 typedef void (__fastcall *tc1_fn)(void *self, void *unused_edx, int a);
@@ -595,7 +619,11 @@ enum {
     L_FIND_LAB, L_FIND_LAB_CARRY, L_FIND_LAB_DROP,
     L_FIND_RELIC, L_FIND_RELIC_CARRY, L_FIND_RELIC_DROP,
     /* the owner's rules of 2026-12-04: swimming, soaking, "Looking at" rather than "Waiting" */
-    L_SWIM_GO, L_SWIM_AT, L_SOAK_AT, L_FALLS_SWIM_AT, L_LOVE_LOOK_AT, L_STATUE_CONFUSED
+    L_SWIM_GO, L_SWIM_AT, L_SOAK_AT, L_FALLS_SWIM_AT, L_LOVE_LOOK_AT, L_STATUE_CONFUSED,
+    /* the owner, 2026-12-04: "sick heathens can go to the hospital to rest or the camp." */
+    L_HOSPITAL_GO, L_HOSPITAL_AT,
+    /* the owner, 2026-12-04: "heathens can go to typical spots to practice their skills." */
+    L_MEDICINE_GO, L_MEDICINE_AT, L_EXERCISE_GO, L_EXERCISE_AT
 };
 
 /* Each label in the player's language (Translations: native/shared/vvfp_translate.h), at most the Details text's
@@ -604,6 +632,12 @@ static const char *label(int which) {
     switch (which) {
     case L_SICK_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.sick_go", "Going home to the camp, sick", R_DOING_CAP);
     case L_SICK_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.sick_at", "Resting at the camp, sick", R_DOING_CAP);
+    case L_HOSPITAL_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.hospital_go", "Going to the hospital, sick", R_DOING_CAP);
+    case L_HOSPITAL_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.hospital_at", "Recovering at the hospital", R_DOING_CAP);
+    case L_MEDICINE_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.medicine_go", "Going to study medicine", R_DOING_CAP);
+    case L_MEDICINE_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.medicine_at", "Practising Healing: studying medicine", R_DOING_CAP);
+    case L_EXERCISE_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.exercise_go", "Going to do exercise", R_DOING_CAP);
+    case L_EXERCISE_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.exercise_at", "Practising Building: doing exercise", R_DOING_CAP);
     case L_WAIT_HEALER: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.wait_healer", "Waiting for the healer", R_DOING_CAP);
     case L_HEAL_GO_ANY: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.heal_go_any", "Going to heal someone sick", R_DOING_CAP);
     case L_HEAL_AT_ANY: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.heal_at_any", "Practising Healing on the sick", R_DOING_CAP);
@@ -892,10 +926,23 @@ static void dive(unsigned char *record, int frame, int kind, int angle) {
 
 /* ---- the looks -------------------------------------------------------------------------------------------- */
 
-static void look_sick(unsigned char *record) {           /* 0x45C3A0's pose, at the encampment */
-    begin(record, L_SICK_GO);
-    walk_area(record, A_CAMP, 0x28);
-    then(record, L_SICK_AT);
+static int in_use(int area);
+static int area_drawn(int area);
+
+/* THE HOSPITAL (the owner, 2026-12-04: "sick heathens can go to the hospital to rest or the camp.").  The believers'
+   sick rest 0x45C3A0 (behaviour 0x20) goes to the hospital, walk area 0x25 at the sick pace 0x28 (0x45C700), once
+   the Pain Totem (puzzle 11) is solved (0x45C3CE: 0x43AE80(0x0B) on 0x51E008), and rests there with the same pose as
+   in the open.  A sick ordinary Heathen rests there on half of the sick looks while it is open, drawn on the map and
+   no believer is in it ("the believers are primary"); otherwise at the encampment, as before.  Only a walk and a
+   pose: no hospital step, nothing of the believers' changes, and getting well stays this companion's rule. */
+#define P_PAIN 11
+#define A_HOSPITAL 0x25
+
+static void look_sick(unsigned char *record) {           /* 0x45C3A0's pose, at the hospital or the encampment */
+    int hospital = puzzle_done(P_PAIN) && area_drawn(A_HOSPITAL) && rnd(2) == 0 && !in_use(A_HOSPITAL);
+    begin(record, hospital ? L_HOSPITAL_GO : L_SICK_GO);
+    walk_area(record, hospital ? A_HOSPITAL : A_CAMP, 0x28);
+    then(record, hospital ? L_HOSPITAL_AT : L_SICK_AT);
     gesture(record, rnd(40) + 15, 9);
     wait_for(record, rnd(3) + 2);
     start(record);
@@ -1329,6 +1376,73 @@ static void look_training(unsigned char *record, int which) {
     start(record);
 }
 
+/* THE BELIEVERS' SPOTS (the owner, 2026-12-04: "heathens can go to typical spots to practice their skills.").  Where
+   believers practise a skill on their own, in the game's own scripts, look-only (no skill-check or payoff step: the
+   skill is this companion's practice, section 1):
+     Healing   "Studying medicine" (behaviour 0x65, 0x4552A0), the healer's job when nobody is sick once the Pain
+               Totem (11) is solved (0x46CD24..0x46CD42): the walk to area 0x24, then between 0x24 and 0x25 (the
+               hospital) with pose 4 and gestures of animation 0x10; the herbs it carries and drops (0x474D80 /
+               0x474DE0) are left out;
+     Building  "Doing exercise" (behaviour 0x4E, 0x456E50, from the adult chooser 0x46A839 / 0x46AA13): its laps
+               through areas 0x82, 0x27, 0x73, 0x83, 0x45 and 0x73 at distance 0x12C with its stretch (type 0x2E)
+               between them and its closing poses; the other half of that script, which carries a rock (item 1) and
+               puts it down, is left out.
+   Parenting keeps the encampment: the believers practise it at the nursery (adults never go there: the owner,
+   2026-11-26) and by a story told to a child the player drops (0x443F18, behaviour 0x3B), never on their own.
+   Neither route goes near the granary or food bin (area 5) or the Mausoleum (0x38, 0x7B). */
+#define A_MEDICINE 0x24
+
+static void look_medicine(unsigned char *record) {
+    int rounds;
+    begin(record, L_MEDICINE_GO);
+    walk_area(record, A_MEDICINE, 0x64);
+    then(record, L_MEDICINE_AT);
+    for (rounds = stay(); rounds > 0; --rounds) {
+        pose(record, G_POSE_4, 1);
+        walk_area(record, rnd(100) < 50 ? A_MEDICINE : A_HOSPITAL, 0x64);
+        wait_for(record, rnd(8) + 2);
+        gesture(record, rnd(4) + 1, 0x10);
+    }
+    then(record, L_BACK);
+    walk_area(record, A_CAMP, 0x64);
+    start(record);
+}
+
+static int medicine_open(void) {
+    /* every area the route goes to is free of believers ("the believers are primary") */
+    return puzzle_done(P_PAIN) && area_drawn(A_MEDICINE) && area_drawn(A_HOSPITAL) && !in_use(A_MEDICINE)
+        && !in_use(A_HOSPITAL);
+}
+
+static const int EXERCISE_LAPS[6] = { 0x82, 0x27, 0x73, 0x83, 0x45, 0x73 };
+
+static int exercise_open(void) {
+    int k;
+    for (k = 0; k < 6; ++k) {
+        if (!area_drawn(EXERCISE_LAPS[k]) || in_use(EXERCISE_LAPS[k])) {
+            return 0;                                     /* every lap's area, free of believers */
+        }
+    }
+    return 1;
+}
+
+static void look_exercise(unsigned char *record) {
+    int k;
+    begin(record, L_EXERCISE_GO);
+    walk_area(record, EXERCISE_LAPS[0], 0x12C);
+    then(record, L_EXERCISE_AT);
+    pose(record, G_POSE_EXERCISE, 3);
+    for (k = 1; k < 6; ++k) {
+        walk_area(record, EXERCISE_LAPS[k], 0x12C);
+        pose(record, G_POSE_EXERCISE, 3);
+    }
+    pose(record, G_POSE_24, 1);
+    pose(record, G_POSE_TALK, 3);
+    then(record, L_BACK);
+    walk_area(record, A_CAMP, 0x64);
+    start(record);
+}
+
 /* A chat (0x4598A0): the partner stops and takes the listening pose (gesture 0x1E of animation 0x10), the Heathen
    walks up to them (+0x14, +0x4B, distance 150) and talks (gesture 4 of animation 0xF), waits, and goes back to
    the encampment when the partner was a believer.  Neither's Faith, skills or anything else changes. */
@@ -1654,7 +1768,7 @@ static int training(const unsigned char *record) {
 
 enum { ACT_NONE, ACT_NONI, ACT_CROPS, ACT_FISH, ACT_POOLS, ACT_STATUE, ACT_LAB, ACT_LOVE, ACT_CLOTHING, ACT_MEAL,
        ACT_MUD_HUT, ACT_CHAT, ACT_CHAT_BELIEVER, ACT_LEISURE, ACT_TRAINING = ACT_LEISURE + LEISURE_COUNT,
-       ACT_FIND, ACT_NURSERY, ACT_SWIM, ACT_COUNT };
+       ACT_FIND, ACT_NURSERY, ACT_SWIM, ACT_MEDICINE, ACT_EXERCISE, ACT_COUNT };
 
 static int g_option_away_max, g_option_same_max, g_option_cooldown, g_option_out_percent;
 
@@ -1816,6 +1930,8 @@ static int action_skill(int action) {
     case ACT_NONI: case ACT_CROPS: case ACT_FISH: return SKILL_FARMING;
     case ACT_STATUE: case ACT_MUD_HUT: return SKILL_DEVOTION;
     case ACT_LAB: return SKILL_RESEARCH;
+    case ACT_MEDICINE: return SKILL_HEALING;
+    case ACT_EXERCISE: return SKILL_BUILDING;
     default: return -1;
     }
 }
@@ -2051,6 +2167,13 @@ static int show(unsigned char *record, int out) {
                    && !full(ACT_CROPS)) {
             look_harvest(record, L_CROPS_GO, A_CROPS, 0, 0);
             went_out(record, ACT_CROPS, 1);
+        } else if (trains == SKILL_HEALING && may_go_out && medicine_open() && rnd(2) == 0 && !full(ACT_MEDICINE)) {
+            look_medicine(record);                        /* the believers' spot, or (below) the camp, half each */
+            went_out(record, ACT_MEDICINE, 1);
+        } else if (trains == SKILL_BUILDING && may_go_out && exercise_open() && rnd(2) == 0
+                   && !full(ACT_EXERCISE)) {
+            look_exercise(record);
+            went_out(record, ACT_EXERCISE, 1);
         } else if (!out && trains == SKILL_DEVOTION && !full(ACT_MUD_HUT)) {
             look_devotion(record);
             went_out(record, ACT_MUD_HUT, 0);
@@ -2087,6 +2210,8 @@ static int show(unsigned char *record, int out) {
             OFFER(ACT_STATUE, A_STATUE);
         }
         if (puzzle_done(P_KNOWING) && area_drawn(A_LAB) && !in_use(A_LAB)) OFFER(ACT_LAB, A_LAB);
+        if (medicine_open()) OFFER(ACT_MEDICINE, A_MEDICINE);
+        if (exercise_open()) OFFER(ACT_EXERCISE, 0x73);
         if (age >= LOVE_FIRST && age < LOVE_LAST && (area = building_area(SITE_LOVE)) != 0 && !in_use(area)) {
             OFFER(ACT_LOVE, area);
         }
@@ -2156,6 +2281,8 @@ static int show(unsigned char *record, int out) {
         }
         break;
     case ACT_LAB: look_lab(record, area); plan_practice(record, SKILL_RESEARCH); break;
+    case ACT_MEDICINE: look_medicine(record); plan_practice(record, SKILL_HEALING); break;
+    case ACT_EXERCISE: look_exercise(record); plan_practice(record, SKILL_BUILDING); break;
     case ACT_LOVE: look_visit(record, L_LOVE_GO, 0, area); break;
     case ACT_CLOTHING: look_visit(record, L_CLOTHING_GO, 0, area); break;
     case ACT_MEAL: look_meal(record); break;
@@ -2345,22 +2472,73 @@ static void heal(int index, unsigned char *patient) {
     }
 }
 
-static void life_unit(int index, unsigned char *record) {
+/* DEATHS AND THE FOOD (the owner, 2026-12-04: "nonprotected heathens can die from events, starvation, disease like
+   normal villagers.", "let's say that the heathens "have" the same amount of food in their village as the believers.
+   so if the believers starve so do the heathens.", "Chief anf protected heathens can only die of Old age.", "Puzzle
+   heathens can't get disease besides the sick heathen puzzle. And they cant starve"; show roles: "Protected").
+   A MORTAL Heathen is an ordinary one (role 0..11) who holds no Chief's or Master's role, real or for show
+   (HE_LIFE_HELD); every other Heathen is protected and keeps the life below as before (no starvation, a sick one
+   never below the floor, no new sickness for a show role).  A mortal Heathen's unit is the believers' own
+   (0x472C90), reading the village's food store [0x51D34C] and never changing it -- the Heathens eat nothing of it:
+     low food     0x472D66..0x472D97: at 500 or less, on rand(100) >= 50 (no meal) then rand(100) < 30, one point
+                  (cause 1, Starvation);
+     no food      0x472DFB..0x472E4B: at 0 or less, on rand(100) <= 75, on the hardest difficulty (+0x17D54 = 2),
+                  or when the record's counter +0x1B94 is a multiple of 6, one point (cause 1); then
+                  0x472E50..0x472E9B: at 20 or less with that counter odd and no multiple of 6, rand(100) <= 30, one
+                  back;
+     sickness     0x472EA0..0x472ED1: sick, rand(100) <= 60 and (above 20 or rand(100) <= 30), one point (cause 0,
+                  Disease) -- no floor;
+     getting well 0x472EE2: only while there is food (above 0) and not sick.
+   The last point is never written: the unit answers HE_LIFE_DIES (with HE_LIFE_STARVED for cause 1) and Heathen
+   Aging's gone() makes the death, so the grave, the Death record and its cause, the skin tone line and the
+   statistics (Heathens never count) follow its one path. */
+#define G_FOOD 0x51D34Cu
+#define LOW_FOOD 500
+#define R_COUNTER 0x1B94u
+#define HARDEST 2
+
+static int hardest(void) {
+    const unsigned char *game = ((game_fn)(UINT_PTR)G_GAME)();
+    return game != NULL && *(const int *)(game + G_DIFFICULTY) == HARDEST;
+}
+
+static int life_unit(int index, unsigned char *record) {
     int health = i32(record, R_HEALTH), was = health, sick = record[R_SICK] != 0 && ordinary(record);
+    int mortal = ordinary(record) && !held(index, record), cause = -1;
+    int food = *(const volatile int *)(UINT_PTR)G_FOOD;
     paced(record, index);
     ++g_units[index];
     train_sync();
-    if (sick && rnd(100) <= 60 && (health > 20 || rnd(100) <= 30) && health > g_floor) {
+    if (mortal) {
+        int counter = i32(record, R_COUNTER);
+        if (food <= LOW_FOOD && rnd(100) >= 50 && rnd(100) < 30 && --health <= 0) {
+            cause = 1;
+        }
+        if (cause < 0 && food <= 0 && (rnd(100) <= 75 || hardest() || counter % 6 == 0)) {
+            if (--health <= 0) {
+                cause = 1;
+            } else if (health <= 20 && counter % 2 == 1 && counter % 6 != 0 && rnd(100) <= 30) {
+                health += 1;
+            }
+        }
+        if (cause < 0 && sick && rnd(100) <= 60 && (health > 20 || rnd(100) <= 30) && --health <= 0) {
+            cause = 0;
+        }
+        if (cause >= 0) {
+            g_practice[index] = 0;
+            return HE_LIFE_DIES | (cause == 1 ? HE_LIFE_STARVED : 0);    /* health left as it was: gone() */
+        }
+    } else if (sick && rnd(100) <= 60 && (health > 20 || rnd(100) <= 30) && health > g_floor) {
         health -= 1;                                      /* 0x472ED1, never below the floor */
     }
-    if (!sick && (!elder(record) || rnd(100) < 20)) {
+    if (!sick && (!mortal || food > 0) && (!elder(record) || rnd(100) < 20)) {
         health = health + 1 > 100 ? 100 : health + 1;     /* 0x472F65..0x472F77 */
     }
     if (health != was && health > 0) {
         *(int *)(record + R_HEALTH) = health;
     }
     if (!sick) {
-        if (ordinary(record) && onset(record)) {
+        if (mortal && onset(record)) {
             record[R_SICK] = 1;
             forget_visits_of(index);
             if (record[R_HELD] == 0 && !in_encounter(record)) {
@@ -2380,6 +2558,7 @@ static void life_unit(int index, unsigned char *record) {
         }
     }
     g_practice[index] = 0;
+    return 0;
 }
 
 /* ---- the exports ------------------------------------------------------------------------------------------ */
@@ -2388,7 +2567,7 @@ static void life_unit(int index, unsigned char *record) {
    (HE_LIFE_IDLE) for a living aging Heathen; HE_LIFE_ROW must be set.  HE_LIFE_KEEP_SICK | HE_LIFE_HANDLED, or 0
    for the stock rule. */
 int __stdcall VvfpHeathenLifeUnit(unsigned char *record, int flags) {
-    int answer = 0, index;
+    int answer = 0, index, dies = 0;
     if (!g_installed || (flags & HE_LIFE_ROW) == 0 || record == NULL) {
         return 0;
     }
@@ -2406,11 +2585,11 @@ int __stdcall VvfpHeathenLifeUnit(unsigned char *record, int flags) {
         if ((flags & 0xFF) == HE_LIFE_UNIT) {
             g_held[index] = (flags & HE_LIFE_HELD) != 0;  /* a Chief or Master for show: no job */
             g_held_who[index] = identity(record);
-            life_unit(index, record);
+            dies = life_unit(index, record);
         }
         /* (the owner, 2026-12-04: "Puzzle heathens = vanilla game. Don't alter their puzzles or curing behavior":
            a puzzle Heathen's sick byte is never kept, so the stock skip 0x472CC0..0x472CD2 clears it as ever) */
-        answer = (record[R_SICK] != 0 && ordinary(record) ? HE_LIFE_KEEP_SICK : 0) | HE_LIFE_HANDLED;
+        answer = (record[R_SICK] != 0 && ordinary(record) ? HE_LIFE_KEEP_SICK : 0) | HE_LIFE_HANDLED | dies;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         answer = 0;
     }
@@ -2565,7 +2744,45 @@ __declspec(naked) static void cure_count_stub(void) {
     }
 }
 
-static const unsigned char CURE_BEGIN_STOCK[8] = { 0x38, 0x9E, 0x48, 0x1C, 0x00, 0x00, 0x75, 0x1D };
+/* 1 when a drop on `record` (a Heathen not the Doctor) is to cure it: ordinary, alive, sick, blue. */
+static int __cdecl drop_cures(const unsigned char *record) {
+    __try {
+        return heathen(record) && ordinary(record) && record[R_SICK] != 0 && record[R_ORANGE] == 0
+            && record[R_RED] == 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 0;
+    }
+}
+
+static const unsigned int g_drop_doctor = DROP_DOCTOR;
+static const unsigned int g_drop_masks = DROP_MASKS;
+static const unsigned int g_drop_cure = DROP_CURE;
+static int g_drop_result;
+
+/* In place of 0x443D1A's `cmp dword [esi+0x1CFC], 0Ch; jne 0x443D4D` (esi the Heathen). */
+__declspec(naked) static void drop_stub(void) {
+    __asm {
+        cmp dword ptr [esi + 0x1CFC], 0x0C
+        jne not_doctor
+        jmp dword ptr [g_drop_doctor]
+    not_doctor:
+        pushad
+        push esi
+        call drop_cures
+        add esp, 4
+        mov dword ptr [g_drop_result], eax
+        popad
+        cmp dword ptr [g_drop_result], 0
+        jne cure
+        jmp dword ptr [g_drop_masks]
+    cure:
+        jmp dword ptr [g_drop_cure]
+    }
+}
+
+static const unsigned char DROP_STOCK[9] = { 0x83, 0xBE, 0xFC, 0x1C, 0x00, 0x00, 0x0C, 0x75, 0x2A };
+
+static const unsigned char CURE_BEGIN_STOCK[8] ={ 0x38, 0x9E, 0x48, 0x1C, 0x00, 0x00, 0x75, 0x1D };
 static const unsigned char CURE_COUNT_STOCK[7] = { 0x83, 0x05, 0x68, 0xD3, 0x51, 0x00, 0x01 };
 /* The Village Statistics row's caves begin with these (scripts/build_statistics_features.py). */
 static const unsigned char STATS_BEGIN_CAVE[10] = { 0xFF, 0xB6, 0xEC, 0x1C, 0x00, 0x00, 0x8F, 0x44, 0x24, 0x18 };
@@ -2597,7 +2814,7 @@ static int cure_guard(vvfp_site_write *sites) {
 
 /* Called once by the patcher's start-up chain before WinMain. */
 void __stdcall VvfpStartup(int game, unsigned int shipped) {
-    vvfp_site_write sites[5];
+    vvfp_site_write sites[6];
     unsigned int manager_rva;
     int guard;
     (void)shipped;
@@ -2623,14 +2840,15 @@ void __stdcall VvfpStartup(int game, unsigned int shipped) {
     if (g_seed == 0u) {
         g_seed = 0x9E3779B9u;
     }
-    guard = cure_guard(&sites[3]);
+    guard = cure_guard(&sites[4]);
     if (guard < 0) {
         return;                                           /* all or none: People Cured could not be guarded */
     }
     vvfp_site_branch(&sites[0], SITE_PICKER, 8, PICK_STOCK, 0xE9, (const void *)pick_stub);
     vvfp_site_branch(&sites[1], SITE_PICKUP, 5, PICKUP_STOCK, 0xE8, (const void *)pickup_stub);
     vvfp_site_branch(&sites[2], SITE_RELEASE, 5, RELEASE_STOCK, 0xE8, (const void *)release_stub);
-    if (vvfp_install_sites(sites, 3 + guard)) {
+    vvfp_site_branch(&sites[3], SITE_DROP, 9, DROP_STOCK, 0xE9, (const void *)drop_stub);
+    if (vvfp_install_sites(sites, 4 + guard)) {
         g_installed = 1;
     }
 }
