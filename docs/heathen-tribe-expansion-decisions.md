@@ -96,3 +96,26 @@ G. **Arrivals on a timer, in groups of 3-5.** Owner: "new heathens can spawn in 
    old slowing over the last fifth of the size is gone with the old roll. With the tribe size off (no limit but the
    records) the old rare roll stays, about one group every 48 hours at 1x, so an unlimited camp never fills the
    villager table every 6-8 hours (for the owner to confirm).
+
+## The believers' own labels (2026-12-04)
+
+Owner: "heathens doig jobs should preferably have the same labels as villagers doing the jobs." A Heathen's Details
+text is the believers' own stock text for the same action, by its id in the game's text table, so the game shows it
+in the player's language: "Harvesting noni", "Harvesting crops", "Retrieving a fish", "Researching", "Honoring",
+"Studying medicine", "Doing exercise", "Not feeling well", "Recovering at the hospital", "Healing someone", "Waiting
+for someone", one of the talk's seven texts ("Chatting", "Telling a joke", "Arguing", "Complaining", "Praising",
+"Teaching", "Telling a story"), and the leisure texts. The patcher's own words are kept only where the believers have
+none: "Going back to the camp", "Looking at the love shack" and "Looking at the unfinished statue" (owner,
+2026-12-05: "Instead of heathens being confused at the unfinished statue they should just look at it": no Confused
+head shakes). The list with every id and the exe address where the believers' script writes it is in
+native/vvfp_heathen_life/vvfp_heathen_life.c (THE LABELS).
+
+## Shared spots and retired Heathens (2026-12-05)
+
+Owner: Heathens use spots even when believers are there ("same for jobs and any other action"). A place is closed
+to a Heathen only while its ground is not drawn on the map; a Heathen's look is only walks, poses and texts, so it
+never takes or blocks a game reservation, and the stock red and yellow masks still disrupt believers nearby.
+
+Owner: retired Heathens do leisure like retired believers, but no jobs. A Heathen at the game's elder age (0x46F790)
+goes out for leisure, chats, meals and the Clothing Hut door, never to a job's place (the harvests, the statue, the
+lab, medicine, exercise, the mud hut's Devotion) and never trains. The Chief never retires (Heathen Aging).
