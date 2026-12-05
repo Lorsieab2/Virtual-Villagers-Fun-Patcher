@@ -48,6 +48,7 @@ import vv_vv2_totems
 import vv_village_scores
 import vv_genealogy
 import vv_genealogy_window
+import vv_tree_editor_tools
 import vv_game_mechanics_window
 import vv_stew_recipes_window
 import vv_cie_library_window
@@ -1899,7 +1900,7 @@ class App(tk.Tk):
         self.title("Virtual Villagers Fun Patcher")
         self.geometry(f"{DEFAULT_WINDOW_WIDTH}x760")
         self.minsize(820, 520)
-        self.island_source = tk.PhotoImage(file=ROOT / "assets" / "Island.png")
+        self.island_source = vv_tree_editor_tools.load_photo(None, ROOT / "assets" / "Island.png")
         self.island_inline = self.island_source.subsample(
             max(1, round(self.island_source.width() / 22))
         )
@@ -8984,7 +8985,7 @@ class App(tk.Tk):
         sheet = None
         if png is not None:
             try:
-                sheet = tk.PhotoImage(file=str(png))
+                sheet = vv_tree_editor_tools.load_photo(None, png)
             except tk.TclError:
                 sheet = None
         window._totem_faces = []

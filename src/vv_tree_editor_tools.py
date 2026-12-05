@@ -50,6 +50,21 @@ BOLD_ROLES = {"title", "names"}
 HANDLE_LINE = "#5f6368"                 # PowerPoint's grey
 
 
+def load_photo(master, path) -> tk.PhotoImage:
+    """A picture file as a Tk photo, its bytes read by Python and given to Tk as data.
+
+    Tk's own file reader (`image create photo -file`) now and then fails on Windows with an empty TclError on a file
+    that is there and whole, and loads it on the next try. The Virtual Families patchers saw their Family Tree editor
+    test fail about one run in eight from it, and 0 of 40 once the bytes went in as data (their PRs #608 and #158).
+    A file that cannot be read is still a TclError, as before. master None means Tk's default root."""
+    try:
+        with open(path, "rb") as fh:
+            data = fh.read()
+    except OSError as exc:
+        raise tk.TclError(f'couldn\'t open "{path}": {exc.strerror or exc}') from exc
+    return tk.PhotoImage(master=master, data=data)
+
+
 def png_from_dib(dib: bytes) -> bytes | None:
     """A copied picture (Windows' clipboard bitmap, 24 or 32 bits a pixel) as PNG bytes; None for
     any other kind.  A 32-bit bitmap whose every pixel says it is see-through is taken as solid --
@@ -372,7 +387,7 @@ class CanvasTools:
         if key not in cache:
             path = self._scratch() / f"thumb{len(cache)}.png"
             try:
-                cache[key] = (tk.PhotoImage(master=self, file=str(path))
+                cache[key] = (load_photo(self, path)
                               if vv_gdiplus.save_scene(scene, {}, path) else None)
             except (OSError, ValueError, tk.TclError):
                 cache[key] = None
@@ -482,7 +497,7 @@ class CanvasTools:
                 where = vv_gdiplus.render_sticker(st, path, self.z)
                 if where is None:
                     return None
-                self.sticker_photos[key] = (tk.PhotoImage(master=self, file=str(path)), where)
+                self.sticker_photos[key] = (load_photo(self, path), where)
             except (OSError, tk.TclError):
                 return None
         return self.sticker_photos[key]
