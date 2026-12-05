@@ -277,6 +277,8 @@
 #define G_POSE_29 0x474BA0u            /* type 0x29 (watching the clouds, 0x462C45) */
 #define G_POSE_2E 0x474C40u            /* type 0x2E (0x465B40) */
 #define G_POSE_26 0x474AB0u            /* type 0x26 */
+#define G_POSE_EXERCISE 0x474C90u      /* type 0x2E, (n): Doing exercise's stretch between laps (0x456EAF) */
+#define G_POSE_24 0x474A10u            /* type 0x24, (n): Doing exercise's last pose (0x45702A) */
 #define G_SOUND_END 0x4751D0u          /* type 0x1C, (): stops the sound a 0x475160 step played (0x44C0A0) */
 #define G_EFFECT 0x474F50u             /* type 0x16, (a, b, c); ret 0xC: an effect at the villager (0x41D460) */
 #define G_GESTURE_AT 0x474370u         /* type 3, (count, 0, frame, frame); ret 0x10: Confused's head shakes (0x4594CA) */
@@ -617,7 +619,11 @@ enum {
     L_FIND_LAB, L_FIND_LAB_CARRY, L_FIND_LAB_DROP,
     L_FIND_RELIC, L_FIND_RELIC_CARRY, L_FIND_RELIC_DROP,
     /* the owner's rules of 2026-12-04: swimming, soaking, "Looking at" rather than "Waiting" */
-    L_SWIM_GO, L_SWIM_AT, L_SOAK_AT, L_FALLS_SWIM_AT, L_LOVE_LOOK_AT, L_STATUE_CONFUSED
+    L_SWIM_GO, L_SWIM_AT, L_SOAK_AT, L_FALLS_SWIM_AT, L_LOVE_LOOK_AT, L_STATUE_CONFUSED,
+    /* the owner, 2026-12-04: "sick heathens can go to the hospital to rest or the camp." */
+    L_HOSPITAL_GO, L_HOSPITAL_AT,
+    /* the owner, 2026-12-04: "heathens can go to typical spots to practice their skills." */
+    L_MEDICINE_GO, L_MEDICINE_AT, L_EXERCISE_GO, L_EXERCISE_AT
 };
 
 /* Each label in the player's language (Translations: native/shared/vvfp_translate.h), at most the Details text's
@@ -626,6 +632,12 @@ static const char *label(int which) {
     switch (which) {
     case L_SICK_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.sick_go", "Going home to the camp, sick", R_DOING_CAP);
     case L_SICK_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.sick_at", "Resting at the camp, sick", R_DOING_CAP);
+    case L_HOSPITAL_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.hospital_go", "Going to the hospital, sick", R_DOING_CAP);
+    case L_HOSPITAL_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.hospital_at", "Recovering at the hospital", R_DOING_CAP);
+    case L_MEDICINE_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.medicine_go", "Going to study medicine", R_DOING_CAP);
+    case L_MEDICINE_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.medicine_at", "Practising Healing: studying medicine", R_DOING_CAP);
+    case L_EXERCISE_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.exercise_go", "Going to do exercise", R_DOING_CAP);
+    case L_EXERCISE_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.exercise_at", "Practising Building: doing exercise", R_DOING_CAP);
     case L_WAIT_HEALER: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.wait_healer", "Waiting for the healer", R_DOING_CAP);
     case L_HEAL_GO_ANY: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.heal_go_any", "Going to heal someone sick", R_DOING_CAP);
     case L_HEAL_AT_ANY: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.heal_at_any", "Practising Healing on the sick", R_DOING_CAP);
@@ -912,10 +924,23 @@ static void dive(unsigned char *record, int frame, int kind, int angle) {
 
 /* ---- the looks -------------------------------------------------------------------------------------------- */
 
-static void look_sick(unsigned char *record) {           /* 0x45C3A0's pose, at the encampment */
-    begin(record, L_SICK_GO);
-    walk_area(record, A_CAMP, 0x28);
-    then(record, L_SICK_AT);
+static int in_use(int area);
+static int area_drawn(int area);
+
+/* THE HOSPITAL (the owner, 2026-12-04: "sick heathens can go to the hospital to rest or the camp.").  The believers'
+   sick rest 0x45C3A0 (behaviour 0x20) goes to the hospital, walk area 0x25 at the sick pace 0x28 (0x45C700), once
+   the Pain Totem (puzzle 11) is solved (0x45C3CE: 0x43AE80(0x0B) on 0x51E008), and rests there with the same pose as
+   in the open.  A sick ordinary Heathen rests there on half of the sick looks while it is open, drawn on the map and
+   no believer is in it ("the believers are primary"); otherwise at the encampment, as before.  Only a walk and a
+   pose: no hospital step, nothing of the believers' changes, and getting well stays this companion's rule. */
+#define P_PAIN 11
+#define A_HOSPITAL 0x25
+
+static void look_sick(unsigned char *record) {           /* 0x45C3A0's pose, at the hospital or the encampment */
+    int hospital = puzzle_done(P_PAIN) && area_drawn(A_HOSPITAL) && rnd(2) == 0 && !in_use(A_HOSPITAL);
+    begin(record, hospital ? L_HOSPITAL_GO : L_SICK_GO);
+    walk_area(record, hospital ? A_HOSPITAL : A_CAMP, 0x28);
+    then(record, hospital ? L_HOSPITAL_AT : L_SICK_AT);
     gesture(record, rnd(40) + 15, 9);
     wait_for(record, rnd(3) + 2);
     start(record);
@@ -1349,6 +1374,71 @@ static void look_training(unsigned char *record, int which) {
     start(record);
 }
 
+/* THE BELIEVERS' SPOTS (the owner, 2026-12-04: "heathens can go to typical spots to practice their skills.").  Where
+   believers practise a skill on their own, in the game's own scripts, look-only (no skill-check or payoff step: the
+   skill is this companion's practice, section 1):
+     Healing   "Studying medicine" (behaviour 0x65, 0x4552A0), the healer's job when nobody is sick once the Pain
+               Totem (11) is solved (0x46CD24..0x46CD42): the walk to area 0x24, then between 0x24 and 0x25 (the
+               hospital) with pose 4 and gestures of animation 0x10; the herbs it carries and drops (0x474D80 /
+               0x474DE0) are left out;
+     Building  "Doing exercise" (behaviour 0x4E, 0x456E50, from the adult chooser 0x46A839 / 0x46AA13): its laps
+               through areas 0x82, 0x27, 0x73, 0x83, 0x45 and 0x73 at distance 0x12C with its stretch (type 0x2E)
+               between them and its closing poses; the other half of that script, which carries a rock (item 1) and
+               puts it down, is left out.
+   Parenting keeps the encampment: the believers practise it at the nursery (adults never go there: the owner,
+   2026-11-26) and by a story told to a child the player drops (0x443F18, behaviour 0x3B), never on their own.
+   Neither route goes near the granary or food bin (area 5) or the Mausoleum (0x38, 0x7B). */
+#define A_MEDICINE 0x24
+
+static void look_medicine(unsigned char *record) {
+    int rounds;
+    begin(record, L_MEDICINE_GO);
+    walk_area(record, A_MEDICINE, 0x64);
+    then(record, L_MEDICINE_AT);
+    for (rounds = stay(); rounds > 0; --rounds) {
+        pose(record, G_POSE_4, 1);
+        walk_area(record, rnd(100) < 50 ? A_MEDICINE : A_HOSPITAL, 0x64);
+        wait_for(record, rnd(8) + 2);
+        gesture(record, rnd(4) + 1, 0x10);
+    }
+    then(record, L_BACK);
+    walk_area(record, A_CAMP, 0x64);
+    start(record);
+}
+
+static int medicine_open(void) {
+    return puzzle_done(P_PAIN) && area_drawn(A_MEDICINE) && area_drawn(A_HOSPITAL) && !in_use(A_MEDICINE);
+}
+
+static const int EXERCISE_LAPS[6] ={ 0x82, 0x27, 0x73, 0x83, 0x45, 0x73 };
+
+static int exercise_open(void) {
+    int k;
+    for (k = 0; k < 6; ++k) {
+        if (!area_drawn(EXERCISE_LAPS[k])) {
+            return 0;
+        }
+    }
+    return !in_use(0x73);
+}
+
+static void look_exercise(unsigned char *record) {
+    int k;
+    begin(record, L_EXERCISE_GO);
+    walk_area(record, EXERCISE_LAPS[0], 0x12C);
+    then(record, L_EXERCISE_AT);
+    pose(record, G_POSE_EXERCISE, 3);
+    for (k = 1; k < 6; ++k) {
+        walk_area(record, EXERCISE_LAPS[k], 0x12C);
+        pose(record, G_POSE_EXERCISE, 3);
+    }
+    pose(record, G_POSE_24, 1);
+    pose(record, G_POSE_TALK, 3);
+    then(record, L_BACK);
+    walk_area(record, A_CAMP, 0x64);
+    start(record);
+}
+
 /* A chat (0x4598A0): the partner stops and takes the listening pose (gesture 0x1E of animation 0x10), the Heathen
    walks up to them (+0x14, +0x4B, distance 150) and talks (gesture 4 of animation 0xF), waits, and goes back to
    the encampment when the partner was a believer.  Neither's Faith, skills or anything else changes. */
@@ -1674,7 +1764,7 @@ static int training(const unsigned char *record) {
 
 enum { ACT_NONE, ACT_NONI, ACT_CROPS, ACT_FISH, ACT_POOLS, ACT_STATUE, ACT_LAB, ACT_LOVE, ACT_CLOTHING, ACT_MEAL,
        ACT_MUD_HUT, ACT_CHAT, ACT_CHAT_BELIEVER, ACT_LEISURE, ACT_TRAINING = ACT_LEISURE + LEISURE_COUNT,
-       ACT_FIND, ACT_NURSERY, ACT_SWIM, ACT_COUNT };
+       ACT_FIND, ACT_NURSERY, ACT_SWIM, ACT_MEDICINE, ACT_EXERCISE, ACT_COUNT };
 
 static int g_option_away_max, g_option_same_max, g_option_cooldown, g_option_out_percent;
 
@@ -1836,6 +1926,8 @@ static int action_skill(int action) {
     case ACT_NONI: case ACT_CROPS: case ACT_FISH: return SKILL_FARMING;
     case ACT_STATUE: case ACT_MUD_HUT: return SKILL_DEVOTION;
     case ACT_LAB: return SKILL_RESEARCH;
+    case ACT_MEDICINE: return SKILL_HEALING;
+    case ACT_EXERCISE: return SKILL_BUILDING;
     default: return -1;
     }
 }
@@ -2071,6 +2163,13 @@ static int show(unsigned char *record, int out) {
                    && !full(ACT_CROPS)) {
             look_harvest(record, L_CROPS_GO, A_CROPS, 0, 0);
             went_out(record, ACT_CROPS, 1);
+        } else if (trains == SKILL_HEALING && may_go_out && medicine_open() && rnd(2) == 0 && !full(ACT_MEDICINE)) {
+            look_medicine(record);                        /* the believers' spot, or (below) the camp, half each */
+            went_out(record, ACT_MEDICINE, 1);
+        } else if (trains == SKILL_BUILDING && may_go_out && exercise_open() && rnd(2) == 0
+                   && !full(ACT_EXERCISE)) {
+            look_exercise(record);
+            went_out(record, ACT_EXERCISE, 1);
         } else if (!out && trains == SKILL_DEVOTION && !full(ACT_MUD_HUT)) {
             look_devotion(record);
             went_out(record, ACT_MUD_HUT, 0);
@@ -2107,6 +2206,8 @@ static int show(unsigned char *record, int out) {
             OFFER(ACT_STATUE, A_STATUE);
         }
         if (puzzle_done(P_KNOWING) && area_drawn(A_LAB) && !in_use(A_LAB)) OFFER(ACT_LAB, A_LAB);
+        if (medicine_open()) OFFER(ACT_MEDICINE, A_MEDICINE);
+        if (exercise_open()) OFFER(ACT_EXERCISE, 0x73);
         if (age >= LOVE_FIRST && age < LOVE_LAST && (area = building_area(SITE_LOVE)) != 0 && !in_use(area)) {
             OFFER(ACT_LOVE, area);
         }
@@ -2176,6 +2277,8 @@ static int show(unsigned char *record, int out) {
         }
         break;
     case ACT_LAB: look_lab(record, area); plan_practice(record, SKILL_RESEARCH); break;
+    case ACT_MEDICINE: look_medicine(record); plan_practice(record, SKILL_HEALING); break;
+    case ACT_EXERCISE: look_exercise(record); plan_practice(record, SKILL_BUILDING); break;
     case ACT_LOVE: look_visit(record, L_LOVE_GO, 0, area); break;
     case ACT_CLOTHING: look_visit(record, L_CLOTHING_GO, 0, area); break;
     case ACT_MEAL: look_meal(record); break;

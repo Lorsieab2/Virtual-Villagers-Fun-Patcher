@@ -618,6 +618,58 @@ class Sickness(_Base):
         self.assertNotIn("R_SEX", text)
 
 
+PAIN_TOTEM, HOSPITAL = 11, 0x25
+TEXT_HOSPITAL = "Going to the hospital, sick"
+
+
+@unittest.skipIf(_skip(), _skip() or "")
+class HospitalRest(_Base):
+    """The owner, 2026-12-04: "sick heathens can go to the hospital to rest or the camp."  The believers' sick rest
+    0x45C3A0 walks to the hospital (area 0x25, the sick pace 0x28, 0x45C700) once the Pain Totem (11) is solved."""
+
+    def sick_picks(self, camp: Camp, count: int = 40) -> dict[str, list]:
+        r = camp.villager(3)
+        camp.write(r + SICK, b"\x01")
+        seen: dict[str, list] = {}
+        for text, steps in self.picks(camp, r, count, advance=False):
+            seen.setdefault(text, steps)
+        return seen
+
+    def test_before_the_pain_totem_only_the_camp(self):
+        seen = self.sick_picks(Camp())
+        self.assertEqual(set(seen), {TEXT_SICK})
+
+    def test_after_the_pain_totem_the_hospital_or_the_camp(self):
+        camp = Camp()
+        camp.solve(PAIN_TOTEM)
+        seen = self.sick_picks(camp)
+        self.assertEqual(set(seen), {TEXT_SICK, TEXT_HOSPITAL}, "about half each")
+        steps = seen[TEXT_HOSPITAL]
+        walks = self.walks(steps)
+        self.assertEqual(walks[0][0], 0x28, "the sick pace")
+        self.assertTrue(_inside(self.areas[HOSPITAL], walks[0][1], walks[0][2]), "at the hospital")
+        self.assertEqual(said(steps), ["Recovering at the hospital"])
+        self.assertIn(9, [s[1] for s in steps if s[0] == 3], "the believers' sick pose (animation 9)")
+        self.assertNotIn(SKILL_CHECK_STEP, [s[0] for s in steps])
+        self.assertNotIn(PAYOFF_STEP, [s[0] for s in steps])
+
+    def test_a_believer_at_the_hospital_keeps_it(self):
+        camp = Camp()
+        camp.solve(PAIN_TOTEM)
+        believer = camp.villager(1, heathen=False)
+        box = self.areas[HOSPITAL]
+        camp.positions[believer] = ((box[0] + box[2]) // 2, (box[1] + box[3]) // 2)
+        self.assertEqual(set(self.sick_picks(camp)), {TEXT_SICK}, "the believers are primary")
+
+    def test_the_puzzle_heathens_keep_their_stock_life(self):
+        camp = Camp()
+        camp.solve(PAIN_TOTEM)
+        r = camp.villager(3, role=12)
+        camp.write(r + SICK, b"\x01")
+        camp.pick(r)
+        self.assertEqual(camp.stock_ai, [r], "the Sick Heathen puzzle's Doctor: the stock Heathen AI")
+
+
 HE_LIFE_DIES, HE_LIFE_STARVED = 4, 8
 
 
@@ -1175,7 +1227,89 @@ HE_LIFE_HELD = 0x200
 JOB_OF_TEXT = {TEXT_NONI: "farming", TEXT_CROPS: "farming", TEXT_FISH: "farming", TEXT_LAB: "research",
                TEXT_STATUE: "devotion", TEXT_PRAISING: "devotion", "Going to practise Farming": "farming",
                "Going to practise Research": "research", "Going to practise Parenting": "parenting",
-               "Going to practise Healing": "healing", "Going to practise Building": "building"}
+               "Going to practise Healing": "healing", "Going to practise Building": "building",
+               "Going to study medicine": "healing", "Going to do exercise": "building"}
+TEXT_MEDICINE, TEXT_EXERCISE = "Going to study medicine", "Going to do exercise"
+MEDICINE_AREA, EXERCISE_LAPS = 0x24, (0x82, 0x27, 0x73, 0x83, 0x45, 0x73)
+NEVER_AREAS = (0x05, 0x38, 0x7B)                       # the granary / food bin, the Mausoleum and its honoring spot
+
+
+@unittest.skipIf(_skip(), _skip() or "")
+class BelieversSpots(_Base):
+    """The owner, 2026-12-04: "heathens can go to typical spots to practice their skills."  Healing: the believers'
+    "Studying medicine" (0x4552A0) once the Pain Totem (11) is solved, areas 0x24 and 0x25; Building: their "Doing
+    exercise" laps (0x456E50).  Look-only: no carry, no drop, no skill-check or payoff step."""
+
+    def _seen(self, camp: Camp, skills: tuple, count: int = 120) -> dict[str, list]:
+        r = camp.villager(3, skills=skills)
+        seen: dict[str, list] = {}
+        for text, steps in self.picks(camp, r, count):
+            seen.setdefault(text, steps)
+        return seen
+
+    def _look_only(self, steps: list) -> None:
+        types = [s[0] for s in steps]
+        for kind in (SKILL_CHECK_STEP, PAYOFF_STEP, 0x12, 0x13):   # the carry (0x474D80) and drop (0x474DE0) too
+            self.assertNotIn(kind, types)
+
+    def _nowhere_forbidden(self, steps: list) -> None:
+        for _, x, y in self.walks(steps):
+            for area in NEVER_AREAS:
+                if area in self.areas:
+                    self.assertFalse(_inside(self.areas[area], x, y), hex(area))
+
+    def test_a_healer_studies_medicine_once_the_pain_totem_is_solved(self):
+        camp = Camp(options=FREE)
+        self.assertNotIn(TEXT_MEDICINE, self._seen(camp, (0, 0, 80.0, 0, 0, 0)), "not before the Pain Totem")
+        camp = Camp(options=FREE)
+        camp.solve(PAIN_TOTEM)
+        seen = self._seen(camp, (0, 0, 80.0, 0, 0, 0))
+        self.assertIn(TEXT_MEDICINE, seen)
+        steps = seen[TEXT_MEDICINE]
+        walks = self.walks(steps)
+        self.assertTrue(_inside(self.areas[MEDICINE_AREA], walks[0][1], walks[0][2]), "to area 0x24 first")
+        for _, x, y in walks[1:-1]:
+            self.assertTrue(_inside(self.areas[MEDICINE_AREA], x, y) or _inside(self.areas[HOSPITAL], x, y))
+        self.assertTrue(_inside(self.areas[CAMP], walks[-1][1], walks[-1][2]), "then back to the camp")
+        self.assertEqual(said(steps)[0], "Practising Healing: studying medicine")
+        self._look_only(steps)
+        self._nowhere_forbidden(steps)
+
+    def test_a_builder_does_the_believers_exercise_laps(self):
+        camp = Camp(options=FREE)
+        seen = self._seen(camp, (0, 0, 0, 0, 80.0, 0))
+        self.assertIn(TEXT_EXERCISE, seen)
+        steps = seen[TEXT_EXERCISE]
+        walks = self.walks(steps)
+        for (_, x, y), area in zip(walks, EXERCISE_LAPS):
+            self.assertTrue(_inside(self.areas[area], x, y), hex(area))
+        self.assertEqual([w[0] for w in walks[:6]], [0x12C] * 6, "the script's distance")
+        self.assertEqual(said(steps)[0], "Practising Building: doing exercise")
+        self._look_only(steps)
+        self._nowhere_forbidden(steps)
+
+    def test_a_spot_practises_its_skill(self):
+        camp = Camp(options=FREE)
+        camp.solve(PAIN_TOTEM)
+        r = camp.villager(3, skills=(0, 0, 30.0, 0, 0, 0))
+        for _ in range(200):
+            (text, _), = self.picks(camp, r, 1)
+            if text == TEXT_MEDICINE:
+                break
+        self.assertEqual(text, TEXT_MEDICINE)
+        before = camp.skill(r, HEALING)
+        camp.unit(r)
+        self.assertGreaterEqual(camp.skill(r, HEALING), before, "practised at the next unit (pass or fail)")
+
+    def test_parenting_stays_at_the_camp_and_no_adult_goes_to_the_nursery(self):
+        camp = Camp(options=FREE)
+        for puzzle in OPEN_ALL + (PAIN_TOTEM,):
+            camp.solve(puzzle)
+        seen = self._seen(camp, (0, 80.0, 0, 0, 0, 0))
+        self.assertNotIn(TEXT_NURSERY, seen)
+        if "Going to practise Parenting" in seen:
+            walks = self.walks(seen["Going to practise Parenting"])
+            self.assertTrue(all(_inside(self.areas[CAMP], x, y) for _, x, y in walks))
 
 
 @unittest.skipIf(_skip(), _skip() or "")
