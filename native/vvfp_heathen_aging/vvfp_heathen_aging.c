@@ -345,6 +345,16 @@ static int puzzle_of_role(int role) {
 }
 
 #define LAST_HEATHEN 25                /* The Last Heathen (CConvertLastHeathenPuzzle) */
+#define MOMMY_PUZZLE 17
+
+static int puzzle_done(int puzzle);
+
+/* The Heathen Mommy while her puzzle is unsolved: the infant she carries is the puzzle's (create_role, mommy_infant),
+   so she never pairs, embraces or conceives (the owner, 2026-12-04: "Puzzle heathens = vanilla game", and for the
+   Mommy "After her puzzle"); once it is solved she is a Heathen like any other of her age. */
+static int mommy_waits(const unsigned char *r) {
+    return *(const int *)(r + R_ROLE) == 17 && !puzzle_done(MOMMY_PUZZLE);
+}
 
 static int puzzle_done(int puzzle) {
     return *(const volatile int *)(UINT_PTR)(G_PUZZLE_PROGRESS + (unsigned int)puzzle * 8u)
@@ -1205,8 +1215,8 @@ static void roll_mask(int *orange, int *red) {
 
 /* ---- couples (decision 15) ----------------------------------------------------------------------------------
 
-   A couple is two living adult Heathens of either sex (14 or older; never the Heathen Mommy, whose infant
-   is her puzzle's), neither in a couple, not kin.  KIN, by the records alone (never a scan of names for
+   A couple is two living adult Heathens of either sex (14 or older; the Heathen Mommy only once her puzzle
+   is solved, her infant being the puzzle's until then), neither in a couple, not kin.  KIN, by the records alone (never a scan of names for
    parents): one is the other's parent (the child's father or mother name, head and body are the parent's own),
    or they share a mother or a father (the same parent name, head and body on both: full and half siblings).
    Founders, the camp's own, arrivals and the Barrel's Heathens keep no parents, so they are no one's kin.  A
@@ -1255,9 +1265,9 @@ static int kin(const unsigned char *a, const unsigned char *b) {
 static int ages(const unsigned char *record);
 static int could_conceive(const unsigned char *woman);
 
-/* An adult Heathen of either sex who may pair (never the Heathen Mommy, whose infant is her puzzle's). */
+/* An adult Heathen of either sex who may pair (the Heathen Mommy only once her puzzle is solved: mommy_waits). */
 static int pairable(const unsigned char *r) {
-    return r[R_FACTION] != 0 && living(r) && ages(r) && i32(r, R_AGE) >= ADULT && i32(r, R_ROLE) != 17;
+    return r[R_FACTION] != 0 && living(r) && ages(r) && i32(r, R_AGE) >= ADULT && !mommy_waits(r);
 }
 
 /* The couples' records found again; a couple one of whom is no longer a living Heathen here ends. */
@@ -2353,7 +2363,7 @@ static void deliver(unsigned char *mother) {
 
 /* A Heathen woman this companion ages who could conceive now: 14 to 45, not expecting, not the Heathen Mommy. */
 static int could_conceive(const unsigned char *woman) {
-    return i32(woman, R_SEX) == 1 && i32(woman, R_ROLE) != 17 && i32(woman, R_PREGNANT) == 0
+    return i32(woman, R_SEX) == 1 && !mommy_waits(woman) && i32(woman, R_PREGNANT) == 0
            && i32(woman, R_AGE) >= ADULT && i32(woman, R_AGE) <= BIRTH_LAST;
 }
 
@@ -2426,7 +2436,7 @@ static int __cdecl unit(unsigned char *record) {
         }
         if (g_tribe_row || g_events_row) {
             int conceived = i32(record, R_PREGNANT);
-            if (conceived != 0 && i32(record, R_ROLE) != 17 && conceived + DELIVERY < processed
+            if (conceived != 0 && !mommy_waits(record) && conceived + DELIVERY < processed
                 && known_find(identity(record), KIND_EXPECTING) >= 0 && (g_evo || !puzzle_done(LAST_HEATHEN))) {
                 deliver(record);           /* (decision 2: with the expansion, after The Last Heathen too) */
             } else if (conceived == 0 && g_tribe_row) {

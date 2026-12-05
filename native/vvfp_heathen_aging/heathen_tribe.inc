@@ -304,7 +304,7 @@ static int embracing(int index) {
 /* A living aging adult Heathen free to embrace now. */
 static int free_to_embrace(const unsigned char *r) {
     int role = i32(r, R_ROLE), puzzle = puzzle_of_role(role);
-    return r[R_FACTION] != 0 && living(r) && ages(r) && i32(r, R_AGE) >= ADULT && role != 17
+    return r[R_FACTION] != 0 && living(r) && ages(r) && i32(r, R_AGE) >= ADULT && !mommy_waits(r)
         && (puzzle == 0 || puzzle_done(puzzle)) && r[R_SICK] == 0 && r[R_HELD] == 0 && i32(r, R_PREGNANT) == 0
         && !embracing(rec_index(r));
 }

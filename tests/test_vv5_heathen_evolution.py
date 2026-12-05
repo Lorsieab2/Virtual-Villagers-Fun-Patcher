@@ -1667,6 +1667,21 @@ class RecoveryFromTheChiefAndMasters(unittest.TestCase):
         self.assertEqual(v.behaviours, [], "no embrace walk")
         self.assertEqual(v.read(mommy + PREGNANT, 4), carried, "her pregnancy field is her puzzle's")
 
+    def test_after_her_puzzle_the_heathen_mommy_conceives_like_any_heathen(self):
+        # The owner, 2026-12-04, on the Mommy: "After her puzzle".
+        v = Grow()
+        man = v.villager(1, heathen=True, sex=0, name="Kalo")
+        mommy = v.villager(2, heathen=True, sex=1, role=17, name="Mele")
+        v.solve(17)
+        _preset(v, [(1, 2)])
+        v.look(1)
+        v.seed(first_output((1200000, lambda r: True), (600000, lambda r: r < 1000), (2, 1)))
+        v.credit(man, 1)
+        v.spots[man] = v.spots[mommy] = (400, 400)
+        v.look(1)
+        self.assertEqual([c for c, _ in v.conceived], [mommy])
+        self.assertEqual(len(v.conceptions), 1)
+
 
 if __name__ == "__main__":
     unittest.main()
