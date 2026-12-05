@@ -78,3 +78,13 @@ none: "Going back to the camp", "Looking at the love shack" and "Looking at the 
 2026-12-05: "Instead of heathens being confused at the unfinished statue they should just look at it": no Confused
 head shakes). The list with every id and the exe address where the believers' script writes it is in
 native/vvfp_heathen_life/vvfp_heathen_life.c (THE LABELS).
+
+## Shared spots and retired Heathens (2026-12-05)
+
+Owner: Heathens use spots even when believers are there ("same for jobs and any other action"). A place is closed
+to a Heathen only while its ground is not drawn on the map; a Heathen's look is only walks, poses and texts, so it
+never takes or blocks a game reservation, and the stock red and yellow masks still disrupt believers nearby.
+
+Owner: retired Heathens do leisure like retired believers, but no jobs. A Heathen at the game's elder age (0x46F790)
+goes out for leisure, chats, meals and the Clothing Hut door, never to a job's place (the harvests, the statue, the
+lab, medicine, exercise, the mud hut's Devotion) and never trains. The Chief never retires (Heathen Aging).

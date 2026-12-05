@@ -144,8 +144,8 @@
         Each Heathen's own time out is measured on the real clock (THE TIME OUT below): while under out_percent()
         (Quiet 15, Normal 25, Lively 35, or the options file's out_percent) a pick goes out, else stays at the
         camp.  A look out lingers 1 to 3 rounds of its action (stay()).  away_cap() (the share out plus ten
-        points of the tribe) and same_cap() only stop a chance bunching.  The believers are primary: no Heathen
-        goes to a place while a believer stands in its walk area.  The options file's busyness, out_percent,
+        points of the tribe) and same_cap() only stop a chance bunching.  A Heathen goes to a place whether or not believers are there (THE SHARED
+        SPOTS).  The options file's busyness, out_percent,
         away_max, same_action_max and outing_cooldown (0: none) set these.
         THE WATER (the believers' own scripts, look-only): swimming in the lake (behaviour 1, 0x45BF80: area 0x69
         or 0x6A, the swim step type 8, 0x4746D0, its splash 1 in 10) once The Lake (10) is solved; soaking in the
@@ -425,7 +425,6 @@ static unsigned int g_practice_who[256];
 
 /* The walk areas the live map has cells for (looked at most every 2 s). */
 static unsigned char g_area_seen[2048 / 8];
-static short g_area_box[G_AREA_BOXES][4];   /* each walk area's cells' box in pixels (x0, y0, x1, y1) */
 static DWORD g_areas_at;
 static int g_areas_known;
 
@@ -888,8 +887,8 @@ static int area_drawn(int area);
 /* THE HOSPITAL (the owner, 2026-12-04: "sick heathens can go to the hospital to rest or the camp.").  The believers'
    sick rest 0x45C3A0 (behaviour 0x20) goes to the hospital, walk area 0x25 at the sick pace 0x28 (0x45C700), once
    the Pain Totem (puzzle 11) is solved (0x45C3CE: 0x43AE80(0x0B) on 0x51E008), and rests there with the same pose as
-   in the open.  A sick ordinary Heathen rests there on half of the sick looks while it is open, drawn on the map and
-   no believer is in it ("the believers are primary"); otherwise at the encampment, as before.  Only a walk and a
+   in the open.  A sick ordinary Heathen rests there on half of the sick looks while it is open, drawn on the map,
+   believers there or not (THE SHARED SPOTS); otherwise at the encampment, as before.  Only a walk and a
    pose: no hospital step, nothing of the believers' changes, and getting well stays this companion's rule. */
 #define P_PAIN 11
 #define A_HOSPITAL 0x25
@@ -1015,19 +1014,6 @@ static void look_at_map(void) {
     memset(g_area_seen, 0, sizeof g_area_seen);
     for (i = 0; i < G_MAP_CELLS; ++i) {
         unsigned int area = (cells[i] >> 4) & 0x7FFu;
-        short x = (short)((i % 320u) * 8u), y = (short)((i / 320u) * 8u);
-        if (area < G_AREA_BOXES) {
-            short *box = g_area_box[area];
-            if (!((g_area_seen[area >> 3] >> (area & 7u)) & 1u)) {
-                box[0] = box[2] = x;
-                box[1] = box[3] = y;
-            } else {
-                box[0] = x < box[0] ? x : box[0];
-                box[1] = y < box[1] ? y : box[1];
-                box[2] = x > box[2] ? x : box[2];
-                box[3] = y > box[3] ? y : box[3];
-            }
-        }
         g_area_seen[area >> 3] |= (unsigned char)(1u << (area & 7u));
     }
     g_areas_at = now;
@@ -1360,7 +1346,7 @@ static void look_medicine(unsigned char *record) {
 }
 
 static int medicine_open(void) {
-    /* every area the route goes to is free of believers ("the believers are primary") */
+    /* every area the route goes to is drawn on the map */
     return puzzle_done(P_PAIN) && area_drawn(A_MEDICINE) && area_drawn(A_HOSPITAL) && !in_use(A_MEDICINE)
         && !in_use(A_HOSPITAL);
 }
@@ -1896,27 +1882,12 @@ static void went_out(unsigned char *record, int action, int away) {
     }
 }
 
-/* "The believers are primary": a place is in use while any believer stands in its walk area (its cells' box, 24
-   px around); a Heathen then goes somewhere else. */
+/* THE SHARED SPOTS (the owner, 2026-12-05: Heathens use a spot even when believers are there, "same for jobs and
+   any other action"): a place is closed only while its ground is not drawn.  A Heathen's look never takes or blocks
+   a game reservation (it is only walks, poses and texts), and the stock red and yellow masks still disrupt the
+   believers nearby as before. */
 static int in_use(int area) {
-    unsigned int i;
-    const short *box;
-    if (!area_drawn(area)) {
-        return 1;
-    }
-    box = g_area_box[area];
-    for (i = 0; i < g_slots; ++i) {
-        unsigned char *r = rec_at((int)i);
-        int spot[2], *at;
-        if (r[R_FACTION] != 0 || !living(r)) {
-            continue;
-        }
-        at = ((position_fn)(UINT_PTR)G_POSITION)(r, NULL, spot);
-        if (at[0] >= box[0] - 24 && at[0] <= box[2] + 32 && at[1] >= box[1] - 24 && at[1] <= box[3] + 32) {
-            return 1;
-        }
-    }
-    return 0;
+    return !area_drawn(area);
 }
 
 /* A chase or a fright in progress, or the Heathens' own mask encounter (0x46E2E0: behaviour 0x14 chasing, 0xE5 its
@@ -2073,7 +2044,8 @@ static int choose_job(unsigned char *record, int index, int best) {
    `out` 1: the Heathen is going out (THE TIME OUT): only what leaves the encampment is offered, while fewer than
    away_cap() are out; 0: staying at the camp, only what is done there.  Every place is open only once the believers
    have it (its puzzle, its building, its drawn ground: the owner, 2026-12-04, "they only can do actions at places
-   that the villagers have restored"), never where a believer stands, no more than same_cap() on one action.
+   that the villagers have restored"), believers there or not (THE SHARED SPOTS), no more than same_cap() on one
+   action.
    THE JOB FOLLOWS THE SKILL (the owner, 2026-12-04: "heathens assigned to farming will preferentially 'harvest' in
    the noni bush, crops or lake. devotees honor at the shrine or the statue" and "heathens prefer to do their highest
    skill"): with a highest skill (best_skill, the game's own rule and tie-break), on 86 picks in 100 -- the game's
@@ -2084,7 +2056,7 @@ static int choose_job(unsigned char *record, int index, int best) {
 static int show(unsigned char *record, int out) {
     int open[ACT_COUNT], areas[ACT_COUNT], count = 0, choice, area, age = i32(record, R_AGE), k;
     int tribe, away, same, trains = training(record), best = best_skill(record), may_go_out = out;
-    int index = rec_index(record);
+    int index = rec_index(record), retired = elder(record);
     unsigned char *partner;
     if (index >= 0 && job_holder(index, record)) {
         best = choose_job(record, index, best);           /* the job held (THE EVEN SHARE OF JOBS) */
@@ -2093,10 +2065,12 @@ static int show(unsigned char *record, int out) {
     if (away >= away_cap(tribe)) {
         may_go_out = 0;
     }
-    if (elder(record)) {
-        /* An elder has retired to the encampment ("VVFP Heathen Aging.dll"; the owner, 2026-11-26: they "go to the
-           encampment where younger ones will take their place"): only what is done there. */
-        may_go_out = 0;
+    if (retired) {
+        /* An elder has retired ("VVFP Heathen Aging.dll"; the owner, 2026-11-26: they "go to the encampment where
+           younger ones will take their place"; 2026-12-05: retired Heathens do leisure like retired believers, but
+           no jobs): leisure, chats, meals and the Clothing Hut door, never a job's place, practice or training. */
+        trains = -1;
+        best = -1;
     }
     if (out && !may_go_out) {
         return 0;                                         /* nobody more may be out: the camp's own life */
@@ -2136,10 +2110,18 @@ static int show(unsigned char *record, int out) {
             return 1;
         }
     }
-    if (may_go_out) {
+    if (may_go_out && !retired) {
         if (puzzle_done(P_FENCE) && !in_use(A_NONI)) OFFER(ACT_NONI, A_NONI);
         if (puzzle_done(P_FARM) && !in_use(A_CROPS)) OFFER(ACT_CROPS, A_CROPS);
         if (puzzle_done(P_LAKE) && !in_use(A_LAKE)) OFFER(ACT_FISH, A_LAKE);
+        if ((puzzle_done(P_IDOL) || statue_unfinished()) && area_drawn(A_STATUE) && !in_use(A_STATUE)) {
+            OFFER(ACT_STATUE, A_STATUE);
+        }
+        if (puzzle_done(P_KNOWING) && area_drawn(A_LAB) && !in_use(A_LAB)) OFFER(ACT_LAB, A_LAB);
+        if (medicine_open()) OFFER(ACT_MEDICINE, A_MEDICINE);
+        if (exercise_open()) OFFER(ACT_EXERCISE, 0x73);
+    }
+    if (may_go_out) {
         if (puzzle_done(P_RAINBOW) && !prefers(record, R_DISLIKES, DISLIKE_WATER)
             && !prefers(record, R_DISLIKES, DISLIKE_SWIM) && area_drawn(A_POOLS) && !in_use(A_POOLS)) {
             OFFER(ACT_POOLS, A_POOLS);
@@ -2154,12 +2136,6 @@ static int show(unsigned char *record, int out) {
                 OFFER(ACT_SWIM, area);
             }
         }
-        if ((puzzle_done(P_IDOL) || statue_unfinished()) && area_drawn(A_STATUE) && !in_use(A_STATUE)) {
-            OFFER(ACT_STATUE, A_STATUE);
-        }
-        if (puzzle_done(P_KNOWING) && area_drawn(A_LAB) && !in_use(A_LAB)) OFFER(ACT_LAB, A_LAB);
-        if (medicine_open()) OFFER(ACT_MEDICINE, A_MEDICINE);
-        if (exercise_open()) OFFER(ACT_EXERCISE, 0x73);
         if (age >= LOVE_FIRST && age < LOVE_LAST && (area = building_area(SITE_LOVE)) != 0 && !in_use(area)) {
             OFFER(ACT_LOVE, area);
         }
@@ -2180,7 +2156,9 @@ static int show(unsigned char *record, int out) {
     }
     if (!out) {
         OFFER(ACT_MEAL, A_CAMP);
-        OFFER(ACT_MUD_HUT, A_CAMP);
+        if (!retired) {
+            OFFER(ACT_MUD_HUT, A_CAMP);                   /* Devotion practiced: a job's */
+        }
         if (best == SKILL_PARENTING || best == SKILL_HEALING || best == SKILL_BUILDING) {
             OFFER(ACT_TRAINING, A_CAMP);                  /* that skill's practice at the camp */
         }

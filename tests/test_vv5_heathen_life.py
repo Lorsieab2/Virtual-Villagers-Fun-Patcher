@@ -649,13 +649,14 @@ class HospitalRest(_Base):
         self.assertNotIn(SKILL_CHECK_STEP, [s[0] for s in steps])
         self.assertNotIn(PAYOFF_STEP, [s[0] for s in steps])
 
-    def test_a_believer_at_the_hospital_keeps_it(self):
+    def test_a_believer_at_the_hospital_does_not_keep_it(self):
+        """The owner (2026-12-05): Heathens use spots even when believers are there."""
         camp = Camp()
         camp.solve(PAIN_TOTEM)
         believer = camp.villager(1, heathen=False)
         box = self.areas[HOSPITAL]
         camp.positions[believer] = ((box[0] + box[2]) // 2, (box[1] + box[3]) // 2)
-        self.assertEqual(set(self.sick_picks(camp)), {TEXT_SICK}, "the believers are primary")
+        self.assertEqual(set(self.sick_picks(camp)), {TEXT_SICK, TEXT_HOSPITAL}, "the shared spots")
 
     def test_the_puzzle_heathens_keep_their_stock_life(self):
         camp = Camp()
@@ -963,18 +964,22 @@ class AgeBands(_Base):
         self.assertTrue({TEXT_NONI, TEXT_CROPS, TEXT_FISH, TEXT_POOLS, TEXT_STATUE, TEXT_LAB, TEXT_EATING,
                          TEXT_PRAISING} <= texts, texts)
 
-    def test_elders_retired_to_the_encampment_do_only_what_is_done_there(self):
-        """The owner (2026-11-26): elders "retire and go to the encampment" -- from the game's elder age (1,000 at
-        Medicine 1, 0x46F790) a show action is a meal or devotion at the mud hut, never a walk away."""
+    def test_retired_elders_do_leisure_but_no_jobs(self):
+        """The owner (2026-11-26): elders "retire and go to the encampment"; (2026-12-05) retired Heathens do leisure
+        like retired believers, but no jobs -- from the game's elder age (1,000 at Medicine 1, 0x46F790) no job's
+        place (the harvests, the statue, the lab, the mud hut's Devotion), never the Love Shack."""
         camp = self._camp()
         camp.teacher = 1
         for age in (1000, 2000):
             with self.subTest(age=age):
                 r = camp.villager(3, age=age)
-                texts, rows = self._seen(camp, r, 150)
+                texts, rows = self._seen(camp, r, 300)
                 shown = texts - {""}
-                self.assertTrue(shown and shown <= {TEXT_EATING, TEXT_PRAISING}, texts)
-                self.assertEqual(rows, set(), "no building door")
+                self.assertTrue(shown, texts)
+                self.assertFalse(shown & {TEXT_NONI, TEXT_CROPS, TEXT_FISH, TEXT_STATUE, TEXT_LAB, TEXT_PRAISING},
+                                 texts)
+                self.assertTrue(shown - {TEXT_EATING, BACK}, "leisure too, not only meals")
+                self.assertNotIn(4, rows, "no Love Shack")
 
     def test_the_love_shack_door_only_at_the_couples_ages(self):
         camp = self._camp()
@@ -1282,9 +1287,10 @@ class BelieversSpots(_Base):
         self._look_only(steps)
         self._nowhere_forbidden(steps)
 
-    def test_a_believer_in_any_area_of_the_route_keeps_it(self):
-        """The believers are primary (Codex, PR #923): a believer standing in any area a route goes to -- the
-        hospital as well as 0x24 for medicine, each of the exercise laps -- keeps the Heathen from that outing."""
+    def test_a_believer_in_any_area_of_the_route_does_not_keep_it(self):
+        """The owner (2026-12-05): Heathens use spots even when believers are there, "same for jobs and any other
+        action" -- a believer standing in any area a route goes to (the hospital as well as 0x24 for medicine, each
+        of the exercise laps) no longer keeps the Heathen from that outing."""
         cases = [(TEXT_MEDICINE, (0, 0, 80.0, 0, 0, 0), area) for area in (MEDICINE_AREA, HOSPITAL)]
         cases += [(TEXT_EXERCISE, (0, 0, 0, 0, 80.0, 0), area) for area in sorted(set(EXERCISE_LAPS))]
         for text, skills, area in cases:
@@ -1294,7 +1300,7 @@ class BelieversSpots(_Base):
                 believer = camp.villager(1, heathen=False)
                 box = self.areas[area]
                 camp.positions[believer] = ((box[0] + box[2]) // 2, (box[1] + box[3]) // 2)
-                self.assertNotIn(text, self._seen(camp, skills, count=25))
+                self.assertIn(text, self._seen(camp, skills))
 
     def test_a_spot_practises_its_skill(self):
         camp = Camp(options=FREE)
@@ -1531,18 +1537,17 @@ class Pace(_Base):
         texts = [t for t, _ in self.picks(camp, r, 60)]
         self.assertTrue(set(texts) & AWAY_FIRST, "out on their own time, whatever show_percent says")
 
-    def test_a_place_a_believer_stands_in_is_left_to_the_believers(self):
+    def test_a_place_a_believer_stands_in_is_shared(self):
+        """The owner (2026-12-05): Heathens use spots even when believers are there; the believer is never
+        stopped."""
         camp = Camp(options=FREE)
         r = camp.villager(3)
         box = self.areas[LAB]
         believer = camp.villager(4, heathen=False)
         camp.positions[believer] = (box[0] + 8, box[1] + 8)
-        texts = {t for t, _ in self.picks(camp, r, 400)}
-        self.assertNotIn(TEXT_LAB, texts)
-        camp.positions[believer] = (6000, 6000)
-        camp.tick += 3000
         texts = {t for t, _ in self.picks(camp, r, 400, want=TEXT_LAB)}
         self.assertIn(TEXT_LAB, texts)
+        self.assertNotIn(believer, camp.stopped)
 
 
 @unittest.skipIf(_skip(), _skip() or "")
