@@ -121,6 +121,7 @@ _SLOT_FIELD = {
     b"VHT1": 16,    # New Believers' Heathen Tribe (heathen_evo.h: the same header; Rascal caps, purple masters)
     b"VHS1": 16,    # New Believers' Heathen Training (vvfp_heathen_life.c: magic, version, game, count, slot)
     b"VHM1": 16,    # New Believers' Shrine to the Ancestors (heathen_evo.h / heathen_mausoleum.h: the same header)
+    b"VHU1": 16,    # New Believers' Heathen Top-up request (heathen_evo.h HE_TOPUP_*: the same header)
 }
 # The Story Purchases Graph, a bought or picked event's run (story_graph.inc cg_file_head): 'VCG1', u32 version,
 # game, slot, the state's bytes, the graph's bytes, 256 roster u32; then the run's state, whose third int is the

@@ -19,12 +19,13 @@
       believers' half of the unit (0x472EA0..0x472FC1), every chance drawn from this companion's own xorshift
       (native/shared/slider_scale.h's rule: the game's rand is never drawn more or less often):
         sickness damage   (0x472EA0..0x472ED1) on a roll of 60 or less in 100, when health is over 20 or a second
-                          roll is 30 or less: -1 health, never below the floor (decision 8: 21, the options file's
-                          sick_floor; the game's "low health" line is 20), written straight into +0x1C40 -- never
-                          AddHealth, never a cause that can kill: a sick Heathen never dies of it;
+                          roll is 30 or less: -1 health.  A protected Heathen (a Chief's or Master's role, real or
+                          for show) never goes below the floor (decision 8: 21, the options file's sick_floor; the
+                          game's "low health" line is 20) and never dies of it; an ordinary one can, and starves as
+                          believers do (DEATHS AND THE FOOD, at life_unit);
         recovery          (0x472F44..0x472F77) a Heathen who is not sick gains 1 health (an elder, 0x46F790, only on
-                          a roll under 20 in 100), at most 100.  The believers' food, hospital and Medicine gate
-                          (0x472EE2..0x472F42) is not applied: the food store is the believers';
+                          a roll under 20 in 100), at most 100 -- an ordinary Heathen only while the village has
+                          food, as believers.  The hospital and Medicine part of that gate is not applied;
         getting sick      the believers' onset 0x465F50, rule for rule: on the easiest difficulty (game +0x17D54 = 0,
                           0x472F81 and 0x465F58) half the units never roll; Medicine 1 rand(1440) <= 3, Medicine 2
                           rand(2460) <= 3, Medicine 3 rand(5400) <= 2; then an elder (age >= 160 x Medicine + 840,
@@ -48,10 +49,12 @@
                           skill + 33 (66 liking Learning, 16 disliking it; preference 0x27 in +0x1F5C / +0x1F68);
                           the gain (70 - skill) / 18, at least 7 from 0, halved for a disliker and doubled for a
                           liker, and when that is 0, 1 on rand(100) <= 50 and rand(100) >= skill; nothing at 100; a
-                          failure at exactly 0 gives 4 (0x469D90 / 0x49893C).  With no tech bonus (Learning and
-                          Spirituality are the believers' techs) and written straight into the float, clamped to
-                          0..100: never the adder 0x475730 (mastery trophies) or the check itself (messages, the
-                          activity stop).  Devotion is practised at the statue and at the mud hut (below).
+                          failure at exactly 0 gives 4 (0x469D90 / 0x49893C).  The village's Learning tech adds to the
+                          roll as it does for believers (0x46B2BE..0x46B2D9: level 2 +15, level 3 +30; the owner,
+                          2026-12-04: "when heathens practice skills they should actually gain skills").  Written
+                          straight into the Heathen's own skill float, clamped to 0..100: never the adder 0x475730
+                          (mastery trophies) or the check itself (messages, the activity stop), so nothing reaches
+                          the village.  Devotion is practised at the statue and at the mud hut (below).
       It answers HE_LIFE_KEEP_SICK while the Heathen is sick (Heathen Aging then keeps the byte the stock skip would
       clear) and HE_LIFE_HANDLED.
 
@@ -87,7 +90,8 @@
           area field the walk picker 0x477B90 reads: cell >> 4 & 0x7FF), so a walk never aims at a spot the game
           has not drawn;
         a show meal, at the encampment: the believers' eating look (0x457D30: animation 0x6F, gestures) with no
-        payoff step 0x57, so the food store is never touched -- Heathens never eat from it and never starve;
+        payoff step 0x57, so the food store is never touched -- Heathens never eat from it (an ordinary Heathen
+        still starves when the village does: DEATHS AND THE FOOD);
         devotion at the mud hut: the believers' praising pose (gesture 0x1E of animation 0x10, as 0x4598A0's) on the walkable ground
         in front of the hovel (2176..2271 x 1576..1599, the Memorial Actions at the Heathen Hovel row's points);
         Devotion practised.
@@ -137,13 +141,30 @@
         nothing is taken off the map, counted or made (the drop handler 0x4146B0 counts only at the granary, the
         lab's area 0x0D or area 0x36, never the encampment; a find cut short is taken away by a plain write of
         +0x1D0C, never the drop step).
-        THE PACE.  Outings (anything that leaves the encampment) are each Heathen's own: after one, that Heathen
-        waits a cool-down of life units (busyness Quiet 30, Normal 15, Lively 8), its first one staggered at
-        random; at most away_cap() Heathens are out at once -- about the square root of the tribe's ordinary
-        Heathens x 0.4 / 0.75 / 1.1, at least 1 (50 Heathens: 3 / 6 / 8) -- and at most 1 / 2 / 3 on one action;
-        one who has not been out for 4 cool-downs goes on their next idle moment (never stuck at the
-        encampment).  The believers are primary: no Heathen goes to a place while a believer stands in its walk
-        area.  The options file's busyness, away_max, same_action_max and outing_cooldown set these.
+        THE PACE (the owner, 2026-12-04: "75% of the time is spent at their camp, 25% they are out doing
+        things", "even once the totems are torn down and puzzles solved", "they can spend long times at places").
+        Each Heathen's own time out is measured on the real clock (THE TIME OUT below): while under out_percent()
+        (Quiet 15, Normal 25, Lively 35, or the options file's out_percent) a pick goes out, else stays at the
+        camp.  A look out lingers 1 to 3 rounds of its action (stay()).  away_cap() (the share out plus ten
+        points of the tribe) and same_cap() only stop a chance bunching.  The believers are primary: no Heathen
+        goes to a place while a believer stands in its walk area.  The options file's busyness, out_percent,
+        away_max, same_action_max and outing_cooldown (0: none) set these.
+        THE WATER (the believers' own scripts, look-only): swimming in the lake (behaviour 1, 0x45BF80: area 0x69
+        or 0x6A, the swim step type 8, 0x4746D0, its splash 1 in 10) once The Lake (10) is solved; soaking in the
+        hot springs (behaviour 2, 0x45C000 without its payoff 0x474EF0(0x16)) once the Rainbow Totem (12) is down;
+        the waterfall's dive (type 0x0D, 0x474890, a frame of 0x4B82EC) and swim (0x45C960); each only for a
+        Heathen without the believers' matching dislikes (0x25 water; 0x11 swimming; 0x10 the waterfall).
+        GATES (rule "a place is used only once the villagers have restored it"): noni the Fence (2), crops the
+        Hydroponic Farm (5), fishing and swimming The Lake (10), the lab the Knowing Totem (4, as the dispatcher
+        0x46C75E), the pools the Rainbow Totem (12, as the chooser 0x46AA5C), the Idol carved (14), huts built.
+        SOUNDS AND EFFECTS (the owner, 2026-12-04: "heathens can play sounds associated with their actions too",
+        "and particles"): the believers' own sound steps (type 0x1B, 0x475160, with the volume their script
+        passes) and effect steps (type 0x16, 0x474F50: splashes, sparkles), so the step runner plays them by its
+        own distance rule, as loud as a believer's at the same spot.
+        HIGHEST SKILL (the owner, 2026-12-04: "heathens prefer to do their highest skill"): best_skill() is the
+        game's 0x4755C0 (a tie to the earlier skill); out of camp, 86 picks in 100 (d100 <= 85) choose among the
+        open looks that practise it (Farming: the harvests; Research: the lab; Devotion: the Idol, the mud hut;
+        Parenting, Healing, Building: the camp practice), the rest any open look.
         TRAINING (the owner, 2026-11-27: "the untrained heathens should be allowed to choose a skill and practice
         it and eventually master them (same rate as believers, always evenly-distributed)").  An ordinary adult
         Heathen with every skill below 20 (the Details screen's "Untrained", 0x41C680) chooses the unmastered skill
@@ -159,8 +180,9 @@
    NOT LOGGED.  The believers' logs have no sickness, recovery or skill records, so none are written for Heathens.
    Nothing depends on a Heathen's sex.
 
-   SAFETY.  Five splices (0x46F0BA, 8 bytes; the carry setter's two listener calls 0x466434 and 0x466464, 5 each,
-   so a pretend find never reaches a pick-up or release listener; 0x468C3C, 8; 0x468D4D, 7 -- the last two only when
+   SAFETY.  Six splices (0x46F0BA, 8 bytes; the carry setter's two listener calls 0x466434 and 0x466464, 5 each,
+   so a pretend find never reaches a pick-up or release listener; the drop cure's 0x443D1A, 9 (THE DROP CURE, by
+   SITE_DROP); 0x468C3C, 8; 0x468D4D, 7 -- the last two only when
    the Statistics row's are not there), stock bytes checked first, all or none (native/shared/install_sites.h).  Every step
    of ours runs under structured exception handling; a fault leaves the stock behaviour.  No debug output; the only
    file written is section 5's training file, and the only text shown is the Details text of section 4. */
@@ -218,7 +240,12 @@
 /* The game. */
 #define G_GAME 0x425950u               /* cdecl: the village object */
 #define G_DIFFICULTY 0x17D54u          /* +: 0 the easiest */
+#define G_SPEED 0x17D7Cu               /* +: the game speed, PAUSED_SPEED and up while paused */
+#define PAUSED_SPEED 999               /* the pause adds 999 to the speed (0x41B562..0x41B57E), the unpause takes
+                                          it off (0x443412..0x44344C); the time routine 0x425E30 freezes the clock
+                                          from it (0x425E38) but still calls the life tick 0x472C90 (0x4260EB) */
 #define G_MEDICINE 0x51D5D0u           /* the tech levels 0x51D5CC, Medicine [1] */
+#define G_LEARNING 0x51D5D4u           /* Learning [2]: the skill check's +15 at level 2, +30 at 3 (0x46B2BE..0x46B2D9) */
 #define G_WEATHER 0x718EA0u            /* 2, 3, 5 rain (0x477040) */
 #define G_MAP 0x718EE8u                /* 320 x 320 cells; walk area = cell >> 4 & 0x7FF (0x477C30) */
 #define G_MAP_CELLS 102400u
@@ -238,7 +265,8 @@
 #define G_WAIT 0x4747E0u               /* (seconds); ret 4 */
 #define G_CARRY 0x474D80u              /* (item); ret 4 */
 #define G_DROP 0x474DE0u               /* ret */
-#define G_ANIM 0x475160u               /* (animation, float speed, count); ret 0xC */
+#define G_ANIM2D 0x475350u             /* type 0x2D, (count, animation, flag byte, float); ret 0x10 (0x45A98E) */
+#define G_ANIM 0x475160u               /* type 0x1B, (sound, float volume, 2); ret 0xC: a sound */
 #define G_POSITION 0x466350u           /* (int out[2]) -> out; ret 4 */
 /* More of the game's step adders (section 5), each (n) ret 4 unless noted; each step only sets a pose of the
    villager's animator (+0x1C78, 0x4510E0) when the queue's start 0x473590 reaches it, or plays or stops a sound or
@@ -249,6 +277,8 @@
 #define G_POSE_29 0x474BA0u            /* type 0x29 (watching the clouds, 0x462C45) */
 #define G_POSE_2E 0x474C40u            /* type 0x2E (0x465B40) */
 #define G_POSE_26 0x474AB0u            /* type 0x26 */
+#define G_POSE_EXERCISE 0x474C90u      /* type 0x2E, (n): Doing exercise's stretch between laps (0x456EAF) */
+#define G_POSE_24 0x474A10u            /* type 0x24, (n): Doing exercise's last pose (0x45702A) */
 #define G_SOUND_END 0x4751D0u          /* type 0x1C, (): stops the sound a 0x475160 step played (0x44C0A0) */
 #define G_EFFECT 0x474F50u             /* type 0x16, (a, b, c); ret 0xC: an effect at the villager (0x41D460) */
 #define G_GESTURE_AT 0x474370u         /* type 3, (count, 0, frame, frame); ret 0x10: Confused's head shakes (0x4594CA) */
@@ -270,12 +300,39 @@
 #define A_POOLS 0x7C
 #define A_STATUE 0x45
 #define A_LAB 0x0E
+#define A_SWIM_2 0x6A                  /* the believers' swim walks to 0x69 or 0x6A, half and half (0x45BFAF) */
+#define A_FALLS 0x7E                   /* the waterfall (0x45C98C) */
 
 /* Projects (0x51E008; the constructors' 0x43ABB0 ids). */
 #define P_FENCE 2
 #define P_FARM 5
 #define P_LAKE 10
 #define P_IDOL 14
+#define P_KNOWING 4                    /* The Knowing Totem: it opens the lab (the work dispatcher 0x46C75E) */
+#define P_RAINBOW 12                   /* The Rainbow Totem: the warm springs, the pools (the chooser 0x46AA5C) */
+
+/* The believers' own water steps (the owner, 2026-12-04: "heathens can swim in bodies of water (lake waterfall springs
+   etc)" and "when heathens do their jobs they should use the same animations as our villagers when doing them").
+   0x4746D0 (seconds, splash) adds a step of type 8: the runner (0x473766) calls 0x4675B0, which swims the villager
+   about in the water it stands in (the terrain 0x477820 must be 5, water, else the step simply ends, 0x4733F0) --
+   only its heading, pace and sprite (+0x1CA0, +0x1CA4, 0x465D40(40), animation 0x15 with the splash): nothing else.
+   0x474890 (frame, 0x1E, 1 or 2, angle) adds a step of type 0xD, the dive (0x4737F5 -> 0x465A50: the heading reset
+   and the sprite's animation 0xC; skipped for a villager disliking 0x30).  The believers' scripts:
+     Swimming (behaviour 1, 0x45BF80)            walk to area 0x69 or 0x6A, swim rand(10) + 15 s, a splash 1 in 10;
+     Soaking in the pools (behaviour 2, 0x45C000) four times: walk in area 0x7C, its payoff step (0x474EF0(0x16),
+                                                 left out here), swim rand(10) + 10 s;
+     Enjoying the waterfall (0x22, 0x45C960)     walk to area 0x7E, dive (a frame of 0x4B82EC, 0x1E, 1,
+                                                 -180 - rand(20)), swim rand(10) + 15 s, a splash 1 in 10.
+   The adult chooser's own gates (0x46A8A0): Swimming needs The Lake begun (0x43C5D0; here The Lake SOLVED, the
+   believers' own fishing gate, so the lake has water) and no dislike 0x25 or 0x11; Soaking needs The Rainbow Totem
+   (0x46AA5C) and no dislike 0x25 or 0x11; the waterfall no dislike 0x25 or 0x10; the lake stroll no dislike 0x25.
+   Children never swim ("Children can't swim!", string 0x9D): every look here is an adult's. */
+#define G_SWIM 0x4746D0u               /* (seconds, splash); ret 8 */
+#define G_DIVE 0x474890u               /* (frame, 0x1E, kind, angle); ret 0x10 */
+#define G_DIVE_FRAMES_FALLS 0x4B82ECu  /* three frames (0x45C9B2) */
+#define DISLIKE_WATER 0x25
+#define DISLIKE_SWIM 0x11
+#define DISLIKE_FALLS 0x10
 
 /* Building sites in 0x4CBDC0 (CHouse1..3 0..2, CClothingHut 3, CLoveShack 4, CNurseryHut 5). */
 #define SITE_CLOTHING 3
@@ -319,6 +376,25 @@
 #define CURE_COUNTED 0x468D54u
 #define G_PEOPLE_CURED 0x51D368u
 
+/* THE DROP CURE (the owner, 2026-12-04: "oh and believers cure sickness from heathens before speaking to them", then
+   "manual drop only for curing sick heathens"; the coordinator: "the drop cure matches stock. A drop cures only the
+   sick colors that stock cures for believers; nothing extra").  The drop handler 0x443BF0, an adult dropped on a
+   Heathen (edi the dropped villager, esi the Heathen, ebx 0), tests the role at 0x443D1A: the Heathen Doctor (12)
+   gets the cure pair at 0x443D23 (the Heathen waits, behaviour 6; the dropped villager cures, 0x26), everyone else
+   the mask test 0x443D4D (orange or red: nothing, or Fog Listening's; blue: the talk pair, 6 and 0x27).  The
+   believers' own drop cure is 0x443DB6 (after 0x443DA2's health and 0x443DAE's sickness tests): the same pair as
+   the Doctor's.  In place of 0x443D1A: the Doctor as stock; an ordinary Heathen (role 0..11) who is alive, sick and
+   blue -- one stock would talk to -- goes to 0x443DB6, so the drop cures first and the next drop talks; everyone
+   else to 0x443D4D as before (the puzzle Heathens 13..17 included: "Puzzle heathens = vanilla game").  The cure
+   itself is the game's 0x468C10 (its +1 to People Cured skipped by section 3); no believer cures a Heathen
+   unasked: the healer's patient finder 0x470B40 takes believers only (0x470B7F). */
+#define SITE_DROP 0x443D1Au
+#define DROP_DOCTOR 0x443D23u
+#define DROP_MASKS 0x443D4Du
+#define DROP_CURE 0x443DB6u
+#define R_ORANGE 0x1CEDu
+#define R_RED 0x1CEEu
+
 typedef void (__fastcall *tc0_fn)(void *self, void *unused_edx);
 typedef void (__fastcall *tc1_fn)(void *self, void *unused_edx, int a);
 typedef void (__fastcall *tc2_fn)(void *self, void *unused_edx, int a, int b);
@@ -326,6 +402,7 @@ typedef void (__fastcall *tc3_fn)(void *self, void *unused_edx, int a, int b, in
 typedef void (__fastcall *tc4_fn)(void *self, void *unused_edx, int a, int b, int c, int d);
 typedef void (__fastcall *text_step_fn)(void *self, void *unused_edx, const char *text);
 typedef void (__fastcall *anim_fn)(void *self, void *unused_edx, int animation, float speed, int count);
+typedef void (__fastcall *anim2d_fn)(void *self, void *unused_edx, int count, int animation, int flag, float speed);
 typedef int *(__fastcall *position_fn)(void *self, void *unused_edx, int *out);
 typedef void *(__cdecl *texts_fn)(void);
 typedef const char *(__fastcall *text_fn)(void *self, void *unused_edx, int id);
@@ -438,6 +515,12 @@ static int easiest(void) {
     return game != NULL && *(const int *)(game + G_DIFFICULTY) == 0;
 }
 
+/* The game is paused: its speed carries the pause's 999 (see G_SPEED). */
+static int paused(void) {
+    const unsigned char *game = ((game_fn)(UINT_PTR)G_GAME)();
+    return game != NULL && *(const int *)(game + G_SPEED) >= PAUSED_SPEED;
+}
+
 static float skill(const unsigned char *record, int which) {
     return *(const float *)(record + R_SKILLS + 4u * (unsigned int)which);
 }
@@ -452,7 +535,7 @@ static int prefers(const unsigned char *record, unsigned int list, int what) {  
     return 0;
 }
 
-/* ---- the believers' skill check, for a Heathen (0x46B270, no tech bonus, no trophies) ----------------------- */
+/* ---- the believers' skill check, for a Heathen (0x46B270, with its Learning tech, no trophies) -------------- */
 
 static int practise(unsigned char *record, int which) {
     float *at = (float *)(record + R_SKILLS + 4u * (unsigned int)which);
@@ -460,8 +543,13 @@ static int practise(unsigned char *record, int which) {
     int dislikes = prefers(record, R_DISLIKES, PREF_LEARNING);
     int base = likes ? 66 : dislikes ? 16 : 33;
     int s = (int)*at;                       /* 0x47C9B0 truncates */
+    int learning = *(const volatile int *)(UINT_PTR)G_LEARNING;
     int gain;
     float now;
+    /* The owner, 2026-12-04: "when heathens practice skills they should actually gain skills" -- at the believers'
+       rate, so the village's Learning tech counts as it does for them (0x46B2BE: level 2 +15, level 3 +30); only
+       read, never spent. */
+    base += learning == 2 ? 15 : learning == 3 ? 30 : 0;
     if (rnd(100) > s + base) {
         if (*at == 0.0f) {                  /* 0x469D90: exactly 0 */
             *at = 4.0f;                     /* 0x49893C */
@@ -529,7 +617,13 @@ enum {
     L_FIND_RARE, L_FIND_RARE_CARRY, L_FIND_RARE_DROP,
     L_FIND_GOLDEN, L_FIND_GOLDEN_CARRY, L_FIND_GOLDEN_DROP,
     L_FIND_LAB, L_FIND_LAB_CARRY, L_FIND_LAB_DROP,
-    L_FIND_RELIC, L_FIND_RELIC_CARRY, L_FIND_RELIC_DROP, L_STATUE_CONFUSED
+    L_FIND_RELIC, L_FIND_RELIC_CARRY, L_FIND_RELIC_DROP,
+    /* the owner's rules of 2026-12-04: swimming, soaking, "Looking at" rather than "Waiting" */
+    L_SWIM_GO, L_SWIM_AT, L_SOAK_AT, L_FALLS_SWIM_AT, L_LOVE_LOOK_AT, L_STATUE_CONFUSED,
+    /* the owner, 2026-12-04: "sick heathens can go to the hospital to rest or the camp." */
+    L_HOSPITAL_GO, L_HOSPITAL_AT,
+    /* the owner, 2026-12-04: "heathens can go to typical spots to practice their skills." */
+    L_MEDICINE_GO, L_MEDICINE_AT, L_EXERCISE_GO, L_EXERCISE_AT
 };
 
 /* Each label in the player's language (Translations: native/shared/vvfp_translate.h), at most the Details text's
@@ -538,6 +632,12 @@ static const char *label(int which) {
     switch (which) {
     case L_SICK_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.sick_go", "Going home to the camp, sick", R_DOING_CAP);
     case L_SICK_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.sick_at", "Resting at the camp, sick", R_DOING_CAP);
+    case L_HOSPITAL_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.hospital_go", "Going to the hospital, sick", R_DOING_CAP);
+    case L_HOSPITAL_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.hospital_at", "Recovering at the hospital", R_DOING_CAP);
+    case L_MEDICINE_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.medicine_go", "Going to study medicine", R_DOING_CAP);
+    case L_MEDICINE_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.medicine_at", "Practising Healing: studying medicine", R_DOING_CAP);
+    case L_EXERCISE_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.exercise_go", "Going to do exercise", R_DOING_CAP);
+    case L_EXERCISE_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.exercise_at", "Practising Building: doing exercise", R_DOING_CAP);
     case L_WAIT_HEALER: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.wait_healer", "Waiting for the healer", R_DOING_CAP);
     case L_HEAL_GO_ANY: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.heal_go_any", "Going to heal someone sick", R_DOING_CAP);
     case L_HEAL_AT_ANY: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.heal_at_any", "Practising Healing on the sick", R_DOING_CAP);
@@ -555,13 +655,11 @@ static const char *label(int which) {
     case L_FISH_CARRY: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.fish_carry", "Bringing a fish home to the camp", R_DOING_CAP);
     case L_FISH_DROP: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.fish_drop", "Dropping off a fish at the camp", R_DOING_CAP);
     case L_POOLS_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.pools_go", "Going to the pools", R_DOING_CAP);
-    case L_POOLS_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.pools_at", "Relaxing by the pools", R_DOING_CAP);
     case L_STATUE_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.statue_go", "Going to the statue", R_DOING_CAP);
     case L_STATUE_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.statue_at", "Practising Devotion at the statue", R_DOING_CAP);
     case L_LAB_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.lab_go", "Going to the lab", R_DOING_CAP);
     case L_LAB_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.lab_at", "Practising Research at the lab", R_DOING_CAP);
     case L_LOVE_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.love_go", "Going to the love shack", R_DOING_CAP);
-    case L_LOVE_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.love_at", "Waiting at the love shack", R_DOING_CAP);
     case L_CLOTHING_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.clothing_go", "Going to the clothing hut", R_DOING_CAP);
     case L_CLOTHING_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.clothing_at", "Looking at the clothes", R_DOING_CAP);
     case L_MEAL_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.meal_go", "Going to eat at the camp", R_DOING_CAP);
@@ -590,7 +688,6 @@ static const char *label(int which) {
     case L_LAKE_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.lake_go", "Going to the lake", R_DOING_CAP);
     case L_LAKE_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.lake_at", "Relaxing by the lake", R_DOING_CAP);
     case L_FALLS_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.falls_go", "Going to the waterfall", R_DOING_CAP);
-    case L_FALLS_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.falls_at", "Admiring the waterfall", R_DOING_CAP);
     case L_DANCE_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.dance_go", "Going off to dance", R_DOING_CAP);
     case L_DANCE_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.dance_at", "Dancing for fun", R_DOING_CAP);
     case L_BATH_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.bath_go", "Going to bathe", R_DOING_CAP);
@@ -622,6 +719,13 @@ static const char *label(int which) {
     case L_FIND_RELIC: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.find_relic", "Picking up a relic", R_DOING_CAP);
     case L_FIND_RELIC_CARRY: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.find_relic_carry", "Bringing a relic to camp", R_DOING_CAP);
     case L_FIND_RELIC_DROP: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.find_relic_drop", "Dropping off a relic", R_DOING_CAP);
+    case L_SWIM_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.swim_go", "Going swimming in the lake", R_DOING_CAP);
+    case L_SWIM_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.swim_at", "Swimming in the lake", R_DOING_CAP);
+    /* (was "Relaxing by the pools", "Admiring the waterfall" and "Waiting at the love shack": the owner, 2026-12-04,
+       "Waiting" only when someone really waits for something or someone) */
+    case L_POOLS_AT: case L_SOAK_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.soak_at", "Soaking in the pools", R_DOING_CAP);
+    case L_FALLS_AT: case L_FALLS_SWIM_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.falls_swim_at", "Swimming at the waterfall", R_DOING_CAP);
+    case L_LOVE_AT: case L_LOVE_LOOK_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.love_look_at", "Looking at the love shack", R_DOING_CAP);
     default: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.statue_confused", "Confused at the unfinished statue", R_DOING_CAP);
     }
 }
@@ -782,20 +886,61 @@ static void drop(unsigned char *record) {
     ((tc0_fn)(UINT_PTR)G_DROP)(record, NULL);
 }
 
+static void pose(unsigned char *record, unsigned int adder, int n);
+static void sound_end(unsigned char *record);
+
+/* A sound step (type 0x1B): the game's own sound, played by the step runner for this villager exactly as for a
+   believer -- the same sound id, the volume the believers' script passes and the runner's own distance rule. */
+static void sound(unsigned char *record, int id, float volume) {
+    ((anim_fn)(UINT_PTR)G_ANIM)(record, NULL, id, volume, 2);
+}
+
 static void animate(unsigned char *record, int animation) {
-    ((anim_fn)(UINT_PTR)G_ANIM)(record, NULL, animation, 1.0f, 2);
+    sound(record, animation, 1.0f);
+}
+
+static void animate2d(unsigned char *record, int count, int animation) {
+    ((anim2d_fn)(UINT_PTR)G_ANIM2D)(record, NULL, count, animation, 0, 0.0f);
 }
 
 static void start(unsigned char *record) {
     ((tc0_fn)(UINT_PTR)G_START)(record, NULL);
 }
 
+/* How many times a Heathen does a place's action before going back (the owner, 2026-12-04: "they can spend long
+   times at places"): 1 to 3, each equally likely.  Each look stays well inside the record's 0x50 steps (the adder
+   0x473380 drops a step past them in any case). */
+static int stay(void) {
+    return 1 + rnd(3);
+}
+
+static void swim(unsigned char *record, int seconds, int splash) {
+    ((tc2_fn)(UINT_PTR)G_SWIM)(record, NULL, seconds, splash);
+}
+
+static void dive(unsigned char *record, int frame, int kind, int angle) {
+    ((tc4_fn)(UINT_PTR)G_DIVE)(record, NULL, frame, 0x1E, kind, angle);
+}
+
 /* ---- the looks -------------------------------------------------------------------------------------------- */
 
-static void look_sick(unsigned char *record) {           /* 0x45C3A0's pose, at the encampment */
-    begin(record, L_SICK_GO);
-    walk_area(record, A_CAMP, 0x28);
-    then(record, L_SICK_AT);
+static int in_use(int area);
+static int area_drawn(int area);
+
+/* THE HOSPITAL (the owner, 2026-12-04: "sick heathens can go to the hospital to rest or the camp.").  The believers'
+   sick rest 0x45C3A0 (behaviour 0x20) goes to the hospital, walk area 0x25 at the sick pace 0x28 (0x45C700), once
+   the Pain Totem (puzzle 11) is solved (0x45C3CE: 0x43AE80(0x0B) on 0x51E008), and rests there with the same pose as
+   in the open.  A sick ordinary Heathen rests there on half of the sick looks while it is open, drawn on the map and
+   no believer is in it ("the believers are primary"); otherwise at the encampment, as before.  Only a walk and a
+   pose: no hospital step, nothing of the believers' changes, and getting well stays this companion's rule. */
+#define P_PAIN 11
+#define A_HOSPITAL 0x25
+
+static void look_sick(unsigned char *record) {           /* 0x45C3A0's pose, at the hospital or the encampment */
+    int hospital = puzzle_done(P_PAIN) && area_drawn(A_HOSPITAL) && rnd(2) == 0 && !in_use(A_HOSPITAL);
+    begin(record, hospital ? L_HOSPITAL_GO : L_SICK_GO);
+    walk_area(record, hospital ? A_HOSPITAL : A_CAMP, 0x28);
+    then(record, hospital ? L_HOSPITAL_AT : L_SICK_AT);
     gesture(record, rnd(40) + 15, 9);
     wait_for(record, rnd(3) + 2);
     start(record);
@@ -819,6 +964,7 @@ static void look_healing(unsigned char *doctor, const unsigned char *patient) { 
     gesture(doctor, 1, 1);
     wait_for(doctor, 3);
     gesture(doctor, 1, 1);
+    sound_end(doctor);
     then(doctor, L_BACK);
     walk_area(doctor, A_CAMP, 0x64);
     start(doctor);
@@ -827,15 +973,22 @@ static void look_healing(unsigned char *doctor, const unsigned char *patient) { 
 /* A harvest's labels: going, there (practising Farming), bringing it home, dropping it off at the
    encampment. */
 static void look_harvest(unsigned char *record, int going, int area, int item, int fish) {
+    int rounds;
     begin(record, going);
     walk_area(record, area, 0x64);
     then(record, going + 1);
-    if (fish) {                                           /* 0x463B20 */
-        wait_for(record, 3);
-    } else {                                              /* 0x457910 / 0x457C80 */
-        gesture(record, 1, 0xF);
-        wait_for(record, 3);
-        gesture(record, 1, 0xF);
+    for (rounds = stay(); rounds > 0; --rounds) {
+        if (fish) {                                       /* 0x463B20 */
+            wait_for(record, 3);
+        } else if (going == L_CROPS_GO) {                 /* 0x457C80: pose 4, a wait, pose 4 */
+            pose(record, G_POSE_4, 3);
+            wait_for(record, 3);
+            pose(record, G_POSE_4, 3);
+        } else {                                          /* 0x457910 / 0x457C80 */
+            gesture(record, 1, 0xF);
+            wait_for(record, 3);
+            gesture(record, 1, 0xF);
+        }
     }
     carry(record, item);
     wait_for(record, 3);
@@ -849,6 +1002,7 @@ static void look_harvest(unsigned char *record, int going, int area, int item, i
 
 /* A visit's labels: going (or the game's own line for `going_text` > 0), there, then back to the encampment. */
 static void look_visit(unsigned char *record, int going, int going_text, int area) {
+    int rounds;
     if (going_text > 0) {
         void *table = ((texts_fn)(UINT_PTR)G_TEXTS)();
         begin_with(record, ((text_fn)(UINT_PTR)G_TEXT)(table, NULL, going_text));
@@ -857,9 +1011,11 @@ static void look_visit(unsigned char *record, int going, int going_text, int are
     }
     walk_area(record, area, 0x64);
     then(record, going_text > 0 ? L_NURSERY_AT : going + 1);
-    gesture(record, rnd(4) + 2, 0);
-    wait_for(record, rnd(3) + 2);
-    gesture(record, rnd(4) + 2, 0);
+    for (rounds = stay(); rounds > 0; --rounds) {
+        gesture(record, rnd(4) + 2, 0);
+        wait_for(record, rnd(3) + 2);
+        gesture(record, rnd(4) + 2, 0);
+    }
     then(record, L_BACK);
     walk_area(record, A_CAMP, 0x64);
     start(record);
@@ -871,9 +1027,11 @@ static void look_meal(unsigned char *record) {            /* 0x457D30 without it
     then(record, L_MEAL_AT);
     animate(record, 0x6F);
     wait_for(record, rnd(2) + 2);
+    sound_end(record);
     gesture(record, 1, 5);
     animate(record, 0x6F);
     wait_for(record, rnd(2) + 2);
+    sound_end(record);
     gesture(record, 1, 5);
     start(record);
 }
@@ -965,18 +1123,50 @@ static void effect(unsigned char *record, int a, int b, int c) {
     ((tc3_fn)(UINT_PTR)G_EFFECT)(record, NULL, a, b, c);
 }
 
-/* The science lab: the believers' research poses and sounds (0x45A890's first branch: the talking pose, pose
-   0x2E, the sound 1 and its effect, pose 0x26) without its payoff step; Research practised. */
+/* The science lab: the believers' research (0x45A890's research branch, its own odds: the talking pose 30%, the
+   animation 0x13 60%, pose 0x2E with the animation 0x11 30%; the sound 1 at full volume with its sparkle effect
+   (7, -10, -20) or the sound 0x69 at half volume; the effect (5, -40, -20) with pose 0x26 and the animation 0x11 or
+   the effect (7, -30, -30) with pose 0x10; the sound 1 twice or 0x69 twice) without its payoff step and its
+   waits of type 0x0E; Research practised. */
 static void look_lab(unsigned char *record, int area) {
+    int rounds;
     begin(record, L_LAB_GO);
     walk_area(record, area, 0x64);
     then(record, L_LAB_AT);
-    pose(record, G_POSE_TALK, 3);
-    pose(record, G_POSE_2E, rnd(4) + 1);
-    animate(record, 1);
-    effect(record, 7, -10, -20);
-    pose(record, G_POSE_26, rnd(4) + 1);
-    sound_end(record);
+    for (rounds = stay(); rounds > 0; --rounds) {
+        if (rnd(100) < 30) {
+            pose(record, G_POSE_TALK, 3);
+        }
+        if (rnd(100) < 60) {
+            animate2d(record, rnd(4) + 5, 0x13);
+        }
+        if (rnd(100) < 30) {
+            pose(record, G_POSE_2E, rnd(4) + 3);
+            animate2d(record, rnd(4) + 5, 0x11);
+        }
+        if (rnd(100) < 50) {
+            sound(record, 1, 1.0f);
+            effect(record, 7, -10, -20);
+        } else {
+            sound(record, 0x69, 0.5f);
+        }
+        if (rnd(100) < 50) {
+            effect(record, 5, -40, -20);
+            pose(record, G_POSE_26, rnd(4) + 3);
+            animate2d(record, rnd(4) + 5, 0x11);
+        } else {
+            effect(record, 7, -30, -30);
+            pose(record, G_POSE_10, rnd(4) + 3);
+        }
+        if (rnd(100) < 50) {
+            sound(record, 1, 1.0f);
+            sound(record, 1, 1.0f);
+        } else {
+            sound(record, 0x69, 0.5f);
+            sound(record, 0x69, 0.5f);
+        }
+        sound_end(record);
+    }
     then(record, L_BACK);
     walk_area(record, A_CAMP, 0x64);
     start(record);
@@ -1000,6 +1190,7 @@ static int statue_unfinished(void) {
    0x459480: its head shakes 0x474370 and gestures; its tip, voice and message left out) -- 0 returned, nothing
    practised. */
 static int look_statue(unsigned char *record, int area) {
+    int rounds;
     begin(record, L_STATUE_GO);
     walk_area(record, area, 0x64);
     if (statue_unfinished() && rnd(2) == 0) {
@@ -1014,12 +1205,14 @@ static int look_statue(unsigned char *record, int area) {
         return 0;
     }
     then(record, L_STATUE_AT);
-    pose(record, G_POSE_4, rnd(4) + 1);
-    gesture(record, rnd(2) + 2, 2);
-    pose(record, G_POSE_4, rnd(4) + 1);
-    gesture(record, rnd(2) + 2, 2);
-    pose(record, G_POSE_2E, 2);
-    pose(record, G_POSE_TALK, 3);
+    for (rounds = stay(); rounds > 0; --rounds) {
+        pose(record, G_POSE_4, rnd(4) + 1);
+        gesture(record, rnd(2) + 2, 2);
+        pose(record, G_POSE_4, rnd(4) + 1);
+        gesture(record, rnd(2) + 2, 2);
+        pose(record, G_POSE_2E, 2);
+        pose(record, G_POSE_TALK, 3);
+    }
     then(record, L_BACK);
     walk_area(record, A_CAMP, 0x64);
     start(record);
@@ -1042,9 +1235,11 @@ static const struct { int going, area; } LEISURE[LEISURE_COUNT] = {
 };
 
 static void look_leisure(unsigned char *record, int kind) {
+    int rounds;
     begin(record, LEISURE[kind].going);
     walk_area(record, LEISURE[kind].area, 0x64);
     then(record, LEISURE[kind].going + 1);
+    for (rounds = stay(); rounds > 0; --rounds) {
     switch (kind) {
     case LEISURE_FEET:                                    /* the splash 0x59, gestures, pose 4 */
         animate(record, 0x59);
@@ -1075,9 +1270,12 @@ static void look_leisure(unsigned char *record, int kind) {
         pose(record, G_POSE_4, 2);
         gesture(record, rnd(30) + 5, 9);
         break;
-    case LEISURE_FALLS:
-        gesture(record, rnd(10) + 5, 9);
-        wait_for(record, rnd(3) + 2);
+    case LEISURE_FALLS:                                   /* 0x45C960: the dive, then a swim under the falls */
+        if (rounds == 1 || rnd(2) == 0) {
+            dive(record, *(const volatile int *)(UINT_PTR)(G_DIVE_FRAMES_FALLS + 4u * (unsigned int)rnd(3)), 1,
+                 -180 - rnd(20));
+        }
+        swim(record, rnd(10) + 15, rnd(100) < 10);
         break;
     case LEISURE_DANCE:                                   /* the talking pose (dancing), its sound stopped */
         pose(record, G_POSE_TALK, rnd(10) + 3);
@@ -1089,6 +1287,40 @@ static void look_leisure(unsigned char *record, int kind) {
         gesture(record, rnd(4) + 1, 0);
         effect(record, 7, -10, 10);
         break;
+    }
+    }
+    then(record, L_BACK);
+    walk_area(record, A_CAMP, 0x64);
+    start(record);
+}
+
+/* Swimming in the lake (the believers' behaviour 1, 0x45BF80): area 0x69 or 0x6A (each only while drawn), then the
+   swim step, once or more (long stays). */
+static void look_swim(unsigned char *record, int area) {
+    int rounds;
+    begin(record, L_SWIM_GO);
+    walk_area(record, area, 0x64);
+    then(record, L_SWIM_AT);
+    for (rounds = stay(); rounds > 0; --rounds) {
+        swim(record, rnd(10) + 15, rnd(100) < 10);
+    }
+    then(record, L_BACK);
+    walk_area(record, A_CAMP, 0x64);
+    start(record);
+}
+
+/* Soaking in the pools (the believers' behaviour 2, 0x45C000, without its payoff step 0x474EF0(0x16)): a walk in the
+   pools and a soak (the swim step) 2 to 4 times; the believers' script does it four times. */
+static void look_soak(unsigned char *record, int area) {
+    int rounds;
+    begin(record, L_POOLS_GO);
+    walk_area(record, area, 0x64);
+    then(record, L_SOAK_AT);
+    for (rounds = stay() + 1; rounds > 0; --rounds) {
+        swim(record, rnd(10) + 10, 0);
+        if (rounds > 1) {
+            walk_area(record, area, 0x64);            /* on to another spot in the pools, as the script does */
+        }
     }
     then(record, L_BACK);
     walk_area(record, A_CAMP, 0x64);
@@ -1139,6 +1371,73 @@ static void look_training(unsigned char *record, int which) {
         sound_end(record);
         break;
     }
+    start(record);
+}
+
+/* THE BELIEVERS' SPOTS (the owner, 2026-12-04: "heathens can go to typical spots to practice their skills.").  Where
+   believers practise a skill on their own, in the game's own scripts, look-only (no skill-check or payoff step: the
+   skill is this companion's practice, section 1):
+     Healing   "Studying medicine" (behaviour 0x65, 0x4552A0), the healer's job when nobody is sick once the Pain
+               Totem (11) is solved (0x46CD24..0x46CD42): the walk to area 0x24, then between 0x24 and 0x25 (the
+               hospital) with pose 4 and gestures of animation 0x10; the herbs it carries and drops (0x474D80 /
+               0x474DE0) are left out;
+     Building  "Doing exercise" (behaviour 0x4E, 0x456E50, from the adult chooser 0x46A839 / 0x46AA13): its laps
+               through areas 0x82, 0x27, 0x73, 0x83, 0x45 and 0x73 at distance 0x12C with its stretch (type 0x2E)
+               between them and its closing poses; the other half of that script, which carries a rock (item 1) and
+               puts it down, is left out.
+   Parenting keeps the encampment: the believers practise it at the nursery (adults never go there: the owner,
+   2026-11-26) and by a story told to a child the player drops (0x443F18, behaviour 0x3B), never on their own.
+   Neither route goes near the granary or food bin (area 5) or the Mausoleum (0x38, 0x7B). */
+#define A_MEDICINE 0x24
+
+static void look_medicine(unsigned char *record) {
+    int rounds;
+    begin(record, L_MEDICINE_GO);
+    walk_area(record, A_MEDICINE, 0x64);
+    then(record, L_MEDICINE_AT);
+    for (rounds = stay(); rounds > 0; --rounds) {
+        pose(record, G_POSE_4, 1);
+        walk_area(record, rnd(100) < 50 ? A_MEDICINE : A_HOSPITAL, 0x64);
+        wait_for(record, rnd(8) + 2);
+        gesture(record, rnd(4) + 1, 0x10);
+    }
+    then(record, L_BACK);
+    walk_area(record, A_CAMP, 0x64);
+    start(record);
+}
+
+static int medicine_open(void) {
+    /* every area the route goes to is free of believers ("the believers are primary") */
+    return puzzle_done(P_PAIN) && area_drawn(A_MEDICINE) && area_drawn(A_HOSPITAL) && !in_use(A_MEDICINE)
+        && !in_use(A_HOSPITAL);
+}
+
+static const int EXERCISE_LAPS[6] = { 0x82, 0x27, 0x73, 0x83, 0x45, 0x73 };
+
+static int exercise_open(void) {
+    int k;
+    for (k = 0; k < 6; ++k) {
+        if (!area_drawn(EXERCISE_LAPS[k]) || in_use(EXERCISE_LAPS[k])) {
+            return 0;                                     /* every lap's area, free of believers */
+        }
+    }
+    return 1;
+}
+
+static void look_exercise(unsigned char *record) {
+    int k;
+    begin(record, L_EXERCISE_GO);
+    walk_area(record, EXERCISE_LAPS[0], 0x12C);
+    then(record, L_EXERCISE_AT);
+    pose(record, G_POSE_EXERCISE, 3);
+    for (k = 1; k < 6; ++k) {
+        walk_area(record, EXERCISE_LAPS[k], 0x12C);
+        pose(record, G_POSE_EXERCISE, 3);
+    }
+    pose(record, G_POSE_24, 1);
+    pose(record, G_POSE_TALK, 3);
+    then(record, L_BACK);
+    walk_area(record, A_CAMP, 0x64);
     start(record);
 }
 
@@ -1467,39 +1766,84 @@ static int training(const unsigned char *record) {
 
 enum { ACT_NONE, ACT_NONI, ACT_CROPS, ACT_FISH, ACT_POOLS, ACT_STATUE, ACT_LAB, ACT_LOVE, ACT_CLOTHING, ACT_MEAL,
        ACT_MUD_HUT, ACT_CHAT, ACT_CHAT_BELIEVER, ACT_LEISURE, ACT_TRAINING = ACT_LEISURE + LEISURE_COUNT,
-       ACT_FIND, ACT_NURSERY, ACT_COUNT };
+       ACT_FIND, ACT_NURSERY, ACT_SWIM, ACT_MEDICINE, ACT_EXERCISE, ACT_COUNT };
 
-static int g_option_away_max, g_option_same_max, g_option_cooldown;
+static int g_option_away_max, g_option_same_max, g_option_cooldown, g_option_out_percent;
 
-static int isqrt(int n) {
-    int r = 0;
-    while ((r + 1) * (r + 1) <= n) {
-        ++r;
-    }
-    return r;
+/* THE TIME OUT (the owner, 2026-12-04: "75% of the time is spent at their camp, 25% they are out doing things",
+   "even once the totems are torn down and puzzles solved").  Each Heathen's own time is measured on the real clock
+   (GetTickCount) at every pick and at every pass of Heathen Aging's life tick (VvfpHeathenLifeUnit, idle passes
+   included), so an outing longer than SHARE_STEP_MS is still counted in full; one gap counts at most SHARE_STEP_MS,
+   so a load or the menu is not counted, and nothing is counted while the game is paused (paused()).  It counts as
+   away while their last look left the encampment, else at the camp, over about the last SHARE_WINDOW_MS of play (both halved when the sum passes it).  At a pick a Heathen goes out while their share
+   away is under out_percent() -- Normal 25, Quiet 15, Lively 35, or the options file's out_percent -- else stays at
+   the camp: the camp's own life (the stock Heathen AI) or, on show_percent of those picks, one of the show actions
+   done at the camp.  No puzzle, totem or building state enters it. */
+#define SHARE_STEP_MS 60000u
+#define SHARE_WINDOW_MS 3600000u
+static DWORD g_seen_at[256];
+static unsigned int g_away_ms[256], g_camp_ms[256];
+
+static int out_percent(void) {
+    static const int percent[4] = { 0, 15, 25, 35 };
+    return g_option_out_percent > 0 ? g_option_out_percent : percent[g_busyness];
 }
 
-/* How many Heathens may be away from the encampment at once: about the square root of the tribe's ordinary
-   Heathens, x 0.4 (Quiet), 0.75 (Normal), 1.1 (Lively), at least 1 -- 50 Heathens: 3, 6, 8; 10: 2, 3, 4. */
+/* How many Heathens may be away from the encampment at once: the share out plus ten points of the tribe's ordinary
+   Heathens, rounded up, at least 1 -- 50 Heathens at Normal: 18 (about 12 or 13 are out at a time); 10: 4.  It only
+   keeps a chance bunching of outings from emptying the camp. */
 static int away_cap(int tribe) {
-    static const int tenths_of_root[4] = { 0, 40, 75, 110 };
-    int root100 = isqrt(tribe * 10000), cap;
+    int cap;
     if (g_option_away_max > 0) {
         return g_option_away_max;
     }
-    cap = (root100 * tenths_of_root[g_busyness] + 9999) / 10000;
+    cap = (tribe * (out_percent() + 10) + 99) / 100;
     return cap < 1 ? 1 : cap;
 }
 
-static int same_cap(void) {
-    return g_option_same_max > 0 ? g_option_same_max : g_busyness;   /* 1, 2, 3 */
+/* At most this many on one action: a quarter of those who may be away, at least the busyness (1, 2, 3). */
+static int same_cap(int tribe) {
+    int cap = (away_cap(tribe) + 3) / 4;
+    if (g_option_same_max > 0) {
+        return g_option_same_max;
+    }
+    return cap < g_busyness ? g_busyness : cap;
 }
 
-/* Life units between one Heathen's outings: 30 (Quiet), 15 (Normal), 8 (Lively) -- about 3, 1.5 and 0.8 hours
-   of game time (1 in 240 a unit is about once a day). */
+/* Life units between one Heathen's outings: none unless the options file's outing_cooldown sets one (the time out
+   above is the pace now). */
 static int cooldown(void) {
-    static const int units[4] = { 0, 30, 15, 8 };
-    return g_option_cooldown > 0 ? g_option_cooldown : units[g_busyness];
+    return g_option_cooldown > 0 ? g_option_cooldown : 0;
+}
+
+/* The time since this Heathen's last count, as away or at the camp by what their last look was.  Paused time is
+   never counted: the life tick still runs while the game is paused (see G_SPEED), so a pass then only moves the
+   mark on. */
+static void account(int index) {
+    DWORD now = GetTickCount(), gap = now - g_seen_at[index];
+    if (paused()) {
+        g_seen_at[index] = now;
+        return;
+    }
+    if (gap > SHARE_STEP_MS) {
+        gap = SHARE_STEP_MS;
+    }
+    if (g_out[index] != ACT_NONE && g_away[index]) {
+        g_away_ms[index] += gap;
+    } else {
+        g_camp_ms[index] += gap;
+    }
+    g_seen_at[index] = now;
+    if (g_away_ms[index] + g_camp_ms[index] > SHARE_WINDOW_MS) {
+        g_away_ms[index] /= 2u;
+        g_camp_ms[index] /= 2u;
+    }
+}
+
+/* 1 while this Heathen's share of time away is under out_percent(). */
+static int wants_out(int index) {
+    unsigned int total = g_away_ms[index] + g_camp_ms[index];
+    return out_percent() >= 100 || (unsigned long long)g_away_ms[index] * 100u < (unsigned long long)out_percent() * total || total == 0u;
 }
 
 /* A Heathen first seen (or a record reused) starts its own count, as if its last outing were a random part of a
@@ -1507,10 +1851,26 @@ static int cooldown(void) {
 static void paced(const unsigned char *record, int index) {
     unsigned int who = identity(record);
     if (g_paced_who[index] != who) {
+        unsigned int span = 300000u + (unsigned int)rnd(600000);   /* 5 to 15 minutes of history, made up */
         g_paced_who[index] = who;
         g_units[index] = 0;
-        g_last_out[index] = -rnd(cooldown());
+        g_last_out[index] = cooldown() > 0 ? -rnd(cooldown()) : 0;
         g_out[index] = 0;
+        g_away[index] = 0;
+        /* Its share starts just under the share out for out_percent() in 100 of them, just over it for the rest
+           (by up to 5% of the made-up history), so about that share of a tribe goes out first and the rest follow
+           as their own time passes: staggered, never all at once. */
+        {
+            unsigned int base = span / 100u * (unsigned int)out_percent();
+            unsigned int jitter = 1u + (unsigned int)rnd((int)(span / 20u));
+            if (rnd(100) < out_percent()) {
+                g_away_ms[index] = base > jitter ? base - jitter : 0u;
+            } else {
+                g_away_ms[index] = base + jitter < span ? base + jitter : span;
+            }
+        }
+        g_camp_ms[index] = span > g_away_ms[index] ? span - g_away_ms[index] : 0u;
+        g_seen_at[index] = GetTickCount();
     }
 }
 
@@ -1544,7 +1904,34 @@ static void tally(int *tribe, int *away, int *same, int action) {
 static int full(int action) {
     int tribe, away, same;
     tally(&tribe, &away, &same, action);
-    return same >= same_cap();
+    return same >= same_cap(tribe);
+}
+
+/* The Heathen's highest skill by the game's own rule (0x4755C0, the Details panel's and the baby skill's): the
+   first of Farming, Parenting, Healing, Research, Building, Devotion whose value is above the best whole value so
+   far, so a tie goes to the earlier one; -1 when every skill is 0. */
+static int best_skill(const unsigned char *record) {
+    int best = -1, value = 0, k;
+    for (k = 0; k < 6; ++k) {
+        float v = skill(record, k);
+        if ((float)value < v) {
+            value = (int)v;                               /* 0x47C9B0 truncates */
+            best = k;
+        }
+    }
+    return best;
+}
+
+/* The skill each show action practises (the believers' practice places), -1 none. */
+static int action_skill(int action) {
+    switch (action) {
+    case ACT_NONI: case ACT_CROPS: case ACT_FISH: return SKILL_FARMING;
+    case ACT_STATUE: case ACT_MUD_HUT: return SKILL_DEVOTION;
+    case ACT_LAB: return SKILL_RESEARCH;
+    case ACT_MEDICINE: return SKILL_HEALING;
+    case ACT_EXERCISE: return SKILL_BUILDING;
+    default: return -1;
+    }
 }
 
 static void went_out(unsigned char *record, int action, int away) {
@@ -1638,41 +2025,157 @@ static unsigned char *chat_partner(const unsigned char *record, int believer) {
     return chosen;
 }
 
-/* An adult's show action (the age rules: see the header's AGE RULES; the caller has checked the adult test).  Each
-   choice open to the Heathen is weighed against the pace (section 5): an outing (anything that leaves the
-   encampment) only while fewer than away_cap() are out and the Heathen's own cool-down has passed, no more than
-   same_cap() on one action, and never to a place a believer is using. */
-static int show(unsigned char *record, int may_go_out) {
+/* THE EVEN SHARE OF JOBS (the owner, 2026-12-04: "for the heathen trive, besides the masters and chief there should
+   be a roughly equal amount of all jobs").  A job is a skill whose places are open (THE JOB FOLLOWS THE SKILL below):
+   Farming once the noni bushes, the farm plots or the lake are restored, Research once the lab is, Devotion (the mud
+   hut) and Parenting, Healing and Building (their practice at the camp) always.  Each ordinary adult Heathen below
+   the elder age holds one; the Chief and the Masters -- the real ones are not ordinary, a Master or Chief for show
+   arrives as HE_LIFE_HELD from Heathen Aging -- hold none and are not counted.  At each show action the Heathen picks
+   or keeps a job by weight: 3x for their highest skill (still counted), 2x for the job they hold, up to 4x for a
+   job held by fewer than its even share of the others and a quarter for one at or over its share.  A likelihood,
+   never an assignment: any job can be drawn.  A tribe with fewer job holders than open jobs cannot share them
+   evenly, so there each keeps the job of their highest skill (THE JOB FOLLOWS THE SKILL). */
+static int g_job[256], g_held[256];
+static unsigned int g_job_who[256], g_held_who[256];
+
+static int job_open(int job) {
+    switch (job) {
+    case SKILL_FARMING: return puzzle_done(P_FENCE) || puzzle_done(P_FARM) || puzzle_done(P_LAKE);
+    case SKILL_RESEARCH: return puzzle_done(P_KNOWING) && area_drawn(A_LAB);
+    default: return job >= 0 && job < 6;
+    }
+}
+
+static int held(int index, const unsigned char *record) {
+    return g_held_who[index] == identity(record) && g_held[index];
+}
+
+/* An ordinary adult Heathen below the elder age who holds no Chief's or Master's role: one who has a job. */
+static int job_holder(int index, const unsigned char *r) {
+    return heathen(r) && living(r) && ordinary(r) && i32(r, R_AGE) >= ADULT && !elder(r) && !held(index, r);
+}
+
+static int choose_job(unsigned char *record, int index, int best) {
+    int counts[6] = { 0 }, open[6], weight[6], members = 1, jobs = 0, current = -1, total = 0, j, i, fair, draw;
+    unsigned int who = identity(record);
+    for (j = 0; j < 6; ++j) {
+        open[j] = job_open(j);
+        jobs += open[j];
+    }
+    if (jobs == 0) {
+        return best;
+    }
+    for (i = 0; i < (int)g_slots; ++i) {
+        const unsigned char *r = rec_at(i);
+        if (i == index || !job_holder(i, r)) {
+            continue;
+        }
+        ++members;
+        if (g_job_who[i] == identity(r) && g_job[i] >= 0 && g_job[i] < 6 && open[g_job[i]]) {
+            ++counts[g_job[i]];
+        }
+    }
+    if (members < jobs) {                                 /* too few to share: the highest skill alone */
+        g_job[index] = best;
+        g_job_who[index] = who;
+        return best;
+    }
+    if (g_job_who[index] == who && g_job[index] >= 0 && g_job[index] < 6) {
+        current = g_job[index];
+    }
+    fair =100 * members / jobs;                          /* the even share, in hundredths of a Heathen */
+    for (j = 0; j < 6; ++j) {
+        int w = 0;
+        if (open[j]) {
+            int held_now = 100 * counts[j];
+            w = 100;
+            if (j == best) {
+                w *= 3;
+            }
+            if (j == current) {
+                w *= 2;
+            }
+            if (held_now < fair) {
+                w = w * (100 + 300 * (fair - held_now) / fair) / 100;
+            } else {
+                w /= 4;
+            }
+            if (w < 1) {
+                w = 1;
+            }
+        }
+        weight[j] = w;
+        total += w;
+    }
+    draw = rnd(total);
+    for (j = 0; j < 6; ++j) {
+        if (draw < weight[j]) {
+            break;
+        }
+        draw -= weight[j];
+    }
+    g_job[index] = j < 6 ? j : best;
+    g_job_who[index] = who;
+    return g_job[index];
+}
+
+/* An adult's show action (the age rules: see the header's AGE RULES; the caller has checked the adult test).
+   `out` 1: the Heathen is going out (THE TIME OUT): only what leaves the encampment is offered, while fewer than
+   away_cap() are out; 0: staying at the camp, only what is done there.  Every place is open only once the believers
+   have it (its puzzle, its building, its drawn ground: the owner, 2026-12-04, "they only can do actions at places
+   that the villagers have restored"), never where a believer stands, no more than same_cap() on one action.
+   THE JOB FOLLOWS THE SKILL (the owner, 2026-12-04: "heathens assigned to farming will preferentially 'harvest' in
+   the noni bush, crops or lake. devotees honor at the shrine or the statue" and "heathens prefer to do their highest
+   skill"): with a highest skill (best_skill, the game's own rule and tie-break), on 86 picks in 100 -- the game's
+   own share for keeping a villager's preference, d100 <= 85 at 0x46A56B -- the choice is made among the open places
+   that practise that skill (Farming: the noni bushes, the farm plots, the lake; Devotion: the Shrine to the
+   Ancestors at the mud hut, the statue; Research: the lab; Parenting, Healing, Building: their practice at the
+   camp, while staying), else among every open place, so it is never forced. */
+static int show(unsigned char *record, int out) {
     int open[ACT_COUNT], areas[ACT_COUNT], count = 0, choice, area, age = i32(record, R_AGE), k;
-    int tribe, away, same, trains = training(record);
+    int tribe, away, same, trains = training(record), best = best_skill(record), may_go_out = out;
+    int index = rec_index(record);
     unsigned char *partner;
-    int old = elder(record);
+    if (index >= 0 && job_holder(index, record)) {
+        best = choose_job(record, index, best);           /* the job held (THE EVEN SHARE OF JOBS) */
+    }
     tally(&tribe, &away, &same, ACT_NONE);
     if (away >= away_cap(tribe)) {
         may_go_out = 0;
     }
-    if (old) {
+    if (elder(record)) {
         /* An elder has retired to the encampment ("VVFP Heathen Aging.dll"; the owner, 2026-11-26: they "go to the
            encampment where younger ones will take their place"): only what is done there. */
         may_go_out = 0;
     }
+    if (out && !may_go_out) {
+        return 0;                                         /* nobody more may be out: the camp's own life */
+    }
 #define OFFER(action, where) do { int s_, a_, t_; tally(&t_, &a_, &s_, (action)); \
-        if (s_ < same_cap()) { open[count] = (action); areas[count++] = (where); } } while (0)
+        if (s_ < same_cap(t_)) { open[count] = (action); areas[count++] = (where); } } while (0)
     if (trains >= 0 && rnd(2) == 0) {
         /* A Heathen training a skill practises it on half their show actions, where believers practise it (each
            place under the same caps as any other show action). */
         int done = 1;
-        if (trains == SKILL_RESEARCH && may_go_out && area_drawn(A_LAB) && !in_use(A_LAB) && !full(ACT_LAB)) {
+        if (trains == SKILL_RESEARCH && may_go_out && puzzle_done(P_KNOWING) && area_drawn(A_LAB) && !in_use(A_LAB)
+            && !full(ACT_LAB)) {
             look_lab(record, A_LAB);
             went_out(record, ACT_LAB, 1);
-        } else if (trains == SKILL_DEVOTION && !full(ACT_MUD_HUT)) {
-            look_devotion(record);
-            went_out(record, ACT_MUD_HUT, 0);
         } else if (trains == SKILL_FARMING && may_go_out && puzzle_done(P_FARM) && !in_use(A_CROPS)
                    && !full(ACT_CROPS)) {
             look_harvest(record, L_CROPS_GO, A_CROPS, 0, 0);
             went_out(record, ACT_CROPS, 1);
-        } else if (trains != SKILL_DEVOTION && !full(ACT_TRAINING)) {
+        } else if (trains == SKILL_HEALING && may_go_out && medicine_open() && rnd(2) == 0 && !full(ACT_MEDICINE)) {
+            look_medicine(record);                        /* the believers' spot, or (below) the camp, half each */
+            went_out(record, ACT_MEDICINE, 1);
+        } else if (trains == SKILL_BUILDING && may_go_out && exercise_open() && rnd(2) == 0
+                   && !full(ACT_EXERCISE)) {
+            look_exercise(record);
+            went_out(record, ACT_EXERCISE, 1);
+        } else if (!out && trains == SKILL_DEVOTION && !full(ACT_MUD_HUT)) {
+            look_devotion(record);
+            went_out(record, ACT_MUD_HUT, 0);
+        } else if (!out && trains != SKILL_DEVOTION && !full(ACT_TRAINING)) {
             look_training(record, trains);
             went_out(record, ACT_TRAINING, 0);
         } else {
@@ -1687,56 +2190,102 @@ static int show(unsigned char *record, int may_go_out) {
         if (puzzle_done(P_FENCE) && !in_use(A_NONI)) OFFER(ACT_NONI, A_NONI);
         if (puzzle_done(P_FARM) && !in_use(A_CROPS)) OFFER(ACT_CROPS, A_CROPS);
         if (puzzle_done(P_LAKE) && !in_use(A_LAKE)) OFFER(ACT_FISH, A_LAKE);
-        if (area_drawn(A_POOLS) && !in_use(A_POOLS)) OFFER(ACT_POOLS, A_POOLS);
+        if (puzzle_done(P_RAINBOW) && !prefers(record, R_DISLIKES, DISLIKE_WATER)
+            && !prefers(record, R_DISLIKES, DISLIKE_SWIM) && area_drawn(A_POOLS) && !in_use(A_POOLS)) {
+            OFFER(ACT_POOLS, A_POOLS);
+        }
+        if (puzzle_done(P_LAKE) && !prefers(record, R_DISLIKES, DISLIKE_WATER)
+            && !prefers(record, R_DISLIKES, DISLIKE_SWIM)) {
+            area = rnd(2) == 0 ? A_LAKE : A_SWIM_2;       /* 0x45BFAF: half and half */
+            if (!area_drawn(area) || in_use(area)) {
+                area = area == A_LAKE ? A_SWIM_2 : A_LAKE;
+            }
+            if (area_drawn(area) && !in_use(area)) {
+                OFFER(ACT_SWIM, area);
+            }
+        }
         if ((puzzle_done(P_IDOL) || statue_unfinished()) && area_drawn(A_STATUE) && !in_use(A_STATUE)) {
             OFFER(ACT_STATUE, A_STATUE);
         }
-        if (area_drawn(A_LAB) && !in_use(A_LAB)) OFFER(ACT_LAB, A_LAB);
+        if (puzzle_done(P_KNOWING) && area_drawn(A_LAB) && !in_use(A_LAB)) OFFER(ACT_LAB, A_LAB);
+        if (medicine_open()) OFFER(ACT_MEDICINE, A_MEDICINE);
+        if (exercise_open()) OFFER(ACT_EXERCISE, 0x73);
         if (age >= LOVE_FIRST && age < LOVE_LAST && (area = building_area(SITE_LOVE)) != 0 && !in_use(area)) {
             OFFER(ACT_LOVE, area);
         }
         if ((area = building_area(SITE_CLOTHING)) != 0 && !in_use(area)) OFFER(ACT_CLOTHING, area);
         for (k = 0; k < LEISURE_COUNT; ++k) {
-            if ((k != LEISURE_LAKE || puzzle_done(P_LAKE)) && !in_use(LEISURE[k].area)) {
+            if (k == LEISURE_LAKE && (!puzzle_done(P_LAKE) || prefers(record, R_DISLIKES, DISLIKE_WATER))) {
+                continue;
+            }
+            if (k == LEISURE_FALLS && (prefers(record, R_DISLIKES, DISLIKE_WATER)
+                                       || prefers(record, R_DISLIKES, DISLIKE_FALLS))) {
+                continue;
+            }
+            if (!in_use(LEISURE[k].area)) {
                 OFFER(ACT_LEISURE + k, LEISURE[k].area);
             }
         }
         OFFER(ACT_CHAT_BELIEVER, 0);
     }
-    OFFER(ACT_MEAL, A_CAMP);
-    OFFER(ACT_MUD_HUT, A_CAMP);
-    {
-        /* A Heathen-to-Heathen chat counts as one PAIR against the same-action cap (the partner and this Heathen
-           both go out on it): a new pair only while fewer pairs than the cap are chatting, so Quiet allows one
-           pair, never three Heathens (Codex, PR #899). */
-        int s_, a_, t_;
-        tally(&t_, &a_, &s_, ACT_CHAT);
-        if ((s_ + 1) / 2 < same_cap()) {
-            open[count] = ACT_CHAT;
-            areas[count++] = A_CAMP;
+    if (!out) {
+        OFFER(ACT_MEAL, A_CAMP);
+        OFFER(ACT_MUD_HUT, A_CAMP);
+        if (best == SKILL_PARENTING || best == SKILL_HEALING || best == SKILL_BUILDING) {
+            OFFER(ACT_TRAINING, A_CAMP);                  /* that skill's practice at the camp */
+        }
+        {
+            /* A Heathen-to-Heathen chat counts as one PAIR against the same-action cap (the partner and this
+               Heathen both go out on it): a new pair only while fewer pairs than the cap are chatting, so Quiet
+               allows one pair, never three Heathens (Codex, PR #899). */
+            int s_, a_, t_;
+            tally(&t_, &a_, &s_, ACT_CHAT);
+            if ((s_ + 1) / 2 < same_cap(t_)) {
+                open[count] = ACT_CHAT;
+                areas[count++] = A_CAMP;
+            }
         }
     }
 #undef OFFER
     if (count == 0) {
         return 0;
     }
-    choice = rnd(count);
+    choice = -1;
+    if (best >= 0 && rnd(100) <= 85) {
+        /* The highest skill's places among those open, each equally likely. */
+        int preferred[ACT_COUNT], n = 0;
+        for (k = 0; k < count; ++k) {
+            if (action_skill(open[k]) == best || (open[k] == ACT_TRAINING && best != SKILL_DEVOTION)) {
+                preferred[n++] = k;
+            }
+        }
+        if (n > 0) {
+            choice = preferred[rnd(n)];
+        }
+    }
+    if (choice < 0) {
+        choice = rnd(count);
+    }
     area = areas[choice];
     switch (open[choice]) {
     case ACT_NONI: look_harvest(record, L_NONI_GO, area, 0, 0); plan_practice(record, SKILL_FARMING); break;
     case ACT_CROPS: look_harvest(record, L_CROPS_GO, area, 0, 0); plan_practice(record, SKILL_FARMING); break;
     case ACT_FISH: look_harvest(record, L_FISH_GO, area, 0x38, 1); plan_practice(record, SKILL_FARMING); break;
-    case ACT_POOLS: look_visit(record, L_POOLS_GO, 0, area); break;
+    case ACT_POOLS: look_soak(record, area); break;
+    case ACT_SWIM: look_swim(record, area); break;
     case ACT_STATUE:
         if (look_statue(record, area)) {
             plan_practice(record, SKILL_DEVOTION);
         }
         break;
     case ACT_LAB: look_lab(record, area); plan_practice(record, SKILL_RESEARCH); break;
+    case ACT_MEDICINE: look_medicine(record); plan_practice(record, SKILL_HEALING); break;
+    case ACT_EXERCISE: look_exercise(record); plan_practice(record, SKILL_BUILDING); break;
     case ACT_LOVE: look_visit(record, L_LOVE_GO, 0, area); break;
     case ACT_CLOTHING: look_visit(record, L_CLOTHING_GO, 0, area); break;
     case ACT_MEAL: look_meal(record); break;
     case ACT_MUD_HUT: look_devotion(record); plan_practice(record, SKILL_DEVOTION); break;
+    case ACT_TRAINING: look_training(record, best); plan_practice(record, best); break;
     case ACT_CHAT:
     case ACT_CHAT_BELIEVER:
         partner = chat_partner(record, open[choice] == ACT_CHAT_BELIEVER);
@@ -1757,17 +2306,19 @@ static int show(unsigned char *record, int may_go_out) {
 /* The picker's Heathen branch: 1 when a look was queued here, 0 for the stock Heathen AI. */
 static int __cdecl pick(unsigned char *record) {
     __try {
-        int index = rec_index(record), may_go_out, overdue, since;
+        int index = rec_index(record), out, tribe, away, same;
         if (index < 0 || !heathen(record) || !ordinary(record)) {
             return 0;
         }
         /* A pretend find ends here, before anything else (rain included) can hand the record to the stock AI with
            the carried sprite still set. */
         clear_flavour(record, index);
+        paced(record, index);
+        account(index);                                   /* the time since the last pick, by what it was */
+        g_out[index] = 0;                                 /* whatever it was out on has ended */
         if (raining()) {
             return 0;
         }
-        g_out[index] = 0;                                 /* whatever it was out on has ended */
         if (record[R_SICK] != 0) {
             look_sick(record);
             return 1;
@@ -1775,39 +2326,42 @@ static int __cdecl pick(unsigned char *record) {
         if (visiting(index)) {                            /* a doctor between visits: the stock AI */
             return 0;
         }
-        paced(record, index);
-        since = g_units[index] - g_last_out[index];
-        may_go_out = since >= cooldown();
-        overdue = since >= 4 * cooldown();                /* "not stuck at camp either" */
-        if (i32(record, R_PREGNANT) != 0 || (!overdue && rnd(100) >= g_show_percent)) {
+        if (i32(record, R_PREGNANT) != 0) {
             return 0;
         }
+        out = wants_out(index) && (cooldown() <= 0 || g_units[index] - g_last_out[index] >= cooldown());
         if (i32(record, R_AGE) < ADULT) {
             /* A child: only what a believer child does that a Heathen child does not in stock -- play in the
                nursery while an adult teaches at the nursery school (0x46E433..0x46E472; 0x43A810), and bring a
-               find home (the believer children's pick-up, flavour only). */
-            int tribe, away, same, in_nursery, nursery = ((teacher_fn)(UINT_PTR)G_TEACHER)() && area_drawn(A_NURSERY_PLAY);
+               find home (the believer children's pick-up, flavour only) -- on the child's time out. */
+            int in_nursery, nursery = ((teacher_fn)(UINT_PTR)G_TEACHER)() && area_drawn(A_NURSERY_PLAY);
             int spot = rnd(2) == 0 ? 0x4C : 0x51;         /* where the believer children look (0x456C10) */
             tally(&tribe, &away, &in_nursery, ACT_NURSERY);
             tally(&tribe, &away, &same, ACT_FIND);
-            if (!may_go_out || away >= away_cap(tribe)) {
+            if (!out || away >= away_cap(tribe)) {
                 return 0;
             }
             /* The same-action cap holds for nursery play too (Codex, PR #899): a full nursery falls back to a find. */
-            nursery = nursery && in_nursery < same_cap();
+            nursery = nursery && in_nursery < same_cap(tribe);
             if (nursery && (rnd(2) == 0 || in_use(spot))) {
                 look_visit(record, 0, T_NURSERY_PLAY, A_NURSERY_PLAY);
                 went_out(record, ACT_NURSERY, 1);
                 return 1;
             }
-            if (same < same_cap() && !in_use(spot)) {
+            if (same < same_cap(tribe) && !in_use(spot)) {
                 g_flavour_item[index] = look_find(record, spot);
                 went_out(record, ACT_FIND, 1);
                 return 1;
             }
             return 0;
         }
-        return show(record, may_go_out);
+        if (out && show(record, 1)) {
+            return 1;
+        }
+        if (rnd(100) >= g_show_percent) {
+            return 0;                                     /* the camp's own life */
+        }
+        return show(record, 0);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return 0;
     }
@@ -1916,30 +2470,81 @@ static void heal(int index, unsigned char *patient) {
     }
 }
 
-static void life_unit(int index, unsigned char *record) {
-    int health = i32(record, R_HEALTH), was = health, sick = record[R_SICK] != 0;
+/* DEATHS AND THE FOOD (the owner, 2026-12-04: "nonprotected heathens can die from events, starvation, disease like
+   normal villagers.", "let's say that the heathens "have" the same amount of food in their village as the believers.
+   so if the believers starve so do the heathens.", "Chief anf protected heathens can only die of Old age.", "Puzzle
+   heathens can't get disease besides the sick heathen puzzle. And they cant starve"; show roles: "Protected").
+   A MORTAL Heathen is an ordinary one (role 0..11) who holds no Chief's or Master's role, real or for show
+   (HE_LIFE_HELD); every other Heathen is protected and keeps the life below as before (no starvation, a sick one
+   never below the floor, no new sickness for a show role).  A mortal Heathen's unit is the believers' own
+   (0x472C90), reading the village's food store [0x51D34C] and never changing it -- the Heathens eat nothing of it:
+     low food     0x472D66..0x472D97: at 500 or less, on rand(100) >= 50 (no meal) then rand(100) < 30, one point
+                  (cause 1, Starvation);
+     no food      0x472DFB..0x472E4B: at 0 or less, on rand(100) <= 75, on the hardest difficulty (+0x17D54 = 2),
+                  or when the record's counter +0x1B94 is a multiple of 6, one point (cause 1); then
+                  0x472E50..0x472E9B: at 20 or less with that counter odd and no multiple of 6, rand(100) <= 30, one
+                  back;
+     sickness     0x472EA0..0x472ED1: sick, rand(100) <= 60 and (above 20 or rand(100) <= 30), one point (cause 0,
+                  Disease) -- no floor;
+     getting well 0x472EE2: only while there is food (above 0) and not sick.
+   The last point is never written: the unit answers HE_LIFE_DIES (with HE_LIFE_STARVED for cause 1) and Heathen
+   Aging's gone() makes the death, so the grave, the Death record and its cause, the skin tone line and the
+   statistics (Heathens never count) follow its one path. */
+#define G_FOOD 0x51D34Cu
+#define LOW_FOOD 500
+#define R_COUNTER 0x1B94u
+#define HARDEST 2
+
+static int hardest(void) {
+    const unsigned char *game = ((game_fn)(UINT_PTR)G_GAME)();
+    return game != NULL && *(const int *)(game + G_DIFFICULTY) == HARDEST;
+}
+
+static int life_unit(int index, unsigned char *record) {
+    int health = i32(record, R_HEALTH), was = health, sick = record[R_SICK] != 0 && ordinary(record);
+    int mortal = ordinary(record) && !held(index, record), cause = -1;
+    int food = *(const volatile int *)(UINT_PTR)G_FOOD;
     paced(record, index);
     ++g_units[index];
     train_sync();
-    if (sick && rnd(100) <= 60 && (health > 20 || rnd(100) <= 30) && health > g_floor) {
+    if (mortal) {
+        int counter = i32(record, R_COUNTER);
+        if (food <= LOW_FOOD && rnd(100) >= 50 && rnd(100) < 30 && --health <= 0) {
+            cause = 1;
+        }
+        if (cause < 0 && food <= 0 && (rnd(100) <= 75 || hardest() || counter % 6 == 0)) {
+            if (--health <= 0) {
+                cause = 1;
+            } else if (health <= 20 && counter % 2 == 1 && counter % 6 != 0 && rnd(100) <= 30) {
+                health += 1;
+            }
+        }
+        if (cause < 0 && sick && rnd(100) <= 60 && (health > 20 || rnd(100) <= 30) && --health <= 0) {
+            cause = 0;
+        }
+        if (cause >= 0) {
+            g_practice[index] = 0;
+            return HE_LIFE_DIES | (cause == 1 ? HE_LIFE_STARVED : 0);    /* health left as it was: gone() */
+        }
+    } else if (sick && rnd(100) <= 60 && (health > 20 || rnd(100) <= 30) && health > g_floor) {
         health -= 1;                                      /* 0x472ED1, never below the floor */
     }
-    if (!sick && (!elder(record) || rnd(100) < 20)) {
+    if (!sick && (!mortal || food > 0) && (!elder(record) || rnd(100) < 20)) {
         health = health + 1 > 100 ? 100 : health + 1;     /* 0x472F65..0x472F77 */
     }
     if (health != was && health > 0) {
         *(int *)(record + R_HEALTH) = health;
     }
     if (!sick) {
-        if (ordinary(record) && onset(record)) {
+        if (mortal && onset(record)) {
             record[R_SICK] = 1;
             forget_visits_of(index);
             if (record[R_HELD] == 0 && !in_encounter(record)) {
                 look_sick(record);                        /* as 0x472FAC..0x472FC1 start behaviour 0x20 */
             }
         }
-    } else {
-        heal(index, record);
+    } else if (ordinary(record)) {
+        heal(index, record);                              /* a puzzle Heathen: the stock skip clears it */
     }
     if (record[R_SICK] == 0 && ordinary(record) && i32(record, R_AGE) >= ADULT) {
         int planned = g_practice[index] - 1;
@@ -1951,6 +2556,7 @@ static void life_unit(int index, unsigned char *record) {
         }
     }
     g_practice[index] = 0;
+    return 0;
 }
 
 /* ---- the exports ------------------------------------------------------------------------------------------ */
@@ -1959,7 +2565,7 @@ static void life_unit(int index, unsigned char *record) {
    (HE_LIFE_IDLE) for a living aging Heathen; HE_LIFE_ROW must be set.  HE_LIFE_KEEP_SICK | HE_LIFE_HANDLED, or 0
    for the stock rule. */
 int __stdcall VvfpHeathenLifeUnit(unsigned char *record, int flags) {
-    int answer = 0, index;
+    int answer = 0, index, dies = 0;
     if (!g_installed || (flags & HE_LIFE_ROW) == 0 || record == NULL) {
         return 0;
     }
@@ -1971,10 +2577,17 @@ int __stdcall VvfpHeathenLifeUnit(unsigned char *record, int flags) {
             }
             return 0;
         }
-        if ((flags & 0xFF) == HE_LIFE_UNIT) {
-            life_unit(index, record);
+        if (g_paced_who[index] == identity(record)) {
+            account(index);                               /* every pass: a long outing is counted in full */
         }
-        answer = (record[R_SICK] != 0 ? HE_LIFE_KEEP_SICK : 0) | HE_LIFE_HANDLED;
+        if ((flags & 0xFF) == HE_LIFE_UNIT) {
+            g_held[index] = (flags & HE_LIFE_HELD) != 0;  /* a Chief or Master for show: no job */
+            g_held_who[index] = identity(record);
+            dies = life_unit(index, record);
+        }
+        /* (the owner, 2026-12-04: "Puzzle heathens = vanilla game. Don't alter their puzzles or curing behavior":
+           a puzzle Heathen's sick byte is never kept, so the stock skip 0x472CC0..0x472CD2 clears it as ever) */
+        answer = (record[R_SICK] != 0 && ordinary(record) ? HE_LIFE_KEEP_SICK : 0) | HE_LIFE_HANDLED | dies;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         answer = 0;
     }
@@ -2129,7 +2742,45 @@ __declspec(naked) static void cure_count_stub(void) {
     }
 }
 
-static const unsigned char CURE_BEGIN_STOCK[8] = { 0x38, 0x9E, 0x48, 0x1C, 0x00, 0x00, 0x75, 0x1D };
+/* 1 when a drop on `record` (a Heathen not the Doctor) is to cure it: ordinary, alive, sick, blue. */
+static int __cdecl drop_cures(const unsigned char *record) {
+    __try {
+        return heathen(record) && ordinary(record) && record[R_SICK] != 0 && record[R_ORANGE] == 0
+            && record[R_RED] == 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 0;
+    }
+}
+
+static const unsigned int g_drop_doctor = DROP_DOCTOR;
+static const unsigned int g_drop_masks = DROP_MASKS;
+static const unsigned int g_drop_cure = DROP_CURE;
+static int g_drop_result;
+
+/* In place of 0x443D1A's `cmp dword [esi+0x1CFC], 0Ch; jne 0x443D4D` (esi the Heathen). */
+__declspec(naked) static void drop_stub(void) {
+    __asm {
+        cmp dword ptr [esi + 0x1CFC], 0x0C
+        jne not_doctor
+        jmp dword ptr [g_drop_doctor]
+    not_doctor:
+        pushad
+        push esi
+        call drop_cures
+        add esp, 4
+        mov dword ptr [g_drop_result], eax
+        popad
+        cmp dword ptr [g_drop_result], 0
+        jne cure
+        jmp dword ptr [g_drop_masks]
+    cure:
+        jmp dword ptr [g_drop_cure]
+    }
+}
+
+static const unsigned char DROP_STOCK[9] = { 0x83, 0xBE, 0xFC, 0x1C, 0x00, 0x00, 0x0C, 0x75, 0x2A };
+
+static const unsigned char CURE_BEGIN_STOCK[8] ={ 0x38, 0x9E, 0x48, 0x1C, 0x00, 0x00, 0x75, 0x1D };
 static const unsigned char CURE_COUNT_STOCK[7] = { 0x83, 0x05, 0x68, 0xD3, 0x51, 0x00, 0x01 };
 /* The Village Statistics row's caves begin with these (scripts/build_statistics_features.py). */
 static const unsigned char STATS_BEGIN_CAVE[10] = { 0xFF, 0xB6, 0xEC, 0x1C, 0x00, 0x00, 0x8F, 0x44, 0x24, 0x18 };
@@ -2161,7 +2812,7 @@ static int cure_guard(vvfp_site_write *sites) {
 
 /* Called once by the patcher's start-up chain before WinMain. */
 void __stdcall VvfpStartup(int game, unsigned int shipped) {
-    vvfp_site_write sites[5];
+    vvfp_site_write sites[6];
     unsigned int manager_rva;
     int guard;
     (void)shipped;
@@ -2179,6 +2830,7 @@ void __stdcall VvfpStartup(int game, unsigned int shipped) {
     g_option_away_max = he_option(HE_OPT_AWAY_MAX, 0, 0, 64);
     g_option_same_max = he_option(HE_OPT_SAME_MAX, 0, 0, 64);
     g_option_cooldown = he_option(HE_OPT_OUTING_COOLDOWN, 0, 0, 10000);
+    g_option_out_percent = he_option(HE_OPT_OUT_PERCENT, 0, 0, 100);
     if (g_show_percent == 0) {
         g_show_percent = SHOW_PERCENT_OWN;
     }
@@ -2186,14 +2838,15 @@ void __stdcall VvfpStartup(int game, unsigned int shipped) {
     if (g_seed == 0u) {
         g_seed = 0x9E3779B9u;
     }
-    guard = cure_guard(&sites[3]);
+    guard = cure_guard(&sites[4]);
     if (guard < 0) {
         return;                                           /* all or none: People Cured could not be guarded */
     }
     vvfp_site_branch(&sites[0], SITE_PICKER, 8, PICK_STOCK, 0xE9, (const void *)pick_stub);
     vvfp_site_branch(&sites[1], SITE_PICKUP, 5, PICKUP_STOCK, 0xE8, (const void *)pickup_stub);
     vvfp_site_branch(&sites[2], SITE_RELEASE, 5, RELEASE_STOCK, 0xE8, (const void *)release_stub);
-    if (vvfp_install_sites(sites, 3 + guard)) {
+    vvfp_site_branch(&sites[3], SITE_DROP, 9, DROP_STOCK, 0xE9, (const void *)drop_stub);
+    if (vvfp_install_sites(sites, 4 + guard)) {
         g_installed = 1;
     }
 }

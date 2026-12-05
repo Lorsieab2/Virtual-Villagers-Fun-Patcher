@@ -53,11 +53,13 @@ PRESENT, HELD, FACTION, ROLE, BEHAVIOUR, DOING, LIKES, DISLIKES = (
 FARMING, PARENTING, HEALING, RESEARCH, BUILDING, DEVOTION = range(6)
 LEARNING = 0x27
 MEDICINE, FOOD, PEOPLE_CURED = 0x51D5D0, 0x51D34C, 0x51D368
+LEARNING_TECH = 0x51D5D4                               # tech 2, Learning
 WEATHER, MAP = 0x718EA0, 0x718EE8
 PUZZLE_PROGRESS, PUZZLE_NEEDED = 0x51E008, 0x51DF30
 SITE_OBJECTS = {3: 0x51DAB0, 4: 0x51DB40, 5: 0x51DC50}     # 0x4CBDC0: CClothingHut, CLoveShack, CNurseryHut
 GAME_OBJECT = 0x30000000
 DIFFICULTY, NONI, CROPS = 0x17D54, 0x17D58, 0x17D5C
+SPEED = 0x17D7C                                       # the game speed; 999 and up while paused
 PICK_SITE, PICK_FRAME = 0x46F0BA, 0x10
 RAND, GAME, TEXTS, TEXT, STOP, START, POSITION, HEATHEN_AI = (
     0x403660, 0x425950, 0x450D40, 0x4506D0, 0x473440, 0x473590, 0x466350, 0x46E9E0)
@@ -370,6 +372,7 @@ TEXT_LOVE, TEXT_CLOTHING = "Going to the love shack", "Going to the clothing hut
 TEXT_NURSERY = "T35"                                        # the game's own "Going to play in the nursery"
 TEXT_SICK, TEXT_EATING, TEXT_PRAISING = "Going home to the camp, sick", "Going to eat at the camp", "Going to the mud hut"
 TEXT_WAITING = "Waiting for the healer"
+TEXT_SWIM, TEXT_FALLS = "Going swimming in the lake", "Going to the waterfall"
 BACK = "Going back to the camp"
 THEN = {
     TEXT_NONI: ["Practising Farming at the noni bushes", "Bringing noni home to the camp",
@@ -378,10 +381,10 @@ THEN = {
                  "Dropping off crops at the camp"],
     TEXT_FISH: ["Practising Farming at the lake", "Bringing a fish home to the camp",
                 "Dropping off a fish at the camp"],
-    TEXT_POOLS: ["Relaxing by the pools", BACK],
+    TEXT_POOLS: ["Soaking in the pools", BACK],
     TEXT_STATUE: ["Practising Devotion at the statue", BACK],
     TEXT_LAB: ["Practising Research at the lab", BACK],
-    TEXT_LOVE: ["Waiting at the love shack", BACK],
+    TEXT_LOVE: ["Looking at the love shack", BACK],
     TEXT_CLOTHING: ["Looking at the clothes", BACK],
     TEXT_NURSERY: ["Playing in the nursery", BACK],
     TEXT_SICK: ["Resting at the camp, sick"],
@@ -394,7 +397,8 @@ LEISURE_THEN = {
     "Going off to relax": ["Relaxing for a while", BACK],
     "Going to watch the clouds": ["Watching the clouds go by", BACK],
     "Going to the lake": ["Relaxing by the lake", BACK],
-    "Going to the waterfall": ["Admiring the waterfall", BACK],
+    "Going to the waterfall": ["Swimming at the waterfall", BACK],
+    "Going swimming in the lake": ["Swimming in the lake", BACK],
     "Going off to dance": ["Dancing for fun", BACK],
     "Going to bathe": ["Having a bath", BACK],
 }
@@ -410,11 +414,15 @@ FINDS = {
     "Picking up a relic": ("Bringing a relic to camp", "Dropping off a relic", set(range(0x68, 0x80))),
 }
 FIND_GOING = {"Going to look for mushrooms", "Going to look for collectibles"}
-# Section 5's pace, out of the way of the tests of the looks: every Heathen may go out after one unit.
-FREE = "show_percent=100\nouting_cooldown=1\naway_max=64\nsame_action_max=64\n"
+# Section 5's pace, out of the way of the tests of the looks: half the time out (picks() moves the clock).
+FREE = "show_percent=100\nout_percent=50\naway_max=64\nsame_action_max=64\n"
 DOORS = {TEXT_LOVE, TEXT_CLOTHING}
 HARVESTS = {TEXT_NONI: (2, NONI_AREA, 0), TEXT_CROPS: (5, CROP_AREA, 0), TEXT_FISH: (10, LAKE, 0x38)}
 TEXT_STEP = 6
+# Every place open (the owner, 2026-12-04: a place only once the villagers restored it): the Fence, the Knowing
+# Totem (the lab), the Hydroponic Farm, The Lake, the Rainbow Totem (the pools) and the carved Idol.
+OPEN_ALL = (2, 4, 5, 10, 12, 14)
+PICK_GAP_MS = 20000                 # the real time between two picks of one Heathen in these tests
 LONGEST_STOCK_DETAILS = 37          # "Talking "mommy to mommy" with heathen" (0x268), the game's longest
 
 
@@ -441,15 +449,20 @@ class _Base(unittest.TestCase):
             _Base.areas = _areas()
 
     def picks(self, camp: Camp, record: int, count: int, want: str | None = None,
-              advance: bool = True) -> list[tuple[str, list]]:
+              advance: bool = True, untrained: bool = False) -> list[tuple[str, list]]:
         """Up to `count` picks of a record with an empty queue: (Details text, steps) of each look queued.  With
         `advance`, one life unit of the record before each (section 5's cool-down counts units; a sickness it
-        brings is taken away again)."""
+        brings is taken away again).  With `untrained`, every skill is 0 again before each pick: a visit practises
+        its skill, and the highest skill's places are then picked 85% of the time (OwnerRules1204), so a test about
+        the places themselves would otherwise see one skill's places for hundreds of picks."""
         out = []
         for _ in range(count):
             if advance:
                 camp.unit(record)
                 camp.write(record + SICK, b"\x00")
+            if untrained:
+                camp.write(record + SKILLS, bytes(24))
+            camp.clock += PICK_GAP_MS
             camp.write(record, bytes(STEP * STEPS))
             camp.write(record + DOING, bytes(0x27))
             camp.pick(record)
@@ -503,9 +516,10 @@ class Installs(_Base):
         camp.write(last + SICK, b"\x01")
         self.assertEqual(camp.unit(last, HE_LIFE_IDLE | HE_LIFE_ROW), KEEP_SICK | HANDLED)
         camp.write(last + SICK, b"\x00")
-        camp.pick(last)
-        self.assertEqual(camp.started, [last])
-        self.assertEqual(camp.stock_ai, [])
+        # One pick can be the camp's own life (the stock Heathen AI, by the time-out share and the cool-downs); one
+        # of a few picks queues a look.
+        self.picks(camp, last, 10, advance=False)
+        self.assertIn(last, camp.started)
 
 
 @unittest.skipIf(_skip(), _skip() or "")
@@ -573,7 +587,9 @@ class Sickness(_Base):
                 camp.unit(r)
             self.assertFalse(camp.sick(r), role)
 
-    def test_a_sick_heathen_never_drops_below_the_floor_and_gets_well_alone(self):
+    def test_a_sick_protected_heathen_never_drops_below_the_floor_and_gets_well_alone(self):
+        # Protected (a Chief or Master for show, HE_LIFE_HELD): the owner, 2026-12-04, "Chief anf protected heathens
+        # can only die of Old age." -- the floor stays for them; an ordinary Heathen is mortal (Deaths).
         for options, floor in ((None, 21), ("sick_floor=40\n", 40)):
             with self.subTest(floor=floor):
                 camp = Camp(options=options)
@@ -581,7 +597,7 @@ class Sickness(_Base):
                 camp.write(r + SICK, b"\x01")
                 lowest, units = 100, 0
                 while camp.sick(r) and units < 5000:
-                    camp.unit(r)
+                    camp.unit(r, HE_LIFE_UNIT | HE_LIFE_ROW | HE_LIFE_HELD)
                     units += 1
                     lowest = min(lowest, camp.i32(r, HEALTH))
                 self.assertFalse(camp.sick(r), "no Heathen can heal: well on their own")
@@ -600,6 +616,135 @@ class Sickness(_Base):
         text = SOURCE.read_text(encoding="utf-8")
         self.assertNotIn("0x1B90", text)
         self.assertNotIn("R_SEX", text)
+
+
+PAIN_TOTEM, HOSPITAL = 11, 0x25
+TEXT_HOSPITAL = "Going to the hospital, sick"
+
+
+@unittest.skipIf(_skip(), _skip() or "")
+class HospitalRest(_Base):
+    """The owner, 2026-12-04: "sick heathens can go to the hospital to rest or the camp."  The believers' sick rest
+    0x45C3A0 walks to the hospital (area 0x25, the sick pace 0x28, 0x45C700) once the Pain Totem (11) is solved."""
+
+    def sick_picks(self, camp: Camp, count: int = 40) -> dict[str, list]:
+        r = camp.villager(3)
+        camp.write(r + SICK, b"\x01")
+        seen: dict[str, list] = {}
+        for text, steps in self.picks(camp, r, count, advance=False):
+            seen.setdefault(text, steps)
+        return seen
+
+    def test_before_the_pain_totem_only_the_camp(self):
+        seen = self.sick_picks(Camp())
+        self.assertEqual(set(seen), {TEXT_SICK})
+
+    def test_after_the_pain_totem_the_hospital_or_the_camp(self):
+        camp = Camp()
+        camp.solve(PAIN_TOTEM)
+        seen = self.sick_picks(camp)
+        self.assertEqual(set(seen), {TEXT_SICK, TEXT_HOSPITAL}, "about half each")
+        steps = seen[TEXT_HOSPITAL]
+        walks = self.walks(steps)
+        self.assertEqual(walks[0][0], 0x28, "the sick pace")
+        self.assertTrue(_inside(self.areas[HOSPITAL], walks[0][1], walks[0][2]), "at the hospital")
+        self.assertEqual(said(steps), ["Recovering at the hospital"])
+        self.assertIn(9, [s[1] for s in steps if s[0] == 3], "the believers' sick pose (animation 9)")
+        self.assertNotIn(SKILL_CHECK_STEP, [s[0] for s in steps])
+        self.assertNotIn(PAYOFF_STEP, [s[0] for s in steps])
+
+    def test_a_believer_at_the_hospital_keeps_it(self):
+        camp = Camp()
+        camp.solve(PAIN_TOTEM)
+        believer = camp.villager(1, heathen=False)
+        box = self.areas[HOSPITAL]
+        camp.positions[believer] = ((box[0] + box[2]) // 2, (box[1] + box[3]) // 2)
+        self.assertEqual(set(self.sick_picks(camp)), {TEXT_SICK}, "the believers are primary")
+
+    def test_the_puzzle_heathens_keep_their_stock_life(self):
+        camp = Camp()
+        camp.solve(PAIN_TOTEM)
+        r = camp.villager(3, role=12)
+        camp.write(r + SICK, b"\x01")
+        camp.pick(r)
+        self.assertEqual(camp.stock_ai, [r], "the Sick Heathen puzzle's Doctor: the stock Heathen AI")
+
+
+HE_LIFE_DIES, HE_LIFE_STARVED = 4, 8
+
+
+@unittest.skipIf(_skip(), _skip() or "")
+class Deaths(_Base):
+    """The owner, 2026-12-04: "nonprotected heathens can die from events, starvation, disease like normal villagers.",
+    "let's say that the heathens "have" the same amount of food in their village as the believers. so if the
+    believers starve so do the heathens." ("yes"), "Chief anf protected heathens can only die of Old age.", "Puzzle
+    heathens can't get disease besides the sick heathen puzzle. And they cant starve", and show roles: "Protected".
+    The believers' own unit (0x472D66..0x472F77) for an ordinary Heathen, reading the food store and never changing
+    it; the last point is never written -- HE_LIFE_DIES (HE_LIFE_STARVED: cause 1) tells Heathen Aging."""
+
+    def _until_dead(self, camp: Camp, r: int, units: int, flags: int = HE_LIFE_UNIT | HE_LIFE_ROW,
+                    keep_sick: bool = False) -> int:
+        for _ in range(units):
+            camp.write(r + SICK, b"\x01" if keep_sick else b"\x00")   # one cause at a time
+            answer = camp.unit(r, flags)
+            self.assertGreater(camp.i32(r, HEALTH), 0, "the last point is never written here")
+            if answer & HE_LIFE_DIES:
+                return answer
+        return 0
+
+    def test_with_food_nobody_starves(self):
+        camp = Camp()
+        r = camp.villager(3, health=100)
+        self.assertEqual(self._until_dead(camp, r, 2000), 0)
+        self.assertEqual(camp.u32(FOOD), 4000, "the food store is never changed")
+
+    def test_without_food_an_ordinary_heathen_starves_and_the_store_is_untouched(self):
+        camp = Camp()
+        camp.put32(FOOD, 0)
+        r = camp.villager(3, health=12)
+        answer = self._until_dead(camp, r, 2000)
+        self.assertEqual(answer & (HE_LIFE_DIES | HE_LIFE_STARVED), HE_LIFE_DIES | HE_LIFE_STARVED)
+        self.assertEqual(camp.u32(FOOD), 0)
+
+    def test_low_food_starves_as_the_believers_0x472d97(self):
+        camp = Camp()
+        camp.put32(FOOD, 300)
+        r = camp.villager(3, health=1)
+        answer = 0
+        for _ in range(400):                                # at 1 each unit: the meal's 15% takes it (0x472D97)
+            camp.write(r + HEALTH, struct.pack("<i", 1))
+            camp.write(r + SICK, b"\x00")
+            answer = camp.unit(r)
+            if answer & HE_LIFE_DIES:
+                break
+        self.assertEqual(answer & (HE_LIFE_DIES | HE_LIFE_STARVED), HE_LIFE_DIES | HE_LIFE_STARVED)
+        self.assertEqual(camp.u32(FOOD), 300)
+
+    def test_an_ordinary_heathen_can_die_of_disease(self):
+        camp = Camp()
+        r = camp.villager(3, health=6)
+        answer = self._until_dead(camp, r, 3000, keep_sick=True)
+        self.assertEqual(answer & (HE_LIFE_DIES | HE_LIFE_STARVED), HE_LIFE_DIES, "cause 0, Disease")
+
+    def test_protected_heathens_never_starve_or_die_of_sickness(self):
+        cases = [(role, HE_LIFE_UNIT | HE_LIFE_ROW) for role in range(12, 18)]
+        cases.append((0, HE_LIFE_UNIT | HE_LIFE_ROW | HE_LIFE_HELD))            # a Chief or Master for show
+        for role, flags in cases:
+            with self.subTest(role=role, flags=flags):
+                camp = Camp()
+                camp.put32(FOOD, 0)
+                r = camp.villager(3, role=role, health=25)
+                self.assertEqual(self._until_dead(camp, r, 1500, flags), 0)
+                self.assertFalse(camp.sick(r) and role != 0, "no new sickness for a puzzle Heathen")
+                self.assertGreaterEqual(camp.i32(r, HEALTH), 21)
+                self.assertEqual(camp.u32(FOOD), 0)
+
+    def test_a_show_role_never_falls_sick(self):
+        camp = Camp()
+        r = camp.villager(3, age=1200)                      # an elder at Medicine 1: sick soon if ordinary
+        for _ in range(1500):
+            camp.unit(r, HE_LIFE_UNIT | HE_LIFE_ROW | HE_LIFE_HELD)
+        self.assertFalse(camp.sick(r))
 
 
 @unittest.skipIf(_skip(), _skip() or "")
@@ -711,7 +856,8 @@ class Facilities(_Base):
         r = camp.villager(3)
         believer = camp.villager(4, heathen=False, skills=(50,) * 6)   # a believer whose record must not move
         camp.positions[believer] = (6000, 6000)            # away from every place (section 5: believers first)
-        camp.solve(14)                                      # the Believer Idol carved
+        for puzzle in (4, 12, 14):                          # the lab, the pools, the Believer Idol carved
+            camp.solve(puzzle)
         camp.build(5, 24, 0x20)                             # the Nursery Hut: never an adult's visit
         camp.build(4, 23, 0x11)                             # the Love Shack
         camp.build(3, 22, 0x10)                             # the Clothing Hut
@@ -723,7 +869,7 @@ class Facilities(_Base):
             camp.unit(r)
             camp.write(r + SICK, b"\x00")
             before = camp.snapshot([(r, STRIDE)])
-            (text, steps), = self.picks(camp, r, 1, advance=False)
+            (text, steps), = self.picks(camp, r, 1, advance=False, untrained=True)
             self.assertEqual(camp.snapshot([(r, STRIDE)]), before, text)
             types = {s[0] for s in steps}
             self.assertNotIn(SKILL_CHECK_STEP, types)
@@ -751,8 +897,9 @@ class Facilities(_Base):
         camp = Camp(options=FREE)
         r = camp.villager(3)
         seen = {text for text, _ in self.picks(camp, r, 300)}
-        self.assertFalse(seen & ({TEXT_STATUE, TEXT_NURSERY} | DOORS))
-        self.assertTrue({TEXT_POOLS, TEXT_LAB, TEXT_EATING, TEXT_PRAISING} <= seen)
+        self.assertFalse(seen & ({TEXT_STATUE, TEXT_NURSERY, TEXT_POOLS, TEXT_LAB, TEXT_SWIM} | DOORS),
+                         "nothing the villagers have not restored")
+        self.assertTrue({TEXT_EATING, TEXT_PRAISING} <= seen)
 
     def test_children_puzzle_heathens_and_believers_keep_the_stock_ai(self):
         camp = Camp(options=FREE)
@@ -776,7 +923,7 @@ class AgeBands(_Base):
 
     def _camp(self) -> Camp:
         camp = Camp(options=FREE)
-        for puzzle in (2, 5, 10, 14):
+        for puzzle in OPEN_ALL:
             camp.solve(puzzle)
         camp.build(4, 23, 0x11)                             # the Love Shack, its cells in row 4
         camp.build(3, 22, 0x10)                             # the Clothing Hut, row 3
@@ -785,7 +932,7 @@ class AgeBands(_Base):
 
     def _seen(self, camp: Camp, record: int, count: int) -> tuple[set[str], set[int]]:
         texts, door_rows = set(), set()
-        for text, steps in self.picks(camp, record, count):
+        for text, steps in self.picks(camp, record, count, untrained=True):
             texts.add(text)
             walks = self.walks(steps)
             if text in DOORS:
@@ -891,8 +1038,10 @@ class PeopleCured(_Base):
 
 @unittest.skipIf(_skip(), _skip() or "")
 class Skills(_Base):
-    def _after_show(self, text: str, which: int, value: float) -> float:
+    def _after_show(self, text: str, which: int, value: float, opened: bool = False) -> float:
         camp = Camp(options=FREE)
+        for puzzle in OPEN_ALL if opened else ():           # the lab needs the Knowing Totem (rule 4)
+            camp.solve(puzzle)
         skills = [0.0] * 6
         skills[which] = value
         r = camp.villager(3, role=1, skills=tuple(skills), likes=(LEARNING, 2, 3))
@@ -902,7 +1051,7 @@ class Skills(_Base):
 
     def test_a_show_actions_skill_grows_by_the_believers_rule(self):
         # 34 + 66 (liking Learning) passes every roll; (70 - 34) / 18 = 2, doubled: 4.
-        self.assertEqual(self._after_show(TEXT_LAB, RESEARCH, 34.0), 38.0)
+        self.assertEqual(self._after_show(TEXT_LAB, RESEARCH, 34.0, opened=True), 38.0)
         self.assertEqual(self._after_show(TEXT_PRAISING, DEVOTION, 34.0), 38.0, "Devotion at the mud hut")
 
     def test_role_practice_from_nothing(self):
@@ -915,6 +1064,47 @@ class Skills(_Base):
                 break
         # A pass: 7 from 0, halved: 3.  A failure at exactly 0: 4 (0x469D90).
         self.assertIn(camp.skill(r, HEALING), (3.0, 4.0))
+
+    def test_the_villages_learning_tech_raises_a_heathens_practice_as_a_believers(self):
+        # The owner, 2026-12-04: "when heathens practice skills they should actually gain skills" -- the believers'
+        # check 0x46B270 adds Learning (tech 2, 0x51D5D4): +15 at level 2, +30 at level 3 (0x46B2BE..0x46B2D9).
+        # From exactly 0 a pass gives 7 and a failure 4 (0x469D90), so the passes are counted.
+        def passes(level: int) -> int:
+            camp = Camp()
+            camp.put32(LEARNING_TECH, level)
+            camp.put32(MEDICINE, 3)                         # sickness rare: practice not paused
+            r = camp.villager(3, role=2)                    # Research, practised on its role's units
+            got = 0
+            for _ in range(150):
+                camp.write(r + SKILLS, bytes(24))
+                for _ in range(600):
+                    camp.unit(r)
+                    camp.write(r + SICK, b"\x00")
+                    if camp.skill(r, RESEARCH) != 0.0:
+                        break
+                got += camp.skill(r, RESEARCH) == 7.0
+            return got
+        low, high = passes(1), passes(3)
+        self.assertTrue(35 <= low <= 70, low)               # rand(100) <= 33: about 34 in 100
+        self.assertTrue(80 <= high <= 112, high)            # rand(100) <= 63: about 64 in 100
+        self.assertGreater(high, low + 25)
+
+    def test_practice_changes_only_the_heathens_own_skill(self):
+        # No food, tech points, trophies or anything else of the village: the skill float of the Heathen's own
+        # record is all that moves.
+        camp = Camp()
+        camp.put32(MEDICINE, 3)
+        r = camp.villager(3, role=2, skills=(0, 0, 0, 30.0, 0, 0), likes=(LEARNING, 2, 3))
+        before = camp.snapshot([(r, STRIDE)])
+        food, tech = camp.read(FOOD, 4), camp.read(MEDICINE - 4, 24)
+        for _ in range(600):
+            camp.unit(r)
+            camp.write(r + SICK, b"\x00")
+            if camp.skill(r, RESEARCH) != 30.0:
+                break
+        self.assertEqual(camp.skill(r, RESEARCH), 34.0, "(70 - 30) / 18 = 2, doubled for a liker")
+        self.assertEqual(camp.snapshot([(r, STRIDE)]), before)
+        self.assertEqual((camp.read(FOOD, 4), camp.read(MEDICINE - 4, 24)), (food, tech))
 
     def test_a_skill_at_100_stays_and_others_are_untouched(self):
         camp = Camp()
@@ -933,7 +1123,7 @@ class Labels(_Base):
 
     def _camp(self) -> Camp:
         camp = Camp(options=FREE)
-        for puzzle in (2, 5, 10, 14):
+        for puzzle in OPEN_ALL:
             camp.solve(puzzle)
         camp.build(4, 23, 0x11)
         camp.build(3, 22, 0x10)
@@ -1029,10 +1219,208 @@ class GuardiansCampLabels(unittest.TestCase):
             self.assertLessEqual(len(guardians), LONGEST_STOCK_DETAILS)
 
 
-AWAY_FIRST = ({TEXT_NONI, TEXT_CROPS, TEXT_FISH, TEXT_POOLS, TEXT_STATUE, TEXT_LAB} | DOORS | set(LEISURE_THEN)
-              | FIND_GOING)
+AWAY_FIRST = ({TEXT_NONI, TEXT_CROPS, TEXT_FISH, TEXT_POOLS, TEXT_STATUE, TEXT_LAB, TEXT_SWIM} | DOORS
+              | set(LEISURE_THEN) | FIND_GOING)
 ENCOUNTER, NEAR_TEST, ORANGE_TEST, BEHAVIOUR_START = 0x46E2E0, 0x476260, 0x4661F0, 0x452BD0
 ORANGE, RED, FAITH, CARRY, SELF = 0x1CED, 0x1CEE, 0x1CF0, 0x1D0C, 0x1B88
+HE_LIFE_HELD = 0x200
+JOB_OF_TEXT = {TEXT_NONI: "farming", TEXT_CROPS: "farming", TEXT_FISH: "farming", TEXT_LAB: "research",
+               TEXT_STATUE: "devotion", TEXT_PRAISING: "devotion", "Going to practise Farming": "farming",
+               "Going to practise Research": "research", "Going to practise Parenting": "parenting",
+               "Going to practise Healing": "healing", "Going to practise Building": "building",
+               "Going to study medicine": "healing", "Going to do exercise": "building"}
+TEXT_MEDICINE, TEXT_EXERCISE = "Going to study medicine", "Going to do exercise"
+MEDICINE_AREA, EXERCISE_LAPS = 0x24, (0x82, 0x27, 0x73, 0x83, 0x45, 0x73)
+NEVER_AREAS = (0x05, 0x38, 0x7B)                       # the granary / food bin, the Mausoleum and its honoring spot
+
+
+@unittest.skipIf(_skip(), _skip() or "")
+class BelieversSpots(_Base):
+    """The owner, 2026-12-04: "heathens can go to typical spots to practice their skills."  Healing: the believers'
+    "Studying medicine" (0x4552A0) once the Pain Totem (11) is solved, areas 0x24 and 0x25; Building: their "Doing
+    exercise" laps (0x456E50).  Look-only: no carry, no drop, no skill-check or payoff step."""
+
+    def _seen(self, camp: Camp, skills: tuple, count: int = 120) -> dict[str, list]:
+        r = camp.villager(3, skills=skills)
+        seen: dict[str, list] = {}
+        for text, steps in self.picks(camp, r, count):
+            seen.setdefault(text, steps)
+        return seen
+
+    def _look_only(self, steps: list) -> None:
+        types = [s[0] for s in steps]
+        for kind in (SKILL_CHECK_STEP, PAYOFF_STEP, 0x12, 0x13):   # the carry (0x474D80) and drop (0x474DE0) too
+            self.assertNotIn(kind, types)
+
+    def _nowhere_forbidden(self, steps: list) -> None:
+        for _, x, y in self.walks(steps):
+            for area in NEVER_AREAS:
+                if area in self.areas:
+                    self.assertFalse(_inside(self.areas[area], x, y), hex(area))
+
+    def test_a_healer_studies_medicine_once_the_pain_totem_is_solved(self):
+        camp = Camp(options=FREE)
+        self.assertNotIn(TEXT_MEDICINE, self._seen(camp, (0, 0, 80.0, 0, 0, 0)), "not before the Pain Totem")
+        camp = Camp(options=FREE)
+        camp.solve(PAIN_TOTEM)
+        seen = self._seen(camp, (0, 0, 80.0, 0, 0, 0))
+        self.assertIn(TEXT_MEDICINE, seen)
+        steps = seen[TEXT_MEDICINE]
+        walks = self.walks(steps)
+        self.assertTrue(_inside(self.areas[MEDICINE_AREA], walks[0][1], walks[0][2]), "to area 0x24 first")
+        for _, x, y in walks[1:-1]:
+            self.assertTrue(_inside(self.areas[MEDICINE_AREA], x, y) or _inside(self.areas[HOSPITAL], x, y))
+        self.assertTrue(_inside(self.areas[CAMP], walks[-1][1], walks[-1][2]), "then back to the camp")
+        self.assertEqual(said(steps)[0], "Practising Healing: studying medicine")
+        self._look_only(steps)
+        self._nowhere_forbidden(steps)
+
+    def test_a_builder_does_the_believers_exercise_laps(self):
+        camp = Camp(options=FREE)
+        seen = self._seen(camp, (0, 0, 0, 0, 80.0, 0))
+        self.assertIn(TEXT_EXERCISE, seen)
+        steps = seen[TEXT_EXERCISE]
+        walks = self.walks(steps)
+        for (_, x, y), area in zip(walks, EXERCISE_LAPS):
+            self.assertTrue(_inside(self.areas[area], x, y), hex(area))
+        self.assertEqual([w[0] for w in walks[:6]], [0x12C] * 6, "the script's distance")
+        self.assertEqual(said(steps)[0], "Practising Building: doing exercise")
+        self._look_only(steps)
+        self._nowhere_forbidden(steps)
+
+    def test_a_believer_in_any_area_of_the_route_keeps_it(self):
+        """The believers are primary (Codex, PR #923): a believer standing in any area a route goes to -- the
+        hospital as well as 0x24 for medicine, each of the exercise laps -- keeps the Heathen from that outing."""
+        cases = [(TEXT_MEDICINE, (0, 0, 80.0, 0, 0, 0), area) for area in (MEDICINE_AREA, HOSPITAL)]
+        cases += [(TEXT_EXERCISE, (0, 0, 0, 0, 80.0, 0), area) for area in sorted(set(EXERCISE_LAPS))]
+        for text, skills, area in cases:
+            with self.subTest(look=text, area=hex(area)):
+                camp = Camp(options=FREE)
+                camp.solve(PAIN_TOTEM)
+                believer = camp.villager(1, heathen=False)
+                box = self.areas[area]
+                camp.positions[believer] = ((box[0] + box[2]) // 2, (box[1] + box[3]) // 2)
+                self.assertNotIn(text, self._seen(camp, skills, count=25))
+
+    def test_a_spot_practises_its_skill(self):
+        camp = Camp(options=FREE)
+        camp.solve(PAIN_TOTEM)
+        r = camp.villager(3, skills=(0, 0, 30.0, 0, 0, 0))
+        for _ in range(200):
+            (text, _), = self.picks(camp, r, 1)
+            if text == TEXT_MEDICINE:
+                break
+        self.assertEqual(text, TEXT_MEDICINE)
+        before = camp.skill(r, HEALING)
+        camp.unit(r)
+        self.assertGreaterEqual(camp.skill(r, HEALING), before, "practised at the next unit (pass or fail)")
+
+    def test_parenting_stays_at_the_camp_and_no_adult_goes_to_the_nursery(self):
+        camp = Camp(options=FREE)
+        for puzzle in OPEN_ALL + (PAIN_TOTEM,):
+            camp.solve(puzzle)
+        seen = self._seen(camp, (0, 80.0, 0, 0, 0, 0))
+        self.assertNotIn(TEXT_NURSERY, seen)
+        if "Going to practise Parenting" in seen:
+            walks = self.walks(seen["Going to practise Parenting"])
+            self.assertTrue(all(_inside(self.areas[CAMP], x, y) for _, x, y in walks))
+
+
+@unittest.skipIf(_skip(), _skip() or "")
+class PuzzleHeathensVanilla(_Base):
+    """The owner, 2026-12-04: "Hey. Puzzle heathens = vanilla game. Don't alter their puzzles or curing behavior".
+    The stock life tick's Heathen skip clears every Heathen's sick byte (0x472CC0..0x472CD2), so a puzzle Heathen
+    (roles 12..17) is never kept sick, never healed or cured by a Heathen healer, never practises, never holds a
+    job, and no puzzle's progress moves."""
+
+    def test_a_puzzle_heathens_sickness_is_left_to_the_stock_skip_and_no_healer_comes(self):
+        for role in range(12, 18):
+            with self.subTest(role=role):
+                camp = Camp(options=FREE)
+                r = camp.villager(3, role=role, health=100, skills=(0, 0, 50, 0, 0, 0))
+                healer = camp.villager(6, role=4, skills=(0, 0, 100, 0, 0, 0))
+                camp.write(r + SICK, b"\x01")
+                for _ in range(40):
+                    answer = camp.unit(r)
+                    self.assertEqual(answer & KEEP_SICK, 0, "the stock skip clears it, as in the stock game")
+                    self.assertEqual(camp.i32(r, HEALTH), 100, "no sick health loss")
+                self.assertEqual(camp.steps(healer), [], "no Heathen healer is sent")
+
+    def test_puzzle_heathens_never_practise_hold_a_job_or_move_a_puzzle(self):
+        camp = Camp(options=FREE)
+        for puzzle in OPEN_ALL:
+            camp.solve(puzzle)
+        camp.put32(MEDICINE, 3)
+        puzzles = [camp.villager(3 + k, age=500, role=12 + k, skills=(30.0, 30.0, 30.0, 30.0, 30.0, 30.0),
+                                 likes=(LEARNING, 2, 3)) for k in range(6)]
+        tribe = [camp.villager(10 + i, age=400 + i) for i in range(8)]
+        progress = camp.read(PUZZLE_PROGRESS, 8 * 32)
+        before = [camp.read(p + SKILLS, 24) for p in puzzles]
+        for _ in range(300):
+            for p in puzzles:
+                camp.unit(p)
+            for r in tribe:
+                camp.unit(r)
+                camp.write(r + SICK, b"\x00")
+        self.assertEqual([camp.read(p + SKILLS, 24) for p in puzzles], before, "no practice")
+        self.assertEqual(camp.read(PUZZLE_PROGRESS, 8 * 32), progress, "no puzzle moved")
+        for p in puzzles:
+            self.assertFalse(camp.sick(p), "never sick by the new onset")
+
+
+@unittest.skipIf(_skip(), _skip() or "")
+class EvenJobs(_Base):
+    """The owner, 2026-12-04: "for the heathen trive, besides the masters and chief there should be a roughly equal
+    amount of all jobs".  Each show action picks or keeps a job by weight (the highest skill 3x, the job held 2x, a
+    job under its even share up to 4x, one at or over it a quarter), so it stays a likelihood."""
+
+    def _jobs(self, texts: list[str]) -> dict[str, int]:
+        out: dict[str, int] = {}
+        for text in texts:
+            if text in JOB_OF_TEXT:
+                out[JOB_OF_TEXT[text]] = out.get(JOB_OF_TEXT[text], 0) + 1
+        return out
+
+    def test_a_tribe_of_farmers_spreads_over_every_job_and_a_master_keeps_his_skill(self):
+        camp = Camp(options=FREE)
+        for puzzle in OPEN_ALL:
+            camp.solve(puzzle)
+        tribe = [camp.villager(i, age=400 + i, skills=(80.0, 0, 0, 0, 0, 0)) for i in range(3, 15)]
+        master = camp.villager(15, age=500, skills=(90.0, 0, 0, 0, 0, 0))   # a Master for show (HE_LIFE_HELD)
+        chief = camp.villager(16, age=600, role=13)
+        seen, master_seen = [], []
+        for rnd in range(16):
+            for r in tribe:
+                (text, _), = self.picks(camp, r, 1)
+                if rnd >= 6:
+                    seen.append(text)
+            camp.unit(master, HE_LIFE_UNIT | HE_LIFE_ROW | HE_LIFE_HELD)
+            camp.write(master + SICK, b"\x00")
+            (text, _), = self.picks(camp, master, 1, advance=False)
+            master_seen.append(text)
+        jobs = self._jobs(seen)
+        total = sum(jobs.values())
+        self.assertGreater(total, 40, seen)
+        for job in ("farming", "research", "devotion", "parenting", "healing", "building"):
+            self.assertGreaterEqual(100 * jobs.get(job, 0) // total, 6, (job, jobs))
+        self.assertLessEqual(100 * jobs.get("farming", 0) // total, 40, jobs)
+        held = self._jobs(master_seen)
+        self.assertGreaterEqual(held.get("farming", 0), max(held.values()), ("the Master keeps his skill", held))
+        camp.pick(chief)
+        self.assertEqual(camp.steps(chief), [], "the Chief keeps the stock AI")
+
+    def test_without_the_lab_research_is_no_job(self):
+        camp = Camp(options=FREE)
+        for puzzle in (2, 5, 10, 12, 14):                   # every place but the Knowing Totem's lab
+            camp.solve(puzzle)
+        tribe = [camp.villager(i, age=400 + i, skills=(0, 0, 0, 80.0, 0, 0)) for i in range(3, 9)]
+        seen = []
+        for _ in range(10):
+            for r in tribe:
+                seen.extend(t for t, _ in self.picks(camp, r, 1))
+        jobs = self._jobs(seen)
+        self.assertNotIn(TEXT_LAB, seen, "the lab is not restored")
+        self.assertGreaterEqual(len(jobs), 3, ("research is not open: they spread over the others", jobs))
 
 
 @unittest.skipIf(_skip(), _skip() or "")
@@ -1042,7 +1430,7 @@ class Pace(_Base):
 
     def _tribe(self, options: str, size: int) -> tuple[Camp, list[int]]:
         camp = Camp(options=options)
-        for puzzle in (2, 5, 10, 14):
+        for puzzle in OPEN_ALL:
             camp.solve(puzzle)
         records = [camp.villager(i, age=400 + i) for i in range(size)]
         for r in records:
@@ -1052,19 +1440,78 @@ class Pace(_Base):
         return camp, records
 
     def test_a_tribe_of_fifty_never_goes_out_en_masse(self):
-        for busy, away_cap, same_cap in (("1", 3, 1), ("2", 6, 2), ("3", 8, 3)):
+        # away_cap: the share out plus ten points of the tribe, rounded up; same_cap a quarter of it
+        for busy, away_cap, same_cap in (("1", 13, 4), ("2", 18, 5), ("3", 23, 6)):
             with self.subTest(busyness=busy):
                 camp, records = self._tribe(f"show_percent=100\nbusyness={busy}\n", 50)
                 texts = [self.picks(camp, r, 1, advance=False)[0][0] for r in records]
                 out = [t for t in texts if t in AWAY_FIRST]
                 self.assertLessEqual(len(out), away_cap, out)
                 self.assertGreater(len(out), 0)
-                for text in set(texts) - {""}:
+                for text in set(out):
                     self.assertLessEqual(texts.count(text), same_cap, text)
-                self.assertGreater(texts.count(""), 30, "most of the camp goes on with the game's own life")
+                self.assertGreater(len(texts) - len(out), 25, "most of the camp stays at the camp")
+
+    def test_about_a_quarter_of_each_heathens_time_is_spent_out(self):
+        # the owner, 2026-12-04: "75% of the time is spent at their camp, 25% they are out doing things", "even
+        # once the totems are torn down and puzzles solved" (every place open here); Quiet 15, Lively 35
+        for busy, low, high in (("1", 8, 24), ("2", 17, 34), ("3", 26, 45)):
+            with self.subTest(busyness=busy):
+                camp = Camp(options=f"show_percent=100\nbusyness={busy}\naway_max=64\nsame_action_max=64\n")
+                for puzzle in OPEN_ALL:
+                    camp.solve(puzzle)
+                r = camp.villager(3)
+                texts = [t for t, _ in self.picks(camp, r, 240)]
+                share = 100 * sum(t in AWAY_FIRST for t in texts) // len(texts)
+                self.assertTrue(low <= share <= high, (busy, share))
+
+    def test_a_long_outing_counts_in_full(self):
+        # Codex (#914): an outing longer than one gap's limit (60 s) is counted in full, by the life tick's passes
+        # (VvfpHeathenLifeUnit, idle ones included), not cut to 60 s at the next pick.  Ten minutes away put the
+        # Heathen far over a quarter, so the next 20 picks (400 s) are all at the camp; counted as 60 s, they would
+        # go out again within about a dozen.
+        camp = Camp(options="show_percent=100\naway_max=64\nsame_action_max=64\n")
+        for puzzle in OPEN_ALL:
+            camp.solve(puzzle)
+        r = camp.villager(3)
+        text = ""
+        for _ in range(200):
+            (text, _), = self.picks(camp, r, 1)
+            if text in AWAY_FIRST:
+                break
+        self.assertIn(text, AWAY_FIRST)
+        for _ in range(60):                                 # ten minutes out, a life-tick pass every 10 s
+            camp.clock += 10000
+            camp.unit(r, HE_LIFE_IDLE | HE_LIFE_ROW)
+        texts = [t for t, _ in self.picks(camp, r, 20)]
+        self.assertFalse(set(texts) & AWAY_FIRST, texts)
+
+    def test_paused_time_is_never_counted(self):
+        # The game's pause adds 999 to the speed at game +0x17D7C (0x41B562..0x41B57E); the time routine 0x425E30
+        # freezes the clock from it but still calls the life tick (0x4260EB), so its passes then count nothing.
+        # The same ten minutes as above, paused: the Heathen goes out again within the next 20 picks.
+        camp = Camp(options="show_percent=100\naway_max=64\nsame_action_max=64\n")
+        for puzzle in OPEN_ALL:
+            camp.solve(puzzle)
+        r = camp.villager(3)
+        text = ""
+        for _ in range(200):
+            (text, _), = self.picks(camp, r, 1)
+            if text in AWAY_FIRST:
+                break
+        self.assertIn(text, AWAY_FIRST)
+        camp.put32(GAME_OBJECT + SPEED, 999 + 6)            # paused at speed 6
+        for _ in range(60):
+            camp.clock += 10000
+            camp.unit(r, HE_LIFE_IDLE | HE_LIFE_ROW)
+        camp.put32(GAME_OBJECT + SPEED, 6)                  # unpaused
+        texts = [t for t, _ in self.picks(camp, r, 20)]
+        self.assertTrue(set(texts) & AWAY_FIRST, texts)
 
     def test_each_heathen_waits_its_cool_down_between_outings(self):
-        camp = Camp(options="show_percent=100\nouting_cooldown=5\n")
+        camp = Camp(options="show_percent=100\nouting_cooldown=5\nout_percent=100\n")
+        for puzzle in OPEN_ALL:
+            camp.solve(puzzle)
         r = camp.villager(3)
         for _ in range(6):
             camp.unit(r)
@@ -1082,13 +1529,13 @@ class Pace(_Base):
         self.assertTrue(all(gap >= 5 for gap in gaps), gaps)   # 5 units between outings
         self.assertIn(5, gaps, "and out again once the cool-down has passed")
 
-    def test_nobody_stays_at_the_encampment_for_ever(self):
-        camp = Camp(options="show_percent=1\nouting_cooldown=2\n")
+    def test_a_heathen_at_the_camp_goes_out_once_their_time_comes(self):
+        camp = Camp(options="show_percent=1\n")
+        for puzzle in OPEN_ALL:
+            camp.solve(puzzle)
         r = camp.villager(3)
-        for _ in range(9):                                # 4 cool-downs and more
-            camp.unit(r)
-        (text, _), = self.picks(camp, r, 1, advance=False)
-        self.assertNotEqual(text, "", "overdue: the next idle moment is a show action, whatever show_percent says")
+        texts = [t for t, _ in self.picks(camp, r, 60)]
+        self.assertTrue(set(texts) & AWAY_FIRST, "out on their own time, whatever show_percent says")
 
     def test_a_place_a_believer_stands_in_is_left_to_the_believers(self):
         camp = Camp(options=FREE)
@@ -1447,6 +1894,204 @@ class UnfinishedStatue(_Base):
             camp.put32(0x51D950 + 8, stage)
             self.assertNotIn(TEXT_STATUE, {t for t, _ in self.picks(camp, r, 300)}, "not carved / not unfinished")
 
+
+
+SWIM_STEP, DIVE_STEP, SOUND_STEP, EFFECT_STEP = 8, 0x0D, 0x1B, 0x16
+OUT_FREE = "show_percent=100\nout_percent=100\naway_max=64\nsame_action_max=64\n"
+
+
+@unittest.skipIf(_skip(), _skip() or "")
+class OwnerRules1204(_Base):
+    """The owner's rules of 2026-12-04: the villagers' own jobs with their animations, sounds and effects, for looks
+    only; each place only once restored; the highest skill preferred (the game's tie-break), never forced; long
+    stays; "Looking at", never "Waiting at"."""
+
+    def _camp(self, puzzles=OPEN_ALL, options: str = OUT_FREE) -> Camp:
+        camp = Camp(options=options)
+        for puzzle in puzzles:
+            camp.solve(puzzle)
+        return camp
+
+    def _looks(self, camp: Camp, record: int, count: int) -> list[tuple[str, list]]:
+        return [(t, steps) for t, steps in self.picks(camp, record, count) if t]
+
+    def test_each_place_waits_for_its_puzzle(self):
+        for puzzle, text in ((4, TEXT_LAB), (12, TEXT_POOLS), (10, TEXT_SWIM), (10, TEXT_FISH)):
+            with self.subTest(puzzle=puzzle, text=text):
+                camp = self._camp(tuple(p for p in OPEN_ALL if p != puzzle))
+                r = camp.villager(3)
+                self.assertNotIn(text, {t for t, _ in self._looks(camp, r, 250)})
+
+    def test_swimming_soaking_and_the_waterfall_are_the_believers_water_steps(self):
+        camp = self._camp()
+        r = camp.villager(3)
+        want = {TEXT_SWIM: SWIM_STEP, TEXT_POOLS: SWIM_STEP, TEXT_FALLS: DIVE_STEP}
+        before = camp.snapshot([(r, STRIDE)])
+        for text, steps in self.picks(camp, r, 600):
+            types = [s[0] for s in steps]
+            self.assertNotIn(PAYOFF_STEP, types)
+            self.assertNotIn(SKILL_CHECK_STEP, types)
+            if text in want:
+                self.assertIn(want.pop(text), types, text)
+                self.assertIn(SWIM_STEP, types, "a swim in the water")
+            if not want:
+                break
+        self.assertEqual(want, {})
+        self.assertEqual(camp.snapshot([(r, STRIDE)]), before, "nothing of the believers' changed")
+
+    def test_a_heathen_who_dislikes_water_never_swims(self):
+        camp = self._camp()
+        r = camp.villager(3, dislikes=(0x25, 5, 6))
+        texts = {t for t, _ in self._looks(camp, r, 300)}
+        self.assertFalse(texts & {TEXT_SWIM, TEXT_POOLS, TEXT_FALLS})
+
+    def test_the_lab_plays_the_believers_sounds_and_effects(self):
+        camp = self._camp()
+        r = camp.villager(3)
+        for text, steps in self.picks(camp, r, 400, want=TEXT_LAB):
+            if text == TEXT_LAB:
+                types = [s[0] for s in steps]
+                self.assertIn(SOUND_STEP, types)
+                self.assertIn(EFFECT_STEP, types)
+                self.assertNotIn(PAYOFF_STEP, types)
+                break
+        else:
+            self.fail("no lab visit")
+
+    def test_the_highest_skill_is_preferred_and_a_tie_goes_to_the_earlier_skill(self):
+        for skills, favored in (((10, 0, 0, 80, 0, 0), {TEXT_LAB}),
+                                ((50, 0, 0, 50, 0, 0), {TEXT_NONI, TEXT_CROPS, TEXT_FISH})):
+            with self.subTest(skills=skills):
+                camp = self._camp()
+                r = camp.villager(3, skills=tuple(float(x) for x in skills))
+                texts = [t for t, _ in self._looks(camp, r, 300) if t in AWAY_FIRST]
+                share = sum(t in favored for t in texts) / max(1, len(texts))
+                self.assertGreater(share, 0.6, (skills, share))
+                self.assertLess(share, 1.0, "never forced: about 1 in 7 something else")
+
+    def test_a_stay_lasts_one_to_three_rounds(self):
+        camp = self._camp()
+        r = camp.villager(3)
+        rounds = set()
+        for text, steps in self.picks(camp, r, 600):
+            if text == TEXT_SWIM:
+                rounds.add(sum(s[0] == SWIM_STEP for s in steps))
+            if len(rounds) >= 3:
+                break
+        self.assertEqual(rounds, {1, 2, 3})
+
+    def test_no_look_says_waiting_but_the_real_waits(self):
+        text = SOURCE.read_text(encoding="utf-8")
+        labels = re.findall(r'vvfp_trf?\("vvfp\.heathen_life/[^"]+", "([^"]+)"', text)
+        self.assertEqual([x for x in labels if x.startswith("Waiting")], ["Waiting for the healer"])
+        self.assertIn("Looking at the love shack", labels)
+
+
+DROP, DROP_SITE, DROP_SITE_STOCK = 0x443BF0, 0x443D1A, bytes.fromhex("83BEFC1C00000C752A")
+ORANGE, RED, CURE_MARK = 0x1CED, 0x1CEE, 0x1C54
+WAITS, CURES, TALKS = 6, 0x26, 0x27
+
+
+@unittest.skipIf(_skip(), _skip() or "")
+class DropCure(_Base):
+    """The owner, 2026-12-04: "oh and believers cure sickness from heathens before speaking to them", then "manual
+    drop only for curing sick heathens"; the coordinator: "the drop cure matches stock. A drop cures only the sick
+    colors that stock cures for believers; nothing extra"; "Puzzle heathens = vanilla game".  The game's own drop
+    handler 0x443BF0 runs a believer dropped on a Heathen (the target lookup 0x470450 and the action setter 0x465580
+    stood in for: the setter records which action each villager is given)."""
+
+    def camp(self, **kw) -> Camp:
+        camp = Camp(**kw)
+        camp.actions = []
+        camp.target = 0
+        camp.stub(0x470450, lambda p: (camp.target, 16))
+        camp.scene = camp.alloc(0x100)
+        return camp
+
+    def drop(self, camp: Camp, believer: int, heathen: int) -> list[tuple[int, int]]:
+        camp.actions = []
+        camp.target = heathen
+        # (again each drop: drag_cure stands in for the same setter)
+        camp.stub(0x465580, lambda p: (camp.actions.append((p.reg("ecx"), p.arg(0))), (0, 8))[1])
+        self.assertEqual(camp.call(DROP, [believer], ecx=camp.scene) & 0xFF, 1, "the drop is handled")
+        return camp.actions
+
+    def heathen(self, camp: Camp, index: int, *, sick: bool, kind: str = "blue", role: int = 0) -> int:
+        record = camp.villager(index, role=role)
+        camp.write(record + SICK, b"\x01" if sick else b"\x00")
+        camp.write(record + ORANGE, b"\x01" if kind == "orange" else b"\x00")
+        camp.write(record + RED, b"\x01" if kind == "red" else b"\x00")
+        return record
+
+    def test_a_drop_on_a_sick_heathen_cures_first_and_the_next_drop_talks(self):
+        camp = self.camp()
+        self.assertEqual(camp.read(DROP_SITE, 1), b"\xE9")
+        believer = camp.villager(1, heathen=False, skills=(0, 0, 80, 0, 0, 0), dislikes=(7, 8, 9))
+        for role in (0, 5, 11):
+            with self.subTest(role=role):
+                heathen = self.heathen(camp, 2, sick=True, role=role)
+                self.assertEqual(self.drop(camp, believer, heathen), [(heathen, WAITS), (believer, CURES)],
+                                 "the believers' own drop cure (0x443DB6): the Heathen waits, the believer cures")
+                self.assertEqual(camp.u32(believer + CURE_MARK), 9)
+                cured = camp.u32(PEOPLE_CURED)
+                camp.drag_cure(believer, heathen)
+                self.assertFalse(camp.sick(heathen), "the game's own cure 0x468C10 cures the Heathen")
+                self.assertEqual(camp.u32(PEOPLE_CURED), cured, "a Heathen's cure never counts")
+                self.assertEqual(self.drop(camp, believer, heathen), [(heathen, WAITS), (believer, TALKS)],
+                                 "now well: the stock talk")
+
+    def test_a_well_heathen_is_talked_to_as_in_the_stock_game(self):
+        camp = self.camp()
+        believer, heathen = camp.villager(1, heathen=False), self.heathen(camp, 2, sick=False)
+        self.assertEqual(self.drop(camp, believer, heathen), [(heathen, WAITS), (believer, TALKS)])
+
+    def test_every_other_heathen_is_as_the_stock_game(self):
+        """Masked Heathens (orange, red: nothing extra, the stock drop does nothing), the Heathen Doctor (12: his own
+        stock cure), the Chief, the Masters and the Mommy (13..17), sick or well: exactly what the stock
+        drop handler does with them (the companion installed without the row: its site holds the stock bytes)."""
+        cases = [(kind, role, sick) for kind in ("blue", "orange", "red") for role in (0, 12, 13, 14, 15, 16, 17)
+                 for sick in (False, True)]
+        for kind, role, sick in cases:
+            if kind == "blue" and role == 0 and sick:
+                continue                                   # the one this rule changes (above)
+            with self.subTest(kind=kind, role=role, sick=sick):
+                stock = self.camp(row=False)
+                self.assertEqual(stock.read(DROP_SITE, 9), DROP_SITE_STOCK)
+                sb, sh = stock.villager(1, heathen=False), self.heathen(stock, 2, sick=sick, kind=kind, role=role)
+                want = [(sh - stock.record(0) if a == sh else -1, act) for a, act in self.drop(stock, sb, sh)]
+                camp = self.camp()
+                b, h = camp.villager(1, heathen=False), self.heathen(camp, 2, sick=sick, kind=kind, role=role)
+                got = [(h - camp.record(0) if a == h else -1, act) for a, act in self.drop(camp, b, h)]
+                self.assertEqual(got, want)
+
+    def test_without_the_row_a_sick_heathen_is_talked_to(self):
+        camp = self.camp(row=False)
+        believer, heathen = camp.villager(1, heathen=False), self.heathen(camp, 2, sick=True)
+        self.assertEqual(self.drop(camp, believer, heathen), [(heathen, WAITS), (believer, TALKS)])
+
+    def test_no_believer_cures_a_heathen_unasked(self):
+        """The healer's patient finder 0x470B40 takes believers only (`cmp byte [esi+0x1CEC], 0; jne` at
+        0x470B7F); nothing of ours is written there."""
+        camp = self.camp()
+        stock = stock_path(5).read_bytes()
+        self.assertEqual(camp.read(0x470B76, 0x12), stock[Camp._file_offset(stock, 0x470B76):][:0x12])
+        self.assertEqual(camp.read(0x470B7F, 9), bytes.fromhex("80BEEC1C0000007523"))
+
+    def test_other_bytes_at_the_drop_site_install_nothing(self):
+        camp = Camp(spoil=(DROP_SITE + 6,))
+        self.assertEqual(camp.installed, 0)
+        self.assertEqual(camp.read(PICK_SITE, 8), bytes.fromhex("389AEC1C0000740D"), "all or none")
+
+    def test_every_population_mode(self):
+        big = with_requirements(5, ["vv5_population_256"])
+        for mode in ("stock", "collection_progression", "immediate_fixed"):
+            for rows, slots in (((), STOCK_SLOTS), (big, BIG_SLOTS)):
+                with self.subTest(mode=mode, slots=slots):
+                    camp = self.camp(exe=render(5, rows, mode))
+                    self.assertEqual(camp.installed, 1)
+                    believer = camp.villager(0, heathen=False)
+                    heathen = self.heathen(camp, slots - 1, sick=True)
+                    self.assertEqual(self.drop(camp, believer, heathen), [(heathen, WAITS), (believer, CURES)])
 
 if __name__ == "__main__":
     unittest.main()

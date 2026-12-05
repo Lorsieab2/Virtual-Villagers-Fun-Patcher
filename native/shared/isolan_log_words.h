@@ -25,6 +25,12 @@
 #define VV5_REPLACED_OLD_AGE_ISOLAN "Replaced an Isolan who died of old age"
 #define VV5_REPLACED_EVENT_HEATHEN "Replaced a Heathen lost in an island event"
 #define VV5_REPLACED_EVENT_ISOLAN "Replaced an Isolan lost in an island event"
+/* ...of one who died of disease or starvation (Heathen Tribe Expansion: the owner, 2026-12-04, "nonprotected heathens
+   can die from events, starvation, disease like normal villagers.") */
+#define VV5_REPLACED_DISEASE_HEATHEN "Replaced a Heathen who died of disease"
+#define VV5_REPLACED_DISEASE_ISOLAN "Replaced an Isolan who died of disease"
+#define VV5_REPLACED_STARVATION_HEATHEN "Replaced a Heathen who died of starvation"
+#define VV5_REPLACED_STARVATION_ISOLAN "Replaced an Isolan who died of starvation"
 /* ...and of a camp child made in the place of one who grew up (Heathen Tribe Expansion and Evolution, v1.35.101). */
 #define VV5_REPLACED_CHILD_HEATHEN "Replaced a Heathen child who grew up"
 #define VV5_REPLACED_CHILD_ISOLAN "Replaced an Isolan child who grew up"
@@ -44,6 +50,14 @@ static const char *vv5_word_replaced(int island_event) {
     int isolan = vv5_guardians_of_isola();
     return island_event ? (isolan ? VV5_REPLACED_EVENT_ISOLAN : VV5_REPLACED_EVENT_HEATHEN)
                         : (isolan ? VV5_REPLACED_OLD_AGE_ISOLAN : VV5_REPLACED_OLD_AGE_HEATHEN);
+}
+
+static const char *vv5_word_replaced_disease(void) {
+    return vv5_guardians_of_isola() ? VV5_REPLACED_DISEASE_ISOLAN : VV5_REPLACED_DISEASE_HEATHEN;
+}
+
+static const char *vv5_word_replaced_starvation(void) {
+    return vv5_guardians_of_isola() ? VV5_REPLACED_STARVATION_ISOLAN : VV5_REPLACED_STARVATION_HEATHEN;
 }
 
 static const char *vv5_word_replaced_child(void) {

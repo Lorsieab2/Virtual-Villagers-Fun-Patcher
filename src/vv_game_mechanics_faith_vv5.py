@@ -202,13 +202,16 @@ def _heathen_evolution_facts(add, village, where: str) -> None:
         "(\"Practising Research at the lab\"; \"Practising Farming at the noni bushes\", then \"Bringing noni home "
         "to the camp\" and \"Dropping off noni at the camp\"); a sick Heathen shows \"Waiting for the healer\" and "
         "the doctor \"Going to heal\" and \"Practising Healing on\" the patient's name.", sub=True)
-    add("The pace: each Heathen goes out on their own now and then -- after an outing a Heathen waits 30, 15 or 8 "
-        "age units (Quiet, Normal, Lively in the row's Settings window; Normal unless chosen; about 3, 1.5 and 0.8 "
-        "real-life hours on Normal speed), the first ones staggered; at most about the square root of the tribe's Heathens are "
-        "out at once (x 0.4, 0.75 or 1.1, at least 1: 3, 6 or 8 of 50) and at most 1, 2 or 3 on one action; one "
-        "who has stayed at the encampment for 4 waits goes next. The believers come first: a Heathen never goes "
-        "where a believer is. A chase by an orange-masked Heathen or a fright from a red-masked one is the game's "
-        "own and is never stopped.", sub=True)
+    add("The pace: each Heathen spends about a quarter of their own time out of the camp (Quiet 15%, Normal 25%, "
+        "Lively 35% in the row's Settings window; Normal unless chosen), measured on the real clock, the same after "
+        "every totem and puzzle; a visit lasts one to three rounds of its action. Out of camp a Heathen usually "
+        "chooses the job of their highest skill (the game's own tie-break: the earlier of Farming, Parenting, "
+        "Healing, Research, Building, Devotion), about 1 time in 7 something else. Each place only once your "
+        "villagers have restored it (the lab after the Knowing Totem, the hot springs after the Rainbow Totem, "
+        "swimming and fishing after The Lake). The swims, the soak and the waterfall's dive are the believers' own "
+        "water steps, with their sounds and splashes; nothing is gained or used up. Only a few Heathens at one "
+        "place at once, never where a believer is. A chase by an orange-masked Heathen or a fright from a red-masked "
+        "one is the game's own and is never stopped.", sub=True)
     add("Training: an ordinary adult Heathen whose skills are all below 20 (\"Untrained\") chooses a skill -- the "
         "one the fewest Heathens are training, ties at random -- and practises it on half their show actions by the "
         "believers' own check until it is mastered (100), then chooses the next. The choices are kept per save "

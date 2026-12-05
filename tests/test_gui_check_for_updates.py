@@ -165,7 +165,7 @@ class ReleasesLinkTests(unittest.TestCase):
                "vv5_heathen_masks_restore",
                # Skin Tones: the tone table and rules, the patch-time tone pictures, the "?" preview (2026-11-28).
                "vv_skin_tones", "vv_skin_tone_art", "vv_skin_tone_preview",
-               "vv_corrupt_skills", "vv_golden_child_revive", "vv5_heathen_ages", "vv_reconcile", "vv_reconcile_view", "vv_titles_file", "vv_history_revision",
+               "vv_corrupt_skills", "vv_golden_child_revive", "vv5_heathen_ages", "vv5_heathen_top_up", "vv_reconcile", "vv_reconcile_view", "vv_titles_file", "vv_history_revision",
                "vv_original_look", "vv_misfiled_records", "vv_sex_changes",
                # Revive's snapshots made afterwards by Repair Saves & Logs (v1.35.101).
                "vv_revive_backfill",
@@ -463,7 +463,9 @@ class ReleasesLinkTests(unittest.TestCase):
             # The Family Tree Maker's Villager Info tab (the owner, 2026-10-10).
             ("vv_villager_info", {"vv_family_tree", "vv_genealogy", "vv_last_names",
                                  "vv_save_layout", "vv_log_additions", "vv_titles_file", "vv_relationships",
-                                 "vv_skin_tones"}),      # the skin tone's name (function-level, 2026-12-03)
+                                 "vv_skin_tones",        # the skin tone's name (function-level, 2026-12-03)
+                                 # its head pictures reach Tk as bytes (load_photo; Tk's file reader is flaky)
+                                 "vv_tree_editor_tools"}),
             # Its Relationships section (the owner, 2026-10-28): the village model, and the tab's own words
             # for a name (function-level).
             ("vv_relationships", {"vv_genealogy", "vv_villager_info"}),
