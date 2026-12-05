@@ -585,7 +585,7 @@ YELLOW_FRUIT_FEATURE_PATHS = (ROOT / "data" / "vv4_yellow_fruit_trees_limited_fe
 # 100, 5 unless moved; a limiter keeps them under clipping) as the game loads them; companion only, "VVFP VV4 Louder
 # Flutes.dll", started by VVFP Startup.dll from its second word; scripts/build_vv4_louder_wind_flutes_feature.py.
 LOUDER_FLUTES_FEATURE_PATHS = (ROOT / "data" / "vv4_louder_wind_flutes_feature.json",)
-# Children Play Tag and Build Sandcastles (all five games; on by default): one roll of the game's own rand(15) in
+# More Children Behaviors (all five games; on by default): one roll of the game's own rand(15) in
 # each child's pastime pick for tag and for sandcastles; companion only, "VVFP Children Play.dll", started by
 # VVFP Startup.dll from its second word; scripts/build_children_play_feature.py.
 CHILDREN_PLAY_FEATURE_PATHS = tuple(ROOT / "data" / f"vv{n}_children_play_feature.json" for n in range(1, 6))
@@ -13779,7 +13779,7 @@ STARTUP_LOADER_COMPANIONS_2 = (
     # Adults Dropped on Mushrooms or Collectibles Are Confused (all five games): the game's Confused action and
     # "Only children can see and pick up ..." for an adult dropped on a mushroom or collectible.
     "VVFP Adult Confused.dll",
-    # Children Play Tag and Build Sandcastles (all five games): tag and sandcastles as normal play choices in each
+    # More Children Behaviors (all five games): tag and sandcastles as normal play choices in each
     # child's pastime pick.
     "VVFP Children Play.dll",
     # Change Sex and Gender Presentation (all five games): a villager drawn with the other sex's heads and bodies,
