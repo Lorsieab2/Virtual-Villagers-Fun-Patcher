@@ -31,6 +31,7 @@ import vv_legacy_names
 import vv_corrupt_skills
 import vv_golden_child_revive
 import vv5_heathen_ages
+import vv5_heathen_top_up
 import vv_graves
 import vv_history_revision
 import vv_lost_titles
@@ -6553,6 +6554,16 @@ class App(tk.Tk):
                         ValueError, OSError, struct.error) as exc:
                     skills["heathen_ages_note"] = (f"{vv5_heathen_ages.LABEL}: not checked, a file could not be read "
                                                    f"({exc}).")
+                # Heathen Tribe Expansion and Evolution's top-up offer (src/vv5_heathen_top_up.py; the owner,
+                # 2026-12-04): only with the row installed and its tribe size on, never ticked for the player.
+                try:
+                    skills["heathen_top_up"] = vv5_heathen_top_up.survey(
+                        folder, info.slot, self._game_folders_for(folder))
+                except (vv_last_names.LastNamesError, vv_log_tools.LogToolError, ValueError, OSError,
+                        struct.error) as exc:
+                    skills["heathen_ages_note"] = (skills.get("heathen_ages_note", "") + " "
+                                                   f"{vv5_heathen_top_up.LABEL}: not checked, the save could not "
+                                                   f"be read ({exc}).").strip()
             # The Lost Children's Esteemed Elders' totems (src/vv_vv2_totems.py), for the checklist's rows.
             if number == vv_vv2_totems.GAME:
                 try:
@@ -6668,6 +6679,9 @@ class App(tk.Tk):
         # New Believers' Heathen ages (src/vv5_heathen_ages.py), before any rename: matched by the save's names now.
         if skills.get("catch_up_heathens"):
             grave_lines += self._catch_up_heathen_ages(parent, folder, info)
+        if skills.get("top_up_heathens"):
+            grave_lines += self._top_up_heathens(parent, folder, info, skills["heathen_top_up"],
+                                                 skills["top_up_heathens"])
         # Old "?" names back to the real names (src/vv_legacy_names.py): the logs only, in place.
         if skills.get("rewrite_legacy"):
             try:
@@ -7342,6 +7356,20 @@ class App(tk.Tk):
                                + ", ".join(c.name for c in heathen_ages.past_old_age[:8])
                                + (", ..." if len(heathen_ages.past_old_age) > 8 else "") + ")."
                           ).pack(anchor="w", padx=(20, 0))
+        # Heathen Tribe Expansion and Evolution: Add Heathens to a small tribe (src/vv5_heathen_top_up.py; the
+        # owner, 2026-12-04: offered, never automatic), 5 to 10 at a time, only 20 or more below the tribe size.
+        top_up = skills.get("heathen_top_up")
+        top_up_var = tk.BooleanVar(value=False)
+        top_up_count = tk.StringVar(value=str(vv5_heathen_top_up.LEAST))
+        if top_up is not None and top_up.offered:
+            top_row = ttk.Frame(frame)
+            top_row.pack(anchor="w", pady=(4, 0))
+            ttk.Checkbutton(top_row, variable=top_up_var, text=f"{vv5_heathen_top_up.LABEL}:").pack(side="left")
+            ttk.Spinbox(top_row, from_=vv5_heathen_top_up.LEAST, to=top_up.most(), width=4,
+                        textvariable=top_up_count, state="readonly").pack(side="left", padx=(4, 4))
+            ttk.Label(top_row, text="Heathens").pack(side="left")
+            ttk.Label(frame, text=f"{top_up.summary()}. Nothing in the save changes.", wraplength=600,
+                      justify="left", foreground="#555555").pack(anchor="w", padx=(20, 0))
         if skills.get("heathen_ages_note"):
             ttk.Label(frame, text=skills["heathen_ages_note"], wraplength=600, justify="left",
                       foreground="#555555").pack(anchor="w", padx=(20, 0))
@@ -7575,6 +7603,8 @@ class App(tk.Tk):
             skills["reset"] = bool(skills["found"]) and skills_var.get()
             skills["revive_golden"] = golden is not None and golden.revivable and golden_var.get()
             skills["catch_up_heathens"] = bool(heathen_ages is not None and heathen_ages.changes) and heathen_var.get()
+            skills["top_up_heathens"] = (int(top_up_count.get()) if top_up is not None and top_up.offered
+                                         and top_up_var.get() else 0)
             skills["rewrite_legacy"] = bool(legacy is not None and legacy.found) and legacy_var.get()
             totems["give"] = totem_survey is not None and give_var.get()
             totems["fix"] = totem_survey is not None and fix_var.get()
@@ -8778,6 +8808,17 @@ class App(tk.Tk):
         return [f"{vv5_heathen_ages.LABEL}: {len(result.survey.changes)} villager(s) aged on, "
                 f"{len(result.survey.past_old_age)} of them past old age; {len(result.survey.unknown)} not known, left "
                 f"as they are (each is listed in the Repairs Made log). Backup: {result.backup.backup_folder}"]
+
+    def _top_up_heathens(self, parent, folder: Path, info, found, count: int) -> list[str]:
+        """Repair Saves & Logs' "Add Heathens to a small tribe" (src/vv5_heathen_top_up.py), ticked in the
+        checklist: the request written with the game closed.  Returns the summary lines."""
+        try:
+            vv5_heathen_top_up.request(folder, info.slot, count, found)
+        except vv5_heathen_top_up.TopUpError as exc:
+            messagebox.showerror("Repair Saves & Logs", f"No Heathens were added. {exc}", parent=parent)
+            return []
+        return [f"{vv5_heathen_top_up.LABEL}: {count} Heathens will arrive at the camp when this village is next "
+                "played (as far as the tribe size and the room kept for believers let in)."]
 
     def _heathen_ages_dialog(self, parent, found, ask: bool) -> bool:
         """Catch up Heathen ages' list (src/vv5_heathen_ages.py Survey.describe): each villager's old age -> new age,

@@ -690,8 +690,9 @@ feature 5.
 
 - Now and then, an adult Heathen "practises": the skill of its role, or of its show action when it has one; see the
   table below.
-- The believers' pass and gain formula is used, with the Learning likes and dislikes and **no tech bonus**: the
-  Learning and Spirituality techs are the believers'.
+- The believers' pass and gain formula is used, with the Learning likes and dislikes and the village's Learning
+  tech as 0x46B270 adds it (+15 at level 2, +30 at level 3; the owner, 2026-12-04: "when heathens practice skills
+  they should actually gain skills").
 - The float is written directly, clamped to 0..100. **Never call 0x475730** (trophies) or 0x46B270 (messages,
   activity stop).
 - Devotion: Heathens practise it at the camp's own totem or the mud hut, as a show "devotion" action. The rate is the

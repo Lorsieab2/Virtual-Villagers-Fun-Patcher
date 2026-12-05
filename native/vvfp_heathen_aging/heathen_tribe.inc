@@ -525,12 +525,26 @@ static int children_short(void) {
     return children < wanted;
 }
 
+/* The tribe well below its size (the owner, 2026-12-04: "if the heathen tribe is low, they should make more
+   babies!"), in halves: x2 (4) while the camp is at most half of tribe_max, x1.5 (3) while at most three quarters,
+   else x1 (2).  It raises the conception roll's chance only: a roll still needs a free pair, the tribe size, the
+   room kept for believers and the growth factor F, so nothing is forced. */
+static unsigned int low_tribe_halves(void) {
+    int n;
+    if (g_tribe_max <= 0) {
+        return 2u;
+    }
+    n = tribe_count();
+    return 2 * n <= g_tribe_max ? 4u : 4 * n <= 3 * g_tribe_max ? 3u : 2u;
+}
+
 /* Each unit the village's clock record was credited since the last look: one conception roll and one arrival roll.
    Tribe size Off: no conception roll (the owner: growth off), arrivals 1 in HE_ARRIVAL_ROLL / a.  On: a x c x F
    in HE_ARRIVE_UNITS_SIZED x 10,000 (an arrival a family while short of children), then b x c x F (x 2 short of
    children) in HE_CONCEIVE_UNITS x 10,000 (one in 60 units at 1x). */
 static void growth(void) {
     unsigned int units = g_clock_units, u, f = 100u;
+    unsigned int low = 2u;
     int short_of = 0, at_once = units > CATCH_UP_UNITS, sized = g_tribe_max > 0;
     g_clock_units = 0;
     if (units > 100000u) {
@@ -539,6 +553,7 @@ static void growth(void) {
     if (units > 0 && sized) {
         f = growth_factor();
         short_of = children_short();
+        low = low_tribe_halves();
     }
     for (u = 0; u < units; ++u) {
         int hit, conceived;
@@ -554,14 +569,69 @@ static void growth(void) {
            conception roll at all; babies already on the way are still born, and island events and arrivals may
            still bring Heathens. */
         conceived = sized && (unsigned int)he_below(HE_CONCEIVE_UNITS * 10000u)
-                                 < g_births_tenths * g_change_tenths * f * (short_of ? 2u : 1u);
+                                 < g_births_tenths * g_change_tenths * f * (short_of ? 2u : 1u) * low / 2u;
         if (conceived) {
             embrace_one(at_once);
         }
         if (sized && (hit || conceived)) {
             f = growth_factor();
             short_of = children_short();
+            low = low_tribe_halves();
         }
+    }
+}
+
+/* ---- Repair Saves' top-up (heathen_evo.h section 5, HE_TOPUP_FILE) ----------------------------------------------- */
+
+static int g_topup_slot;               /* the slot whose top-up file was last looked for */
+
+static int valid_topup(const unsigned char *data, DWORD len, void *ctx) {
+    const unsigned int *u = (const unsigned int *)data;
+    return len == HE_TOPUP_HEADER + 4u && u[0] == HE_TOPUP_MAGIC && u[1] == HE_TOPUP_VERSION && u[2] == HA_GAME
+        && u[3] == 1u && u[4] == (unsigned int)*(const int *)ctx && u[5] >= (unsigned int)HE_TOPUP_MIN
+        && u[5] <= (unsigned int)HE_TOPUP_MAX;
+}
+
+/* Once a slot is first seen: its top-up file, when Repair Saves left one, adds that many Heathens as arrivals (groups
+   of at most four, as far as the tribe size and the room kept for believers let in; never before The Last Heathen
+   while no Heathen is alive, as an arrival), then the file is deleted.  Only with the tribe size on. */
+static void keep_topup(void) {
+    char path[MAX_PATH];
+    unsigned int buffer[HE_TOPUP_HEADER / 4u + 2u];
+    DWORD got = 0;
+    HANDLE file;
+    int slot = g_file_slot, wanted, made = 0, came;
+    if (slot == 0 || slot == g_topup_slot) {
+        return;
+    }
+    g_topup_slot = slot;
+    if (g_tribe_max <= 0 || !data_path(slot, path, 0, HE_TRIBE_FOLDER, HE_TOPUP_FILE)) {
+        return;
+    }
+    file = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (file == INVALID_HANDLE_VALUE) {
+        return;
+    }
+    if (!ReadFile(file, buffer, sizeof buffer, &got, NULL)) {
+        got = 0;
+    }
+    CloseHandle(file);
+    if (!valid_topup((const unsigned char *)buffer, got, &slot)) {
+        return;                        /* not ours or not whole: left as it is, never acted on */
+    }
+    if (!DeleteFileA(path)) {
+        return;                        /* never twice: only a file that is gone has been used */
+    }
+    if (!puzzle_done(LAST_HEATHEN) && living_heathens() <= 0) {
+        return;
+    }
+    wanted = (int)buffer[5];
+    while (made < wanted) {
+        came = arrive_group(0, wanted - made);
+        if (came <= 0) {
+            break;                     /* the tribe size or the room kept for believers is reached */
+        }
+        made += came;
     }
 }
 
