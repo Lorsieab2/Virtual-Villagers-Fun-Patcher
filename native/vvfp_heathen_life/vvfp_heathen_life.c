@@ -1407,19 +1407,21 @@ static void look_medicine(unsigned char *record) {
 }
 
 static int medicine_open(void) {
-    return puzzle_done(P_PAIN) && area_drawn(A_MEDICINE) && area_drawn(A_HOSPITAL) && !in_use(A_MEDICINE);
+    /* every area the route goes to is free of believers ("the believers are primary") */
+    return puzzle_done(P_PAIN) && area_drawn(A_MEDICINE) && area_drawn(A_HOSPITAL) && !in_use(A_MEDICINE)
+        && !in_use(A_HOSPITAL);
 }
 
-static const int EXERCISE_LAPS[6] ={ 0x82, 0x27, 0x73, 0x83, 0x45, 0x73 };
+static const int EXERCISE_LAPS[6] = { 0x82, 0x27, 0x73, 0x83, 0x45, 0x73 };
 
 static int exercise_open(void) {
     int k;
     for (k = 0; k < 6; ++k) {
-        if (!area_drawn(EXERCISE_LAPS[k])) {
-            return 0;
+        if (!area_drawn(EXERCISE_LAPS[k]) || in_use(EXERCISE_LAPS[k])) {
+            return 0;                                     /* every lap's area, free of believers */
         }
     }
-    return !in_use(0x73);
+    return 1;
 }
 
 static void look_exercise(unsigned char *record) {

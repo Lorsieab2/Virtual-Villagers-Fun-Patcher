@@ -1288,6 +1288,20 @@ class BelieversSpots(_Base):
         self._look_only(steps)
         self._nowhere_forbidden(steps)
 
+    def test_a_believer_in_any_area_of_the_route_keeps_it(self):
+        """The believers are primary (Codex, PR #923): a believer standing in any area a route goes to -- the
+        hospital as well as 0x24 for medicine, each of the exercise laps -- keeps the Heathen from that outing."""
+        cases = [(TEXT_MEDICINE, (0, 0, 80.0, 0, 0, 0), area) for area in (MEDICINE_AREA, HOSPITAL)]
+        cases += [(TEXT_EXERCISE, (0, 0, 0, 0, 80.0, 0), area) for area in sorted(set(EXERCISE_LAPS))]
+        for text, skills, area in cases:
+            with self.subTest(look=text, area=hex(area)):
+                camp = Camp(options=FREE)
+                camp.solve(PAIN_TOTEM)
+                believer = camp.villager(1, heathen=False)
+                box = self.areas[area]
+                camp.positions[believer] = ((box[0] + box[2]) // 2, (box[1] + box[3]) // 2)
+                self.assertNotIn(text, self._seen(camp, skills, count=25))
+
     def test_a_spot_practises_its_skill(self):
         camp = Camp(options=FREE)
         camp.solve(PAIN_TOTEM)
