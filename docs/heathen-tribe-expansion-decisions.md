@@ -65,3 +65,16 @@ checked live.
    child from invaders", "A parent cares for their child until age two", "... about their daughter"), in the stock
    wording (Fix Vanilla Bugs' text fixes) and the Guardians of Isola wording (the rewrite's own sm.xml). The mid-game
    story page about the original Chief's own past ("Our chief... he had a daughter") stays as written.
+
+## The believers' own labels (2026-12-04)
+
+Owner: "heathens doig jobs should preferably have the same labels as villagers doing the jobs." A Heathen's Details
+text is the believers' own stock text for the same action, by its id in the game's text table, so the game shows it
+in the player's language: "Harvesting noni", "Harvesting crops", "Retrieving a fish", "Researching", "Honoring",
+"Studying medicine", "Doing exercise", "Not feeling well", "Recovering at the hospital", "Healing someone", "Waiting
+for someone", one of the talk's seven texts ("Chatting", "Telling a joke", "Arguing", "Complaining", "Praising",
+"Teaching", "Telling a story"), and the leisure texts. The patcher's own words are kept only where the believers have
+none: "Going back to the camp", "Looking at the love shack" and "Looking at the unfinished statue" (owner,
+2026-12-05: "Instead of heathens being confused at the unfinished statue they should just look at it": no Confused
+head shakes). The list with every id and the exe address where the believers' script writes it is in
+native/vvfp_heathen_life/vvfp_heathen_life.c (THE LABELS).
