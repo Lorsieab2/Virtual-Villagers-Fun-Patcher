@@ -57,7 +57,7 @@
     "if": {
      "patch": "guardians_of_isola"
     },
-    "description": "An Isolan stands at the edge of the encampment, looking toward the mausoleum where an old friend rests."
+    "description": "An Isolan stands at the edge of the village camp, looking toward the mausoleum where an old friend rests."
    }
   ]
  },
@@ -81,6 +81,15 @@
    "name": "The setup",
    "text": "(name1) had a friend who left the camp years ago to live with the tribe. They stopped speaking after that, not out of anger, just the way people drift. Word reached the camp that the friend has since died and rests in the tribe's mausoleum. Today (name1) is standing at the edge of the encampment, looking toward it.",
    "src": "L106",
+   "variants": [
+    {
+     "if": {
+      "patch": "guardians_of_isola"
+     },
+     "text": "(name1) had a friend who left the camp years ago to live with the tribe. They stopped speaking after that, not out of anger, just the way people drift. Word reached the camp that the friend has since died and rests in the tribe's mausoleum. Today (name1) is standing at the edge of the village camp, looking toward it.",
+     "src": "L106"
+    }
+   ],
    "choices": [
     {
      "label": "Go and Pay (His/Her) Respects",

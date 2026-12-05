@@ -1,4 +1,5 @@
-"""The casualty limit below 61 villagers and the flat 50% (the owner, 2026-11-27).
+"""The casualty limit below 61 villagers and the replacement chance (the owner, 2026-11-27; a slider since 2026-12-05,
+30% unless moved, 50% in Owner's Defaults).
 
   "additional events should replace vanilla ones 50% of the time."
   "all events at any size; below 61 population a max of 1-2 villagers can die or disappear to prevent mass
@@ -11,7 +12,7 @@ THE COUNT: one ending is one path through the event from its first page to an en
 roles on that path, each villager the event made, and a group's size; the event's count is its worst ending.
 
 Shown here:
-  * the constants (C and Python): 50%, 61, 2;
+  * the constants (C and Python): 30% (the slider's default), 61, 2;
   * the Python count (vv_cie_graph.gone) on small graphs: per ending, never the sum of all endings; a lost
     pregnancy is no one; a group of no fixed size is more than any limit;
   * every shipped More Island Events count, collection event and procedural piece under the rule;
@@ -59,10 +60,10 @@ class TheConstants(unittest.TestCase):
     def test_c_and_python_agree(self) -> None:
         source = COLLECTION.read_text(encoding="utf-8")
         value = lambda name: int(re.search(rf"#define {name} (\d+)", source).group(1))   # noqa: E731
-        self.assertEqual(value("SC_REPLACE_PERCENT"), 50)
+        self.assertEqual(value("SC_REPLACE_PERCENT"), 30)    # the slider's default (the owner, 2026-12-05)
         self.assertEqual(value("SC_MIN_POPULATION"), 61)
         self.assertEqual(value("SC_MAX_GONE"), 2)
-        self.assertEqual((gm.REPLACE_PERCENT, gm.REPLACE_MIN_POPULATION, gm.REPLACE_MAX_GONE), (50, 61, 2))
+        self.assertEqual((gm.REPLACE_PERCENT, gm.REPLACE_MIN_POPULATION, gm.REPLACE_MAX_GONE), (30, 61, 2))
         self.assertEqual((cie.GONE_LIMIT, vp.GONE_LIMIT), (2, 2))
 
 

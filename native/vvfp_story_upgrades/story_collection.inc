@@ -2,9 +2,11 @@
    story_graph.inc.
 
    THE OWNER'S RULE (2026-11-15, replacing the separate rare roll between natural events; 2026-11-27 "additional
-   events should replace vanilla ones 50% of the time"): at each NATURAL island event the game is about to deliver, a
-   chance of 50 in 100 (SC_REPLACE_PERCENT, the game's own random routine); on a pass one of the new events comes
-   INSTEAD -- More Island Events'
+   events should replace vanilla ones 50% of the time"; 2026-12-05: a slider, "same rules all games", 30 unless moved,
+   50 in Owner's Defaults): at each NATURAL island event the game is about to deliver, the player's chance in 100
+   (sc_replace_percent: "# event_replace_percent=N" in the installed patches' list, the More Island Events and
+   Creator row's Settings slider, 0 to 100 in steps of 5; SC_REPLACE_PERCENT when the list has none), one roll of the
+   game's own random routine; on a pass one of the new events comes INSTEAD -- More Island Events'
    (native/vvfp_more_island_events, its "due" paths: mie_pick.inc) and the collection's (the .cieg files and the
    Living Event Engine's pack the patcher puts in "<game folder>\Virtual Villagers Fun Patcher Files\Island Event
    Collection", with manifest.txt) -- and the game's own event does not happen that time.  When no new event can be
@@ -26,14 +28,17 @@
    due) are read.  Once, for each natural time, when it is SC_WINDOW seconds away or less and nothing else is armed or
    on its way (no Pick Island Event or Custom Island Event, no bought island event, no branching event running), and
    in New Believers no God Power is armed (the trigger's own rule): the opening events are past, the village is not
-   in trouble, and the game's own random routine passes the 50 in 100 -- then the draw below arms a new event (below
+   in trouble, and the game's own random routine passes the player's chance -- then the draw below arms a new event (below
    61 villagers, without the ones that can take more than 2 villagers).  Its arm makes the island event due as a purchase does (now + 5 seconds; New Believers 0), and
    the island timer's keeper (native/shared/island_timer_keep.h) keeps the natural time to put back after it.  As
-   soon as the keeper has the arm (story_bought_on_its_way), its kept time is set (story_island_arming again, a second
-   write: sc_replace_pending) to a NEW natural time after this one, drawn as the game's own trigger draws it (A New
-   Home 12-23 hours later, The Lost Children 10-19, the later three 8-15: SC_NEXT_HOURS, with the game's own random
-   routine) -- so the new event takes the natural event's place and the schedule goes on from it, as after the
-   game's own event.  The delivery counts as one island event.
+   soon as the keeper has the arm (story_bought_on_its_way: in the same frame as the arm, sc_hand_over), its kept
+   time is set (story_island_arming again, a second write) to a NEW natural time after this one, drawn as the game's
+   own trigger draws it (A New Home 12-23 hours later, The Lost Children 10-19, the later three 8-15: SC_NEXT_HOURS,
+   with the game's own random routine, divided by More Frequent Island Events' N as that companion divides the
+   game's own) and counted from the moment the arm made the event due -- so the new event takes the natural event's
+   place and the schedule goes on from it, as after the game's own event: never the game's own event right after
+   it (the owner, 2026-12-05, New Believers at 4x: "Literally one after the other").  The delivery counts as one
+   island event.
 
    THE TROUBLE GUARD (unchanged): the stock rescue predicate, applied in all five games ((men > women and women <= 2)
    or (men <= women and men <= 2) or the population with the babies being carried below 3; living villagers of every
@@ -73,7 +78,8 @@
 #define SC_MAX STORY_TABLE_LIMIT                          /* collection entries of one game: a sanity limit (the
                                                             tables are allocated to the manifest's rows) */
 #define SC_WINDOW 3                                      /* seconds before a natural event: the decision */
-#define SC_REPLACE_PERCENT 50                            /* a natural event replaced by a new one: 50 in 100 */
+#define SC_REPLACE_PERCENT 30                            /* a natural event replaced by a new one: 30 in 100
+                                                            unless the player's slider says otherwise */
 #define SC_MIN_POPULATION 61                             /* below it the casualty limit holds */
 #define SC_MAX_GONE 2                                    /* ... at most this many villagers taken in one ending */
 #define SC_GONE_MANY 255                                 /* a group with no fixed size: more than any limit */
@@ -346,6 +352,12 @@ __declspec(dllexport) int __stdcall VvfpStoryNewEventPopulation(int game) {
 
 /* ---- The decision (no game data here: sc_tick reads the game and makes the changes) ------------------------- */
 
+/* The player's island event replacement chance (the owner, 2026-12-05): 0 to 100, SC_REPLACE_PERCENT when the
+   installed patches' list has none.  The same in all five games. */
+static int sc_replace_percent(void) {
+    return cg_installed_percent("# event_replace_percent=", SC_REPLACE_PERCENT);
+}
+
 static int sc_step(sc_state *s, const sc_input *in) {
     int left;
     if (in->counter < 0) {
@@ -367,7 +379,7 @@ static int sc_step(sc_state *s, const sc_input *in) {
     if (!in->any_time && sc_trouble(in->game)) {
         return SC_NONE;                /* in trouble: a rescue is never replaced */
     }
-    return sc_rand(in->game, 100) < SC_REPLACE_PERCENT ? SC_ARM : SC_NONE;   /* 50%, each time */
+    return sc_rand(in->game, 100) < sc_replace_percent() ? SC_ARM : SC_NONE;   /* one roll, each time */
 }
 
 /* ---- The content filters (src/vv_event_content.py) ---------------------------------------------------------- */
@@ -1215,10 +1227,52 @@ static int sc_choose_and_arm(int game) {
 
 /* ---- Every frame --------------------------------------------------------------------------------------------- */
 
-static void sc_apply(int game, int act) {
+/* "VVFP Island Frequency.dll" (More Frequent Island Events) divides each wait the game draws by its slider, N in
+   tenths: the same N here, 10 (as stock) when it is not installed. */
+static unsigned int sc_frequency_tenths(void) {
+    typedef int (__stdcall *sc_int_fn)(void);
+    HMODULE module = GetModuleHandleA("VVFP Island Frequency.dll");
+    sc_int_fn installed, divisor;
+    int tenths;
+    if (module == NULL) {
+        return 10u;
+    }
+    installed = (sc_int_fn)(void *)GetProcAddress(module, "VvfpIslandFrequencyInstalled");
+    divisor = (sc_int_fn)(void *)GetProcAddress(module, "VvfpIslandFrequencyDivisor");
+    if (installed == NULL || divisor == NULL || installed() != 1) {
+        return 10u;
+    }
+    tenths = divisor();
+    return tenths < 1 ? 1u : tenths > 100 ? 100u : (unsigned int)tenths;
+}
+
+/* The wait after a replaced event, drawn exactly as the game's own trigger draws the wait after its own event: the
+   game's random routine's rand(K) + K whole hours (SC_NEXT_HOURS), divided by More Frequent Island Events' N as that
+   companion divides the game's (x 10 / tenths, rounded down to the second). */
+static unsigned int sc_next_gap(int game) {
+    unsigned int hours = (unsigned int)(SC_NEXT_HOURS[game][0]
+                                        + sc_rand(game, SC_NEXT_HOURS[game][1] - SC_NEXT_HOURS[game][0] + 1));
+    return hours * 36000u / sc_frequency_tenths();
+}
+
+/* THE HAND-OVER (the second write).  The keeper has our arm: it puts back, right after the delivery, the timer as
+   the trigger finds it plus the distance it keeps (itk_note: the natural time it kept minus the value written).
+   The next natural time must be the delivery plus a fresh wait -- so that distance becomes the wait, counted from
+   the moment the arm made the event due: the timer it wrote (A New Home .. The Tree of Life: now + 5 seconds) or,
+   when it wrote a time already passed (New Believers' 0), now.  (The distance was the wait alone before: in New
+   Believers the keeper then put back 0 + the wait, a moment long past in any village older than the wait, and the
+   game's own event came at once -- the owner, 2026-12-05: "Literally one after the other".) */
+static void sc_hand_over(int game, unsigned int *timer, unsigned int now) {
+    unsigned int armed = *timer;
+    unsigned int from = (int)(armed - now) > 0 ? armed : now;
+    unsigned int distance = (from - armed) + sc_next_gap(game);
+    story_island_arming(game, timer, sc_replace_natural - distance);
+    sc_replace_pending = 0;
+}
+
+static void sc_apply(int game, int act, unsigned int *timer, unsigned int now) {
     if (act == SC_ARM) {
-        /* The natural event is about to come: one of the new events is armed in its place, without telling the
-           island timer's keeper (the game then writes the next natural time itself, as after its own event). */
+        /* The natural event is about to come: one of the new events is armed in its place. */
         sc_replace_pending = game;
         sc_replace_natural = sc.decided_for;
         /* Below 61 villagers no event that can take more than 2 villagers in one ending is in the draw -- unless No
@@ -1227,6 +1281,10 @@ static void sc_apply(int game, int act) {
         sc_drawing = 1;
         if (!sc_choose_and_arm(game)) {
             sc_replace_pending = 0;    /* nothing that can happen now: the game's own event comes */
+        } else if (timer != NULL && story_bought_on_its_way(game)) {
+            /* At once, in the same frame: New Believers' arm is due at once, and its trigger may deliver it before
+               the next frame -- the keeper would then put back the natural time this event replaced. */
+            sc_hand_over(game, timer, now);
         }
         sc_gate = 0;                   /* Pick Island Event and the library never see the gate */
         sc_drawing = 0;
@@ -1257,21 +1315,21 @@ static void sc_tick(int game) {
         in.natural = *timer;
     }
     if (sc_replace_pending == game && in.counter >= 0 && in.counter != sc.seen && sc.seen >= 0) {
-        sc_replace_pending = 0;        /* an island event came before the keeper had the arm: left as it is */
+        /* Our event came before the keeper had the arm (a host that tells no "on its way"): whatever the timer was
+           given back -- the natural time it replaced, or a fresh wait -- the next natural event comes a fresh wait
+           after this one, never at once. */
+        if (timer != NULL && !story_bought_on_its_way(game)) {
+            *timer = in.now + sc_next_gap(game);
+        }
+        sc_replace_pending = 0;
     }
     if (sc_replace_pending == game && timer != NULL && story_bought_on_its_way(game)) {
-        /* The keeper has our arm: the time it puts back after the delivery becomes the next natural time, drawn
-           as the game's own trigger draws it (a second write: itk_note keeps natural - value as the distance). */
-        unsigned int gap = (unsigned int)(SC_NEXT_HOURS[game][0]
-                                          + sc_rand(game, SC_NEXT_HOURS[game][1] - SC_NEXT_HOURS[game][0] + 1))
-                           * 3600u + (unsigned int)sc_rand(game, 3600);
-        story_island_arming(game, timer, sc_replace_natural - gap);
-        sc_replace_pending = 0;
+        sc_hand_over(game, timer, in.now);   /* the keeper has our arm now */
     }
     in.busy = sc_busy(game);
     in.god_power = game == 5 && read_u32(0x51D5A4u) != 0xFFFFFFFFu;
     in.any_time = sc_any_time(game);
-    sc_apply(game, sc_step(&sc, &in));
+    sc_apply(game, sc_step(&sc, &in), timer, in.now);
 }
 
 /* ---- Pick Island Event: the collection's events in its list (story_more_events.inc) ------------------------ */
