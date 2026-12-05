@@ -136,7 +136,10 @@ class TheRows(unittest.TestCase):
                               "drawn like any listed event", "one wider"):
                     self.assertNotIn(stale, text)
                 self.assertIn("never takes a share of the game's own draw", row["description"])
-                self.assertIn("Each natural island event has a 50% chance to be one of these instead (never a "
+                self.assertIn("Each natural island event has a 30% chance (the island event replacement chance, a "
+                              "slider in the More Island Events and Creator row's Settings: 0 to 100%, 30% unless "
+                              "moved, 50% in "
+                              "Owner's Defaults) to be one of these instead (never a "
                               "rescue event or the two opening events). Every event can come at any population, but "
                               "while the village has fewer than 61 villagers an event that can kill or make disappear "
                               "more than 2 villagers in one of its endings is left out (a lost pregnancy counts as no "

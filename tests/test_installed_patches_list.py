@@ -45,6 +45,30 @@ class TheText(unittest.TestCase):
                          ["vv3", "vv3_more_island_events"])
         text.encode("ascii")
 
+    def test_the_island_event_replacement_chance(self) -> None:
+        """The owner (2026-12-05): a slider, 0 to 100 in steps of 5, 30 unless moved, 50 in Owner's Defaults --
+        "# event_replace_percent=N", wherever Story / Cheat Upgrades or More Island Events is installed."""
+        build = build_of("vv5")
+        story = [vfp.get_fun_patch("vv5_story_cheat_upgrades")]
+        self.assertIn("# event_replace_percent=30\n", vfp.installed_patches_text(build, story))
+        for percent in (0, 5, 50, 100):
+            self.assertIn(f"# event_replace_percent={percent}\n",
+                          vfp.installed_patches_text(build, story, replace_percent=percent))
+        self.assertNotIn("event_replace_percent", vfp.installed_patches_text(build, []))
+        for bad in (33, -5, 105, True, "50"):
+            with self.assertRaises(vfp.PatcherError):
+                vfp.installed_patches_text(build, story, replace_percent=bad)
+        before = vfp.event_replace_percent()
+        try:
+            self.assertEqual(vfp.set_event_replace_percent(vfp.EVENT_REPLACE_OWNERS_DEFAULT), 50)
+            self.assertIn("# event_replace_percent=50\n", vfp.installed_patches_text(build, story))
+            with self.assertRaises(vfp.PatcherError):
+                vfp.set_event_replace_percent(51)
+            self.assertEqual(vfp.event_replace_percent(), 50)
+        finally:
+            vfp.set_event_replace_percent(before)
+        self.assertEqual(list(vfp.EVENT_REPLACE_RANGE), list(range(0, 101, 5)))
+
     def test_its_place_and_name(self) -> None:
         self.assertEqual(patcher_files.INSTALLED_PATCHES_RELATIVE_PATH.as_posix(),
                          f"{patcher_files.PATCHER_FILES_FOLDER}/VVFP Installed Patches.txt")

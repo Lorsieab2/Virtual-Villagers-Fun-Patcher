@@ -37,6 +37,7 @@ record in index order that is present, alive, older than 280 age units and doing
 """
 from __future__ import annotations
 
+from vv_game_mechanics_adventurer import replace_chance_words
 from vv_game_mechanics_events import Event, Line, share, with_every_event
 
 RESTORE = "vv2_restore_missing_island_events"
@@ -78,7 +79,7 @@ RULES = (
     # 21 or 22 only while one of its events is due (in a natural event's place, or Pick Island Event); the stock draw
     # is untouched.
     Line("With the patcher's \"More Island Events\" (in this game): its events never take a share of these draws; "
-         "each natural island event has a 50% chance to be one of the patcher's new events "
+         f"each natural island event {replace_chance_words()} to be one of the patcher's new events "
          "instead (never a rescue or one of the two opening events), and the chances above are then those of the "
          "natural events that stay the game's own. The Aspiring Adventurer and The Climb come that way or through "
          "Pick Island Event (see each event).",

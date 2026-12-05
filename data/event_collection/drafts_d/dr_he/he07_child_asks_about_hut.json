@@ -52,7 +52,7 @@
     "if": {
      "patch": "guardians_of_isola"
     },
-    "description": "An Isolan child asks a grown-up why everyone goes quiet when they walk past the quiet corner of the encampment."
+    "description": "An Isolan child asks a grown-up why everyone goes quiet when they walk past the quiet corner of the village camp."
    }
   ]
  },
@@ -84,7 +84,7 @@
      "if": {
       "patch": "guardians_of_isola"
      },
-     "text": "(subject), an Isolan child, wants to know why the grown-ups go quiet when they walk past the quiet corner of the encampment. (subject.He/she) asks (friend), who is mending a net and cannot easily get away.",
+     "text": "(subject), an Isolan child, wants to know why the grown-ups go quiet when they walk past the quiet corner of the village camp. (subject.He/she) asks (friend), who is mending a net and cannot easily get away.",
      "src": "L139"
     }
    ],

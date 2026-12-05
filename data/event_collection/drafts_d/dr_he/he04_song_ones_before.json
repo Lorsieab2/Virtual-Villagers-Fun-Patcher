@@ -78,6 +78,15 @@
    "name": "The setup",
    "text": "At the encampment there is a song that only gets sung on the longest night of the dry season. It is a song with a lot of names in it. (subject) has been asked to lead it this year for the first time, and (subject.he/she) is worried about getting a name wrong. (friend) has offered to stand beside (subject.him/her) and help.",
    "src": "L90",
+   "variants": [
+    {
+     "if": {
+      "patch": "guardians_of_isola"
+     },
+     "text": "At the village camp there is a song that only gets sung on the longest night of the dry season. It is a song with a lot of names in it. (subject) has been asked to lead it this year for the first time, and (subject.he/she) is worried about getting a name wrong. (friend) has offered to stand beside (subject.him/her) and help.",
+     "src": "L90"
+    }
+   ],
    "choices": [
     {
      "label": "Sing It Together",
