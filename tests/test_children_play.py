@@ -14,7 +14,10 @@ so the test sees exactly what the companion asks of the game:
 * the new choices come up one pick in 15 each, statistically, over many picks; every other pick is the stock pick,
   called with the same arguments, and the stock pick's bytes are the stock game's (its own odds untouched);
 * a child who dislikes Playing (and A New Home's Golden Child) always gets the stock pick;
-* tag needs two players or more and takes every child The Lost Children's rule takes, the starter "It";
+* tag needs two players or more and takes every child The Lost Children's rule takes, the starter "It"; in the first
+  four games the players meet at one beach place by the water (the owner, 2026-12-05: "have them meet up on the beach
+  in their respective games to play tag!", chosen as "Meet at the beach"), wait there, then run among the sandcastles'
+  beach places in one order shared by every player;
 * sandcastles walk only to the beach places at the water and bend over there;
 * without the row nothing is installed and the call sites are stock; with a call site not stock, nothing at all.
 The all-or-none install and the whole catalog are tests/test_companion_installs_all_or_none.py ("Children Play").
@@ -53,8 +56,16 @@ SLOTS = 15
 # The beach places at the water (x lo, x hi, y lo, y hi).
 VV1_BEACH = [(480, 591, 1503, 1557), (600, 711, 1530, 1614), (369, 480, 1452, 1539)]
 VV2_BEACH = [(217, 256, 878, 917), (142, 181, 878, 917), (145, 184, 752, 791)]
-RUNNING = [(0x3B4, 0x20, 0x3B8, 0x20), (0x2F5, 0x1E, 0x3C5, 0x20), (0x2CB, 0x1E, 0x428, 0x20),
-           (0x3A4, 0x22, 0x4AD, 0x24), (0x41C, 0x24, 0x428, 0x24), (0x3DA, 0x24, 0x3EB, 0x26)]
+# The Secret City's own "Making sandcastles" places (0x44DE40), the meeting place first.
+VV3_BEACH = [(1355, 1440, 650, 691), (1277, 1350, 586, 631), (1423, 1502, 709, 750)]
+# The Tree of Life's own "Making sandcastles" place (0x4576F0) and three of "Relaxing at the beach" (0x452430).
+VV4_BEACH = [(1785, 1860, 740, 801), (1623, 1646, 883, 902), (1566, 1585, 978, 999), (1544, 1581, 1131, 1168)]
+BEACH = {1: VV1_BEACH, 2: VV2_BEACH, 3: VV3_BEACH, 4: VV4_BEACH}
+TAG_RUNS = 6
+
+
+def beach_places(game: int, x: int, y: int) -> set[int]:
+    return {n for n, (x0, x1, y0, y1) in enumerate(BEACH[game]) if x0 <= x <= x1 and y0 <= y <= y1}
 
 
 class Game:
@@ -95,6 +106,16 @@ class Game:
             m.stub(0x455CF0, record("stock_tag", 4, 1))
             m.stub(0x4492A0, record("stop", 4, 1))
             m.stub(0x449B70, record("queue", 0x1C, 7))
+            # the text table (+0xE574F0) and its lookup 0x441680: 0x15E is "Playing tag"
+            table = m.alloc(0x40)
+            tag_text = m.alloc(0x40)
+            m.write(tag_text, b"Playing tag\0")
+            m.put32(self.v.array + 0xE574F0, table)
+
+            def text_fn(p):
+                assert p.reg("ecx") == table and p.arg(0) == 0x15E
+                return tag_text, 4
+            m.stub(0x441680, text_fn)
         if game in (3, 4):
             strings = m.alloc(0x40)
             self.words = {}
@@ -116,12 +137,14 @@ class Game:
                 m.stub(0x460F70, record("stop", 4, 1))
                 m.stub(0x455570, record("act", 8, 2))
                 m.stub(0x4611B0, record("walk", 0x10, 4))
+                m.stub(0x461250, record("wait", 4, 1))
                 m.stub(0x461B50, record("last", 0x10, 4))
                 m.stub(0x461BF0, record("start", 4, 1))
             else:
                 m.stub(0x468C60, record("stop", 0, 0))
                 m.stub(0x45DEC0, record("act", 8, 2))
                 m.stub(0x469050, record("walk", 0x10, 4))
+                m.stub(0x4691D0, record("wait", 4, 1))
                 m.stub(0x469EC0, record("last", 0x10, 4))
                 m.stub(0x46A030, record("start", 0, 0))
         if game == 5:
@@ -198,13 +221,12 @@ def outcome(game: int, calls: list[tuple]) -> str:
     names = [c[0] for c in calls]
     if "stock" in names:
         return "stock"
-    if game == 2 and "stock_tag" in names:
-        return "tag"
+    assert "stock_tag" not in names, "The Lost Children's tag slot plays at the beach, not the stock tag"
     if game == 5 and "recruit" in names:
         return "tag"
     if game in (3, 4) and "act" in names:
         return "tag"
-    if game == 1 and "stop" in names:
+    if game in (1, 2) and "stop" in names:
         return "tag"
     if "queue" in names:
         return "sand"
@@ -280,8 +302,21 @@ class ChildrenPlay(unittest.TestCase):
                     self.assertEqual(outcome(game, calls), "stock")
                     self.assertFalse([c for c in calls if c[0] == "rand"], "no roll is made for them")
 
-    def test_tag_takes_every_child_the_lost_childrens_rule_takes(self) -> None:
-        for game in (1, 3, 4):
+    def check_beach_runs(self, game: int, runs: dict[object, list[tuple[int, int]]]) -> None:
+        """Each player: first to the meeting place, then TAG_RUNS runs among the beach places, never the meeting
+        place first, in one order shared by every player."""
+        shared = None
+        for who, points in runs.items():
+            self.assertEqual(len(points), 1 + TAG_RUNS, who)
+            places = [beach_places(game, x, y) for x, y in points]
+            self.assertTrue(all(places), (who, points))
+            self.assertIn(0, places[0], "the meeting place first")
+            self.assertNotEqual(places[1], {0}, "never the meeting place again at once")
+            shared = places if shared is None else [a & b for a, b in zip(shared, places)]
+            self.assertTrue(all(shared), "one order shared by every player")
+
+    def test_tag_takes_every_child_the_lost_childrens_rule_takes_and_meets_at_the_beach(self) -> None:
+        for game in (1, 2, 3, 4):
             with self.subTest(game=game):
                 g = Game(self, game)
                 players = [g.kid(3), g.kid(4), g.kid(5)]
@@ -289,7 +324,7 @@ class ChildrenPlay(unittest.TestCase):
                 g.kid(7, carrying=True)
                 g.v.put(8, sex="f", years=30, name="Adult")
                 g.kid(9, years=6)
-                g.m.put32(g.v.record(9) + {1: 0x344, 3: 0xE78, 4: 0x1C40}[game], 0)   # a body
+                g.m.put32(g.v.record(9) + {1: 0x344, 2: 0x52C, 3: 0xE78, 4: 0x1C40}[game], 0)   # a body
                 if game in (3, 4):
                     g.kid(10, dislikes=True)
                 if game == 3:
@@ -300,23 +335,29 @@ class ChildrenPlay(unittest.TestCase):
                 self.assertEqual(g.pick(4), 1)
                 calls = g.take()
                 stopped = [c for c in calls if c[0] == "stop"]
-                if game == 1:
-                    self.assertEqual(sorted(c[2] for c in stopped), [3, 4, 5, 12])
-                    texts = {i: g.m.cstring(g.v.record(i) + 0x314) for i in (3, 4, 5, 12)}
+                if game in (1, 2):
+                    who = [3, 4, 5, 12] if game == 1 else [3, 4, 5]
+                    text = 0x314 if game == 1 else 0x4FC
+                    self.assertEqual(sorted(c[2] for c in stopped), who)
+                    texts = {i: g.m.cstring(g.v.record(i) + text) for i in who}
                     self.assertEqual(texts[4], 'Playing tag - "It" ')
-                    self.assertEqual({texts[i] for i in (3, 5, 12)}, {"Playing tag"})
+                    self.assertEqual({texts[i] for i in who if i != 4}, {"Playing tag"})
                     for i in (6, 7, 8, 9):
-                        self.assertEqual(g.m.cstring(g.v.record(i) + 0x314), "")
-                    walks = [c for c in calls if c[0] == "queue" and c[3] == 3]
-                    self.assertEqual(len(walks), 4 * 4)
-                    for c in walks:
-                        self.assertEqual(c[1], g.v.array)
-                        _, _, _i, _s, x, y, p3, mode, speed = c
-                        self.assertTrue(845 <= x < 965 and 659 <= y < 779, c)
-                        self.assertEqual((p3, mode, speed), (0, 0, 150))
-                    pauses = [c for c in calls if c[0] == "queue" and c[3] == 5]
-                    self.assertEqual(len(pauses), 16)
-                    self.assertTrue(all(10 <= c[6] <= 13 for c in pauses))
+                        self.assertEqual(g.m.cstring(g.v.record(i) + text), "")
+                    queue = [c for c in calls if c[0] == "queue"]
+                    self.assertTrue(all(c[1] == g.v.array for c in queue))
+                    runs = {}
+                    for i in who:
+                        mine = [c[3:] for c in queue if c[2] == i]
+                        steps = [c[0] for c in mine]
+                        hops = [0xA] if game == 2 else []
+                        self.assertEqual(steps, [3, 5] + hops + [3] * TAG_RUNS + hops, i)
+                        self.assertTrue(10 <= mine[1][3] <= 13, "the wait at the meeting place")
+                        for c in mine:
+                            if c[0] == 3:
+                                self.assertEqual((c[3], c[4], c[5]), (0, 0, 150))
+                        runs[i] = [(c[1], c[2]) for c in mine if c[0] == 3]
+                    self.check_beach_runs(game, runs)
                 else:
                     acts = [c for c in calls if c[0] == "act"]
                     who = [c[1] for c in acts]
@@ -330,27 +371,22 @@ class ChildrenPlay(unittest.TestCase):
                         if r != g.v.record(4):
                             self.assertEqual(g.m.cstring(r + text), "Playing tag")
                     walks = [c for c in calls if c[0] == "walk"]
-                    self.assertEqual(len(walks), 6 * len(players))
-                    order = None
-                    for k, r in enumerate(players):
-                        mine = [c for c in walks if c[1] == r]
-                        places = []
-                        for c in mine:
-                            _, _, x, y, speed, flag = c
-                            self.assertEqual((speed, flag), (150, 0))
-                            place = [n for n, (xb, xs, yb, ys) in enumerate(RUNNING)
-                                     if xb <= x < xb + xs and yb <= y < yb + ys]
-                            self.assertEqual(len(place), 1, c)
-                            places.append(place[0])
-                        self.assertEqual(sorted(places), list(range(6)))
-                        order = places if order is None else order
-                        self.assertEqual(places, order, "one order shared by every player")
+                    self.assertEqual(len(walks), (1 + TAG_RUNS) * len(players))
+                    self.assertTrue(all(c[4:] == (150, 0) for c in walks))
+                    waits = [c for c in calls if c[0] == "wait"]
+                    self.assertEqual(sorted(c[1] for c in waits), sorted(players), "one wait each")
+                    self.assertTrue(all(10 <= c[2] <= 13 for c in waits))
+                    for r in players:
+                        mine = [c for c in calls if c[0] in ("walk", "wait") and c[1] == r]
+                        self.assertEqual([c[0] for c in mine], ["walk", "wait"] + ["walk"] * TAG_RUNS,
+                                         "the wait is at the meeting place")
+                    self.check_beach_runs(game, {r: [(c[2], c[3]) for c in walks if c[1] == r] for r in players})
                     lasts = [c for c in calls if c[0] == "last"]
                     self.assertEqual({c[2:] for c in lasts}, {(1, 0, 1, 0) if game == 3 else (1, 4, 1, 0)})
                     self.assertEqual(sorted(c[1] for c in calls if c[0] == "start"), sorted(players))
 
     def test_tag_needs_two_players(self) -> None:
-        for game in (1, 3, 4):
+        for game in (1, 2, 3, 4):
             with self.subTest(game=game):
                 g = Game(self, game)
                 g.kid(3)
@@ -360,13 +396,35 @@ class ChildrenPlay(unittest.TestCase):
                 g.pick(3)
                 self.assertEqual(outcome(game, g.take()), "stock")
 
-    def test_the_lost_children_and_new_believers_start_their_own_tag(self) -> None:
+    def test_the_lost_children_hops_only_when_the_starter_likes_jumping(self) -> None:
         g = Game(self, 2)
         g.kid(3)
+        starter = g.kid(4)
+        g.m.put32(starter + 0x6E8 + 4 * 7, 0x30)          # the starter dislikes Jumping
         g.scripted = [0]
-        self.assertEqual(g.pick(3), 1)
-        calls = g.take()
-        self.assertEqual([c for c in calls if c[0] == "stock_tag"], [("stock_tag", g.v.array, 3)])
+        self.assertEqual(g.pick(4), 1)
+        queue = [c for c in g.take() if c[0] == "queue"]
+        self.assertEqual(sorted({c[2] for c in queue}), [3, 4])
+        self.assertFalse([c for c in queue if c[3] == 0xA], "0x455CF0's own gate: no hops for anyone")
+
+    def test_tag_runs_over_many_games_reach_every_beach_place(self) -> None:
+        for game in (1, 2, 3, 4):
+            with self.subTest(game=game):
+                g = Game(self, game, seed=11)
+                g.kid(3)
+                g.kid(4)
+                seen = set()
+                for _ in range(40):
+                    g.scripted = [0]
+                    self.assertEqual(g.pick(3), 1)
+                    for c in g.take():
+                        if c[0] == "queue" and c[3] == 3:
+                            seen |= beach_places(game, c[4], c[5])
+                        elif c[0] == "walk":
+                            seen |= beach_places(game, c[2], c[3])
+                self.assertEqual(seen, set(range(len(BEACH[game]))))
+
+    def test_new_believers_starts_its_own_tag(self) -> None:
         g = Game(self, 5)
         r = g.kid(3)
         for children, joined, started in ((4, 3, True), (4, 1, False), (10, 2, True)):

@@ -1900,7 +1900,7 @@ Children play tag and build sandcastles on the beach, as in the later
 games. Each game's row is named by what it adds:
 - More Children Behaviors (A New Home): both are new.
 - More Children Behaviors (The Lost Children):
-  sandcastles are new; the game's own tag comes up as often.
+  sandcastles are new, and tag at the beach comes up as often.
 - More Children Behaviors (The Secret City, The Tree of Life): tag is new; their
   own sandcastles on the beach are unchanged.
 - More Children Behaviors (New Believers): the game's own tag comes up
@@ -1911,7 +1911,12 @@ keep their usual odds. A child who dislikes playing never starts either.
 Tag: every child who is not sick and has empty hands joins (in The Secret
 City and The Tree of Life only children who do not dislike playing, never
 the Tribal Chief; in New Believers the game's own rule decides), the child
-who started is "It", and it needs at least two children. Sandcastles: one
+who started is "It", and it needs at least two children. In the first four
+games the children meet up on the beach: they all run to one spot by the
+water, wait there a moment, then chase each other between the beach spots
+the sandcastles use, and afterwards go back to what they were doing (in The
+Lost Children the game's own rarer tag at the village centre stays as it
+is). Sandcastles: one
 child walks to the beach at the water and bends over in the sand. In A New
 Home the Golden Child keeps his own choices but joins a game of tag. On by
 default. Needs no other patch. Not yet seen in a running game.
