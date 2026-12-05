@@ -1,0 +1,96 @@
+"""scripts/skin_head_sweep.py: the light pixels left in a face are toned; eyes, lips and hair are not.
+
+The owner, 2026-12-04: "Heads still ahve lots of bright pixels", "No teeth are anywhere. The cheeks need coloring".
+A small made-up head stands in for the game art: dark hair, a face marked only in part (a highlight, a blush and
+a soft edge left out), two eyes with whites and pupils, and red lips.
+"""
+from __future__ import annotations
+
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "scripts"))
+
+try:
+    import numpy as np
+    import skin_head_sweep as H  # (it needs numpy, scipy and Pillow)
+    S = H.S
+    HAVE = True
+except ImportError:          # pragma: no cover - the suite's optional picture tools
+    HAVE = False
+
+SKIN = (236, 180, 120, 255)
+
+
+@unittest.skipUnless(HAVE, "numpy, scipy or Pillow is missing")
+class HeadSweep(unittest.TestCase):
+    def setUp(self):
+        self._saved = (S.stock, S.family_cells, S.cell_size)
+        a = np.zeros((65, 40, 4), np.uint8)
+        a[4:14, 8:32] = (30, 20, 15, 255)            # dark hair over the top
+        a[14:34, 10:30] = SKIN                       # the face
+        a[18:20, 12:15] = (255, 255, 255, 255)       # an eye: white, pupil, white
+        a[18:20, 13] = (10, 10, 10, 255)
+        a[18:20, 25:28] = (255, 255, 255, 255)
+        a[18:20, 26] = (10, 10, 10, 255)
+        a[28, 17:23] = (200, 30, 40, 255)            # the lips
+        a[16, 20] = (255, 252, 248, 255)             # a near-white highlight on the forehead
+        a[24:26, 12:14] = (240, 150, 140, 255)       # a soft blush on the cheek
+        a[14:34, 30] = (236, 180, 120, 120)          # a soft edge against the background
+        self.art = a
+        rf = np.zeros((65, 40))
+        rf[14:34, 10:31] = 1.0
+        self.rf = rf
+        S.stock = lambda game, stem: self.art
+        S.family_cells = lambda game, stem: ({}, self.rf)
+        S.cell_size = lambda game, stem: (40, 65)
+
+    def tearDown(self):
+        S.stock, S.family_cells, S.cell_size = self._saved
+
+    def test_highlight_blush_and_soft_edge_are_toned_eyes_lips_hair_not(self):
+        face = np.zeros((65, 40), bool)
+        face[14:34, 10:30] = True
+        eyes = np.zeros((65, 40), bool)
+        eyes[18:20, 12:15] = eyes[18:20, 25:28] = True
+        lips = np.zeros((65, 40), bool)
+        lips[28, 17:23] = True
+        new = face & ~eyes & ~lips
+        new[16, 20] = False                          # the old mark left out the highlight,
+        new[24:26, 12:14] = False                    # the blush,
+        added = H.sweep_row("vv2", "female_heads", 0, new)
+        self.assertTrue(new[16, 20], "the forehead highlight is still untoned")
+        self.assertTrue(new[24:26, 12:14].all(), "the blush is still untoned")
+        self.assertTrue(new[14:34, 30].all(), "the soft edge is still untoned")
+        self.assertFalse(new[eyes].any(), "an eye was toned")
+        self.assertFalse(new[lips].any(), "the lips were toned")
+        self.assertFalse(new[4:14].any(), "the hair was toned")
+        self.assertEqual(added, 1 + 4 + 20)
+
+    def test_dark_chin_outline_is_toned(self):
+        self.art[34, 11:29] = (120, 70, 40, 255)      # a shaded chin line against the background
+        face = np.zeros((65, 40), bool)
+        face[14:34, 10:30] = True
+        new = face.copy()
+        new[18:20, 12:15] = new[18:20, 25:28] = False
+        new[28, 17:23] = False
+        H.sweep_row("vv2", "female_heads", 0, new)
+        self.assertTrue(new[34, 11:29].all(), "the chin's outline is still untoned")
+        self.assertFalse(new[4:14].any(), "the hair was toned")
+
+    def test_every_tone_is_whole_skin_on_a_head(self):
+        new = np.zeros((65, 40), bool)
+        new[14:34, 10:31] = True
+        marks = H.full_marks("vv2", "female_heads", new)
+        A = self.art[..., 3]
+        for leaf, alpha in marks.items():
+            if leaf == "mask.png":
+                continue
+            self.assertTrue((alpha[new] == A[new]).all(), f"{leaf} has a part share inside the face")
+
+
+if __name__ == "__main__":
+    unittest.main()
