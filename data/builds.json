@@ -4752,8 +4752,8 @@
         {
           "source": "data/guardians_of_isola/new/Assets/sm.xml",
           "destination": "Assets/sm.xml",
-          "size": 149866,
-          "sha256": "70D3B0F3AF56F4E2B3FCF833C2B34A3DD1237FDC693056D0EDAE75E7E0A16324",
+          "size": 149860,
+          "sha256": "A10B25F5E2D461CCD803501B36647122795525C7E6E75288ACBD32F91A0A2B00",
           "preimage_sha256": "D17229C44BBBE561BD0FFE3F94942B5321BC8642A38B99459DF162625A48F071",
           "restore_source": "data/guardians_of_isola/base/Assets/sm.xml",
           "restore_sha256": "D17229C44BBBE561BD0FFE3F94942B5321BC8642A38B99459DF162625A48F071"

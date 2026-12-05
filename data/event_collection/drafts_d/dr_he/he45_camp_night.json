@@ -47,7 +47,7 @@
     "if": {
      "patch": "guardians_of_isola"
     },
-    "description": "It is a still, warm night at the encampment, and two Isolans watch the fireflies."
+    "description": "It is a still, warm night at the village camp, and two Isolans watch the fireflies."
    }
   ]
  },
@@ -92,7 +92,7 @@
      "if": {
       "patch": "guardians_of_isola"
      },
-     "text": "It's a still, warm night at the encampment. Somebody is playing a reed flute. Somebody else is telling a story to the children, who are pretending not to be sleepy. (subject) and (friend) sit on a log by the fire with their masks pushed up, watching the fireflies drift over the scrub, and agree that, all things considered, it has been a good day.",
+     "text": "It's a still, warm night at the village camp. Somebody is playing a reed flute. Somebody else is telling a story to the children, who are pretending not to be sleepy. (subject) and (friend) sit on a log by the fire with their masks pushed up, watching the fireflies drift over the scrub, and agree that, all things considered, it has been a good day.",
      "src": "L712"
     }
    ]

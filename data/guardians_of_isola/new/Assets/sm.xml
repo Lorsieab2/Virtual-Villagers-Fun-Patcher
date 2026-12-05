@@ -1784,7 +1784,7 @@ Curious about the Pain Totem
 Curious about the medical area
 </Text>
 <Text id="eSayCuriousFilthyEncampment">
-Curious about the Isolans' encampment
+Curious about the Isolans' village
 </Text>
 <Text id="eSayCuriousRuinedLab">
 Curious about the laboratory
@@ -2954,7 +2954,7 @@ The Especially Offensive Cloud
 </Text>
 <Text id="eEventTheEspeciallyOffensiveCloudDesc">
 The Native Isolans often experiment with magic and technology in the lab, and unpredictable things happen as a side effect. During one such experiment, one of the apprentices makes a mistake and accidentally creates
- the most truly offensive, foul, and utterly eye-watering cloud of lingering gas to ever assault a nose! The lab, and soon the entire village, is quickly evacuated as dozens of villagers flee in panic covering their noses and mouths.  The scientists manage to fully decontaminate the area, determining no further threat to health and safety. The apprentice's pride may have been injured a bit, but no harm or hard feelings have been made. The unfortunate incident quickly becomes a cautionary tale as well as a humorous memory for the ages.
+ the most truly offensive, foul, and utterly eye-watering cloud of lingering gas to ever assault a nose! The lab, and soon the entire village, is quickly evacuated as dozens of villagers flee in panic covering their noses and mouths. The scientists manage to fully decontaminate the area, determining no further threat to health and safety. The apprentice's pride may have been injured a bit, but no harm or hard feelings have been made. The unfortunate incident quickly becomes a cautionary tale as well as a humorous memory for the ages.
 </Text>
 <Text id="eEventTheBottleOfHotsauceTitle">
 The Bottle of Spicy Juice
@@ -2977,7 +2977,7 @@ There was a big rainstorm overnight that caused the stream to overflow its banks
 The Demonstration
 </Text>
 <Text id="eEventTheClumbsyHeathenDesc">
-One of the Native Isolans brings a vial to show their fellow tribe members by the noni bush. They explain that it's a new potion they've developed, and proudly pours it on the ground. 
+One of the Native Isolans brings a vial to show their fellow tribe members by the noni bush. They explain that it's a new potion they've developed, and proudly pour it on the ground. 
  A few days later, the noni bush seems to
  have produced a lot more fruit!
 </Text>
@@ -3384,7 +3384,7 @@ The warrior, as it turns out, is not hostile, but is understandably concerned ab
 A Groundbreaking Discovery
 </Text>
 <Text id="eEventYoureDoinItWrongDesc">
-{name} has become fascinated by the Isolans' scientific advancement and prowess. {He/She} would like to observe their experiments in-person,
+{name} has become fascinated by the Isolans' scientific advancement and prowess. {He/She} would like to observe their experiments in person,
 as it seems they're about to reach a groundbreaking step in their latest discovery. As an aspiring scientist, {name} knows that new research is untested and carries a risk of danger, but is not sure whether to attend or pass up on this rare opportunity for their own safety.
 </Text>
 <Text id="eEventYoureDoinItWrongChoiceA">
@@ -3394,7 +3394,7 @@ Observe the scientists
 Seems dangerous; better not interfere!
 </Text>
 <Text id="eEventYoureDoinItWrongResultA1">
-{name} is delighted by the progress made on this experiment.  However, during a crucial and extremely precise technique, a sudden explosion happens, and everyone present has to evacuate the lab! {name}, along with the other scientists, is left shaken and injured, but overall, has no hard feelings. This is all just part of research and development, after all!
+{name} is delighted by the progress made on this experiment. However, during a crucial and extremely precise technique, a sudden explosion happens, and everyone present has to evacuate the lab! {name}, along with the other scientists, is left shaken and injured, but overall, has no hard feelings. This is all just part of research and development, after all!
 </Text>
 <Text id="eEventYoureDoinItWrongResultA2">
 {name} is delighted by the progress made on this experiment. {He/She} has learned a lot about the Isolans' way of thinking and was able to share {his/her} own ideas with the greater scientific community. {name} has made a lot of wonderful connections and is feeling ecstatic at the possibility of collaborating with the Isolans on new research projects in the future! 
@@ -3421,7 +3421,7 @@ Try to talk to the Isolan
 Your villagers come to the rescue and chase off the Isolan. The villagers lose their opportunity
  to question the alleged kidnapper about little {name}, but {he/she} is found days later with
  another child from the Isola Tribe, both having caught colds from having been lost outside these last
- few days in the jungle. Some of your villagers feel bad for falsely accusing an innocent person for kidnapping one of their children, and go off to apologize.
+ few days in the jungle. Some of your villagers feel bad for falsely accusing an innocent person of kidnapping one of their children, and go off to apologize.
 </Text>
 <Text id="eEventTheMissingKidsResultB">
 The villager and the Isolan talk for a while, and realize that their children may have gone off somewhere
@@ -3499,7 +3499,7 @@ Employ a clever ruse
 Trade some food for the scrolls
 </Text>
 <Text id="eEventTrickOrTradeResultA">
-Against {his/her} better judgement, {name} crafts a large smoke bomb instead of focusing on their research. At midnight, {name} deploys the smoke bomb and sneaks into the Isolans' camp to steal the scrolls. The next morning, rumors of a theft spread around both villages, triggering fights and distrust among the people. {name} tries to use the scrolls' knowledge in {his/her} research but is unable to find a solution.
+Against {his/her} better judgment, {name} crafts a large smoke bomb instead of focusing on their research. At midnight, {name} deploys the smoke bomb and sneaks into the Isolans' camp to steal the scrolls. The next morning, rumors of a theft spread around both villages, triggering fights and distrust among the people. {name} tries to use the scrolls' knowledge in {his/her} research but is unable to find a solution.
 Looking at the scrolls again, {name} discovers that there is a piece missing and is mortified at what {he/she}'s done. Realizing {his/her} mistake, {he/she} sheepishly returns the scrolls and confesses in the middle of the conflict. Everyone is disappointed at {name}'s deceit, but is grateful for {his/her} honesty. {name} is ashamed of {his/her} actions and vows to work harder from now on.\n
 Your tribe gains 1500 tech points.
 </Text>
@@ -4257,7 +4257,7 @@ Dancing
 Celebrating mushrooms
 </Text>
 <Text id="eFixUpMudHut">
-Decorating the encampment
+Decorating the village camp
 </Text>
 <Text id="eRelaxingBeach">
 Relaxing at the beach

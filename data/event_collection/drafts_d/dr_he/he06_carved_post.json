@@ -84,6 +84,15 @@
    "name": "The setup",
    "text": "There is a wooden post at the centre of the encampment covered in small carvings: a fish, a hand, a crescent, a spiral. Each one stands for someone the camp has lost. (subject) has been asked to add a new one, for an elder who passed long before most of the camp's children were born and has never had a mark of (other.his/her) own.",
    "src": "L123",
+   "variants": [
+    {
+     "if": {
+      "patch": "guardians_of_isola"
+     },
+     "text": "There is a wooden post at the centre of the village camp covered in small carvings: a fish, a hand, a crescent, a spiral. Each one stands for someone the camp has lost. (subject) has been asked to add a new one, for an elder who passed long before most of the camp's children were born and has never had a mark of (other.his/her) own.",
+     "src": "L123"
+    }
+   ],
    "choices": [
     {
      "label": "Carve What People Remember",

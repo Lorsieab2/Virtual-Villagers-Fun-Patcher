@@ -207,6 +207,21 @@ village's two opening island events too (the visitor in A New Home and The Lost
 Children); they still come after it, unchanged. One Custom Island Event is queued
 at a time: the next can be bought once the last has come (within seconds).
 
+ISLAND EVENT REPLACEMENT CHANCE (MORE ISLAND EVENTS AND CREATOR)
+
+The patcher's new island events (More Island Events, the Isola Grand Event
+Collection and the rest) come in place of some of the game's own natural island
+events. How often is a slider in the More Island Events and Creator row's
+Settings... window: "Island event replacement chance", 0 to 100 percent in
+steps of 5. It is 30 unless moved; Default Patches puts it back to 30 and
+Owner's Defaults sets 50. One number for all five games. Rescue events and the
+two opening events are never replaced, nor any event while the village is in
+trouble, and below 61 villagers the casualty limit still holds. Pick Island
+Event and Custom Island Events do not use it. Patch again after a change. After
+a replaced event, the next natural event comes the game's usual wait later
+(shortened by More Frequent Island Events as the game's own waits are), never
+right after it.
+
 In The Tree of Life, an island event whose story gives or takes cutting tools,
 bars of soap or cloth bolts (a sack is a cloth bolt) really changes them:
 cutting tools and cloth stay between 0 and 6 (0 and 99 with "Up to 99 Cutting

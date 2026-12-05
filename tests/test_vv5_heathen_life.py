@@ -1198,16 +1198,17 @@ class Labels(_Base):
 
 
 class GuardiansCampLabels(unittest.TestCase):
-    """The owner (2026-12-04): Guardians of Isola calls the Heathens' home the camp or the encampment, never the mud
-    hut ("preferred not the mud hut (guardians of isola only)").  The two mud hut labels switch with the Rewrite;
-    without it the game's own words stay."""
+    """The owner (2026-12-04): Guardians of Isola calls the Heathens' home the camp or their village, never the mud
+    hut ("preferred not the mud hut (guardians of isola only)") nor the encampment ("i prefer "village" or "village
+    camp" rather than encampment in guardians of isola").  The two mud hut labels switch with the Rewrite; without it
+    the game's own words stay."""
 
     def test_the_mud_hut_labels_switch_with_guardians_of_isola(self):
         import re
         text = SOURCE.read_text(encoding="utf-8")
         for go_at, guardians, stock in (
-                ("GO", "Going to the heart of the encampment", "Going to the mud hut"),
-                ("AT", "Practicing Devotion at the encampment", "Practicing Devotion at the mud hut")):
+                ("GO", "Going to the heart of their village", "Going to the mud hut"),
+                ("AT", "Practicing Devotion in their village", "Practicing Devotion at the mud hut")):
             case = re.search(r"case L_MUD_HUT_%s:(.*?)(?=case L_)" % go_at, text, re.S)
             self.assertIsNotNone(case, go_at)
             body = case.group(1)
