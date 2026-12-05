@@ -72,7 +72,7 @@ def _option(village, key: str, fallback: int) -> int:
 
 
 def _times(n) -> str:
-    return "N times" if n is None else ("" if n == 1 else f"{n} times ")
+    return "N times " if n is None else ("" if n == 1 else f"{n} times ")
 
 
 def _shrine_facts(add) -> None:
@@ -114,8 +114,8 @@ def _heathen_evolution_facts(add, village, where: str) -> None:
         "babies already on the way are still born, and island events and arrivals can still bring Heathens). A "
         "Heathen couple of a woman and a man -- or a Heathen whose title says Parent with any Heathen of the other "
         "sex who is not kin -- walk together and embrace as believers do (into the Love Shack once it is built, else "
-        "where they stand), and the baby is conceived then. The tribe has 1 or 2 babies every 6 to 20 hours of "
-        "village time (60 to 200 age units; 10 an hour) at 1x: a timer waits that long, then 1 or 2 couples "
+        "where they stand), and the baby is conceived then. The tribe has 1 or 2 babies every 6 to 20 hours on "
+        "the game's clock (60 to 200 age units; 10 an hour) at 1x: a timer waits that long, then 1 or 2 couples "
         f"conceive, then it waits again{'' if births == 1 else ' -- ' + _times(births) + 'as often'}. A baby with "
         "no couple who may waits for "
         "one, and the timer waits while the village is starving. The time the game catches up when you come back "
@@ -136,15 +136,27 @@ def _heathen_evolution_facts(add, village, where: str) -> None:
         f"Heathens are only born or arrive while {room_words} stay free for your believers.", sub=True)
     # Arrivals (the owner, 2026-12-05: "new heathens can spawn in groups of 3-5, every 6-8 hours"): with a tribe
     # size a timer of 60-80 units (HE_ARRIVE_WAIT_MIN..MAX); without one 1 in 4,800 / t a unit (HE_ARRIVAL_ROLL).
+    # "Stop new Heathens arriving after The Last Heathen" (the owner, 2026-12-05: "Default Patches: ON. Owner's
+    # Defaults: OFF."; options stop_after_last, 1 unless the file says 0): no arrivals after that puzzle, the Repair
+    # Saves & Logs top-up and grown-up camp children's replacements included; births go on.
+    stop = (_option(village, "stop_after_last", 1) != 0) if getattr(village, "exe", None) is not None else None
+    stop_name = "\"Stop new Heathens arriving after The Last Heathen\""
+    if stop is None:
+        after_words = (f"After it, none while {stop_name} is ticked (its Settings; ticked unless Owner's Defaults), "
+                       "births going on; unticked, they keep coming, to an empty camp too.")
+    elif stop:
+        after_words = f"After it, none ({stop_name} is ticked); births go on."
+    else:
+        after_words = f"After it they keep coming, to an empty camp too ({stop_name} is unticked)."
     if arrivals == 0:
         add("New arrivals: none (the arrivals slider is at 0).", sub=True)
     else:
         arrivals_words = "set by its slider" if arrivals is None else f"at {arrivals}x"
-        add(f"New arrivals ({arrivals_words}): with a tribe size, a group of 3 to 5 Heathens every 6 to 8 hours of "
-            f"village time (60 to 80 age units){'' if arrivals == 1 else ' -- ' + _times(arrivals) + 'as often'}, "
+        add(f"New arrivals ({arrivals_words}): with a tribe size, a group of 3 to 5 Heathens every 6 to 8 hours on "
+            f"the game's clock (60 to 80 age units){'' if arrivals == 1 else ' -- ' + _times(arrivals) + 'as often'}, "
             "as far as the tribe size lets in; the time the game catches up when you come back counts in full. "
             "Without a tribe size, a chance each age unit of 1 in 4,800 / the slider in tenths (about one group every "
-            "48 hours at 1x). Before The Last Heathen only while a Heathen is alive; after it, to an empty camp too. "
+            f"48 hours at 1x). Before The Last Heathen only while a Heathen is alive. {after_words} "
             "About half of the groups are a couple with 1 to 3 children aged 2 to 12; the adults are 18 to 40.",
             sub=True)
     add("Masks of arrivals and Heathen babies: " + ("all blue (\"Keep every new Heathen blue\")." if blue else
@@ -169,7 +181,7 @@ def _heathen_evolution_facts(add, village, where: str) -> None:
         "believers it meets as every orange Heathen does -- by a new Rascal of 140 units, a blue child by one of 120 "
         "or 240, as the game's own camp has them (within the Rascal limits above). Couples' babies and arrivals' "
         "children are not replaced. Only while the room kept for believers stays free (else it waits), and after The "
-        "Last Heathen only while New Heathen Arrivals is above 0.", sub=True)
+        f"Last Heathen only while New Heathen Arrivals is above 0 and {stop_name} is unticked.", sub=True)
     # retire_elders: the elder test 0x46F790; the walk 0x4659C5 / 0x465A06.
     add("Elders retire: at the game's elder age (1,000 age units at Medicine 1, 160 more for each further level; the "
         "game's own test) a Heathen with a camp role or a puzzle role -- the Heathen Doctor, a Heathen Master, the "
