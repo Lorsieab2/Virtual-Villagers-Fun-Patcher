@@ -1598,5 +1598,75 @@ class TopUpAndSmallTribes(unittest.TestCase):
         self.assertIn("2 * n <= g_tribe_max ? 4u : 4 * n <= 3 * g_tribe_max ? 3u : 2u", body)
         self.assertIn("* low / 2u", text, "in halves: x2, x1.5, x1 of the same 600,000 roll")
 
+
+CHIEF_AND_MASTERS = ((13, 16), (14, 13), (15, 9), (16, 5))      # (role, its puzzle): puzzle_of_role()
+
+
+@unittest.skipIf(_skip(), _skip() or "")
+class RecoveryFromTheChiefAndMasters(unittest.TestCase):
+    """The owner, 2026-12-04: "and the heathen population can recover from just the masters and the chief.", "oh and
+    heathen parents can embrace heathens and conceive children", "including the heathen mommy", then "Hey. Puzzle
+    heathens = vanilla game. Don't alter their puzzles or curing behavior".  A tribe of only the Chief and the
+    Masters grows back by arrivals (no minimum of ordinary Heathens); once their own puzzle is solved they embrace
+    and conceive as any Heathen; before it they keep the stock life; the Heathen Mommy's unsolved puzzle is the
+    infant she carries, so no new pregnancy ever replaces it."""
+
+    def _tribe(self, v: Evo) -> list[int]:
+        return [v.villager(k, heathen=True, role=role, sex=k % 2, name="Ka%d" % k)
+                for k, (role, _puzzle) in enumerate(CHIEF_AND_MASTERS)]
+
+    def test_a_tribe_of_only_the_chief_and_the_masters_grows_back_by_arrivals(self):
+        v = Evo(arrivals="10")
+        self._tribe(v)
+        _preset(v, [(0, 1), (2, 3)])                      # paired already: no pairing roll comes first
+        made = _force_arrival(v, *SINGLE)
+        self.assertEqual(len(made), 1, "an arrival with no ordinary Heathen left")
+        self.assertIn(v.created[0][1][7], (1, 2, 4, 5, 6), "an ordinary Heathen of the stock camp")
+
+    def _embrace(self, solved: bool) -> Evo:
+        v = Grow()
+        chief = v.villager(1, heathen=True, sex=0, role=13, name="Kalo")
+        master = v.villager(2, heathen=True, sex=1, role=14, name="Mele")
+        if solved:
+            v.solve(16)
+            v.solve(13)
+        _preset(v, [(1, 2)])
+        v.look(1)
+        v.seed(first_output((1200000, lambda r: True), (600000, lambda r: r < 1000), (2, 1)))
+        v.behaviours.clear()
+        v.credit(chief, 1)
+        v.spots[chief] = v.spots[master] = (400, 400)
+        v.look(1)
+        return v
+
+    def test_once_their_puzzles_are_solved_the_chief_and_a_master_are_parents(self):
+        v = self._embrace(solved=True)
+        self.assertEqual(len(v.conceived), 1, "the game's own embrace and conception")
+        self.assertEqual(len(v.conceptions), 1, "the Conception record (births are never logged)")
+
+    def test_before_their_puzzles_are_solved_they_keep_the_stock_life(self):
+        v = self._embrace(solved=False)
+        self.assertEqual(v.conceived, [])
+        self.assertEqual(v.behaviours, [], "no embrace walk")
+
+    def test_the_heathen_mommys_puzzle_infant_is_never_replaced(self):
+        v = Grow()
+        man = v.villager(1, heathen=True, sex=0, name="Kalo")
+        mommy = v.villager(2, heathen=True, sex=1, role=17, name="Mele")
+        v.put32(mommy + PREGNANT, 1)                      # carrying her puzzle's infant
+        v.put32(mommy + LITTER, 1)
+        carried = v.read(mommy + PREGNANT, 4)
+        _preset(v, [(1, 2)])
+        v.look(1)
+        v.seed(first_output((1200000, lambda r: True), (600000, lambda r: r < 1000), (2, 1)))
+        v.behaviours.clear()
+        v.credit(man, 1)                                  # a conception roll that hits: nobody free to embrace
+        v.spots[man] = v.spots[mommy] = (400, 400)
+        v.look(1)
+        self.assertEqual(v.conceived, [])
+        self.assertEqual(v.behaviours, [], "no embrace walk")
+        self.assertEqual(v.read(mommy + PREGNANT, 4), carried, "her pregnancy field is her puzzle's")
+
+
 if __name__ == "__main__":
     unittest.main()
