@@ -61,10 +61,10 @@ def compiled(g: dict) -> bytes:
 
 class Compiler(unittest.TestCase):
     def test_the_new_pieces_read_back(self):
-        fx = [{"do": "action", "role": "subject", "action": "Honoring the dead (at the encampment)"},
-              {"do": "action", "role": "subject", "action": "Reflecting (at the encampment)"},
+        fx = [{"do": "action", "role": "subject", "action": "encampment:honor"},
+              {"do": "action", "role": "subject", "action": "encampment:reflect"},
               {"do": "action", "target": {"heathens": "all"},
-               "action": "Honoring the dead or reflecting (at the encampment)"},
+               "action": "encampment:either"},
               {"do": "skill", "target": {"heathens": 2}, "skills": ["Building"], "min": 5, "max": 10},
               {"do": "change_age", "role": "subject", "to": "16.5"}]
         roles = {"subject": {"kind": "villager", "min_age": 18, "heathens": "only", "prefer": "oldest"}}
@@ -72,7 +72,7 @@ class Compiler(unittest.TestCase):
         self.assertEqual(back["requirement"]["if"], {"min_graves": 2})
         self.assertEqual(back["roles"]["subject"]["prefer"], "oldest")
         got = [{k: v for k, v in e.items() if k != "src"} for e in back["nodes"]["p"]["effects"]]
-        self.assertEqual(got[0]["action"], "Honoring the dead (at the encampment)")
+        self.assertEqual(got[0]["action"], "encampment:honor")
         self.assertEqual(got[2]["target"], {"heathens": "all"})
         self.assertEqual(got[3]["target"], {"heathens": 2})
         self.assertEqual(got[4]["to"], "16.5")
@@ -90,7 +90,7 @@ class Compiler(unittest.TestCase):
 
     def test_each_is_new_believers_own(self):
         for fx, req in (([], {"min_eligible": 1, "if": {"min_graves": 1}}),
-                        ([{"do": "action", "role": "subject", "action": "Reflecting (at the encampment)"}], None),
+                        ([{"do": "action", "role": "subject", "action": "encampment:reflect"}], None),
                         ([{"do": "action", "target": {"heathens": "all"}, "action": "Relaxing"}], None)):
             with self.subTest(fx=fx, req=req):
                 g = graph(fx, requirement=req, games=(4, 5))
@@ -117,6 +117,50 @@ class Compiler(unittest.TestCase):
             ours = c5.split(f"C5_HOVEL_{name}[")[1].split("};")[0]
             theirs = mie.split(f"CR_HOVEL_{name}[")[1].split("};")[0]
             self.assertEqual(ours, theirs, f"the hovel patch's {name} bytes: the ceremony's own check")
+
+    # The owner, 2026-12-05: "Honoring the dead (at the encampment)" is shown as "Honoring the dead" (and the other two
+    # likewise); the encampment's actions stay apart from the believers' own words.
+    SHORT = {"encampment:honor": "Honoring the dead", "encampment:reflect": "Reflecting",
+             "encampment:either": "Honoring the dead or reflecting"}
+
+    def test_the_short_words_are_shown(self):
+        import vv_cie_library_window as lw
+        self.assertEqual(cg.ENCAMPMENT_LABELS, self.SHORT)
+        self.assertEqual(set(cg.ENCAMPMENT_ACTIONS), set(self.SHORT))
+        for key, words in self.SHORT.items():
+            with self.subTest(key=key):
+                self.assertEqual(cg.action_label(key), words)
+                line = lw.describe_effect({"do": "action", "role": "subject", "action": key})
+                self.assertTrue(line.endswith(f": {words}"), line)
+                self.assertNotIn("encampment", line)
+        self.assertEqual(cg.action_label("Reflecting"), "Reflecting")   # the game's own: as they are
+        _, problems = cg.validate(graph([{"do": "action", "role": "subject", "action": "encampment:honor"}],
+                                        games=(4, 5)), scrolling=True)
+        said = [p for p in problems if "New Believers' own" in p]
+        self.assertTrue(said and all("encampment:" not in p and "'Honoring the dead'" in p for p in said), said)
+        for name in ("he01_quiet_hour_encampment", "he10_heathen_day_honor"):
+            text = (ROOT / "data" / "event_collection" / "drafts_d" / "dr_he" / f"{name}.json").read_text("utf-8")
+            self.assertNotIn("(at the encampment)", text)
+
+    def test_kept_apart_from_the_believers_own_actions(self):
+        for key in cg.ENCAMPMENT_ACTIONS:
+            for gn in cg.GAMES:
+                self.assertNotIn(key, cg.actions(gn), "a key is never one of a game's action words")
+        self.assertIn("Reflecting", cg.actions(5), "the believers' own Reflecting is still there")
+        for plain, key in (("Reflecting", "encampment:reflect"), ("Reflecting", "encampment:either")):
+            back = cg.decompile_graph(compiled(graph([{"do": "action", "role": "subject", "action": plain},
+                                                      {"do": "action", "role": "subject", "action": key}],
+                                                     {"subject": {"kind": "villager", "min_age": 14}})))
+            self.assertEqual([e["action"] for e in back["nodes"]["p"]["effects"]], [plain, key])
+        engine = (ROOT / "native" / "vvfp_story_upgrades" / "story_graph.inc").read_text(encoding="utf-8")
+        kind = engine.split("static int cg_encampment_kind(")[1].split("\n}\n")[0]
+        for words in ("Honoring the dead", "Reflecting", "Honoring the dead or reflecting"):
+            self.assertNotIn(f'"{words}"', kind, "the engine never takes the shown words for the encampment's")
+        c5 = (ROOT / "native" / "vvfp_story_upgrades" / "story_c5.inc").read_text(encoding="utf-8")
+        self.assertIn('{ "Reflecting", ACT_DO, 0, 0x1D, CE_GROUP_LEISURE, NULL },', c5)
+        import scan_patch_text as scan
+        for key in cg.ENCAMPMENT_ACTIONS:
+            self.assertFalse(scan.is_candidate(key), "a key is never offered for translation")
 
 
 @emulated
@@ -194,8 +238,8 @@ class Engine(unittest.TestCase):
 
     # ---- E9 ----------------------------------------------------------------------------------------------------
     def test_encampment_actions_with_the_hovel_patch(self):
-        for words, kind, want in (("Honoring the dead (at the encampment)", "honor", 1),
-                                  ("Reflecting (at the encampment)", "reflect", 2)):
+        for words, kind, want in (("encampment:honor", "honor", 1),
+                                  ("encampment:reflect", "reflect", 2)):
             with self.subTest(words=words):
                 r = self.run_with(self.ONE, heathens=(0,), hovel=True)
                 self.assertEqual(self.camp(r)[1], 1, "the hovel patch's bytes are in")
@@ -211,8 +255,8 @@ class Engine(unittest.TestCase):
                     self.assertEqual(r.p.u32(r.v.record(0) + ACTION), 29)
 
     def test_encampment_actions_without_the_hovel_patch_sit(self):
-        for words in ("Honoring the dead (at the encampment)", "Reflecting (at the encampment)",
-                      "Honoring the dead or reflecting (at the encampment)"):
+        for words in ("encampment:honor", "encampment:reflect",
+                      "encampment:either"):
             with self.subTest(words=words):
                 r = self.run_with(self.ONE, heathens=(0,))
                 self.assertEqual(self.camp(r)[1], 0)
@@ -227,10 +271,21 @@ class Engine(unittest.TestCase):
             with self.subTest(roll=roll):
                 r = self.run_with(self.ONE, heathens=(0,), hovel=True, rolls=roll)
                 fx = [{"do": "action", "role": "subject",
-                       "action": "Honoring the dead or reflecting (at the encampment)"}]
+                       "action": "encampment:either"}]
                 self.assertIsNone(r.queue6(compiled(graph(fx))))
                 r.walk_through()
                 self.assertEqual(len(r.calls[kind]), 1, (roll, r.calls))
+
+    def test_the_believers_own_reflecting_is_not_the_encampments(self):
+        # 2026-12-05: the encampment's is shown as "Reflecting" too; the game's own "Reflecting" (0x1D) is unchanged
+        believer = {"subject": {"kind": "villager", "min_age": 14}}
+        r = self.run_with(self.ONE, hovel=True)
+        fx = [{"do": "action", "role": "subject", "action": "Reflecting"}]
+        self.assertIsNone(r.queue6(compiled(graph(fx, believer))))
+        r.walk_through()
+        self.assertEqual(r.calls["honor"] + r.calls["reflect"], [], "never the hovel patch's entries")
+        self.assertEqual([c[1][0] for c in r.calls["do"] if c[0] == r.v.record(0)], [0x1D])
+        self.assertEqual(self.camp(r)[0], 0, "no encampment start")
 
     # ---- E10 ---------------------------------------------------------------------------------------------------
     def group_run(self, target, heathens, puzzle=None, sick=None, patches=(ROW,), action="Relaxing"):
@@ -399,7 +454,7 @@ class TheEvents(unittest.TestCase):
             return [e for nd in doc["nodes"].values() for e in nd.get("effects", [])]
         for num in (10, 24):
             self.assertIn({"do": "action", "target": {"heathens": "all"},
-                           "action": "Honoring the dead or reflecting (at the encampment)"},
+                           "action": "encampment:either"},
                           [{k: v for k, v in e.items() if k != "src"} for e in fx(num)])
         self.assertIn("Scratching for roots (Unsafe)", [e.get("action") for e in fx(29)])
         self.assertIn({"do": "change_age", "role": "subject", "to": "16.5"},

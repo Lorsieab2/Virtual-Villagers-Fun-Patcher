@@ -369,7 +369,7 @@ def describe_effect(e: dict) -> str:
         who_all = e.get("who", "all")
         return "Everyone celebrates" if who_all == "all" else f"{capital(role_words(who_all))} celebrates"
     if do == "action":
-        return f"{who}: {e.get('action')}"
+        return f"{who}: {cg.action_label(e.get('action') or '')}"
     if do == "mood":
         return f"{who} looks {MOOD_WORDS.get(e.get('mood'), e.get('mood'))}"
     if do == "health_change":
@@ -2679,7 +2679,7 @@ class Library:
                 acts = common_actions(self.g["games"])
                 act = ttk.Combobox(form, state="readonly", width=44, values=acts)
                 act.grid(row=row, column=1, columnspan=2, sticky="w")
-                act.set(e.get("action") or "")
+                act.set(cg.action_label(e.get("action") or ""))   # the encampment's: its short words
 
                 def write_action(_e=None):
                     e["action"] = act.get()
