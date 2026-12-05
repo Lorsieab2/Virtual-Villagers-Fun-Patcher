@@ -113,7 +113,7 @@
       where they are going and what they are doing", then "and practicing skills too").  A show action's Details
       text (+0x1D14, the text the Details screen and the hover line show) says where the Heathen is going; when the
       walk ends the game's own text step (type 6, added by 0x474270, which the believers' scripts use through
-      0x4742E0 and 0x43821F) changes it to what they do there -- "Practising <skill> at <place>" where a skill is
+      0x4742E0 and 0x43821F) changes it to what they do there -- "Practicing <skill> at <place>" where a skill is
       practised -- and again on the walk back ("Going back to the camp", or for a harvest what they carry).  The
       doctor's lines name the patient when they fit.  Each text is the patcher's own, in the player's language
       through "VVFP Translations.dll" (native/shared/vvfp_translate.h; rows "vvfp.heathen_life/...label.*" of
@@ -635,30 +635,30 @@ static const char *label(int which) {
     case L_HOSPITAL_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.hospital_go", "Going to the hospital, sick", R_DOING_CAP);
     case L_HOSPITAL_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.hospital_at", "Recovering at the hospital", R_DOING_CAP);
     case L_MEDICINE_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.medicine_go", "Going to study medicine", R_DOING_CAP);
-    case L_MEDICINE_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.medicine_at", "Practising Healing: studying medicine", R_DOING_CAP);
+    case L_MEDICINE_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.medicine_at", "Practicing Healing: studying medicine", R_DOING_CAP);
     case L_EXERCISE_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.exercise_go", "Going to do exercise", R_DOING_CAP);
-    case L_EXERCISE_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.exercise_at", "Practising Building: doing exercise", R_DOING_CAP);
+    case L_EXERCISE_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.exercise_at", "Practicing Building: doing exercise", R_DOING_CAP);
     case L_WAIT_HEALER: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.wait_healer", "Waiting for the healer", R_DOING_CAP);
     case L_HEAL_GO_ANY: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.heal_go_any", "Going to heal someone sick", R_DOING_CAP);
-    case L_HEAL_AT_ANY: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.heal_at_any", "Practising Healing on the sick", R_DOING_CAP);
+    case L_HEAL_AT_ANY: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.heal_at_any", "Practicing Healing on the sick", R_DOING_CAP);
     case L_BACK: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.back", "Going back to the camp", R_DOING_CAP);
     case L_NONI_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.noni_go", "Going to the noni bushes", R_DOING_CAP);
-    case L_NONI_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.noni_at", "Practising Farming at the noni bushes", R_DOING_CAP);
+    case L_NONI_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.noni_at", "Practicing Farming at the noni bushes", R_DOING_CAP);
     case L_NONI_CARRY: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.noni_carry", "Bringing noni home to the camp", R_DOING_CAP);
     case L_NONI_DROP: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.noni_drop", "Dropping off noni at the camp", R_DOING_CAP);
     case L_CROPS_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.crops_go", "Going to the farm plots", R_DOING_CAP);
-    case L_CROPS_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.crops_at", "Practising Farming at the farm plots", R_DOING_CAP);
+    case L_CROPS_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.crops_at", "Practicing Farming at the farm plots", R_DOING_CAP);
     case L_CROPS_CARRY: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.crops_carry", "Bringing crops home to the camp", R_DOING_CAP);
     case L_CROPS_DROP: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.crops_drop", "Dropping off crops at the camp", R_DOING_CAP);
     case L_FISH_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.fish_go", "Going fishing at the lake", R_DOING_CAP);
-    case L_FISH_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.fish_at", "Practising Farming at the lake", R_DOING_CAP);
+    case L_FISH_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.fish_at", "Practicing Farming at the lake", R_DOING_CAP);
     case L_FISH_CARRY: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.fish_carry", "Bringing a fish home to the camp", R_DOING_CAP);
     case L_FISH_DROP: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.fish_drop", "Dropping off a fish at the camp", R_DOING_CAP);
     case L_POOLS_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.pools_go", "Going to the pools", R_DOING_CAP);
     case L_STATUE_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.statue_go", "Going to the statue", R_DOING_CAP);
-    case L_STATUE_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.statue_at", "Practising Devotion at the statue", R_DOING_CAP);
+    case L_STATUE_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.statue_at", "Practicing Devotion at the statue", R_DOING_CAP);
     case L_LAB_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.lab_go", "Going to the lab", R_DOING_CAP);
-    case L_LAB_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.lab_at", "Practising Research at the lab", R_DOING_CAP);
+    case L_LAB_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.lab_at", "Practicing Research at the lab", R_DOING_CAP);
     case L_LOVE_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.love_go", "Going to the love shack", R_DOING_CAP);
     case L_CLOTHING_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.clothing_go", "Going to the clothing hut", R_DOING_CAP);
     case L_CLOTHING_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.clothing_at", "Looking at the clothes", R_DOING_CAP);
@@ -672,11 +672,11 @@ static const char *label(int which) {
             : vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.mud_hut_go", "Going to the mud hut", R_DOING_CAP);
     case L_MUD_HUT_AT:
         return vv5_guardians_of_isola()
-            ? vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.camp_heart_at", "Practising Devotion at the encampment", R_DOING_CAP)
-            : vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.mud_hut_at", "Practising Devotion at the mud hut", R_DOING_CAP);
+            ? vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.camp_heart_at", "Practicing Devotion at the encampment", R_DOING_CAP)
+            : vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.mud_hut_at", "Practicing Devotion at the mud hut", R_DOING_CAP);
     case L_NURSERY_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.nursery_at", "Playing in the nursery", R_DOING_CAP);
     case L_CHAT_GO_ANY: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.chat_go_any", "Going to chat with someone", R_DOING_CAP);
-    case L_CHAT_AT_ANY: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.chat_at_any", "Chatting with a neighbour", R_DOING_CAP);
+    case L_CHAT_AT_ANY: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.chat_at_any", "Chatting with a neighbor", R_DOING_CAP);
     case L_FEET_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.feet_go", "Going to the stream", R_DOING_CAP);
     case L_FEET_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.feet_at", "Cooling their feet in the stream", R_DOING_CAP);
     case L_WASH_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.wash_go", "Going to wash in the stream", R_DOING_CAP);
@@ -692,16 +692,16 @@ static const char *label(int which) {
     case L_DANCE_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.dance_at", "Dancing for fun", R_DOING_CAP);
     case L_BATH_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.bath_go", "Going to bathe", R_DOING_CAP);
     case L_BATH_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.bath_at", "Having a bath", R_DOING_CAP);
-    case L_TRAIN_GO_FARMING: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.train_go_farming", "Going to practise Farming", R_DOING_CAP);
-    case L_TRAIN_AT_FARMING: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.train_at_farming", "Practising Farming at the camp", R_DOING_CAP);
-    case L_TRAIN_GO_PARENTING: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.train_go_parenting", "Going to practise Parenting", R_DOING_CAP);
-    case L_TRAIN_AT_PARENTING: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.train_at_parenting", "Practising Parenting at the camp", R_DOING_CAP);
-    case L_TRAIN_GO_HEALING: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.train_go_healing", "Going to practise Healing", R_DOING_CAP);
-    case L_TRAIN_AT_HEALING: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.train_at_healing", "Practising Healing at the camp", R_DOING_CAP);
-    case L_TRAIN_GO_RESEARCH: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.train_go_research", "Going to practise Research", R_DOING_CAP);
-    case L_TRAIN_AT_RESEARCH: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.train_at_research", "Practising Research at the camp", R_DOING_CAP);
-    case L_TRAIN_GO_BUILDING: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.train_go_building", "Going to practise Building", R_DOING_CAP);
-    case L_TRAIN_AT_BUILDING: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.train_at_building", "Practising Building at the camp", R_DOING_CAP);
+    case L_TRAIN_GO_FARMING: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.train_go_farming", "Going to practice Farming", R_DOING_CAP);
+    case L_TRAIN_AT_FARMING: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.train_at_farming", "Practicing Farming at the camp", R_DOING_CAP);
+    case L_TRAIN_GO_PARENTING: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.train_go_parenting", "Going to practice Parenting", R_DOING_CAP);
+    case L_TRAIN_AT_PARENTING: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.train_at_parenting", "Practicing Parenting at the camp", R_DOING_CAP);
+    case L_TRAIN_GO_HEALING: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.train_go_healing", "Going to practice Healing", R_DOING_CAP);
+    case L_TRAIN_AT_HEALING: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.train_at_healing", "Practicing Healing at the camp", R_DOING_CAP);
+    case L_TRAIN_GO_RESEARCH: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.train_go_research", "Going to practice Research", R_DOING_CAP);
+    case L_TRAIN_AT_RESEARCH: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.train_at_research", "Practicing Research at the camp", R_DOING_CAP);
+    case L_TRAIN_GO_BUILDING: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.train_go_building", "Going to practice Building", R_DOING_CAP);
+    case L_TRAIN_AT_BUILDING: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.train_at_building", "Practicing Building at the camp", R_DOING_CAP);
     case L_FIND_GO_MUSHROOMS: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.find_go_mushrooms", "Going to look for mushrooms", R_DOING_CAP);
     case L_FIND_GO_COLLECTIBLES: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.find_go_collectibles", "Going to look for collectibles", R_DOING_CAP);
     case L_FIND_MUSHROOM: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.find_mushroom", "Picking up a mushroom", R_DOING_CAP);
@@ -790,8 +790,8 @@ static const char *kept_label(const char *got, const char *filled, char *out) {
 static const char *heal_label(int at_patient, const unsigned char *patient, char *out) {
     char filled[R_DOING_CAP];
     if (at_patient) {
-        if (with_name("Practising Healing on %s", patient, filled)) {
-            return kept_label(vvfp_trf("vvfp.heathen_life/vvfp_heathen_life.label.heal_at", "Practising Healing on %s",
+        if (with_name("Practicing Healing on %s", patient, filled)) {
+            return kept_label(vvfp_trf("vvfp.heathen_life/vvfp_heathen_life.label.heal_at", "Practicing Healing on %s",
                                        filled, out, R_DOING_CAP), filled, out);
         }
         return label(L_HEAL_AT_ANY);

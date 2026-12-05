@@ -274,7 +274,7 @@ def description() -> str:
         "Heathens do only what believers of their age do: children play in the nursery while someone teaches there "
         "and bring a mushroom or a collectible home to the encampment (only its picture: nothing is picked up or "
         "counted), and the Love Shack only at the couples' ages. A Heathen's Details text says where they are going "
-        "and then what they do there (\"Going to the lab\", then \"Practising Research at the lab\"; \"Looking at "
+        "and then what they do there (\"Going to the lab\", then \"Practicing Research at the lab\"; \"Looking at "
         "the love shack\"); \"Waiting...\" only when they truly wait. Only a few go to one place at once; orange "
         "masks still chase and red masks still scare. None of it changes anything of your believers'. "
         "SKILLS grow by practice as believers' do, with the same practice actions at the same places, Devotion included, the village's Learning tech raising their odds as it does a believer's (no trophies); an untrained "
