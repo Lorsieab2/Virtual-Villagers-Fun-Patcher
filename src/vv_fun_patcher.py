@@ -11700,6 +11700,16 @@ def _write_runtime_slider_choices(output_folder: Path, fun_patches: list[FunPatc
 #                                                                       busyness=1/2/3 (Quiet / Normal / Lively: how
 #                                                                       many Heathens may be out at once and how often
 #                                                                       each goes; Normal unless chosen).
+#   "Stop new Heathens arriving after The Last Heathen" (the owner, 2026-12-05: "Default Patches: ON. Owner's
+#   Defaults: OFF."; a fresh install or a missing saved setting: ON)
+#                                   -> "VVFP Heathen Options.txt"       stop_after_last=1 (ticked) or 0, always
+#                                                                       written: no new Heathen arrivals once The Last
+#                                                                       Heathen puzzle is solved (the Repair Saves &
+#                                                                       Logs top-up and the replacement of grown-up
+#                                                                       camp children come as arrivals too); births
+#                                                                       go on; island events, conversions and Former
+#                                                                       Villagers Keep Aging Among the Heathens are
+#                                                                       unaffected.
 HEATHEN_EVOLUTION_ID = "vv5_heathen_tribe_evolution"
 HEATHEN_EVOLUTION_DLL = "VVFP Heathen Aging.dll"
 HEATHEN_BIRTHS_FILE = "VVFP Heathen Tribe Births.txt"
@@ -11730,7 +11740,7 @@ HEATHEN_CHANGE_DEFAULT = 1
 HEATHEN_BUSYNESS_CHOICES = ("quiet", "normal", "lively")   # busyness=1, 2, 3 in the options file
 HEATHEN_BUSYNESS_DEFAULT = "normal"
 _heathen_evolution = {"births": HEATHEN_BIRTHS_DEFAULT, "arrivals": HEATHEN_ARRIVALS_DEFAULT,
-                      "show_percent": HEATHEN_SHOW_PERCENT_DEFAULT, "keep_blue": False,
+                      "show_percent": HEATHEN_SHOW_PERCENT_DEFAULT, "keep_blue": False, "stop_after_last": True,
                       "tribe_max": HEATHEN_TRIBE_MAX_DEFAULT, "room_kept": HEATHEN_ROOM_DEFAULT,
                       "change": HEATHEN_CHANGE_DEFAULT, "busyness": HEATHEN_BUSYNESS_DEFAULT}
 HEATHEN_EVOLUTION_NAME_FOR_ERRORS = "Heathen Tribe Expansion and Evolution"
@@ -11744,7 +11754,7 @@ def _whole_number_in(value, allowed: range, what: str, zero_ok: bool = False) ->
 
 
 def set_heathen_evolution(births=None, arrivals=None, show_percent=None, keep_blue=None, tribe_max=None,
-                          room_kept=None, change=None, busyness=None) -> dict:
+                          room_kept=None, change=None, busyness=None, stop_after_last=None) -> dict:
     """Choose the Heathen Tribe Expansion and Evolution row's settings for the next patch (each None: unchanged)."""
     if tribe_max is not None:
         _heathen_evolution["tribe_max"] = _whole_number_in(tribe_max, HEATHEN_TRIBE_MAX_RANGE, "the tribe size", True)
@@ -11764,6 +11774,8 @@ def set_heathen_evolution(births=None, arrivals=None, show_percent=None, keep_bl
         _heathen_evolution["show_percent"] = show_percent
     if keep_blue is not None:
         _heathen_evolution["keep_blue"] = bool(keep_blue)
+    if stop_after_last is not None:
+        _heathen_evolution["stop_after_last"] = bool(stop_after_last)
     if busyness is not None:
         if busyness not in HEATHEN_BUSYNESS_CHOICES:
             raise PatcherError(f"{HEATHEN_EVOLUTION_NAME_FOR_ERRORS}: how busy the Heathens are must be one of "
@@ -11787,7 +11799,8 @@ def heathen_options_text(settings: dict | None = None) -> str:
         lines += ["mask_orange_percent=0", "mask_red_percent=0"]
     lines += [f"tribe_max={chosen.get('tribe_max', HEATHEN_TRIBE_MAX_DEFAULT)}",
               f"room_kept={chosen.get('room_kept', HEATHEN_ROOM_DEFAULT)}",
-              f"change_tenths={round(float(chosen.get('change', HEATHEN_CHANGE_DEFAULT)) * 10)}"]
+              f"change_tenths={round(float(chosen.get('change', HEATHEN_CHANGE_DEFAULT)) * 10)}",
+              f"stop_after_last={1 if chosen.get('stop_after_last', True) else 0}"]
     return "\n".join(lines) + "\n"
 
 
@@ -11799,6 +11812,7 @@ def _heathen_evolution_in(fun_patches: list[FunPatch]) -> dict | None:
             "heathen_arrivals_multiplier": _heathen_evolution["arrivals"],
             "heathen_show_percent": _heathen_evolution["show_percent"],
             "heathen_keep_blue": _heathen_evolution["keep_blue"],
+            "heathen_stop_after_last": _heathen_evolution["stop_after_last"],
             "heathen_tribe_max": _heathen_evolution["tribe_max"],
             "heathen_room_kept": _heathen_evolution["room_kept"],
             "heathen_change_multiplier": _heathen_evolution["change"],
@@ -15451,6 +15465,13 @@ def _add_fun_patch_args(parser: argparse.ArgumentParser) -> None:
         help="Heathen Tribe Expansion and Evolution: every new Heathen (arrivals, babies) wears the blue mask",
     )
     parser.add_argument(
+        "--heathen-stop-after-last",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help=("Heathen Tribe Expansion and Evolution: stop new Heathens arriving after The Last Heathen; Heathens "
+              "already in the camp can still have babies (default on; --no-heathen-stop-after-last lets them arrive)"),
+    )
+    parser.add_argument(
         "--sharp-picture-fit",
         choices=SHARP_PICTURE_FITS,
         default=None,
@@ -15684,6 +15705,7 @@ def main() -> int:
                               arrivals=getattr(args, "heathen_arrivals_multiplier", None),
                               show_percent=getattr(args, "heathen_show_percent", None),
                               keep_blue=getattr(args, "heathen_keep_blue", None),
+                              stop_after_last=getattr(args, "heathen_stop_after_last", None),
                               tribe_max=getattr(args, "heathen_tribe_max", None),
                               room_kept=getattr(args, "heathen_room_kept", None),
                               change=getattr(args, "heathen_change", None),

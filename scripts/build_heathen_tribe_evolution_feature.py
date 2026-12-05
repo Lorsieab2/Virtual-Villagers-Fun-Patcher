@@ -206,7 +206,9 @@ def description() -> str:
         "Heathens arrives every 6 to 8 hours of village time** at 1x (2x half as long) -- about half of them a couple "
         "with their children aged 2-12 -- as far as the tribe size lets in, none when it is full; the timer is kept "
         "with the save and time away counts in full. Without a tribe size, one group about every 48 hours. Before The "
-        "Last Heathen they come only while a Heathen is alive; after it, to an empty camp too. "
+        "Last Heathen they come only while a Heathen is alive. **\"Stop new Heathens arriving after The Last "
+        "Heathen\" (Settings, ticked unless Owner's Defaults): no arrivals after that puzzle; births go on.** "
+        "Unticked, they keep coming after it, to an empty camp too. "
         "TRIBE SIZE (Settings): \"Heathen tribe grows\" unticked (the default: no Heathen conceptions) or ticked with "
         "a tribe size of 10 up to what the game can hold (50 in Owner's Defaults): babies on the way count, growth "
         "waits at the size, and nobody is ever removed. While it is on, \"How often the tribe changes\" "
@@ -229,7 +231,8 @@ def description() -> str:
         "the same camp role and mask -- the Rascal, the camp's orange-masked child, is replaced by a new Rascal -- "
         "and the grown one stays as an adult (an Arrived record \"Replaced a Heathen child who grew up\"). Babies of "
         "Heathen couples, arrivals' children and children who left your tribe are the tribe's growth and are not "
-        "replaced. After The Last Heathen this happens only while New Heathen Arrivals is above 0. "
+        "replaced. After The Last Heathen this happens only while New Heathen Arrivals is above 0 and \"Stop new "
+        "Heathens arriving after The Last Heathen\" is unticked. "
         "ELDERS RETIRE: at the game's elder age (55, later with Medicine) a Heathen with a camp role or a puzzle role "
         "-- the Heathen Doctor, a Heathen Master, the Heathen Mommy -- retires to the encampment and the eldest "
         "younger adult Heathen takes the role, with the puzzle's own set-up (the Mommy's successor carries her "
@@ -287,7 +290,8 @@ def description() -> str:
         "stay there. "
         "ADD HEATHENS (Repair Saves & Logs): when the tribe is 20 or more below its size, Repair Saves & Logs offers "
         "(never by itself) to add 5 to 10 Heathens; they arrive at the camp as new arrivals when that village is next "
-        "played. Nothing in the save is changed. "
+        "played (after The Last Heathen, only while \"Stop new Heathens arriving after The Last Heathen\" is "
+        "unticked). Nothing in the save is changed. "
         "Day of Honor, the Remembrance Ceremony and Honoring the dead count the Shrine's graves. "
         "ISLAND EVENTS: Heathens can be chosen for island events, the new ones and the game's own, and the "
         "Heathen-Exclusive Events can happen. A sick Heathen is never chosen; the puzzles' Heathens can be in a new "
@@ -368,7 +372,10 @@ EVOLUTION_CHANGES = [
     "0..100, \"VVFP Heathen Arrivals.txt\", 0 = none when missing), its wait left kept in the tribe file (word 9) "
     "and run through every catch-up; tribe_max off, the old roll, 1 in 4,800 / t a unit.  A group of 3-5 "
     "(group_max, default 5, cuts it), half of the groups a couple with 1-3 children aged 2-12, made by the Heathen creator 0x46FD20 (Faith 1, then the camp's "
-    "Faith written), roles 0-11, placed beside a living Heathen; never from nobody before The Last Heathen.",
+    "Faith written), roles 0-11, placed beside a living Heathen; never from nobody before The Last Heathen.  "
+    "After The Last Heathen none at all while \"VVFP Heathen Options.txt\" has stop_after_last=1 (\"Stop new "
+    "Heathens arriving after The Last Heathen\"; the owner, 2026-12-05: \"Default Patches: ON. Owner's Defaults: "
+    "OFF.\"), the Repair Saves & Logs top-up and grown-up camp children's replacements included; births go on.",
     "Masks of arrivals and newborns (decision 7): 85% blue, 10% orange, 5% red (\"VVFP Heathen Options.txt\" "
     "mask_orange_percent / mask_red_percent; 0 / 0 with \"Keep every new Heathen blue\"); the puzzle roles keep "
     "their own masks.",
@@ -384,7 +391,7 @@ EVOLUTION_CHANGES = [
     "age 140) by a Rascal of 140, a blue child at 120 or 240 (0x424CF9, 0x424D4D); its Arrived record \"Replaced a "
     "Heathen child who grew up\" (\"... an Isolan child ...\"), within the Rascal caps.  No room (the room "
     "kept): owed in the slot's "
-    "file.  After The Last Heathen only while New Heathen Arrivals is above 0.",
+    "file.  After The Last Heathen only while New Heathen Arrivals is above 0 and stop_after_last is 0.",
     "Elders retire (the owner, 2026-11-26; \"the chief shouldn't retire\"): an elder by the game's test 0x46F790 "
     "(age >= 160 x Medicine + 840) who holds a camp role 1-11, a puzzle role 12, 14-17 while its puzzle is "
     "unsolved, or a Master's role for show or after The Last Heathen gives it, at a throttled look, to the eldest "
