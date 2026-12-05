@@ -4,9 +4,9 @@
   "catalog_enabled": true,
   "catalog_hidden": false,
   "game_id": "vv4",
-  "name": "Children Play Tag",
+  "name": "More Children Behaviors",
   "description": "Children play tag, a new play choice using the game's own unused \"Playing tag\" words. Each time a child picks something to play, one roll of 1 to 15 decides: 1 is tag, anything else the child's usual choices with their usual odds (sandcastles on the beach are the game's own and unchanged): tag is 1 pick in 15. **The Lost Children's tag rule**: every child who is not sick, has empty hands and does not dislike playing joins, the child who started is \"It\", and they run together through the places the game's own \"Running around\" uses; it needs at least two children, otherwise the child picks as usual. **A child who dislikes playing never starts or joins it.** While playing, the game counts the children as \"Running around\". **On by default.** **Needs no other patch.** **Works the same with every other patch and in every population mode.** **Children play only while the game runs, as in the stock game: nothing happens while it is closed.** **Not yet seen in a running game** (checked by emulation of the stock executable). The companion is \"VVFP Children Play.dll\", started by VVFP Startup.dll; saves are never written by it.",
-  "output_tag": "Children Play Tag",
+  "output_tag": "More Children Behaviors",
   "dependencies": [],
   "behavior_changes": [
     "The pastime pick's call (0x4658D7 -> 0x465260) goes to the companion. Unless the child dislikes Playing (0x12 in +0x1E6C), rand(15) (0x4036D0): 0 tag, else the stock pick.",

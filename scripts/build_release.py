@@ -189,7 +189,7 @@ FILES = [
     "assets/exact_pickups/VVFP Exact Pickups.dll",
     # Louder Wind Flutes (The Tree of Life): the wind flute sounds louder (the slider).
     "assets/vv4_louder_flutes/VVFP VV4 Louder Flutes.dll",
-    # Children Play Tag and Build Sandcastles (all five games): tag and sandcastles as normal play choices.
+    # More Children Behaviors (all five games): tag and sandcastles as normal play choices.
     "assets/children_play/VVFP Children Play.dll",
     # Change Sex and Gender Presentation (all five games): the other sex's look, keeping the recorded sex.
     "assets/gender_presentation/VVFP Gender Presentation.dll",
