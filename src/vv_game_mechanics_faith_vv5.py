@@ -172,8 +172,13 @@ def _heathen_evolution_facts(add, village, where: str) -> None:
         "A natural conception is a woman's and a man's; an island event may give any couple a baby.", sub=True)
     add("A new Chief or Master: when the Heathen Chief or a Heathen Master dies after their puzzle is solved, the "
         "eldest adult Heathen takes the role -- for show until The Last Heathen is solved (the role's skills, mask "
-        "and title), the real role after it; a regrown camp of 6 adults gets a real Chief and Masters. Any sex after "
-        "the first. A show Chief who joins the tribe becomes a real Retired Chief.", sub=True)
+        "and title), the real role after it; a regrown camp of 6 adults gets a real Chief and Masters. When the "
+        "Heathen Doctor or the Heathen Mommy dies after their puzzle is solved, before The Last Heathen a new "
+        "Heathen takes the place: a Heathen Master Doctor (purple mask) or a Heathen Master Parent (blue mask, "
+        "arriving with an infant). Any sex after the first; they age, have babies and can die of any cause. Their "
+        "titles, with Story / Cheat Upgrades: Heathen Tribal Chief, Heathen Master Scientist, Builder or Farmer, "
+        "Heathen Master Doctor and Heathen Master Parent (Isolan in place of Heathen with the Guardians of Isola "
+        "Rewrite). A show Chief who joins the tribe becomes a real Retired Chief.", sub=True)
     # vvfp_heathen_aging.c grew_up / replace_child (the Rascal: the Details title 0x4430AE, the stock camp 0x424D23).
     add("Children who grow up: when one of the camp's own children (no recorded parents, never one who left the "
         "tribe) reaches 280 age units (14 years), a new child takes their place at once in the same camp role and "

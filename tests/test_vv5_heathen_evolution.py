@@ -487,6 +487,31 @@ class Embraces(unittest.TestCase):
         self.assertEqual(len(v.conceived), 1)
         self.assertEqual(v.behaviours, [], "no walk in the catch-up")
 
+    def test_an_embrace_under_way_stays_due_in_the_tribe_file(self):
+        # Codex, PR #929: the walk has begun (nothing due in memory), but the file keeps the conception as due, so a
+        # quit or a village switch before they meet never loses it.
+        v, man, woman = self._start(None, lambda r: r < 1000)
+        v.spots[man], v.spots[woman] = (100, 100), (900, 900)
+        for _ in range(3):
+            v.look(1)
+        self.assertEqual(v.conceived, [])
+        self.assertEqual(_tribe_words(v)[10], 1, "the conception under way is still owed in the file")
+        v.spots[woman] = (100, 100)
+        for _ in range(3):
+            v.look(1)
+        self.assertEqual(len(v.conceived), 1)
+        self.assertEqual(_tribe_words(v)[10], 0, "made: nothing owed any more")
+
+    def test_the_catch_up_dates_a_conception_when_it_fell_due(self):
+        # "Catch up is the most important thing": the conception is dated at the unit its wait ran out, so the baby
+        # is born when the same time played would bring it.
+        v = Grow(birth_wait=5)
+        man, woman = _couple(v)                           # one unit: 4 left
+        v.put32(woman + 0x1C3C, 5000)                     # her processed age, as the game's catch-up left it
+        v.credit(man, 30)                                 # due at the 4th unit of 30: 26 units ago
+        self.assertEqual(len(v.conceived), 1)
+        self.assertEqual(v.u32(woman + 0x1C4C), 5000 - 26)
+
     def test_two_due_a_couple_and_a_parent_each_conceive(self):
         v = Grow()
         for k, (sex, name) in enumerate(((0, "Kalo"), (1, "Mele"), (0, "Ioane"), (1, "Lani")), start=1):
@@ -1013,7 +1038,8 @@ class Arrivals(unittest.TestCase):
         self.assertEqual(_force_arrival(v, *SINGLE), [])
 
     def test_after_the_last_heathen_arrivals_come_with_nobody_there(self):
-        v = Evo(arrivals="10", options=ONE)
+        # (with "Stop new Heathens arriving after The Last Heathen" unticked: Owner's Defaults)
+        v = Evo(arrivals="10", options=ONE + "stop_after_last=0\n")
         v.solve(25)
         v.villager(0, heathen=False)
         self.assertEqual(len(_force_arrival(v, *SINGLE)), 1)
@@ -1164,7 +1190,7 @@ class TribeSize(unittest.TestCase):
         self.assertEqual(len(self._arrivals("tribe_max=4\n", 9, (3, 0), (2, 1))), 1, "4 reads as 10")
 
     def test_after_the_last_heathen_a_group_comes_to_an_empty_camp(self):
-        v = Evo(arrivals="10", options="tribe_max=50\n")
+        v = Evo(arrivals="10", options="tribe_max=50\nstop_after_last=0\n")
         v.solve(25)
         v.villager(0, heathen=False)                      # the clock: a believer; no Heathen left
         _tribe_file(v, arrive_wait=1)
@@ -1172,6 +1198,31 @@ class TribeSize(unittest.TestCase):
         v.seed(first_output((21, lambda r: True), (3, 2), (2, 1)))
         v.credit(v.record(0), 1)
         self.assertEqual(len(v.created), 5, "the camp starts again from nobody")
+
+    def test_stop_after_the_last_heathen_no_arrivals_after_it(self):
+        # The owner, 2026-12-05: "Stop new Heathens arriving after The Last Heathen" -- ON in Default Patches (and
+        # when the key is missing), OFF in Owner's Defaults; arrivals only.
+        for options in ("tribe_max=50\nstop_after_last=1\n", "tribe_max=50\n"):
+            for camp in (0, 7):
+                with self.subTest(options=options, camp=camp):
+                    v = Evo(arrivals="10", options=options)
+                    v.solve(25)
+                    v.villager(0, heathen=False)                      # the clock: a believer
+                    for i in range(1, camp + 1):
+                        v.villager(i, heathen=True, name=f"H{i}", age=600, sex=i % 2)
+                    _tribe_file(v, arrive_wait=1)
+                    v.look(0)
+                    v.credit(v.record(0), 200)
+                    self.assertEqual(v.created, [], "no arrivals after The Last Heathen")
+        v = Evo(arrivals="10", options="tribe_max=50\nstop_after_last=1\n")
+        v.villager(0, heathen=True, sex=0, name="Kalo", age=600)
+        v.villager(1, heathen=True, sex=1, name="Mele", age=600)
+        _preset(v, [(0, 1)])
+        _tribe_file(v, arrive_wait=1)
+        v.look(0)
+        v.seed(first_output((21, lambda r: True), (3, 2), (2, 1)))
+        v.credit(v.record(0), 1)
+        self.assertTrue(v.created, "before The Last Heathen the setting changes nothing")
 
     def test_before_the_last_heathen_never_to_an_empty_camp(self):
         v = Evo(arrivals="10", options="tribe_max=50\n")
@@ -1747,9 +1798,10 @@ class GrowingUp(unittest.TestCase):
         self.assertEqual([(args[4], args[5]) for _, args in v.created], [(140, 1)], "paid: a Rascal")
 
     def test_after_the_last_heathen_only_with_arrivals(self):
-        for arrivals, made in (("0", 0), ("1", 1)):
-            with self.subTest(arrivals=arrivals):
-                v = Evo(arrivals=arrivals)
+        # "Stop new Heathens arriving after The Last Heathen" (ticked: none; unticked: only with arrivals)
+        for arrivals, stop, made in (("0", "0", 0), ("1", "0", 1), ("1", "1", 0)):
+            with self.subTest(arrivals=arrivals, stop=stop):
+                v = Evo(arrivals=arrivals, options=f"stop_after_last={stop}\n")
                 v.solve(25)
                 v.villager(0, heathen=True)
                 _grow(v, 5, orange=1)
