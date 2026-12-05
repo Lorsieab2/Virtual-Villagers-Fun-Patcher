@@ -49,6 +49,14 @@ Per frame, from the face's own marked pixels (OKLab):
   brow is a dark patch of at most 16 pixels; dark hair is larger, so a near-white pixel beside the hair is a pale
   face's highlight and is skin.
 
+**Eye whites are never skin, even where an older mark had them.** An eye's white is a near-white pixel (L at
+least 0.80, chroma under 0.05) touching a pupil (a dark patch, L under 0.45, of at most 16 pixels) or an iris
+(chroma at least 0.05, blue, green or purple), and the near-white touching those. The slightly off-white corner
+and edge pixels of the whites are included, so the eye keeps its full size. These are taken out of every mask
+first (2,857 pixels in the VV1-VV3 head marks, most of them from the marks before this sweep), and the sweep
+never grows into them. The test `NoEyeWhiteIsToned` (it needs the games' art in `research/game-images`) fails
+if any VV1-VV3 head mark or tone layer has one.
+
 Then, up to 6 steps:
 
 - **Inside the face** (the holes of the mark): every pixel that is none of the above is skin. A lone near-white

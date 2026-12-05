@@ -70,6 +70,18 @@ class HeadSweep(unittest.TestCase):
         self.assertFalse(new[4:14].any(), "the hair was toned")
         self.assertEqual(added, 1 + 4 + 20)
 
+    def test_an_eye_white_an_older_mark_had_is_taken_out(self):
+        self.art[20, 12:15] = (235, 232, 230, 255)    # the eye's lower white, a shade off pure white
+        face = np.zeros((65, 40), bool)
+        face[14:34, 10:30] = True
+        new = face.copy()                             # an older mark that toned the eye whites
+        new[18:20, 13] = new[18:20, 26] = False       # (not the pupils)
+        new[28, 17:23] = False
+        H.sweep_row("vv2", "female_heads", 0, new)
+        self.assertFalse(new[18:21, 12:15].any(), "an eye white is still toned")
+        self.assertFalse(new[18:20, 25:28].any(), "an eye white is still toned")
+        self.assertTrue(new[16, 20], "the forehead highlight off the eye is skin")
+
     def test_dark_chin_outline_is_toned(self):
         self.art[34, 11:29] = (120, 70, 40, 255)      # a shaded chin line against the background
         face = np.zeros((65, 40), bool)
@@ -90,6 +102,36 @@ class HeadSweep(unittest.TestCase):
             if leaf == "mask.png":
                 continue
             self.assertTrue((alpha[new] == A[new]).all(), f"{leaf} has a part share inside the face")
+
+
+IMAGES = ROOT / "research" / "game-images"
+MARKS = ROOT / "assets" / "skin_tones" / "owner_edits"
+
+
+@unittest.skipUnless(HAVE and IMAGES.is_dir(), "needs the games' art in research/game-images (it skips on CI)")
+class NoEyeWhiteIsToned(unittest.TestCase):
+    """The owner: eye whites are never toned.  No committed head mark of VV1-VV3 has an eye-white pixel."""
+
+    def test_no_head_mark_has_an_eye_white(self):
+        from PIL import Image
+        saved = S.IMAGES
+        S.IMAGES = IMAGES
+        try:
+            for game in ("vv1", "vv2", "vv3"):
+                for stem in H.SHEETS:
+                    folder = MARKS / game / stem
+                    if not folder.is_dir():
+                        continue
+                    a = S.stock(game, stem)
+                    eyes = H.eye_whites(S.lab(a), a[..., 3] > 0)
+                    for leaf in ["mask.png"] + [f"skin_{t:02d}.png" for t in range(1, 11)]:
+                        alpha = np.array(Image.open(folder / leaf).convert("RGBA"))[..., 3]
+                        hit = eyes & (alpha > 0)
+                        rows = sorted(set((np.nonzero(hit)[0] // 65).tolist()))
+                        self.assertFalse(hit.any(), f"{game} {stem}/{leaf}: {int(hit.sum())} eye-white pixels "
+                                                    f"toned, rows {rows}")
+        finally:
+            S.IMAGES = saved
 
 
 if __name__ == "__main__":

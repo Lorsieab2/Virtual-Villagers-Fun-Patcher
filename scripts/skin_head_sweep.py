@@ -50,6 +50,8 @@ SOFT_RATIO = 1.3     # ... and, for a soft (part-transparent) edge pixel, under 
 WHITE_L, WHITE_C = 0.94, 0.04   # an eye's white on the outline (a side view): near-white and gray
 EYE_WHITE = 1        # an eye's white lies within this many pixels of its iris or pupil
 PUPIL_MAX = 16       # a pupil or brow is a dark patch of at most this many pixels (dark hair is larger)
+# eye_whites: near-white (L, chroma) touching a pupil (darker than EYE_DARK) or an iris (chroma at least EYE_IRIS_C)
+EYE_L, EYE_C, EYE_DARK, EYE_IRIS_C = 0.80, 0.05, 0.45, 0.05
 SKIN_NEAR = 0.03     # an outline pixel this close (OKLab) to the face's own skin is skin ...
 HAIR_LIKE_SKIN = 0.25  # ... unless at least this share of the row's hair is that close too
 LIGHT_HAIR = 0.60    # ... or the hair is light (blond, straw, gray, white: OKLab L of its middle at least this)
@@ -78,6 +80,24 @@ def _hue_ok(lab):
     return (c < 0.035) | ((h > -40) & (h < 110))
 
 
+def eye_whites(lc, op):
+    """An eye's white, never skin: near-white (L at least EYE_L, chroma under EYE_C) touching a pupil or an iris
+    (a dark patch of at most PUPIL_MAX pixels, L under EYE_DARK, or a blue, green or purple pixel), and the
+    near-white touching those.  The owner, 2026-12-04: eye whites are never toned."""
+    lum = lc[..., 0]
+    chroma = np.hypot(lc[..., 1], lc[..., 2])
+    hue = np.degrees(np.arctan2(lc[..., 2], lc[..., 1]))
+    dark = op & (lum < EYE_DARK)
+    lab_, n = ndimage.label(dark, N8)
+    small = np.bincount(lab_.ravel(), minlength=n + 1) <= PUPIL_MAX
+    small[0] = False
+    iris = op & (chroma >= EYE_IRIS_C) & ((hue <= -40) | (hue >= 110))
+    core = small[lab_] | iris
+    near_white = op & (lum >= EYE_L) & (chroma < EYE_C)
+    w = near_white & ndimage.binary_dilation(core, N8)
+    return w | (near_white & ndimage.binary_dilation(w, N8))
+
+
 def sweep_row(game, stem, row, new, skip=()):
     """Add the skin left out of one head row of `new` (changed in place).  Returns pixels added."""
     a = S.stock(game, stem)
@@ -87,6 +107,10 @@ def sweep_row(game, stem, row, new, skip=()):
     ys = slice(row * ch, (row + 1) * ch)
     m_row, lc_row, op_row = new[ys], L[ys], A[ys] > 0
     full = A[ys] == 255
+    # an eye's white is never skin, even where an older mark had it
+    eyes_row = eye_whites(lc_row, op_row)
+    removed = int((m_row & eyes_row).sum())
+    m_row &= ~eyes_row
     skin_px = m_row & full
     if skin_px.sum() < 10:
         return 0
@@ -140,7 +164,7 @@ def sweep_row(game, stem, row, new, skip=()):
         small[0] = False
         core = small[lab_] | odd | lips
         white = op & (lum >= WHITE_L) & (chroma < WHITE_C) & ndimage.binary_dilation(core, N8, iterations=EYE_WHITE)
-        feature = (dark | odd | lips | gray | white) & ~m
+        feature = (dark | odd | lips | gray | white | eyes_row[:, xs]) & ~m
         pink = op & (chroma >= GRAY_C) & (hue < PINK_H)
         before = m.copy()
         if cap:
@@ -149,7 +173,7 @@ def sweep_row(game, stem, row, new, skip=()):
             feature[:top + R.CAP_DEPTH + 1] |= op[:top + R.CAP_DEPTH + 1] & ~m[:top + R.CAP_DEPTH + 1]
         if patch is not None:
             # the owner's white face patch: the near-white above the eyes that joins the face
-            pale = op & ~m & (lum >= PATCH_L) & (chroma < PATCH_C)
+            pale = op & ~m & ~eyes_row[:, xs] & (lum >= PATCH_L) & (chroma < PATCH_C)
             pale[patch + 1:] = False
             while True:
                 step = pale & ~m & ndimage.binary_dilation(m, N8)
@@ -198,7 +222,10 @@ def sweep_row(game, stem, row, new, skip=()):
                 m |= ok
             if (m == grown).all():
                 break
+        m &= ~eyes_row[:, xs]
         added += int((m & ~before).sum())
+    if removed:
+        print(f"{game} {stem} row {row}: {removed} eye-white pixels out", flush=True)
     return added
 
 
