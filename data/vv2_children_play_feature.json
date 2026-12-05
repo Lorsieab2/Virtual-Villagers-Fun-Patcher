@@ -4,9 +4,9 @@
   "catalog_enabled": true,
   "catalog_hidden": false,
   "game_id": "vv2",
-  "name": "Children Build Sandcastles (and Tag More Often)",
+  "name": "More Children Behaviors",
   "description": "Children build sandcastles on the west beach, a new play choice taken from The Secret City, and play the game's own tag as often. Each time a child picks something to play, one roll of 1 to 15 decides: 1 is the game's own tag, 2 is sandcastles, anything else the child's usual choices with their usual odds; each is 1 pick in 15 (the game's own tag, about 1 pick in 400 for a child who does not like playing, stays as well). **Tag** is the game's own: every child who is not sick and has empty hands joins when at least two can. **Sandcastles**: one child goes to the beach by the sea and bends over in the sand, six times, \"Making sandcastles\" (The Secret City's words, can be translated). **A child who dislikes playing never starts either one**, as the later games do for sandcastles. **On by default.** **Needs no other patch.** **Works the same with every other patch and in every population mode.** **Children play only while the game runs, as in the stock game: nothing happens while it is closed.** **Not yet seen in a running game** (checked by emulation of the stock executable). The companion is \"VVFP Children Play.dll\", started by VVFP Startup.dll; saves are never written by it.",
-  "output_tag": "Children Build Sandcastles (and Tag More Often)",
+  "output_tag": "More Children Behaviors",
   "dependencies": [],
   "behavior_changes": [
     "The pastime pick's call (0x4618C9 -> 0x45EE00) goes to the companion. Unless the child dislikes Playing (word 0x12 in +0x6E8, 62 slots), rand(15) (0x4031A0): 0 the stock tag 0x455CF0 (its own players and its own fallback when fewer than two), 1 sandcastles, else the stock pick.",

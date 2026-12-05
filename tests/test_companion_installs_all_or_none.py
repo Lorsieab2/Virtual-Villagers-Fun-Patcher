@@ -464,7 +464,7 @@ CASES = [
     Case("Herb Study", "assets/herb_study/VVFP Herb Study.dll", (1, 2),
          lambda g: [f"vv{g}_fix_vanilla_bugs"],
          lambda m, g: (m.export("VvfpStartup", g, 0), m.export("VvfpHerbStudyInstalled"))[1]),
-    # Children Play Tag and Build Sandcastles (all five games): every call of the child pastime pick (three in The
+    # More Children Behaviors (all five games): every call of the child pastime pick (three in The
     # Secret City).
     Case("Children Play", "assets/children_play/VVFP Children Play.dll", (1, 2, 3, 4, 5),
          lambda g: [f"vv{g}_children_play"],

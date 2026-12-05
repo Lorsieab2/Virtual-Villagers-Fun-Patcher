@@ -235,7 +235,7 @@ class ReleasesLinkTests(unittest.TestCase):
                "vv_mysterious_mask",
                # ...and The Remembrance Ceremony's and The Rumblings' (all five games), with their page entries.
                "vv_remembrance_ceremony", "vv_the_rumblings", "vv_game_mechanics_ceremony",
-               # Children Play Tag and Build Sandcastles (v1.35.97): its page lines.
+               # More Children Behaviors (v1.35.97): its page lines.
                "vv_game_mechanics_children_play",
                # Isola Grand Event Collection (v1.35.97): its page entry.
                "vv_game_mechanics_collection",
@@ -533,7 +533,7 @@ class ReleasesLinkTests(unittest.TestCase):
                                             # The Tree of Life: the living villagers, as Last Names reads them,
                                             # to bind the yellow fruit tree's file (function-level).
                                             "vv_last_names",
-                                            # Children Play Tag and Build Sandcastles' lines.
+                                            # More Children Behaviors' lines.
                                             "vv_game_mechanics_children_play",
                                             # Village Solidarity's lines.
                                             "vv_game_mechanics_solidarity",
@@ -545,11 +545,11 @@ class ReleasesLinkTests(unittest.TestCase):
                                        "vv_game_mechanics_death", "vv_game_mechanics_powers_vv5",
                                        "vv_game_mechanics_events", "vv_game_mechanics_faith_vv5",
                                        "vv_game_mechanics_nursery",
-                                       # Children Play Tag and Build Sandcastles' lines.
+                                       # More Children Behaviors' lines.
                                        "vv_game_mechanics_children_play",
                                        # Village Solidarity's lines.
                                        "vv_game_mechanics_solidarity"}),
-            # Children Play Tag and Build Sandcastles: the page's words only.
+            # More Children Behaviors: the page's words only.
             ("vv_game_mechanics_children_play", {"vv_game_mechanics"}),
             # Village Solidarity: the page's words and the slider's numbers.
             ("vv_game_mechanics_solidarity", {"vv_game_mechanics", "vv_village_scores", "vv_stock_event_solidarity"}),

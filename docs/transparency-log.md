@@ -205,7 +205,7 @@ A grave's Job line names the skill the villager had checked as their skill prefe
 - Evidence status: static source/manifest verification performed; runtime/player confirmation pending
 - Guarded executable edits: 1; every edit has an exact purpose and before/after guard in the manifest.
 
-#### Children Play Tag and Build Sandcastles (`vv1_children_play`)
+#### More Children Behaviors (`vv1_children_play`)
 
 Children play tag and build sandcastles on the beach, two new play choices taken from the later games. Each time a child picks something to play, one roll of 1 to 15 decides: 1 is tag, 2 is sandcastles, anything else the child's usual choices with their usual odds; a child playing tag or building sandcastles is 1 pick in 15 each. **Tag** (The Lost Children's own rule): every child who is not sick and has empty hands joins, the child who started is "It", and they run around the village centre; it needs at least two children, otherwise the child picks as usual. Running only: A New Home has no picture of a child in the air, so there are no hops. **Sandcastles** (The Secret City's own play): one child goes to the south beach at the water and bends over in the sand, six times. The words are the later games' own (Playing tag, Playing tag - "It", Making sandcastles) and can be translated. **The Golden Child keeps his own choices**, but he joins a game of tag like any child. **On by default.** **Needs no other patch.** **Works the same with every other patch and in every population mode.** **Children play only while the game runs, as in the stock game: nothing happens while it is closed.** **Not yet seen in a running game** (checked by emulation of the stock executable). The companion is "VVFP Children Play.dll", started by VVFP Startup.dll; saves are never written by it.
 
@@ -1420,7 +1420,7 @@ A grave's Job line names the skill the villager had checked as their skill prefe
 - Evidence status: static source/manifest verification performed; runtime/player confirmation pending
 - Guarded executable edits: 3; every edit has an exact purpose and before/after guard in the manifest.
 
-#### Children Build Sandcastles (and Tag More Often) (`vv2_children_play`)
+#### More Children Behaviors (`vv2_children_play`)
 
 Children build sandcastles on the west beach, a new play choice taken from The Secret City, and play the game's own tag as often. Each time a child picks something to play, one roll of 1 to 15 decides: 1 is the game's own tag, 2 is sandcastles, anything else the child's usual choices with their usual odds; each is 1 pick in 15 (the game's own tag, about 1 pick in 400 for a child who does not like playing, stays as well). **Tag** is the game's own: every child who is not sick and has empty hands joins when at least two can. **Sandcastles**: one child goes to the beach by the sea and bends over in the sand, six times, "Making sandcastles" (The Secret City's words, can be translated). **A child who dislikes playing never starts either one**, as the later games do for sandcastles. **On by default.** **Needs no other patch.** **Works the same with every other patch and in every population mode.** **Children play only while the game runs, as in the stock game: nothing happens while it is closed.** **Not yet seen in a running game** (checked by emulation of the stock executable). The companion is "VVFP Children Play.dll", started by VVFP Startup.dll; saves are never written by it.
 
@@ -2615,7 +2615,7 @@ A grave's Job line names the skill the villager had checked as their skill prefe
 - Evidence status: static source/manifest verification performed; runtime/player confirmation pending
 - Guarded executable edits: 1; every edit has an exact purpose and before/after guard in the manifest.
 
-#### Children Play Tag (`vv3_children_play`)
+#### More Children Behaviors (`vv3_children_play`)
 
 Children play tag, a new play choice using the game's own unused "Playing tag" words. Each time a child picks something to play, one roll of 1 to 15 decides: 1 is tag, anything else the child's usual choices with their usual odds (sandcastles on the beach are the game's own and unchanged): tag is 1 pick in 15, also when the "Whee! What a fun potion!" makes a child pick at once. **The Lost Children's tag rule**: every child who is not sick, has empty hands and does not dislike playing joins, the child who started is "It", and they run together through the places the game's own "Running around" uses; it needs at least two children, otherwise the child picks as usual. **The Tribal Chief never joins.** **A child who dislikes playing never starts or joins it.** While playing, the game counts the children as "Running around". **On by default.** **Needs no other patch.** **Works the same with every other patch and in every population mode.** **Children play only while the game runs, as in the stock game: nothing happens while it is closed.** **Not yet seen in a running game** (checked by emulation of the stock executable). The companion is "VVFP Children Play.dll", started by VVFP Startup.dll; saves are never written by it.
 
@@ -3719,7 +3719,7 @@ A grave's Job line names the skill the villager had checked as their skill prefe
 - Evidence status: static source/manifest verification performed; runtime/player confirmation pending
 - Guarded executable edits: 1; every edit has an exact purpose and before/after guard in the manifest.
 
-#### Children Play Tag (`vv4_children_play`)
+#### More Children Behaviors (`vv4_children_play`)
 
 Children play tag, a new play choice using the game's own unused "Playing tag" words. Each time a child picks something to play, one roll of 1 to 15 decides: 1 is tag, anything else the child's usual choices with their usual odds (sandcastles on the beach are the game's own and unchanged): tag is 1 pick in 15. **The Lost Children's tag rule**: every child who is not sick, has empty hands and does not dislike playing joins, the child who started is "It", and they run together through the places the game's own "Running around" uses; it needs at least two children, otherwise the child picks as usual. **A child who dislikes playing never starts or joins it.** While playing, the game counts the children as "Running around". **On by default.** **Needs no other patch.** **Works the same with every other patch and in every population mode.** **Children play only while the game runs, as in the stock game: nothing happens while it is closed.** **Not yet seen in a running game** (checked by emulation of the stock executable). The companion is "VVFP Children Play.dll", started by VVFP Startup.dll; saves are never written by it.
 
@@ -4926,7 +4926,7 @@ A grave's Job line names the skill the villager had checked as their skill prefe
 - Evidence status: static source/manifest verification performed; runtime/player confirmation pending
 - Guarded executable edits: 1; every edit has an exact purpose and before/after guard in the manifest.
 
-#### Children Play Tag More Often (`vv5_children_play`)
+#### More Children Behaviors (`vv5_children_play`)
 
 Children play the game's own tag as often as any other play choice. Each time a child picks something to play, one roll of 1 to 15 decides: 1 is the game's own tag, anything else the child's usual choices with their usual odds: tag is 1 pick in 15 instead of at most about 1 in 330 (the game's own chance stays too). Who joins is the game's own rule (each child 4 times in 5, up to three in four of the children, at least two). **A child who dislikes playing never starts it.** New Believers has no ocean, so it gets no sandcastles. **On by default.** **Needs no other patch.** **Works the same with every other patch and in every population mode.** **Children play only while the game runs, as in the stock game: nothing happens while it is closed.** **Not yet seen in a running game** (checked by emulation of the stock executable). The companion is "VVFP Children Play.dll", started by VVFP Startup.dll; saves are never written by it.
 

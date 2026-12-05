@@ -1,4 +1,4 @@
-/* VVFP Children Play -- "Children Play Tag and Build Sandcastles" (all five games).
+/* VVFP Children Play -- "More Children Behaviors" (all five games).
 
    The owner (2026-11-14): "children should be able to play tag and build sandcastles in VV1-VV4", "don't need any
    art for sandcastles. but the children should build sandcastles near the ocean in each game if they don't already

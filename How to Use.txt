@@ -1898,12 +1898,12 @@ CHILDREN PLAY TAG AND BUILD SANDCASTLES (ALL FIVE GAMES)
 
 Children play tag and build sandcastles on the beach, as in the later
 games. Each game's row is named by what it adds:
-- Children Play Tag and Build Sandcastles (A New Home): both are new.
-- Children Build Sandcastles (and Tag More Often) (The Lost Children):
+- More Children Behaviors (A New Home): both are new.
+- More Children Behaviors (The Lost Children):
   sandcastles are new; the game's own tag comes up as often.
-- Children Play Tag (The Secret City, The Tree of Life): tag is new; their
+- More Children Behaviors (The Secret City, The Tree of Life): tag is new; their
   own sandcastles on the beach are unchanged.
-- Children Play Tag More Often (New Believers): the game's own tag comes up
+- More Children Behaviors (New Believers): the game's own tag comes up
   as often (it has no ocean, so no sandcastles).
 Each time a child picks something to play, tag is 1 pick in 15 and
 sandcastles 1 pick in 15, a normal play choice; the child's other choices

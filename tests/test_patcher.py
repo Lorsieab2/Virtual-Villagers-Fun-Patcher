@@ -1208,7 +1208,7 @@ class ManifestTests(unittest.TestCase):
         # data files the Story / Cheat Upgrades companion reads; 47 with Empty the Stew Pot from the Science Hut Door
         # (vv2_empty_stew_pot), no executable byte -- its companion writes its two sites at run time; 48 with Adults
         # Dropped on Mushrooms or Collectibles Are Confused (vv2_adult_confused), no executable byte -- its companion
-        # writes the adult dispatcher's Confused call at run time; 49 with Children Play Tag and Build Sandcastles
+        # writes the adult dispatcher's Confused call at run time; 49 with More Children Behaviors
         # (vv2_children_play), no executable byte -- its companion writes its sites at run time; 50 with Change Sex
         # and Gender Presentation (vv2_gender_presentation), no executable byte -- its companion writes its draw and
         # conception sites at run time; 51-80 the island events' content controls -- Content Notes for Island
@@ -4235,7 +4235,7 @@ class StockIntegrationTests(unittest.TestCase):
             "vv2_empty_stew_pot",
             # Adults Dropped on Mushrooms or Collectibles Are Confused: companion only, no executable bytes.
             "vv2_adult_confused",
-            # Children Play Tag and Build Sandcastles: companion only, no executable bytes.
+            # More Children Behaviors: companion only, no executable bytes.
             "vv2_children_play",
             # The island events' content controls: names in the installed patches' list, no executable bytes.
             "vv2_island_event_content_notes",

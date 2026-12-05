@@ -1,4 +1,4 @@
-"""Write the five "Children Play Tag and Build Sandcastles" rows (the owner, 2026-11-14: "children should be able to
+"""Write the five "More Children Behaviors" rows (the owner, 2026-11-14: "children should be able to
 play tag and build sandcastles in VV1-VV4."; "don't need any art for sandcastles. but the children should build
 sandcastles near the ocean in each game if they don't already do that."; tag is a normal play choice like
 sandcastles, and The Lost Children's and New Believers' own tag comes up as often; "all children should participate
@@ -45,11 +45,11 @@ PICK = {1: 0x4479B0, 2: 0x45EE00, 3: 0x45B9B0, 4: 0x465260, 5: 0x46E3F0}
 SITES = {1: (0x448299,), 2: (0x4618C9,), 3: (0x45C16A, 0x45BDC9, 0x4269C9), 4: (0x4658D7,), 5: (0x46F125,)}
 
 NAMES = {
-    1: "Children Play Tag and Build Sandcastles",
-    2: "Children Build Sandcastles (and Tag More Often)",
-    3: "Children Play Tag",
-    4: "Children Play Tag",
-    5: "Children Play Tag More Often",
+    1: "More Children Behaviors",
+    2: "More Children Behaviors",
+    3: "More Children Behaviors",
+    4: "More Children Behaviors",
+    5: "More Children Behaviors",
 }
 
 COMMON_TAIL = (
