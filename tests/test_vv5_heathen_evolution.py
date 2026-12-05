@@ -1232,6 +1232,94 @@ class LifeBridge(unittest.TestCase):
                 self.assertEqual(v.life_calls, [])
 
 
+FOOD = 0x51D34C
+HE_LIFE_HANDLED, HE_LIFE_DIES, HE_LIFE_STARVED = 2, 4, 8
+
+
+@unittest.skipIf(_skip(), _skip() or "")
+class DeathsFromLife(unittest.TestCase):
+    """The owner, 2026-12-04: "nonprotected heathens can die from events, starvation, disease like normal villagers."
+    and, on replacing them in a famine, "Only after food is back".  Heathen Life's HE_LIFE_DIES (HE_LIFE_STARVED: of
+    starvation) is a death by gone() with the game's cause; while the food store is 0 its replacement is owed, then
+    made once there is food, its Arrived record saying the real cause."""
+
+    def _village(self, food: int) -> tuple[Evo, int, int]:
+        v = Evo(life=True)
+        h = v.villager(1, heathen=True)
+        other = v.villager(9, heathen=True, name="Other")   # another Heathen alive: never from nothing
+        v.look(1)
+        v.put32(FOOD, food)
+        return v, h, other
+
+    def test_starvation_in_a_famine_is_replaced_only_after_food_is_back(self):
+        v, h, other = self._village(0)
+        v.life_answer = HE_LIFE_HANDLED | HE_LIFE_DIES | HE_LIFE_STARVED
+        v.put32(h + AGE, 601)
+        v.life_tick()
+        self.assertEqual(v.i32(h, HEALTH), 0, "died")
+        self.assertEqual(v.created, [], "no replacement while the food store is 0")
+        v.life_answer = HE_LIFE_HANDLED
+        v.put32(other + AGE, 601)
+        v.life_tick()
+        self.assertEqual(v.created, [], "still none")
+        self.assertEqual(v.u32(FOOD), 0, "the food store is never changed")
+        v.put32(FOOD, 50)
+        v.put32(other + AGE, 602)
+        v.life_tick()
+        self.assertEqual(len(v.created), 1)
+        self.assertEqual(v.arrived[-1][1], "Replaced a Heathen who died of starvation")
+
+    def test_a_death_of_disease_with_food_is_replaced_at_once(self):
+        v, h, _other = self._village(400)
+        v.life_answer = HE_LIFE_HANDLED | HE_LIFE_DIES
+        v.put32(h + AGE, 601)
+        v.life_tick()
+        self.assertEqual(v.i32(h, HEALTH), 0)
+        self.assertEqual(len(v.created), 1)
+        self.assertEqual(v.arrived[-1][1], "Replaced a Heathen who died of disease")
+
+
+@unittest.skipIf(_skip(), _skip() or "")
+class DeathByAnotherPath(unittest.TestCase):
+    """Approved 2026-12-04 as a bug fix: a stock island event's damage (AddHealth 0x4758F0, e.g. 0x416F49 or the
+    group harm 0x470BF0) can take an ordinary Heathen to 0 health without gone(); the next look gives it gone()'s
+    bookkeeping as an island event's loss (the replacement, the partner), leaving the health and the body as the
+    game left them.  A save's old bodies are never taken for new deaths, and a puzzle Heathen stays the stock
+    game's."""
+
+    def test_a_heathen_seen_alive_then_dead_is_replaced_as_an_event_loss(self):
+        v = Evo()
+        h = v.villager(1, heathen=True)
+        v.villager(9, heathen=True, name="Other")
+        v.look(1)                                         # seen alive
+        v.put32(h + HEALTH, 0)                            # a stock event's AddHealth took the last point
+        v.look(9)
+        self.assertEqual(len(v.created), 1)
+        self.assertEqual(v.arrived[-1][1], "Replaced a Heathen lost in an island event")
+        self.assertEqual(v.read(h + PRESENT, 1), b"\x01", "the body is the game's")
+        v.look(9)
+        self.assertEqual(len(v.created), 1, "once")
+
+    def test_an_old_body_in_a_save_is_never_a_new_death(self):
+        v = Evo()
+        h = v.villager(1, heathen=True)
+        v.villager(9, heathen=True, name="Other")
+        v.put32(h + HEALTH, 0)                            # dead before the village was opened
+        v.look(9)
+        v.look(9)
+        self.assertEqual(v.created, [])
+
+    def test_a_puzzle_heathen_stays_the_stock_games(self):
+        v = Evo()
+        h = v.villager(1, heathen=True, role=12)
+        v.villager(9, heathen=True, name="Other")
+        v.look(1)
+        v.put32(h + HEALTH, 0)
+        v.look(9)
+        self.assertEqual(v.created, [])
+        self.assertEqual(v.i32(h, ROLE), 12)
+
+
 class OfflineFiles(unittest.TestCase):
     def test_copy_slot_retags_the_couples_file(self):
         import vv_copy_slot

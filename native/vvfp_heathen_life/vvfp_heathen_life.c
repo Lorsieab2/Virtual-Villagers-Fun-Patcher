@@ -2343,22 +2343,73 @@ static void heal(int index, unsigned char *patient) {
     }
 }
 
-static void life_unit(int index, unsigned char *record) {
+/* DEATHS AND THE FOOD (the owner, 2026-12-04: "nonprotected heathens can die from events, starvation, disease like
+   normal villagers.", "let's say that the heathens "have" the same amount of food in their village as the believers.
+   so if the believers starve so do the heathens.", "Chief anf protected heathens can only die of Old age.", "Puzzle
+   heathens can't get disease besides the sick heathen puzzle. And they cant starve"; show roles: "Protected").
+   A MORTAL Heathen is an ordinary one (role 0..11) who holds no Chief's or Master's role, real or for show
+   (HE_LIFE_HELD); every other Heathen is protected and keeps the life below as before (no starvation, a sick one
+   never below the floor, no new sickness for a show role).  A mortal Heathen's unit is the believers' own
+   (0x472C90), reading the village's food store [0x51D34C] and never changing it -- the Heathens eat nothing of it:
+     low food     0x472D66..0x472D97: at 500 or less, on rand(100) >= 50 (no meal) then rand(100) < 30, one point
+                  (cause 1, Starvation);
+     no food      0x472DFB..0x472E4B: at 0 or less, on rand(100) <= 75, on the hardest difficulty (+0x17D54 = 2),
+                  or when the record's counter +0x1B94 is a multiple of 6, one point (cause 1); then
+                  0x472E50..0x472E9B: at 20 or less with that counter odd and no multiple of 6, rand(100) <= 30, one
+                  back;
+     sickness     0x472EA0..0x472ED1: sick, rand(100) <= 60 and (above 20 or rand(100) <= 30), one point (cause 0,
+                  Disease) -- no floor;
+     getting well 0x472EE2: only while there is food (above 0) and not sick.
+   The last point is never written: the unit answers HE_LIFE_DIES (with HE_LIFE_STARVED for cause 1) and Heathen
+   Aging's gone() makes the death, so the grave, the Death record and its cause, the skin tone line and the
+   statistics (Heathens never count) follow its one path. */
+#define G_FOOD 0x51D34Cu
+#define LOW_FOOD 500
+#define R_COUNTER 0x1B94u
+#define HARDEST 2
+
+static int hardest(void) {
+    const unsigned char *game = ((game_fn)(UINT_PTR)G_GAME)();
+    return game != NULL && *(const int *)(game + G_DIFFICULTY) == HARDEST;
+}
+
+static int life_unit(int index, unsigned char *record) {
     int health = i32(record, R_HEALTH), was = health, sick = record[R_SICK] != 0 && ordinary(record);
+    int mortal = ordinary(record) && !held(index, record), cause = -1;
+    int food = *(const volatile int *)(UINT_PTR)G_FOOD;
     paced(record, index);
     ++g_units[index];
     train_sync();
-    if (sick && rnd(100) <= 60 && (health > 20 || rnd(100) <= 30) && health > g_floor) {
+    if (mortal) {
+        int counter = i32(record, R_COUNTER);
+        if (food <= LOW_FOOD && rnd(100) >= 50 && rnd(100) < 30 && --health <= 0) {
+            cause = 1;
+        }
+        if (cause < 0 && food <= 0 && (rnd(100) <= 75 || hardest() || counter % 6 == 0)) {
+            if (--health <= 0) {
+                cause = 1;
+            } else if (health <= 20 && counter % 2 == 1 && counter % 6 != 0 && rnd(100) <= 30) {
+                health += 1;
+            }
+        }
+        if (cause < 0 && sick && rnd(100) <= 60 && (health > 20 || rnd(100) <= 30) && --health <= 0) {
+            cause = 0;
+        }
+        if (cause >= 0) {
+            g_practice[index] = 0;
+            return HE_LIFE_DIES | (cause == 1 ? HE_LIFE_STARVED : 0);    /* health left as it was: gone() */
+        }
+    } else if (sick && rnd(100) <= 60 && (health > 20 || rnd(100) <= 30) && health > g_floor) {
         health -= 1;                                      /* 0x472ED1, never below the floor */
     }
-    if (!sick && (!elder(record) || rnd(100) < 20)) {
+    if (!sick && (!mortal || food > 0) && (!elder(record) || rnd(100) < 20)) {
         health = health + 1 > 100 ? 100 : health + 1;     /* 0x472F65..0x472F77 */
     }
     if (health != was && health > 0) {
         *(int *)(record + R_HEALTH) = health;
     }
     if (!sick) {
-        if (ordinary(record) && onset(record)) {
+        if (mortal && onset(record)) {
             record[R_SICK] = 1;
             forget_visits_of(index);
             if (record[R_HELD] == 0 && !in_encounter(record)) {
@@ -2378,6 +2429,7 @@ static void life_unit(int index, unsigned char *record) {
         }
     }
     g_practice[index] = 0;
+    return 0;
 }
 
 /* ---- the exports ------------------------------------------------------------------------------------------ */
@@ -2386,7 +2438,7 @@ static void life_unit(int index, unsigned char *record) {
    (HE_LIFE_IDLE) for a living aging Heathen; HE_LIFE_ROW must be set.  HE_LIFE_KEEP_SICK | HE_LIFE_HANDLED, or 0
    for the stock rule. */
 int __stdcall VvfpHeathenLifeUnit(unsigned char *record, int flags) {
-    int answer = 0, index;
+    int answer = 0, index, dies = 0;
     if (!g_installed || (flags & HE_LIFE_ROW) == 0 || record == NULL) {
         return 0;
     }
@@ -2404,11 +2456,11 @@ int __stdcall VvfpHeathenLifeUnit(unsigned char *record, int flags) {
         if ((flags & 0xFF) == HE_LIFE_UNIT) {
             g_held[index] = (flags & HE_LIFE_HELD) != 0;  /* a Chief or Master for show: no job */
             g_held_who[index] = identity(record);
-            life_unit(index, record);
+            dies = life_unit(index, record);
         }
         /* (the owner, 2026-12-04: "Puzzle heathens = vanilla game. Don't alter their puzzles or curing behavior":
            a puzzle Heathen's sick byte is never kept, so the stock skip 0x472CC0..0x472CD2 clears it as ever) */
-        answer = (record[R_SICK] != 0 && ordinary(record) ? HE_LIFE_KEEP_SICK : 0) | HE_LIFE_HANDLED;
+        answer = (record[R_SICK] != 0 && ordinary(record) ? HE_LIFE_KEEP_SICK : 0) | HE_LIFE_HANDLED | dies;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         answer = 0;
     }

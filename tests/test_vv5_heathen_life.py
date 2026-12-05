@@ -586,7 +586,9 @@ class Sickness(_Base):
                 camp.unit(r)
             self.assertFalse(camp.sick(r), role)
 
-    def test_a_sick_heathen_never_drops_below_the_floor_and_gets_well_alone(self):
+    def test_a_sick_protected_heathen_never_drops_below_the_floor_and_gets_well_alone(self):
+        # Protected (a Chief or Master for show, HE_LIFE_HELD): the owner, 2026-12-04, "Chief anf protected heathens
+        # can only die of Old age." -- the floor stays for them; an ordinary Heathen is mortal (Deaths).
         for options, floor in ((None, 21), ("sick_floor=40\n", 40)):
             with self.subTest(floor=floor):
                 camp = Camp(options=options)
@@ -594,7 +596,7 @@ class Sickness(_Base):
                 camp.write(r + SICK, b"\x01")
                 lowest, units = 100, 0
                 while camp.sick(r) and units < 5000:
-                    camp.unit(r)
+                    camp.unit(r, HE_LIFE_UNIT | HE_LIFE_ROW | HE_LIFE_HELD)
                     units += 1
                     lowest = min(lowest, camp.i32(r, HEALTH))
                 self.assertFalse(camp.sick(r), "no Heathen can heal: well on their own")
@@ -613,6 +615,83 @@ class Sickness(_Base):
         text = SOURCE.read_text(encoding="utf-8")
         self.assertNotIn("0x1B90", text)
         self.assertNotIn("R_SEX", text)
+
+
+HE_LIFE_DIES, HE_LIFE_STARVED = 4, 8
+
+
+@unittest.skipIf(_skip(), _skip() or "")
+class Deaths(_Base):
+    """The owner, 2026-12-04: "nonprotected heathens can die from events, starvation, disease like normal villagers.",
+    "let's say that the heathens "have" the same amount of food in their village as the believers. so if the
+    believers starve so do the heathens." ("yes"), "Chief anf protected heathens can only die of Old age.", "Puzzle
+    heathens can't get disease besides the sick heathen puzzle. And they cant starve", and show roles: "Protected".
+    The believers' own unit (0x472D66..0x472F77) for an ordinary Heathen, reading the food store and never changing
+    it; the last point is never written -- HE_LIFE_DIES (HE_LIFE_STARVED: cause 1) tells Heathen Aging."""
+
+    def _until_dead(self, camp: Camp, r: int, units: int, flags: int = HE_LIFE_UNIT | HE_LIFE_ROW,
+                    keep_sick: bool = False) -> int:
+        for _ in range(units):
+            camp.write(r + SICK, b"\x01" if keep_sick else b"\x00")   # one cause at a time
+            answer = camp.unit(r, flags)
+            self.assertGreater(camp.i32(r, HEALTH), 0, "the last point is never written here")
+            if answer & HE_LIFE_DIES:
+                return answer
+        return 0
+
+    def test_with_food_nobody_starves(self):
+        camp = Camp()
+        r = camp.villager(3, health=100)
+        self.assertEqual(self._until_dead(camp, r, 2000), 0)
+        self.assertEqual(camp.u32(FOOD), 4000, "the food store is never changed")
+
+    def test_without_food_an_ordinary_heathen_starves_and_the_store_is_untouched(self):
+        camp = Camp()
+        camp.put32(FOOD, 0)
+        r = camp.villager(3, health=12)
+        answer = self._until_dead(camp, r, 2000)
+        self.assertEqual(answer & (HE_LIFE_DIES | HE_LIFE_STARVED), HE_LIFE_DIES | HE_LIFE_STARVED)
+        self.assertEqual(camp.u32(FOOD), 0)
+
+    def test_low_food_starves_as_the_believers_0x472d97(self):
+        camp = Camp()
+        camp.put32(FOOD, 300)
+        r = camp.villager(3, health=1)
+        answer = 0
+        for _ in range(400):                                # at 1 each unit: the meal's 15% takes it (0x472D97)
+            camp.write(r + HEALTH, struct.pack("<i", 1))
+            camp.write(r + SICK, b"\x00")
+            answer = camp.unit(r)
+            if answer & HE_LIFE_DIES:
+                break
+        self.assertEqual(answer & (HE_LIFE_DIES | HE_LIFE_STARVED), HE_LIFE_DIES | HE_LIFE_STARVED)
+        self.assertEqual(camp.u32(FOOD), 300)
+
+    def test_an_ordinary_heathen_can_die_of_disease(self):
+        camp = Camp()
+        r = camp.villager(3, health=6)
+        answer = self._until_dead(camp, r, 3000, keep_sick=True)
+        self.assertEqual(answer & (HE_LIFE_DIES | HE_LIFE_STARVED), HE_LIFE_DIES, "cause 0, Disease")
+
+    def test_protected_heathens_never_starve_or_die_of_sickness(self):
+        cases = [(role, HE_LIFE_UNIT | HE_LIFE_ROW) for role in range(12, 18)]
+        cases.append((0, HE_LIFE_UNIT | HE_LIFE_ROW | HE_LIFE_HELD))            # a Chief or Master for show
+        for role, flags in cases:
+            with self.subTest(role=role, flags=flags):
+                camp = Camp()
+                camp.put32(FOOD, 0)
+                r = camp.villager(3, role=role, health=25)
+                self.assertEqual(self._until_dead(camp, r, 1500, flags), 0)
+                self.assertFalse(camp.sick(r) and role != 0, "no new sickness for a puzzle Heathen")
+                self.assertGreaterEqual(camp.i32(r, HEALTH), 21)
+                self.assertEqual(camp.u32(FOOD), 0)
+
+    def test_a_show_role_never_falls_sick(self):
+        camp = Camp()
+        r = camp.villager(3, age=1200)                      # an elder at Medicine 1: sick soon if ordinary
+        for _ in range(1500):
+            camp.unit(r, HE_LIFE_UNIT | HE_LIFE_ROW | HE_LIFE_HELD)
+        self.assertFalse(camp.sick(r))
 
 
 @unittest.skipIf(_skip(), _skip() or "")
