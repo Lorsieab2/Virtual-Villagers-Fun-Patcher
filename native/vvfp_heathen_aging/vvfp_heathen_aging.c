@@ -278,6 +278,8 @@ static int g_tick_result;
 
 /* Living believers the age credit has seen, by slot. */
 static unsigned int g_seen[256];
+static unsigned int g_alive_who[256];      /* catch_dead: each living ordinary aging Heathen seen, by record */
+static void catch_dead(void);
 
 static int g_body_count;                   /* the Heathen bodies watched (watch_graves, below) */
 static int g_roster_known;                 /* the last roster look (follow_identities, below) */
@@ -345,6 +347,16 @@ static int puzzle_of_role(int role) {
 }
 
 #define LAST_HEATHEN 25                /* The Last Heathen (CConvertLastHeathenPuzzle) */
+#define MOMMY_PUZZLE 17
+
+static int puzzle_done(int puzzle);
+
+/* The Heathen Mommy while her puzzle is unsolved: the infant she carries is the puzzle's (create_role, mommy_infant),
+   so she never pairs, embraces or conceives (the owner, 2026-12-04: "Puzzle heathens = vanilla game", and for the
+   Mommy "After her puzzle"); once it is solved she is a Heathen like any other of her age. */
+static int mommy_waits(const unsigned char *r) {
+    return *(const int *)(r + R_ROLE) == 17 && !puzzle_done(MOMMY_PUZZLE);
+}
 
 static int puzzle_done(int puzzle) {
     return *(const volatile int *)(UINT_PTR)(G_PUZZLE_PROGRESS + (unsigned int)puzzle * 8u)
@@ -711,6 +723,7 @@ static void keep_known(void) {
         g_clock_index = -1;
         g_clock_units = 0;
         memset(g_seen, 0, sizeof g_seen);
+        memset(g_alive_who, 0, sizeof g_alive_who);
         read_known(slot);
         if (g_evo) {
             read_couples(slot);
@@ -936,6 +949,7 @@ static int __cdecl credit(unsigned char *record, int units) {
             g_kept_at = GetTickCount();
             keep_known();
             follow_identities();
+            catch_dead();                  /* a death by another path (a stock event's damage) */
             watch_graves();
             if (owed_count() > 0) {
                 pay_owed();
@@ -1205,8 +1219,8 @@ static void roll_mask(int *orange, int *red) {
 
 /* ---- couples (decision 15) ----------------------------------------------------------------------------------
 
-   A couple is two living adult Heathens of either sex (14 or older; never the Heathen Mommy, whose infant
-   is her puzzle's), neither in a couple, not kin.  KIN, by the records alone (never a scan of names for
+   A couple is two living adult Heathens of either sex (14 or older; the Heathen Mommy only once her puzzle
+   is solved, her infant being the puzzle's until then), neither in a couple, not kin.  KIN, by the records alone (never a scan of names for
    parents): one is the other's parent (the child's father or mother name, head and body are the parent's own),
    or they share a mother or a father (the same parent name, head and body on both: full and half siblings).
    Founders, the camp's own, arrivals and the Barrel's Heathens keep no parents, so they are no one's kin.  A
@@ -1255,9 +1269,9 @@ static int kin(const unsigned char *a, const unsigned char *b) {
 static int ages(const unsigned char *record);
 static int could_conceive(const unsigned char *woman);
 
-/* An adult Heathen of either sex who may pair (never the Heathen Mommy, whose infant is her puzzle's). */
+/* An adult Heathen of either sex who may pair (the Heathen Mommy only once her puzzle is solved: mommy_waits). */
 static int pairable(const unsigned char *r) {
-    return r[R_FACTION] != 0 && living(r) && ages(r) && i32(r, R_AGE) >= ADULT && i32(r, R_ROLE) != 17;
+    return r[R_FACTION] != 0 && living(r) && ages(r) && i32(r, R_AGE) >= ADULT && !mommy_waits(r);
 }
 
 /* The couples' records found again; a couple one of whom is no longer a living Heathen here ends. */
@@ -1939,6 +1953,20 @@ static int g_replace_faith;
 static const char *g_replace_words;   /* the Arrived record's words (NULL: old age) */
 static const char *const REPLACED_OLD_AGE = "Replaced a Heathen who died of old age";
 static const char *const REPLACED_EVENT = "Replaced a Heathen lost in an island event";
+#define CAUSE_DISEASE 0                   /* the game's causes (0x4758F0's second argument) */
+#define CAUSE_STARVATION 1
+static int g_replace_cause = -1;          /* CAUSE_DISEASE or CAUSE_STARVATION: the Arrived record's words; -1 other */
+#define G_FOOD 0x51D34Cu                  /* the village's food store: read only */
+
+static int village_food(void) {
+    return *(const volatile int *)(UINT_PTR)G_FOOD;
+}
+
+static const char *replaced_words(void) {
+    return g_replace_cause == CAUSE_DISEASE ? vv5_word_replaced_disease()
+        : g_replace_cause == CAUSE_STARVATION ? vv5_word_replaced_starvation()
+        : vv5_word_replaced(g_replace_words == REPLACED_EVENT);
+}
 
 static int create_ordinary(int role, int orange, int red) {
     int faith = g_replace_faith;
@@ -1958,7 +1986,7 @@ static int replace(int role, unsigned char orange, unsigned char red) {
         return 0;
     }
     /* the words in the Guardians of Isola wording with the rewrite on (shared/isolan_log_words.h) */
-    tell_arrived(index, vv5_word_replaced(g_replace_words == REPLACED_EVENT));
+    tell_arrived(index, replaced_words());
     return 1;
 }
 
@@ -1968,12 +1996,15 @@ static int replace(int role, unsigned char orange, unsigned char red) {
    (6), the role (0-5). */
 #define OWED_EVENT 0x10000u
 #define OWED_CHILD 0x20000u   /* bit 17: a camp child who grew up, replaced by a child (replace_child) */
+#define OWED_DISEASE 0x40000u /* bit 18: died of disease -- paid only while the village has food */
+#define OWED_STARVED 0x80000u /* bit 19: died of starvation -- likewise */
 static int g_owing_child;
 
 static unsigned int owed_pack(int role, int orange, int red, int faith, int number) {
     return 0x80000000u | ((unsigned int)(number & 0xFF) << 20) | ((unsigned int)(-faith & 0xFF) << 8)
         | ((unsigned int)(red != 0) << 7) | ((unsigned int)(orange != 0) << 6) | (unsigned int)(role & 0x3F)
-        | (g_replace_words == REPLACED_EVENT ? OWED_EVENT : 0u) | (g_owing_child ? OWED_CHILD : 0u);
+        | (g_replace_words == REPLACED_EVENT ? OWED_EVENT : 0u) | (g_owing_child ? OWED_CHILD : 0u)
+        | (g_replace_cause == CAUSE_DISEASE ? OWED_DISEASE : g_replace_cause == CAUSE_STARVATION ? OWED_STARVED : 0u);
 }
 
 /* ---- a camp child who grows up (the owner, 2026-11-26: "if the heathen children age up immediately spawn
@@ -2083,15 +2114,21 @@ static void pay_owed(void) {
     for (i = g_known_count; i-- > 0 && free_records() > 0;) {
         if (g_known[i].kind == KIND_OWED && (g_known[i].identity & OWED_CHILD) == 0) {
             unsigned int packed = g_known[i].identity;
+            if ((packed & (OWED_DISEASE | OWED_STARVED)) != 0 && village_food() <= 0) {
+                continue;                          /* "Only after food is back" (the owner) */
+            }
             g_replace_faith = -(int)((packed >> 8) & 0xFF);
             g_replace_words = (packed & OWED_EVENT) ? REPLACED_EVENT : REPLACED_OLD_AGE;   /* the real cause */
+            g_replace_cause = (packed & OWED_DISEASE) ? CAUSE_DISEASE : (packed & OWED_STARVED) ? CAUSE_STARVATION : -1;
             if (!replace((int)(packed & 0x3F), (unsigned char)((packed >> 6) & 1), (unsigned char)((packed >> 7) & 1))) {
                 g_replace_faith = 0;
                 g_replace_words = NULL;
+                g_replace_cause = -1;
                 return;
             }
             g_replace_faith = 0;
             g_replace_words = NULL;
+            g_replace_cause = -1;
             known_drop(packed, KIND_OWED);
             i = g_known_count;             /* the list moved */
         }
@@ -2136,9 +2173,14 @@ static void tell_died(int index, int cause) {
 #define HA_TAKEN 1
 static void copy_name(unsigned char *to, const unsigned char *from, unsigned int cap);
 
+static int g_dead_already;                /* catch_dead: the health and the body are the game's, untouched */
+
 static int gone(unsigned char *record, int how, int cause) {
     known_drop(identity(record), KIND_EXPECTING);
     forget_partner(rec_index(record));     /* before a replacement can take the record */
+    if (rec_index(record) >= 0 && rec_index(record) < 256) {
+        g_alive_who[rec_index(record)] = 0u;           /* this path, never catch_dead's too */
+    }
     int role = i32(record, R_ROLE);
     int faith = i32(record, R_FAITH);
     unsigned char orange = record[R_ORANGE], red = record[R_RED];
@@ -2157,7 +2199,9 @@ static int gone(unsigned char *record, int how, int cause) {
         g_mommy_parent_head = i32(record, R_BABY_FATHER_HEAD);
         g_mommy_parent_body = i32(record, R_BABY_FATHER_BODY);
     }
-    if (body) {
+    if (g_dead_already) {
+        /* (catch_dead: an ordinary Heathen only -- a puzzle Heathen's death stays the stock game's) */
+    } else if (body) {
         int deaths = *(volatile int *)(UINT_PTR)G_DEATHS_STAT;
         /* the game's own causes are 0..4 and -1; an island event's (Cause of Death's 5) is told by the event */
         ((tc2_fn)(UINT_PTR)G_SET_HEALTH)(record + R_HEALTH_BLOCK, NULL, 0, cause >= -1 && cause <= 4 ? cause : -1);
@@ -2193,12 +2237,17 @@ static int gone(unsigned char *record, int how, int cause) {
     }
     g_replace_faith = !former && (faith == -5 || faith == -9 || faith == -16 || faith == -23 || faith == -30)
         ? faith : 0;
-    if (how == HA_TAKEN || !replace(role, orange, red)) {
+    /* A death of disease or starvation (Heathen Life's DEATHS AND THE FOOD) is replaced only while the village has
+       food (the owner, 2026-12-04: "Only after food is back"): otherwise owed, paid once the food store is above 0. */
+    g_replace_cause = how == HA_DIED && g_replace_words != REPLACED_EVENT
+        && (cause == CAUSE_DISEASE || cause == CAUSE_STARVATION) ? cause : -1;
+    if (how == HA_TAKEN || (g_replace_cause >= 0 && village_food() <= 0) || !replace(role, orange, red)) {
         /* An island event's disappearance (Codex on #852): its record is the caller's to log next, and the Cause of
            Death companion needs it as it was left -- the presence byte cleared -- so the replacement is owed, made
            at the next look (pay_owed), never in the record before the Disappeared record is written. */
         owe(role, orange, red, g_replace_faith);
     }
+    g_replace_cause = -1;
     g_replace_faith = 0;
     g_mommy_parent_name[0] = 0;
     return body ? 2 : 1;
@@ -2207,6 +2256,43 @@ static int gone(unsigned char *record, int how, int cause) {
 /* Old age took the Heathen in `record` (the roll said so). */
 static void died(unsigned char *record) {
     (void)gone(record, HA_DIED, 2);
+}
+
+/* A DEATH BY ANOTHER PATH (approved 2026-12-04 as a bug fix): a stock island event's AddHealth (0x4758F0, e.g. the
+   damage at 0x416F49, or the group harm 0x470BF0, which has no faction test) can take an ordinary Heathen drawn for
+   it to 0 health without ever coming through gone(), so no replacement was made and the partner, the pregnancy and
+   a show role stayed on the dead.  A living ordinary (role 0..11) aging Heathen seen at one look and dead at a
+   later one, by no path of this companion's, gets gone()'s bookkeeping as an island event's loss -- the health, the
+   cause and the body stay the game's.  Only Heathens seen alive since the village was opened: a save's old bodies
+   are never taken for new deaths. */
+static void catch_dead(void) {
+    unsigned int i;
+    if (!g_evo) {
+        return;
+    }
+    for (i = 0; i < g_slots && i < 256u; ++i) {
+        unsigned char *r = rec_at((int)i);
+        unsigned int who;
+        int role;
+        if (r[R_FACTION] == 0 || r[R_PRESENT] == 0 || r[R_LOOKALIKE] != 0) {
+            g_alive_who[i] = 0u;
+            continue;
+        }
+        who = identity(r);
+        role = i32(r, R_ROLE);
+        if (i32(r, R_HEALTH) > 0) {
+            g_alive_who[i] = ages(r) && role >= 0 && role <= 11 ? who : 0u;
+            continue;
+        }
+        if (who != 0u && g_alive_who[i] == who) {
+            g_alive_who[i] = 0u;
+            g_dead_already = 1;
+            g_replace_words = REPLACED_EVENT;
+            (void)gone(r, HA_DIED, -1);
+            g_replace_words = NULL;
+            g_dead_already = 0;
+        }
+    }
 }
 
 /* ---- babies (the tribe row) -------------------------------------------------------------------------------- */
@@ -2353,7 +2439,7 @@ static void deliver(unsigned char *mother) {
 
 /* A Heathen woman this companion ages who could conceive now: 14 to 45, not expecting, not the Heathen Mommy. */
 static int could_conceive(const unsigned char *woman) {
-    return i32(woman, R_SEX) == 1 && i32(woman, R_ROLE) != 17 && i32(woman, R_PREGNANT) == 0
+    return i32(woman, R_SEX) == 1 && !mommy_waits(woman) && i32(woman, R_PREGNANT) == 0
            && i32(woman, R_AGE) >= ADULT && i32(woman, R_AGE) <= BIRTH_LAST;
 }
 
@@ -2426,7 +2512,7 @@ static int __cdecl unit(unsigned char *record) {
         }
         if (g_tribe_row || g_events_row) {
             int conceived = i32(record, R_PREGNANT);
-            if (conceived != 0 && i32(record, R_ROLE) != 17 && conceived + DELIVERY < processed
+            if (conceived != 0 && !mommy_waits(record) && conceived + DELIVERY < processed
                 && known_find(identity(record), KIND_EXPECTING) >= 0 && (g_evo || !puzzle_done(LAST_HEATHEN))) {
                 deliver(record);           /* (decision 2: with the expansion, after The Last Heathen too) */
             } else if (conceived == 0 && g_tribe_row) {
@@ -2435,7 +2521,11 @@ static int __cdecl unit(unsigned char *record) {
         }
         if (g_life != NULL) {
             /* (the Chief and the Masters, real or for show, stay out of the even share of jobs) */
-            (void)g_life(record, HE_LIFE_UNIT | row | (row != 0 && held_role(record) != 0 ? HE_LIFE_HELD : 0));
+            int life = g_life(record, HE_LIFE_UNIT | row | (row != 0 && held_role(record) != 0 ? HE_LIFE_HELD : 0));
+            if (row != 0 && (life & HE_LIFE_DIES) != 0 && living(record)) {
+                /* an ordinary Heathen's last point, of disease or starvation (Heathen Life's DEATHS AND THE FOOD) */
+                (void)gone(record, HA_DIED, (life & HE_LIFE_STARVED) != 0 ? CAUSE_STARVATION : CAUSE_DISEASE);
+            }
         }
     } __except (EXCEPTION_EXECUTE_HANDLER) {
     }
@@ -2617,6 +2707,7 @@ void __stdcall VvfpHeathenAgingVillageReset(int game, int slot) {
     g_roster_known = 0;
     forget_village_evo();                  /* the couples too (their folder goes with the slot's), the cache */
     memset(g_seen, 0, sizeof g_seen);
+    memset(g_alive_who, 0, sizeof g_alive_who);
 }
 
 /* heathen_evo.h section 3: the record index of the living partner of the Heathen in record `index`, or -1. */

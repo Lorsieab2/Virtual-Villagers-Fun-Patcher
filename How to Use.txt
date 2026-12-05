@@ -1750,15 +1750,29 @@ of its own:
   first. A show Chief who joins your tribe becomes a real Retired Chief.
 - Heathens fall sick by the believers' rule; ordinary Heathens with Healing
   skill heal them, never the puzzle's Heathen Doctor; with nobody able they
-  get well on their own. A sick Heathen never dies of it and never drops
-  below 21 health. Heathen cures never count in People Cured. They never eat
-  from your food store and never starve.
+  get well on their own. A sick Heathen rests at the camp, or at the
+  hospital once the Pain Totem is solved. Heathen cures never count in
+  People Cured.
+- Drop a villager on a sick blue-masked Heathen and they cure them first;
+  the next drop talks to them. Your healers never go to a Heathen on their
+  own.
+- Ordinary Heathens can die of disease and starvation like your villagers.
+  The camp has as much food as your village (they never eat from your food
+  store): when your villagers starve, so do they. Replacements come only
+  once there is food again. The Chief, the Masters (real or for show) and
+  the puzzle Heathens die only of old age: they never starve, the puzzle
+  Heathens never catch the new sickness, and a protected Heathen who is
+  sick never drops below 21 health. Every puzzle stays as in the game.
+- Once her puzzle is solved, the Heathen Mommy pairs and has children like
+  any Heathen. A tribe of only the Chief and the Masters can grow again.
 - Idle adult Heathens sometimes do a show action (25% of their choices by
   default): harvesting noni, crops or fish once the puzzle that opens each
   is solved, taking nothing and carrying it to the encampment; visiting the
   pools, the Believer Idol, the science lab, the farm plots, and the Love
   Shack and Clothing Hut doors once built (no embrace, no clothes); a show
-  meal; praying at the mud hut. Only what believers of their age do:
+  meal; praying at the mud hut; studying medicine by the hospital (after the
+  Pain Totem) and your villagers' exercise laps, where believers practice
+  Healing and Building. Only what believers of their age do:
   children play in the nursery while someone teaches there.
 - Skills grow by practice, Devotion included, with the village's Learning
   tech as for believers (no trophies); a Heathen keeps them on joining your

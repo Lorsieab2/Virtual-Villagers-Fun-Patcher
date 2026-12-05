@@ -83,6 +83,9 @@
        of the tribe's even share of jobs.
        Returns HE_LIFE_KEEP_SICK (bit 0): keep the record's sick byte this pass (Heathen Aging then skips the stock
        Heathen skip that clears it), and HE_LIFE_HANDLED (bit 1): Heathen Life did its part.  0: the stock rule.
+       With HE_LIFE_UNIT also HE_LIFE_DIES (bit 2): the unit took the last of the health of an ordinary, unprotected
+       Heathen (health left as it was, never 0 here), of disease, or of starvation with HE_LIFE_STARVED (bit 3);
+       Heathen Aging then lets them die by its own gone() with the game's cause 0 or 1.
      VvfpHeathenAgingCoupleOf (exported by Heathen Aging):
          int __stdcall VvfpHeathenAgingCoupleOf(int index);
        the record index of the living partner of the Heathen in record `index`, or -1 (none, not installed).
@@ -201,6 +204,8 @@
 #define HE_LIFE_HELD 0x200
 #define HE_LIFE_KEEP_SICK 1
 #define HE_LIFE_HANDLED 2
+#define HE_LIFE_DIES 4
+#define HE_LIFE_STARVED 8
 typedef int (__stdcall *he_life_unit_fn)(unsigned char *record, int flags);
 
 #define HE_AGING_DLL "VVFP Heathen Aging.dll"

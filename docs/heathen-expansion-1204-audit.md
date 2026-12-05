@@ -148,3 +148,52 @@ They are now in `_patcher_owned_companion_keys` (`src/vv_fun_patcher.py`). Test:
 4. The lab now needs the Knowing Totem down, as it does for the believers' work.
 5. Top-up arrivals use the usual "Arrived at the Heathen camp" records.
 6. Shrine masks: a follow-up with a live look at the screen (see rule 11).
+
+## Follow-up: deaths, food, cures, the hospital, the believers' spots (branch feat/heathen-followup-1204)
+
+### The owner's words (verbatim)
+
+> sick heathens can go to the hospital to rest or the camp.
+
+> heathens can go to typical spots to practice their skills.
+
+> nonprotected heathens can die from events, starvation, disease like normal villagers.
+
+> let's say that the heathens "have" the same amount of food in their village as the believers. so if the
+> believers starve so do the heathens.
+
+(confirmed: "yes")
+
+> and the heathen population can recover from just the masters and the chief.
+
+> oh and believers cure sickness from heathens before speaking to them
+
+> manual drop only for curing sick heathens
+
+> oh and heathen parents can embrace heathens and conceive children
+
+> including the heathen mommy
+
+> Chief anf protected heathens can only die of Old age.
+
+> That includes the puzzle sick heathen
+
+> Puzzle heathens can't get disease besides the sick heathen puzzle. And they cant starve
+
+The owner's answers to the questions: the Mommy "After her puzzle"; replacements of starved or diseased Heathens
+"Only after food is back"; Heathen doctors and the self-cure "Keep them"; show roles "Protected". Decided by the
+coordinator: low food hurts ordinary Heathens exactly as believers; "the drop cure matches stock. A drop cures
+only the sick colors that stock cures for believers; nothing extra"; the catch-all below is a real bug fix.
+
+### Rule by rule
+
+| # | Rule | Status | Evidence |
+|---|------|--------|----------|
+| F1 | The tribe recovers from only the Chief and the Masters | **built** | Arrivals refill such a tribe; once their puzzles are solved the Chief and a Master pair and conceive (`RecoveryFromTheChiefAndMasters` in `tests/test_vv5_heathen_evolution.py`). |
+| F2 | Heathen parents embrace and conceive, the Mommy included | **built** | `mommy_waits()` in `vvfp_heathen_aging.c`: the Mommy stays vanilla until her puzzle (17) is solved, then pairs, embraces and conceives; her puzzle infant is never replaced. |
+| F3 | Unprotected Heathens die of disease and starvation; the camp has the village's food | **built** | `life_unit()` in `vvfp_heathen_life.c` runs the believers' low-food (0x472D66), no-food (0x472DFB) and disease (0x472EA0) rules for an ordinary Heathen, reading the store 0x51D34C and never changing it; recovery needs food (0x472EE2). At 0 health the bridge answers `HE_LIFE_DIES` (+ `HE_LIFE_STARVED`); Heathen Aging's `gone()` makes the death, grave and records. Replacements wait while food is 0 (`OWED_DISEASE`, `OWED_STARVED`); the Arrived record says "Replaced a Heathen who died of disease" / "... of starvation". |
+| F4 | The Chief, the Masters (real or for show) and puzzle Heathens die only of old age | **built** | Protected Heathens never starve, never die of disease, and keep the 21-health floor; puzzle Heathens (12..17) keep the stock skip, so no new sickness reaches them and the Sick Heathen puzzle is the game's own. Tests: `Deaths`, `PuzzleHeathensVanilla`. |
+| F5 | Believers cure a sick Heathen before talking, on a manual drop only | **built** | New splice at the drop handler's role test 0x443D1A: an ordinary, living, sick, blue Heathen goes to the believers' own drop cure 0x443DB6; the Heathen Doctor (12) and everyone else as stock (Fog Listening's 0x443D4D untouched). The healer's patient finder 0x470B40 still takes believers only. Test: `DropCure`. |
+| F6 | Sick Heathens rest at the hospital or the camp | **built** | The believers' sick rest 0x45C3A0 goes to the hospital (area 0x25) once the Pain Totem (11) is solved (0x45C3CE). A sick ordinary Heathen rests there on half of the sick looks while it is open and no believer is in it; else at the camp. Labels "Going to the hospital, sick", "Recovering at the hospital". Test: `HospitalRest`. |
+| F7 | Practice at the believers' usual spots | **built** (Healing, Building) / **camp** (Parenting) | Healing: "Studying medicine" (behaviour 0x65, 0x4552A0), started by the healer job when nobody is sick once the Pain Totem is solved (0x46CD24); walks between areas 0x24 and 0x25 without its herbs. Building: "Doing exercise" (behaviour 0x4E, 0x456E50, the adult chooser 0x46A839), its laps 0x82, 0x27, 0x73, 0x83, 0x45, 0x73 without the rock. Parenting stays at the camp: the believers practice it at the nursery (adults never go there) and by a story told to a child the player drops (0x443F18, behaviour 0x3B), never on their own. No route touches area 5 (the food bin / granary) or the Mausoleum (0x38, 0x7B). Test: `BelieversSpots`. |
+| F8 | A Heathen at 0 health by any other path is a death | **built** (bug fix) | `catch_dead()` in `vvfp_heathen_aging.c`: an ordinary Heathen seen alive and now at 0 health is recorded and replaced as a death once. Test: `DeathByAnotherPath`. |
