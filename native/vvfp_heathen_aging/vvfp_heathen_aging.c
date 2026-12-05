@@ -106,8 +106,9 @@
    events carry Heathens -- and adds, all drawn from this companion's own xorshift (never the game's rand):
      * VISIBLE EMBRACES, NURSING, THE TRIBE'S SIZE AND ITS MASKS (the owner, 2026-11-27/28; heathen_tribe.inc):
        a conception comes only through a visible embrace of a couple, or of a Heathen titled Parent with a Heathen
-       of the other sex who is not their kin -- about one for the whole tribe every 60 units (6 real hours on
-       Normal) at 1x of THE BIRTHS SLIDER (0.1x-10x, "VVFP Heathen Tribe Births.txt", 1x when missing), the
+       of the other sex who is not their kin -- 1 or 2 for the whole tribe every 60-200 units (6-20 hours of
+       village time: the owner, 2026-12-05) at 1x of THE BIRTHS SLIDER (0.1x-10x, "VVFP Heathen Tribe Births.txt",
+       1x when missing; a timer kept in the tribe file, run through every catch-up and Time Warp), the
        believers' own litter and Medicine rule; births go on after The Last Heathen while a Heathen woman and man
        are alive (decisions 1-3); the carrier nurses with the believers' mothers' routine until the birth; "Heathen
        tribe size", "Room kept for believers" and "How often the tribe changes" (the options file) bound and pace
@@ -269,6 +270,10 @@ static unsigned int g_change_tenths = HE_CHANGE_DEFAULT;   /* "How often the tri
 static unsigned int g_he_seed = 0x6D2B79F5u;
 static int g_clock_index = -1;         /* the record whose age credit is the village's clock (arrivals) */
 static unsigned int g_clock_units;     /* units it was credited since the last throttled pass */
+static int g_clock_expect;             /* its age as the credits so far leave it (clock_follow) */
+static int g_clock_pending;            /* the units of the credit under way, not yet added to its age */
+static unsigned int g_clock_who;       /* its identity at the last look, 0 none */
+static void clock_follow(void);
 static unsigned char *g_manager;
 static unsigned char *g_records;
 static unsigned int g_slots;
@@ -942,8 +947,11 @@ static int __cdecl credit(unsigned char *record, int units) {
     int answer = 1;
     __try {
         int index = rec_index(record);
+        g_clock_pending = 0;
         if (g_evo && index >= 0 && index == g_clock_index && units > 0) {
-            g_clock_units += (unsigned int)units;      /* the village's clock (arrivals) */
+            g_clock_units += (unsigned int)units;      /* the village's clock (the timers, the arrivals) */
+            g_clock_expect += units;
+            g_clock_pending = units;                   /* added to the age after this look */
         }
         if (GetTickCount() - g_kept_at >= HA_KEEP_MS) {
             g_kept_at = GetTickCount();
@@ -1703,6 +1711,7 @@ static void evo_pass(void) {
     if (g_file_slot == 0 || g_couple_blocked) {
         return;                            /* the village's couples are not known yet */
     }
+    clock_follow();                        /* a Time Warp's or a time skip's units too */
     roles_follow();
     retire_elders();                       /* the elders give their places to younger ones (not the Chief) */
     couples_refresh();
@@ -1723,6 +1732,32 @@ static void evo_pass(void) {
     }
 }
 
+/* THE VILLAGE'S CLOCK (heathen_evo.h section 2): the units the age credit gives the first living record (credit()),
+   and the units its age moved by any other path -- an Origins Time Warp or the Story / Cheat Upgrades' time skip
+   write the ages themselves, past the age credit (#850) -- so the timers run through every kind of catch-up.  A
+   record that is not the one last seen, or whose age went down, starts the count afresh. */
+static void clock_follow(void) {
+    const unsigned char *r;
+    int actual;
+    unsigned int who;
+    if (g_clock_index < 0 || (unsigned int)g_clock_index >= g_slots) {
+        g_clock_who = 0u;
+        return;
+    }
+    r = rec_at(g_clock_index);
+    if (!living(r)) {
+        g_clock_who = 0u;
+        return;
+    }
+    who = identity(r);
+    actual = i32(r, R_AGE) + g_clock_pending;          /* the credit adds its own units after this look */
+    if (who == g_clock_who && actual > g_clock_expect) {
+        g_clock_units += (unsigned int)(actual - g_clock_expect);
+    }
+    g_clock_who = who;
+    g_clock_expect = actual;
+}
+
 /* The dead Heathen Mommy's own infant's other parent (gone() keeps it for her replacement's). */
 static char g_mommy_parent_name[R_PARENT_NAME_CAP + 1];
 static int g_mommy_parent_head, g_mommy_parent_body;
@@ -1740,6 +1775,7 @@ static void forget_village_evo(void) {
     g_mommy_parent_head = g_mommy_parent_body = 0;
     g_clock_index = -1;
     g_clock_units = 0;
+    g_clock_who = 0u;
 }
 
 /* The Heathen Mommy's infant, as the restored puzzle makes her carry it: one infant by the game's own conception

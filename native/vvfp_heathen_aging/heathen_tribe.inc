@@ -35,9 +35,11 @@
    WHAT THIS DOES.
      EMBRACES (in place of the old invisible roll).  Only while "Heathen tribe size" is on (the owner, 2026-11-28:
      "heathen tribe growth off = no conceptions"; off, babies already on the way are still born and island events
-     still bring Heathens): on the village's clock, one roll a unit (the rates in heathen_evo.h section 2), about
-     one conception for the whole tribe every 60 units (6 real hours on Normal) at 1x.  A roll that comes up picks, at random, one pair who
-     may have a baby: a Heathen couple of a woman and a man, or a Heathen whose title says Parent (the Details
+     still bring Heathens): THE BIRTHS' TIMER (the owner, 2026-12-05: "heathens should have 1-2 babies every 6-20
+     hours"; heathen_evo.h section 2) waits 60-200 units of the village's clock at 1x (10 units an hour), then 1 or
+     2 conceptions are due, then it waits again; it stands still in a famine (food 0 or less) and while a
+     conception is due.  Each due conception picks, at random (a pair Heathen Life says embraces now first), one
+     pair who may have a baby: a Heathen couple of a woman and a man, or a Heathen whose title says Parent (the Details
      panel's rule: the highest skill by 0x4755C0, or the job's +0x1C74, is Parenting at 20 or more; the owner: "heathens
      whose skill says Parent can embrace eligible heathen candidates too") with any Heathen of the other sex who is
      not their kin; the woman 14 to 45 and not expecting, the man an adult; both living aging Heathens, not sick, not
@@ -48,7 +50,8 @@
      messages and the statistics' births.  At each look after (every 250 ms), when the two stand within
      EMBRACE_NEAR pixels: the conception, then both the believers' behaviour 7 into the Love Shack once it is built
      (project 23), else an embrace look where they stand (stopped, "Embracing", gesture 1, a wait, gesture 1).  An
-     embrace that has not met in EMBRACE_UNITS units, or whose pair is no longer free, is given up.  A look that
+     embrace that has not met in EMBRACE_UNITS units, or whose pair is no longer free, is given up, and its
+     conception is due again (an embrace never adds a conception: the timer alone gives them).  A look that
      brings more than CATCH_UP_UNITS units (the load-time catch-up) conceives at once, as the game's catch-up does.
      The CONCEPTION is the game's own 0x465E00, forced, with 0x467D20's baby skill and value, the woman the carrier:
      the litter is the believers' own Medicine rule (single below Medicine 3; 5.25% twins and 1.75% triplets at
@@ -76,7 +79,8 @@
      Elders' row a Heathen is never an Esteemed Elder), the puzzle Heathens their own titles.
 
    The tribe file: Data\Heathen Tribe\Heathen Tribe - Save <S>.dat (heathen_evo.h section 5), written through
-   sidecar_io.h; the Rascal caps drawn once from this companion's own numbers. */
+   sidecar_io.h; the Rascal caps drawn once from this companion's own numbers; the timers' waits left and the
+   conceptions due (version 2), so a reload goes on where the village was. */
 
 #ifndef R_SICK
 #define R_SICK 0x1C48u
@@ -118,22 +122,30 @@ typedef const char *(__fastcall *text_fn)(void *self, void *unused_edx, int id);
 
 /* ---- the tribe file ----------------------------------------------------------------------------------------- */
 
-static unsigned int g_tribe_words[HE_TRIBE_WORDS];   /* 0 the orange Rascals' cap, 1 the red, 2..7 the masters */
+static unsigned int g_tribe_words[HE_TRIBE_WORDS];   /* 0 the orange Rascals' cap, 1 the red, 2..7 the masters,
+                                                        8..10 the timers (heathen_evo.h section 5) */
 static int g_tribe_slot;
 static int g_tribe_blocked;
 static int g_tribe_dirty;
 static vv_sidecar_gate g_tribe_gate;
 static DWORD g_tribe_synced_at;
+#define TRIBE_MASTERS_END 8u            /* words 2..7: the purple masters' identities */
 static unsigned int g_tribe_buffer[HE_TRIBE_HEADER / 4u + HE_TRIBE_WORDS + 1u];
 
 static int tribe_path(int slot, char *out, int make) {
     return data_path(slot, out, make, HE_TRIBE_FOLDER, HE_TRIBE_FILE);
 }
 
+/* Version 2 (11 words), or version 1 (8 words: no timers yet). */
 static int valid_tribe(const unsigned char *data, DWORD len, void *ctx) {
     const unsigned int *u = (const unsigned int *)data;
-    if (len != HE_TRIBE_HEADER + HE_TRIBE_WORDS * 4u || u[0] != HE_TRIBE_MAGIC || u[1] != HE_TRIBE_VERSION
-        || u[2] != HA_GAME || u[3] != HE_TRIBE_WORDS || u[4] != (unsigned int)*(const int *)ctx) {
+    int v2 = len == HE_TRIBE_HEADER + HE_TRIBE_WORDS * 4u && u[1] == HE_TRIBE_VERSION && u[3] == HE_TRIBE_WORDS;
+    int v1 = len == HE_TRIBE_HEADER + HE_TRIBE_WORDS_1 * 4u && u[1] == HE_TRIBE_VERSION_1
+        && u[3] == HE_TRIBE_WORDS_1;
+    if ((!v1 && !v2) || u[0] != HE_TRIBE_MAGIC || u[2] != HA_GAME || u[4] != (unsigned int)*(const int *)ctx) {
+        return 0;
+    }
+    if (v2 && u[5 + HE_TRIBE_BIRTHS_DUE] > HE_BIRTHS_DUE_MAX) {
         return 0;
     }
     return u[5] >= HE_RASCAL_CAP_MIN && u[5] <= HE_RASCAL_CAP_MAX && u[6] >= HE_RASCAL_CAP_MIN
@@ -161,7 +173,10 @@ static void read_tribe(int slot) {
                              valid_tribe, &slot);
     g_tribe_blocked = status == VV_SIDECAR_LOAD_BLOCKED;
     if (status == VV_SIDECAR_LOAD_VALID) {
-        memcpy(g_tribe_words, g_tribe_buffer + 5, sizeof g_tribe_words);
+        memcpy(g_tribe_words, g_tribe_buffer + 5, g_tribe_buffer[3] * 4u);   /* a version 1 file: no timers yet */
+        if (g_tribe_buffer[1] != HE_TRIBE_VERSION) {
+            g_tribe_dirty = 1;                          /* written back as version 2 */
+        }
     } else if (!g_tribe_blocked) {
         /* A village seen for the first time (or its file set aside): its Rascal caps, fixed from now on. */
         g_tribe_words[0] = (unsigned int)(HE_RASCAL_CAP_MIN + he_below(HE_RASCAL_CAP_MAX - HE_RASCAL_CAP_MIN + 1));
@@ -223,7 +238,7 @@ static void flush_tribe(void) {
 /* A master's identity follows the villager (follow_identities' rekey). */
 static void tribe_rekey(unsigned int from, unsigned int to) {
     unsigned int k;
-    for (k = 2; k < HE_TRIBE_WORDS; ++k) {
+    for (k = 2; k < TRIBE_MASTERS_END; ++k) {
         if (g_tribe_words[k] == from && from != 0u) {
             g_tribe_words[k] = to;
             g_tribe_dirty = 1;
@@ -335,6 +350,26 @@ static int baby_pair(const unsigned char *a, const unsigned char *b) {
 
 #define PAIRS_MAX 512
 
+/* A pair already embracing (the owner, 2026-12-05: "parent heathens can autonomously embrace ~20% of the time
+   following the heathen conception rule"; Heathen Life shows those look-only embraces and, when it exports
+   HE_LIFE_EMBRACING_EXPORT, says who embraces whom): when the births' timer is due, the first of the eligible pairs
+   who embrace now, else `k` (the random pick).  Only which pair, never whether: the timer alone gives conceptions. */
+static int embracing_pair(const int *first, const int *second, int n, int k) {
+    HMODULE life = GetModuleHandleA(HE_LIFE_DLL);
+    he_embracing_fn embracing_now = life != NULL
+        ? (he_embracing_fn)(void *)GetProcAddress(life, HE_LIFE_EMBRACING_EXPORT) : NULL;
+    int j;
+    if (embracing_now == NULL) {
+        return k;
+    }
+    for (j = 0; j < n; ++j) {
+        if (embracing_now(first[j]) == second[j] || embracing_now(second[j]) == first[j]) {
+            return j;
+        }
+    }
+    return k;
+}
+
 /* One pair who may embrace, at random: a couple of a woman and a man, or a Heathen titled Parent with any free
    Heathen of the other sex who is not their kin.  0 none. */
 static int pick_pair(int *seeker, int *partner) {
@@ -369,6 +404,7 @@ static int pick_pair(int *seeker, int *partner) {
         return 0;
     }
     k = he_below((unsigned int)n);
+    k = embracing_pair(first, second, n, k);
     *seeker = first[k];
     *partner = second[k];
     return 1;
@@ -416,13 +452,9 @@ static int conceive(unsigned char *woman, unsigned char *man) {
     return 1;
 }
 
-static void conceive_pair(int a, int b) {
+static int conceive_pair(int a, int b) {
     unsigned char *x = rec_at(a), *y = rec_at(b);
-    if (i32(x, R_SEX) == 1) {
-        (void)conceive(x, y);
-    } else {
-        (void)conceive(y, x);
-    }
+    return i32(x, R_SEX) == 1 ? conceive(x, y) : conceive(y, x);
 }
 
 /* ---- the embraces under way --------------------------------------------------------------------------------- */
@@ -432,15 +464,15 @@ static void embrace_drop(int k) {
     --g_embrace_count;
 }
 
-/* A roll came up: one pair embraces (live: the walk, then the conception when they meet; in the catch-up at once). */
-static void embrace_one(int at_once) {
+/* A due conception: one pair embraces (live: the walk, then the conception when they meet; in the catch-up at once).
+   1 when it was made or its embrace began, 0 no pair may now. */
+static int embrace_one(int at_once) {
     int a, b;
     if (g_embrace_count >= EMBRACE_MAX || !pick_pair(&a, &b)) {
-        return;
+        return 0;
     }
     if (at_once) {
-        conceive_pair(a, b);
-        return;
+        return conceive_pair(a, b);
     }
     give_behaviour(rec_at(b), B_WAITING);
     look_embrace_walk(rec_at(a), rec_at(b));
@@ -450,7 +482,10 @@ static void embrace_one(int at_once) {
     g_embrace[g_embrace_count].partner_who = identity(rec_at(b));
     g_embrace[g_embrace_count].units = 0;
     ++g_embrace_count;
+    return 1;
 }
+
+static void birth_due_again(void);
 
 /* One embrace's pair still free for it (the same two, living, not sick, held or expecting, a baby pair). */
 static int embrace_holds(const he_embrace *e) {
@@ -467,6 +502,7 @@ static void embraces_follow(void) {
         int ax, ay, bx, by;
         if (!embrace_holds(e)) {
             embrace_drop(k);
+            birth_due_again();                          /* its conception is still the timer's to give */
             continue;
         }
         spot_of(rec_at(e->seeker), &ax, &ay);
@@ -474,7 +510,9 @@ static void embraces_follow(void) {
         if ((ax - bx) * (ax - bx) + (ay - by) * (ay - by) <= EMBRACE_NEAR * EMBRACE_NEAR) {
             unsigned char *a = rec_at(e->seeker), *b = rec_at(e->partner);
             embrace_drop(k);
-            conceive_pair(rec_index(a), rec_index(b));
+            if (!conceive_pair(rec_index(a), rec_index(b))) {
+                birth_due_again();                      /* the tribe filled meanwhile: due again */
+            }
             if (puzzle_done(P_LOVE_SHACK)) {
                 give_behaviour(a, B_LOVE_SHACK);        /* 0x468B50..0x468B76: both into the Love Shack */
                 give_behaviour(b, B_LOVE_SHACK);
@@ -486,12 +524,78 @@ static void embraces_follow(void) {
         }
         e->units += g_clock_units;
         if (e->units > EMBRACE_UNITS) {
-            embrace_drop(k);                            /* never met: given up */
+            embrace_drop(k);                            /* never met: given up, the conception due again */
+            birth_due_again();
         }
     }
 }
 
-/* ---- the growth rolls (heathen_evo.h section 2) -------------------------------------------------------------- */
+/* ---- the births' timer (heathen_evo.h section 2; the owner, 2026-12-05) --------------------------------------- */
+
+/* `base` units at 1x, scaled by a slider's tenths and by "How often the tribe changes" (2x: half as long), at
+   least one unit. */
+static unsigned int scaled_wait(unsigned int base, unsigned int tenths) {
+    unsigned int scale = tenths * g_change_tenths;          /* 100 at 1x of both */
+    unsigned int wait = scale == 0u ? base : (base * 100u + scale / 2u) / scale;
+    return wait < 1u ? 1u : wait;
+}
+
+/* "heathens should have 1-2 babies every 6-20 hours": 60..200 units at 1x of the births slider. */
+static unsigned int draw_birth_wait(void) {
+    return scaled_wait(HE_BIRTH_WAIT_MIN + (unsigned int)he_below(HE_BIRTH_WAIT_MAX - HE_BIRTH_WAIT_MIN + 1u),
+                       g_births_tenths);
+}
+
+/* The births' timer runs only with the tribe size on ("heathen tribe growth off = no conceptions") and while the
+   village has food (a famine: no conception, and the timer waits). */
+static int births_run(void) {
+    return g_tribe_max > 0 && village_food() > 0;
+}
+
+/* A due conception that was not made after all (its embrace never met, its pair stopped being free, or the tribe
+   was full when they met) is due again: the timer only ever gives the conceptions, an embrace never adds one. */
+static void birth_due_again(void) {
+    unsigned int *due = &g_tribe_words[HE_TRIBE_BIRTHS_DUE];
+    if (*due < HE_BIRTHS_DUE_MAX) {
+        ++*due;
+        g_tribe_dirty = 1;
+    }
+}
+
+/* The conceptions due, each as soon as a pair may (pick_pair: the couple and kinship rules), the tribe size and the
+   room kept for believers let one in, and the village has food; live by a visible embrace, in a catch-up at once.
+   When the last is made, the next wait is drawn. */
+static int pay_births(int at_once) {
+    unsigned int *due = &g_tribe_words[HE_TRIBE_BIRTHS_DUE];
+    int made = 0;
+    while (*due > 0u && births_run() && tribe_fit(1) >= 1 && embrace_one(at_once)) {
+        --*due;
+        ++made;
+        g_tribe_dirty = 1;
+    }
+    if (*due == 0u && g_tribe_words[HE_TRIBE_BIRTH_WAIT] == 0u && births_run()) {
+        g_tribe_words[HE_TRIBE_BIRTH_WAIT] = draw_birth_wait();
+        g_tribe_dirty = 1;
+    }
+    return made;
+}
+
+/* One unit of the village's clock for the births' timer: when its wait runs out, 1 or 2 conceptions are due. */
+static void birth_clock(void) {
+    unsigned int *wait = &g_tribe_words[HE_TRIBE_BIRTH_WAIT];
+    if (g_tribe_words[HE_TRIBE_BIRTHS_DUE] != 0u || !births_run()) {
+        return;                                         /* a due conception, or a famine: the timer waits */
+    }
+    if (*wait == 0u) {
+        *wait = draw_birth_wait();
+    }
+    if (--*wait == 0u) {
+        g_tribe_words[HE_TRIBE_BIRTHS_DUE] = 1u + (unsigned int)he_below(HE_BIRTHS_DUE_MAX);
+    }
+    g_tribe_dirty = 1;
+}
+
+/* ---- the arrivals' rolls (heathen_evo.h section 2) ------------------------------------------------------------- */
 
 /* F, 0..100: full speed until the last fifth of tribe_max (at least 3 below it), then down to 0 at the limit. */
 static unsigned int growth_factor(void) {
@@ -525,38 +629,28 @@ static int children_short(void) {
     return children < wanted;
 }
 
-/* The tribe well below its size (the owner, 2026-12-04: "if the heathen tribe is low, they should make more
-   babies!"), in halves: x2 (4) while the camp is at most half of tribe_max, x1.5 (3) while at most three quarters,
-   else x1 (2).  It raises the conception roll's chance only: a roll still needs a free pair, the tribe size, the
-   room kept for believers and the growth factor F, so nothing is forced. */
-static unsigned int low_tribe_halves(void) {
-    int n;
-    if (g_tribe_max <= 0) {
-        return 2u;
-    }
-    n = tribe_count();
-    return 2 * n <= g_tribe_max ? 4u : 4 * n <= 3 * g_tribe_max ? 3u : 2u;
-}
-
-/* Each unit the village's clock record was credited since the last look: one conception roll and one arrival roll.
-   Tribe size Off: no conception roll (the owner: growth off), arrivals 1 in HE_ARRIVAL_ROLL / a.  On: a x c x F
-   in HE_ARRIVE_UNITS_SIZED x 10,000 (an arrival a family while short of children), then b x c x F (x 2 short of
-   children) in HE_CONCEIVE_UNITS x 10,000 (one in 60 units at 1x). */
+/* The units the village's clock moved since the last look, in turn: each unit one arrival roll (tribe size Off: 1 in
+   HE_ARRIVAL_ROLL / a; on: a x c x F in HE_ARRIVE_UNITS_SIZED x 10,000, a family while short of children) and one
+   step of the births' timer, the due conceptions made as they come.  A long catch-up (more than CATCH_UP_UNITS)
+   runs every due wait in turn and conceives at once, so a long time away brings what the same time played would,
+   within the tribe size and the room kept.  Nothing runs while the tribe file is not known (its timers). */
 static void growth(void) {
     unsigned int units = g_clock_units, u, f = 100u;
-    unsigned int low = 2u;
     int short_of = 0, at_once = units > CATCH_UP_UNITS, sized = g_tribe_max > 0;
+    if (g_tribe_slot == 0 || g_tribe_blocked) {
+        return;                                         /* the units wait for the timers */
+    }
     g_clock_units = 0;
     if (units > 100000u) {
         units = 100000u;
     }
+    (void)pay_births(at_once);                          /* a conception due since the last look */
     if (units > 0 && sized) {
         f = growth_factor();
         short_of = children_short();
-        low = low_tribe_halves();
     }
     for (u = 0; u < units; ++u) {
-        int hit, conceived;
+        int hit, paid = 0;
         if (sized) {
             hit = (unsigned int)he_below(HE_ARRIVE_UNITS_SIZED * 10000u) < g_arrivals_tenths * g_change_tenths * f;
         } else {
@@ -565,18 +659,13 @@ static void growth(void) {
         if (hit && arrival_open()) {
             arrive(sized && short_of);
         }
-        /* "heathen tribe growth off = no conceptions" (the owner, 2026-11-28): with the tribe size Off there is no
-           conception roll at all; babies already on the way are still born, and island events and arrivals may
-           still bring Heathens. */
-        conceived = sized && (unsigned int)he_below(HE_CONCEIVE_UNITS * 10000u)
-                                 < g_births_tenths * g_change_tenths * f * (short_of ? 2u : 1u) * low / 2u;
-        if (conceived) {
-            embrace_one(at_once);
+        birth_clock();
+        if (g_tribe_words[HE_TRIBE_BIRTHS_DUE] != 0u) {
+            paid = pay_births(at_once);
         }
-        if (sized && (hit || conceived)) {
+        if (sized && (hit || paid)) {
             f = growth_factor();
             short_of = children_short();
-            low = low_tribe_halves();
         }
     }
 }
@@ -653,7 +742,7 @@ static unsigned char *living_heathen_of(unsigned int who) {
 
 static int purple_already(unsigned int who) {
     unsigned int k;
-    for (k = 2; k < HE_TRIBE_WORDS; ++k) {
+    for (k = 2; k < TRIBE_MASTERS_END; ++k) {
         if (g_tribe_words[k] == who) {
             return 1;
         }
@@ -726,7 +815,7 @@ static void purple_masters(void) {
    never shows it. */
 static void purple_gone(unsigned char *record) {
     unsigned int k, who = identity(record);
-    for (k = 2; k < HE_TRIBE_WORDS; ++k) {
+    for (k = 2; k < TRIBE_MASTERS_END; ++k) {
         if (who != 0u && g_tribe_words[k] == who) {
             log_mask(record, (int)k - 2, 0);            /* before the death or the leaving is handled */
             (void)store_mask(record, MASK_STORE_BLUE);

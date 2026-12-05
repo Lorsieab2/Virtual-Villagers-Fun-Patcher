@@ -65,3 +65,22 @@ checked live.
    child from invaders", "A parent cares for their child until age two", "... about their daughter"), in the stock
    wording (Fix Vanilla Bugs' text fixes) and the Guardians of Isola wording (the rewrite's own sm.xml). The mid-game
    story page about the original Chief's own past ("Our chief... he had a daughter") stays as written.
+
+## The owner's rules of 2026-12-05 (timers, toggles, puzzle Heathens)
+
+Each rule is its own commit on `feat/heathen-tribe-timers`; the owner's words are quoted as given.
+
+A. **Births on a timer.** Owner: "heathens should have 1-2 babies every 6-20 hours". The births' timer waits 60 to
+   200 units of the village's clock (a unit is 6 real minutes on Normal: 10 units an hour, from the age credit
+   0x46FE90, which divides the seconds by 60 and by the game speed, 6 on Normal), then 1 or 2 conceptions (50/50)
+   are due, then it waits again. The births slider and "How often the tribe changes" scale the wait (2x half as
+   long). Kept: the tribe size and the room kept for believers, the couple and kinship rules, the Heathen Mommy only
+   after her puzzle, "heathen tribe growth off = no conceptions". A due conception with no eligible pair, no room or
+   a full tribe waits until it can be made; a famine (food 0 or less) stops the timer. The waits left and the
+   conceptions due are kept in the tribe file (version 2). The clock now also counts a Time Warp's units, and a
+   long catch-up runs every due wait in turn, conceiving at once. Owner: "parent heathens can autonomously embrace
+   ~20% of the time following the heathen conception rule": when the timer is due, a pair Heathen Life says is
+   embracing now is chosen first (its optional VvfpHeathenLifeEmbracing export); an embrace never adds a
+   conception, and an embrace that never meets leaves its conception due. The 2026-12-04 small-tribe multiplier
+   ("if the heathen tribe is low, they should make more babies!") belonged to the old per-unit roll and is gone with
+   it: the owner's new rate holds for every tribe size (for the owner to confirm).

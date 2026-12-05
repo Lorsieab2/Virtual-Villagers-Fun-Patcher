@@ -105,8 +105,8 @@ def _heathen_evolution_facts(add, village, where: str) -> None:
         "Last Heathen harder to reach, or impossible.", sub=True)
     tribe = _option(village, "tribe_max", 0) if getattr(village, "exe", None) is not None else None
     room = _option(village, "room_kept", 20) if getattr(village, "exe", None) is not None else None
-    # Embraces: only with a tribe size (tribe_max 0: no conceptions); b x c x F in 6,000,000 a unit of the village's
-    # clock (heathen_evo.h HE_CONCEIVE_UNITS); the litter by Medicine.
+    # Embraces: only with a tribe size (tribe_max 0: no conceptions); the births' timer (heathen_evo.h section 2:
+    # HE_BIRTH_WAIT_MIN..MAX units at 1x, then 1 or 2 due); the litter by Medicine.
     births_words = ("set by its slider" if births is None else f"at {births}x")
     if tribe == 0:
         births_words += "; the tribe does not grow: none conceived"
@@ -114,9 +114,12 @@ def _heathen_evolution_facts(add, village, where: str) -> None:
         "babies already on the way are still born, and island events and arrivals can still bring Heathens). A "
         "Heathen couple of a woman and a man -- or a Heathen whose title says Parent with any Heathen of the other "
         "sex who is not kin -- walk together and embrace as believers do (into the Love Shack once it is built, else "
-        "where they stand), and the baby is conceived then. The tribe has a chance each age unit of about 1 in 600 "
-        "at 1x -- about one conception for the whole tribe every 60 age units "
-        f"(6 real-life hours on Normal) {_times(births)}as often. The woman is 14 to 45 and not expecting; neither is "
+        "where they stand), and the baby is conceived then. The tribe has 1 or 2 babies every 6 to 20 hours of "
+        "village time (60 to 200 age units; 10 an hour) at 1x: a timer waits that long, then 1 or 2 couples "
+        f"conceive, then it waits again{'' if births == 1 else ' -- ' + _times(births) + 'as often'}. A baby with "
+        "no couple who may waits for "
+        "one, and the timer waits while the village is starving. The time the game catches up when you come back "
+        "counts in full, every wait in turn. The woman is 14 to 45 and not expecting; neither is "
         "sick or the Heathen Mommy, and a puzzle Heathen only once that puzzle is solved. Twins and triplets as for "
         "believers: only with Medicine at level 3 (5.25% twins, 1.75% triplets). The mother carries and nurses the "
         "baby with the believers' own mothers' actions (taking care of it, washing, changing, showing it the island) "
@@ -128,8 +131,8 @@ def _heathen_evolution_facts(add, village, where: str) -> None:
         "arrivals add Heathens only while the living "
         "Heathens and the babies on the way are under it; growth slows over the last fifth and waits at the limit, "
         "and nobody is removed. \"How often the tribe changes\" then paces the growth: at 1x with births and arrivals "
-        "at 1x something new comes about every 40 age units (2-6 real-life hours on Normal); a camp with fewer "
-        "children than a tenth of its size (at least 2) gets babies twice as often and families as arrivals. "
+        "at 1x the births' and the arrivals' waits are as above (2x: half as long); a camp with fewer "
+        "children than a tenth of its size (at least 2) gets families as arrivals. "
         f"Heathens are only born or arrive while {room_words} stay free for your believers.", sub=True)
     # Arrivals: 1 in 4,800 / t a unit of the village's clock (HE_ARRIVAL_ROLL); groups 40/30/20/10%.
     if arrivals == 0:

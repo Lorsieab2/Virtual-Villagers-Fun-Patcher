@@ -121,6 +121,7 @@ class Evo(Village):
         self.collections = set(collections)
         self.life_on, self.story_on = life, story
         self.life_answer = 0
+        self.life_exports: dict[str, int] = {}            # Heathen Life's optional exports (stand-ins)
         # The embraces' game calls (heathen_tribe.inc): each record's spot, the behaviours given, the look steps.
         self.spots: dict[int, tuple[int, int]] = {}
         self.behaviours: list[tuple[int, int]] = []
@@ -212,7 +213,8 @@ class Evo(Village):
 
     def _proc(self, p):
         if p.arg(0) == LIFE:
-            return (self.life_export if p.cstring(p.arg(1)) == "VvfpHeathenLifeUnit" else 0), 8
+            name = p.cstring(p.arg(1))
+            return (self.life_export if name == "VvfpHeathenLifeUnit" else self.life_exports.get(name, 0)), 8
         if p.arg(0) == STORY:
             return (self.title_export if p.cstring(p.arg(1)) == "VvfpStorySetCustomTitle" else 0), 8
         return super()._proc(p)
@@ -318,16 +320,37 @@ def _force_arrival(v: Evo, *rolls, tenths: int = 100, clock: int = 0) -> list[in
 SINGLE = ((100, lambda r: r < 40), (2, lambda r: True), (6, lambda r: r != 0))
 
 # "heathen tribe growth off = no conceptions" (the owner, 2026-11-28): the conceptions' tests run with a tribe size
-# (50), whose rolls are a x c x F in 1,200,000 (arrivals) then b x c x F (x 2 short of children) in 600,000.
+# (50).  The births' timer (the owner, 2026-12-05: "heathens should have 1-2 babies every 6-20 hours") is set by the
+# tribe file to run out on the next unit of the clock: that unit's arrival roll (a x c x F in 1,200,000), then how
+# many conceptions are due (1 + rand 2: 0 one, 1 two).
 GROW = "tribe_max=50\n"
-GROW_HIT = ((1200000, lambda r: True), (600000, lambda r: r < 1000))
+GROW_HIT = ((1200000, lambda r: True), (2, 0))
+FOOD = 0x51D34C
+TRIBE_FILE = ("C:\\Docs\\LDW\\Game\\Virtual Villagers Fun Patcher\\Save 1\\Data\\Heathen Tribe\\"
+              "Heathen Tribe - Save 1.dat")
+
+
+def _tribe_file(v: Evo, *, birth_wait: int = 0, arrive_wait: int = 0, due: int = 0, caps: tuple[int, int] = (1, 1),
+                masters: tuple[int, ...] = (0,) * 6, version: int = 2) -> None:
+    """The slot's tribe file (heathen_evo.h section 5) as a save that already had it: version 2 with the timers."""
+    words = list(caps) + list(masters) + ([birth_wait, arrive_wait, due] if version == 2 else [])
+    v.files[TRIBE_FILE] = struct.pack("<5I", 0x31544856, version, 5, len(words), 1) + struct.pack(
+        f"<{len(words)}I", *words)
+
+
+def _tribe_words(v: Evo) -> list[int]:
+    data = v.files[TRIBE_FILE]
+    return list(struct.unpack_from(f"<{struct.unpack_from('<I', data, 12)[0]}I", data, 20))
 
 
 class Grow(Evo):
-    """An Evo with the tribe size on (a test's own options first: the companion reads a key's first line)."""
+    """An Evo with the tribe size on (a test's own options first: the companion reads a key's first line), food in
+    the store (a famine stops the births' timer), and the births' wait running out on the clock's next unit."""
 
-    def __init__(self, *args, options: str | None = None, **kw):
+    def __init__(self, *args, options: str | None = None, birth_wait: int = 1, **kw):
         super().__init__(*args, options=(options or "") + GROW, **kw)
+        self.put32(FOOD, 1000)
+        _tribe_file(self, birth_wait=birth_wait)
 FOUR_AS_A_COUPLE = ((100, lambda r: r >= 90), (2, 0))
 
 
@@ -367,35 +390,44 @@ class Installs(unittest.TestCase):
 @unittest.skipIf(_skip(), _skip() or "")
 class Embraces(unittest.TestCase):
     """The owner, 2026-11-27/28: Heathen couples (and a Heathen titled Parent with any eligible Heathen) walk together
-    and embrace as believers do, and conceive through the embrace -- about 1-2 conceptions for the whole tribe every
-    6-12 hours on Normal at 1x: one roll a unit of the village's clock, 1 in 600 / t (t the births slider's tenths),
-    after the unit's arrival roll (1 in 4,800)."""
+    and embrace as believers do, and conceive through the embrace.  The owner, 2026-12-05: "heathens should have 1-2
+    babies every 6-20 hours" -- the births' timer: a wait of 60-200 units (6-20 hours on Normal) at 1x, then 1 or 2
+    conceptions, then the next wait."""
 
-    def _start(self, births: str | None, roll, **kw) -> tuple[Evo, int, int]:
+    def _start(self, births: str | None, roll=None, **kw) -> tuple[Evo, int, int]:
         v = Grow(births=births, **kw)
-        # a couple already (the couples file), with no unit on the clock yet: a pairing unit's own conception roll
-        # (at 10x twice as likely in a tribe of two, the owner's 2026-12-04 small-tribe rule) never comes first
+        # a couple already (the couples file), with no unit on the clock yet; the timer runs out on the next unit
         man = v.villager(1, heathen=True, sex=0, name="Kalo")
         woman = v.villager(2, heathen=True, sex=1, name="Mele")
         _preset(v, [(1, 2)])
         v.look(1)
-        v.seed(first_output((1200000, lambda r: True), (600000, roll), (2, 1)))   # she seeks him
+        v.seed(first_output(*GROW_HIT, (2, 1)))           # one conception due; she seeks him
         v.behaviours.clear()
         v.steps.clear()
         v.rand_calls.clear()
         v.credit(man, 1)                                  # one unit on the clock (the man: record 1, the first)
         return v, man, woman
 
-    def test_the_roll_boundaries_at_0_1x_1x_and_10x(self):
-        # b x c x F x 2 (no children: short of them) x 2 (the owner, 2026-12-04: two Heathens of a tribe size of
-        # 50, at most half of it: twice the chance) of 600,000: 4,000 x t
-        for births, tenths in (("0.1", 1), ("1", 10), (None, 10), ("0.5", 5), ("10", 100), ("25", 100)):
-            with self.subTest(births=births):
-                v, man, woman = self._start(births, lambda r, t=tenths: 4000 * t - 100 <= r < 4000 * t)
-                self.assertEqual(v.behaviours, [(man, 6)], "below t: an embrace -- the partner waits (behaviour 6)")
-                self.assertEqual(v.rand_calls, [], "the game's rand is never drawn for the roll")
-                v, man, woman = self._start(births, lambda r, t=tenths: 4000 * t <= r < 4000 * t + 100)
-                self.assertEqual(v.behaviours, [], "t and above: none")
+    def test_the_wait_is_6_to_20_hours_scaled_by_the_births_slider(self):
+        # The wait is drawn when none is running: 60 + rand(141) units at 1x, x 10 / t (2x: half as long).
+        for births, tenths in (("0.1", 1), ("1", 10), (None, 10), ("0.5", 5), ("2", 20), ("10", 100)):
+            for draw, base in ((0, 60), (140, 200)):
+                with self.subTest(births=births, base=base):
+                    v = Grow(births=births, birth_wait=0)
+                    man = v.villager(1, heathen=True, sex=0, name="Kalo")
+                    v.villager(2, heathen=True, sex=1, name="Mele")
+                    _preset(v, [(1, 2)])
+                    v.seed(first_output((141, draw)))
+                    v.look(1)                             # the first wait is drawn
+                    wait = (base * 100 + tenths * 5) // (tenths * 10)
+                    v.seed(first_output((2, 0), (2, 1)))
+                    v.credit(man, wait - 1)
+                    v.look(1)
+                    self.assertEqual((v.conceived, v.behaviours), ([], []), "the wait has not run out")
+                    v.seed(first_output((2, 0), (2, 1)))
+                    v.credit(man, 1)
+                    self.assertTrue(v.conceived or v.behaviours, f"{wait} units: due")
+                    self.assertEqual(v.rand_calls, [], "the game's rand is never drawn for the timer")
 
     def test_the_seeker_walks_to_the_partner_with_the_believers_embrace_look(self):
         v, man, woman = self._start(None, lambda r: r < 1000)
@@ -429,25 +461,104 @@ class Embraces(unittest.TestCase):
         self.assertEqual(sorted(v.behaviours), sorted([(man, 7), (woman, 7)]), "0x468B50: behaviour 7 for both")
         self.assertEqual(len(v.conceived), 1)
 
-    def test_an_embrace_that_never_meets_is_given_up(self):
+    def test_an_embrace_that_never_meets_is_given_up_and_its_conception_stays_due(self):
         v, man, woman = self._start(None, lambda r: r < 1000)
         v.spots[man], v.spots[woman] = (100, 100), (900, 900)
-        v.seed(first_output(*([(1200000, lambda r: True), (600000, lambda r: r >= 20000)] * 5)))
         for _ in range(5):
             v.credit(man, 1)
         self.assertEqual(v.conceived, [])
+        self.assertGreater(len([b for _r, b in v.behaviours if b == 6]), 1, "given up after 3 units, then again")
         v.spots[woman] = (100, 100)
         v.look(1)
-        self.assertEqual(v.conceived, [], "given up after 3 units: no conception when they meet later")
+        self.assertEqual(len(v.conceived), 1, "the one due conception, made when they meet -- never two")
+        for _ in range(3):
+            v.look(1)
+        self.assertEqual(len(v.conceived), 1)
 
     def test_the_load_time_catch_up_conceives_at_once(self):
-        v = Grow()
-        man, woman = _couple(v)
-        v.seed(first_output(*GROW_HIT, (2, 1)))
+        v = Grow(birth_wait=25)
+        man, woman = _couple(v)                           # one unit: 24 left
         v.behaviours.clear()
         v.credit(man, 30)                                 # one look of 30 units: the catch-up
         self.assertEqual(len(v.conceived), 1)
         self.assertEqual(v.behaviours, [], "no walk in the catch-up")
+
+    def test_two_due_a_couple_and_a_parent_each_conceive(self):
+        v = Grow()
+        for k, (sex, name) in enumerate(((0, "Kalo"), (1, "Mele"), (0, "Ioane"), (1, "Lani")), start=1):
+            v.villager(k, heathen=True, sex=sex, name=name)
+        _preset(v, [(1, 2), (3, 4)])
+        v.look(1)
+        v.seed(first_output((1200000, lambda r: True), (2, 1)))   # two due
+        v.credit(v.record(1), 30)
+        self.assertEqual(len(v.conceived), 2, "two conceptions, by two couples")
+        self.assertEqual(_tribe_words(v)[10], 0, "none left due")
+
+    def test_with_no_pair_the_due_conception_waits_until_one_exists(self):
+        v = Grow()
+        man = v.villager(1, heathen=True, sex=0, name="Kalo")
+        woman = v.villager(2, heathen=True, sex=1, name="Mele", age=200)      # a child yet
+        v.look(1)
+        v.seed(first_output(*GROW_HIT))
+        v.credit(man, 1)
+        self.assertEqual(v.conceived, [])
+        v.credit(man, 30)
+        self.assertEqual(v.conceived, [], "still nobody: the conception waits (the timer with it)")
+        v.put32(woman + AGE, 400)
+        _clock(v)                                         # she is grown: they pair
+        v.credit(man, 30)
+        self.assertEqual(len(v.conceived), 1, "the due conception, once a pair exists")
+
+    def test_a_famine_stops_the_timer(self):
+        v = Grow(birth_wait=10)
+        man, woman = _couple(v)
+        v.put32(FOOD, 0)
+        v.credit(man, 200)
+        self.assertEqual(v.conceived, [], "no conception while the village starves; the wait stands still")
+        v.put32(FOOD, 50)
+        v.credit(man, 30)
+        self.assertEqual(len(v.conceived), 1, "the food is back: the wait goes on and runs out")
+
+    def test_the_timer_is_kept_in_the_tribe_file(self):
+        v = Grow(birth_wait=150)
+        man, _woman = _couple(v)
+        v.credit(man, 40)
+        for _ in range(3):
+            v.look(1)
+        words = _tribe_words(v)
+        self.assertEqual(len(words), 11, "version 2: eleven words")
+        self.assertEqual(struct.unpack_from("<I", v.files[TRIBE_FILE], 4)[0], 2)
+        self.assertEqual((words[8], words[10]), (150 - 1 - 40, 0), "the wait left, nothing due")
+
+    def test_a_version_1_tribe_file_is_read_and_its_timers_drawn(self):
+        v = Grow()
+        _tribe_file(v, caps=(2, 1), version=1)
+        man = v.villager(1, heathen=True, sex=0, name="Kalo")
+        v.seed(first_output((141, 0)))
+        for _ in range(3):
+            v.look(1)
+        words = _tribe_words(v)
+        self.assertEqual((len(words), words[:2], words[8]), (11, [2, 1], 60), "the caps kept; a wait of 60 drawn")
+
+    def test_an_embrace_shown_by_heathen_life_is_preferred_and_never_adds_a_conception(self):
+        """The owner, 2026-12-05: "parent heathens can autonomously embrace ~20% of the time following the heathen
+        conception rule".  Heathen Life's look-only embraces (VvfpHeathenLifeEmbracing) choose WHICH pair when the
+        timer is due; they never make a conception of their own."""
+        v = Grow(life=True)
+        for k, (sex, name) in enumerate(((0, "Kalo"), (1, "Mele"), (0, "Ioane"), (1, "Lani")), start=1):
+            v.villager(k, heathen=True, sex=sex, name=name)
+        _preset(v, [(1, 2), (3, 4)])
+        embracing = {3: 4, 4: 3}                          # Ioane and Lani embrace now
+        stub = v.alloc(0x10)
+        v.stub(stub, lambda p: (embracing.get(p.arg(0), M32), 4))
+        v.life_exports = {"VvfpHeathenLifeEmbracing": stub}
+        v.look(1)
+        for _ in range(10):                               # no timer due: embracing all along, no conception
+            v.look(1)
+        self.assertEqual(v.conceived, [])
+        v.seed(first_output(*GROW_HIT))
+        v.credit(v.record(1), 30)                         # one due, in the catch-up
+        self.assertEqual([c for c, _ in v.conceived], [v.record(4)], "the embracing couple's, not the other")
 
     def test_the_baby_skill_is_0x467d20s(self):
         v, man, woman = self._start(None, lambda r: r < 1000)
@@ -550,12 +661,59 @@ class Embraces(unittest.TestCase):
     def test_a_sick_or_held_heathen_is_never_asked(self):
         for offset in (SICK, 0x1CD6):
             with self.subTest(offset=hex(offset)):
-                v = Grow()
+                v = Grow(birth_wait=2)
                 man, woman = _couple(v)
                 v.write(man + offset, b"\x01")
                 v.seed(first_output(*GROW_HIT, (2, 1)))
                 v.credit(man, 1)
                 self.assertEqual(v.behaviours, [])
+
+
+DAY = 24 * 10                                            # units: 10 an hour on Normal (0x46FE90)
+
+
+@unittest.skipIf(_skip(), _skip() or "")
+class CatchUpBirths(unittest.TestCase):
+    """The owner, 2026-12-05: "Catch up is the most important thing".  A long time away runs every due wait in turn:
+    1, 3 and 10 days away bring what the same time played would (a wait of 6-20 hours, then 1 or 2 conceptions), each
+    woman once while she carries, never past the tribe size."""
+
+    def _village(self, couples: int, tribe_max: int = 100) -> Evo:
+        v = Grow(options=f"tribe_max={tribe_max}\n", birth_wait=0)
+        for k in range(couples):
+            v.villager(1 + 2 * k, heathen=True, sex=0, name=f"Ka{k}")
+            v.villager(2 + 2 * k, heathen=True, sex=1, name=f"Me{k}")
+        _preset(v, [(1 + 2 * k, 2 + 2 * k) for k in range(couples)])
+        v.look(1)                                         # the first wait is drawn
+        return v
+
+    def test_one_three_and_ten_days_away(self):
+        # 1 day: at least one wait (at most 200 units) runs out, at most 4 waits of 60 with 2 each; 3 days: 3..24;
+        # 10 days: at least 12 waits -- every one of the 30 women who may, by then.
+        for days, low, high in ((1, 1, 8), (3, 3, 24), (10, 12, 30)):
+            for seed in (1, 2, 3):
+                with self.subTest(days=days, seed=seed):
+                    v = self._village(30)
+                    v.seed(first_output((7, seed)))
+                    v.credit(v.record(1), days * DAY)
+                    self.assertGreaterEqual(len(v.conceived), low)
+                    self.assertLessEqual(len(v.conceived), high)
+                    self.assertEqual(v.behaviours, [], "all at once: the catch-up")
+
+    def test_never_past_the_tribe_size(self):
+        v = self._village(30, tribe_max=62)
+        v.litter_answer = 1
+        v.credit(v.record(1), 10 * DAY)
+        self.assertEqual(len(v.conceived), 2, "60 in the camp, a size of 62: two babies on the way, then it waits")
+
+    def test_the_same_days_played_unit_by_unit(self):
+        v = self._village(30)
+        for _ in range(DAY):
+            v.credit(v.record(1), 1)
+        started = len([b for _r, b in v.behaviours if b == 6])
+        self.assertGreaterEqual(started, 1, "a day played: as the catch-up's day (1..8)")
+        self.assertLessEqual(started, 8)
+        self.assertEqual(len(v.conceived), started, "each embrace met (one spot) and conceived")
 
 
 @unittest.skipIf(_skip(), _skip() or "")
@@ -1390,6 +1548,10 @@ class ChangeTribe(unittest.TestCase):
         # Village B (slot 2): its own file pairs Mele with Ioane, and it is locked.
         v.files[_couples_path(2)] = struct.pack("<5I", 0x31434856, 1, 5, 1, 2) + struct.pack(
             "<4I", _identity(v, woman), _identity(v, third), 600, 0)
+        # ...and its tribe file: the births' wait runs out on its next unit (the units of the locked time wait for it)
+        v.files[TRIBE_FILE.replace("Save 1", "Save 2")] = struct.pack("<5I", 0x31544856, 2, 5, 11, 2) + struct.pack(
+            "<11I", 1, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0)
+        v.put32(FOOD, 1000)
         v.locked.add(_couples_path(2))
         before = v.files[_couples_path(2)]
         v.put32(v.save_manager + SLOT_FIELD, 2)
@@ -1679,12 +1841,13 @@ class TopUpAndSmallTribes(unittest.TestCase):
         self.assertEqual(v.created, [])
         self.assertNotIn(TOP_UP, v.files, "read and used up even so: the offer is not repeated")
 
-    def test_a_small_tribe_rolls_its_conceptions_up_to_twice_as_often(self):
+    def test_the_owners_timer_replaced_the_small_tribe_multiplier(self):
+        # The owner, 2026-12-05: "heathens should have 1-2 babies every 6-20 hours" -- one rate for every tribe size
+        # (the 2026-12-04 small-tribe multiplier of the old per-unit roll is gone with that roll).
         text = (ROOT / "native" / "vvfp_heathen_aging" / "heathen_tribe.inc").read_text(encoding="utf-8")
-        body = text[text.index("static unsigned int low_tribe_halves(void)"):]
-        body = body[:body.index("\n}\n")]
-        self.assertIn("2 * n <= g_tribe_max ? 4u : 4 * n <= 3 * g_tribe_max ? 3u : 2u", body)
-        self.assertIn("* low / 2u", text, "in halves: x2, x1.5, x1 of the same 600,000 roll")
+        self.assertNotIn("low_tribe_halves", text)
+        self.assertNotIn("HE_CONCEIVE_UNITS", text)
+        self.assertIn("draw_birth_wait", text)
 
 
 CHIEF_AND_MASTERS = ((13, 16), (14, 13), (15, 9), (16, 5))      # (role, its puzzle): puzzle_of_role()
@@ -1720,7 +1883,7 @@ class RecoveryFromTheChiefAndMasters(unittest.TestCase):
             v.solve(13)
         _preset(v, [(1, 2)])
         v.look(1)
-        v.seed(first_output((1200000, lambda r: True), (600000, lambda r: r < 1000), (2, 1)))
+        v.seed(first_output((1200000, lambda r: True), (2, 0), (2, 1)))
         v.behaviours.clear()
         v.credit(chief, 1)
         v.spots[chief] = v.spots[master] = (400, 400)
@@ -1746,7 +1909,7 @@ class RecoveryFromTheChiefAndMasters(unittest.TestCase):
         carried = v.read(mommy + PREGNANT, 4)
         _preset(v, [(1, 2)])
         v.look(1)
-        v.seed(first_output((1200000, lambda r: True), (600000, lambda r: r < 1000), (2, 1)))
+        v.seed(first_output((1200000, lambda r: True), (2, 0), (2, 1)))
         v.behaviours.clear()
         v.credit(man, 1)                                  # a conception roll that hits: nobody free to embrace
         v.spots[man] = v.spots[mommy] = (400, 400)
@@ -1763,7 +1926,7 @@ class RecoveryFromTheChiefAndMasters(unittest.TestCase):
         v.solve(17)
         _preset(v, [(1, 2)])
         v.look(1)
-        v.seed(first_output((1200000, lambda r: True), (600000, lambda r: r < 1000), (2, 1)))
+        v.seed(first_output((1200000, lambda r: True), (2, 0), (2, 1)))
         v.credit(man, 1)
         v.spots[man] = v.spots[mommy] = (400, 400)
         v.look(1)
