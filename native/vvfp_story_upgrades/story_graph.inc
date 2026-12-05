@@ -10526,25 +10526,30 @@ static int cg_installed_has(int game, const char *id) {
     return 0;
 }
 
-/* The player's "a man may carry the baby by chance" setting (the patcher writes "# partner_carry_percent=N" in the
-   installed patches' list; the owner, 2026-11-16): 0 to 100, 10 when the list has none. */
-static int cg_partner_carry_percent(void) {
-    static const char KEY[] = "# partner_carry_percent=";
+/* A percent setting the patcher writes in the installed patches' list as a line "<key>N" (N 0 to 100): N, or
+   `fallback` when the list has no such line or its number is not 0 to 100. */
+static int cg_installed_percent(const char *key, int fallback) {
     const char *p;
-    int n = lstrlenA(KEY), value = 0, digits = 0;
+    int n = lstrlenA(key), value = 0, digits = 0;
     cg_installed_load();
     if (cg_installed_state != 1) {
-        return 10;
+        return fallback;
     }
     for (p = cg_installed; *p != '\0'; ++p) {
-        if ((p == cg_installed || p[-1] == '\n') && memcmp(p, KEY, (size_t)n) == 0) {
+        if ((p == cg_installed || p[-1] == '\n') && memcmp(p, key, (size_t)n) == 0) {
             for (p += n; *p >= '0' && *p <= '9' && digits < 3; ++p, ++digits) {
                 value = value * 10 + (*p - '0');
             }
-            return digits > 0 && value <= 100 ? value : 10;
+            return digits > 0 && value <= 100 ? value : fallback;
         }
     }
-    return 10;
+    return fallback;
+}
+
+/* The player's "a man may carry the baby by chance" setting (the patcher writes "# partner_carry_percent=N" in the
+   installed patches' list; the owner, 2026-11-16): 0 to 100, 10 when the list has none. */
+static int cg_partner_carry_percent(void) {
+    return cg_installed_percent("# partner_carry_percent=", 10);
 }
 
 /* Whether the partner carries this time: the setting's chance (no roll at 0 or 100). */

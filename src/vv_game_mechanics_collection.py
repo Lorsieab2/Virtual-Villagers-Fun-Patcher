@@ -20,7 +20,8 @@ from functools import lru_cache
 from pathlib import Path
 
 import vv_game_mechanics as gm
-from vv_game_mechanics_adventurer import PROTECTED, REPLACE_MIN_POPULATION, REPLACE_PERCENT, casualty_limit_words
+from vv_game_mechanics_adventurer import (PROTECTED, REPLACE_MIN_POPULATION, REPLACE_PERCENT,  # noqa: F401
+                                          casualty_limit_words, replace_chance_words)
 
 ROOT = Path(__file__).resolve().parents[1]
 PATCH = "vv{}_isola_grand_event_collection"
@@ -244,7 +245,7 @@ def lines(game: int) -> list[tuple[str, bool]]:
     out = [
         (f"Isola Grand Event Collection: {len(events)} events in this game. They never take a share of the game's own "
          "draw: they come in place of some of the game's natural island events.", False),
-        (f"How one comes: each natural island event has a {REPLACE_PERCENT}% chance to be one of the new events "
+        (f"How one comes: each natural island event {replace_chance_words()} to be one of the new events "
          "instead (Story / Cheat Upgrades, with the game's own random "
          "routine); the game's own event then does not come that time, and the next natural event is due as after "
          "the game's own. The village's two opening events are never replaced.", True),

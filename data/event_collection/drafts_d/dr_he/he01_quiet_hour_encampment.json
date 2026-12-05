@@ -52,7 +52,7 @@
     "if": {
      "patch": "guardians_of_isola"
     },
-    "description": "An Isolan sits at the quiet edge of the encampment, laying out white shells."
+    "description": "An Isolan sits at the quiet edge of the village camp, laying out white shells."
    }
   ]
  },
@@ -78,7 +78,7 @@
      "if": {
       "patch": "guardians_of_isola"
      },
-     "text": "Every so often, when the cooking fires have burned low, (name1) goes to sit at the quiet edge of the encampment. Nobody asks why. Everyone at the camp knows. Tonight (he/she) brings a handful of white shells and lays them in a row on the ground, one for each person (he/she) remembers.",
+     "text": "Every so often, when the cooking fires have burned low, (name1) goes to sit at the quiet edge of the village camp. Nobody asks why. Everyone at the camp knows. Tonight (he/she) brings a handful of white shells and lays them in a row on the ground, one for each person (he/she) remembers.",
      "src": "L41"
     }
    ],
@@ -149,6 +149,14 @@
    ]
   }
  },
+ "title_variants": [
+  {
+   "if": {
+    "patch": "guardians_of_isola"
+   },
+   "title": "The Quiet Hour at the Village Camp"
+  }
+ ],
  "patches": [
   "guardians_of_isola"
  ]

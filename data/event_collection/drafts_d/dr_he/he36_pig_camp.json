@@ -52,7 +52,7 @@
     "if": {
      "patch": "guardians_of_isola"
     },
-    "description": "A wild piglet has wandered into the encampment and fallen asleep on an Isolan child's mat."
+    "description": "A wild piglet has wandered into the village camp and fallen asleep on an Isolan child's mat."
    }
   ],
   "cast_only": [
@@ -82,6 +82,15 @@
    "name": "The setup",
    "text": "A wild piglet has wandered into the encampment and fallen asleep in (subject)'s sleeping mat. (subject) wants to keep it. (friend) does not.",
    "src": "L597",
+   "variants": [
+    {
+     "if": {
+      "patch": "guardians_of_isola"
+     },
+     "text": "A wild piglet has wandered into the village camp and fallen asleep in (subject)'s sleeping mat. (subject) wants to keep it. (friend) does not.",
+     "src": "L597"
+    }
+   ],
    "choices": [
     {
      "label": "Keep It for a Day",

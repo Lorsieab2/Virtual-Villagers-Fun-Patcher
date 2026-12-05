@@ -82,6 +82,10 @@ from vv_fun_patcher import (
     ISLAND_FREQUENCY_MULTIPLIER_RANGE,
     PARTNER_CARRY_DEFAULT,
     PARTNER_CARRY_RANGE,
+    EVENT_REPLACE_DEFAULT,
+    EVENT_REPLACE_OWNERS_DEFAULT,
+    EVENT_REPLACE_RANGE,
+    set_event_replace_percent,
     RUNTIME_SLIDER_DEFAULT,
     RUNTIME_SLIDER_RANGE,
     RUNTIME_SLIDERS,
@@ -228,8 +232,10 @@ MIE_CREATOR_NOTE = (
     "Every island event the patcher adds, in one row: ticking it ticks More Island Events and the Isola Grand Event "
     "Collection below (each can still be unticked on its own). Needs Story / Cheat Upgrades and Scrolling Popups; "
     "ticking it ticks them. Owner's Defaults, Select All and Classic VV Difficulty tick the whole row. Its "
-    "Settings... button holds the content filters, the partner-carry setting, the Custom Island Event Library and "
-    "Player Events.")
+    "Settings... button holds the island event replacement chance, the content filters, the partner-carry setting, "
+    "the Custom Island Event Library and Player Events.")
+# The island event replacement chance's slider in that Settings window (_build_event_replace).
+EVENT_REPLACE_LABEL = "Island event replacement chance (% of natural island events):"
 # Each patch's own settings (the owner, 2026-11-19: "the patches should be the focus, any auxiliary settings go in
 # separate button-hidden menus next to the respective patches"): a row with settings shows one "Settings..." button
 # beside its "?", and the button opens a window of its own (held the Windows way, _hold) with that patch's sliders,
@@ -806,6 +812,27 @@ def saved_partner_carry(settings: dict) -> int:
     value = settings.get("partner_carry_percent", PARTNER_CARRY_DEFAULT) if isinstance(settings, dict) else None
     if isinstance(value, bool) or not isinstance(value, int) or value not in PARTNER_CARRY_RANGE:
         return PARTNER_CARRY_DEFAULT
+    return value
+
+
+def event_replace_step(value) -> int:
+    """The island event replacement chance a slider, box or file gives, as the slider holds it: a whole number 0 to
+    100 in steps of 5 (the nearest step; anything else is the default 30)."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return EVENT_REPLACE_DEFAULT
+    if isinstance(value, bool) or not math.isfinite(number):
+        return EVENT_REPLACE_DEFAULT
+    step = EVENT_REPLACE_RANGE.step
+    return min(max(int(math.floor(number / step + 0.5)) * step, EVENT_REPLACE_RANGE[0]), EVENT_REPLACE_RANGE[-1])
+
+
+def saved_event_replace(settings: dict) -> int:
+    """The island event replacement chance a settings file holds: 0 to 100 in steps of 5, else the default 30."""
+    value = settings.get("event_replace_percent", EVENT_REPLACE_DEFAULT) if isinstance(settings, dict) else None
+    if isinstance(value, bool) or not isinstance(value, int) or value not in EVENT_REPLACE_RANGE:
+        return EVENT_REPLACE_DEFAULT
     return value
 
 
@@ -1971,6 +1998,10 @@ class App(tk.Tk):
             # "A man may carry the baby by chance" (the owner, 2026-11-16): 0 to 100 percent, 10 unless moved; the
             # slider and its box in every game's Island Events section share it.
             self.partner_carry_var = tk.IntVar(value=PARTNER_CARRY_DEFAULT)
+            # The island event replacement chance (the owner, 2026-12-05): 0 to 100 percent in steps of 5, 30 unless
+            # moved, 50 in Owner's Defaults; the slider in every game's More Island Events and Creator Settings
+            # shares it ("same rules all games").
+            self.event_replace_var = tk.IntVar(value=EVENT_REPLACE_DEFAULT)
             # Use Unicode Font's typeface (the owner, 2026-11-01: "a font picker defaulting to Segoe UI"), made
             # before the settings are read so the saved face is the one shown (it was made after, and reset).
             self.unicode_font_var = tk.StringVar(value=UNICODE_FONT_DEFAULT_FACE)
@@ -2311,6 +2342,8 @@ class App(tk.Tk):
         self._louder_flutes_changed()       # the saved number, loaded before the window was built
         self.island_frequency_var.trace_add("write", lambda *_args: self._island_frequency_changed())
         self._island_frequency_changed()    # the saved number, loaded before the window was built
+        self.event_replace_var.trace_add("write", lambda *_args: self._event_replace_changed())
+        self._event_replace_changed()       # the saved number, loaded before the window was built
         for slider in RUNTIME_SLIDERS:
             variable = self.runtime_slider_vars[slider.key]
             variable.trace_add("write", lambda *_args, key=slider.key: self._runtime_slider_changed(key))
@@ -2477,7 +2510,8 @@ class App(tk.Tk):
                 settings_key, f"{MIE_CREATOR_NAME} ({game_name})",
                 lambda frame, g=game, n=game_name, j=tuple(joined), f=tuple(filters):
                     self._fill_mie_settings(frame, g, n, j, f, requirement_font),
-                ("partner_carry_percent", "custom_island_event_library", "island_event_content_filters"))
+                ("event_replace_percent", "partner_carry_percent", "custom_island_event_library",
+                 "island_event_content_filters"))
         if joined:
             self._build_mie_creator(box, game_name, joined, requirement_font, settings_key)
         elif game is not None and filters:
@@ -2563,6 +2597,10 @@ class App(tk.Tk):
                            requirement_font) -> None:
         """The More Island Events and Creator row's settings: "A man may carry the baby by chance", the game's Custom
         Island Event Library, the content filters and Player Events, each saved as it was on the main page."""
+        if joined:
+            # More Island Events' and the Isola Grand Event Collection's events both come only in a replaced natural
+            # event's place: one chance for both (story_collection.inc sc_replace_percent).
+            self._build_event_replace(frame)
         if any(i.endswith("_more_island_events") for i in joined):
             self._build_partner_carry(frame)
         if joined:
@@ -2679,6 +2717,28 @@ class App(tk.Tk):
                   font=requirement_font).pack(anchor="w", pady=(0, 4))
         # each game's row: its tick, what a click on it does, and the rows it ticks
         self._mie_creator_rows = getattr(self, "_mie_creator_rows", []) + [(master, ticked, tuple(joined))]
+
+    def _build_event_replace(self, box) -> None:
+        """The island event replacement chance (the owner, 2026-12-05: "Slider, 50% in OD"): how often each natural
+        island event is one of the patcher's new events instead -- More Island Events', the Isola Grand Event
+        Collection's, the Living Event Engine's and the procedural ones -- a slider and a box to type in, 0 to 100
+        percent in steps of 5, 30 unless moved (Owner's Defaults 50).  One number for every game."""
+        group = ttk.Frame(box)
+        group.pack(fill="x", pady=(8, 0))
+        # a number typed and the window closed at once is kept to a step of 5 and saved, as leaving the box does
+        getattr(box.winfo_toplevel(), "_vvfp_closers", []).append(
+            lambda: (self.event_replace_var.set(self._event_replace()), self._save_settings()))
+        ttk.Label(group, text=EVENT_REPLACE_LABEL).pack(side="left", padx=(0, 4))
+        tk.Scale(group, variable=self.event_replace_var, orient="horizontal", from_=EVENT_REPLACE_RANGE[0],
+                 to=EVENT_REPLACE_RANGE[-1], resolution=EVENT_REPLACE_RANGE.step, length=160, showvalue=False,
+                 command=lambda _value: self._save_settings()).pack(side="left")
+        entry = ttk.Spinbox(group, from_=EVENT_REPLACE_RANGE[0], to=EVENT_REPLACE_RANGE[-1],
+                            increment=EVENT_REPLACE_RANGE.step, width=5, textvariable=self.event_replace_var,
+                            command=self._save_settings)
+        entry.pack(side="left", padx=(6, 0))
+        entry.bind("<FocusOut>", lambda _e: (self.event_replace_var.set(self._event_replace()), self._save_settings()))
+        entry.bind("<Return>", lambda _e: (self.event_replace_var.set(self._event_replace()), self._save_settings()))
+        self._help_button(group, "event_replace_percent").pack(side="left", padx=(4, 0))
 
     def _build_partner_carry(self, box) -> None:
         """"A man may carry the baby by chance" (the owner, 2026-11-16: "Or the player sets it!"): with More Island
@@ -3465,6 +3525,8 @@ class App(tk.Tk):
                 getattr(self, name).set(default)
         for variable in getattr(self, "runtime_slider_vars", {}).values():
             variable.set(RUNTIME_SLIDER_DEFAULT)
+        if hasattr(self, "event_replace_var"):
+            self.event_replace_var.set(EVENT_REPLACE_DEFAULT)     # 30% (the owner, 2026-12-05: 50 "in owners defaults only")
         # Heathen Tribe Expansion and Evolution's settings as the defaults leave them: no new arrivals (decision 3).
         App._set_heathen_evolution_defaults(self, owners=False)
         if hasattr(self, "sharp_picture_fit_var"):
@@ -3495,6 +3557,9 @@ class App(tk.Tk):
             self.island_frequency_var.set(ISLAND_FREQUENCY_MULTIPLIER_DEFAULT)
         if hasattr(self, "partner_carry_var"):
             self.partner_carry_var.set(PARTNER_CARRY_DEFAULT)     # 10% in Owner's Defaults too
+        if hasattr(self, "event_replace_var"):
+            # The owner, 2026-12-05: "Raise the island event replacement chance to 50%" -- "In owners defaulta only".
+            self.event_replace_var.set(EVENT_REPLACE_OWNERS_DEFAULT)
         # The 0.1x-10x sliders at 1, the normal game (their rows are ticked there; the owner, 2026-11-17).
         for variable in getattr(self, "runtime_slider_vars", {}).values():
             variable.set(RUNTIME_SLIDER_DEFAULT)
@@ -3742,6 +3807,8 @@ class App(tk.Tk):
             self.island_frequency_var.set(saved_island_frequency_multiplier(data))
         if hasattr(self, "partner_carry_var"):
             self.partner_carry_var.set(saved_partner_carry(data))
+        if hasattr(self, "event_replace_var"):
+            self.event_replace_var.set(saved_event_replace(data))
         for key, variable in getattr(self, "runtime_slider_vars", {}).items():
             variable.set(saved_runtime_slider_multiplier(data, key))
         if hasattr(self, "heathen_births_var"):
@@ -3821,6 +3888,8 @@ class App(tk.Tk):
                                             else ISLAND_FREQUENCY_MULTIPLIER_DEFAULT),
             "partner_carry_percent": (App._partner_carry(self) if hasattr(self, "partner_carry_var")
                                       else PARTNER_CARRY_DEFAULT),
+            "event_replace_percent": (App._event_replace(self) if hasattr(self, "event_replace_var")
+                                      else EVENT_REPLACE_DEFAULT),
             **{f"{slider.key}_multiplier": App._runtime_slider_number(self, slider.key) for slider in RUNTIME_SLIDERS},
             # Heathen Tribe Expansion and Evolution's Settings window (arrivals 0: none).
             "heathen_tribe_births_multiplier": App._heathen_births(self),
@@ -3859,6 +3928,19 @@ class App(tk.Tk):
             value = set_village_solidarity_strength(vv_village_scores.STRENGTH_DEFAULT)
         self._save_settings()
         return value
+
+    def _event_replace(self) -> int:
+        """The island event replacement chance: the slider's percent, kept to a step of 5 within 0 to 100."""
+        try:
+            value = self.event_replace_var.get()
+        except (tk.TclError, ValueError):
+            value = EVENT_REPLACE_DEFAULT
+        return event_replace_step(value)
+
+    def _event_replace_changed(self) -> int:
+        """The replacement slider (or its box, the settings, Defaults, Owner's Defaults): its percent for the next
+        patch's installed patches' list (vv_fun_patcher.set_event_replace_percent)."""
+        return set_event_replace_percent(App._event_replace(self))
 
     def _partner_carry(self) -> int:
         """"A man may carry the baby by chance": the slider's percent, kept within 0 to 100."""

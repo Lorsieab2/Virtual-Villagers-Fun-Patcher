@@ -57,7 +57,7 @@
     "if": {
      "patch": "guardians_of_isola"
     },
-    "description": "The whole encampment gathers at dusk to remember the people it has lost."
+    "description": "The whole village camp gathers at dusk to remember the people it has lost."
    }
   ],
   "cast_only": [
@@ -116,7 +116,7 @@
      "if": {
       "patch": "guardians_of_isola"
      },
-     "text": "The whole encampment gathers at dusk. (subject), the eldest of those well enough to stand, says a few words about the people the camp has lost. They are not long words. Then everyone goes, one at a time, to touch the memorial post, and there is a meal afterwards, and the children are allowed to stay up late.\nThe Isolans' village shares a feast. \\(no effect\\)",
+     "text": "The whole village camp gathers at dusk. (subject), the eldest of those well enough to stand, says a few words about the people the camp has lost. They are not long words. Then everyone goes, one at a time, to touch the memorial post, and there is a meal afterwards, and the children are allowed to stay up late.\nThe Isolans' village shares a feast. \\(no effect\\)",
      "src": "L425,L426"
     }
    ]
