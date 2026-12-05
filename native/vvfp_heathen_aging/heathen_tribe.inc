@@ -63,10 +63,12 @@
      her stock infant) is given the believers' mothers' routine 0x46A1D0 by the Heathen AI (the splice at 0x46EAB8),
      holding the baby as the stock Heathen carry does, until the birth 40 units after the conception, as believers.
      THE TRIBE'S SIZE (heathen_evo.h: tribe_max, room_kept, change_tenths).  Conceptions and arrivals add only while
-     the camp (living Heathens and babies on the way) is under tribe_max and room_kept records stay free; growth
-     slows over the last fifth and pauses at the limit; nobody is removed.  CHILDREN: while the camp holds fewer
-     children (under 14, babies on the way counted) than a tenth of its size (tribe_max, or the camp itself; at
-     least 2), with the tribe size on the conception roll counts double and an arrival is a family with children.
+     the camp (living Heathens and babies on the way) is under tribe_max and room_kept records stay free; a group
+     is cut to what fits and none comes at the limit; nobody is removed.  ARRIVALS (the owner, 2026-12-05: "new
+     heathens can spawn in groups of 3-5, every 6-8 hours"): the arrivals' timer waits 60-80 units at 1x, then a
+     group of 3-5 comes (heathen_evo.h section 2).  CHILDREN: while the camp holds fewer children (under 14, babies
+     on the way counted) than a tenth of its size (tribe_max, or the camp itself; at least 2), with the tribe size
+     on an arrival is a family with children.
      MASKS: the caps (vvfp_heathen_aging.c mask_free); every orange or red Heathen child is labelled "Rascal" (the
      panel's child title, the splice at 0x4430C6: the stock tests only the orange byte); PURPLE MASTERS: a Heathen of
      the camp's own roles (0-11, no role for show) whose skill reaches 100 takes that skill's purple mask, the first
@@ -595,21 +597,12 @@ static void birth_clock(void) {
     g_tribe_dirty = 1;
 }
 
-/* ---- the arrivals' rolls (heathen_evo.h section 2) ------------------------------------------------------------- */
+/* ---- the arrivals' timer (heathen_evo.h section 2) ------------------------------------------------------------- */
 
-/* F, 0..100: full speed until the last fifth of tribe_max (at least 3 below it), then down to 0 at the limit. */
-static unsigned int growth_factor(void) {
-    int left, band;
-    if (g_tribe_max <= 0) {
-        return 100u;
-    }
-    left = g_tribe_max - tribe_count();
-    band = g_tribe_max / HE_SLOWING_SHARE;
-    band = band < 3 ? 3 : band;
-    if (left <= 0) {
-        return 0u;
-    }
-    return left >= band ? 100u : (unsigned int)(100 * left / band);
+/* "new heathens can spawn in groups of 3-5, every 6-8 hours": 60..80 units at 1x of the arrivals slider. */
+static unsigned int draw_arrival_wait(void) {
+    return scaled_wait(HE_ARRIVE_WAIT_MIN + (unsigned int)he_below(HE_ARRIVE_WAIT_MAX - HE_ARRIVE_WAIT_MIN + 1u),
+                       g_arrivals_tenths);
 }
 
 /* Fewer children (under 14, babies on the way counted) than a tenth of the camp's size (tribe_max, or the camp
@@ -629,14 +622,36 @@ static int children_short(void) {
     return children < wanted;
 }
 
-/* The units the village's clock moved since the last look, in turn: each unit one arrival roll (tribe size Off: 1 in
-   HE_ARRIVAL_ROLL / a; on: a x c x F in HE_ARRIVE_UNITS_SIZED x 10,000, a family while short of children) and one
-   step of the births' timer, the due conceptions made as they come.  A long catch-up (more than CATCH_UP_UNITS)
-   runs every due wait in turn and conceives at once, so a long time away brings what the same time played would,
-   within the tribe size and the room kept.  Nothing runs while the tribe file is not known (its timers). */
+/* One unit of the village's clock for the arrivals: 1 when a group is due now.  Tribe size on: the arrivals' timer
+   (its wait runs out); off: the old rare roll, 1 in HE_ARRIVAL_ROLL / a.  The arrivals slider at 0: none, and the
+   timer stands still. */
+static int arrival_clock(void) {
+    unsigned int *wait = &g_tribe_words[HE_TRIBE_ARRIVE_WAIT];
+    if (g_arrivals_tenths == 0) {
+        return 0;
+    }
+    if (g_tribe_max <= 0) {
+        return (unsigned int)he_below(HE_ARRIVAL_ROLL) < g_arrivals_tenths;
+    }
+    if (*wait == 0u) {
+        *wait = draw_arrival_wait();
+    }
+    g_tribe_dirty = 1;
+    if (--*wait != 0u) {
+        return 0;
+    }
+    *wait = draw_arrival_wait();
+    return 1;
+}
+
+/* The units the village's clock moved since the last look, in turn: each unit one step of the arrivals' timer (a
+   group when it runs out and one may come: arrival_open) and one of the births' timer, the due conceptions made as
+   they come.  A long catch-up (more than CATCH_UP_UNITS) runs every due wait in turn and conceives at once, so a
+   long time away brings what the same time played would, within the tribe size and the room kept.  Nothing runs
+   while the tribe file is not known (its timers). */
 static void growth(void) {
-    unsigned int units = g_clock_units, u, f = 100u;
-    int short_of = 0, at_once = units > CATCH_UP_UNITS, sized = g_tribe_max > 0;
+    unsigned int units = g_clock_units, u;
+    int at_once = units > CATCH_UP_UNITS;
     if (g_tribe_slot == 0 || g_tribe_blocked) {
         return;                                         /* the units wait for the timers */
     }
@@ -645,27 +660,13 @@ static void growth(void) {
         units = 100000u;
     }
     (void)pay_births(at_once);                          /* a conception due since the last look */
-    if (units > 0 && sized) {
-        f = growth_factor();
-        short_of = children_short();
-    }
     for (u = 0; u < units; ++u) {
-        int hit, paid = 0;
-        if (sized) {
-            hit = (unsigned int)he_below(HE_ARRIVE_UNITS_SIZED * 10000u) < g_arrivals_tenths * g_change_tenths * f;
-        } else {
-            hit = (unsigned int)he_below(HE_ARRIVAL_ROLL) < g_arrivals_tenths;
-        }
-        if (hit && arrival_open()) {
-            arrive(sized && short_of);
+        if (arrival_clock() && arrival_open()) {
+            arrive(g_tribe_max > 0 && children_short());
         }
         birth_clock();
         if (g_tribe_words[HE_TRIBE_BIRTHS_DUE] != 0u) {
-            paid = pay_births(at_once);
-        }
-        if (sized && (hit || paid)) {
-            f = growth_factor();
-            short_of = children_short();
+            (void)pay_births(at_once);
         }
     }
 }
@@ -682,7 +683,7 @@ static int valid_topup(const unsigned char *data, DWORD len, void *ctx) {
 }
 
 /* Once a slot is first seen: its top-up file, when Repair Saves left one, adds that many Heathens as arrivals (groups
-   of at most four, as far as the tribe size and the room kept for believers let in; never before The Last Heathen
+   of at most five, as far as the tribe size and the room kept for believers let in; never before The Last Heathen
    while no Heathen is alive, as an arrival), then the file is deleted.  Only with the tribe size on. */
 static void keep_topup(void) {
     char path[MAX_PATH];

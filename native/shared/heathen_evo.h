@@ -31,7 +31,9 @@
                            mask_orange_percent  (default 10)  arrivals and newborns 85% blue, 10% orange,
                            mask_red_percent     (default 5)   5% red (the owner, 2026-12-04: "mmm change the
                                                               odds: 10% yellow 5% red"; decision 7 was 90/7/3);
-                           group_max            (default 4)   decision 5: an arrival is a group of 1..group_max;
+                           group_max            (default 5)   the most Heathens in one arrival, 1..5 (the owner,
+                                                 2026-12-05: "new heathens can spawn in groups of 3-5"; a
+                                                 group of 3..5, cut to group_max);
                            sick_floor           (default 21)  decision 8 (W-B): a sick Heathen's health floor;
                            show_percent         (default 0 = W-B's own choice)  W-B's show-action mix;
                            tribe_max            (default 0 = off)  the owner, 2026-11-28: "Heathen tribe size", the
@@ -70,10 +72,14 @@
                   The timer stands still while the village's food is 0 or less (a famine) and while tribe_max is
                   off (the owner, 2026-11-28: "heathen tribe growth off = no conceptions"; babies already on the
                   way are still born).
-        Arrivals: one roll a unit.  tribe_max off, 1 in HE_ARRIVAL_ROLL / a (one every 480 units, 48 hours, at 1x;
-                  a = 0 none).  tribe_max on, a x c x F in HE_ARRIVE_UNITS_SIZED x 10 x 10 x 100 (one every 120
-                  units at 1x); F (0..100) is 100 while the camp is HE_SLOWING_SHARE of tribe_max or more (at least
-                  3) below the limit, then falls in step to 0 at the limit.
+        Arrivals: "new heathens can spawn in groups of 3-5, every 6-8 hours".  tribe_max on: a wait of
+                  HE_ARRIVE_WAIT_MIN..MAX units at 1x (6-8 hours), x 10 / a x 10 / c; when it runs out, a group of
+                  HE_GROUP_MIN..HE_GROUP_MAX (cut to group_max, then to the tribe size and the room kept for
+                  believers: none when the camp is full), then the next wait.  About half the groups are a couple
+                  with their children aged 2-12 (every group while the camp is short of children).  Before The
+                  Last Heathen a group comes only while a Heathen is alive; after it, to an empty camp too.  a = 0:
+                  no arrivals, the timer stands still.  tribe_max off (no limit but the records): the old rare
+                  roll, 1 in HE_ARRIVAL_ROLL / a a unit (one group every 480 units, 48 hours, at 1x).
       A long catch-up runs every due wait in turn (the catch-up conceives at once), so a long time away brings what
       the same time played would, within the caps.  The waits left are kept in the tribe file (section 5).
 
@@ -173,7 +179,7 @@
 #define HE_OPT_OUT_PERCENT "out_percent"
 #define HE_MASK_ORANGE_DEFAULT 10
 #define HE_MASK_RED_DEFAULT 5
-#define HE_GROUP_MAX_DEFAULT 4
+#define HE_GROUP_MAX_DEFAULT 5
 #define HE_SICK_FLOOR_DEFAULT 21
 
 /* ---- 2. timers --------------------------------------------------------------------------------------------- */
@@ -181,9 +187,11 @@
 #define HE_BIRTH_WAIT_MIN 60u            /* 6 hours: "1-2 babies every 6-20 hours" */
 #define HE_BIRTH_WAIT_MAX 200u           /* 20 hours */
 #define HE_BIRTHS_DUE_MAX 2u             /* 1 or 2 conceptions when the wait runs out */
+#define HE_ARRIVE_WAIT_MIN 60u           /* 6 hours: "groups of 3-5, every 6-8 hours" */
+#define HE_ARRIVE_WAIT_MAX 80u           /* 8 hours */
+#define HE_GROUP_MIN 3                   /* a group of 3..5 */
+#define HE_GROUP_MAX 5
 #define HE_ARRIVAL_ROLL 4800u            /* 480 units x 10 tenths (tribe_max off) */
-#define HE_ARRIVE_UNITS_SIZED 120u       /* one arrival in 120 units at 1x (tribe_max on) */
-#define HE_SLOWING_SHARE 5               /* arrivals slow over the last fifth of tribe_max */
 #define HE_ROOM_KEPT 10                  /* the fewest records ever left free (the game's own creator never runs out) */
 #define HE_ROOM_MIN 10
 #define HE_ROOM_MAX 100

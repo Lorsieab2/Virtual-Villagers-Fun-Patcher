@@ -129,20 +129,23 @@ def _heathen_evolution_facts(add, village, where: str) -> None:
     room_words = "the room kept for believers" if room is None else f"{max(10, min(100, room))} villager records"
     add(f"Tribe size ({tribe_words}): Off, the tribe does not grow by births. With a tribe size, conceptions and "
         "arrivals add Heathens only while the living "
-        "Heathens and the babies on the way are under it; growth slows over the last fifth and waits at the limit, "
-        "and nobody is removed. \"How often the tribe changes\" then paces the growth: at 1x with births and arrivals "
+        "Heathens and the babies on the way are under it; a group is cut to the places left and none comes at the "
+        "limit, and nobody is removed. \"How often the tribe changes\" then paces the growth: at 1x with births and arrivals "
         "at 1x the births' and the arrivals' waits are as above (2x: half as long); a camp with fewer "
         "children than a tenth of its size (at least 2) gets families as arrivals. "
         f"Heathens are only born or arrive while {room_words} stay free for your believers.", sub=True)
-    # Arrivals: 1 in 4,800 / t a unit of the village's clock (HE_ARRIVAL_ROLL); groups 40/30/20/10%.
+    # Arrivals (the owner, 2026-12-05: "new heathens can spawn in groups of 3-5, every 6-8 hours"): with a tribe
+    # size a timer of 60-80 units (HE_ARRIVE_WAIT_MIN..MAX); without one 1 in 4,800 / t a unit (HE_ARRIVAL_ROLL).
     if arrivals == 0:
         add("New arrivals: none (the arrivals slider is at 0).", sub=True)
     else:
         arrivals_words = "set by its slider" if arrivals is None else f"at {arrivals}x"
-        add(f"New arrivals ({arrivals_words}): a chance each age unit of 1 in 4,800 / the slider in tenths -- about one "
-            f"arrival every 480 age units (48 real-life hours on Normal) {_times(arrivals)}as often (every 120 with a "
-            "tribe size), before and after The Last Heathen. An arrival is 1, 2, 3 or 4 Heathens (40%, 30%, 20%, 10%); "
-            "half of the groups of two or more are a couple with 0 to 2 children aged 2 to 12; the adults are 18 to 40.",
+        add(f"New arrivals ({arrivals_words}): with a tribe size, a group of 3 to 5 Heathens every 6 to 8 hours of "
+            f"village time (60 to 80 age units){'' if arrivals == 1 else ' -- ' + _times(arrivals) + 'as often'}, "
+            "as far as the tribe size lets in; the time the game catches up when you come back counts in full. "
+            "Without a tribe size, a chance each age unit of 1 in 4,800 / the slider in tenths (about one group every "
+            "48 hours at 1x). Before The Last Heathen only while a Heathen is alive; after it, to an empty camp too. "
+            "About half of the groups are a couple with 1 to 3 children aged 2 to 12; the adults are 18 to 40.",
             sub=True)
     add("Masks of arrivals and Heathen babies: " + ("all blue (\"Keep every new Heathen blue\")." if blue else
         "85% blue, 10% orange, 5% red.") + " Never more than 10 orange or 10 red Heathens (the camp's own may be "

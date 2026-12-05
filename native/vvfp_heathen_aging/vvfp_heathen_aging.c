@@ -125,10 +125,12 @@
        as many as the room allows; every forced conception -- the tribe's, the Heathen Mommy's infant, an island
        event's -- gets its Conception record (WriteParentageRecordWithFather: the game's own hook skips forced
        conceptions);
-     * ARRIVALS (0-10x, "VVFP Heathen Arrivals.txt", off when missing): on 1 unit in 4,800 / t of the village's
-       clock (the age credit of the first living record; with "Heathen tribe size" on the rates of heathen_evo.h
-       section 2), a group of 1 to 4 joins the camp -- half the groups of
-       two or more a couple with 0-2 children of theirs aged 2-12 -- by the game's own Heathen creator (the stock
+     * ARRIVALS (0-10x, "VVFP Heathen Arrivals.txt", off when missing): with "Heathen tribe size" on, every 60-80
+       units of the village's clock at 1x (6-8 hours of village time: the owner, 2026-12-05, "new heathens can
+       spawn in groups of 3-5, every 6-8 hours"; a timer kept in the tribe file, run through every catch-up and
+       Time Warp; heathen_evo.h section 2), off on 1 unit in 4,800 / t, a group of 3 to 5 joins the camp (as far
+       as the tribe size and the room kept let in) -- half the groups a couple with 1-3 children of theirs aged
+       2-12 -- by the game's own Heathen creator (the stock
        camp's spawn point), roles 0-11 as the stock camp's, each with its Arrived record.  Before The Last Heathen
        only while a Heathen is alive (never from nothing while the puzzle can still be solved); after it, whether
        or not anyone is (decision 1 and the design's "arrivals continue after The Last Heathen");
@@ -1434,9 +1436,9 @@ static int he_rnd(int n) {
 
 /* ---- arrivals (decisions 4 and 5) ---------------------------------------------------------------------------
 
-   A group of 1 (40%), 2 (30%), 3 (20%) or 4 (10%), at most the options' group_max and as many as the record cap
-   lets in (heathens_fit); a group of two or more is a couple on half the arrivals, with the rest (0-2) their
-   children aged 2-12.  Adults are 18-40, in a role of the stock camp's ordinary Heathens (0x424AC0: 1 farming, 2
+   A group of 3, 4 or 5 (the owner, 2026-12-05: "new heathens can spawn in groups of 3-5, every 6-8 hours"), at
+   most the options' group_max and as many as the tribe size and the record cap let in (tribe_fit); a group of two
+   or more is a couple on half the arrivals, with the rest (1-3) their children aged 2-12.  Adults are 18-40, in a role of the stock camp's ordinary Heathens (0x424AC0: 1 farming, 2
    research, 4 healing, 5 parenting, 6 building, 0 any) with that camp's skill value, the camp's Faith -38 to -67;
    children role 0 as the camp's children.  Each gets its Arrived record. */
 static const int ARRIVAL_ROLE[6] = { 0, 1, 2, 4, 5, 6 };
@@ -1472,15 +1474,15 @@ static int arrival_child(const unsigned char *mother, const unsigned char *fathe
     return index;
 }
 
-/* `family` (the camp is short of children: keep_children below): a couple with one or two children of theirs, as
-   many as the group size option and the room let in.  `wanted` > 0 (Repair Saves' top-up, below): a group of at
-   most that many (1..4), whatever the group size option.  Returns how many came. */
+/* `family` (the camp is short of children: keep_children below): a couple with children of theirs, as many as the
+   group size option and the room let in.  `wanted` > 0 (Repair Saves' top-up, below): a group of at most that many
+   (1..HE_GROUP_MAX), whatever the group size option.  Returns how many came. */
 static int arrive_group(int family, int wanted) {
-    int made[4], n = 0, size, roll = he_below(100), i, couple;
+    int made[HE_GROUP_MAX], n = 0, size, i, couple;
     char words[64];
-    size = family ? 3 + (roll >= 50) : roll < 40 ? 1 : roll < 70 ? 2 : roll < 90 ? 3 : 4;
+    size = HE_GROUP_MIN + he_below(HE_GROUP_MAX - HE_GROUP_MIN + 1);
     if (wanted > 0) {
-        size = wanted > 4 ? 4 : wanted;
+        size = wanted > HE_GROUP_MAX ? HE_GROUP_MAX : wanted;
     } else if (size > g_group_max) {
         size = g_group_max;
     }
@@ -2896,7 +2898,7 @@ void __stdcall VvfpStartup(int game, unsigned int shipped) {
         g_arrivals_tenths = vvfp_read_tenths(HE_FILE_ARRIVALS, HE_ARRIVALS_DEFAULT, HE_ARRIVALS_MIN, HE_ARRIVALS_MAX);
         g_mask_orange = he_option(HE_OPT_MASK_ORANGE, HE_MASK_ORANGE_DEFAULT, 0, 100);
         g_mask_red = he_option(HE_OPT_MASK_RED, HE_MASK_RED_DEFAULT, 0, 100 - g_mask_orange);
-        g_group_max = he_option(HE_OPT_GROUP_MAX, HE_GROUP_MAX_DEFAULT, 1, 4);
+        g_group_max = he_option(HE_OPT_GROUP_MAX, HE_GROUP_MAX_DEFAULT, 1, HE_GROUP_MAX);
         g_room = he_option(HE_OPT_ROOM, HE_ROOM_DEFAULT, HE_ROOM_MIN, HE_ROOM_MAX);
         g_tribe_max = he_option(HE_OPT_TRIBE_MAX, 0, 0, 256);
         g_change_tenths = (unsigned int)he_option(HE_OPT_CHANGE, HE_CHANGE_DEFAULT, 1, 100);

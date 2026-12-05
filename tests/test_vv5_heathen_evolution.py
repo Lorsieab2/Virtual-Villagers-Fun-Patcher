@@ -317,14 +317,17 @@ def _force_arrival(v: Evo, *rolls, tenths: int = 100, clock: int = 0) -> list[in
     return [i for i, _ in v.created[before:]]
 
 
-SINGLE = ((100, lambda r: r < 40), (2, lambda r: True), (6, lambda r: r != 0))
+# A group is 3-5 (the owner, 2026-12-05: "new heathens can spawn in groups of 3-5"): HE_GROUP_MIN + rand 3.  One
+# alone comes only with the group size option at 1 (ONE): the size drawn, cut to 1, then the adult's sex and role.
+ONE = "group_max=1\n"
+SINGLE = ((3, lambda r: True), (2, lambda r: True), (6, lambda r: r != 0))
 
 # "heathen tribe growth off = no conceptions" (the owner, 2026-11-28): the conceptions' tests run with a tribe size
 # (50).  The births' timer (the owner, 2026-12-05: "heathens should have 1-2 babies every 6-20 hours") is set by the
 # tribe file to run out on the next unit of the clock: that unit's arrival roll (a x c x F in 1,200,000), then how
 # many conceptions are due (1 + rand 2: 0 one, 1 two).
 GROW = "tribe_max=50\n"
-GROW_HIT = ((1200000, lambda r: True), (2, 0))
+GROW_HIT = ((2, 0),)
 FOOD = 0x51D34C
 TRIBE_FILE = ("C:\\Docs\\LDW\\Game\\Virtual Villagers Fun Patcher\\Save 1\\Data\\Heathen Tribe\\"
               "Heathen Tribe - Save 1.dat")
@@ -351,7 +354,8 @@ class Grow(Evo):
         super().__init__(*args, options=(options or "") + GROW, **kw)
         self.put32(FOOD, 1000)
         _tribe_file(self, birth_wait=birth_wait)
-FOUR_AS_A_COUPLE = ((100, lambda r: r >= 90), (2, 0))
+FOUR_AS_A_COUPLE = ((3, 1), (2, 0))
+FIVE_STRANGERS = ((3, 2), (2, 1))
 
 
 @unittest.skipIf(_skip(), _skip() or "")
@@ -489,7 +493,7 @@ class Embraces(unittest.TestCase):
             v.villager(k, heathen=True, sex=sex, name=name)
         _preset(v, [(1, 2), (3, 4)])
         v.look(1)
-        v.seed(first_output((1200000, lambda r: True), (2, 1)))   # two due
+        v.seed(first_output((2, 1)))   # two due
         v.credit(v.record(1), 30)
         self.assertEqual(len(v.conceived), 2, "two conceptions, by two couples")
         self.assertEqual(_tribe_words(v)[10], 0, "none left due")
@@ -904,7 +908,8 @@ class Couples(unittest.TestCase):
 
 @unittest.skipIf(_skip(), _skip() or "")
 class Arrivals(unittest.TestCase):
-    """Decisions 4-5 and 7: 1 in 4,800 / t a unit of the village's clock, a group of 1-4, masks 85/10/5."""
+    """Decisions 4-5 and 7 with the owner's groups of 2026-12-05: with the tribe size off, 1 in 4,800 / t a unit of
+    the village's clock (the timer is TribeSize's, below), a group of 3-5, masks 85/10/5."""
 
     def test_off_when_zero_or_missing(self):
         for arrivals in ("0", None):
@@ -920,7 +925,7 @@ class Arrivals(unittest.TestCase):
         for arrivals, roll, arrives in (("1", 9, True), ("1", 10, False), ("0.1", 0, True), ("0.1", 1, False),
                                         ("10", 99, True), ("10", 100, False)):
             with self.subTest(arrivals=arrivals, roll=roll):
-                v = Evo(arrivals=arrivals)
+                v = Evo(arrivals=arrivals, options=ONE)
                 v.villager(0, heathen=True)
                 v.look(0)
                 v.seed(first_output((4800, roll), *SINGLE))
@@ -930,7 +935,7 @@ class Arrivals(unittest.TestCase):
                 self.assertEqual(v.rand_calls, [], "the game's rand is never drawn")
 
     def test_a_single_arrival_its_words_and_its_role(self):
-        v = Evo(arrivals="10")
+        v = Evo(arrivals="10", options=ONE)
         v.villager(0, heathen=True)
         made = _force_arrival(v, *SINGLE)
         self.assertEqual(len(made), 1)
@@ -962,46 +967,59 @@ class Arrivals(unittest.TestCase):
         for index in made[2:]:
             self.assertIn((_identity(v, v.record(index)), 0), kept, "born a Heathen: never a former villager")
 
-    def test_a_group_of_two_strangers(self):
+    def test_groups_of_three_to_five(self):
+        for size_roll, couple_roll, size in ((0, 1, 3), (1, 1, 4), (2, 1, 5)):
+            with self.subTest(size=size):
+                v = Evo(arrivals="10")
+                v.villager(0, heathen=True)
+                made = _force_arrival(v, (3, size_roll), (2, couple_roll))
+                self.assertEqual(len(made), size)
+                self.assertEqual(v.arrived, [(i, f"Arrived at the Heathen camp with {size - 1} others") for i in made])
+                self.assertEqual(v.couples_logged, [], "strangers")
+
+    def test_a_group_of_five_as_a_couple_with_three_children(self):
         v = Evo(arrivals="10")
         v.villager(0, heathen=True)
-        made = _force_arrival(v, (100, lambda r: 40 <= r < 70), (2, 1))
-        self.assertEqual(len(made), 2)
-        self.assertEqual(v.arrived, [(i, "Arrived at the Heathen camp with 1 other") for i in made])
-        self.assertEqual(v.couples_logged, [])
+        made = _force_arrival(v, (3, 2), (2, 0))
+        self.assertEqual(len(made), 5)
+        self.assertEqual(len(v.couples_logged), 1)
+        for index in made[2:]:
+            self.assertTrue(40 <= v.i32(v.record(index), AGE) <= 240, "a child of 2 to 12")
 
     def test_the_group_size_option(self):
-        v = Evo(arrivals="10", options="# the owner's choice\ngroup_max = 1\n")
-        v.villager(0, heathen=True)
-        self.assertEqual(len(_force_arrival(v, (100, 95))), 1)
+        for option, size in (("# the owner's choice\ngroup_max = 1\n", 1), ("group_max=4\n", 4), ("group_max=9\n", 5)):
+            with self.subTest(option=option):
+                v = Evo(arrivals="10", options=option)
+                v.villager(0, heathen=True)
+                self.assertEqual(len(_force_arrival(v, (3, 2), (2, 1))), size, "cut to it; at most 5")
 
     def test_masks_85_blue_10_orange_5_red(self):
         for roll, mask in ((0, (1, 0)), (9, (1, 0)), (10, (0, 1)), (14, (0, 1)), (15, (0, 0)), (99, (0, 0))):
             with self.subTest(roll=roll):
-                v = Evo(arrivals="10")
+                v = Evo(arrivals="10", options=ONE)
                 v.villager(0, heathen=True)
                 _force_arrival(v, *SINGLE, (100, roll))
                 self.assertEqual(tuple(v.created[0][1][5:7]), mask)
 
     def test_the_mask_mix_option(self):
-        v = Evo(arrivals="10", options="mask_orange_percent=0\nmask_red_percent=0\n")
+        v = Evo(arrivals="10", options=ONE + "mask_orange_percent=0\nmask_red_percent=0\n")
         v.villager(0, heathen=True)
         _force_arrival(v, *SINGLE, (100, 0))
         self.assertEqual(tuple(v.created[0][1][5:7]), (0, 0), "everyone blue")
 
     def test_before_the_last_heathen_never_from_nothing(self):
-        v = Evo(arrivals="10")
+        v = Evo(arrivals="10", options=ONE)
         v.villager(0, heathen=False)                      # the clock: a believer; no Heathen alive
         self.assertEqual(_force_arrival(v, *SINGLE), [])
 
     def test_after_the_last_heathen_arrivals_come_with_nobody_there(self):
-        v = Evo(arrivals="10")
+        v = Evo(arrivals="10", options=ONE)
         v.solve(25)
         v.villager(0, heathen=False)
         self.assertEqual(len(_force_arrival(v, *SINGLE)), 1)
 
     def test_the_clock_is_one_roll_per_unit(self):
-        v = Evo(arrivals="10")
+        v = Evo(arrivals="10", options=ONE)
         v.villager(0, heathen=True)
         v.look(0)
         # (tribe size Off: no conception roll between them)
@@ -1024,13 +1042,13 @@ class RecordCap(unittest.TestCase):
     population mode; the limit is the technical one -- "Room kept for believers" (the owner, 2026-11-28: 20 unless
     moved, at least 10) records kept free, so the believers' own are never blocked and the game never runs out."""
 
-    def _arrive_four(self, v: Evo) -> int:
-        return len(_force_arrival(v, (100, 95), (2, 1)))
+    def _arrive_five(self, v: Evo) -> int:
+        return len(_force_arrival(v, *FIVE_STRANGERS))
 
     def test_every_mode_keeps_the_room_free_150(self):
         # spare = 150 - B - H - room, whatever the believers' cap
-        for room, cases in (("room_kept=10\n", ((80, 40, 4), (80, 58, 2), (80, 60, 0), (20, 20, 4))),
-                            (None, ((80, 40, 4), (80, 48, 2), (80, 50, 0), (20, 20, 4)))):
+        for room, cases in (("room_kept=10\n", ((80, 40, 5), (80, 58, 2), (80, 60, 0), (20, 20, 5))),
+                            (None, ((80, 40, 5), (80, 48, 2), (80, 50, 0), (20, 20, 5)))):
             for mode in ("stock", "stock+collections", "progression", "fixed"):
                 for believers, heathens, made in cases:
                     with self.subTest(room=room, mode=mode, b=believers, h=heathens):
@@ -1041,16 +1059,16 @@ class RecordCap(unittest.TestCase):
                         elif mode == "fixed":
                             _detour(v, 90, fixed_bonus=60)
                         _fill(v, believers, heathens)
-                        self.assertEqual(self._arrive_four(v), made)
+                        self.assertEqual(self._arrive_five(v), made)
 
     def test_the_room_is_never_under_ten(self):
         v = Evo(arrivals="10", options="room_kept=3\n")
         _fill(v, 80, 58)
-        self.assertEqual(self._arrive_four(v), 2, "room_kept below 10 reads as 10")
+        self.assertEqual(self._arrive_five(v), 2, "room_kept below 10 reads as 10")
 
     def test_the_256_build_in_all_three_modes(self):
         for mode in ("stock", "progression", "fixed"):
-            for believers, heathens, made in ((100, 100, 4), (120, 114, 2), (120, 116, 0)):
+            for believers, heathens, made in ((100, 100, 5), (120, 114, 2), (120, 116, 0)):
                 with self.subTest(mode=mode, b=believers, h=heathens):
                     v = Evo256(arrivals="10")
                     if mode == "progression":
@@ -1058,7 +1076,7 @@ class RecordCap(unittest.TestCase):
                     elif mode == "fixed":
                         _detour(v, 90, fixed_bonus=166)
                     _fill(v, believers, heathens)
-                    self.assertEqual(self._arrive_four(v), made)
+                    self.assertEqual(self._arrive_five(v), made)
                     self.assertTrue(all(i >= 150 for i, _ in v.created), "records past 150")
 
     def test_a_conception_waits_for_the_room(self):
@@ -1075,31 +1093,54 @@ class RecordCap(unittest.TestCase):
 
 @unittest.skipIf(_skip(), _skip() or "")
 class TribeSize(unittest.TestCase):
-    """The owner, 2026-11-28: "Heathen tribe size" (tribe_max), "How often the tribe changes" (change_tenths);
-    growth slows over the last fifth of the limit and pauses at it; nobody is removed; children kept around."""
+    """The owner, 2026-11-28: "Heathen tribe size" (tribe_max), "How often the tribe changes" (change_tenths); and
+    2026-12-05: "new heathens can spawn in groups of 3-5, every 6-8 hours" -- the arrivals' timer waits 60-80 units
+    at 1x (10 an hour), then a group of 3-5 comes, cut to the places left; none at the limit; nobody is removed."""
 
-    def _arrivals(self, options: str, heathens: int, roll, *, arrivals: str = "10") -> list[int]:
+    def _camp(self, options: str, heathens: int, *, arrivals: str = "10", arrive_wait: int = 1) -> Evo:
+        """A camp whose arrivals' wait runs out on the clock's next unit (no food: the births' timer stands still)."""
         v = Evo(arrivals=arrivals, options=options)
         for i in range(heathens):
             v.villager(i, heathen=True, name=f"H{i}", age=600 if i < 2 else 100, sex=i % 2)
         _preset(v, [(1, 0)])                              # the two adults a couple already: no pairing roll
+        _tribe_file(v, arrive_wait=arrive_wait)
         v.look(0)
-        v.seed(first_output((1200000, roll), *SINGLE))
+        return v
+
+    def _arrivals(self, options: str, heathens: int, *rolls, arrivals: str = "10") -> list[int]:
+        v = self._camp(options, heathens, arrivals=arrivals)
+        v.seed(first_output((21, lambda r: True), *rolls))  # the next wait drawn, then the group
         v.credit(v.record(0), 1)
         return v.created
 
-    def test_an_arrival_rolls_a_x_c_x_f_in_1_200_000(self):
-        # a = 100 (10x), c = 10, F = 100 below the slowing band: 100,000 of 1,200,000
-        self.assertEqual(len(self._arrivals("tribe_max=50\n", 7, 99999)), 1)
-        self.assertEqual(self._arrivals("tribe_max=50\n", 7, 100000), [])
-        self.assertEqual(len(self._arrivals("tribe_max=50\nchange_tenths=20\n", 7, 199999)), 1,
-                         "twice as often at 2x")
+    def test_the_wait_is_6_to_8_hours_scaled_by_the_arrivals_and_change_sliders(self):
+        for arrivals, options, roll, wait in (("1", "", 0, 60), ("1", "", 20, 80), ("2", "", 0, 30),
+                                              ("10", "", 20, 8), ("0.1", "", 0, 600),
+                                              ("1", "change_tenths=20\n", 0, 30)):
+            with self.subTest(arrivals=arrivals, options=options, roll=roll):
+                v = self._camp("tribe_max=50\n" + options, 7, arrivals=arrivals, arrive_wait=0)
+                v.seed(first_output((21, roll)))
+                v.credit(v.record(0), 1)
+                v.look(0)
+                self.assertEqual(_tribe_words(v)[9], wait - 1, "drawn, then one unit gone; kept in the tribe file")
+                self.assertEqual(v.created, [])
 
-    def test_growth_slows_near_the_limit_and_pauses_at_it(self):
-        # tribe_max 50: band 10; 45 in the camp, 5 left: F = 50
-        self.assertEqual(len(self._arrivals("tribe_max=50\n", 45, 49999)), 1)
-        self.assertEqual(self._arrivals("tribe_max=50\n", 45, 50000), [])
-        self.assertEqual(self._arrivals("tribe_max=50\n", 50, 0), [], "at the limit: nothing")
+    def test_a_group_comes_when_the_wait_runs_out_and_not_before(self):
+        v = self._camp("tribe_max=50\n", 7, arrive_wait=3)
+        v.credit(v.record(0), 2)
+        self.assertEqual(v.created, [], "two units of three")
+        v.seed(first_output((21, lambda r: True), (3, 1), (2, 1)))
+        v.credit(v.record(0), 1)
+        self.assertEqual(len(v.created), 4, "the third unit: a group (of four here)")
+
+    def test_off_no_arrivals_and_the_timer_stands_still(self):
+        v = self._camp("tribe_max=50\n", 7, arrivals="0", arrive_wait=5)
+        v.credit(v.record(0), 50)
+        v.look(0)
+        self.assertEqual((v.created, _tribe_words(v)[9]), ([], 5))
+
+    def test_at_the_limit_nothing_and_nobody_leaves(self):
+        self.assertEqual(self._arrivals("tribe_max=50\n", 50, (3, 2), (2, 1)), [], "at the limit: nothing")
         v = Evo(arrivals="10", options="tribe_max=10\n")
         for i in range(14):
             v.villager(i, heathen=True, name=f"H{i}")
@@ -1109,21 +1150,75 @@ class TribeSize(unittest.TestCase):
                          "over the limit: nobody leaves")
 
     def test_a_group_never_passes_the_limit(self):
-        v = Evo(arrivals="10", options="tribe_max=10\n")
-        for i in range(8):
-            v.villager(i, heathen=True, name=f"H{i}", age=600 if i < 2 else 100, sex=i % 2)
-        _preset(v, [(1, 0)])
-        v.look(0)
-        v.seed(first_output((1200000, 0), (100, 95), (2, 1)))
-        v.credit(v.record(0), 1)
-        self.assertEqual(len(v.created), 2, "a group of four trimmed to the two places left")
+        made = self._arrivals("tribe_max=10\n", 8, (3, 2), (2, 1))
+        self.assertEqual(len(made), 2, "a group of five trimmed to the two places left")
 
     def test_short_of_children_an_arrival_is_a_family(self):
-        made = self._arrivals("tribe_max=50\n", 3, 0)
-        self.assertGreaterEqual(len(made), 3, "a couple with their children (fewer than 5 children of 50)")
+        v = self._camp("tribe_max=50\n", 3)
+        v.seed(first_output((21, lambda r: True), (3, 0)))
+        v.credit(v.record(0), 1)
+        self.assertEqual(len(v.created), 3, "a couple with their child (fewer than 5 children of 50)")
+        self.assertEqual(len(v.couples_logged), 1)
 
     def test_the_limit_is_kept_within_the_table_and_at_least_ten(self):
-        self.assertEqual(len(self._arrivals("tribe_max=4\n", 9, 0)), 1, "4 reads as 10")
+        self.assertEqual(len(self._arrivals("tribe_max=4\n", 9, (3, 0), (2, 1))), 1, "4 reads as 10")
+
+    def test_after_the_last_heathen_a_group_comes_to_an_empty_camp(self):
+        v = Evo(arrivals="10", options="tribe_max=50\n")
+        v.solve(25)
+        v.villager(0, heathen=False)                      # the clock: a believer; no Heathen left
+        _tribe_file(v, arrive_wait=1)
+        v.look(0)
+        v.seed(first_output((21, lambda r: True), (3, 2), (2, 1)))
+        v.credit(v.record(0), 1)
+        self.assertEqual(len(v.created), 5, "the camp starts again from nobody")
+
+    def test_before_the_last_heathen_never_to_an_empty_camp(self):
+        v = Evo(arrivals="10", options="tribe_max=50\n")
+        v.villager(0, heathen=False)
+        _tribe_file(v, arrive_wait=1)
+        v.look(0)
+        v.credit(v.record(0), 200)
+        self.assertEqual(v.created, [])
+
+
+@unittest.skipIf(_skip(), _skip() or "")
+class CatchUpArrivals(unittest.TestCase):
+    """"Catch up is the most important thing": 1, 3 and 10 days away run every arrivals' wait in turn (a group of
+    3-5 every 6-8 hours), never past the tribe size; a day played unit by unit brings as many."""
+
+    def _camp(self, tribe_max: int = 100) -> Evo:
+        v = Evo(arrivals="1", options=f"tribe_max={tribe_max}\n")
+        v.villager(0, heathen=True, sex=0, name="Kalo", age=400)
+        v.villager(1, heathen=True, sex=1, name="Mele", age=400)
+        _preset(v, [(0, 1)])
+        _tribe_file(v)
+        v.look(0)
+        return v
+
+    def test_one_three_and_ten_days_away(self):
+        # 1 day: 3 or 4 waits of 60-80 run out (groups of 3-5: 9..20); 3 days: 9..12 waits (27..60); 10 days: the
+        # camp at its size of 100 (98 places).
+        for days, low, high in ((1, 9, 20), (3, 27, 60), (10, 98, 98)):
+            for seed in (1, 2, 3):
+                with self.subTest(days=days, seed=seed):
+                    v = self._camp()
+                    v.seed(first_output((7, seed)))
+                    v.credit(v.record(0), days * DAY)
+                    self.assertGreaterEqual(len(v.created), low)
+                    self.assertLessEqual(len(v.created), high)
+
+    def test_never_past_the_tribe_size(self):
+        v = self._camp(tribe_max=12)
+        v.credit(v.record(0), 10 * DAY)
+        self.assertEqual(len(v.created), 10, "a size of 12: ten places, then none")
+
+    def test_a_day_played_unit_by_unit(self):
+        v = self._camp()
+        for _ in range(DAY):
+            v.credit(v.record(0), 1)
+        self.assertGreaterEqual(len(v.created), 9)
+        self.assertLessEqual(len(v.created), 20)
 
 
 @unittest.skipIf(_skip(), _skip() or "")
@@ -1867,7 +1962,7 @@ class RecoveryFromTheChiefAndMasters(unittest.TestCase):
                 for k, (role, _puzzle) in enumerate(CHIEF_AND_MASTERS)]
 
     def test_a_tribe_of_only_the_chief_and_the_masters_grows_back_by_arrivals(self):
-        v = Evo(arrivals="10")
+        v = Evo(arrivals="10", options=ONE)
         self._tribe(v)
         _preset(v, [(0, 1), (2, 3)])                      # paired already: no pairing roll comes first
         made = _force_arrival(v, *SINGLE)
@@ -1883,7 +1978,7 @@ class RecoveryFromTheChiefAndMasters(unittest.TestCase):
             v.solve(13)
         _preset(v, [(1, 2)])
         v.look(1)
-        v.seed(first_output((1200000, lambda r: True), (2, 0), (2, 1)))
+        v.seed(first_output((2, 0), (2, 1)))
         v.behaviours.clear()
         v.credit(chief, 1)
         v.spots[chief] = v.spots[master] = (400, 400)
@@ -1909,7 +2004,7 @@ class RecoveryFromTheChiefAndMasters(unittest.TestCase):
         carried = v.read(mommy + PREGNANT, 4)
         _preset(v, [(1, 2)])
         v.look(1)
-        v.seed(first_output((1200000, lambda r: True), (2, 0), (2, 1)))
+        v.seed(first_output((2, 0), (2, 1)))
         v.behaviours.clear()
         v.credit(man, 1)                                  # a conception roll that hits: nobody free to embrace
         v.spots[man] = v.spots[mommy] = (400, 400)
@@ -1926,7 +2021,7 @@ class RecoveryFromTheChiefAndMasters(unittest.TestCase):
         v.solve(17)
         _preset(v, [(1, 2)])
         v.look(1)
-        v.seed(first_output((1200000, lambda r: True), (2, 0), (2, 1)))
+        v.seed(first_output((2, 0), (2, 1)))
         v.credit(man, 1)
         v.spots[man] = v.spots[mommy] = (400, 400)
         v.look(1)

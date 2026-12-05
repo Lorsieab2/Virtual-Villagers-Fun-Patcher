@@ -191,11 +191,11 @@ class MaskCaps(unittest.TestCase):
                          "an existing child's mask is never changed")
 
     def test_never_more_than_ten_orange_heathens(self):
-        v = Looks(arrivals="10")
+        v = Looks(arrivals="10", options="group_max=1\n")
         for i in range(10):
             v.villager(i, heathen=True, orange=1, age=100, name=f"O{i}")   # children: no pairing roll
         v.look(0)
-        v.seed(first_output((4800, 0), (100, lambda r: r < 40), (2, lambda r: True), (6, lambda r: r != 0),
+        v.seed(first_output((4800, 0), (3, lambda r: True), (2, lambda r: True), (6, lambda r: r != 0),
                             (100, 0)))
         v.credit(v.record(0), 1)
         self.assertEqual(tuple(v.created[0][1][5:7]), (0, 0), "an orange roll, but ten orange already: blue")

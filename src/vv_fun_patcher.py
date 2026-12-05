@@ -15423,8 +15423,9 @@ def _add_fun_patch_args(parser: argparse.ArgumentParser) -> None:
         "--heathen-arrivals-multiplier",
         type=multiplier_argument(HEATHEN_ARRIVALS_RANGE),
         default=None,
-        help=(f"{HEATHEN_ARRIVALS_NAME}: new Heathens arrive at the camp this many times as often as one arrival "
-              f"every 48 real hours on Normal, a number {HEATHEN_ARRIVALS_RANGE[0]} (none) to "
+        help=(f"{HEATHEN_ARRIVALS_NAME}: new Heathens arrive at the camp this many times as often as a group of "
+              f"3 to 5 every 6 to 8 hours of village time (with a tribe size), a number {HEATHEN_ARRIVALS_RANGE[0]} "
+              f"(none) to "
               f"{HEATHEN_ARRIVALS_RANGE[-1]} (default {HEATHEN_ARRIVALS_DEFAULT})"),
     )
     parser.add_argument(
