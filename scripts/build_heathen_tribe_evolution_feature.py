@@ -75,6 +75,11 @@ LIFE_SITES = (
      "the carry setter's release listener call (0x4137C0, run by every stop 0x473440 through 0x466420(-1); with "
      "Collectibles Stay Collected it credits the item anywhere): skipped for a Heathen child's pretend find, so no "
      "stop -- sickness, the player picking the child up, an event -- turns it into a real mushroom or collectible"),
+    (0x443D1A, "83BEFC1C00000C752A", "E9",
+     "the drop handler 0x443BF0's Heathen Doctor test (`cmp dword [esi+0x1CFC], 0Ch; jne 0x443D4D`): the Doctor as "
+     "stock; an ordinary Heathen who is sick and blue goes to the believers' own drop cure 0x443DB6 (the owner, "
+     "2026-12-04: believers cure a sick Heathen before speaking to them, on a manual drop only), so the next drop "
+     "talks; everyone else the mask test 0x443D4D as before"),
     (0x468C3C, "389E481C0000751D", "E9",
      "the drag-a-healer cure 0x468C10's sickness test: the patient's faction is noted as the cure begins (only "
      "when the Village Statistics row's detour is not already there; with it, nothing of ours is written here)"),

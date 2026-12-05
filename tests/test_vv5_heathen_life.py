@@ -516,9 +516,10 @@ class Installs(_Base):
         camp.write(last + SICK, b"\x01")
         self.assertEqual(camp.unit(last, HE_LIFE_IDLE | HE_LIFE_ROW), KEEP_SICK | HANDLED)
         camp.write(last + SICK, b"\x00")
-        camp.pick(last)
-        self.assertEqual(camp.started, [last])
-        self.assertEqual(camp.stock_ai, [])
+        # One pick can be the camp's own life (the stock Heathen AI, by the time-out share and the cool-downs); one
+        # of a few picks queues a look.
+        self.picks(camp, last, 10, advance=False)
+        self.assertIn(last, camp.started)
 
 
 @unittest.skipIf(_skip(), _skip() or "")
@@ -1836,6 +1837,113 @@ class OwnerRules1204(_Base):
         labels = re.findall(r'vvfp_trf?\("vvfp\.heathen_life/[^"]+", "([^"]+)"', text)
         self.assertEqual([x for x in labels if x.startswith("Waiting")], ["Waiting for the healer"])
         self.assertIn("Looking at the love shack", labels)
+
+
+DROP, DROP_SITE, DROP_SITE_STOCK = 0x443BF0, 0x443D1A, bytes.fromhex("83BEFC1C00000C752A")
+ORANGE, RED, CURE_MARK = 0x1CED, 0x1CEE, 0x1C54
+WAITS, CURES, TALKS = 6, 0x26, 0x27
+
+
+@unittest.skipIf(_skip(), _skip() or "")
+class DropCure(_Base):
+    """The owner, 2026-12-04: "oh and believers cure sickness from heathens before speaking to them", then "manual
+    drop only for curing sick heathens"; the coordinator: "the drop cure matches stock. A drop cures only the sick
+    colors that stock cures for believers; nothing extra"; "Puzzle heathens = vanilla game".  The game's own drop
+    handler 0x443BF0 runs a believer dropped on a Heathen (the target lookup 0x470450 and the action setter 0x465580
+    stood in for: the setter records which action each villager is given)."""
+
+    def camp(self, **kw) -> Camp:
+        camp = Camp(**kw)
+        camp.actions = []
+        camp.target = 0
+        camp.stub(0x470450, lambda p: (camp.target, 16))
+        camp.scene = camp.alloc(0x100)
+        return camp
+
+    def drop(self, camp: Camp, believer: int, heathen: int) -> list[tuple[int, int]]:
+        camp.actions = []
+        camp.target = heathen
+        # (again each drop: drag_cure stands in for the same setter)
+        camp.stub(0x465580, lambda p: (camp.actions.append((p.reg("ecx"), p.arg(0))), (0, 8))[1])
+        self.assertEqual(camp.call(DROP, [believer], ecx=camp.scene) & 0xFF, 1, "the drop is handled")
+        return camp.actions
+
+    def heathen(self, camp: Camp, index: int, *, sick: bool, kind: str = "blue", role: int = 0) -> int:
+        record = camp.villager(index, role=role)
+        camp.write(record + SICK, b"\x01" if sick else b"\x00")
+        camp.write(record + ORANGE, b"\x01" if kind == "orange" else b"\x00")
+        camp.write(record + RED, b"\x01" if kind == "red" else b"\x00")
+        return record
+
+    def test_a_drop_on_a_sick_heathen_cures_first_and_the_next_drop_talks(self):
+        camp = self.camp()
+        self.assertEqual(camp.read(DROP_SITE, 1), b"\xE9")
+        believer = camp.villager(1, heathen=False, skills=(0, 0, 80, 0, 0, 0), dislikes=(7, 8, 9))
+        for role in (0, 5, 11):
+            with self.subTest(role=role):
+                heathen = self.heathen(camp, 2, sick=True, role=role)
+                self.assertEqual(self.drop(camp, believer, heathen), [(heathen, WAITS), (believer, CURES)],
+                                 "the believers' own drop cure (0x443DB6): the Heathen waits, the believer cures")
+                self.assertEqual(camp.u32(believer + CURE_MARK), 9)
+                cured = camp.u32(PEOPLE_CURED)
+                camp.drag_cure(believer, heathen)
+                self.assertFalse(camp.sick(heathen), "the game's own cure 0x468C10 cures the Heathen")
+                self.assertEqual(camp.u32(PEOPLE_CURED), cured, "a Heathen's cure never counts")
+                self.assertEqual(self.drop(camp, believer, heathen), [(heathen, WAITS), (believer, TALKS)],
+                                 "now well: the stock talk")
+
+    def test_a_well_heathen_is_talked_to_as_in_the_stock_game(self):
+        camp = self.camp()
+        believer, heathen = camp.villager(1, heathen=False), self.heathen(camp, 2, sick=False)
+        self.assertEqual(self.drop(camp, believer, heathen), [(heathen, WAITS), (believer, TALKS)])
+
+    def test_every_other_heathen_is_as_the_stock_game(self):
+        """Masked Heathens (orange, red: nothing extra, the stock drop does nothing), the Heathen Doctor (12: his own
+        stock cure), the Chief, the Masters and the Mommy (13..17), sick or well: exactly what the stock
+        drop handler does with them (the companion installed without the row: its site holds the stock bytes)."""
+        cases = [(kind, role, sick) for kind in ("blue", "orange", "red") for role in (0, 12, 13, 14, 15, 16, 17)
+                 for sick in (False, True)]
+        for kind, role, sick in cases:
+            if kind == "blue" and role == 0 and sick:
+                continue                                   # the one this rule changes (above)
+            with self.subTest(kind=kind, role=role, sick=sick):
+                stock = self.camp(row=False)
+                self.assertEqual(stock.read(DROP_SITE, 9), DROP_SITE_STOCK)
+                sb, sh = stock.villager(1, heathen=False), self.heathen(stock, 2, sick=sick, kind=kind, role=role)
+                want = [(sh - stock.record(0) if a == sh else -1, act) for a, act in self.drop(stock, sb, sh)]
+                camp = self.camp()
+                b, h = camp.villager(1, heathen=False), self.heathen(camp, 2, sick=sick, kind=kind, role=role)
+                got = [(h - camp.record(0) if a == h else -1, act) for a, act in self.drop(camp, b, h)]
+                self.assertEqual(got, want)
+
+    def test_without_the_row_a_sick_heathen_is_talked_to(self):
+        camp = self.camp(row=False)
+        believer, heathen = camp.villager(1, heathen=False), self.heathen(camp, 2, sick=True)
+        self.assertEqual(self.drop(camp, believer, heathen), [(heathen, WAITS), (believer, TALKS)])
+
+    def test_no_believer_cures_a_heathen_unasked(self):
+        """The healer's patient finder 0x470B40 takes believers only (`cmp byte [esi+0x1CEC], 0; jne` at
+        0x470B7F); nothing of ours is written there."""
+        camp = self.camp()
+        stock = stock_path(5).read_bytes()
+        self.assertEqual(camp.read(0x470B76, 0x12), stock[Camp._file_offset(stock, 0x470B76):][:0x12])
+        self.assertEqual(camp.read(0x470B7F, 9), bytes.fromhex("80BEEC1C0000007523"))
+
+    def test_other_bytes_at_the_drop_site_install_nothing(self):
+        camp = Camp(spoil=(DROP_SITE + 6,))
+        self.assertEqual(camp.installed, 0)
+        self.assertEqual(camp.read(PICK_SITE, 8), bytes.fromhex("389AEC1C0000740D"), "all or none")
+
+    def test_every_population_mode(self):
+        big = with_requirements(5, ["vv5_population_256"])
+        for mode in ("stock", "collection_progression", "immediate_fixed"):
+            for rows, slots in (((), STOCK_SLOTS), (big, BIG_SLOTS)):
+                with self.subTest(mode=mode, slots=slots):
+                    camp = self.camp(exe=render(5, rows, mode))
+                    self.assertEqual(camp.installed, 1)
+                    believer = camp.villager(0, heathen=False)
+                    heathen = self.heathen(camp, slots - 1, sick=True)
+                    self.assertEqual(self.drop(camp, believer, heathen), [(heathen, WAITS), (believer, CURES)])
 
 if __name__ == "__main__":
     unittest.main()

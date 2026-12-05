@@ -81,7 +81,7 @@
     {
       "source": "assets/heathen_life/VVFP Heathen Life.dll",
       "destination": "VVFP Heathen Life.dll",
-      "sha256": "FA320E80B5D4EA723E19D29313CE4E91F0D031B3DD2D78B3EA5677F9C6D7CA0E"
+      "sha256": "BD8BB1C222B4F711D06D1B06655E0553B984B29CBACCF0B8C0DB0CAEE82F2CEB"
     },
     {
       "source": "assets/heathen_mausoleum/VVFP Heathen Mausoleum.dll",
@@ -150,6 +150,13 @@
       "stock_bytes": "E857D3FAFF",
       "written_bytes": "E8XXXXXXXX",
       "routine": "the carry setter's release listener call (0x4137C0, run by every stop 0x473440 through 0x466420(-1); with Collectibles Stay Collected it credits the item anywhere): skipped for a Heathen child's pretend find, so no stop -- sickness, the player picking the child up, an event -- turns it into a real mushroom or collectible",
+      "installed_by": "VVFP Heathen Life.dll, VvfpStartup (started by VVFP More Companions.dll, third word)"
+    },
+    {
+      "va": "0x443D1A",
+      "stock_bytes": "83BEFC1C00000C752A",
+      "written_bytes": "E9XXXXXXXX90909090",
+      "routine": "the drop handler 0x443BF0's Heathen Doctor test (`cmp dword [esi+0x1CFC], 0Ch; jne 0x443D4D`): the Doctor as stock; an ordinary Heathen who is sick and blue goes to the believers' own drop cure 0x443DB6 (the owner, 2026-12-04: believers cure a sick Heathen before speaking to them, on a manual drop only), so the next drop talks; everyone else the mask test 0x443D4D as before",
       "installed_by": "VVFP Heathen Life.dll, VvfpStartup (started by VVFP More Companions.dll, third word)"
     },
     {

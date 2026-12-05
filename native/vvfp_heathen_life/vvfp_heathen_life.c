@@ -19,12 +19,13 @@
       believers' half of the unit (0x472EA0..0x472FC1), every chance drawn from this companion's own xorshift
       (native/shared/slider_scale.h's rule: the game's rand is never drawn more or less often):
         sickness damage   (0x472EA0..0x472ED1) on a roll of 60 or less in 100, when health is over 20 or a second
-                          roll is 30 or less: -1 health, never below the floor (decision 8: 21, the options file's
-                          sick_floor; the game's "low health" line is 20), written straight into +0x1C40 -- never
-                          AddHealth, never a cause that can kill: a sick Heathen never dies of it;
+                          roll is 30 or less: -1 health.  A protected Heathen (a Chief's or Master's role, real or
+                          for show) never goes below the floor (decision 8: 21, the options file's sick_floor; the
+                          game's "low health" line is 20) and never dies of it; an ordinary one can, and starves as
+                          believers do (DEATHS AND THE FOOD, at life_unit);
         recovery          (0x472F44..0x472F77) a Heathen who is not sick gains 1 health (an elder, 0x46F790, only on
-                          a roll under 20 in 100), at most 100.  The believers' food, hospital and Medicine gate
-                          (0x472EE2..0x472F42) is not applied: the food store is the believers';
+                          a roll under 20 in 100), at most 100 -- an ordinary Heathen only while the village has
+                          food, as believers.  The hospital and Medicine part of that gate is not applied;
         getting sick      the believers' onset 0x465F50, rule for rule: on the easiest difficulty (game +0x17D54 = 0,
                           0x472F81 and 0x465F58) half the units never roll; Medicine 1 rand(1440) <= 3, Medicine 2
                           rand(2460) <= 3, Medicine 3 rand(5400) <= 2; then an elder (age >= 160 x Medicine + 840,
@@ -89,7 +90,8 @@
           area field the walk picker 0x477B90 reads: cell >> 4 & 0x7FF), so a walk never aims at a spot the game
           has not drawn;
         a show meal, at the encampment: the believers' eating look (0x457D30: animation 0x6F, gestures) with no
-        payoff step 0x57, so the food store is never touched -- Heathens never eat from it and never starve;
+        payoff step 0x57, so the food store is never touched -- Heathens never eat from it (an ordinary Heathen
+        still starves when the village does: DEATHS AND THE FOOD);
         devotion at the mud hut: the believers' praising pose (gesture 0x1E of animation 0x10, as 0x4598A0's) on the walkable ground
         in front of the hovel (2176..2271 x 1576..1599, the Memorial Actions at the Heathen Hovel row's points);
         Devotion practised.
@@ -178,8 +180,9 @@
    NOT LOGGED.  The believers' logs have no sickness, recovery or skill records, so none are written for Heathens.
    Nothing depends on a Heathen's sex.
 
-   SAFETY.  Five splices (0x46F0BA, 8 bytes; the carry setter's two listener calls 0x466434 and 0x466464, 5 each,
-   so a pretend find never reaches a pick-up or release listener; 0x468C3C, 8; 0x468D4D, 7 -- the last two only when
+   SAFETY.  Six splices (0x46F0BA, 8 bytes; the carry setter's two listener calls 0x466434 and 0x466464, 5 each,
+   so a pretend find never reaches a pick-up or release listener; the drop cure's 0x443D1A, 9 (THE DROP CURE, by
+   SITE_DROP); 0x468C3C, 8; 0x468D4D, 7 -- the last two only when
    the Statistics row's are not there), stock bytes checked first, all or none (native/shared/install_sites.h).  Every step
    of ours runs under structured exception handling; a fault leaves the stock behaviour.  No debug output; the only
    file written is section 5's training file, and the only text shown is the Details text of section 4. */
@@ -370,6 +373,25 @@
 #define SITE_CURE_COUNT 0x468D4Du
 #define CURE_COUNTED 0x468D54u
 #define G_PEOPLE_CURED 0x51D368u
+
+/* THE DROP CURE (the owner, 2026-12-04: "oh and believers cure sickness from heathens before speaking to them", then
+   "manual drop only for curing sick heathens"; the coordinator: "the drop cure matches stock. A drop cures only the
+   sick colors that stock cures for believers; nothing extra").  The drop handler 0x443BF0, an adult dropped on a
+   Heathen (edi the dropped villager, esi the Heathen, ebx 0), tests the role at 0x443D1A: the Heathen Doctor (12)
+   gets the cure pair at 0x443D23 (the Heathen waits, behaviour 6; the dropped villager cures, 0x26), everyone else
+   the mask test 0x443D4D (orange or red: nothing, or Fog Listening's; blue: the talk pair, 6 and 0x27).  The
+   believers' own drop cure is 0x443DB6 (after 0x443DA2's health and 0x443DAE's sickness tests): the same pair as
+   the Doctor's.  In place of 0x443D1A: the Doctor as stock; an ordinary Heathen (role 0..11) who is alive, sick and
+   blue -- one stock would talk to -- goes to 0x443DB6, so the drop cures first and the next drop talks; everyone
+   else to 0x443D4D as before (the puzzle Heathens 13..17 included: "Puzzle heathens = vanilla game").  The cure
+   itself is the game's 0x468C10 (its +1 to People Cured skipped by section 3); no believer cures a Heathen
+   unasked: the healer's patient finder 0x470B40 takes believers only (0x470B7F). */
+#define SITE_DROP 0x443D1Au
+#define DROP_DOCTOR 0x443D23u
+#define DROP_MASKS 0x443D4Du
+#define DROP_CURE 0x443DB6u
+#define R_ORANGE 0x1CEDu
+#define R_RED 0x1CEEu
 
 typedef void (__fastcall *tc0_fn)(void *self, void *unused_edx);
 typedef void (__fastcall *tc1_fn)(void *self, void *unused_edx, int a);
@@ -2615,7 +2637,45 @@ __declspec(naked) static void cure_count_stub(void) {
     }
 }
 
-static const unsigned char CURE_BEGIN_STOCK[8] = { 0x38, 0x9E, 0x48, 0x1C, 0x00, 0x00, 0x75, 0x1D };
+/* 1 when a drop on `record` (a Heathen not the Doctor) is to cure it: ordinary, alive, sick, blue. */
+static int __cdecl drop_cures(const unsigned char *record) {
+    __try {
+        return heathen(record) && ordinary(record) && record[R_SICK] != 0 && record[R_ORANGE] == 0
+            && record[R_RED] == 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 0;
+    }
+}
+
+static const unsigned int g_drop_doctor = DROP_DOCTOR;
+static const unsigned int g_drop_masks = DROP_MASKS;
+static const unsigned int g_drop_cure = DROP_CURE;
+static int g_drop_result;
+
+/* In place of 0x443D1A's `cmp dword [esi+0x1CFC], 0Ch; jne 0x443D4D` (esi the Heathen). */
+__declspec(naked) static void drop_stub(void) {
+    __asm {
+        cmp dword ptr [esi + 0x1CFC], 0x0C
+        jne not_doctor
+        jmp dword ptr [g_drop_doctor]
+    not_doctor:
+        pushad
+        push esi
+        call drop_cures
+        add esp, 4
+        mov dword ptr [g_drop_result], eax
+        popad
+        cmp dword ptr [g_drop_result], 0
+        jne cure
+        jmp dword ptr [g_drop_masks]
+    cure:
+        jmp dword ptr [g_drop_cure]
+    }
+}
+
+static const unsigned char DROP_STOCK[9] = { 0x83, 0xBE, 0xFC, 0x1C, 0x00, 0x00, 0x0C, 0x75, 0x2A };
+
+static const unsigned char CURE_BEGIN_STOCK[8] ={ 0x38, 0x9E, 0x48, 0x1C, 0x00, 0x00, 0x75, 0x1D };
 static const unsigned char CURE_COUNT_STOCK[7] = { 0x83, 0x05, 0x68, 0xD3, 0x51, 0x00, 0x01 };
 /* The Village Statistics row's caves begin with these (scripts/build_statistics_features.py). */
 static const unsigned char STATS_BEGIN_CAVE[10] = { 0xFF, 0xB6, 0xEC, 0x1C, 0x00, 0x00, 0x8F, 0x44, 0x24, 0x18 };
@@ -2647,7 +2707,7 @@ static int cure_guard(vvfp_site_write *sites) {
 
 /* Called once by the patcher's start-up chain before WinMain. */
 void __stdcall VvfpStartup(int game, unsigned int shipped) {
-    vvfp_site_write sites[5];
+    vvfp_site_write sites[6];
     unsigned int manager_rva;
     int guard;
     (void)shipped;
@@ -2673,14 +2733,15 @@ void __stdcall VvfpStartup(int game, unsigned int shipped) {
     if (g_seed == 0u) {
         g_seed = 0x9E3779B9u;
     }
-    guard = cure_guard(&sites[3]);
+    guard = cure_guard(&sites[4]);
     if (guard < 0) {
         return;                                           /* all or none: People Cured could not be guarded */
     }
     vvfp_site_branch(&sites[0], SITE_PICKER, 8, PICK_STOCK, 0xE9, (const void *)pick_stub);
     vvfp_site_branch(&sites[1], SITE_PICKUP, 5, PICKUP_STOCK, 0xE8, (const void *)pickup_stub);
     vvfp_site_branch(&sites[2], SITE_RELEASE, 5, RELEASE_STOCK, 0xE8, (const void *)release_stub);
-    if (vvfp_install_sites(sites, 3 + guard)) {
+    vvfp_site_branch(&sites[3], SITE_DROP, 9, DROP_STOCK, 0xE9, (const void *)drop_stub);
+    if (vvfp_install_sites(sites, 4 + guard)) {
         g_installed = 1;
     }
 }
