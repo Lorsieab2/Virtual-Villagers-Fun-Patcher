@@ -149,6 +149,12 @@ class Person:
     marker: str = ""
     edit_suffix: str = ""
     sex_from_slot: bool = False         # the sex only guessed from a parent slot (_slot_sex): a record's own wins
+    # The skin tone (the owner, 2026-12-03: "record skin tone in all logs / family trees"): 1..10, or 15 for
+    # Default/Base Game (src/vv_skin_tones.py); 0 not known.  The living by "VVFP Skin Tones.dll"'s file for the
+    # save, the dead and the gone by their logs' "Skin tone:" lines -- never guessed.  `skin_seen`: what the kept
+    # one was read from (_skin_rank), so a Death record wins over an older snapshot.
+    skin_tone: int = 0
+    skin_seen: tuple = ()
 
     @property
     def key(self) -> Key:
@@ -570,6 +576,10 @@ def _save_people(reg: _Registry, folder: Path, game: int, slot: int) -> None:
     # The dead lying unburied in the save: each is a villager of their own, never an older look of a living one.
     living_at = set(ln._entries(game, data))
     try:
+        skin = _save_skin_tones(folder, game, slot, data, sorted(living_at))
+    except (TypeError, ValueError, IndexError, KeyError):
+        skin = {}
+    try:
         reg.bodies = {(_cstr(data, at, f.name_cap), _i32(data, at + f.head), _i32(data, at + f.body))
                       for at in ln._entries(game, data, True) if at not in living_at}
     except (TypeError, ValueError, IndexError):
@@ -584,6 +594,8 @@ def _save_people(reg: _Registry, folder: Path, game: int, slot: int) -> None:
             p = reg.people[pid] = Person(pid, first.name, first.head, first.body)
             reg.living_dups.setdefault(first.key, [first.id]).append(pid)
         p.alive = True
+        if at in skin:
+            p.skin_tone, p.skin_seen = skin[at], SAVE_SKIN
         p.sex = "Male" if _i32(data, at + f.sex) == f.male else "Female"
         p.age = _i32(data, at + age_at)
         p.family = _i32(data, at + f.family)
@@ -675,6 +687,59 @@ def _heathen_marked(b) -> bool:
     titles = _values(b.value("Special villager"))
     return ((b.value("Faction") or "").strip() in ("Heathen", "Isolan") or (bool(heathen) and heathen[-1].lower() == "yes")
             or (bool(titles) and additions._faction_of_title(titles[-1]) == "Heathen"))
+
+
+SAVE_SKIN = (9, "9999")         # skin_seen of a tone read from the save's own Skin Tones file: always wins
+
+
+def _skin_rank(b) -> tuple:
+    """How much a record's "Skin tone:" line says about a departed villager's tone at the end: a Death or Disappeared
+    record (their last) over everything else, then the later snapshot."""
+    last = 1 if b.heading.startswith(("Death", "Disappeared")) else 0
+    return (last, b.date or "")
+
+
+def _merge_skin(p: Person, q: Person) -> None:
+    """`p` joined into `q`: the tone the better source gave (a living villager's file over any log line)."""
+    if p.skin_tone and (not q.skin_tone or p.skin_seen > q.skin_seen):
+        q.skin_tone, q.skin_seen = p.skin_tone, p.skin_seen
+
+
+def _save_skin_tones(folder: Path, game: int, slot: int, data: bytes, entries: list) -> dict[int, int]:
+    """{the save's record offset: the tone kept} from "VVFP Skin Tones.dll"'s file for the slot (read only): each
+    kept tone goes to the one living villager with its identity (the Head Looks' store's, vv_last_names
+    _store_identity); an identity two villagers share is never guessed at.  {} when there is no file, it is another
+    game's or another village's, or it can not be read."""
+    import vv_last_names as ln
+    import vv_skin_tones
+    try:
+        raw = ln._data_file(folder, vv_skin_tones.FOLDER, f"{vv_skin_tones.FOLDER} - Save {slot}.dat").read_bytes()
+        file_game, roster, ids, values, _births = vv_skin_tones.unpack(raw)
+    except (OSError, ValueError, AttributeError):
+        return {}
+    if file_game != game:
+        return {}
+    f = ln.FIELDS[game]
+    mine = {at: ln._store_identity(game, data, at, f) for at in entries}
+    # Another village's file (a village started again in the slot, a save put back from a backup): the DLL keeps
+    # it and reads none of it (head_look_store.inc hl_load / hl_same_village: a STRICT majority of the smaller
+    # roster shared; vv_original_look.same_village is the same test), so neither does the tree -- a namesake
+    # there is somebody else.
+    filed = [x for x in roster if x]
+    living = set(mine.values())
+    need = min(len(filed), len(mine))
+    if need == 0 or sum(1 for x in filed if x in living) < need // 2 + 1:
+        return {}
+    shared: dict[int, int] = {}
+    for ident in mine.values():
+        shared[ident] = shared.get(ident, 0) + 1
+    kept = {}
+    for ident, value in zip(ids, values):
+        tone = value & 0x0F
+        if ident and vv_skin_tones.is_tone(tone):
+            kept[ident] = tone if ident not in kept else -1        # an identity listed twice: neither
+    return {at: kept[ident] for at, ident in mine.items()
+            if shared[ident] == 1 and kept.get(ident, -1) > 0}
 
 
 def _log_people(reg: _Registry, folder: Path, game: int, slot: int) -> None:
@@ -779,6 +844,11 @@ def _log_people(reg: _Registry, folder: Path, game: int, slot: int) -> None:
                 p.first_seen = b.date
         if "running" in [w.strip().lower() for w in (b.value("Likes") or "").split(",")]:
             reg.ran.add(p.id)
+        # The skin tone a record names ("VVFP Skin Tones.dll", v1.35.103): the departed's, by their last record.
+        import vv_skin_tones
+        tone = vv_skin_tones.tone_from_name(b.value("Skin tone"))
+        if tone and not p.alive and (not p.skin_tone or _skin_rank(b) >= p.skin_seen):
+            p.skin_tone, p.skin_seen = tone, _skin_rank(b)
         if not p.alive and p.likes is None and b.value("Likes") is not None and b.value("Dislikes") is not None \
                 and "->" not in (b.value("Likes") + b.value("Dislikes")):
             # The dead (and the gone) by their logs' words; the living keep their save's.
@@ -1510,6 +1580,7 @@ def _merge_renamed(reg: _Registry, p: Person, q: Person) -> None:
     q.how = "Founder" if p.how == "Founder" and q.how in (None, "", "unknown") else (q.how or p.how)
     q.runner = q.runner or p.runner
     q.likes_seen |= p.likes_seen
+    _merge_skin(p, q)
     _add_status(q, p.statuses)          # a status held under the old name is still theirs
     _merge_faction(p, q)
     q.former = [p.name] + [n for n in q.former if n != p.name] + [n for n in p.former if n not in q.former]
@@ -1639,6 +1710,7 @@ def _merge_into(reg: _Registry, p: Person, q: Person) -> None:
     q.how = "Founder" if p.how == "Founder" and q.how in (None, "", "unknown") else (q.how or p.how)
     q.runner = q.runner or p.runner
     q.likes_seen |= p.likes_seen
+    _merge_skin(p, q)
     _add_status(q, p.statuses)          # a change of looks or title never takes a status away
     _merge_faction(p, q)
     for r in reg.people.values():
@@ -2745,6 +2817,9 @@ def describe_person(village: Village, p: Person) -> str:
         bits.append({"died": "dead", "disappeared": "disappeared"}.get(p.gone, "no longer in the village"))
     if p.heathen:
         bits.append("Heathen")
+    if p.skin_tone:
+        import vv_skin_tones
+        bits.append(f"skin tone: {vv_skin_tones.logged_name(p.skin_tone)}")
     return ", ".join(bits)
 
 

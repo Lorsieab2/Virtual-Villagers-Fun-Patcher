@@ -660,6 +660,44 @@ int main(void) {
 #undef HEATHEN_ORANGE
     }
 
+    printf("The logs' read\n");
+    {
+        /* VvfpSkinToneLogged: the tone a log record names (the owner, 2026-12-03: "record skin tone in all
+           logs"), nothing while the draws are not in, Default/Base Game by its own number. */
+        fresh_village(4, "Log", 777u);
+        check(VvfpSkinToneLogged(GAME, rec(0)) == 0, "the logs name no tone while the draws are not in (the row off)");
+        g_drawn = 1;
+        later();
+        (void)tone(0);
+        check(VvfpSkinToneSet(GAME, rec(0), 7) == 1 && VvfpSkinToneLogged(GAME, rec(0)) == 7,
+              "a kept tone is the one the logs name");
+        check(VvfpSkinToneSet(GAME, rec(1), VVFP_SKIN_TONE_GAMES_OWN) == 1
+              && VvfpSkinToneLogged(GAME, rec(1)) == VVFP_SKIN_TONE_GAMES_OWN,
+              "a kept Default/Base Game is named as such (15), not left out");
+        check(VvfpSkinToneLogged(4, rec(0)) == 0 && VvfpSkinToneLogged(GAME, NULL) == 0
+              && VvfpSkinToneLogged(GAME, rec(0) + 1) == 0, "another game, no record or no record's start: nothing");
+        /* A newborn the store has not looked at yet (a moment ago it was not there): looked at now and given its
+           tone by the rules -- here the conception's promise -- exactly as the next draw would. */
+        t = VvfpSkinToneConceived(GAME, rec(0), rec(2));
+        villager(20, "LogBaby", 0, (const char *)rec(2) + LAYOUT[GAME].name, (const char *)rec(0) + LAYOUT[GAME].name);
+        k = VvfpSkinToneLogged(GAME, rec(20));
+        check(vvfp_skin_tone_is(t) && k == t, "a newborn just there is named with the tone promised at the conception");
+        later();
+        check(VvfpSkinToneBirth(GAME, rec(20)) == t && (VvfpSkinToneOf(GAME, rec(20)) & 0xFF) == t,
+              "and that tone is the one kept for it");
+        /* A villager whose record the game has just cleared (a death) is still named by the roster of a moment
+           ago; once the village has been looked at again, nobody is named for that record. */
+        a = VvfpSkinToneLogged(GAME, rec(3));
+        check(vvfp_skin_tone_is(a), "(a villager's tone before the death)");
+        rec(3)[LAYOUT[GAME].present] = 0;
+        check(VvfpSkinToneLogged(GAME, rec(3)) == a, "at the death itself the tone is still named");
+        gone(3);
+        later();
+        (void)tone(0);
+        check(VvfpSkinToneLogged(GAME, rec(3)) == 0, "a cleared record names no tone: never a guess");
+        g_drawn = 0;
+    }
+
     remove_tree(g_root);
     printf("%s\n", failures ? "FAILED" : "ALL PASSED");
     return failures != 0;

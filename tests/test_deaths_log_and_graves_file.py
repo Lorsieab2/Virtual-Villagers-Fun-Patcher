@@ -138,8 +138,13 @@ class Harnesses(unittest.TestCase):
         # New Believers); and 11 in New Believers for the Heathens (the owner, 2026-11-22: the logs record the
         # Heathens too, each record marked "Faction: Heathen", "Isolan" with Guardians of Isola's words): a Death,
         # Disappeared, Arrived, Birth and Conception record marked, the Unaccounted record's own line never a
-        # second, "Left the tribe" never marked, Isolan and Heathen again, a believer never.
-        self.assertEqual(len(re.findall(r"^  ok ", result.stdout, re.M)), 371, result.stdout)
+        # second, "Left the tribe" never marked, Isolan and Heathen again, a believer never; and 41 for the skin
+        # tone (the owner, 2026-12-03: "record skin tone in all logs"): the stand-in Skin Tones companion loaded,
+        # then 8 in each game (Copper and Default/Base Game named, no tone no line, a copy never named, a Birth's
+        # child, a Conception's mother and father); and 17 more from the self-review of #916: 3 in each game (a
+        # Birth with no count of babies still names the tone, WriteParentageBirthAfterwards exported, a Birth
+        # recorded afterwards names none) and 2 in New Believers (a Couple formed record, each Heathen's tone).
+        self.assertEqual(len(re.findall(r"^  ok ", result.stdout, re.M)), 429, result.stdout)
         self.assertEqual(result.stdout.count("  ok   a male carrier: Born as: Twin"), 4)
         self.assertEqual(result.stdout.count("  ok   ...with the parents the game kept on the record, their heads "
                                              "and bodies"), 4)

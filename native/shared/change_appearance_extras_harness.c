@@ -508,7 +508,58 @@ static void h_skin_rows(void) {
     h_skin_fail = 1;
     h_check(!vvfp_skin_all_commit(&all, HARNESS_GAME) && (h_skin_of(HARNESS_GAME, villagers[0]) & 0xFF) == 4,
             "a tone write that fails is told and keeps nothing");
-    /* The price: a tone alone is free while SKIN_TONE_FOR_ALL_FREE is 1; anything else charged keeps the price. */
+    /* Reset to original also puts the tone back to the birth tone (the owner, 2026-12-04): under Leave as is,
+       each villager the reset reaches goes to the tone Reset to birth tone gives; one with no birth tone kept,
+       or the reset not reaching them, is left as is. */
+    h_skin_village(villagers);
+    all.choice = VVFP_SKIN_ALL_LEAVE;
+    all.count = 0;
+    for (i = 0; i < 5; ++i) vvfp_skin_all_plan_reset(&all, HARNESS_GAME, villagers[i], &rng, i != 3);
+    h_check(all.count == 1 && all.record[0] == villagers[1] && all.tone[0] == 2 && all.choice == VVFP_SKIN_ALL_LEAVE,
+            "Reset to original: the birth tone for each villager it reaches that has one kept, the list left as is");
+    all.count = 0;
+    for (i = 0; i < 5; ++i) vvfp_skin_all_plan_reset(&all, HARNESS_GAME, villagers[i], &rng, 1);
+    h_check(all.count == 2 && all.tone[0] == 2 && all.record[1] == villagers[3] && all.tone[1] == 9,
+            "Reset to original: the same villagers and tones as the list's Reset to birth tone");
+    all.count = 0;
+    for (i = 0; i < 5; ++i) vvfp_skin_all_plan_reset(&all, HARNESS_GAME, villagers[i], &rng, 0);
+    h_check(all.count == 0, "no Reset to original: Leave as is changes nobody");
+    all.choice = VVFP_SKIN_ALL_FIRST_TONE + vvfp_skin_tone_rank(HARNESS_GAME, 7) - 1;     /* tone 7 */
+    all.count = 0;
+    for (i = 0; i < 5; ++i) vvfp_skin_all_plan_reset(&all, HARNESS_GAME, villagers[i], &rng, 1);
+    h_check(all.count == 4 && all.tone[0] == 7, "a tone chosen in the list is applied over the reset");
+    all.choice = VVFP_SKIN_ALL_LEAVE;
+    all.offered = 0;
+    all.count = 0;
+    for (i = 0; i < 5; ++i) vvfp_skin_all_plan_reset(&all, HARNESS_GAME, villagers[i], &rng, 1);
+    h_check(all.count == 0, "the Skin Tones row off: Reset to original leaves every tone");
+    all.offered = 1;
+    /* The per-villager window: Reset to original's tone is Reset to birth tone's. */
+    {
+        vvfp_skin_window w;
+        h_skin_village(villagers);
+        vvfp_skin_window_open(&w, HARNESS_GAME, villagers[1]);
+        h_check(vvfp_skin_window_reset(NULL, &w, HARNESS_GAME, villagers[1]) && w.tone == 2
+                && vvfp_skin_window_changed(&w), "the window: Reset to original shows the birth tone");
+        h_check(vvfp_skin_window_keep(NULL, &w, HARNESS_GAME, villagers[1])
+                && (h_skin_of(HARNESS_GAME, villagers[1]) & 0xFF) == 2, "and OK keeps it");
+        vvfp_skin_window_open(&w, HARNESS_GAME, villagers[4]);
+        h_check(!vvfp_skin_window_reset(NULL, &w, HARNESS_GAME, villagers[4]) && w.tone == 2
+                && !vvfp_skin_window_changed(&w), "the window: no birth tone kept, the tone is left");
+        vvfp_skin_window_open(&w, HARNESS_GAME, villagers[0]);
+        h_check(!vvfp_skin_window_reset(NULL, &w, HARNESS_GAME, villagers[0]) && !vvfp_skin_window_changed(&w),
+                "the window: already the birth tone, nothing to keep");
+        h_skin_there = 0;
+        vvfp_skin_window_open(&w, HARNESS_GAME, villagers[1]);
+        h_check(!w.offered && !vvfp_skin_window_reset(NULL, &w, HARNESS_GAME, villagers[1])
+                && !vvfp_skin_window_changed(&w), "the window: the Skin Tones row off, nothing");
+        h_skin_there = 1;
+    }
+    h_skin_village(villagers);                          /* the price checks below: tone 1 planned for some */
+    all.choice = VVFP_SKIN_ALL_FIRST_TONE;
+    all.count = 0;
+    for (i = 0; i < 5; ++i) vvfp_skin_all_plan_add(&all, HARNESS_GAME, villagers[i], &rng);
+    /* The price:a tone alone is free while SKIN_TONE_FOR_ALL_FREE is 1; anything else charged keeps the price. */
     h_check(SKIN_TONE_FOR_ALL_FREE == 1, "a skin tone change alone is free for now (the owner has not decided)");
     h_check(!vvfp_skin_all_charges(0, &all, 1), "tones alone, free: no charge");
     h_check(vvfp_skin_all_charges(0, &all, 0), "tones alone, not free: the window's price");
@@ -579,6 +630,35 @@ static void h_game(void) {
                 "Reset to original: the known original, charged like any change");
         h_check(*(int *)(h_other + VV2_HEAD_OFFSET) == 3 && *(int *)(h_other + VV2_BODY_OFFSET) == 4,
                 "and nobody else");
+        /* The owner, 2026-12-04: and the skin tone back to the birth tone, at the same price. */
+        h_fresh();
+        h_original_there = 1;
+        h_original_record = h_record;
+        h_original_head = 9;
+        h_original_body = 11;
+        h_original_mask = 0;
+        h_skin_there = 1;
+        h_skin_put(h_record, 7, 2);
+        result = h_run(1, script, 2);
+        h_check(result == 1 && H_HEAD() == 9 && H_TECH() == 5000 && (h_skin_of(2, h_record) & 0xFF) == 2,
+                "Reset to original: the birth tone too, at the same price");
+        h_fresh();
+        h_original_there = 1;
+        h_original_record = h_record;
+        h_original_head = 9;
+        h_original_body = 11;
+        h_original_mask = 0;
+        h_skin_there = 1;
+        h_skin_put(h_record, 7, 0);
+        result = h_run(1, script, 2);
+        h_check(result == 1 && H_HEAD() == 9 && (h_skin_of(2, h_record) & 0xFF) == 7,
+                "Reset to original: no birth tone kept, the tone is left");
+        h_fresh();
+        h_skin_there = 1;
+        h_skin_put(h_record, 7, 2);
+        result = h_run(1, script, 2);
+        h_check(h_unknown_said == 1 && result == 0 && (h_skin_of(2, h_record) & 0xFF) == 7,
+                "original look not known: nothing changed, the tone neither");
     }
     for (s = 0; s < 2; ++s) {
         for (c = 0; c < 5; ++c) {
@@ -652,6 +732,22 @@ static void h_game(void) {
         caf_plan_skins(base, &caf_skin);
         h_check(caf_skin.count == 3 && caf_skin.record[2] == base + 2 * VV2_RECORD_STRIDE && caf_skin.tone[0] == 5,
                 "For All: the Skin tone list reaches every covered villager, men and women");
+        /* Reset to original (the owner, 2026-12-04): the birth tone of each villager whose original look is
+           known, the same villagers the look reset reaches. */
+        h_skin_count = 0;
+        h_skin_put(base, 7, 2);
+        h_skin_put(base + VV2_RECORD_STRIDE, 7, 2);
+        h_original_there = 1;
+        h_original_record = base;
+        h_original_head = h_original_body = h_original_mask = 0;
+        caf_skin.choice = VVFP_SKIN_ALL_LEAVE;
+        caf_reset = 1;
+        caf_plan_skins(base, &caf_skin);
+        h_check(caf_skin.count == 1 && caf_skin.record[0] == base && caf_skin.tone[0] == 2,
+                "For All: Reset to original puts the birth tone back where the original look is known");
+        caf_reset = 0;
+        caf_plan_skins(base, &caf_skin);
+        h_check(caf_skin.count == 0, "For All: without Reset to original, Leave as is changes no tone");
         VirtualFree(base, 0, MEM_RELEASE);
     }
 }
@@ -700,6 +796,20 @@ static void h_forall(void) {
     h_check(caf_apply() == 1 && *(int *)(records + VV5_OFF_HEAD) == 2 && h_log_lines == 1
             && strstr(h_log_last, "Old head: 3") != NULL && strstr(h_log_last, "New head: 2") != NULL,
             "For All: Reset to a different original is one change and one record, old look to new");
+    /* Reset to original also puts the birth tone back (the owner, 2026-12-04), where the original is known. */
+    h_fresh();
+    h_forall_village(records, 2);
+    records[VV5_REC_STRIDE + VV5_OFF_ACTIVE] = 1;        /* a second villager, whose original is not known */
+    h_skin_there = 1;
+    h_skin_put(records, 7, 2);
+    h_skin_put(records + VV5_REC_STRIDE, 7, 2);
+    vvfp_skin_all_open(&caf_skin, 5);
+    caf_plan_skins(&caf_skin);
+    h_check(caf_skin.count == 1 && caf_skin.record[0] == records && caf_skin.tone[0] == 2,
+            "For All: Reset to original puts the birth tone back where the original look is known");
+    caf_reset = 0;
+    caf_plan_skins(&caf_skin);
+    h_check(caf_skin.count == 0, "For All: without Reset to original, Leave as is changes no tone");
 }
 
 static void h_game(void) {
@@ -801,6 +911,26 @@ static void h_game(void) {
         h_press(vv3_appearance_dialog, script, 2);
         h_check(h_end_result == 1 && vv3_appearance_head == 12 && vv3_appearance_body == 13
                 && vv3_appearance_mask == 0, "Reset to original: the known original");
+        /* The owner, 2026-12-04: and the skin tone back to the birth tone. */
+        h_fresh();
+        h_original_there = 1;
+        h_original_record = h_record;
+        h_original_head = 12; h_original_body = 13; h_original_mask = 0;
+        h_skin_there = 1;
+        h_skin_put(h_record, 7, 2);
+        h_open(0);
+        vvfp_skin_window_open(&vv3_appearance_skin, 3, h_record);
+        h_press(vv3_appearance_dialog, script, 2);
+        h_check(h_end_result == 1 && vv3_appearance_head == 12 && vv3_appearance_skin.tone == 2,
+                "Reset to original: the birth tone too");
+        h_fresh();
+        h_skin_there = 1;
+        h_skin_put(h_record, 7, 2);
+        h_open(0);
+        vvfp_skin_window_open(&vv3_appearance_skin, 3, h_record);
+        h_press(vv3_appearance_dialog, script, 2);
+        h_check(h_unknown_said == 1 && vv3_appearance_skin.tone == 7,
+                "original look not known: nothing changed, the tone neither");
     }
     {
         UINT script[] = { VVFP_AX_RANDOM_HEAD, IDCANCEL };
@@ -897,6 +1027,36 @@ static void h_game(void) {
     h_check(*(int *)(h_records + VV_HEAD_OFFSET) == 2 && h_log_lines == 1
             && strstr(h_log_last, "Old head: 3") != NULL && strstr(h_log_last, "New head: 2") != NULL,
             "For All: one \"Appearance changed\" record, old look to new");
+    /* The owner, 2026-12-04: Reset to original also puts the skin tone back to the birth tone -- with the look,
+       at the window's price; alone (the look already the original), free like any tone alone. */
+    h_fresh();
+    h_forall_village(2);
+    h_skin_there = 1;
+    h_skin_put(h_records, 7, 2);
+    h_script = ok;
+    h_script_len = 1;
+    h_check(ShowOriginsAppearanceForAll((int)(UINT_PTR)h_ctx) == 1
+            && *(int *)(h_ctx + VV_TECH_POINTS_OFFSET) == 1000000 - VV_FORALL_COST
+            && *(int *)(h_records + VV_HEAD_OFFSET) == 2 && (h_skin_of(1, h_records) & 0xFF) == 2
+            && h_skin_writes == 1, "For All: Reset to original, the look and the birth tone, charged once");
+    h_fresh();
+    h_forall_village(3);
+    h_skin_there = 1;
+    h_skin_put(h_records, 7, 2);
+    h_script = ok;
+    h_script_len = 1;
+    h_check(ShowOriginsAppearanceForAll((int)(UINT_PTR)h_ctx) == 1
+            && *(int *)(h_ctx + VV_TECH_POINTS_OFFSET) == 1000000 && (h_skin_of(1, h_records) & 0xFF) == 2,
+            "For All: Reset to original changing only the tone is free, as any tone alone");
+    h_fresh();
+    h_forall_village(2);
+    h_skin_there = 1;
+    h_skin_put(h_records, 7, 0);
+    h_script = ok;
+    h_script_len = 1;
+    (void)ShowOriginsAppearanceForAll((int)(UINT_PTR)h_ctx);
+    h_check((h_skin_of(1, h_records) & 0xFF) == 7 && h_skin_writes == 0,
+            "For All: no birth tone kept, the tone is left");
 }
 
 #else

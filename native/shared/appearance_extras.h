@@ -171,16 +171,18 @@ static void vvfp_ax_look_plan_undo(const vvfp_ax_look_plan *plan, const vvfp_hea
 }
 
 /* "Reset to original" in Change Appearance for All: what OK will do, or that nobody's original is known
-   (then nothing is set).  1 when the reset is set. */
-static int vvfp_ax_reset_all_ask(HWND w, const char *title, int known, int unknown) {
-    char text[320];
+   (then nothing is set).  `skin`: the Skin tone list is shown (native/shared/skin_tone.h), so the reset also puts
+   each one's skin tone back to the birth tone where one is kept (the owner, 2026-12-04).  1 when the reset is set. */
+static int vvfp_ax_reset_all_ask(HWND w, const char *title, int known, int unknown, int skin) {
+    char text[400];
     if (known == 0) {
         MessageBoxA(w, "Original look not known for any villager. Nothing was changed.", title,
                     MB_OK | MB_ICONINFORMATION | MB_TOPMOST | MB_SETFOREGROUND);
         return 0;
     }
-    wsprintfA(text, "OK will put %d %s back to the original head, body and mask, with head look Auto, and "
-              "then apply anything else chosen here.", known, known == 1 ? "villager" : "villagers");
+    wsprintfA(text, "OK will put %d %s back to the original head, body and mask, with head look Auto%s, and "
+              "then apply anything else chosen here.", known, known == 1 ? "villager" : "villagers",
+              skin ? " and the skin tone they were born with (where it is kept)" : "");
     if (unknown > 0) {
         wsprintfA(text + lstrlenA(text), "\r\n\r\nOriginal look not known for %d %s, left as %s.", unknown,
                   unknown == 1 ? "villager" : "villagers", unknown == 1 ? "it is" : "they are");

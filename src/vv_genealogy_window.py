@@ -812,7 +812,7 @@ IDENTITY_DONT_KNOW = "Don't know"
 def _identity_face(editor, master, p: gen.Person):
     """The face a villager's head shows (the game's own art), or None: as the Villager Info tab draws it."""
     try:
-        sheet = ft.sheet_name(editor.game, p)
+        sheet = ft.sheet_name(editor.game, p, getattr(editor, "present", None))
         path = (getattr(editor, "present", None) or {}).get(sheet) if sheet else None
         row = ft.look_of(editor.edits, editor.village, p)[0]
         if path is None or row is None or row < 0:

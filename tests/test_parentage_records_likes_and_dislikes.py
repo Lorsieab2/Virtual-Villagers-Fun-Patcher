@@ -113,25 +113,25 @@ class ConceptionRecordPrintsLikesAndDislikesTests(unittest.TestCase):
         self.assertRegex(
             self.source,
             r'"  Mother: %s\\n"\s*"    Age at conception: %d\\n"\s*"    Sex: %s\\n"\s*"    Head: %d\\n"\s*'
-            r'"    Body: %d\\n"\s*"    Likes: %s\\n"\s*"    Dislikes: %s\\n"\s*"  Father: %s\\n"',
+            r'"    Body: %d\\n"\s*"%s"\s*"    Likes: %s\\n"\s*"    Dislikes: %s\\n"\s*"  Father: %s\\n"',
             "the mother's likes and dislikes must follow her body, before the Father block",
         )
         self.assertRegex(
             self.source,
             r'"  Father: %s\\n"\s*"    Age at conception: %s\\n"\s*"    Sex: %s\\n"\s*"    Head: %s\\n"\s*'
-            r'"    Body: %s\\n"\s*"    Likes: %s\\n"\s*"    Dislikes: %s\\n"\s*'
+            r'"    Body: %s\\n"\s*"%s"\s*"    Likes: %s\\n"\s*"    Dislikes: %s\\n"\s*'
             r'"  Babies nursing: %d\\n"',
             "the father's likes and dislikes must follow his body, before the baby count",
         )
 
     def test_the_arguments_are_the_right_parents_words_in_the_right_order(self):
         self.assertIn(
-            "*(const int *)(mother + g->body),\n        mother_likes,\n        mother_dislikes,\n        father_name,",
+            "*(const int *)(mother + g->body),\n        mother_skin,\n        mother_likes,\n        mother_dislikes,\n        father_name,",
             self.source.replace("\r\n", "\n"),
         )
         self.assertIn(
             # then only A New Home's optional "Note: Father set by a Custom Island Event" line
-            "father_body,\n        father_likes,\n        father_dislikes,\n        babies,\n"
+            "father_body,\n        father_skin,\n        father_likes,\n        father_dislikes,\n        babies,\n"
             "        g_father_set.name != NULL",
             self.source.replace("\r\n", "\n"),
         )
@@ -220,11 +220,11 @@ class TheShippedDllAndManifestsCarryItTests(unittest.TestCase):
             self.skipTest("the parentage companion DLL is not present")
         blob = COMPANION.read_bytes()
         self.assertIn(
-            b"    Body: %d\n    Likes: %s\n    Dislikes: %s\n  Father: %s\n", blob,
+            b"    Body: %d\n%s    Likes: %s\n    Dislikes: %s\n  Father: %s\n", blob,
             "the shipped DLL must print the mother's likes and dislikes -- rebuild it if not",
         )
         self.assertIn(
-            b"    Body: %s\n    Likes: %s\n    Dislikes: %s\n  Babies nursing: %d\n", blob,
+            b"    Body: %s\n%s    Likes: %s\n    Dislikes: %s\n  Babies nursing: %d\n", blob,
             "the shipped DLL must print the father's likes and dislikes -- rebuild it if not",
         )
         for head in (b"ants,crowds,resting,laundry,medicine,turnips,",):
