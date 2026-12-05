@@ -375,21 +375,21 @@ TEXT_WAITING = "Waiting for the healer"
 TEXT_SWIM, TEXT_FALLS = "Going swimming in the lake", "Going to the waterfall"
 BACK = "Going back to the camp"
 THEN = {
-    TEXT_NONI: ["Practising Farming at the noni bushes", "Bringing noni home to the camp",
+    TEXT_NONI: ["Practicing Farming at the noni bushes", "Bringing noni home to the camp",
                 "Dropping off noni at the camp"],
-    TEXT_CROPS: ["Practising Farming at the farm plots", "Bringing crops home to the camp",
+    TEXT_CROPS: ["Practicing Farming at the farm plots", "Bringing crops home to the camp",
                  "Dropping off crops at the camp"],
-    TEXT_FISH: ["Practising Farming at the lake", "Bringing a fish home to the camp",
+    TEXT_FISH: ["Practicing Farming at the lake", "Bringing a fish home to the camp",
                 "Dropping off a fish at the camp"],
     TEXT_POOLS: ["Soaking in the pools", BACK],
-    TEXT_STATUE: ["Practising Devotion at the statue", BACK],
-    TEXT_LAB: ["Practising Research at the lab", BACK],
+    TEXT_STATUE: ["Practicing Devotion at the statue", BACK],
+    TEXT_LAB: ["Practicing Research at the lab", BACK],
     TEXT_LOVE: ["Looking at the love shack", BACK],
     TEXT_CLOTHING: ["Looking at the clothes", BACK],
     TEXT_NURSERY: ["Playing in the nursery", BACK],
     TEXT_SICK: ["Resting at the camp, sick"],
     TEXT_EATING: ["Eating at the camp"],
-    TEXT_PRAISING: ["Practising Devotion at the mud hut", BACK],
+    TEXT_PRAISING: ["Practicing Devotion at the mud hut", BACK],
 }
 LEISURE_THEN = {
     "Going to the stream": ["Cooling their feet in the stream", BACK],
@@ -764,7 +764,7 @@ class Doctors(_Base):
         untouched = (camp.read(puzzle, STRIDE), camp.read(believer, STRIDE))
         camp.unit(patient)
         self.assertEqual(camp.cstring(doctor + DOING), "Going to heal V5")
-        self.assertEqual(said(camp.steps(doctor)), ["Practising Healing on V5", BACK])
+        self.assertEqual(said(camp.steps(doctor)), ["Practicing Healing on V5", BACK])
         self.assertEqual(camp.cstring(patient + DOING), TEXT_WAITING)
         first = self.walks(camp.steps(doctor))[0]
         self.assertEqual(first, (0x96, 1950, 1610), "the believers' healer walk: the patient's spot +10 down")
@@ -1118,7 +1118,7 @@ class Skills(_Base):
 class Labels(_Base):
     """The owner (2026-11-27): "please change them to describe where they are going and what they are doing", then
     "and practicing skills too".  Each look starts with where the Heathen is going; the game's own text step (type
-    6, 0x474270) changes it, right after the walk, to what they do there ("Practising <skill> at <place>" where a
+    6, 0x474270) changes it, right after the walk, to what they do there ("Practicing <skill> at <place>" where a
     skill is practised), and again on the way back."""
 
     def _camp(self) -> Camp:
@@ -1181,7 +1181,7 @@ class Labels(_Base):
                 doctor = camp.villager(6, role=4, skills=(0, 0, 50, 0, 0, 0))
                 camp.unit(patient)
                 self.assertEqual(camp.cstring(doctor + DOING), going)
-                self.assertEqual(said(camp.steps(doctor)), ["Practising Healing on the sick", BACK],
+                self.assertEqual(said(camp.steps(doctor)), ["Practicing Healing on the sick", BACK],
                                  "too long with the name: the line without it, never cut")
 
     def test_every_label_fits_like_the_games_own(self):
@@ -1207,7 +1207,7 @@ class GuardiansCampLabels(unittest.TestCase):
         text = SOURCE.read_text(encoding="utf-8")
         for go_at, guardians, stock in (
                 ("GO", "Going to the heart of the encampment", "Going to the mud hut"),
-                ("AT", "Practising Devotion at the encampment", "Practising Devotion at the mud hut")):
+                ("AT", "Practicing Devotion at the encampment", "Practicing Devotion at the mud hut")):
             case = re.search(r"case L_MUD_HUT_%s:(.*?)(?=case L_)" % go_at, text, re.S)
             self.assertIsNotNone(case, go_at)
             body = case.group(1)
@@ -1225,9 +1225,9 @@ ENCOUNTER, NEAR_TEST, ORANGE_TEST, BEHAVIOUR_START = 0x46E2E0, 0x476260, 0x4661F
 ORANGE, RED, FAITH, CARRY, SELF = 0x1CED, 0x1CEE, 0x1CF0, 0x1D0C, 0x1B88
 HE_LIFE_HELD = 0x200
 JOB_OF_TEXT = {TEXT_NONI: "farming", TEXT_CROPS: "farming", TEXT_FISH: "farming", TEXT_LAB: "research",
-               TEXT_STATUE: "devotion", TEXT_PRAISING: "devotion", "Going to practise Farming": "farming",
-               "Going to practise Research": "research", "Going to practise Parenting": "parenting",
-               "Going to practise Healing": "healing", "Going to practise Building": "building",
+               TEXT_STATUE: "devotion", TEXT_PRAISING: "devotion", "Going to practice Farming": "farming",
+               "Going to practice Research": "research", "Going to practice Parenting": "parenting",
+               "Going to practice Healing": "healing", "Going to practice Building": "building",
                "Going to study medicine": "healing", "Going to do exercise": "building"}
 TEXT_MEDICINE, TEXT_EXERCISE = "Going to study medicine", "Going to do exercise"
 MEDICINE_AREA, EXERCISE_LAPS = 0x24, (0x82, 0x27, 0x73, 0x83, 0x45, 0x73)
@@ -1271,7 +1271,7 @@ class BelieversSpots(_Base):
         for _, x, y in walks[1:-1]:
             self.assertTrue(_inside(self.areas[MEDICINE_AREA], x, y) or _inside(self.areas[HOSPITAL], x, y))
         self.assertTrue(_inside(self.areas[CAMP], walks[-1][1], walks[-1][2]), "then back to the camp")
-        self.assertEqual(said(steps)[0], "Practising Healing: studying medicine")
+        self.assertEqual(said(steps)[0], "Practicing Healing: studying medicine")
         self._look_only(steps)
         self._nowhere_forbidden(steps)
 
@@ -1284,7 +1284,7 @@ class BelieversSpots(_Base):
         for (_, x, y), area in zip(walks, EXERCISE_LAPS):
             self.assertTrue(_inside(self.areas[area], x, y), hex(area))
         self.assertEqual([w[0] for w in walks[:6]], [0x12C] * 6, "the script's distance")
-        self.assertEqual(said(steps)[0], "Practising Building: doing exercise")
+        self.assertEqual(said(steps)[0], "Practicing Building: doing exercise")
         self._look_only(steps)
         self._nowhere_forbidden(steps)
 
@@ -1321,8 +1321,8 @@ class BelieversSpots(_Base):
             camp.solve(puzzle)
         seen = self._seen(camp, (0, 80.0, 0, 0, 0, 0))
         self.assertNotIn(TEXT_NURSERY, seen)
-        if "Going to practise Parenting" in seen:
-            walks = self.walks(seen["Going to practise Parenting"])
+        if "Going to practice Parenting" in seen:
+            walks = self.walks(seen["Going to practice Parenting"])
             self.assertTrue(all(_inside(self.areas[CAMP], x, y) for _, x, y in walks))
 
 
@@ -1864,14 +1864,14 @@ class UnfinishedStatue(_Base):
                 camp = Camp(options=FREE)
                 camp.put32(0x51D950 + 8, stage)            # carved, the Idol puzzle not solved
                 r = camp.villager(3, role=1, skills=(0, 0, 0, 0, 0, 34.0), likes=(LEARNING, 2, 3))
-                kinds = {"Practising Devotion at the statue": 0, "Confused at the unfinished statue": 0}
+                kinds = {"Practicing Devotion at the statue": 0, "Confused at the unfinished statue": 0}
                 for text, steps in self.picks(camp, r, 1500):
                     if text == TEXT_STATUE:
                         kinds[said(steps)[0]] += 1
                         types = [s[0] for s in steps]
                         self.assertNotIn(SKILL_CHECK_STEP, types)
                         self.assertNotIn(PAYOFF_STEP, types)
-                self.assertGreater(kinds["Practising Devotion at the statue"], 3, kinds)
+                self.assertGreater(kinds["Practicing Devotion at the statue"], 3, kinds)
                 self.assertGreater(kinds["Confused at the unfinished statue"], 3, kinds)
 
     def test_a_confused_visit_practises_nothing(self):

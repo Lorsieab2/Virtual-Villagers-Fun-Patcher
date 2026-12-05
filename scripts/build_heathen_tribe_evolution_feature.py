@@ -211,7 +211,7 @@ def description() -> str:
         "fewer children than a tenth of its size (at least 2) babies come twice as often and arrivals are families "
         "with children. \"Room kept for believers\" (20 unless changed, at least 10) is always left free for your "
         "own villagers' babies and arrivals. "
-        "MASKS: newcomers and Heathen babies are mostly blue-masked: 90% blue, 7% orange, 3% red (all blue with the "
+        "MASKS: newcomers and Heathen babies are mostly blue-masked: 85% blue, 10% orange, 5% red (all blue with the "
         "option), never more than 10 orange or 10 red Heathens (the camp's own may be more), and among the children "
         "at most 1 or 2 orange and 1 or 2 red, each of them a \"Rascal\"; a village that already has more keeps them, "
         "new children are blue until it is under. A Heathen of the camp (not a puzzle Heathen) who masters a skill "
@@ -274,7 +274,7 @@ def description() -> str:
         "Heathens do only what believers of their age do: children play in the nursery while someone teaches there "
         "and bring a mushroom or a collectible home to the encampment (only its picture: nothing is picked up or "
         "counted), and the Love Shack only at the couples' ages. A Heathen's Details text says where they are going "
-        "and then what they do there (\"Going to the lab\", then \"Practising Research at the lab\"; \"Looking at "
+        "and then what they do there (\"Going to the lab\", then \"Practicing Research at the lab\"; \"Looking at "
         "the love shack\"); \"Waiting...\" only when they truly wait. Only a few go to one place at once; orange "
         "masks still chase and red masks still scare. None of it changes anything of your believers'. "
         "SKILLS grow by practice as believers' do, with the same practice actions at the same places, Devotion included, the village's Learning tech raising their odds as it does a believer's (no trophies); an untrained "
@@ -364,7 +364,7 @@ EVOLUTION_CHANGES = [
     "\"VVFP Heathen Arrivals.txt\", 0 = none when missing): a group of 1-4 (40/30/20/10%), half of the groups of two "
     "or more a couple with 0-2 children aged 2-12, made by the Heathen creator 0x46FD20 (Faith 1, then the camp's "
     "Faith written), roles 0-11, placed beside a living Heathen; never from nobody before The Last Heathen.",
-    "Masks of arrivals and newborns (decision 7): 90% blue, 7% orange, 3% red (\"VVFP Heathen Options.txt\" "
+    "Masks of arrivals and newborns (decision 7): 85% blue, 10% orange, 5% red (\"VVFP Heathen Options.txt\" "
     "mask_orange_percent / mask_red_percent; 0 / 0 with \"Keep every new Heathen blue\"); the puzzle roles keep "
     "their own masks.",
     "Roles (decision 6): a dead Chief or Master whose puzzle is solved is succeeded by the eldest adult ordinary "

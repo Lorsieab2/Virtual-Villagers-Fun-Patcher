@@ -587,12 +587,12 @@ class Litters(unittest.TestCase):
         self.assertEqual(v2.i32(woman, LITTER), 1, "9 in the camp, a limit of 10: one baby")
 
     def test_triplets_are_born_with_their_own_masks(self):
-        """Decision 7: each newborn 90% blue, 7% orange, 3% red -- its own, not a parent's, within the Rascal caps."""
+        """Decision 7: each newborn 85% blue, 10% orange, 5% red -- its own, not a parent's, within the Rascal caps."""
         v, man, woman = self._litter(3)
         v.write(woman + RED, b"\x01")                     # a red mother: no matter
         at = v.i32(woman, PREGNANT)
         v.put32(woman + AGE, at + 42)
-        v.seed(first_output((100, 5), (100, 8), (100, 50)))
+        v.seed(first_output((100, 5), (100, 12), (100, 50)))  # orange below 10, red 10-14, blue 15+
         v.rand_answers.extend([0, 0, 1] * 3)
         v.life_tick()
         self.assertEqual(len(v.created), 3)
@@ -746,7 +746,7 @@ class Couples(unittest.TestCase):
 
 @unittest.skipIf(_skip(), _skip() or "")
 class Arrivals(unittest.TestCase):
-    """Decisions 4-5 and 7: 1 in 4,800 / t a unit of the village's clock, a group of 1-4, masks 90/7/3."""
+    """Decisions 4-5 and 7: 1 in 4,800 / t a unit of the village's clock, a group of 1-4, masks 85/10/5."""
 
     def test_off_when_zero_or_missing(self):
         for arrivals in ("0", None):
@@ -817,8 +817,8 @@ class Arrivals(unittest.TestCase):
         v.villager(0, heathen=True)
         self.assertEqual(len(_force_arrival(v, (100, 95))), 1)
 
-    def test_masks_90_blue_7_orange_3_red(self):
-        for roll, mask in ((0, (1, 0)), (6, (1, 0)), (7, (0, 1)), (9, (0, 1)), (10, (0, 0)), (99, (0, 0))):
+    def test_masks_85_blue_10_orange_5_red(self):
+        for roll, mask in ((0, (1, 0)), (9, (1, 0)), (10, (0, 1)), (14, (0, 1)), (15, (0, 0)), (99, (0, 0))):
             with self.subTest(roll=roll):
                 v = Evo(arrivals="10")
                 v.villager(0, heathen=True)
