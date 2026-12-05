@@ -131,7 +131,7 @@
        camp's spawn point), roles 0-11 as the stock camp's, each with its Arrived record.  Before The Last Heathen
        only while a Heathen is alive (never from nothing while the puzzle can still be solved); after it, whether
        or not anyone is (decision 1 and the design's "arrivals continue after The Last Heathen");
-     * MASKS: every arrival and newborn 90% blue, 7% orange, 3% red (decision 7; "VVFP Heathen Options.txt" may
+     * MASKS: every arrival and newborn 85% blue, 10% orange, 5% red (decision 7; "VVFP Heathen Options.txt" may
        change the mix); a replacement keeps the dead one's, as before;
      * ROLES (decision 6, and the owner's answers of 2026-11-26): when the Heathen Chief or a Master (13-16) dies
        once that puzzle is solved, the eldest adult ordinary Heathen of either sex takes the role -- the real role

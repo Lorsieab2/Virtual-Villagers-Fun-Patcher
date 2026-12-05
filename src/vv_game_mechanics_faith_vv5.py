@@ -96,7 +96,7 @@ def _heathen_evolution_facts(add, village, where: str) -> None:
     births = _rate(village, "VVFP Heathen Tribe Births.txt", False)
     arrivals = _rate(village, "VVFP Heathen Arrivals.txt", True)
     show = _option(village, "show_percent", 25) if getattr(village, "exe", None) is not None else None
-    blue = (_option(village, "mask_orange_percent", 7) == 0 and _option(village, "mask_red_percent", 3) == 0)
+    blue = (_option(village, "mask_orange_percent", 10) == 0 and _option(village, "mask_red_percent", 5) == 0)
     name = gm.feature_name(EVOLUTION)
     add(f"With \"{name}\" ({where}) the Heathen camp lives as a tribe of its own. Every Heathen ages as believers do "
         "and can die of old age by the believers' own rule (each whole year past 1,100 age units, 55 years, or later "
@@ -142,7 +142,7 @@ def _heathen_evolution_facts(add, village, where: str) -> None:
             "half of the groups of two or more are a couple with 0 to 2 children aged 2 to 12; the adults are 18 to 40.",
             sub=True)
     add("Masks of arrivals and Heathen babies: " + ("all blue (\"Keep every new Heathen blue\")." if blue else
-        "90% blue, 7% orange, 3% red.") + " Never more than 10 orange or 10 red Heathens (the camp's own may be "
+        "85% blue, 10% orange, 5% red.") + " Never more than 10 orange or 10 red Heathens (the camp's own may be "
         "more), and among the children at most 1 or 2 of each (the village's own number), every orange or red child "
         "a \"Rascal\"; a village with more already keeps them and its new children are blue. The first Heathen of "
         "the camp to master each skill (100) wears the purple mask, one for each of the six skills (with Heathens "

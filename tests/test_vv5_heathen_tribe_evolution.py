@@ -247,7 +247,7 @@ class Settings(unittest.TestCase):
             files = out / patcher_files.PATCHER_FILES_FOLDER
             self.assertEqual((files / "VVFP Heathen Arrivals.txt").read_bytes(), b"1\n")
             self.assertNotIn("mask_", (files / "VVFP Heathen Options.txt").read_text(encoding="ascii"),
-                             "the owner's 90/7/3 stand (heathen_evo.h defaults)")
+                             "the owner's 85/10/5 stand (heathen_evo.h defaults)")
         with tempfile.TemporaryDirectory() as folder:
             vfp._write_heathen_evolution_choices(Path(folder), [])
             self.assertEqual(list(Path(folder).iterdir()), [], "nothing without the row")
