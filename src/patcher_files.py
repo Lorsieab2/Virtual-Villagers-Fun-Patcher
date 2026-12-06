@@ -241,6 +241,9 @@ PATCHER_SETTINGS: frozenset[str] = frozenset({
     "VVFP Sharp Picture.txt",
     # Skin Tones' preferred skin tone (src/vv_fun_patcher.py _write_skin_tone_choice), beside "VVFP Skin Tones.dll".
     "VVFP Skin Tones.txt",
+    # ...and its Random inheritance chance ("0".."100"), beside it too (native/vvfp_skin_tones/skin_tone_rules.h
+    # VVFP_SKIN_TONE_RANDOM_FILE).
+    "VVFP Skin Tones Random Inheritance.txt",
 })
 
 # Files the patcher MAKES at patch time from the player's own game art, so no manifest names them one by one:
