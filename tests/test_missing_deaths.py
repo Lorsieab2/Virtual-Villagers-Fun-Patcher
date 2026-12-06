@@ -181,6 +181,52 @@ class Departures(unittest.TestCase):
                 found = md.find(self.folder, 5, 1)
                 self.assertEqual((found.in_save, len(found.missing)), (held, 1 - held))
 
+    def test_a_villager_made_younger_is_not_a_departure(self):
+        # Codex, PR #944: story outcomes set an age to 250 or 80, or take five years off (story_tables.h).
+        g = 5
+        other = lambda age: villager(g, 2, "Kai Rua", age, 1, 2)  # noqa: E731
+        for younger in (250, 80, 800):
+            with self.subTest(younger=younger):
+                folder = self.folder / str(younger)
+                write(folder, "Tribe History/Village History 1.txt",
+                      snapshot(g, "2026-01-01 10:00:00", [villager(g, 1, "Ana Rua", 900, 5, 6, "Female"), other(300)])
+                      + snapshot(g, "2026-01-01 11:00:00", [villager(g, 1, "Ana Rua", younger, 5, 6, "Female"),
+                                                             other(301)]))
+                self.assertEqual(md.departures(folder, g, 1), [])
+
+    def test_a_body_made_younger_before_it_died_still_waits_for_its_burial(self):
+        Fixture(self.folder, 5)
+        with mock.patch("vv_missing_deaths.in_save", return_value=[("Poi Kaikala", "Male", 11, 25, 250)]):
+            found = md.find(self.folder, 5, 1)
+        self.assertEqual((found.in_save, len(found.missing)), (1, 0))
+
+    def test_no_shrine_grave_the_mausoleum_would_refuse(self):
+        # Codex, PR #944: an entry of age 0 makes the DLL set the whole file aside, every grave in it with it.
+        g = 5
+        shrine = md._shrine_path(self.folder, 1)
+        shrine.parent.mkdir(parents=True, exist_ok=True)
+        good = bytearray(md.SHRINE_ENTRY)
+        good[:4] = b"Kahu"
+        struct.pack_into("<i", good, 0x1C, 500)
+        original = struct.pack("<5I", md.SHRINE_MAGIC, 1, 5, 1, 1) + bytes(good)
+        shrine.write_bytes(original)
+        other = lambda age: villager(g, 2, "Kai Rua", age, 1, 2, faction="Isolan")  # noqa: E731
+        write(self.folder, "Tribe History/Village History 1.txt",
+              snapshot(g, "2026-01-01 10:00:00", [villager(g, 1, "Baby Rua", 0, 5, 6, "Female", "Isolan"), other(300)])
+              + snapshot(g, "2026-01-01 11:00:00", [other(301)]))
+        kind = next(k for k in additions.plan(self.folder, g, 1) if k.id == md.KIND_ID)
+        self.assertEqual((kind.decided, kind.asked), (1, 0), "the record, and no grave asked about")
+        seen = md.snapshots(self.folder, g, 1)[0][0]
+        self.assertIsNone(md.shrine_entry(seen))
+        self.assertIsNone(md.shrine_entry(md.Seen(seen.block, 0, "", "A" * 25, "Male", 1, 1, (), (), 300)),
+                          "a name too long for the grave")
+        # And the file is never written with an entry the DLL would refuse, whatever the plan held.
+        bad = additions.Kind(md.KIND_ID, "x", context={"shrine": {"path": shrine, "slot": 1,
+                                                                   "entries": {"k": bytes(md.SHRINE_ENTRY)}}})
+        with self.assertRaises(tools.LogToolError):
+            md.write_shrine(self.folder, bad, {"k": md.WITH_SHRINE})
+        self.assertEqual(shrine.read_bytes(), original)
+
     def test_a_new_village_under_the_same_name_is_nobodys_departure(self):
         g = 2
         write(self.folder, "Tribe History/Village History 1.txt",

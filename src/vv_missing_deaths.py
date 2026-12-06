@@ -160,8 +160,8 @@ def _aged(before: list[Seen], after: list[Seen]) -> int | None:
 
 
 def departures(folder: Path, game: int, slot: int, snaps: list[list[Seen]] | None = None) -> list[Departure]:
-    """Every villager a snapshot holds whom the next one does not (under any of their identities, the same life:
-    no younger), and no later snapshot holds again in the same life."""
+    """Every villager a snapshot holds whom the next one does not (under their whole identity at any age, or a looser
+    one that aged as the village did), and no later snapshot holds again in the same life."""
     snaps = snapshots(folder, game, slot) if snaps is None else snaps
     out: list[Departure] = []
     later: dict[tuple, list[tuple[int, int]]] = {}       # whole identity -> (snapshot, age), every snapshot
@@ -179,12 +179,16 @@ def departures(folder: Path, game: int, slot: int, snaps: list[list[Seen]] | Non
                 by_key.setdefault(s.key(level), []).append(s)
             still = []
             for s in left:
+                # The whole identity is the same villager whatever the age: an event or a story outcome can make a
+                # living villager younger (story_tables.h: an age set to 250 or 80, five years taken off; Codex, PR
+                # #944), and one Revive brought back already has a record of their death (Revive lists only those).
+                # A looser match (a new name, new looks...) must also have aged as the village did.
                 fits = [t for t in by_key.get(s.key(level), ())
-                        if t.age >= s.age and (level == 0 or aged is None or t.age <= s.age + aged)]
+                        if level == 0 or (t.age >= s.age and (aged is None or t.age <= s.age + aged))]
                 if not fits:
                     still.append(s)
                     continue
-                t = min(fits, key=lambda t: t.age)
+                t = min(fits, key=lambda t: (t.age < s.age, abs(t.age - s.age)))
                 by_key[s.key(level)].remove(t)
                 free.remove(t)
             left = still
@@ -263,16 +267,20 @@ def _shrine_table(folder: Path, slot: int) -> tuple[Path, bytes] | None:
         data = path.read_bytes()
     except OSError:
         return None
+    return (path, data) if _valid_table(data, slot) else None
+
+
+def _valid_table(data: bytes, slot: int) -> bool:
+    """native/vvfp_heathen_mausoleum valid_file: the header ('VHM1', version 1, game 5, a count of at most 500, this
+    slot), the length, and every entry valid."""
     if len(data) < SHRINE_HEADER:
-        return None
+        return False
     magic, version, game, count, file_slot = struct.unpack_from("<5I", data)
     if (magic != SHRINE_MAGIC or version != 1 or game != 5 or file_slot != slot or count > SHRINE_MAX
             or len(data) != SHRINE_HEADER + count * SHRINE_ENTRY):
-        return None
-    for k in range(count):
-        if not _entry_valid(data[SHRINE_HEADER + k * SHRINE_ENTRY: SHRINE_HEADER + (k + 1) * SHRINE_ENTRY]):
-            return None
-    return path, data
+        return False
+    return all(_entry_valid(data[SHRINE_HEADER + k * SHRINE_ENTRY: SHRINE_HEADER + (k + 1) * SHRINE_ENTRY])
+               for k in range(count))
 
 
 def _entry_valid(e: bytes) -> bool:
@@ -281,7 +289,8 @@ def _entry_valid(e: bytes) -> bool:
     end = e.find(b"\0", 0, 0x19)
     if end < 0 or any(c < 0x20 for c in e[:end]):
         return False
-    age, job = struct.unpack_from("<ii", e, 0x1C)[0], struct.unpack_from("<i", e, 0x28)[0]
+    age = struct.unpack_from("<i", e, 0x1C)[0]
+    job = struct.unpack_from("<i", e, 0x28)[0]
     cause = struct.unpack_from("<i", e, 0x34)[0]
     return age > 0 and -1 <= job <= 5 and -1 <= cause <= 4
 
@@ -442,8 +451,9 @@ def find(folder: Path, game: int, slot: int) -> Found:
             result.covered += 1
             continue
         s = d.seen
-        # A body keeps the age it died at: between the age last seen and the most the village aged by the next save.
-        body = next((k for k, p in enumerate(present) if p[:4] == (s.name, s.sex, s.head, s.body) and p[4] >= s.age
+        # A body keeps the age it died at: no more than the most the village aged by the next save (younger is
+        # possible: an event can make a villager younger before they die; Codex, PR #944).
+        body = next((k for k, p in enumerate(present) if p[:4] == (s.name, s.sex, s.head, s.body)
                      and (d.most is None or p[4] <= d.most)), None)
         if body is not None:
             # Still in the save -- a body not yet buried (the Village History lists the living only), or living:
@@ -461,8 +471,10 @@ def find(folder: Path, game: int, slot: int) -> Found:
             break
         if grave is not None:
             taken_graves.add(grave)
-        # A Heathen with no grave may be given one at the Shrine to the Ancestors (asked), while it has room.
-        ask = grave is None and room > 0 and additions.is_heathen_faction(s.block.value("Faction"))
+        # A Heathen with no grave may be given one at the Shrine to the Ancestors (asked), while it has room, and only
+        # a grave the Heathen Mausoleum accepts (shrine_entry: an age above 0, a name that fits; Codex, PR #944).
+        ask = (grave is None and room > 0 and additions.is_heathen_faction(s.block.value("Faction"))
+               and shrine_entry(s) is not None)
         room -= 1 if ask else 0
         result.missing.append(Missing(d, every[grave] if grave is not None else None, ask))
     return result
@@ -526,21 +538,30 @@ def plan_kind(folder: Path, game: int, slot: int):
     return kind
 
 
-def shrine_entry(s: Seen) -> tuple[bytes, Grave]:
+def shrine_entry(s: Seen) -> tuple[bytes, Grave] | None:
     """A grave at the Shrine to the Ancestors for `s`, in the stock Roster of the Dead layout as the game's writer
     0x464C70 fills one: the name, the age last seen, the looks, the best skill as the job (vv_graves.stock_job),
-    the child and male bytes; the cause unknown (-1) and no epitaph."""
+    the child and male bytes; the cause unknown (-1) and no epitaph.  None when these cannot make an entry the Heathen
+    Mausoleum accepts (its entry_valid: an age of 0, a name that does not fit or is not printable): never one it would
+    refuse, which would make it set the whole file aside (Codex, PR #944)."""
     import vv_graves
     from vv_game_text import GAME_TEXT
     skills = s.block.skills
     job, value = vv_graves.stock_job(5, skills) if len(skills) == 6 else (-1, 0)
     e = bytearray(SHRINE_ENTRY)
-    name = s.name.encode(GAME_TEXT, "replace")[:0x18]
+    try:
+        name = s.name.encode(GAME_TEXT)
+    except UnicodeEncodeError:
+        return None
+    if not name or len(name) > 0x18 or s.age <= 0:
+        return None
     e[:len(name)] = name
     struct.pack_into("<5i", e, 0x1C, s.age, s.head, s.body, job, value)
     e[0x32] = 1 if s.age < CHILD_AGE else 0
     e[0x33] = 1 if s.sex == "Male" else 0
     struct.pack_into("<i", e, 0x34, -1)
+    if not _entry_valid(bytes(e)):
+        return None
     line = f"{SHRINE_PREFIX} ({vv_graves.grave_line(5, job, value, s.age)})"
     return bytes(e), Grave(s.name, s.age, line, vv_graves.CAUSE_WORDS[-1], "", s.head, s.body, True)
 
@@ -565,6 +586,11 @@ def write_shrine(folder: Path, kind, answers: dict[str, str]) -> tuple[int, str]
                                  "were).")
     updated = bytearray(data[:SHRINE_HEADER]) + data[SHRINE_HEADER:] + b"".join(wanted)
     struct.pack_into("<I", updated, 12, count + len(wanted))
+    # The whole file as the DLL will check it (valid_file: the header and every entry), before anything is written:
+    # one entry it refuses would set every grave there aside (Codex, PR #944).
+    if not _valid_table(bytes(updated), plan["slot"]):
+        raise tools.LogToolError("The graves for the Shrine to the Ancestors would not make a file the game reads, so "
+                                 "none was added there (the records were).")
     backup = tools._word_backup(Path(folder), path)
     try:
         additions._replace_file(path, bytes(updated), backup)
