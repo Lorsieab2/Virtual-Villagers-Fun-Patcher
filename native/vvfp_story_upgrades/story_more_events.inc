@@ -130,8 +130,10 @@ static void sm_fill_more(int game) {
    (when that row is installed: story_collection.inc sc_pick_fill), each possible now or with what it needs. */
 static void sm_fill(int game) {
     sm_fill_more(game);
+    cg_batch_begin();                  /* the village stays as it is while the list is filled */
     (void)sc_pick_fill(game);
     (void)pc_pick_fill(game);          /* the procedural events: each setup one row, "<title> (varies)" */
+    cg_batch_end();
 }
 
 /* "<title> needs <what it needs>." */
