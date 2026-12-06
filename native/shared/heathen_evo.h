@@ -327,10 +327,12 @@ typedef struct {
 
 /* The purple Devotion master's title (the owner, 2026-12-05), through Story Upgrades' Custom Titles: with the
    Guardians of Isola Rewrite the first one ever "Esteemed Isolan Devotee", anyone later in that place "Isolan
-   Master Devotee"; without it "Heathen Master Devotee". */
+   Master Devotee"; without it "Esteemed Heathen Devotee" and "Heathen Master Devotee" (the owner, 2026-12-05:
+   "yes use Esteemed Heathen Devotee for the first one"). */
 #define HE_DEVOTEE_FIRST_ISOLAN "Esteemed Isolan Devotee"
 #define HE_DEVOTEE_LATER_ISOLAN "Isolan Master Devotee"
-#define HE_DEVOTEE_HEATHEN "Heathen Master Devotee"
+#define HE_DEVOTEE_FIRST_HEATHEN "Esteemed Heathen Devotee"
+#define HE_DEVOTEE_LATER_HEATHEN "Heathen Master Devotee"
 #define HE_TRIBE_FOLDER "Heathen Tribe"
 #define HE_TRIBE_FILE "Heathen Tribe - Save %d.dat"
 

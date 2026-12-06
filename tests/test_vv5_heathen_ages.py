@@ -212,6 +212,12 @@ class UnsolvedPuzzles(unittest.TestCase):
         self.assertIn("Ca Camp", {c.name for c in found.changes}, "the camp's other Heathens still are")
         self.assertTrue(any("Not aged: Pm Mommy" in note for note in found.notes), found.notes)
 
+    def test_every_puzzle_role_is_kept_the_chief_included(self):
+        # The owner's 12-05 preview: Repair Logs aged Poi Kaikala, the Heathen Chief (a puzzle Heathen, once a
+        # villager), 1000 -> 1042.  Every puzzle role -- the Chief and the Masters too, once a villager or not -- is
+        # left at the game's own age while its puzzle is unsolved.
+        self.assertEqual(set(ha.ROLES), set(range(12, 18)))
+
 
 class TheSurvey(unittest.TestCase):
     def setUp(self):

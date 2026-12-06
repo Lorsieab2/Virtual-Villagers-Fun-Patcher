@@ -94,12 +94,10 @@ static char lv_pack_group[LV_GROUP_BYTES];   /* the group whose pack lv_p is */
 /* The variant last armed (its group, seed and variant): the finish counts its archetype. */
 static char lv_last_group[LV_GROUP_BYTES];
 static int lv_last_variant = -1;
-#ifndef VVFP_TEST
 /* The pack read from its file: reserved once, at the first living draw (VirtualAlloc; a static buffer would push
    the DLL's image past the room a companion has). */
 static unsigned char *lv_buf;
 static unsigned int lv_buf_cap;           /* the bytes lv_buf holds (the pack's own size) */
-#endif
 static FILETIME lv_buf_time;
 static unsigned int lv_buf_size;
 static lv_history lv_h;
@@ -285,17 +283,17 @@ static int lv_check(const unsigned char *d, unsigned int size, int game, lv_pack
    only when the file changed: 1 when it can be used. */
 static int lv_pack_for(int game) {
 #ifdef VVFP_TEST
-    if (lv_test_pack == NULL) {
+    /* The pack the test gives; without one, the folder's own (an emulated folder: tests/test_pick_list_performance.py) */
+    if (lv_test_pack != NULL) {
+        if (lv_p.d == lv_test_pack && lv_p.game == game) {
+            return 1;
+        }
         lv_p.d = NULL;
-        return 0;
+        lstrcpynA(lv_pack_group, lv_want_group, LV_GROUP_BYTES);
+        return lv_check(lv_test_pack, lv_test_pack_size, game, &lv_p);
     }
-    if (lv_p.d == lv_test_pack && lv_p.game == game) {
-        return 1;
-    }
-    lv_p.d = NULL;
-    lstrcpynA(lv_pack_group, lv_want_group, LV_GROUP_BYTES);
-    return lv_check(lv_test_pack, lv_test_pack_size, game, &lv_p);
-#else
+#endif
+    {
     wchar_t path[VVFP_PATCHER_FILES_PATH_CAP];
     WIN32_FILE_ATTRIBUTE_DATA info;
     char leaf[LV_GROUP_BYTES + 16];
@@ -343,7 +341,7 @@ static int lv_pack_for(int game) {
     lv_buf_size = size;
     lv_buf_time = info.ftLastWriteTime;
     return 1;
-#endif
+    }
 }
 
 /* The pack's seed whose id is `id`, -1 none (the pack must be loaded). */
