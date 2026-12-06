@@ -2411,6 +2411,162 @@ class OwnerRules1205(_Base):
         self.assertTrue({t for t, _ in self.picks(camp, p, 60)} - {""}, "its replacement then lives the Heathen Life")
 
 
+TEXT_BATH, TEXT_WASH, BATH_AREA, BATH_AREA_RED = "T20F", "T34D", 0x37, 0x7D
+HOP_STEP, POSE_10_STEP, POSE_11_STEP, POSE_26_STEP = 0x0E, 0x27, 0x28, 0x26
+OUT_DEFAULT_CAP = "show_percent=100\nout_percent=100\naway_max=64\n"   # same_action_max left at its default
+SWIM_SECONDS = 21                  # the swim step's seconds: its last word, +0x54 (0x4746D0's [esp+0x60])
+EXE_BASE = 0x400000
+
+
+def _stock_bytes(va: int, size: int) -> bytes:
+    import pefile
+    pe = pefile.PE(str(stock_path(5)), fast_load=True)
+    return pe.get_data(va - EXE_BASE, size)
+
+
+def _call_targets(code: bytes, va: int) -> list[int]:
+    """The targets of the E8 rel32 calls in `code` (straight-line code with no other E8 byte inside an operand)."""
+    out = []
+    k = code.find(b"\xE8")
+    while k >= 0 and k + 5 <= len(code):
+        out.append((va + k + 5 + struct.unpack("<i", code[k + 1:k + 5])[0]) & 0xFFFFFFFF)
+        k = code.find(b"\xE8", k + 5)
+    return out
+
+
+@unittest.skipIf(_skip(), _skip() or "")
+class HotSprings(_Base):
+    """The owner, 2026-12-05: "i want heathens to do soaking in the pools too! and other hot spring related actions";
+    "heathens" are the tribe, never converts; the believers' labels, durations and gates.  Every believers' action at
+    the pools (walk areas 0x7C and 0x37): Soaking in the pools (0x45C000), Enjoying a pool party (0x45C070) and
+    Bathing (0x455CA0).  The soak's payoff 0x474EF0(0x16) only counts for the player's Pool Party achievement, so it
+    is never queued for a Heathen."""
+
+    def _camp(self, puzzles=OPEN_ALL, options: str = OUT_FREE) -> Camp:
+        camp = Camp(options=options)
+        for puzzle in puzzles:
+            camp.solve(puzzle)
+        return camp
+
+    def _look(self, camp: Camp, record: int, text: str, count: int = 800) -> list:
+        for got, steps in self.picks(camp, record, count, want=text, untrained=True):
+            if got == text:
+                return steps
+        self.fail(f"no {text}")
+
+    def test_the_soak_payoff_only_counts_for_the_pool_party_achievement(self):
+        """Read from the stock executable: the soak queues 0x474EF0(0x16); the work dispatcher 0x46CE60's case 0x16
+        (its jump table 0x46DEB0, from 0x0B) counts the villagers in behaviours 2 and 3 (0x4717A0) and, at 25 or more,
+        adds 1 to achievement 0x3D (0x413450 on 0x4DB358) -- nothing else."""
+        self.assertEqual(_stock_bytes(0x45C03D, 2), b"\x6A\x16")
+        self.assertEqual(_call_targets(_stock_bytes(0x45C041, 5), 0x45C041), [0x474EF0])
+        entry = struct.unpack("<I", _stock_bytes(0x46DEB0 + 4 * (0x16 - 0x0B), 4))[0]
+        self.assertEqual(entry, 0x46D80A)
+        block = _stock_bytes(0x46D80A, 0x46D85E - 0x46D80A)         # to its ret 4 at 0x46D85B
+        self.assertEqual(_call_targets(block, 0x46D80A), [0x4717A0, 0x4717A0, 0x413450])
+        self.assertIn(b"\x6A\x02", block)
+        self.assertIn(b"\x6A\x03", block)
+        self.assertIn(b"\x83\xF8\x19", block, "25 or more in the pools")
+        self.assertIn(b"\x6A\x01\x6A\x3D\xB9" + struct.pack("<I", 0x4DB358), block, "achievement 0x3D, +1")
+        self.assertTrue(block.endswith(b"\xC2\x04\x00"), "and back: no health, Faith, skill or store")
+
+    def test_soaking_is_four_walks_and_soaks_with_no_payoff(self):
+        """0x45C000: four times a walk in area 0x7C (distance 0x64) and a soak of rand(10) + 10."""
+        camp = self._camp()
+        r = camp.villager(3)
+        before = camp.snapshot([(r, STRIDE)])
+        for _ in range(3):
+            steps = self._look(camp, r, TEXT_POOLS)
+            self.assertEqual(said(steps), [TEXT_POOLS, BACK])
+            types = [s[0] for s in steps]
+            self.assertNotIn(PAYOFF_STEP, types)
+            self.assertNotIn(SKILL_CHECK_STEP, types)
+            soaks = [s for s in steps if s[0] == SWIM_STEP]
+            self.assertEqual(len(soaks), 4)
+            for s in soaks:
+                self.assertIn(s[SWIM_SECONDS], range(10, 20), "rand(10) + 10 seconds")
+            walks = self.walks(steps)
+            self.assertEqual(len(walks), 5, "four in the pools, then back to the camp")
+            for distance, x, y in walks[:4]:
+                self.assertEqual(distance, 0x64)
+                self.assertTrue(_inside(self.areas[POOLS], x, y), (x, y))
+        self.assertEqual(camp.snapshot([(r, STRIDE)]), before, "nothing of the believers' changed")
+
+    def test_a_pool_party_is_the_believers_script(self):
+        """0x45C070: a walk to area 0x7C at distance 300, then five times a walk in it and a soak of rand(8) + 8, on
+        70% hops of 10, 20 and 24 and on 70% the sound 0x73; its sound stopped; no payoff.  With the default
+        same_action_max (Normal), so the same-action cap on soaking never keeps the fifth Heathen out."""
+        camp = self._camp(options=OUT_DEFAULT_CAP)
+        for k in range(4):
+            self._look(camp, camp.villager(4 + k), TEXT_POOLS)
+        r = camp.villager(3)
+        steps = self._look(camp, r, TEXT_POOL_PARTY)
+        self.assertEqual(said(steps), [TEXT_POOL_PARTY, BACK])
+        types = [s[0] for s in steps]
+        self.assertNotIn(PAYOFF_STEP, types)
+        soaks = [s for s in steps if s[0] == SWIM_STEP]
+        self.assertEqual(len(soaks), 5)
+        for s in soaks:
+            self.assertIn(s[SWIM_SECONDS], range(8, 16), "rand(8) + 8 seconds")
+        walks = self.walks(steps)
+        self.assertEqual(len(walks), 7, "the way in, five in the pools, then back to the camp")
+        self.assertEqual(walks[0][0], 300)
+        for distance, x, y in walks[:6]:
+            self.assertTrue(_inside(self.areas[POOLS], x, y), (x, y))
+        self.assertEqual(types.count(HOP_STEP) % 3, 0, "hops come in threes")
+        self.assertLessEqual(types.count(SOUND_STEP), 5)
+
+    def test_bathing_tests_no_dislike(self):
+        """The leisure chooser's bathing (0x46A740) tests no like or dislike: a Heathen who dislikes water bathes as a
+        believer does, though never soaks (0x46AA2C)."""
+        camp = self._camp()
+        r = camp.villager(3, dislikes=(0x25, 5, 6))
+        texts = {t for t, _ in self.picks(camp, r, 800, want=TEXT_BATH, untrained=True)}
+        self.assertIn(TEXT_BATH, texts)
+        self.assertNotIn(TEXT_POOLS, texts)
+
+    def test_bathing_before_and_after_the_rainbow_totem(self):
+        """The owner, 2026-12-06: "Heathens can bathe both before and after the totem".  Bathing and washing in the
+        stream are the believers' one choice (0x46A740): bathing 75 in 100 with the totem down, 25 before it.
+        Soaking and the pool party still wait for the totem."""
+        for down, low, high in ((True, 0.5, 1.0), (False, 0.0, 0.5)):
+            with self.subTest(totem_down=down):
+                camp = self._camp(OPEN_ALL if down else tuple(p for p in OPEN_ALL if p != 12))
+                r = camp.villager(3)
+                texts = [t for t, _ in self.picks(camp, r, 700, untrained=True)]
+                baths, washes = texts.count(TEXT_BATH), texts.count(TEXT_WASH)
+                self.assertGreater(baths, 0, "bathing is open")
+                self.assertGreater(washes, 0)
+                share = baths / (baths + washes)
+                self.assertTrue(low < share < high, (down, baths, washes))
+                if not down:
+                    self.assertFalse(set(texts) & {TEXT_POOLS, TEXT_POOL_PARTY}, "no soak before the totem")
+
+    def test_bathing_is_the_believers_script_in_the_bathing_cells(self):
+        """0x455CA0: every walk in area 0x37, then back; its last pose 0x11 (0x474B50, type 0x28) or 0x26 (type 0x26),
+        never pose 0x10 there."""
+        camp = self._camp()
+        r = camp.villager(3)
+        lasts = set()
+        for _ in range(12):
+            steps = self._look(camp, r, TEXT_BATH)
+            self.assertEqual(said(steps), [TEXT_BATH, BACK])
+            walks = self.walks(steps)
+            for distance, x, y in walks[:-1]:
+                self.assertTrue(_inside(self.areas[BATH_AREA], x, y), (x, y))
+            self.assertGreaterEqual(len(walks), 6)
+            poses = [s[0] for s in steps if s[0] in (POSE_10_STEP, POSE_11_STEP, POSE_26_STEP)]
+            lasts.add(poses[-1])
+            self.assertNotIn(PAYOFF_STEP, [s[0] for s in steps])
+        self.assertEqual(lasts, {POSE_11_STEP, POSE_26_STEP})
+
+    def test_the_hot_springs_source_cites_the_stock_steps(self):
+        text = SOURCE.read_text(encoding="utf-8")
+        self.assertIn("#define G_POSE_11 0x474B50u", text)
+        self.assertIn("#define A_BATH_RED 0x7D", text)
+        self.assertNotIn("0x455880 (behaviour 0x4B)", text, "0x455880 is Getting out of the rain, not Bathing")
+
+
 DROP, DROP_SITE, DROP_SITE_STOCK = 0x443BF0, 0x443D1A, bytes.fromhex("83BEFC1C00000C752A")
 ORANGE, RED, CURE_MARK = 0x1CED, 0x1CEE, 0x1C54
 WAITS, CURES, TALKS = 6, 0x26, 0x27
