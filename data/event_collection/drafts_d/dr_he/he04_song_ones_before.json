@@ -115,13 +115,13 @@
     {
      "do": "action",
      "role": "subject",
-     "action": "Honoring the dead (at the encampment)",
+     "action": "encampment:honor",
      "src": "L94"
     },
     {
      "do": "action",
      "role": "friend",
-     "action": "Honoring the dead (at the encampment)",
+     "action": "encampment:honor",
      "src": "L94"
     }
    ],

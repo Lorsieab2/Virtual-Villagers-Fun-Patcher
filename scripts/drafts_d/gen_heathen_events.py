@@ -63,9 +63,11 @@ NAME_RE = re.compile(r"\((name[123])\)")
 ROLE_FOR = {"1": "subject", "2": "friend", "3": "third", "o": "other"}
 NAME_ROLE = {"name1": "subject", "name2": "friend", "name3": "third"}
 
-HONOR = "Honoring the dead (at the encampment)"
-REFLECT = "Reflecting (at the encampment)"
-EITHER = "Honoring the dead or reflecting (at the encampment)"
+# The encampment's actions by their keys (src/vv_cie_graph.py ENCAMPMENT_ACTIONS), shown as "Honoring the dead",
+# "Reflecting" and "Honoring the dead or reflecting" (ENCAMPMENT_LABELS; the owner, 2026-12-05).
+HONOR = "encampment:honor"
+REFLECT = "encampment:reflect"
+EITHER = "encampment:either"
 MAUSOLEUM = "Honoring the dead [Day of Honor]"       # behaviour 17, the game's own everyday "Honoring the dead"
 
 FLAVOR_WHY = ("the owner's flavor rule (2026-11-23): only Heathens are in this event, so the Heathens' village's {what} "

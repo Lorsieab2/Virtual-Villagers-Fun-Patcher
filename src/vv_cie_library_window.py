@@ -369,7 +369,7 @@ def describe_effect(e: dict) -> str:
         who_all = e.get("who", "all")
         return "Everyone celebrates" if who_all == "all" else f"{capital(role_words(who_all))} celebrates"
     if do == "action":
-        return f"{who}: {e.get('action')}"
+        return f"{who}: {cg.action_label(e.get('action') or '')}"
     if do == "mood":
         return f"{who} looks {MOOD_WORDS.get(e.get('mood'), e.get('mood'))}"
     if do == "health_change":
@@ -662,6 +662,18 @@ def common_actions(games) -> list[str]:
     games = [n for n in games if n in cg.GAMES] or sorted(cg.GAMES)
     first = list(cg.actions(games[0]))
     return [a for a in first if all(a in cg.actions(n) for n in games)]
+
+
+def action_choices(games, action) -> tuple[list[str], bool]:
+    """The action box's choices and whether `action` is the encampment's (New Believers' Heathen events): its short
+    words first, as its own choice (index 0), and the game's action with the same words left out, so picking the
+    first keeps the encampment's key and nothing shown twice can stand for both (Codex on #933)."""
+    acts = common_actions(games)
+    key = cg.ENCAMPMENT_LEGACY.get(action, action) if isinstance(action, str) else None
+    if key not in cg.ENCAMPMENT_LABELS:
+        return acts, False
+    shown = cg.ENCAMPMENT_LABELS[key]
+    return [shown] + [a for a in acts if a != shown], True
 
 
 def to_v6(g: dict) -> None:
@@ -2676,14 +2688,18 @@ class Library:
                     integer("max", low, cg.SKILL_ADD_MAX, "to:")
             elif do == "action":
                 ttk.Label(form, text="Does (the game's own words):").grid(row=row, column=0, sticky="w", pady=2)
-                acts = common_actions(self.g["games"])
+                acts, camp = action_choices(self.g["games"], e.get("action"))
                 act = ttk.Combobox(form, state="readonly", width=44, values=acts)
                 act.grid(row=row, column=1, columnspan=2, sticky="w")
-                act.set(e.get("action") or "")
+                act.set(cg.action_label(e.get("action") or ""))   # the encampment's: its short words
 
                 def write_action(_e=None):
+                    if camp and act.current() == 0:
+                        return                     # the encampment's own, as it was: its key is kept
                     e["action"] = act.get()
                     self._effect_changed()
+                    if camp:
+                        self._effect_form()        # now a game's own action: the plain list again
                 act.bind("<<ComboboxSelected>>", write_action)
                 row += 1
             elif do == "mood":

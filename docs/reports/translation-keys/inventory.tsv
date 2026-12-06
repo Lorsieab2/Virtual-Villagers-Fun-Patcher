@@ -2269,9 +2269,6 @@ vv1	vvfp.story/story_custom.ce_heathens_lines.s10	content	yes		The Isolans' vill
 vv1	vvfp.story/story_custom.ce_heathens_lines.s11	content	yes		The Isolans' village loses all its tech points. (no effect)
 vv1	vvfp.story/story_custom.ce_heathens_lines.s12	content	yes		The Isolans' village's buildings and stores change. (no effect)
 vv1	vvfp.story/story_custom.ce_heathens_lines.s13	content	yes		The Heathens' village's buildings and stores change. (no effect)
-vv1	vvfp.story/story_graph.cg_encampment_kind.s0	content	yes		Honoring the dead (at the encampment)
-vv1	vvfp.story/story_graph.cg_encampment_kind.s1	content	yes		Reflecting (at the encampment)
-vv1	vvfp.story/story_graph.cg_encampment_kind.s2	content	yes		Honoring the dead or reflecting (at the encampment)
 vv1	vvfp.story/story_graph.cg_cond_words.s7	content	yes		fewer than %d graves
 vv1	vvfp.story/story_outcomes_ui.chooser_description.s2	key	yes		Normally not possible right now (it needs %s). With the override it happens anyway, with the villagers the village has: it may not make story sense, and its effects happen.
 vv1	vvfp.story/story_outcomes_ui.chooser_description.s3	key	yes		%s\r\n\r\nNot possible even with the override: %s
@@ -5020,9 +5017,6 @@ vv2	vvfp.story/story_custom.ce_heathens_lines.s10	content	yes		The Isolans' vill
 vv2	vvfp.story/story_custom.ce_heathens_lines.s11	content	yes		The Isolans' village loses all its tech points. (no effect)
 vv2	vvfp.story/story_custom.ce_heathens_lines.s12	content	yes		The Isolans' village's buildings and stores change. (no effect)
 vv2	vvfp.story/story_custom.ce_heathens_lines.s13	content	yes		The Heathens' village's buildings and stores change. (no effect)
-vv2	vvfp.story/story_graph.cg_encampment_kind.s0	content	yes		Honoring the dead (at the encampment)
-vv2	vvfp.story/story_graph.cg_encampment_kind.s1	content	yes		Reflecting (at the encampment)
-vv2	vvfp.story/story_graph.cg_encampment_kind.s2	content	yes		Honoring the dead or reflecting (at the encampment)
 vv2	vvfp.story/story_graph.cg_cond_words.s7	content	yes		fewer than %d graves
 vv2	vvfp.story/story_outcomes_ui.chooser_description.s2	key	yes		Normally not possible right now (it needs %s). With the override it happens anyway, with the villagers the village has: it may not make story sense, and its effects happen.
 vv2	vvfp.story/story_outcomes_ui.chooser_description.s3	key	yes		%s\r\n\r\nNot possible even with the override: %s
@@ -7569,9 +7563,6 @@ vv3	vvfp.story/story_custom.ce_heathens_lines.s10	content	yes		The Isolans' vill
 vv3	vvfp.story/story_custom.ce_heathens_lines.s11	content	yes		The Isolans' village loses all its tech points. (no effect)
 vv3	vvfp.story/story_custom.ce_heathens_lines.s12	content	yes		The Isolans' village's buildings and stores change. (no effect)
 vv3	vvfp.story/story_custom.ce_heathens_lines.s13	content	yes		The Heathens' village's buildings and stores change. (no effect)
-vv3	vvfp.story/story_graph.cg_encampment_kind.s0	content	yes		Honoring the dead (at the encampment)
-vv3	vvfp.story/story_graph.cg_encampment_kind.s1	content	yes		Reflecting (at the encampment)
-vv3	vvfp.story/story_graph.cg_encampment_kind.s2	content	yes		Honoring the dead or reflecting (at the encampment)
 vv3	vvfp.story/story_graph.cg_cond_words.s7	content	yes		fewer than %d graves
 vv3	vvfp.story/story_outcomes_ui.chooser_description.s2	key	yes		Normally not possible right now (it needs %s). With the override it happens anyway, with the villagers the village has: it may not make story sense, and its effects happen.
 vv3	vvfp.story/story_outcomes_ui.chooser_description.s3	key	yes		%s\r\n\r\nNot possible even with the override: %s
@@ -9934,9 +9925,6 @@ vv4	vvfp.story/story_custom.ce_heathens_lines.s10	content	yes		The Isolans' vill
 vv4	vvfp.story/story_custom.ce_heathens_lines.s11	content	yes		The Isolans' village loses all its tech points. (no effect)
 vv4	vvfp.story/story_custom.ce_heathens_lines.s12	content	yes		The Isolans' village's buildings and stores change. (no effect)
 vv4	vvfp.story/story_custom.ce_heathens_lines.s13	content	yes		The Heathens' village's buildings and stores change. (no effect)
-vv4	vvfp.story/story_graph.cg_encampment_kind.s0	content	yes		Honoring the dead (at the encampment)
-vv4	vvfp.story/story_graph.cg_encampment_kind.s1	content	yes		Reflecting (at the encampment)
-vv4	vvfp.story/story_graph.cg_encampment_kind.s2	content	yes		Honoring the dead or reflecting (at the encampment)
 vv4	vvfp.story/story_graph.cg_cond_words.s7	content	yes		fewer than %d graves
 vv4	vvfp.story/story_outcomes_ui.chooser_description.s2	key	yes		Normally not possible right now (it needs %s). With the override it happens anyway, with the villagers the village has: it may not make story sense, and its effects happen.
 vv4	vvfp.story/story_outcomes_ui.chooser_description.s3	key	yes		%s\r\n\r\nNot possible even with the override: %s
@@ -12341,9 +12329,6 @@ vv5	vvfp.story/story_custom.ce_heathens_lines.s10	content	yes		The Isolans' vill
 vv5	vvfp.story/story_custom.ce_heathens_lines.s11	content	yes		The Isolans' village loses all its tech points. (no effect)
 vv5	vvfp.story/story_custom.ce_heathens_lines.s12	content	yes		The Isolans' village's buildings and stores change. (no effect)
 vv5	vvfp.story/story_custom.ce_heathens_lines.s13	content	yes		The Heathens' village's buildings and stores change. (no effect)
-vv5	vvfp.story/story_graph.cg_encampment_kind.s0	content	yes		Honoring the dead (at the encampment)
-vv5	vvfp.story/story_graph.cg_encampment_kind.s1	content	yes		Reflecting (at the encampment)
-vv5	vvfp.story/story_graph.cg_encampment_kind.s2	content	yes		Honoring the dead or reflecting (at the encampment)
 vv5	vvfp.story/story_graph.cg_cond_words.s7	content	yes		fewer than %d graves
 vv5	vvfp.story/story_outcomes_ui.chooser_description.s2	key	yes		Normally not possible right now (it needs %s). With the override it happens anyway, with the villagers the village has: it may not make story sense, and its effects happen.
 vv5	vvfp.story/story_outcomes_ui.chooser_description.s3	key	yes		%s\r\n\r\nNot possible even with the override: %s
