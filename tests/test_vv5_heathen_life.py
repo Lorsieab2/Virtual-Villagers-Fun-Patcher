@@ -652,6 +652,7 @@ class Sickness(_Base):
 
     def test_a_quiet_unit_never_draws_the_games_rand(self):
         camp = Camp()
+        camp.solve(16)                                      # (an unsolved Chief's health is the stock game's)
         r = camp.villager(3, role=13, health=50)            # the Chief: never sick, no look queued
         for _ in range(500):
             camp.unit(r)
