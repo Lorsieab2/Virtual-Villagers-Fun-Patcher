@@ -28,7 +28,9 @@ WHITE_MIN, BIG_WHITE_MIN = 2, 4       # the white beside it has at least this ma
 WHITE_MAX, BIG_WHITE_MAX = 30, 120    # and at most this many (a white forehead patch is bigger than an eye)
 EYE_ABOVE, EYE_BELOW = 0, 1           # rows an eye's white reaches above and below its pupil (heads)
 EYE_ABOVE_BIG, EYE_BELOW_BIG = 2, 2   # (BigHeads)
-PUPIL_MAX, BIG_PUPIL_MAX = 16, 64     # eyeish: a pupil or an iris of at most this many pixels
+EYE_BOX_W = 2.5                       # an eye is at most this many times its pupil's width wide
+EYE_BOX_UP, EYE_BOX_UP_BIG = 1, 3     # and reaches this many rows above and below its pupil
+PUPIL_MAX, BIG_PUPIL_MAX = 16, 64    # eyeish: a pupil or an iris of at most this many pixels
 HAIR_SEED_FAR = 0.08                # OKLab: a cap pixel this far from every face color is hair (or a hat)
 HAIR_NEAR = 0.10                      # a pixel joins the hair only this near the hair's own colors
 HAIR_MARGIN = 0.01                    # and nearer them than the face's by this
@@ -100,6 +102,25 @@ def eyeish(lc, op, big=False):
     for _ in range(4 if big else 2):
         w |= near_white & ndimage.binary_dilation(w, N8)
     return w
+
+
+def eye_boxes(lc, op, big=False):
+    """Where an eye can be: around each compact, round pupil (or iris), EYE_BOX_W times its width wide and from a
+    row above its top to a row below its bottom.  A white outside every box (a white patch on the forehead, wider
+    than an eye and above its pupil) is never an eye's white."""
+    lum, chroma, hue = oklch(lc)
+    side = BIG_PUPIL_SIDE if big else PUPIL_SIDE
+    core = _round_blobs(op & ((lum < EYE_DARK) | ((chroma >= EYE_IRIS_C) & ((hue <= -40) | (hue >= 110))
+                                                  & (lum < EYE_L))), side)
+    boxes = np.zeros_like(op)
+    lab_, n = ndimage.label(core, N8)
+    up = EYE_BOX_UP_BIG if big else EYE_BOX_UP
+    for sl in ndimage.find_objects(lab_):
+        w = sl[1].stop - sl[1].start
+        half = int(np.ceil(EYE_BOX_W * max(w, 2) / 2))
+        cx = (sl[1].start + sl[1].stop - 1) // 2
+        boxes[max(0, sl[0].start - up):sl[0].stop + up, max(0, cx - half):cx + half + 1] = True
+    return boxes
 
 
 def face_colors(lc, op, m, eyes, n=400):
