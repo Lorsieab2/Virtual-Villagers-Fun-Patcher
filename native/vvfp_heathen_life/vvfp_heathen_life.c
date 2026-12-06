@@ -2516,12 +2516,14 @@ static he_may_embrace_fn may_embrace_rule(void) {
 }
 
 /* An embrace's partner for the seeker in record `index`: a Heathen of the other sex, both at the couples' ages (18 to
-   49: the partner search 0x470A53 / 0x470A8F), free, whom Heathen Aging's rule lets them embrace; at random. */
+   49: the partner search 0x470A53 / 0x470A8F), free, whom Heathen Aging's rule lets them embrace; at random.  None
+   while the seeker's own embrace still lasts: a second would overwrite the pairing while the old partner still
+   points back (Codex, PR #937). */
 static unsigned char *embrace_partner(int index, const unsigned char *record) {
     he_may_embrace_fn may = may_embrace_rule();
     int count = 0, i, age = i32(record, R_AGE);
     unsigned char *chosen = NULL;
-    if (may == NULL || age < LOVE_FIRST || age >= LOVE_LAST) {
+    if (may == NULL || age < LOVE_FIRST || age >= LOVE_LAST || embracing_now(index) >= 0) {
         return NULL;
     }
     for (i = 0; i < (int)g_slots; ++i) {
@@ -2640,12 +2642,22 @@ static int choose_job(unsigned char *record, int index, int best) {
     return g_job[index];
 }
 
+/* 1 while two more Heathens may be out under away_cap(): an embrace out of camp and a story send two (Codex, PR
+   #937). */
+static int room_for_two(void) {
+    int tribe, away, same;
+    tally(&tribe, &away, &same, ACT_NONE);
+    return away + 2 <= away_cap(tribe);
+}
+
 /* Parenting's embrace (THE EMBRACE): on EMBRACE_SHARE picks in 100 of those that practise Parenting, an embrace
-   with a partner Heathen Aging's rule allows, when there is one; 1 when it was queued. */
+   with a partner Heathen Aging's rule allows, when there is one (out of camp, only while both may be out); 1 when
+   it was queued. */
 #define EMBRACE_SHARE 20
 static int try_embrace(unsigned char *record, int index, int out) {
     unsigned char *partner;
-    if (index < 0 || rnd(100) >= EMBRACE_SHARE || (partner = embrace_partner(index, record)) == NULL) {
+    if (index < 0 || rnd(100) >= EMBRACE_SHARE || (out && !room_for_two())
+        || (partner = embrace_partner(index, record)) == NULL) {
         return 0;
     }
     look_embrace(record, partner);
@@ -2774,7 +2786,8 @@ static int show(unsigned char *record, int out) {
         if (age >= LOVE_FIRST && age < LOVE_LAST && (area = building_area(SITE_LOVE)) != 0 && !in_use(area)) {
             OFFER(ACT_LOVE, area);                        /* Parenting practised (the owner, 2026-12-05) */
         }
-        if (area_drawn(A_STORY_TELL) && area_drawn(A_STORY_LISTEN) && (child = story_child(record)) != NULL) {
+        if (area_drawn(A_STORY_TELL) && area_drawn(A_STORY_LISTEN) && room_for_two()
+            && (child = story_child(record)) != NULL) {   /* the teller and the child both go out */
             OFFER(ACT_STORY, A_STORY_TELL);
         }
     }

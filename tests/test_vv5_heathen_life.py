@@ -2259,12 +2259,10 @@ class OwnerRules1205(_Base):
         woman = camp.villager(4, sex=1)
         camp.put32(woman + BEHAVIOUR, 0x9C)
         before = camp.snapshot([(r, STRIDE), (woman, STRIDE)])
-        for text, steps in self.picks(camp, r, 800):
-            if text.startswith(TEXT_EMBRACE):
-                break
-        else:
-            self.fail("no embrace")
+        seen = self.picks(camp, r, 800, want=TEXT_EMBRACE + " V4")   # stops at it: the embrace still lasts
+        text, steps = seen[-1]
         self.assertEqual(text, TEXT_EMBRACE + " V4", "Embracing, the partner named")
+        self.assertFalse([t for t, _ in seen[:-1] if t.startswith(TEXT_EMBRACE)])
         self._look_only(text, steps)
         self.assertIn((3, 4), asked, "Heathen Aging's rule was asked for this pair")
         self.assertEqual(camp.cstring(woman + DOING), TEXT_WAITING, "Waiting for someone (0x45CFD0)")
@@ -2275,6 +2273,46 @@ class OwnerRules1205(_Base):
         self.assertEqual(camp.snapshot([(r, STRIDE), (woman, STRIDE)]), before, "nothing of the believers' changed")
         camp.clock += 60000
         self.assertEqual(camp.export("VvfpHeathenLifeEmbracing", 3), 0xFFFFFFFF, "it ends after a minute")
+
+    def test_no_second_embrace_while_the_first_lasts(self):
+        # (Codex, PR #937: a seeker still embracing never starts a second embrace with another partner)
+        camp = self._camp()
+        camp.build(4, 23, 0x11)
+        self._aging(camp, [1])
+        r = camp.villager(3, skills=(0, 80.0, 0, 0, 0, 0))
+        for slot in (4, 6):
+            camp.put32(camp.villager(slot, sex=1) + BEHAVIOUR, 0x9C)
+        for _ in range(800):                                 # one pick at a time: stop while the embrace lasts
+            if self.picks(camp, r, 1)[0][0].startswith(TEXT_EMBRACE):
+                break
+        else:
+            self.fail("no embrace")
+        partner = camp.export("VvfpHeathenLifeEmbracing", 3)
+        self.assertIn(partner, (4, 6))
+        for _ in range(300):
+            text, _ = self.picks(camp, r, 1)[0]
+            camp.clock -= PICK_GAP_MS                        # the clock held: the first embrace still lasts
+            self.assertFalse(text.startswith(TEXT_EMBRACE), "a second embrace while the first lasts")
+        self.assertEqual(camp.export("VvfpHeathenLifeEmbracing", 3), partner)
+        self.assertEqual(camp.export("VvfpHeathenLifeEmbracing", partner), 3)
+
+    def test_a_story_or_an_embrace_out_needs_room_for_both_under_away_max(self):
+        # (Codex, PR #937: a story and an embrace out of camp send TWO Heathens out; with away_max=1 neither starts,
+        # while the Love Shack, one Heathen out, still does)
+        camp = self._camp(options="show_percent=100\nout_percent=100\naway_max=1\nsame_action_max=64\n")
+        camp.build(4, 23, 0x11)
+        self._aging(camp, [1])
+        r = camp.villager(3, skills=(0, 80.0, 0, 0, 0, 0))
+        woman = camp.villager(4, sex=1)
+        camp.put32(woman + BEHAVIOUR, 0x9C)
+        child = camp.villager(5, age=200)
+        camp.put32(child + BEHAVIOUR, 0x9C)
+        texts = [t for t, _ in self.picks(camp, r, 800)]
+        self.assertIn(TEXT_LOVE, texts, "one Heathen out still goes")
+        self.assertFalse([t for t in texts if t.startswith(TEXT_EMBRACE)], "an embrace out would make two out")
+        self.assertFalse([t for t in texts if t.startswith("T18E")], "a story would make two out")
+        self.assertNotIn(child, camp.stopped)
+        self.assertNotIn(woman, camp.stopped)
 
     def test_no_embrace_when_the_rule_says_no_the_same_sex_or_without_heathen_aging(self):
         for case in ("no", "same sex", "not loaded"):
@@ -2342,7 +2380,8 @@ class OwnerRules1205(_Base):
         for k in range(6):
             h = camp.villager(3 + k)
             text = ""
-            for text, steps in self.picks(camp, h, 600, untrained=True):
+            for _ in range(600):                               # one pick at a time: a soaker stays on its soak
+                text, steps = self.picks(camp, h, 1, untrained=True)[0]
                 if text in (TEXT_POOLS, TEXT_POOL_PARTY):
                     break
             got.append(text)
