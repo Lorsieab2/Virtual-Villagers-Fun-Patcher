@@ -712,11 +712,28 @@ static int sc_add_group(const char *name) {
     return 1;
 }
 
+/* The index's weights kept from the last time the manifests were read (sc_index): for the game they were weighed
+   for, while the folder's manifests are the same files (each one's name, size and last write in the signature). */
+static int sc_kept_valid, sc_kept_game, sc_kept_count;
+static unsigned int sc_kept_sig[2];
+static int *sc_kept_weight;
+static int sc_kept_cap;
+
+static void sc_sig_add(unsigned int *sig, const void *data, unsigned int n) {
+    const unsigned char *p = (const unsigned char *)data;
+    unsigned int i;
+    for (i = 0; i < n; ++i) {
+        sig[0] = (sig[0] ^ p[i]) * 16777619u;     /* FNV-1a */
+        sig[1] = sig[1] * 33u + p[i] + 1u;        /* and a second, unrelated sum */
+    }
+}
+
 /* The collection's index for `game`: every "<group>.lst" (a name of [a-z0-9_], at most 24 characters), or
    -- none -- an older install's "manifest.txt" as the group "", each with its draw weight (the file read once, its
-   rows forgotten).  The count of groups. */
+   rows forgotten; the weights kept while the manifests are the same files).  The count of groups. */
 static int sc_index(int game) {
-    int g;
+    int g, keepable = 0;
+    unsigned int sig[2] = { 2166136261u, 5381u };
     sc_group_count = 0;
     sc_cur_group = -1;
     if (!sc_collection_on(game)) {
@@ -734,6 +751,7 @@ static int sc_index(int game) {
         HANDLE find;
         if (sc_path(pattern, "*" SC_MANIFEST_EXT) != 0
             && (find = FindFirstFileW(pattern, &found)) != INVALID_HANDLE_VALUE) {
+            keepable = 1;
             do {
                 char name[SC_GROUP_BYTES];
                 if (!sc_group_of(found.cFileName, SC_MANIFEST_EXT_W, name, SC_GROUP_BYTES)
@@ -742,26 +760,55 @@ static int sc_index(int game) {
                     continue;
                 }
                 if (!sc_add_group(name)) {
+                    keepable = 0;
                     break;
                 }
+                sc_sig_add(sig, name, (unsigned int)lstrlenA(name) + 1u);
+                sc_sig_add(sig, &found.nFileSizeHigh, sizeof found.nFileSizeHigh);
+                sc_sig_add(sig, &found.nFileSizeLow, sizeof found.nFileSizeLow);
+                sc_sig_add(sig, &found.ftLastWriteTime, sizeof found.ftLastWriteTime);
             } while (FindNextFileW(find, &found));
             FindClose(find);
         }
         if (sc_group_count == 0) {
             wchar_t legacy[VVFP_PATCHER_FILES_PATH_CAP];
+            keepable = 0;
             if (sc_path(legacy, "manifest.txt") != 0 && GetFileAttributesW(legacy) != INVALID_FILE_ATTRIBUTES) {
                 (void)sc_add_group("");          /* an older install: its single manifest */
             }
         }
     }
+    if (keepable && sc_kept_valid && sc_kept_game == game && sc_kept_count == sc_group_count
+        && sc_kept_sig[0] == sig[0] && sc_kept_sig[1] == sig[1]) {
+        for (g = 0; g < sc_group_count; ++g) {
+            sc_groups[g].weight = sc_kept_weight[g];   /* the same manifests: weighed already */
+        }
+        sc_count = 0;
+        return sc_group_count;
+    }
 #ifdef VVFP_TEST
 weigh:
 #endif
+    sc_kept_valid = 0;
     for (g = 0; g < sc_group_count; ++g) {
+        STORY_PERF(index_scans);
         sc_groups[g].weight = sc_scan_group(game, g) > 0 ? sc_list_weight() : 0;
+        if (sc_cur_group != g) {
+            keepable = 0;                  /* not read (sc_scan_group): read again next time */
+        }
     }
     sc_count = 0;
     sc_cur_group = -1;
+    if (keepable && story_grow((void **)&sc_kept_weight, &sc_kept_cap, sc_group_count, sizeof(int))) {
+        for (g = 0; g < sc_group_count; ++g) {
+            sc_kept_weight[g] = sc_groups[g].weight;
+        }
+        sc_kept_count = sc_group_count;
+        sc_kept_game = game;
+        sc_kept_sig[0] = sig[0];
+        sc_kept_sig[1] = sig[1];
+        sc_kept_valid = 1;
+    }
     return sc_group_count;
 }
 
@@ -1131,7 +1178,18 @@ static int sc_draw_group(int game, int n_coll) {
    collection's files (each by its weight from the index) in one draw, so every event stays as likely as any other;
    a file picked is loaded and drawn in, and when nothing in it can happen now another file not tried yet is picked,
    as many as needed, until one arms an event or every file has been tried. */
+static int sc_choose_and_arm_run(int game);
+
+/* The draw checks event after event in one village until one arms: the families are read once for them all. */
 static int sc_choose_and_arm(int game) {
+    int armed;
+    cg_batch_begin();
+    armed = sc_choose_and_arm_run(game);
+    cg_batch_end();
+    return armed;
+}
+
+static int sc_choose_and_arm_run(int game) {
     static int *more;
     static int more_cap;
     static unsigned char *tried, *pc_tried;
@@ -1383,6 +1441,7 @@ static const char *sc_check(int game, int i, char *why, int cap) {
 /* Appends the collection's events for `game` to the Pick Island Event list (sm_list).  The count added. */
 static int sc_pick_fill(int game) {
     int i, added = 0, g, groups;
+    STORY_PERF(list_fills);
     if (!sc_collection_on(game) || (groups = sc_index(game)) == 0) {
         return 0;
     }
@@ -1408,6 +1467,7 @@ static int sc_pick_fill(int game) {
                   : vvfp_tr("vvfp.story/story_collection.sc_pick_fill.s0", "An event of the Isola Grand Event Collection.",
                             200), SM_TEXT);
         sm_list.k[m] = SM_COLL_BASE + sc_ref_count++;   /* the list row: its group and row in sc_ref_* */
+        STORY_PERF(list_checks);
         sm_list.possible[m] = sc_check(game, i, sm_list.needs[m], SM_TEXT) == NULL;
         if (sm_list.possible[m]) {
             sm_list.needs[m][0] = '\0';

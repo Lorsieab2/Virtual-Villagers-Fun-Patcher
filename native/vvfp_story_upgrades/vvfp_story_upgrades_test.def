@@ -447,3 +447,5 @@ EXPORTS
     VvfpStoryProbeMoreOverride=_VvfpStoryProbeMoreOverride@4
     VvfpStoryProbeOverrideArmed=_VvfpStoryProbeOverrideArmed@0
     VvfpStoryProbeReviveMissed=_VvfpStoryProbeReviveMissed@0
+    VvfpStoryPerf DATA
+    VvfpStoryProbeMoreListed=_VvfpStoryProbeMoreListed@20

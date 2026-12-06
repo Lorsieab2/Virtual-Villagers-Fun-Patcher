@@ -1271,6 +1271,7 @@ static int cg_group_ok(const cg_graph *g, const unsigned char *e) {
 static int cg_load(cg_graph *g, const unsigned char *data, unsigned int size) {
     const unsigned char *h = data;
     int i, k;
+    STORY_PERF(cg_loads);
     memset(g, 0, sizeof *g);
     g->d = data;
     g->size = size;
@@ -2205,18 +2206,54 @@ static int cg_never_harmed(int game, const unsigned char *r) {
     return 0;                          /* (The Secret City's stand-in records above: never, No Safeguards or not) */
 }
 
+/* The game's skills (bit k: a->skill_names[k]) the skills `list` names (comma separated, each name matched as
+   lstrcmpiA matches it).  Worked out once for the last list asked (each role's eligibility asks it for every
+   villager: never a name compared again for each). */
+static const ce_adapter *cg_skill_mask_a;
+static char cg_skill_mask_list[128];
+static unsigned int cg_skill_mask_bits;
+
+/* Two texts byte for byte the same (a plain compare: no locale's rules, for the answers kept below). */
+static int cg_same_bytes(const char *x, const char *y) {
+    while (*x != '\0' && *x == *y) {
+        ++x;
+        ++y;
+    }
+    return *x == *y;
+}
+
+static unsigned int cg_skill_mask(const ce_adapter *a, const char *list) {
+    char word[32];
+    unsigned int bits = 0;
+    int k, entry, n = lstrlenA(list);
+    if (a == cg_skill_mask_a && n < (int)sizeof cg_skill_mask_list && cg_same_bytes(list, cg_skill_mask_list)) {
+        return cg_skill_mask_bits;
+    }
+    for (entry = 0; ui_list_entry(list, entry, word, sizeof word); ++entry) {
+        for (k = 0; k < a->skill_count && k < CE_SKILLS && k < 32; ++k) {
+            if (lstrcmpiA(a->skill_names[k], word) == 0) {
+                bits |= 1u << k;
+            }
+        }
+    }
+    if (n < (int)sizeof cg_skill_mask_list) {
+        cg_skill_mask_a = a;
+        lstrcpyA(cg_skill_mask_list, list);
+        cg_skill_mask_bits = bits;
+    }
+    return bits;
+}
+
 /* Record `r`'s best value in the skills `list` names (comma separated) that the game has, -1 when it has none. */
 static int cg_skill_value(const ce_adapter *a, const unsigned char *r, const char *list) {
-    char word[32];
-    int best = -1, k, entry;
-    for (entry = 0; ui_list_entry(list, entry, word, sizeof word); ++entry) {
-        for (k = 0; k < a->skill_count && k < CE_SKILLS; ++k) {
-            if (lstrcmpiA(a->skill_names[k], word) == 0) {
-                int v = a->skills_float ? (int)*(const float *)(r + a->off_skills + 4u * (unsigned int)k)
-                                        : *(const int *)(r + a->off_skills + 4u * (unsigned int)k);
-                if (v > best) {
-                    best = v;
-                }
+    unsigned int bits = cg_skill_mask(a, list);
+    int best = -1, k;
+    for (k = 0; bits != 0u && k < 32; ++k) {
+        if (bits & (1u << k)) {
+            int v = a->skills_float ? (int)*(const float *)(r + a->off_skills + 4u * (unsigned int)k)
+                                    : *(const int *)(r + a->off_skills + 4u * (unsigned int)k);
+            if (v > best) {
+                best = v;
             }
         }
     }
@@ -2225,16 +2262,7 @@ static int cg_skill_value(const ce_adapter *a, const unsigned char *r, const cha
 
 /* The game has none of the skills `list` names: its requirement does not apply there. */
 static int cg_skills_known(const ce_adapter *a, const char *list) {
-    char word[32];
-    int k, entry;
-    for (entry = 0; ui_list_entry(list, entry, word, sizeof word); ++entry) {
-        for (k = 0; k < a->skill_count && k < CE_SKILLS; ++k) {
-            if (lstrcmpiA(a->skill_names[k], word) == 0) {
-                return 1;
-            }
-        }
-    }
-    return 0;
+    return cg_skill_mask(a, list) != 0u;
 }
 
 /* The roles whose requirements are dropped for this cast (CG_CAST_PREFER: nobody meets them); the safety rules
@@ -2447,6 +2475,7 @@ static int cg_eligible(const ce_adapter *a, int game, int role, int index) {
     const unsigned char *spec = cg_role_at(&cg_g, role);
     const unsigned char *r = a->record(index);
     int sex, row_heathen = 0, puzzle;
+    STORY_PERF(eligible);
     if (spec[0] != CG_ROLE_VILLAGER || r == NULL || !a->listed(r)) {
         return 0;
     }
@@ -2549,13 +2578,41 @@ static int cg_eligible(const ce_adapter *a, int game, int role, int index) {
     return 1;
 }
 
+/* Each role's eligibility, worked out once in a matching (cg_matchable): the matching and the age gaps' search ask
+   it again and again for one village, one event and one relaxed set, which none of them changes.  0 not worked out
+   yet, 1 not eligible, 2 eligible; cg_elig_memo_on only inside cg_matchable. */
+static unsigned char cg_elig_memo[CG_MAX_ROLES][CE_MAX_RECORDS];
+static int cg_elig_memo_on;
+static int cg_elig_scope;              /* 1 inside cg_refusal: the memo lasts the whole check */
+static unsigned int cg_elig_memo_mask; /* the relaxed roles (cg_relax_mask) the memo's answers were worked out for */
+
+static void cg_elig_memo_reset(void) {
+    memset(cg_elig_memo, 0, sizeof cg_elig_memo);
+    cg_elig_memo_mask = cg_relax_mask;
+}
+
+static int cg_eligible_now(const ce_adapter *a, int game, int role, int index) {
+    unsigned char *m;
+    if (!cg_elig_memo_on || role < 0 || role >= CG_MAX_ROLES || index < 0 || index >= CE_MAX_RECORDS) {
+        return cg_eligible(a, game, role, index);
+    }
+    if (cg_elig_memo_mask != cg_relax_mask) {
+        cg_elig_memo_reset();          /* other roles relaxed: other answers */
+    }
+    m = &cg_elig_memo[role][index];
+    if (*m == 0) {
+        *m = (unsigned char)(cg_eligible(a, game, role, index) ? 2 : 1);
+    }
+    return *m == 2;
+}
+
 /* Kuhn's matching: the roles in `roles` can each be a different eligible villager, none of `used`. */
 static int cg_owner[CE_MAX_RECORDS];
 
 static int cg_augment(const ce_adapter *a, int game, int role, unsigned char *seen, const unsigned char *used) {
     int i;
     for (i = 0; i < a->record_count && i < CE_MAX_RECORDS; ++i) {
-        if (seen[i] || used[i] || !cg_eligible(a, game, role, i)) {
+        if (seen[i] || used[i] || !cg_eligible_now(a, game, role, i)) {
             continue;
         }
         seen[i] = 1;
@@ -2575,6 +2632,7 @@ static int cg_augment(const ce_adapter *a, int game, int role, unsigned char *se
 #define CG_GAP_STEPS 400000
 static int cg_try[CG_MAX_ROLES];       /* the record each role holds in this search, -1 */
 static int cg_gap_steps;
+static unsigned int cg_search_work;    /* every search step made, all searches together (cg_tick's waiting check) */
 
 /* ---- Kinship (docs/event-collection/cie-v6-binary.md 21) ----------------------------------------------------
 
@@ -2598,6 +2656,8 @@ static short cg_kin_pidx[CE_MAX_RECORDS][2];       /* ... the living villager th
                                                        -1 none (gap C2: links through a living villager) */
 static unsigned char cg_kin_live[CE_MAX_RECORDS];
 static int cg_kin_game;                /* the game cg_kin_fill read */
+static unsigned char cg_spouse_memo[CE_MAX_RECORDS][CE_MAX_RECORDS];   /* cg_kin's spouses: 0 not worked out yet,
+                                                                          1 no, 2 yes; cleared by each cg_kin_read */
 
 #ifdef VVFP_TEST
 /* A New Home's parentage sidecar for the test build: a record's father and mother (names empty: none). */
@@ -2681,11 +2741,32 @@ static int cg_kin_is(int game, const cg_person *p, int x, int father);
    the graph has: the dead-relative condition reads them too), and the living villager each parent field names. */
 static void cg_kin_read(const ce_adapter *a, int game);
 
+/* A list being filled (cg_batch_begin): the village does not change until it is done, so the families are read
+   once for all its checks, not once for each (cg_kin_fill). */
+static int cg_batch_on;
+static int cg_batch_kin_game;          /* the game the batch's families were read for, 0 none yet */
+
+static void cg_batch_begin(void) {
+    cg_batch_on = 1;
+    cg_batch_kin_game = 0;
+}
+
+static void cg_batch_end(void) {
+    cg_batch_on = 0;
+    cg_batch_kin_game = 0;
+}
+
 static void cg_kin_fill(const ce_adapter *a, int game) {
     if (cg_g.n_rel == 0 || game < 1 || game > 5) {
         return;
     }
+    if (cg_batch_on && cg_batch_kin_game == game && cg_kin_game == game) {
+        return;                        /* read already in this list's fill */
+    }
     cg_kin_read(a, game);
+    if (cg_batch_on) {
+        cg_batch_kin_game = game;
+    }
 }
 
 static void cg_kin_read(const ce_adapter *a, int game) {
@@ -2696,8 +2777,10 @@ static void cg_kin_read(const ce_adapter *a, int game) {
     if (game < 1 || game > 5) {
         return;
     }
+    STORY_PERF(kin_reads);
     cg_kin_game = game;
     memset(cg_kin_live, 0, sizeof cg_kin_live);
+    memset(cg_spouse_memo, 0, sizeof cg_spouse_memo);
     for (i = 0; i < a->record_count && i < CE_MAX_RECORDS; ++i) {
         const unsigned char *r = a->record(i);
         cg_kin_live[i] = (unsigned char)(r != NULL && a->listed(r));
@@ -2821,18 +2904,23 @@ static int cg_kin(int game, int kind, int x, int y) {
         }
         return 0;
     }
-    case CG_REL_SPOUSE:
-        if (cg_kin_is(game, &cg_kin_exp[x], y, 1) || cg_kin_is(game, &cg_kin_exp[y], x, 1)) {
-            return 1;                  /* one carries the other's baby */
-        }
-        for (k = 0; k < CE_MAX_RECORDS; ++k) {
-            if (k != x && k != y && cg_kin_live[k]
-                && ((cg_kin_is(game, &cg_kin_par[k][0], x, 1) && cg_kin_is(game, &cg_kin_par[k][1], y, 0))
-                    || (cg_kin_is(game, &cg_kin_par[k][0], y, 1) && cg_kin_is(game, &cg_kin_par[k][1], x, 0)))) {
-                return 1;              /* the recorded father and mother of one living villager */
+    case CG_REL_SPOUSE: {
+        unsigned char *m = &cg_spouse_memo[x][y];   /* worked out once for the families read (cg_kin_read) */
+        if (*m == 0) {
+            *m = 1;
+            if (cg_kin_is(game, &cg_kin_exp[x], y, 1) || cg_kin_is(game, &cg_kin_exp[y], x, 1)) {
+                *m = 2;                /* one carries the other's baby */
+            }
+            for (k = 0; k < CE_MAX_RECORDS && *m == 1; ++k) {
+                if (k != x && k != y && cg_kin_live[k]
+                    && ((cg_kin_is(game, &cg_kin_par[k][0], x, 1) && cg_kin_is(game, &cg_kin_par[k][1], y, 0))
+                        || (cg_kin_is(game, &cg_kin_par[k][0], y, 1) && cg_kin_is(game, &cg_kin_par[k][1], x, 0)))) {
+                    *m = 2;            /* the recorded father and mother of one living villager */
+                }
             }
         }
-        return 0;
+        return *m == 2;
+    }
     default:
         return 0;
     }
@@ -3005,6 +3093,8 @@ static int cg_search(const ce_adapter *a, int game, unsigned int roles, unsigned
     if (roles == 0u) {
         return 1;
     }
+    STORY_PERF(searches);
+    ++cg_search_work;
     if (++cg_gap_steps > CG_GAP_STEPS) {
         return 0;
     }
@@ -3015,7 +3105,7 @@ static int cg_search(const ce_adapter *a, int game, unsigned int roles, unsigned
     }
     for (i = 0; i < a->record_count && i < CE_MAX_RECORDS; ++i) {
         int ok;
-        if (used[i] || !cg_eligible(a, game, r, i) || !cg_gap_ok(a, r, i)) {
+        if (used[i] || !cg_eligible_now(a, game, r, i) || !cg_gap_ok(a, r, i)) {
             continue;
         }
         used[i] = 1;
@@ -3030,7 +3120,7 @@ static int cg_search(const ce_adapter *a, int game, unsigned int roles, unsigned
     return 0;
 }
 
-static int cg_matchable(const ce_adapter *a, int game, unsigned int roles, const unsigned char *used) {
+static int cg_matchable_run(const ce_adapter *a, int game, unsigned int roles, const unsigned char *used) {
     unsigned char seen[CE_MAX_RECORDS];
     int r;
     cg_faction_prepare(game);          /* 45: the roles that must be one faction */
@@ -3054,6 +3144,20 @@ static int cg_matchable(const ce_adapter *a, int game, unsigned int roles, const
         }
     }
     return 1;
+}
+
+/* The same answer, each role's eligibility worked out once (cg_elig_memo): the search's order and its step limit
+   are the same, so what it finds is too. */
+static int cg_matchable(const ce_adapter *a, int game, unsigned int roles, const unsigned char *used) {
+    int ok;
+    if (cg_elig_scope) {
+        return cg_matchable_run(a, game, roles, used);   /* cg_refusal's memo, kept for its whole check */
+    }
+    cg_elig_memo_reset();
+    cg_elig_memo_on = 1;
+    ok = cg_matchable_run(a, game, roles, used);
+    cg_elig_memo_on = 0;
+    return ok;
 }
 
 /* The villager roles the event needs. */
@@ -3088,7 +3192,7 @@ static int cg_plan_cast(const ce_adapter *a, int game, unsigned int roles, const
         if (!(roles & (1u << r)) || cg_role_at(&cg_g, r)[0] != CG_ROLE_VILLAGER) {
             continue;
         }
-        for (i = 0; i < a->record_count && i < CE_MAX_RECORDS && (used[i] || !cg_eligible(a, game, r, i)); ++i) {
+        for (i = 0; i < a->record_count && i < CE_MAX_RECORDS && (used[i] || !cg_eligible_now(a, game, r, i)); ++i) {
         }
         if (i >= a->record_count || i >= CE_MAX_RECORDS) {
             cg_relax_mask |= 1u << r;
@@ -3118,6 +3222,32 @@ static int cg_feasible(int game) {
         return 1;
     }
     return cg_plan_cast(a, game, cg.planned, used);
+}
+
+/* A queued run still waiting for its roles, checked every frame (cg_tick, cg_holds): whether it can be cast now.  A
+   check that needed a long search (an age gap or kinship the village can not fill: up to CG_GAP_STEPS steps for
+   each matching) and failed is made again a second or more later (below), not every frame -- each frame's would
+   slow the game down; a quick check is made every frame as before. */
+#define CG_WAIT_SLOW_STEPS 20000u
+#define CG_WAIT_SLOW_MS 1000u
+static int cg_wait_slow;               /* the last waiting check was long and failed: the next at cg_wait_next */
+static DWORD cg_wait_next;
+
+static int cg_feasible_waiting(int game) {
+    unsigned int work = cg_search_work;
+    if (cg_wait_slow && (int)(STORY_TICK() - cg_wait_next) < 0) {
+        return 0;                      /* still waiting: checked again once the second is up */
+    }
+    if (cg_feasible(game)) {
+        cg_wait_slow = 0;
+        return 1;
+    }
+    work = cg_search_work - work;
+    cg_wait_slow = work > CG_WAIT_SLOW_STEPS;
+    /* a second, and a second more for each 100,000 steps the check took (at most 10): the longest searches never
+       take more than a small share of the game's time */
+    cg_wait_next = STORY_TICK() + CG_WAIT_SLOW_MS * (1u + (work / 100000u > 9u ? 9u : work / 100000u));
+    return 0;
 }
 
 /* Role `r`'s villager if it is an alias: the member drawn (-1 none), else `r`. */
@@ -6199,15 +6329,35 @@ static void cg_amount(const ce_adapter *a, int food, int amount, ce_result *r, c
 }
 
 /* The preference's index by the game's own word, -1 when the game has none. */
-static int cg_preference(const ce_adapter *a, const char *word) {
+static int cg_preference_find(const ce_adapter *a, const char *word) {
     char entry[48];
     int i;
+    STORY_PERF(pref_lookups);
     for (i = 0; ui_list_entry(a->pref_list, i, entry, sizeof entry); ++i) {
         if (lstrcmpiA(entry, word) == 0) {
             return i < a->pref_count ? i : -1;
         }
     }
     return -1;
+}
+
+/* The same, the last word's answer kept: the game's list never changes, and the story-mute check (story_traits.inc
+   rs_dislikes_talking) asks for "talking" for every villager of every role of every event a list checks. */
+static int cg_preference(const ce_adapter *a, const char *word) {
+    static const ce_adapter *last_a;
+    static char last_word[48];
+    static int last_index;
+    if (a == last_a && cg_same_bytes(word, last_word)) {
+        return last_index;
+    }
+    last_index = cg_preference_find(a, word);
+    if (lstrlenA(word) < (int)sizeof last_word) {
+        last_a = a;
+        lstrcpyA(last_word, word);
+    } else {
+        last_a = NULL;
+    }
+    return last_index;
 }
 
 /* ---- Version 6 effects ---------------------------------------------------------------------------------- */
@@ -9990,7 +10140,7 @@ static void cg_finish(void) {
 /* ce_held: a run not yet shown waits while the village cannot fill its roles; the island event is made due again
    once it can (ce_opening_tick). */
 static int cg_holds(int game) {
-    if (!cg_owns_armed(game) || cg.phase != CG_QUEUED || cg.bound != 0u || cg_feasible(game)) {
+    if (!cg_owns_armed(game) || cg.phase != CG_QUEUED || cg.bound != 0u || cg_feasible_waiting(game)) {
         return 0;
     }
     ce_wait_arm = 1;
@@ -10660,7 +10810,7 @@ static int cg_eligible_count(const ce_adapter *a, int game, unsigned int needed)
     }
     for (i = 0; i < a->record_count && i < CE_MAX_RECORDS; ++i) {
         for (r = 0; r < cg_g.n_role; ++r) {
-            if ((needed & (1u << r)) && cg_eligible(a, game, r, i)) {
+            if ((needed & (1u << r)) && cg_eligible_now(a, game, r, i)) {
                 ++n;
                 break;
             }
@@ -10882,7 +11032,7 @@ static void cg_requirement_words(int game, unsigned int needed, char *out) {
         if (!(needed & (1u << r))) {
             continue;
         }
-        for (i = 0; i < a->record_count && !cg_eligible(a, game, r, i); ++i) {
+        for (i = 0; i < a->record_count && !cg_eligible_now(a, game, r, i); ++i) {
         }
         if (i >= a->record_count) {
             char one[200];
@@ -10933,12 +11083,29 @@ static const char *cg_too_few_roles(unsigned int needed) {
 }
 
 /* Why the loaded event cannot be queued in `game` now, or NULL; `planned` the roles it will bind. */
+static const char *cg_refusal_run(int game, unsigned int *planned);
+
+/* Each role's eligibility worked out once for the whole check (cg_elig_memo): one village, one event, and nothing
+   in the check changes either. */
 static const char *cg_refusal(int game, unsigned int *planned) {
+    const char *refusal;
+    int keep_on = cg_elig_memo_on, keep_scope = cg_elig_scope;
+    cg_elig_memo_reset();
+    cg_elig_memo_on = 1;
+    cg_elig_scope = 1;
+    refusal = cg_refusal_run(game, planned);
+    cg_elig_memo_on = keep_on;
+    cg_elig_scope = keep_scope;
+    return refusal;
+}
+
+static const char *cg_refusal_run(int game, unsigned int *planned) {
     static char reason[400];
     const ce_adapter *a = ce_adapter_for(game);
     unsigned char used[CE_MAX_RECORDS];
     unsigned int needed;
     int question, r, i;
+    STORY_PERF(refusals);
     if (a == NULL) {
         return "Custom Island Event is not available in this game.";
     }
@@ -11006,7 +11173,7 @@ static const char *cg_refusal(int game, unsigned int *planned) {
         if (!(needed & (1u << r))) {
             continue;
         }
-        for (i = 0; i < a->record_count && !cg_eligible(a, game, r, i); ++i) {
+        for (i = 0; i < a->record_count && !cg_eligible_now(a, game, r, i); ++i) {
         }
         if (i >= a->record_count) {
             char words[200];
@@ -11087,6 +11254,7 @@ static int cg_queue(int game, unsigned int planned, int due) {
         return 0;
     }
     memset(&cg, 0, sizeof cg);
+    cg_wait_slow = 0;                  /* a new run: its first waiting check at once */
     cg.game = game;
     cg.slot = story_current_slot(game);
     cg.question = cg_node_at(&cg_g, cg_g.start)[0] == CG_QUESTION;
@@ -11141,6 +11309,7 @@ static int cg_queue(int game, unsigned int planned, int due) {
    aside (its file waits for it). */
 static void cg_tick(int game) {
     if (cg.phase == CG_IDLE || cg.phase == CG_DONE) {
+        cg_wait_slow = 0;
         return;
     }
     if (cg.game == game && !story_village_is(game, &cg_village)) {
@@ -11155,7 +11324,7 @@ static void cg_tick(int game) {
     if (cg.game != game || !cg_wants_display() || !cg_slot_free(game)) {
         return;
     }
-    if (cg.phase == CG_QUEUED && !cg_feasible(game)) {
+    if (cg.phase == CG_QUEUED && !cg_feasible_waiting(game)) {
         return;                        /* still waiting for the roles */
     }
     (void)cg_arm(game, 1);

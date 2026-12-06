@@ -1044,6 +1044,95 @@ static const char *chooser_override_warning(void) {
     return vvfp_tr("vvfp.story/story_outcomes_ui.OV_WARNING.s0", OV_WARNING, 900);
 }
 
+/* The list's rows (sm_list) as this opening of the picker filled them, strict [0] and with the override [1]: the
+   village can not change while the picker is open, so ticking the override again (or unticking it) shows them again
+   instead of checking every event once more.  Each row's words in one pool (CHOOSER_SNAP_UNIT bytes a unit). */
+#define CHOOSER_SNAP_UNIT 256
+typedef struct {
+    int valid, game, count, cap, units;
+    story_village village;
+    int *k, *possible;
+    unsigned int *title_at, *desc_at, *needs_at;
+    char *pool;
+    unsigned int pool_used;
+} chooser_snap;
+static chooser_snap chooser_snaps[2];
+
+static void chooser_snaps_drop(void) {
+    chooser_snaps[0].valid = 0;
+    chooser_snaps[1].valid = 0;
+}
+
+/* `text` added to snapshot `s`'s pool: its offset, or 0xFFFFFFFF when the pool can not grow. */
+static unsigned int chooser_snap_text(chooser_snap *s, const char *text) {
+    unsigned int n = (unsigned int)lstrlenA(text) + 1u, at = s->pool_used;
+    int need = (int)((at + n + CHOOSER_SNAP_UNIT - 1u) / CHOOSER_SNAP_UNIT);
+    if (!story_grow((void **)&s->pool, &s->units, need, CHOOSER_SNAP_UNIT)) {
+        return 0xFFFFFFFFu;
+    }
+    memcpy(s->pool + at, text, n);
+    s->pool_used = at + n;
+    return at;
+}
+
+/* The list as the fill just left it, kept as `mode`'s (0 strict, 1 the override). */
+static void chooser_snap_save(int mode) {
+    chooser_snap *s = &chooser_snaps[mode];
+    int i, c1, c2, c3, c4;
+    s->valid = 0;
+    s->pool_used = 0;
+    c1 = c2 = c3 = c4 = s->cap;
+    if (!story_grow((void **)&s->k, &s->cap, sm_list.count, sizeof(int))
+        || !story_grow((void **)&s->possible, &c1, sm_list.count, sizeof(int))
+        || !story_grow((void **)&s->title_at, &c2, sm_list.count, sizeof(unsigned int))
+        || !story_grow((void **)&s->desc_at, &c3, sm_list.count, sizeof(unsigned int))
+        || !story_grow((void **)&s->needs_at, &c4, sm_list.count, sizeof(unsigned int))) {
+        return;                         /* not kept: the next tick checks every event again */
+    }
+    for (i = 0; i < sm_list.count; ++i) {
+        s->k[i] = sm_list.k[i];
+        s->possible[i] = sm_list.possible[i];
+        if ((s->title_at[i] = chooser_snap_text(s, sm_list.title[i])) == 0xFFFFFFFFu
+            || (s->desc_at[i] = chooser_snap_text(s, sm_list.description[i])) == 0xFFFFFFFFu
+            || (s->needs_at[i] = chooser_snap_text(s, sm_list.needs[i])) == 0xFFFFFFFFu) {
+            return;
+        }
+    }
+    s->count = sm_list.count;
+    s->game = chooser.gid;
+    s->village = story_village_now(chooser.gid);
+    s->valid = 1;
+}
+
+/* `mode`'s list back in sm_list, as its fill left it: 1 when it was kept for this opening and this village. */
+static int chooser_snap_restore(int mode) {
+    const chooser_snap *s = &chooser_snaps[mode];
+    int i;
+    if (!s->valid || s->game != chooser.gid || !story_village_is(chooser.gid, &s->village) || !sm_reserve(s->count)) {
+        return 0;
+    }
+    for (i = 0; i < s->count; ++i) {
+        sm_list.k[i] = s->k[i];
+        sm_list.possible[i] = s->possible[i];
+        lstrcpynA(sm_list.title[i], s->pool + s->title_at[i], SM_TEXT);
+        lstrcpynA(sm_list.description[i], s->pool + s->desc_at[i], SM_TEXT);
+        lstrcpynA(sm_list.needs[i], s->pool + s->needs_at[i], SM_TEXT);
+    }
+    sm_list.count = s->count;
+    STORY_PERF(list_restores);
+    return 1;
+}
+
+/* sm_list filled for this opening of the picker with the override (`mode` 1) or strict (0): the kept list when there
+   is one, else every event checked (sm_fill) and the list kept. */
+static void chooser_fill_mode(int mode) {
+    sc_pick_override = mode;
+    if (!chooser_snap_restore(mode)) {
+        sm_fill(chooser.gid);
+        chooser_snap_save(mode);
+    }
+}
+
 /* Each event's possibility with the override ticked (`on`) or not: an event whose own condition fails (and that no
    unlock makes possible) is possible with the override when its entry allows it now; otherwise its reason is kept
    for the description.  Settings made so far are kept; each event's override flag follows. */
@@ -1066,14 +1155,12 @@ static void chooser_set_override(int on) {
            the library casts them; a row possible only then is marked.  More Island Events' own rows are as they
            were (their requirements are its companion's). */
         int k;
-        sc_pick_override = 0;
-        sm_fill(chooser.gid);
+        chooser_fill_mode(0);
         for (k = 0; k < sm_list.count; ++k) {
             sm_list.over[k] = sm_list.possible[k];       /* strict, for now */
         }
         if (on) {
-            sc_pick_override = 1;
-            sm_fill(chooser.gid);
+            chooser_fill_mode(1);
         }
         for (k = 0; k < sm_list.count; ++k) {
             sm_list.over[k] = on && sm_list.possible[k] && !sm_list.over[k];
@@ -1081,15 +1168,123 @@ static void chooser_set_override(int on) {
     }
 }
 
+/* The left list's rows measured while chooser_fill_list adds them (thousands with the collection): the list's
+   device context, font and wrapping width taken once for them all, as the dialog kit's vk_wrap_height takes them
+   for each row (the width with the scroll bar shown, so its arrival never changes it), and a row whose words fit
+   on one line given that line's height without laying it out -- the height vk_wrap_height gives it.  Only plain
+   Latin words take that shortcut; any other row is laid out as the kit lays it out. */
+static struct {
+    HWND list;
+    HDC dc;
+    HGDIOBJ old;
+    int width, line;
+} chooser_measure;
+
+static int chooser_wrap_height(const WCHAR *text) {
+    RECT r;
+    int height, n = 0, plain = 1;
+    if (text == NULL || text[0] == 0) {
+        return chooser_measure.line;
+    }
+    for (; text[n] != 0; ++n) {
+        plain &= text[n] >= 0x20 && text[n] < 0x250;
+    }
+    if (plain) {
+        SIZE size;
+        if (GetTextExtentPoint32W(chooser_measure.dc, text, n, &size) && size.cx < chooser_measure.width) {
+            return chooser_measure.line;
+        }
+    }
+    r.left = r.top = r.bottom = 0;
+    r.right = chooser_measure.width;
+    DrawTextW(chooser_measure.dc, text, -1, &r, DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX | DT_EDITCONTROL);
+    height = r.bottom + 2 * VK_PAD_Y;
+    return height > 255 ? 255 : height;
+}
+
+static void chooser_measure_begin(HWND list) {
+    HFONT font = (HFONT)SendMessageA(list, WM_GETFONT, 0, 0);
+    RECT client;
+    SCROLLBARINFO info;
+    chooser_measure.dc = GetDC(list);
+    if (chooser_measure.dc == NULL) {
+        return;                         /* the kit measures each row */
+    }
+    chooser_measure.list = list;
+    chooser_measure.old = font != NULL ? SelectObject(chooser_measure.dc, font) : NULL;
+    GetClientRect(list, &client);
+    chooser_measure.width = client.right - 2 * VK_PAD_X;
+    info.cbSize = sizeof info;
+    if (!(GetScrollBarInfo(list, OBJID_VSCROLL, &info) && !(info.rgstate[0] & STATE_SYSTEM_INVISIBLE))) {
+        chooser_measure.width -= GetSystemMetrics(SM_CXVSCROLL);
+    }
+    if (chooser_measure.width < 40) {
+        chooser_measure.width = 40;
+    }
+    chooser_measure.line = 0;
+    {
+        RECT r;
+        r.left = r.top = r.bottom = 0;
+        r.right = chooser_measure.width;
+        DrawTextW(chooser_measure.dc, L" ", -1, &r, DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX | DT_EDITCONTROL);
+        chooser_measure.line = r.bottom + 2 * VK_PAD_Y > 255 ? 255 : r.bottom + 2 * VK_PAD_Y;
+    }
+}
+
+static void chooser_measure_end(void) {
+    if (chooser_measure.dc != NULL) {
+        if (chooser_measure.old != NULL) {
+            SelectObject(chooser_measure.dc, chooser_measure.old);
+        }
+        ReleaseDC(chooser_measure.list, chooser_measure.dc);
+    }
+    chooser_measure.dc = NULL;
+    chooser_measure.list = NULL;
+}
+
+/* WM_MEASUREITEM for the left list while it is filled (chooser_measure_begin): 1 when measured here. */
+static int chooser_measure_item(HWND window, MEASUREITEMSTRUCT *m) {
+    WCHAR text[1200];
+    int length;
+    if (chooser_measure.dc == NULL || m->CtlType != ODT_LISTBOX || m->CtlID != IDC_PICK_LIST
+        || GetDlgItem(window, IDC_PICK_LIST) != chooser_measure.list) {
+        return 0;
+    }
+    text[0] = 0;
+    length = (int)SendMessageW(chooser_measure.list, LB_GETTEXTLEN, (WPARAM)m->itemID, 0);
+    if (length > 0 && length < (int)(sizeof text / sizeof text[0])) {
+        SendMessageW(chooser_measure.list, LB_GETTEXT, (WPARAM)m->itemID, (LPARAM)text);
+    }
+    m->itemHeight = (UINT)chooser_wrap_height(text);
+    return 1;
+}
+
 /* The left list: the game's events (each marked), then More Island Events' and the collection's; the selection
    kept (by its event) when the list is filled again. */
+static void chooser_fill_list_rows(HWND window);
+
 static void chooser_fill_list(HWND window) {
+    HWND list = GetDlgItem(window, IDC_PICK_LIST);
+    /* Thousands of rows: the list is not drawn again for each (WM_SETREDRAW), its room is made once
+       (LB_INITSTORAGE, chooser_fill_list_rows), and each row measured with one device context
+       (chooser_measure_begin). */
+    SendMessageA(list, WM_SETREDRAW, FALSE, 0);
+    chooser_measure_begin(list);
+    chooser_fill_list_rows(window);
+    chooser_measure_end();
+    SendMessageA(list, WM_SETREDRAW, TRUE, 0);
+    InvalidateRect(list, NULL, TRUE);
+}
+
+static void chooser_fill_list_rows(HWND window) {
     int i;
     int sel = (int)SendDlgItemMessageA(window, IDC_PICK_LIST, LB_GETCURSEL, 0, 0);
     int keep = sel >= 0 ? (int)SendDlgItemMessageA(window, IDC_PICK_LIST, LB_GETITEMDATA, (WPARAM)sel, 0) : -1;
     char label[CHOOSER_LABEL];
     WCHAR wide[CHOOSER_LABEL];
     SendDlgItemMessageA(window, IDC_PICK_LIST, LB_RESETCONTENT, 0, 0);
+    SendDlgItemMessageA(window, IDC_PICK_LIST, LB_INITSTORAGE, (WPARAM)(chooser.game->event_count + sm_list.count),
+                        (LPARAM)(chooser.game->event_count + sm_list.count) * 96);
     for (i = 0; i < chooser.game->event_count; ++i) {
         int row;
         if (i < STORY_MAX_EVENTS && !chooser.listed[i]) {
@@ -1122,6 +1317,9 @@ static void chooser_fill_list(HWND window) {
 
 static INT_PTR CALLBACK chooser_dialog(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
     INT_PTR handled;
+    if (message == WM_MEASUREITEM && chooser_measure_item(window, (MEASUREITEMSTRUCT *)lparam)) {
+        return TRUE;                    /* as the dialog kit's own measure answers */
+    }
     if (vk_dialog_hook(window, message, wparam, lparam, &handled)) {
         return handled;
     }
@@ -1274,8 +1472,10 @@ static void chooser_prepare(int game, const story_game *g) {
     chooser.roster_count = a != NULL ? ce_roster(a, chooser.roster, OC_ROSTER_MAX) : 0;
     sm_list.count = 0;
     sc_pick_override = 0;               /* the override is off each time the picker opens */
+    chooser_snaps_drop();               /* each opening checks every event afresh (once: chooser_fill_mode) */
     if (g == &GAMES[game]) {
         sm_fill(game);                  /* More Island Events' events, when it is installed */
+        chooser_snap_save(0);
     }
     for (i = 0; i < sm_list.count; ++i) {
         sm_list.over[i] = 0;

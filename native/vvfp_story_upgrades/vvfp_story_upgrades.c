@@ -160,10 +160,26 @@ struct vvfp_story_stats {
 };
 __declspec(dllexport) struct vvfp_story_stats VvfpStoryStats = { 0 };
 #define STORY_COUNT(field) (++VvfpStoryStats.field)
+/* The work the Pick Island Event list and the natural draw do (tests/test_pick_list_performance.py). */
+struct vvfp_story_perf {
+    int cg_loads;       /* a compiled event parsed (cg_load) */
+    int refusals;       /* an event's cast and requirement checked (cg_refusal) */
+    int eligible;       /* one villager tested for one role (cg_eligible) */
+    int searches;       /* steps of the age-gap / kinship search (cg_search) */
+    int list_fills;     /* the collection's rows listed for Pick Island Event (sc_pick_fill) */
+    int list_checks;    /* rows of the list whose possibility was worked out (not taken from the cache) */
+    int list_restores;  /* the opened picker's list shown again as it was kept (chooser_snap_restore) */
+    int index_scans;    /* a collection manifest read to weigh its group (sc_index; not when the index is kept) */
+    int kin_reads;      /* the village's families read (cg_kin_read) */
+    int pref_lookups;   /* a preference looked up by its word in the game's list (cg_preference_find) */
+};
+__declspec(dllexport) struct vvfp_story_perf VvfpStoryPerf = { 0 };
+#define STORY_PERF(field) (++VvfpStoryPerf.field)
 static DWORD test_tick;
 #define STORY_TICK() (test_tick)
 #else
 #define STORY_COUNT(field) ((void)0)
+#define STORY_PERF(field) ((void)0)
 #define STORY_TICK() (GetTickCount())
 #endif
 
@@ -270,6 +286,8 @@ static const char *cg_label(int button);   /* the asked question's button labels
 static int cg_featured(int game);
 static int cg_busy(int game);
 static void cg_tick(int game);
+static void cg_batch_begin(void);   /* story_graph.inc: a list's fill reads the village's families once */
+static void cg_batch_end(void);
 /* Defined with the Isola Grand Event Collection's rare roll (story_collection.inc), used earlier. */
 static void sc_tick(int game);
 static void st_tick(int game);   /* story_structures.inc: the structures a village has finished (the repair effect) */
@@ -1797,6 +1815,27 @@ __declspec(dllexport) int __stdcall VvfpStoryProbeMoreList(int game, int *k, int
     for (i = 0; i < sm_list.count && i < cap; ++i) {
         k[i] = sm_list.k[i];
         possible[i] = sm_list.possible[i];
+    }
+    return sm_list.count;
+}
+
+/* The list as the opened chooser holds it now (VvfpStoryProbeChooserOpen / VvfpStoryProbeChooserOverride), without
+   filling it: each row's k, possible, "only with the override" flag and a sum of its words (title, description,
+   needs) into the arrays (at most `cap`); the count. */
+__declspec(dllexport) int __stdcall VvfpStoryProbeMoreListed(int *k, int *possible, int *over, unsigned int *words,
+                                                              int cap) {
+    int i;
+    for (i = 0; i < sm_list.count && i < cap; ++i) {
+        unsigned int sig[2] = { 2166136261u, 5381u };
+        sc_sig_add(sig, sm_list.title[i], (unsigned int)lstrlenA(sm_list.title[i]));
+        sc_sig_add(sig, "\t", 1);
+        sc_sig_add(sig, sm_list.description[i], (unsigned int)lstrlenA(sm_list.description[i]));
+        sc_sig_add(sig, "\t", 1);
+        sc_sig_add(sig, sm_list.needs[i], (unsigned int)lstrlenA(sm_list.needs[i]));
+        k[i] = sm_list.k[i];
+        possible[i] = sm_list.possible[i];
+        over[i] = sm_list.over[i];
+        words[i] = sig[0];
     }
     return sm_list.count;
 }
