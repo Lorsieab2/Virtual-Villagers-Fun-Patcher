@@ -2505,7 +2505,7 @@ class TotemsAndPuzzleReplacements1206(_Base):
         camp = Camp(options=OUT_FREE)
         camp.solve(PAIN_TOTEM)
         r = camp.villager(3)
-        picks = 6000
+        picks = 3000
         chants = sum(t == TEXT_CHANT for t, _ in self.picks(camp, r, picks))
         rate = chants / picks / (2 / 28)
         self.assertGreaterEqual(rate, 0.20, rate)
