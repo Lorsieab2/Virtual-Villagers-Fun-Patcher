@@ -9,6 +9,12 @@
    "match": "\\(at the encampment\\)$"
   },
   {
+   "reason": "Revive's Unaccounted record key (story_revive.inc RV_LOST_WHAT): the \"What:\" line Cause of Death writes in the Unaccounted Villagers log (cod_roster.inc), read to tell a departure from an arrival and never shown as the patcher's own text; logs are never translated.",
+   "files": ["native/vvfp_story_upgrades/story_revive.inc"],
+   "functions": ["RV_LOST_WHAT"],
+   "match": "^Left the village with no Death or Disappeared record$"
+  },
+  {
    "reason": "Skin tone in the logs (the owner, 2026-12-03: \"record skin tone in all logs\"): the \"Skin tone:\" line Parentage Export writes into each villager's log record (vvfp_skin_log_line); logs are never translated.",
    "files": ["native/shared/skin_tone.h"],
    "functions": ["vvfp_skin_log_line"]
