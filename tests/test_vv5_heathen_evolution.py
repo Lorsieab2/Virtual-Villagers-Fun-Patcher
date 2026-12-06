@@ -1415,8 +1415,9 @@ class Roles(unittest.TestCase):
                 self.assertEqual(kept[1], (heir, 1), "its stored mask back to blue when it dies")
 
     def test_any_sex_holds_a_role(self):
-        """The owner: every later holder "can be any sex" -- the eldest, man or woman; a replacement made in a
-        puzzle role is of random sex (the creator's -1), the Chief and Farmer too."""
+        """The owner: every later holder "can be any sex" -- the eldest, man or woman; a puzzle Heathen lost before
+        the puzzle is solved is replaced by one of the lost one's sex (the owner, 2026-12-05: "a new replacement of
+        the same gender"), the Chief and Farmer too."""
         v = Evo(story=True)
         v.solve(16)
         holder = self._camp(v, 13)
@@ -1425,12 +1426,15 @@ class Roles(unittest.TestCase):
         v.life_tick()
         self.assertEqual(v.roles_logged, [(3, 13)])
         for role in (13, 16):
-            with self.subTest(role=role):
-                v = Evo()
-                holder = self._camp(v, role)
-                _due_to_die(v, holder)
-                v.life_tick()
-                self.assertEqual((v.created[0][1][7], v.created[0][1][3]), (role, -1), "random sex")
+            for sex in (0, 1):
+                with self.subTest(role=role, sex=sex):
+                    v = Evo()
+                    holder = self._camp(v, role)
+                    v.put32(holder + SEX, sex)
+                    v.look(3)                             # seen
+                    v.write(holder + PRESENT, b"\x00")    # lost anyway
+                    v.look(3)
+                    self.assertEqual((v.created[0][1][7], v.created[0][1][3]), (role, sex), "the lost one's sex")
 
     def test_a_regrown_camp_gets_a_real_chief_and_masters(self):
         v = Evo()
@@ -1447,11 +1451,16 @@ class Roles(unittest.TestCase):
         self.assertEqual(v.roles_logged, [(6, 13), (5, 14), (4, 15), (3, 16)], "one a look, the eldest first")
         self.assertEqual([v.i32(v.record(i), ROLE) for i in (6, 5, 4, 3)], [13, 14, 15, 16], "the real roles")
 
-    def test_while_the_puzzle_is_unsolved_todays_rule(self):
+    def test_while_the_puzzle_is_unsolved_the_stock_chief(self):
         v = Evo(story=True)
         holder = self._camp(v, 13)
+        v.look(3)
+        self.assertEqual(v.i32(holder, AGE), 1000, "kept at the stock camp's age")
         _due_to_die(v, holder)
         v.life_tick()
+        self.assertEqual(v.i32(holder, HEALTH), 90, "immune: never dies of old age before the puzzle is solved")
+        v.write(holder + PRESENT, b"\x00")                # lost anyway
+        v.look(3)
         self.assertEqual(v.roles_logged, [])
         self.assertEqual(v.created[0][1][7], 13, "a new Chief by the stock camp's set-up")
 
@@ -1462,6 +1471,16 @@ class Roles(unittest.TestCase):
         _due_to_die(v, holder)
         v.life_tick()
         self.assertEqual(v.roles_logged, [])
+
+
+def _mommy_lost(v: Evo, mommy: int) -> None:
+    """The Heathen Mommy (her puzzle unsolved, carrying her puzzle infant) seen by a look, then lost anyway: the next
+    look makes her replacement (puzzle_guard.inc)."""
+    v.put32(mommy + PREGNANT, 400)
+    v.put32(mommy + LITTER, 1)
+    v.look(3)
+    v.write(mommy + PRESENT, b"\x00")
+    v.look(3)
 
 
 @unittest.skipIf(_skip(), _skip() or "")
@@ -1480,9 +1499,8 @@ class ConceptionLogFix(unittest.TestCase):
     def test_the_heathen_mommys_infant(self):
         v = Evo(flags=(TRIBE,))
         other = v.villager(3, heathen=True, sex=1, name="Vaihi", age=400)
-        r = v.villager(2, heathen=True, role=17, sex=1, name="Ahi")
-        _due_to_die(v, r)
-        v.life_tick()
+        r = v.villager(2, heathen=True, role=17, sex=1, name="Ahi", age=400)
+        _mommy_lost(v, r)
         mommy = v.record(v.created[0][0])
         self.assertEqual(v.conceptions, [(mommy, other, 1)], "named, of either sex (the owner)")
 
@@ -1499,10 +1517,9 @@ class ConceptionLogFix(unittest.TestCase):
             with self.subTest(recorded=recorded):
                 v = Evo(flags=(TRIBE,))
                 v.villager(3, heathen=True, sex=1, name="Little One", age=100)
-                r = v.villager(2, heathen=True, role=17, sex=1, name="Ahi")
+                r = v.villager(2, heathen=True, role=17, sex=1, name="Ahi", age=400)
                 v.write(r + 0x1C10, recorded.encode() + b"\0")
-                _due_to_die(v, r)
-                v.life_tick()
+                _mommy_lost(v, r)
                 mommy = v.record(v.created[0][0])
                 self.assertEqual(v.cstring(mommy + 0x1C10), expected, "her infant's other parent, by name")
 
@@ -1596,8 +1613,8 @@ class DeathByAnotherPath(unittest.TestCase):
     """Approved 2026-12-04 as a bug fix: a stock island event's damage (AddHealth 0x4758F0, e.g. 0x416F49 or the
     group harm 0x470BF0) can take an ordinary Heathen to 0 health without gone(); the next look gives it gone()'s
     bookkeeping as an island event's loss (the replacement, the partner), leaving the health and the body as the
-    game left them.  A save's old bodies are never taken for new deaths, and a puzzle Heathen stays the stock
-    game's."""
+    game left them.  A save's old bodies are never taken for new deaths.  A puzzle Heathen whose puzzle is unsolved
+    is replaced at once by the guard (the owner, 2026-12-05), its body losing the role."""
 
     def test_a_heathen_seen_alive_then_dead_is_replaced_as_an_event_loss(self):
         v = Evo()
@@ -1621,15 +1638,19 @@ class DeathByAnotherPath(unittest.TestCase):
         v.look(9)
         self.assertEqual(v.created, [])
 
-    def test_a_puzzle_heathen_stays_the_stock_games(self):
+    def test_a_puzzle_heathen_killed_anyway_is_replaced_by_the_guard(self):
         v = Evo()
-        h = v.villager(1, heathen=True, role=12)
+        h = v.villager(1, heathen=True, role=12, age=400, sex=1)
         v.villager(9, heathen=True, name="Other")
         v.look(1)
         v.put32(h + HEALTH, 0)
         v.look(9)
-        self.assertEqual(v.created, [])
-        self.assertEqual(v.i32(h, ROLE), 12)
+        self.assertEqual([(a[7], a[3]) for _, a in v.created], [(12, 1)], "the same role, the same sex")
+        self.assertEqual(v.arrived[-1][1], "Replaced a puzzle Heathen before the puzzle was solved")
+        self.assertEqual(v.i32(h, ROLE), 0, "the body loses the role: the role finder finds the new one")
+        self.assertEqual(v.read(h + PRESENT, 1), b"\x01", "the body is the game's")
+        v.look(9)
+        self.assertEqual(len(v.created), 1, "once")
 
 
 class OfflineFiles(unittest.TestCase):
@@ -1881,29 +1902,21 @@ class Retirement(unittest.TestCase):
         self.assertEqual(v.i32(chief, ROLE), 13)
         self.assertEqual(v.retired_logged, [])
 
-    def test_each_puzzle_role_goes_on_and_its_puzzle_still_finds_its_heathen(self):
-        set_up = {12: (2, 70.0, -14), 14: (3, 90.0, -74), 15: (4, 90.0, -74), 16: (0, 90.0, -74), 17: (1, 70.0, -25)}
-        for role, (skill, value, faith) in set_up.items():
+    def test_an_unsolved_puzzles_heathen_never_retires_and_stays_stock(self):
+        """The owner, 2026-12-05: "puzzle heathens are immune to everything and behave as vanilla until their
+        puzzles have been solved" -- no retirement, and kept at the stock camp's age (puzzle_guard.inc)."""
+        stock_age = {12: 400, 14: 540, 15: 540, 16: 540, 17: 400}
+        for role, age in stock_age.items():
             with self.subTest(role=role):
                 v = Evo()
                 old = _role_holder(v, 3, role)
                 heir = v.villager(4, heathen=True, age=500, name="Heir", sex=1)
+                worker = v.villager(5, heathen=True, age=500, role=6, name="Builder")
                 v.look(4)
-                self.assertEqual((v.i32(old, ROLE), v.i32(heir, ROLE)), (0, role))
-                self.assertEqual(v.call(ROLE_FINDER, [role], ecx=v.manager), heir, "the role finder finds the heir")
-                self.assertAlmostEqual(struct.unpack("<f", v.read(heir + SKILLS + 4 * skill, 4))[0], value)
-                self.assertEqual(v.i32(heir, 0x1CF0), faith)
-                self.assertEqual((v.retired_logged, v.roles_logged), ([(3, role)], [(4, role)]))
-                if role == 17:
-                    self.assertEqual(len(v.conceived), 1, "the Mommy's successor carries her infant")
-                    self.assertEqual(v.i32(old, PREGNANT), 0, "the infant went with the role")
-
-    def test_a_puzzle_role_takes_a_camp_role_holder_when_nobody_holds_none(self):
-        v = Evo()
-        old = _role_holder(v, 3, 14)
-        worker = v.villager(4, heathen=True, age=500, role=6, name="Builder")
-        v.look(4)
-        self.assertEqual((v.i32(old, ROLE), v.i32(worker, ROLE)), (0, 14), "the puzzle comes first")
+                self.assertEqual((v.i32(old, ROLE), v.i32(heir, ROLE), v.i32(worker, ROLE)), (role, 0, 6))
+                self.assertEqual(v.call(ROLE_FINDER, [role], ecx=v.manager), old, "the puzzle finds its Heathen")
+                self.assertEqual(v.i32(old, AGE), age, "the stock camp's age again")
+                self.assertEqual((v.retired_logged, v.roles_logged), ([], []))
 
     def test_a_solved_puzzles_heathen_has_no_place_to_give_up(self):
         v = Evo()
@@ -2087,6 +2100,204 @@ class RecoveryFromTheChiefAndMasters(unittest.TestCase):
         v.look(1)
         self.assertEqual([c for c, _ in v.conceived], [mommy])
         self.assertEqual(len(v.conceptions), 1)
+
+
+PUZZLE_FILE = ("C:\\Docs\\LDW\\Game\\Virtual Villagers Fun Patcher\\Save 1\\Data\\Heathen Tribe\\"
+               "Heathen Puzzles - Save 1.dat")
+MOMMY_SITE = 0x424F69                                    # the stock bytes B9 48 41 55 00 (mov ecx, 0x554148)
+EVENTS = "VVFP Heathen Aging Events.txt"
+
+
+def _puzzle_request(roles, *, slot: int = 1, version: int = 1) -> bytes:
+    return struct.pack("<6I", 0x31504856, version, 5, 1, slot, sum(1 << role for role in roles))
+
+
+@unittest.skipIf(_skip(), _skip() or "")
+class PuzzleGuard(unittest.TestCase):
+    """The owner, 2026-12-05: "puzzle heathens are immune to everything and behave as vanilla until their puzzles
+    have been solved"; "the game should keep all puzzle heathens in their normal conditions if they detect any changes
+    from normal spawning conditions (age change etc - only applies before the puzzle is complete)"; "if something
+    happens to the puzzle heathens anyway a new replacement of the same gender immediately spawns"
+    (native/vvfp_heathen_aging/puzzle_guard.inc)."""
+
+    STOCK = {12: (400, 2, 70.0), 14: (540, 3, 90.0), 15: (540, 4, 90.0), 16: (540, 0, 90.0)}
+
+    def test_a_drifted_puzzle_heathen_is_put_back_to_the_stock_set_up(self):
+        for role, (age, skill, value) in self.STOCK.items():
+            with self.subTest(role=role):
+                v = Evo()
+                h = v.villager(1, heathen=True, role=role, age=777, orange=1, red=1, sex=1)
+                v.put32(h + PROCESSED, 700)
+                v.put32(h + HEALTH, 40)
+                v.write(h + SICK, b"\x01")
+                v.write(h + SKILLS + 4 * skill, struct.pack("<f", 12.5))
+                v.put32(h + PREGNANT, 650)
+                v.put32(h + LITTER, 2)
+                v.look(1)
+                self.assertEqual((v.i32(h, AGE), v.i32(h, PROCESSED), v.i32(h, HEALTH)), (age, age, 90))
+                self.assertEqual((v.read(h + SICK, 1)[0], v.read(h + ORANGE, 1)[0], v.read(h + RED, 1)[0]), (0, 0, 0))
+                self.assertAlmostEqual(struct.unpack("<f", v.read(h + SKILLS + 4 * skill, 4))[0], value)
+                self.assertEqual((v.i32(h, PREGNANT), v.i32(h, LITTER)), (0, 0), "no pregnancy but the Mommy's")
+                self.assertEqual((v.i32(h, SEX), v.i32(h, 0x1CF0)), (1, -50), "the sex and the Faith never changed")
+                self.assertEqual(v.created, [])
+
+    def test_the_chief_gets_all_six_skills_back_and_the_mommy_her_infant(self):
+        v = Evo()
+        chief = v.villager(1, heathen=True, role=13, age=1200, sex=0)
+        mommy = v.villager(2, heathen=True, role=17, age=500, sex=0, name="Ahi")
+        v.villager(3, heathen=True, name="Kalo", sex=0, age=600)
+        v.look(3)
+        self.assertEqual(struct.unpack("<6f", v.read(chief + SKILLS, 24)), (100.0,) * 6)
+        self.assertEqual(v.i32(chief, AGE), 1000)
+        self.assertEqual(v.i32(mommy, AGE), 400)
+        self.assertEqual([c for c, _ in v.conceived], [mommy], "her puzzle infant given again")
+        self.assertEqual(v.i32(mommy, LITTER), 1)
+        v.look(3)
+        self.assertEqual(len(v.conceived), 1, "once")
+
+    def test_once_the_puzzle_is_solved_nothing_is_put_back(self):
+        v = Evo()
+        v.solve(1)
+        h = v.villager(1, heathen=True, role=12, age=777)
+        v.put32(h + HEALTH, 40)
+        v.look(1)
+        self.assertEqual((v.i32(h, AGE), v.i32(h, HEALTH)), (777, 40))
+
+    def test_island_events_never_take_or_pair_a_guarded_heathen(self):
+        v = Evo(flags=(EVENTS,))
+        man = v.villager(1, heathen=True, sex=0, name="Kalo")
+        doctor = v.villager(2, heathen=True, role=12, sex=1, age=400, name="Doc")
+        chief = v.villager(3, heathen=True, role=13, sex=0, age=1000, name="Chief")
+        woman = v.villager(4, heathen=True, sex=1, name="Mele")
+        self.assertEqual(v.export("VvfpHeathenAgingEventGone", 5, 2, 0, 5), 0)
+        self.assertEqual(v.read(doctor + PRESENT, 1), b"\x01")
+        self.assertEqual(v.export("VvfpHeathenAgingEventPregnancy", 5, 2, 1, 1, 0), 0, "a guarded mother")
+        self.assertEqual(v.export("VvfpHeathenAgingEventPregnancy", 5, 4, 3, 1, 0), 0, "a guarded father")
+        self.assertEqual(v.conceived, [])
+        self.assertEqual(v.export("VvfpHeathenAgingEventPregnancy", 5, 4, 1, 1, 0), 1, "ordinary Heathens still can")
+        _ = (man, chief, woman)
+
+    def test_a_conversion_that_solves_the_puzzle_is_never_replaced(self):
+        v = Evo()
+        h = v.villager(1, heathen=True, role=12, age=400)
+        v.villager(9, heathen=True, name="Other")
+        v.look(9)
+        v.write(h + FACTION, b"\x00")                     # the cure converts him...
+        v.look(9)
+        v.solve(1)                                        # ...and its solve is written
+        for _ in range(20):
+            v.look(9)
+        self.assertEqual(v.created, [])
+
+    def test_a_conversion_that_leaves_the_puzzle_unsolved_is_replaced_after_the_grace(self):
+        v = Evo()
+        h = v.villager(1, heathen=True, role=14, age=540, sex=1)
+        v.villager(9, heathen=True, name="Other")
+        v.look(9)
+        v.write(h + FACTION, b"\x00")
+        v.look(9)
+        self.assertEqual(v.created, [], "not at once: its solve may still be on the way")
+        for _ in range(20):
+            v.look(9)
+        self.assertEqual([(a[7], a[3]) for _, a in v.created], [(14, 1)])
+
+    def test_never_from_nothing(self):
+        v = Evo()
+        v.villager(9, heathen=True, name="Other")
+        for _ in range(3):
+            v.look(9)
+        self.assertEqual(v.created, [], "a role nobody held since the village was opened: the Repair's request")
+
+    def test_the_repair_request_makes_each_missing_role_once(self):
+        v = Evo()
+        v.villager(9, heathen=True, name="Other")
+        v.villager(1, heathen=True, role=14, age=540)     # held: not made
+        v.solve(9)                                        # the Master Builder's puzzle solved: not made
+        v.files[PUZZLE_FILE] = _puzzle_request((12, 13, 14, 15, 16, 17))
+        v.look(9)
+        self.assertEqual(sorted((a[7], a[3]) for _, a in v.created), [(12, -1), (13, 0), (16, 0)],
+                         "the stock set-up's sex; the Mommy only with the restored Mommy puzzle")
+        self.assertNotIn(PUZZLE_FILE, v.files, "used once: deleted")
+        self.assertTrue(all(w == "Replaced a puzzle Heathen before the puzzle was solved" for _, w in v.arrived))
+        v.look(9)
+        self.assertEqual(len(v.created), 3)
+
+    def test_the_mommy_is_made_with_the_restored_mommy_puzzle(self):
+        class Restored(Evo):
+            def edit_exe(self, exe):
+                pe = __import__("pefile").PE(data=bytes(exe), fast_load=True)
+                at = pe.get_offset_from_rva(MOMMY_SITE - 0x400000)
+                exe[at:at + 5] = b"\xE9\0\0\0\0"            # the restoration's jump (any change from the stock bytes)
+        v = Restored()
+        v.villager(9, heathen=True, name="Other", sex=0, age=600)
+        v.files[PUZZLE_FILE] = _puzzle_request((17,))
+        v.look(9)
+        self.assertEqual([a[7] for _, a in v.created], [17])
+        self.assertEqual(len(v.conceived), 1, "with her puzzle infant")
+
+    def test_the_grace_holds_when_the_clock_has_not_moved(self):
+        # Codex (#935): an even tick count read twice must not end the grace at once.
+        v = Evo()
+        h = v.villager(1, heathen=True, role=14, age=540)
+        v.villager(9, heathen=True, name="Other")
+        v.look(9)
+        v.api_handlers["GetTickCount"] = lambda p: (50000, 0)
+        v.write(h + FACTION, b"\x00")
+        for _ in range(5):
+            v.look(9)
+        self.assertEqual(v.created, [])
+
+    def test_the_repair_takes_the_role_off_a_body_before_the_new_one(self):
+        # Codex (#935): the stock role finder takes the first present Heathen with the role, a body too.
+        v = Evo()
+        body = v.villager(1, heathen=True, role=12, age=400)
+        v.put32(body + HEALTH, 0)
+        v.villager(9, heathen=True, name="Other")
+        v.files[PUZZLE_FILE] = _puzzle_request((12,))
+        v.look(9)
+        new = v.record(v.created[0][0])
+        self.assertEqual(v.i32(body, ROLE), 0)
+        self.assertEqual(v.call(ROLE_FINDER, [12], ecx=v.manager), new)
+
+    def test_a_request_waits_for_room_and_is_then_made(self):
+        # Codex (#935): a full table keeps the request pending, the file kept, until there is room.
+        v = Evo()
+        for i in range(v.slots):
+            v.villager(i, heathen=True, name=f"H{i}")
+        v.files[PUZZLE_FILE] = _puzzle_request((12,))
+        v.look(9)
+        self.assertEqual(v.created, [])
+        self.assertIn(PUZZLE_FILE, v.files, "kept while pending")
+        v.write(v.record(40) + PRESENT, b"\x00")
+        v.look(9)
+        self.assertEqual([a[7] for _, a in v.created], [12])
+        self.assertNotIn(PUZZLE_FILE, v.files)
+
+    def test_a_kept_puzzle_heathen_is_never_the_village_clock(self):
+        # Codex (#935): first in the table, it keeps the game's age through a Time Warp, so the clock would miss
+        # the warp; the next living record is the clock, and the warp's units reach the tribe's timers.
+        v = Evo()
+        keeper = v.villager(0, heathen=True, role=14, age=540)
+        a = v.villager(1, heathen=True, sex=0, name="Aa")
+        b = v.villager(2, heathen=True, sex=1, name="Bb")
+        v.look(1)
+        v.look(1)
+        self.assertEqual(v.couple_of(1), -1, "no clock step yet")
+        for r in (keeper, a, b):
+            v.put32(r + AGE, v.i32(r, AGE) + 30)       # a Time Warp writes every age at once
+        v.look(1)
+        self.assertEqual(v.i32(keeper, AGE), 540, "the puzzle Heathen kept at the game's age")
+        self.assertEqual(v.couple_of(1), 2, "the warp moved the village's clock")
+
+    def test_a_bad_or_other_slots_request_is_never_acted_on(self):
+        for data in (_puzzle_request((12,), slot=2), _puzzle_request((12,), version=2),
+                     _puzzle_request((12,))[:-1], struct.pack("<6I", 0x31504856, 1, 5, 1, 1, 1 << 3)):
+            with self.subTest(data=data.hex()):
+                v = Evo()
+                v.villager(9, heathen=True, name="Other")
+                v.files[PUZZLE_FILE] = data
+                v.look(9)
+                self.assertEqual(v.created, [])
 
 
 if __name__ == "__main__":

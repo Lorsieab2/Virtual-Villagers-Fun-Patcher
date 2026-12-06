@@ -538,14 +538,28 @@ every Heathen of the camp, stays as old as the day they left or the village
 began. In Repair Saves & Logs, "Catch up Heathen ages" (never ticked for you)
 adds that frozen time to their age: a Heathen who was a villager gets the time
 since they became one; a villager who rejoined, the time they spent as one; a
-Heathen of the camp (the puzzle Heathens too), the time since the village
-started. The time comes from the logs (the Founder records, every Village
+Heathen of the camp (a puzzle Heathen only once their puzzle is solved: until
+then they keep the game's own age), the time since the village started. The time comes from the logs (the Founder records, every Village
 History snapshot) and the save, in the game's own age units. Where the logs do
 not make it certain, the villager is listed as not known and left as they
 are. The full time is added, even past old age: Repair first shows the whole
 list (age old -> new, and who goes past old age and may die soon after you
 load the village), and Cancel changes nothing. The save folder is backed up
 first and every change is listed in the Repairs Made log.
+
+FIX THE HEATHEN PUZZLES (New Believers)
+
+In Repair Saves & Logs, "Fix the Heathen puzzles" lists every puzzle Heathen
+(the Heathen Doctor, the Chief, the three Masters and, with the restored
+Heathen Parent puzzle, the Heathen Mommy) whose puzzle is not solved yet: one
+the save no longer has, and one whose age, health, skills or mask are not the
+game's own. Ticked, it backs up the save folder first and asks the game to
+put them right: the next time the village is played, a missing one is made
+again by the game's own set-up and the others are put back as the game made
+them. Nothing in the save is written. It needs Heathen Tribe Expansion and
+Evolution or another Heathen aging patch. The row comes ticked while
+"Repair Saves & Logs fixes the Heathen puzzles" is ticked in Heathen Tribe
+Expansion and Evolution's Settings... (Owner's Defaults ticks it).
 
 OLDER LOGS' "?" NAMES
 
@@ -1746,9 +1760,12 @@ Off by default and in Select All; on in Owner's Defaults, with new arrivals
 at 1x. A growing camp makes The Last Heathen harder to reach, or impossible:
 it is solved only when no Heathen is left. The Heathen camp lives as a tribe
 of its own:
-- Every Heathen ages and can die of old age by the believers' own rule, the
-  puzzle Heathens too; a puzzle Heathen whose puzzle is not solved is
-  replaced at once in the same role, so every puzzle can still be solved.
+- Every Heathen ages and can die of old age by the believers' own rule. A
+  puzzle Heathen stays exactly as the game makes them until their puzzle is
+  solved: they never age, die, fall sick, pair or retire, and the game's own
+  age, health, skills and mask are put back if anything changes them. One
+  lost anyway is replaced at once by one of the same sex, so every puzzle can
+  still be solved. Once their puzzle is solved they live as any Heathen.
 - Two adult Heathens who are not kin (never parent and child, full or half
   siblings) pair for life, until one dies or joins your tribe; a couple can
   be of either sex. A woman in a couple with a man has babies: at 1x about
@@ -1786,7 +1803,8 @@ of its own:
   once there is food again. The Chief, the Masters (real or for show) and
   the puzzle Heathens die only of old age: they never starve, the puzzle
   Heathens never catch the new sickness, and a protected Heathen who is
-  sick never drops below 21 health. Every puzzle stays as in the game.
+  sick never drops below 21 health. Before their puzzle is solved the
+  puzzle Heathens never die at all. Every puzzle stays as in the game.
 - Once her puzzle is solved, the Heathen Mommy pairs and has children like
   any Heathen. A tribe of only the Chief and the Masters can grow again.
 - Idle adult Heathens sometimes do a show action (25% of their choices by
@@ -1810,11 +1828,11 @@ of its own:
   Arrivals is above 0 and "Stop new Heathens arriving after The Last
   Heathen" is unticked.
 - At the game's elder age (55, later with Medicine) a Heathen with a camp role
-  or a puzzle role (the Heathen Doctor, a Master, the Heathen Mommy) retires to
-  the encampment and the eldest younger adult takes the role, with the
-  puzzle's own set-up, so every puzzle can still be solved. The Heathen Chief
-  never retires. With nobody younger the elder keeps the role. Elder Heathens
-  keep their walking pace; elder believers still slow down.
+  (or a Master once the puzzle is solved) retires to the encampment and the
+  eldest younger adult takes the role. The Heathen Chief never retires, nor
+  a puzzle Heathen before the puzzle is solved. With nobody younger the
+  elder keeps the role. Elder Heathens keep their walking pace; elder
+  believers still slow down.
 - Every Heathen who dies leaves a skeleton. Heathens bury their own dead at
   the mud hut (believers do it, still to the mud hut, when no Heathen can,
   once The Buried Mausoleum is solved). Click the mud hut, or drop a villager
@@ -1830,7 +1848,8 @@ in the Village Statistics. Heathens always leave 10 villager records free.
 Its Settings... button holds 0.1-10x Heathen Tribe Births, 0-10x New Heathen
 Arrivals (tick "New Heathens arrive"), Stop new Heathens arriving after The
 Last Heathen (ticked unless Owner's Defaults), the share of show actions, Keep
-every new Heathen blue and how busy the Heathens are (Quiet, Normal or
+every new Heathen blue, Repair Saves & Logs fixes the Heathen puzzles (ticked
+in Owner's Defaults only) and how busy the Heathens are (Quiet, Normal or
 Lively); patch again after changing them. It replaces "Heathen
 Tribe Ages, Dies and Has Children", "All Heathens Leave Skeletons" and
 "Heathens can be selected in Island Events/Heathen-Exclusive Events": a saved

@@ -5,9 +5,10 @@
      "VVFP Heathen Aging Former.txt"     Former Villagers Keep Aging Among the Heathens (the owner, 2026-11-22:
                                          "villagers-converted-heathens continue to age (only applies to our
                                          villagers who converted into heathens)");
-     "VVFP Heathen Aging Tribe.txt"      Heathen Tribe Ages, Dies and Has Children: every Heathen, the puzzle
-                                         Heathens too (the owner: "PUZZLE HEATHENS TOO (IF THEY DIE ANOTHER ONE
-                                         IMMEDIATELY SPAWNS IN"), and Heathen babies;
+     "VVFP Heathen Aging Tribe.txt"      Heathen Tribe Ages, Dies and Has Children: every Heathen -- a puzzle
+                                         Heathen only once its puzzle is solved (the owner, 2026-12-05: "puzzle
+                                         heathens are immune to everything and behave as vanilla until their
+                                         puzzles have been solved"; puzzle_guard.inc) -- and Heathen babies;
      "VVFP Heathen Skeletons Former.txt" Former Villagers Among the Heathens Leave Skeletons;
      "VVFP Heathen Skeletons All.txt"    All Heathens Leave Skeletons (the two skeleton rows exclude each other).
 
@@ -68,10 +69,11 @@
    empties over time) is made at once, in the same tick, by the game's one Heathen creator 0x46FD20 as the stock
    camp makes one: an ordinary Heathen keeps the dead one's camp role (0..11) and mask (blue, orange or red), age 400,
    random sex, the stock camp's Faith (0x470E60: -38 - rand(30), or the dead one's own when it was one of the
-   five easy blue Faiths -5, -9, -16, -23, -30); a puzzle Heathen whose puzzle is not solved yet by a new one in the same role,
-   set up exactly as the stock camp sets that role up (the Doctor, Chief with every skill 100, the three Masters;
-   the Heathen Mommy with her infant, its other parent a named adult Heathen of either sex, of her own family when
-   there is one: mommy_parent).  Its Faith is written
+   five easy blue Faiths -5, -9, -16, -23, -30); a puzzle Heathen whose puzzle is not solved yet never dies by this
+   companion's rules, and one lost anyway is made again by puzzle_guard.inc in the same role, of the same sex, set up
+   exactly as the stock camp sets that role up (the Doctor, Chief with every skill 100, the three Masters; the
+   Heathen Mommy with her infant, its other parent a named adult Heathen of either sex, of her own family when there
+   is one: mommy_parent); once solved, by an ordinary Heathen.  Its Faith is written
    after the creator (the creator's own SetFaith would run to-a-Heathen on a record still a believer: its "stopped
    believing" message and the Cause of Death companion's "Left the tribe" record).  The Cause of Death companion
    writes its Arrived record (VvfpCauseHeathenArrived).  A full table: the replacement waits (kept per save slot),
@@ -359,6 +361,10 @@ static int puzzle_of_role(int role) {
 #define MOMMY_PUZZLE 17
 
 static int puzzle_done(int puzzle);
+static int puzzle_guarded(const unsigned char *r);   /* puzzle_guard.inc: a puzzle Heathen, the puzzle unsolved */
+static void puzzle_guard(void);
+static void pg_forget(void);
+static unsigned char *pg_holder(int role);
 
 /* The Heathen Mommy while her puzzle is unsolved: the infant she carries is the puzzle's (create_role, mommy_infant),
    so she never pairs, embraces or conceives (the owner, 2026-12-04: "Puzzle heathens = vanilla game", and for the
@@ -938,8 +944,8 @@ static void follow_identities(void) {
 /* ---- who ages ---------------------------------------------------------------------------------------------- */
 
 static int ages(const unsigned char *record) {
-    if (record[R_FACTION] == 0 || !living(record)) {
-        return 0;
+    if (record[R_FACTION] == 0 || !living(record) || puzzle_guarded(record)) {
+        return 0;                          /* (a puzzle Heathen, the puzzle unsolved: immune, puzzle_guard.inc) */
     }
     return g_tribe_row || (g_former_row && former_villager(record))
         || (g_events_row && known_find(identity(record), KIND_EXPECTING) >= 0);   /* an event's pregnancy: until
@@ -965,6 +971,7 @@ static int __cdecl credit(unsigned char *record, int units) {
             keep_known();
             follow_identities();
             catch_dead();                  /* a death by another path (a stock event's damage) */
+            puzzle_guard();                /* the unsolved puzzles' Heathens kept stock, a lost one made again */
             watch_graves();
             if (owed_count() > 0) {
                 pay_owed();
@@ -1080,7 +1087,8 @@ static unsigned char *random_man(const unsigned char *not_this) {
     int n = 0;
     for (i = 0; i < g_slots; ++i) {
         unsigned char *r = rec_at((int)i);
-        if (r != not_this && r[R_FACTION] != 0 && living(r) && i32(r, R_SEX) != 1 && i32(r, R_AGE) >= ADULT) {
+        if (r != not_this && r[R_FACTION] != 0 && living(r) && i32(r, R_SEX) != 1 && i32(r, R_AGE) >= ADULT
+            && !puzzle_guarded(r)) {
             men[n++] = r;
         }
     }
@@ -1303,7 +1311,7 @@ static void couples_refresh(void) {
     }
     for (i = 0; i < g_slots && i < 256u; ++i) {
         const unsigned char *r = rec_at((int)i);
-        if (r[R_FACTION] != 0 && living(r)) {
+        if (r[R_FACTION] != 0 && living(r) && !puzzle_guarded(r)) {   /* (a guarded puzzle Heathen pairs with nobody) */
             who[i] = identity(r);
         }
     }
@@ -1766,10 +1774,15 @@ static void evo_pass(void) {
     embraces_follow();                     /* the embraces under way: met, the conception */
     growth();                              /* the clock's units: conceptions (embraces) and arrivals */
     regrown_roles();
-    g_clock_index = -1;
+    g_clock_index = -1;                    /* the first living record whose age moves: never a puzzle Heathen kept */
+    for (i = 0; i < g_slots && g_clock_index < 0; ++i) {   /* at the game's own age (a Time Warp passes it by) */
+        if (living(rec_at((int)i)) && !puzzle_guarded(rec_at((int)i))) {
+            g_clock_index = (int)i;
+        }
+    }
     for (i = 0; i < g_slots && g_clock_index < 0; ++i) {
         if (living(rec_at((int)i))) {
-            g_clock_index = (int)i;
+            g_clock_index = (int)i;        /* (only kept ones living: the first, as before) */
         }
     }
 }
@@ -1853,18 +1866,19 @@ static void mommy_infant(unsigned char *r) {
     log_conception(r, father);           /* the game's hook skips a forced conception */
 }
 
-/* The stock camp's set-up of each puzzle role (0x424AC0; the Heathen Mommy as the restored puzzle makes her). */
-static int create_role(int role) {
+/* The stock camp's set-up of each puzzle role (0x424AC0; the Heathen Mommy as the restored puzzle makes her), of
+   `sex` (-1: either, as the owner's later holders; puzzle_guard.inc gives the lost one's own). */
+static int create_role(int role, int sex) {
     int index;
     unsigned char *r;
     int i;
     switch (role) {
-    case 12: return create(0, 2, 70, -1, 400, 0, 0, 12, -14);
-    case 14: return create(0, 3, 90, -1, 540, 0, 0, 14, -74);
-    case 15: return create(0, 4, 90, -1, 540, 0, 0, 15, -74);
-    case 16: return create(0, 0, 90, -1, 540, 0, 0, 16, -74);   /* later holders: either sex (the owner) */
+    case 12: return create(0, 2, 70, sex, 400, 0, 0, 12, -14);
+    case 14: return create(0, 3, 90, sex, 540, 0, 0, 14, -74);
+    case 15: return create(0, 4, 90, sex, 540, 0, 0, 15, -74);
+    case 16: return create(0, 0, 90, sex, 540, 0, 0, 16, -74);   /* later holders: either sex (the owner) */
     case 13:
-        index = create(0, 2, 90, -1, 1000, 0, 0, 13, -94);   /* a later Chief: either sex (the owner) */
+        index = create(0, 2, 90, sex, 1000, 0, 0, 13, -94);   /* a later Chief: either sex (the owner) */
         if (index >= 0) {
             r = rec_at(index);
             for (i = 0; i < 6; ++i) {
@@ -1873,7 +1887,7 @@ static int create_role(int role) {
         }
         return index;
     case 17:
-        index = create(0, 1, 70, -1, 400, 0, 0, 17, -25);
+        index = create(0, 1, 70, sex, 400, 0, 0, 17, -25);
         if (index >= 0) {
             mommy_infant(rec_at(index));
         }
@@ -1892,19 +1906,16 @@ static int create_role(int role) {
    up to a younger one, once a look:
      a camp role 1-11 (the stock camp's work: 0x424AC0's roles) -- to the eldest adult Heathen who is not an elder
        and has none (role 0), who keeps their own mask;
-     a puzzle role while its puzzle is unsolved -- the Heathen Doctor 12, the three Masters 14-16, the Heathen Mommy
-       17 -- to the eldest such younger adult, or with none of them the eldest younger adult of a camp role (the
-       puzzle comes first), set up as the stock camp sets that role up (its skill, its Faith; the mask the game
-       draws from the role, 0x4728C6; the Mommy carrying her infant with a named other parent, mommy_infant), so
-       the role finder 0x470690 finds the successor and the puzzle goes on; the elder Mommy's infant goes with the
-       role;
+     NEVER a puzzle role while its puzzle is unsolved: those Heathens never age (the owner, 2026-12-05: "puzzle
+       heathens are immune to everything and behave as vanilla until their puzzles have been solved";
+       puzzle_guard.inc), and the Heathen Doctor and the Heathen Mommy keep theirs after the solve;
      a Master's role after The Last Heathen, or one for show (decision 6) -- to the heir pass_role picks;
      NEVER the Chief (13), whether the original, a later real one or one for show: they keep the role until death
        or conversion (the owner).
    The elder then has role 0 -- the Heathen AI's default case (0x46EAD9: role - 1 above 0x11 goes to 0x46F007,
    the camp wander at the encampment, walk area 0x39), so they live at the encampment; "VVFP Heathen Life.dll"
    gives an elder no show action away from it.  Their skills stay.  With no younger adult nobody retires: the
-   elder keeps the place until one grows up or arrives, so no puzzle is ever left without its Heathen.  Each
+   elder keeps the place until one grows up or arrives.  Each
    retirement has its "Retired to the encampment" record and the successor's "Took the role" record. */
 static int elder(const unsigned char *r) {
     return i32(r, R_AGE) >= 160 * *(const volatile int *)(UINT_PTR)G_MEDICINE + 840;
@@ -1920,10 +1931,10 @@ static void log_retired(int index, int role) {
     }
 }
 
-/* The eldest adult Heathen who is not an elder and holds nothing (role 0, no role for show); with `any_role` a camp
-   role 1-11 holder when there is none.  NULL: nobody younger. */
-static unsigned char *younger_successor(const unsigned char *elder_one, int any_role) {
-    unsigned char *best = NULL, *backup = NULL;
+/* The eldest adult Heathen who is not an elder and holds nothing (role 0, no role for show).  NULL: nobody
+   younger. */
+static unsigned char *younger_successor(const unsigned char *elder_one) {
+    unsigned char *best = NULL;
     unsigned int i;
     for (i = 0; i < g_slots; ++i) {
         unsigned char *r = rec_at((int)i);
@@ -1932,44 +1943,22 @@ static unsigned char *younger_successor(const unsigned char *elder_one, int any_
             || role < 0 || role > 11 || held_role(r) != 0 || master_place(r) != 0 || i32(r, R_PREGNANT) != 0) {
             continue;
         }
-        if (role == 0) {
-            if (best == NULL || i32(r, R_AGE) > i32(best, R_AGE)) {
-                best = r;
-            }
-        } else if (any_role && (backup == NULL || i32(r, R_AGE) > i32(backup, R_AGE))) {
-            backup = r;
+        if (role == 0 && (best == NULL || i32(r, R_AGE) > i32(best, R_AGE))) {
+            best = r;
         }
     }
-    return best != NULL ? best : backup;
-}
-
-/* The successor of a puzzle role (12, 14-17), set up as create_role sets the role up. */
-static void take_puzzle_role(unsigned char *heir, int role) {
-    static const int SKILL[6] = { 2, -1, 3, 4, 0, 1 };      /* 12 Healing, -, 14 Research, 15 Building, 16 Farming, 17 */
-    static const int FAITH[6] = { -14, 0, -74, -74, -74, -25 };
-    static const unsigned int VALUE[6] = { 0x428C0000u, 0, FLOAT_90, FLOAT_90, FLOAT_90, 0x428C0000u };   /* 70 / 90 */
-    int k = role - 12;
-    *(int *)(heir + R_ROLE) = role;
-    heir[R_ORANGE] = 0;
-    heir[R_RED] = 0;
-    if (SKILL[k] >= 0) {
-        ((unsigned int *)(heir + R_SKILLS))[SKILL[k]] = VALUE[k];
-    }
-    *(int *)(heir + R_FAITH) = FAITH[k];
-    if (role == 17) {
-        mommy_infant(heir);
-    }
+    return best;
 }
 
 /* One elder's retirement, when a younger one can take the place: 1 done. */
 static int retire(unsigned char *old) {
-    int role = i32(old, R_ROLE), show = held_role(old), puzzle;
+    int role = i32(old, R_ROLE), show = held_role(old);
     unsigned char *heir;
     if (role == 13 || show == 13) {
         return 0;                                   /* the Chief never retires (the owner) */
     }
     if (show >= 14 && show <= 16 && (role < 13 || role > 16)) {           /* a Master for show */
-        if (younger_successor(old, 0) == NULL) {
+        if (younger_successor(old) == NULL) {
             return 0;
         }
         known_drop(identity(old), KIND_ROLE + (unsigned int)(show - 13));
@@ -1979,7 +1968,7 @@ static int retire(unsigned char *old) {
         return pass_role(show, old);
     }
     if (role >= 14 && role <= 16 && puzzle_done(puzzle_of_role(role))) {   /* a real Master after the puzzle */
-        if (younger_successor(old, 0) == NULL) {
+        if (younger_successor(old) == NULL) {
             return 0;
         }
         *(int *)(old + R_ROLE) = 0;
@@ -1988,27 +1977,12 @@ static int retire(unsigned char *old) {
         log_retired(rec_index(old), role);
         return pass_role(role, old);
     }
-    puzzle = puzzle_of_role(role);
     if (role >= 12 && role <= 17) {
-        if (puzzle != 0 && puzzle_done(puzzle)) {
-            return 0;                               /* a solved puzzle's Heathen: no place to give up */
-        }
-        if ((heir = younger_successor(old, 1)) == NULL) {
-            return 0;
-        }
-        *(int *)(old + R_ROLE) = 0;
-        if (role == 17) {                           /* her infant goes with the role */
-            *(int *)(old + R_PREGNANT) = 0;
-            *(int *)(old + R_LITTER) = 0;
-            ((tc1_fn)(UINT_PTR)G_CARRY)(old, NULL, -1);
-        }
-        log_retired(rec_index(old), role);
-        take_puzzle_role(heir, role);
-        log_role(rec_index(heir), role);
-        return 1;
+        /* A solved puzzle's Heathen has no place to give up; an unsolved one's never ages (puzzle_guard.inc). */
+        return 0;
     }
     if (role >= 1 && role <= 11) {
-        if ((heir = younger_successor(old, 0)) == NULL) {
+        if ((heir = younger_successor(old)) == NULL) {
             return 0;
         }
         *(int *)(old + R_ROLE) = 0;
@@ -2062,7 +2036,10 @@ static int replace(int role, unsigned char orange, unsigned char red) {
     int index;
     int puzzle = puzzle_of_role(role);
     if (puzzle != 0 && !puzzle_done(puzzle)) {
-        index = create_role(role);
+        if (pg_holder(role) != NULL) {
+            return 1;                      /* (an older owed one: puzzle_guard.inc made the role's Heathen already) */
+        }
+        index = create_role(role, -1);
     } else if (role == 12 || role == 17) {
         index = create_ordinary(0, 0, 0);              /* either sex (the owner) */
     } else {
@@ -2569,6 +2546,7 @@ static int tribe_women(void) {
 
 /* The expansion's conceptions come only through a visible embrace (heathen_tribe.inc), never this roll. */
 #include "heathen_tribe.inc"
+#include "puzzle_guard.inc"             /* the puzzle Heathens kept stock until their puzzle is solved */
 
 static void maybe_conceive(unsigned char *woman) {
     unsigned char *father;
@@ -2819,6 +2797,7 @@ void __stdcall VvfpHeathenAgingVillageReset(int game, int slot) {
     g_body_count = 0;
     g_roster_known = 0;
     forget_village_evo();                  /* the couples too (their folder goes with the slot's), the cache */
+    pg_forget();                           /* the puzzle Heathens watched */
     memset(g_seen, 0, sizeof g_seen);
     memset(g_alive_who, 0, sizeof g_alive_who);
 }
@@ -2858,8 +2837,8 @@ int __stdcall VvfpHeathenAgingEventGone(int game, int index, int how, int cause)
         return 0;
     }
     record = rec_at(index);
-    if (record[R_FACTION] == 0 || !living(record)) {
-        return 0;
+    if (record[R_FACTION] == 0 || !living(record) || puzzle_guarded(record)) {
+        return 0;                          /* (a puzzle Heathen, the puzzle unsolved: immune) */
     }
     __try {
         g_replace_words = REPLACED_EVENT;
@@ -2885,14 +2864,14 @@ int __stdcall VvfpHeathenAgingEventPregnancy(int game, int mother, int father, i
         return 0;
     }
     woman = rec_at(mother);
-    if (woman[R_FACTION] == 0 || !living(woman) || i32(woman, R_PREGNANT) != 0
+    if (woman[R_FACTION] == 0 || !living(woman) || i32(woman, R_PREGNANT) != 0 || puzzle_guarded(woman)
         || (!g_evo && puzzle_done(LAST_HEATHEN))                 /* decision 2: with the expansion, after it too */
         || (g_evo ? tribe_fit(1) < 1 : free_records() <= HA_ROOM_KEPT)) {   /* the room kept, the tribe size */
         return 0;
     }
     man = father >= 0 && (unsigned int)father < g_slots ? rec_at(father)
         : g_evo && partner_of(woman) != NULL ? partner_of(woman) : random_man(woman);   /* her partner first */
-    if (man == NULL || man == woman || man[R_FACTION] == 0 || !living(man)) {
+    if (man == NULL || man == woman || man[R_FACTION] == 0 || !living(man) || puzzle_guarded(man)) {
         return 0;
     }
     __try {

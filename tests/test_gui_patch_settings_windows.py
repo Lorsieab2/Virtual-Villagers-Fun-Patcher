@@ -252,9 +252,10 @@ class PatchSettingsWindows(unittest.TestCase):
                     self.assertIn("Show Player Events...", window["buttons"])
                 elif key == "vv5_heathen_tribe_evolution":
                     # births, arrivals, show actions, tribe size, the pace and the room: six sliders; the show
-                    # percent's, the tribe size's and the room's boxes; four ticks
+                    # percent's, the tribe size's and the room's boxes; five ticks (arrivals, stop after The Last
+                    # Heathen, keep blue, Repair fixes the Heathen puzzles, the tribe grows)
                     self.assertEqual((window["scales"], window["spinboxes"], window["fonts"]), (6, 3, 0))
-                    self.assertEqual(len(window["ticks"]), 4)
+                    self.assertEqual(len(window["ticks"]), 5)
                 elif key.endswith("_sharp_picture"):
                     # the 4K filter: bars or stretch, a choice with no slider, number box or font box
                     self.assertEqual((window["scales"], window["spinboxes"], window["fonts"]), (0, 0, 0))

@@ -76125,6 +76125,16 @@
    "notes": "a patcher window"
   },
   {
+   "stem": "vvfp.gui/heathen_evolution.fix_puzzles",
+   "english": "Repair Saves & Logs fixes the Heathen puzzles (its row comes ticked)",
+   "games": [
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "Heathen Tribe Expansion and Evolution's Settings window (New Believers)",
+   "notes": "a patcher window"
+  },
+  {
    "stem": "vvfp.gui/heathen_evolution.tribe_tick",
    "english": "Heathen tribe grows (babies are conceived, up to the tribe size)",
    "games": [
