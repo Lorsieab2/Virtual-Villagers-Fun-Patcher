@@ -119,3 +119,49 @@ never takes or blocks a game reservation, and the stock red and yellow masks sti
 Owner: retired Heathens do leisure like retired believers, but no jobs. A Heathen at the game's elder age (0x46F790)
 goes out for leisure, chats, meals and the Clothing Hut door, never to a job's place (the harvests, the statue, the
 lab, medicine, exercise, the mud hut's Devotion) and never trains. The Chief never retires (Heathen Aging).
+
+## Heathen Life follow-up (2026-12-05)
+
+The owner's rules of 2026-12-05, as Heathen Life (native/vvfp_heathen_life/vvfp_heathen_life.c) does them:
+
+- Builders practice at the built huts ("Examining the hut", 0x463E80), the mud hut ("Fixing up the mud hut",
+  0x459ED0 without its payoff 0x50) and any totem still standing ("Repairing a totem", 0x433020 without its lumber
+  and payoff 0x24). Never building huts or projects, never tearing a totem down.
+- Researchers practice at the research table (area 0x0D) and the lab (0x0E), the Heathens' own lab script 0x45A890
+  without its payoff, and at the lab chalkboard (0x437F00, "Researching", without its proof steps), all once the
+  Knowing Totem is solved.
+- Parenting is practiced at the Love Shack, by a story to a Heathen child (the teller 0x457190, the child 0x4572E0
+  "Listening to a story"), and, on 20% of Parenting picks, by a look-only embrace with a Heathen of the other sex aged
+  18 to 49. Who may embrace whom is Heathen Aging's own conception rule (VvfpHeathenAgingMayEmbrace: both free, a
+  woman who could conceive and a man, not kin). An embrace never conceives: the births' timer alone does, and while
+  an embrace lasts (VvfpHeathenLifeEmbracing) it prefers that pair when a conception is due.
+- Heathens interact only with Heathens (owner: "unconverted heathens should only interact with other heathens, like
+  chatting telling jokes or stories. (just those types of actions)"): the talk, a story and an embrace take only a
+  Heathen partner, and a believer is never stopped or posed by one. Jobs, places and the masks' chases are as before.
+- A two-person action names the partner (owner: "for heathens I like the labels "chatting with name" etc"): the
+  believers' text, "with" or "to", and the name ("Chatting with Kalani", "Telling a joke to Mele", "Praising
+  Kalani"), at most 37 bytes; only the name is ever cut. The partner keeps their own text (0x4598A0 leaves it); an
+  embrace's partner shows the believers' "Waiting for someone".
+- Practice at the camp says "Practicing Farming", "Practicing Parenting", "Practicing Healing" or "Practicing
+  Building" (owner: "meh. they can say Practicing X instead of X (heathens)"); a real action keeps the believers'
+  label.
+- Every look lasts as long as the believers' script: one swim in the lake, four soaks in the pools, the lab's and
+  the medicine spot's own waits, and so on (no more 1 to 3 rounds).
+- The hot springs (owner: "i want heathens to do soaking in the pools too! and other hot spring related actions"):
+  soaking (0x45C000) for adults and elders alike once the Rainbow Totem is solved (the believers' leisure picks it on
+  about 1.5-2% of adult decisions; children never soak or bathe on their own); bathing in the pools' bathing cells
+  (0x455CA0, about three times as often in the believers' chooser); and a pool party (0x45C070) when a Heathen goes
+  to soak while four other Heathens are in the pools. The soak's payoff 0x474EF0(0x16) is left out: it only counts
+  villagers in behaviours 2 and 3 for the global "Pool Party" achievement (0x46D80A, 25 or more) and gives the
+  soaker nothing. The dye drops, "Curious about the pools" and "Hiding in the water" are not offered.
+- Once a totem is down its Heathens' own actions go on, believers there or not, at 27% of their stock share of the
+  tribe (the new game's 28 camp Heathens): health chanting by the hospital (Pain Totem), bathing (Rainbow Totem),
+  devouring noni without taking any, guarding the totem and the noni (Hungry Totem), guarding the totem and the lab
+  (Knowing Totem). Never a retired elder. Never the repair or burying payoffs that would undo a puzzle.
+- After a puzzle is solved, a Heathen left in its role (a replacement, or the Farmer) lives the ordinary Heathen
+  Life, as do role-18 Heathens (the stock reassign 0x469F20 gives that role while the Children's Totem stands).
+- Excluded throughout: puzzle actions, tearing totems down, building huts and building projects.
+- Who is a Heathen (owner, 2026-12-06: "'heathens' means people in the heathen tribe and NOT converted ones"): every
+  rule above applies only to current members of the Heathen tribe, by the record's faction byte now (+0x1CEC, the
+  game's own picker test), never by a role, mask or name kept from before. A converted villager lives 100% as a
+  believer and is never a Heathen's partner.

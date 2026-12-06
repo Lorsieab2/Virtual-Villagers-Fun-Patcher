@@ -1274,7 +1274,8 @@ class TheRows(unittest.TestCase):
         names = sorted(e.name.decode() for e in pe.DIRECTORY_ENTRY_EXPORT.symbols if e.name)
         self.assertEqual(names, ["VvfpHeathenAgingAges", "VvfpHeathenAgingCoupleOf", "VvfpHeathenAgingEventGone",
                                  "VvfpHeathenAgingEventPregnancy", "VvfpHeathenAgingEvolution",
-                                 "VvfpHeathenAgingGrave", "VvfpHeathenAgingInstalled", "VvfpHeathenAgingVillageReset",
+                                 "VvfpHeathenAgingGrave", "VvfpHeathenAgingInstalled", "VvfpHeathenAgingMayEmbrace",
+                                 "VvfpHeathenAgingVillageReset",
                                  "VvfpStartup"])
         for _, (name, flag, _) in ROWS.items():
             text = (ROOT / "assets" / "heathen_aging" / flag).read_bytes()
