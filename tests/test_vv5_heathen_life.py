@@ -2556,8 +2556,10 @@ class TotemsAndPuzzleReplacements1206(_Base):
 
     def test_once_its_puzzle_is_solved_a_puzzle_roles_heathen_lives_the_whole_heathen_life(self):
         """A replacement left in the role (or the Master Farmer, who is never converted): looks, the believers'
-        sickness kept, practice, and the deaths of an unprotected Heathen -- the Chief and the Masters (13-16)
-        stay protected without any flag from Heathen Aging, as the Doctor's and the Mommy's places (12, 17) do not."""
+        sickness kept, practice, and the deaths of an unprotected Heathen.  The owner, 2026-12-05: only the Chief
+        (13) stays protected ("dies only of old age"), with no flag from Heathen Aging; the Scientist, Builder and
+        Farmer (14-16) live by the normal Heathen rules, as the Doctor's and the Mommy's places (12, 17) do -- even
+        with Heathen Aging's HE_LIFE_HELD for the real role."""
         for role, own in PUZZLE_OF_ROLE.items():
             with self.subTest(role=role):
                 camp = Camp(options=OUT_FREE)
@@ -2576,17 +2578,19 @@ class TotemsAndPuzzleReplacements1206(_Base):
                 self.assertNotEqual(camp.read(r + SKILLS, 24), before, "role practice")
                 camp.put32(FOOD, 0)
                 camp.put32(r + HEALTH, 22)
+                # Heathen Aging flags a real 13-16 HE_LIFE_HELD (held_role); the Chief is protected without it too.
+                flags = HE_LIFE_UNIT | HE_LIFE_ROW | (HE_LIFE_HELD if 14 <= role <= 16 else 0)
                 died = 0
                 for _ in range(400):
                     camp.write(r + SICK, b"\x00")
-                    died |= camp.unit(r) & HE_LIFE_DIES
+                    died |= camp.unit(r, flags) & HE_LIFE_DIES
                     if died:
                         break
-                if 13 <= role <= 16:
-                    self.assertEqual(died, 0, "the Chief and the Masters only die of old age")
+                if role == 13:
+                    self.assertEqual(died, 0, "the Chief only dies of old age")
                     self.assertGreaterEqual(camp.i32(r, HEALTH), 21)
                 else:
-                    self.assertEqual(died, HE_LIFE_DIES, "the Doctor's and the Mommy's later holders starve")
+                    self.assertEqual(died, HE_LIFE_DIES, "every other later holder starves as a normal Heathen")
 
 
 if __name__ == "__main__":

@@ -97,8 +97,9 @@
        age already advanced, old age and births done; it did not die).  flags HE_LIFE_IDLE: no unit is due this
        pass -- only the sick-byte question below is asked (called every pass, so keep it cheap).
        HE_LIFE_ROW is or-ed in when the Heathen Tribe Expansion row is on; HE_LIFE_HELD with HE_LIFE_UNIT when the
-       Heathen holds the Chief's or a Master's role, real or for show (held_role), so Heathen Life leaves them out
-       of the tribe's even share of jobs.
+       Heathen holds the Chief's role, real or for show (held_role 13), so Heathen Life protects them and leaves
+       them out of the tribe's even share of jobs; a Master's (14-16), real or for show, is not held (the owner,
+       2026-12-05: after a solve, "the same rules as the normal heathens").
        Returns HE_LIFE_KEEP_SICK (bit 0): keep the record's sick byte this pass (Heathen Aging then skips the stock
        Heathen skip that clears it), and HE_LIFE_HANDLED (bit 1): Heathen Life did its part.  0: the stock rule.
        With HE_LIFE_UNIT also HE_LIFE_DIES (bit 2): the unit took the last of the health of an ordinary, unprotected

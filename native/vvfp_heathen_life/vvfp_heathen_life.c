@@ -20,8 +20,7 @@
       believers' half of the unit (0x472EA0..0x472FC1), every chance drawn from this companion's own xorshift
       (native/shared/slider_scale.h's rule: the game's rand is never drawn more or less often):
         sickness damage   (0x472EA0..0x472ED1) on a roll of 60 or less in 100, when health is over 20 or a second
-                          roll is 30 or less: -1 health.  A protected Heathen (a Chief's or Master's role, real or
-                          for show) never goes below the floor (decision 8: 21, the options file's sick_floor; the
+                          roll is 30 or less: -1 health.  A protected Heathen (the Chief, real or for show: held()) never goes below the floor (decision 8: 21, the options file's sick_floor; the
                           game's "low health" line is 20) and never dies of it; an ordinary one can, and starves as
                           believers do (DEATHS AND THE FOOD, at life_unit);
         recovery          (0x472F44..0x472F77) a Heathen who is not sick gains 1 health (an elder, 0x46F790, only on
@@ -2559,10 +2558,17 @@ static int job_open(int job) {
     }
 }
 
-/* A Chief or a Master: the real role (13-16, here only once its puzzle is solved: ordinary()) or one for show. */
+/* Protected: the Chief only -- the real one (13; here only once his puzzle is solved: ordinary()) or one for show
+   (HE_LIFE_HELD, which Heathen Aging sends for the Chief alone).  The owner, 2026-12-05: once solved, "new
+   replacements without the puzzles can take their place with the same rules as the normal heathens", and only "The
+   Chief: never retires and dies only of old age" -- so a Scientist, Builder or Farmer (14-16), real or for show,
+   lives by the ordinary rules, as the Doctor's and the Mommy's places (12, 17) do. */
 static int held(int index, const unsigned char *record) {
     int role = i32(record, R_ROLE);
-    return (role >= 13 && role <= 16) || (g_held_who[index] == identity(record) && g_held[index]);
+    if (role == 13) {
+        return 1;
+    }
+    return !(role >= 14 && role <= 16) && g_held_who[index] == identity(record) && g_held[index];
 }
 
 /* An ordinary adult Heathen below the elder age who holds no Chief's or Master's role: one who has a job. */
