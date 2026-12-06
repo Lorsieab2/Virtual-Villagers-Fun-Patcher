@@ -2235,6 +2235,44 @@ class PuzzleGuard(unittest.TestCase):
         self.assertEqual([a[7] for _, a in v.created], [17])
         self.assertEqual(len(v.conceived), 1, "with her puzzle infant")
 
+    def test_the_grace_holds_when_the_clock_has_not_moved(self):
+        # Codex (#935): an even tick count read twice must not end the grace at once.
+        v = Evo()
+        h = v.villager(1, heathen=True, role=14, age=540)
+        v.villager(9, heathen=True, name="Other")
+        v.look(9)
+        v.api_handlers["GetTickCount"] = lambda p: (50000, 0)
+        v.write(h + FACTION, b"\x00")
+        for _ in range(5):
+            v.look(9)
+        self.assertEqual(v.created, [])
+
+    def test_the_repair_takes_the_role_off_a_body_before_the_new_one(self):
+        # Codex (#935): the stock role finder takes the first present Heathen with the role, a body too.
+        v = Evo()
+        body = v.villager(1, heathen=True, role=12, age=400)
+        v.put32(body + HEALTH, 0)
+        v.villager(9, heathen=True, name="Other")
+        v.files[PUZZLE_FILE] = _puzzle_request((12,))
+        v.look(9)
+        new = v.record(v.created[0][0])
+        self.assertEqual(v.i32(body, ROLE), 0)
+        self.assertEqual(v.call(ROLE_FINDER, [12], ecx=v.manager), new)
+
+    def test_a_request_waits_for_room_and_is_then_made(self):
+        # Codex (#935): a full table keeps the request pending, the file kept, until there is room.
+        v = Evo()
+        for i in range(v.slots):
+            v.villager(i, heathen=True, name=f"H{i}")
+        v.files[PUZZLE_FILE] = _puzzle_request((12,))
+        v.look(9)
+        self.assertEqual(v.created, [])
+        self.assertIn(PUZZLE_FILE, v.files, "kept while pending")
+        v.write(v.record(40) + PRESENT, b"\x00")
+        v.look(9)
+        self.assertEqual([a[7] for _, a in v.created], [12])
+        self.assertNotIn(PUZZLE_FILE, v.files)
+
     def test_a_bad_or_other_slots_request_is_never_acted_on(self):
         for data in (_puzzle_request((12,), slot=2), _puzzle_request((12,), version=2),
                      _puzzle_request((12,))[:-1], struct.pack("<6I", 0x31504856, 1, 5, 1, 1, 1 << 3)):
