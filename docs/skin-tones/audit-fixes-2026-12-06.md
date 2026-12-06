@@ -17,7 +17,35 @@ toned. Only masks and rules are committed; no game art is committed.
 | E | Clothing toned | A small marked island in the cloth, bordered by cloth of its own lightness and unlike the frame's other skin in color, comes out. So does a marked pixel with 6 of 8 neighbors of cloth with the same texture (lightness and hue). `skin_release_gate.ITEMS` notes that its free fill reached VV3 woman 18's skirt. |
 | F | Bare skin left untoned | The gate's free fill now covers VV4 `male_bodies02` row 8, frames 8-15, and VV5 `female_bodies12` row 4, frames 0, 1 and 6. `ITEMS` lists both. |
 | G | Old and young heads disagree | In a frame where at least half of an old head's art matches its young head's pixel for pixel, the old mark copies the young mark on those pixels. An eye's white is never copied. VV1's gray heads are left out (the coordinator's call). |
-| T | VV1 man 3's fur trim toned | The owner, 2026-12-06: the light strip on top of the shoulder under the cape is fur trim. In every frame of his row (`male_bodies00`, `male_bodies10` and `male_actions00`, row 3; the `*01`/`*11` sheets hold men 10-19), a marked piece that ends above his belt and is no taller than half the shoulder-to-belt height is the trim and comes out. The arms run down to the belt or past it and stay toned. Position decides, never color (the trim is close to the arm's color). |
+| T | VV1 man 3's fur trim toned | The owner, 2026-12-06: he wears a shawl (collar and shoulder caps, with fur at its edge) and crossed X straps over a bare chest and back, plus shorts. The shawl, its fur edge, the straps and the shorts are clothing; the neck, the bare chest and back between the straps, the arms and the legs are skin. The skin is the cream art; the shawl and straps are the brown (the owner confirmed `male_actions00` row 3 frame 6 as toned: the cream V on his back is skin). In every frame of his row (`male_bodies00`, `male_bodies10` and `male_actions00`, row 3; the `*01`/`*11` sheets hold men 10-19), a marked piece that ends above his belt and is no taller than half the shoulder-to-belt height is the shawl's fur edge and comes out. The arms and the bare back run down to the belt or past it and stay toned, and so does the compact cream spot inside the collar at the top of his middle (his neck, at most 8 px across). Position decides, never color. |
+
+## Guard on every head
+
+After every rule above, a head pixel the rules newly toned is taken back if it is a feature, never skin: a brow,
+lash or outline (darker than the row's skin by 0.25), a lip (red and more colorful than the skin), an iris, face paint
+or hair of a hue no skin has (blue, green or purple), colorless gray hair, an eye's white, or a color nearer the row's
+hair and cloth than its skin (the audit's bleed test: pale gray brows, blond hair edges). The row's skin is measured
+on the marks the rules started from (main's). So no head can gain a toned feature.
+
+The other way: a pixel main toned that the rules took out is put back when it is light skin at the mask's edge (the
+audit's halo test: warm, light, nearer the row's skin than its hair or cloth), unless it is a brow, lip, iris or eye
+white. So the hair rules cannot eat the lit glow at a hairline.
+
+Heads the owner's descriptions call fully bald (`outfit-and-head-descriptions.md`: "bald" with no "except", "almost",
+"mostly", "buzz" or "balding"; VV1 men 15, 16 and 19, VV2-VV5 man 29) skip the hair rule A: the lit scalp is skin.
+The gray-hair cap takes a pixel only when its chroma is under half the face's (0.5; lit forehead skin is above that).
+
+## Per-cell edits
+
+Four cells stayed wrong after two rounds of rules. Each gets an explicit edit, drawn by region from the anatomy
+(`CELL_EDITS` in the script, applied last; rows and columns inside the cell):
+
+| Cell | Edit |
+|---|---|
+| VV2 `male_heads` row 5 frames 4 and 5 (man 5) | The white forehead patch (the owner: skin) is toned: the art in rows 17-19 above the eye boxes (his pupils are on rows 22-23), but never a pixel as dark as his brows or hair. The broad eye-white rule (`skin_head_sweep.eye_whites`) calls this patch white, so `test_no_head_mark_has_an_eye_white` leaves out exactly these 'tone' boxes. |
+| VV2 `male_heads_old` row 23 frames 0 and 3 (old man 23, side views) | The gray cap above and behind the eye (the eye is on rows 21-23) comes out: frame 0 rows 12-25, columns 12-24; frame 3 rows 12-25, columns 18-30, and rows 12-20, columns 12-18. |
+| VV3 `female_bodies01` row 8 frames 1, 11 and 12, `female_actions01` row 8 frame 16 (woman 18) | The straw skirt, from the waist (below the red belt) to the hem, comes out; a hand on the skirt joined to its arm stays, and the legs below the hem stay. Frame 1: rows 33-49, columns 12-39; frame 11: rows 32-51; frame 12: rows 32-49, columns 15-39; actions frame 16: rows 34-53. |
+| VV2 `female_heads` row 19 (woman 19) | No edit needed: after the D rule and the lips guard, the cheek blush is toned; only her eyes (white and pink-red iris) and her lips stay untoned. |
 
 ## Left alone on purpose
 
@@ -31,5 +59,5 @@ toned. Only masks and rules are committed; no game art is committed.
 
     python scripts/skin_audit_fixes_2026_12_06.py --images <folder with "Virtual Villagers - <title>/Images"> --write
 
-The script reads the current marks, writes `mask.png` and `skin_01..10.png` for each changed sheet, and re-pins
+The script starts from main's marks (restore them first: `git checkout <main> -- assets/skin_tones`; a second pass over its own output stacks the rules). It writes `mask.png` and `skin_01..10.png` for each changed sheet, and re-pins
 `manifest.json`. It uses at most 4 worker processes (`--workers`).
