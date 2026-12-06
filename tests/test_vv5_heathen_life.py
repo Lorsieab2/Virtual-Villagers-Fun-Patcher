@@ -16,6 +16,7 @@ the queue, counted), the queue's start 0x473590 (counted), the position 0x466350
 from __future__ import annotations
 
 import itertools
+import re
 import struct
 import sys
 import unittest
@@ -372,7 +373,11 @@ TEXT_NONI, TEXT_CROPS, TEXT_FISH = "T232", "T233", "T106"
 TEXT_POOLS, TEXT_STATUE, TEXT_LAB = "T18A", "T16E", "T163"
 TEXT_LOVE, TEXT_CLOTHING = "Looking at the love shack", "T145"
 TEXT_NURSERY = "T35"                                        # the game's own "Going to play in the nursery"
-TEXT_SICK, TEXT_EATING, TEXT_PRAISING = "T157", "T4C4", "T16E"
+# The statue and the mud hut both show the believers' own "Honoring" (0x16E), so a look is told apart by its place:
+# picks() names an Honoring whose first walk is not into the statue's area MUD_HUT (Devotion at the mud hut, at the
+# camp), never the statue's text.
+MUD_HUT = "T16E at the mud hut"
+TEXT_SICK, TEXT_EATING, TEXT_PRAISING = "T157", "T4C4", MUD_HUT
 TEXT_WAITING = "T192"
 TEXT_SWIM, TEXT_FALLS = "T189", "T4CF"
 TEXT_HEALING = "T194"
@@ -385,6 +390,7 @@ THEN = {
     TEXT_FISH: [TEXT_FISH, TEXT_FISH, TEXT_FISH],
     TEXT_POOLS: [TEXT_POOLS, BACK],
     TEXT_STATUE: [TEXT_STATUE, BACK],
+    MUD_HUT: [TEXT_STATUE, BACK],                           # "Honoring" at the hut, then back
     TEXT_LAB: [TEXT_LAB, BACK],
     TEXT_LOVE: [TEXT_LOVE, BACK],
     TEXT_CLOTHING: [TEXT_CLOTHING, BACK],
@@ -462,13 +468,23 @@ class _Base(unittest.TestCase):
             camp.write(record, bytes(STEP * STEPS))
             camp.write(record + DOING, bytes(0x27))
             camp.pick(record)
-            out.append((camp.cstring(record + DOING), camp.steps(record)))
+            steps = camp.steps(record)
+            out.append((self.place(camp.cstring(record + DOING), steps), steps))
             if want is not None and out[-1][0] == want:
                 break
         return out
 
     def walks(self, steps: list) -> list[tuple[int, int, int]]:
         return [(s[1], s[2], s[3]) for s in steps if s[0] == 4]      # (distance, x, y)
+
+    def place(self, text: str, steps: list) -> str:
+        """The look's text, with "Honoring" told apart by where it goes: into the statue's area it stays the statue's
+        text; anywhere else (the mud hut, at the camp) it is MUD_HUT."""
+        if text == TEXT_STATUE:
+            walks = self.walks(steps)
+            if not walks or not _inside(self.areas[STATUE], walks[0][1], walks[0][2]):
+                return MUD_HUT
+        return text
 
 
 @unittest.skipIf(_skip(), _skip() or "")
@@ -1187,8 +1203,10 @@ class Labels(_Base):
         import re
         text = SOURCE.read_text(encoding="utf-8")
         labels = re.findall(r'vvfp_trf?\("vvfp\.heathen_life/[^"]+", "([^"]+)"', text)
-        self.assertEqual(sorted(labels), ["Going back to the camp", "Looking at the love shack",
-                                          "Looking at the unfinished statue"], "only where the believers have no text")
+        # (with Guardians of Isola Rewrite the walk to the mud hut keeps PR #925's "their village" words)
+        self.assertEqual(sorted(labels), ["Going back to the camp", "Going to the heart of their village",
+                                          "Looking at the love shack", "Looking at the unfinished statue"],
+                         "only where the believers have no text")
         for english in labels:
             shown = english.replace("%s", "")
             self.assertLessEqual(len(shown), LONGEST_STOCK_DETAILS, english)
@@ -1217,7 +1235,8 @@ class StockLabels(unittest.TestCase):
         rows = json.loads((ROOT / "data/translations/patcher_strings.json").read_text(encoding="utf-8"))["strings"]
         stems = sorted(r["stem"].rsplit(".", 1)[1] for r in rows
                        if r.get("stem", "").startswith("vvfp.heathen_life/vvfp_heathen_life.label."))
-        self.assertEqual(stems, ["back", "love_look_at", "statue_look"])
+        # camp_heart_go: the walk to the mud hut with Guardians of Isola Rewrite ("their village", PR #925)
+        self.assertEqual(stems, ["back", "camp_heart_go", "love_look_at", "statue_look"])
 
 
 AWAY_FIRST = ({TEXT_NONI, TEXT_CROPS, TEXT_FISH, TEXT_POOLS, TEXT_STATUE, TEXT_LAB, TEXT_SWIM} | DOORS
@@ -1541,6 +1560,7 @@ class Pace(_Base):
         """The owner (2026-12-05): Heathens use spots even when believers are there; the believer is never
         stopped."""
         camp = Camp(options=FREE)
+        camp.solve(4)                                       # the lab opens with the Knowing Totem (rule 4)
         r = camp.villager(3)
         box = self.areas[LAB]
         believer = camp.villager(4, heathen=False)
@@ -1606,7 +1626,10 @@ class Chats(_Base):
         story, 1 in 7 each."""
         camp = Camp(options=FREE)
         r = camp.villager(3)
-        camp.put32(camp.villager(4) + BEHAVIOUR, 0x9C)
+        # A partner listens until the game's picker next runs for them (their queue's end); these partners are never
+        # picked here, so each listens once: forty of them, enough for the seven texts.
+        for k in range(40):
+            camp.put32(camp.villager(4 + k) + BEHAVIOUR, 0x9C)
         seen = set()
         for text, _ in self.picks(camp, r, 3000):
             if text in TALK_TEXTS:

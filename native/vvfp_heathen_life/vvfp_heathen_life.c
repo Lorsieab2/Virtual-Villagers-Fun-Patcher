@@ -114,8 +114,9 @@
       line show) is the believers' own stock text for the same action, by its id in the game's text table (THE LABELS
       below: every id and the address where the believers' script writes it), so the game itself shows it in the
       player's language.  The game's own text step (type 6, 0x474270) right after the walk repeats it; only the walk
-      back says "Going back to the camp", and a look at the love shack and at the unfinished statue keep their own
-      words (the believers have none), in the player's language through "VVFP Translations.dll"
+      back says "Going back to the camp", and a look at the love shack and at the unfinished statue (and, with
+      Guardians of Isola Rewrite, the walk to the mud hut) keep their own words (the believers have none), in the
+      player's language through "VVFP Translations.dll"
       (native/shared/vvfp_translate.h; rows "vvfp.heathen_life/...label.*" of data/translations/patcher_strings.json),
       at most 37 characters in English -- the longest Details text the stock game writes itself.  Role practice (1
       unit in 20) has no action of its own, so it shows no text.
@@ -660,7 +661,7 @@ enum {
    Only where the believers have no text of their own is the label this companion's (American spelling, through
    "VVFP Translations.dll": native/shared/vvfp_translate.h, rows "vvfp.heathen_life/...label.*"): the walk back to
    the camp, looking at the love shack (the believers only go there as a couple) and looking at the unfinished
-   statue. */
+   statue; and, with Guardians of Isola Rewrite, the walk to the mud hut ("Going to the heart of their village"). */
 static const char *stock_text(int id) {
     void *table = ((texts_fn)(UINT_PTR)G_TEXTS)();
     return ((text_fn)(UINT_PTR)G_TEXT)(table, NULL, id);
@@ -679,7 +680,7 @@ static int stock_id(int which) {
     case L_FISH_GO: case L_FISH_AT: case L_FISH_CARRY: case L_FISH_DROP: return 0x106;
     case L_POOLS_GO: case L_POOLS_AT: case L_SOAK_AT: return 0x18A;
     case L_SWIM_GO: case L_SWIM_AT: return 0x189;
-    case L_STATUE_GO: case L_STATUE_AT: case L_MUD_HUT_GO: case L_MUD_HUT_AT: return 0x16E;
+    case L_STATUE_GO: case L_STATUE_AT: case L_MUD_HUT_GO: case L_MUD_HUT_AT: return 0x16E;   /* (see label()) */
     case L_LAB_GO: case L_LAB_AT: case L_TRAIN_GO_RESEARCH: case L_TRAIN_AT_RESEARCH: return 0x163;
     case L_CLOTHING_GO: case L_CLOTHING_AT: return 0x145;
     case L_MEAL_GO: case L_MEAL_AT: return 0x4C4;
@@ -706,7 +707,15 @@ static int stock_id(int which) {
 }
 
 static const char *label(int which) {
-    int id = stock_id(which);
+    int id;
+    /* With Guardians of Isola Rewrite the walk to the mud hut keeps its own words (PR #925; the owner, 2026-12-04: "i
+       prefer "village" or "village camp" rather than encampment in guardians of isola"); "the village camp" does not
+       fit LABEL_LONGEST.  At the hut it is the believers' "Honoring", as without the rewrite (the owner, 2026-12-05:
+       never "Practicing <skill>"). */
+    if (which == L_MUD_HUT_GO && vv5_guardians_of_isola()) {
+        return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.camp_heart_go", "Going to the heart of their village", R_DOING_CAP);
+    }
+    id = stock_id(which);
     if (id != 0) {
         return stock_text(id);
     }

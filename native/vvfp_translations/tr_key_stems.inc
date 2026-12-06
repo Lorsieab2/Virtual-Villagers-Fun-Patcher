@@ -36,6 +36,7 @@ static const char *const TR_KEY_STEMS[] = {
     "vvfp.fruit_supply/vvfp_vv4_fruit_supply.ev_text_id.s0",
     "vvfp.fruit_supply/vvfp_vv4_fruit_supply.on_click.s0",
     "vvfp.heathen_life/vvfp_heathen_life.label.back",
+    "vvfp.heathen_life/vvfp_heathen_life.label.camp_heart_go",
     "vvfp.heathen_life/vvfp_heathen_life.label.love_look_at",
     "vvfp.heathen_life/vvfp_heathen_life.label.statue_look",
     "vvfp.heathen_mausoleum/vvfp_heathen_mausoleum.HM_TITLE.s0",
