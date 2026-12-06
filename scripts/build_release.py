@@ -180,6 +180,8 @@ FILES = [
     "assets/divine_energy_cap/VVFP Divine Energy Cap.dll",
     # Sharp Full Screen Picture (4K Filter): the companion.
     "assets/sharp_picture/VVFP Sharp Picture.dll",
+    # Big Game Window (A New Home .. The Tree of Life): the companion.
+    "assets/big_window/VVFP Big Window.dll",
     # Fix Vanilla Bugs (all five games): no frozen picture after a maximized or full screen window comes back.
     "assets/window_restore/VVFP Window Restore.dll",
     # Fix Vanilla Bugs (all five games): the mouse in full screen and bigger windows (started by Window Restore).
@@ -420,6 +422,11 @@ FILES = [
     "data/vv3_sharp_picture_feature.json",
     "data/vv4_sharp_picture_feature.json",
     "data/vv5_sharp_picture_feature.json",
+    # Big Game Window (A New Home, The Lost Children, The Secret City, The Tree of Life).
+    "data/vv1_big_window_feature.json",
+    "data/vv2_big_window_feature.json",
+    "data/vv3_big_window_feature.json",
+    "data/vv4_big_window_feature.json",
     # 0.1-10x Tech Cost (all five games; scripts/build_tech_cost_multiplier_features.py).
     "data/vv1_tech_cost_multiplier_feature.json",
     "data/vv2_tech_cost_multiplier_feature.json",

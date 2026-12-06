@@ -347,3 +347,28 @@ added (static: the five stock executables in `research/stock-executables`, and t
   the screen's own size; full screen on and off (the swap chain is made again at the new size); minimize and restore
   with Window Restore; a click on the picture and on a black bar; the pointer warp 60 frames after the full-screen
   key; the step-down to 2x on a slow GPU; Win32 dialogs (Change Appearance and the others) over full screen.
+
+## 14. Big Game Window: the big window with the filter off (the owner, 2026-12-05: "Always big")
+
+The 4K filter opens every game's window at 1024x768 times the Windows scaling, but only while its row is on. The
+owner wants that size always. "VVFP Big Window.dll" (native/vvfp_big_window, rows vv1..vv4_big_window, on by default
+and in Owner's Defaults) does only that, in A New Home, The Lost Children, The Secret City and The Tree of Life (New
+Believers' own window is already 1024x768):
+
+- **The size.** It hooks the game's SDL_CreateWindow import (the window setup's one call, section 13) and asks for
+  1024x768 instead of 800x600. The game stays DPI unaware, so Windows scales that window exactly as it scales New
+  Believers' (about 1536x1152 at 150%): no sharpening. SDL stretches the 800x600 picture over the window through the
+  game's own logical size, as for any bigger window or full screen. On a screen whose work area cannot hold the
+  window with its frame, the largest 4:3 size that fits, never below 800x600.
+- **Full screen.** The game's toggle saves the window's size before full screen and puts it back after, so leaving
+  full screen returns to the big size. The minimum size stays 800x600.
+- **The mouse.** SDL_GetMouseState answers in window pixels (section 3), so a bigger window needs VVFP Fullscreen
+  Mouse.dll (Fix Vanilla Bugs), which converts it as SDL converts its own events. Big Window installs only when that
+  companion is installed (it is started earlier, by Window Restore at bit 20; Big Window is bit 26); without Fix
+  Vanilla Bugs the window keeps its own size.
+- **With the filter.** Sharp Picture (bit 24) starts first and takes the SDL_CreateWindow entry; Big Window then
+  finds the entry is no longer SDL2.dll's own and installs nothing. One companion sizes the window, never both.
+- **Checked** by native/vvfp_big_window/big_window_harness.c (tests/test_big_window.py): the stock executables, the
+  games' SDL2.dll and the mouse fix on a private desktop: the window size, the minimum size, the mouse at six points
+  (identical to SDL's own events) and the full-screen round trip; nothing installed without the mouse fix, in New
+  Believers, or when the entry is already taken.
