@@ -597,6 +597,25 @@ class Embraces(unittest.TestCase):
         v.credit(v.record(1), 30)                         # one due, in the catch-up
         self.assertEqual([c for c, _ in v.conceived], [v.record(4)], "the embracing couple's, not the other")
 
+    def test_may_embrace_is_the_conception_rules_pair(self):
+        """VvfpHeathenAgingMayEmbrace (heathen_evo.h section 3), which Heathen Life asks before showing an embrace:
+        pick_pair's own rule -- a couple of a woman and a man, or a Heathen titled Parent with a free Heathen of the
+        other sex, not kin, the woman able to conceive.  It only answers: no conception, nothing written."""
+        v = Evo()
+        man, woman = _couple(v)
+        other = v.villager(3, heathen=True, sex=0, name="Ioane")
+        may = lambda a, b: v.export("VvfpHeathenAgingMayEmbrace", a, b)
+        self.assertEqual((may(1, 2), may(2, 1)), (1, 1), "the couple")
+        self.assertEqual(may(2, 3), 0, "not her partner, and neither is titled Parent")
+        v.put32(other + JOB_SKILL, M32)                                   # no ticked job
+        for k, value in enumerate((0.0, 60.0, 0.0, 0.0, 0.0, 0.0)):        # Ioane: Parent (Parenting 60)
+            v.write(other + SKILLS + 4 * k, struct.pack("<f", value))
+        self.assertEqual((may(2, 3), may(3, 2)), (1, 1), "a titled Parent with any free woman not his kin")
+        self.assertEqual((may(1, 3), may(1, 1), may(1, 400), may(-1, 2)), (0, 0, 0, 0), "two men, one, out of range")
+        v.put32(woman + PREGNANT, 5)
+        self.assertEqual((may(1, 2), may(3, 2)), (0, 0), "never a woman already expecting")
+        self.assertEqual(v.conceived, [])
+
     def test_the_baby_skill_is_0x467d20s(self):
         v, man, woman = self._start(None, lambda r: r < 1000)
         for k, value in enumerate((10.0, 60.0, 5.0, 0.0, 0.0, 0.0)):     # her best: Parenting

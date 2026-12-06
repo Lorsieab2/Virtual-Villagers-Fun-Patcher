@@ -110,6 +110,12 @@
      VvfpHeathenAgingEvolution (exported by Heathen Aging):
          int __stdcall VvfpHeathenAgingEvolution(void);
        1 when Heathen Aging is installed with the Heathen Tribe Expansion row's flag, else 0.
+     VvfpHeathenAgingMayEmbrace (exported by Heathen Aging):
+         int __stdcall VvfpHeathenAgingMayEmbrace(int a, int b);
+       1 when the Heathens in records `a` and `b` may embrace by its conception rule, else 0.
+     VvfpHeathenLifeEmbracing (exported by Heathen Life, optional):
+         int __stdcall VvfpHeathenLifeEmbracing(int index);
+       the record index of the Heathen that `index` is embracing now (a look-only embrace), or -1.
      VvfpHeathenMausoleumIsHeathenGrave (exported by Heathen Mausoleum):
          int __stdcall VvfpHeathenMausoleumIsHeathenGrave(int entry);
      VvfpHeathenMausoleumVillageReset (exported by Heathen Mausoleum, called by "VVFP Save Reset.dll"):
@@ -244,6 +250,13 @@ typedef int (__stdcall *he_embracing_fn)(int index);
 #define HE_AGING_EVOLUTION_EXPORT "VvfpHeathenAgingEvolution"
 typedef int (__stdcall *he_couple_of_fn)(int index);
 typedef int (__stdcall *he_evolution_fn)(void);
+/* VvfpHeathenAgingMayEmbrace (exported by Heathen Aging): 1 when the Heathens in records `a` and `b` may embrace by
+   its own conception rule (pick_pair's: both free to embrace, a woman who could conceive and a man, not kin, and a
+   couple or one of them titled Parent), else 0
+   (not installed, an index out of range, the same record).  Heathen Life asks it before showing an embrace; it
+   changes nothing. */
+#define HE_AGING_MAY_EMBRACE_EXPORT "VvfpHeathenAgingMayEmbrace"
+typedef int (__stdcall *he_may_embrace_fn)(int a, int b);
 
 #define HE_MAUSOLEUM_DLL "VVFP Heathen Mausoleum.dll"
 #define HE_MAUSOLEUM_GRAVE_EXPORT "VvfpHeathenMausoleumIsHeathenGrave"

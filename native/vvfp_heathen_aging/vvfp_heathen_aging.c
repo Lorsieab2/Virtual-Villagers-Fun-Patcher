@@ -2833,6 +2833,26 @@ int __stdcall VvfpHeathenAgingCoupleOf(int index) {
     return answer;
 }
 
+/* heathen_evo.h section 3: 1 when the Heathens in records `a` and `b` may embrace by the Heathen conception rule
+   (heathen_tribe.inc's pick_pair: both free to embrace, a woman who could conceive and a man, not kin, and either a
+   couple or one of them titled Parent), else 0.  Asks only; Heathen Life's look-only embraces follow it (the owner,
+   2026-12-05). */
+int __stdcall VvfpHeathenAgingMayEmbrace(int a, int b) {
+    int answer = 0;
+    if (!g_installed || !g_evo || a < 0 || b < 0 || a == b || (unsigned int)a >= g_slots || (unsigned int)b >= g_slots
+        || a >= 256 || b >= 256) {
+        return 0;
+    }
+    __try {
+        const unsigned char *ra = rec_at(a), *rb = rec_at(b);
+        answer = free_to_embrace(ra) && free_to_embrace(rb) && baby_pair(ra, rb)
+            && (partner_of(ra) == rb || titled_parent(ra) || titled_parent(rb));
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        answer = 0;
+    }
+    return answer;
+}
+
 /* heathen_evo.h section 3: 1 when installed with the Heathen Tribe Expansion row. */
 int __stdcall VvfpHeathenAgingEvolution(void) {
     return g_installed && g_evo;

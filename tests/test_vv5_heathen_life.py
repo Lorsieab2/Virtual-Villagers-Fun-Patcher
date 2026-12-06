@@ -16,6 +16,7 @@ the queue, counted), the queue's start 0x473590 (counted), the position 0x466350
 from __future__ import annotations
 
 import itertools
+import re
 import struct
 import sys
 import unittest
@@ -372,11 +373,28 @@ TEXT_NONI, TEXT_CROPS, TEXT_FISH = "T232", "T233", "T106"
 TEXT_POOLS, TEXT_STATUE, TEXT_LAB = "T18A", "T16E", "T163"
 TEXT_LOVE, TEXT_CLOTHING = "Looking at the love shack", "T145"
 TEXT_NURSERY = "T35"                                        # the game's own "Going to play in the nursery"
-TEXT_SICK, TEXT_EATING, TEXT_PRAISING = "T157", "T4C4", "T16E"
+# The statue and the mud hut both show the believers' own "Honoring" (0x16E), so a look is told apart by its place:
+# picks() names an Honoring whose first walk is not into the statue's area MUD_HUT (Devotion at the mud hut, at the
+# camp), never the statue's text.
+MUD_HUT = "T16E at the mud hut"
+TEXT_SICK, TEXT_EATING, TEXT_PRAISING = "T157", "T4C4", MUD_HUT
 TEXT_WAITING = "T192"
 TEXT_SWIM, TEXT_FALLS = "T189", "T4CF"
 TEXT_HEALING = "T194"
 TALK_TEXTS = {"T151", "T152", "T153", "T154", "T155", "T156", "T18E"}
+# A two-person action names the other Heathen (the owner, 2026-12-05: "for heathens I like the labels "chatting with
+# name" etc"): the believers' text, the joining word of each, then the partner's name ("T151 with V4", "T155 V4").
+TALK_JOIN = {"T151": "with", "T152": "to", "T153": "with", "T154": "to", "T155": "", "T156": "", "T18E": "to"}
+
+
+def talk(text: str) -> tuple[str, str] | None:
+    """(the talk's text, the partner's name) of a talk's label, else None."""
+    m = re.fullmatch(r"(T15[1-6]|T18E)(?: (with|to))? (\S.*)", text)
+    if m is None or TALK_JOIN[m[1]] != (m[2] or ""):
+        return None
+    return m[1], m[3]
+
+
 BACK = "Going back to the camp"
 STATUE_LOOK = "Looking at the unfinished statue"
 THEN = {
@@ -385,6 +403,7 @@ THEN = {
     TEXT_FISH: [TEXT_FISH, TEXT_FISH, TEXT_FISH],
     TEXT_POOLS: [TEXT_POOLS, BACK],
     TEXT_STATUE: [TEXT_STATUE, BACK],
+    MUD_HUT: [TEXT_STATUE, BACK],                           # "Honoring" at the hut, then back
     TEXT_LAB: [TEXT_LAB, BACK],
     TEXT_LOVE: [TEXT_LOVE, BACK],
     TEXT_CLOTHING: [TEXT_CLOTHING, BACK],
@@ -403,6 +422,16 @@ LEISURE_THEN = {
     "T4BB": ["T4BB", BACK],                                 # Dancing
     "T20F": ["T20F", BACK],                                 # Bathing
 }
+# The owner's rules of 2026-12-05: building practice, the lab chalkboard (the lab's "Researching"), the totems' own
+# actions once a totem is down and the pool party -- each the believers' (or the Heathens' own) stock text.
+TEXT_HUT, TEXT_FIX_MUD_HUT, TEXT_FIX_TOTEM = "T160", "T4BD", "T341"
+TEXT_CHANT, TEXT_GUARD_TOTEM, TEXT_GUARD_LAB, TEXT_GUARD_NONI, TEXT_DEVOUR = "T324", "T331", "T333", "T332", "T327"
+TEXT_POOL_PARTY, TEXT_EMBRACE, TEXT_LISTEN = "T18B", "T193", "T18F"
+BUILD_TEXTS = {TEXT_HUT, TEXT_FIX_MUD_HUT, TEXT_FIX_TOTEM}
+TOTEM_TEXTS = {TEXT_CHANT, TEXT_GUARD_TOTEM, TEXT_GUARD_LAB, TEXT_GUARD_NONI, TEXT_DEVOUR}
+PRACTICE = {FARMING: "Practicing Farming", PARENTING: "Practicing Parenting", HEALING: "Practicing Healing",
+            BUILDING: "Practicing Building"}
+LEISURE_THEN.update({text: [text, BACK] for text in BUILD_TEXTS | TOTEM_TEXTS | {TEXT_POOL_PARTY}})
 THEN.update(LEISURE_THEN)
 CAMP_TEXTS = {TEXT_EATING, TEXT_PRAISING}
 FINDS = {                                                   # every find keeps "Looking for ..." (0x456C10)
@@ -462,13 +491,23 @@ class _Base(unittest.TestCase):
             camp.write(record, bytes(STEP * STEPS))
             camp.write(record + DOING, bytes(0x27))
             camp.pick(record)
-            out.append((camp.cstring(record + DOING), camp.steps(record)))
+            steps = camp.steps(record)
+            out.append((self.place(camp.cstring(record + DOING), steps), steps))
             if want is not None and out[-1][0] == want:
                 break
         return out
 
     def walks(self, steps: list) -> list[tuple[int, int, int]]:
         return [(s[1], s[2], s[3]) for s in steps if s[0] == 4]      # (distance, x, y)
+
+    def place(self, text: str, steps: list) -> str:
+        """The look's text, with "Honoring" told apart by where it goes: into the statue's area it stays the statue's
+        text; anywhere else (the mud hut, at the camp) it is MUD_HUT."""
+        if text == TEXT_STATUE:
+            walks = self.walks(steps)
+            if not walks or not _inside(self.areas[STATUE], walks[0][1], walks[0][2]):
+                return MUD_HUT
+        return text
 
 
 @unittest.skipIf(_skip(), _skip() or "")
@@ -608,10 +647,15 @@ class Sickness(_Base):
         self.assertEqual(camp.rand_calls, 0)
         self.assertEqual(camp.i32(r, HEALTH), 100, "a well Heathen heals by the believers' +1")
 
-    def test_nothing_reads_a_heathens_sex(self):
+    def test_nothing_reads_a_heathens_sex_but_the_embrace(self):
+        """Villagers are villagers regardless of sex; the one exception is the owner's embrace rule of 2026-12-05
+        ("with any Heathen of the opposite sex aged 18-49"): only embrace_partner() reads it."""
         text = SOURCE.read_text(encoding="utf-8")
-        self.assertNotIn("0x1B90", text)
-        self.assertNotIn("R_SEX", text)
+        self.assertEqual(text.count("0x1B90"), 1, "only its define")
+        uses = [m.start() for m in re.finditer(r"R_SEX\b", text)]
+        body = text[text.index("static unsigned char *embrace_partner("):]
+        body = body[:body.index("\n}\n")]
+        self.assertEqual(len(uses), 1 + body.count("R_SEX"), "R_SEX read only in embrace_partner")
 
 
 PAIN_TOTEM, HOSPITAL = 11, 0x25
@@ -877,7 +921,9 @@ class Facilities(_Base):
                 if area in stamped:
                     self.assertEqual(walks[0][2] // 8 - 1200 // 8, 8 * stamped[area], text)
                 else:
-                    self.assertTrue(_inside(self.areas[area], walks[0][1], walks[0][2]), text)
+                    # (the lab's research: the research table, the lab or its chalkboard, the owner 2026-12-05)
+                    places = (TABLE, LAB, PROOF) if area == LAB else (area,)
+                    self.assertTrue(any(_inside(self.areas[a], walks[0][1], walks[0][2]) for a in places), text)
                 self.assertTrue(_inside(self.areas[CAMP], walks[-1][1], walks[-1][2]), "back to the encampment")
             elif text in DOORS:                             # the Love Shack's or the Clothing Hut's door
                 self.assertLessEqual(types, {3, 4, 0x0B, TEXT_STEP}, "no embrace, no clothes")
@@ -976,9 +1022,10 @@ class AgeBands(_Base):
                 texts, rows = self._seen(camp, r, 300)
                 shown = texts - {""}
                 self.assertTrue(shown, texts)
-                self.assertFalse(shown & {TEXT_NONI, TEXT_CROPS, TEXT_FISH, TEXT_STATUE, TEXT_LAB, TEXT_PRAISING},
-                                 texts)
+                self.assertFalse(shown & ({TEXT_NONI, TEXT_CROPS, TEXT_FISH, TEXT_STATUE, TEXT_LAB, TEXT_PRAISING}
+                                          | BUILD_TEXTS | TOTEM_TEXTS | set(PRACTICE.values())), texts)
                 self.assertTrue(shown - {TEXT_EATING, BACK}, "leisure too, not only meals")
+                self.assertIn(TEXT_POOLS, shown, "elders soak as the believers' elders (no elder branch, 0x46A3C0)")
                 self.assertNotIn(4, rows, "no Love Shack")
 
     def test_the_love_shack_door_only_at_the_couples_ages(self):
@@ -1149,10 +1196,14 @@ class Labels(_Base):
     def test_every_adult_look_says_where_and_what(self):
         camp = self._camp()
         r = camp.villager(3, age=600)
-        wanted = set(THEN) - {TEXT_NURSERY, TEXT_SICK}
-        for text, steps in self.picks(camp, r, 2000):
-            if text == "":
-                continue                                      # a chat with nobody free: the stock AI
+        # (unreachable here: the Pain and Hungry Totems' actions -- their puzzles are unsolved -- and a pool party,
+        # which needs four other Heathens in the pools)
+        # (the totems' own actions are checked in OwnerRules1205: a guard's text comes after its first round)
+        wanted = set(THEN) - {TEXT_NURSERY, TEXT_SICK, TEXT_POOL_PARTY} - TOTEM_TEXTS
+        for text, steps in self.picks(camp, r, 3000, untrained=True):
+            if text == "" or text in TOTEM_TEXTS | {TEXT_MEDICINE, TEXT_EXERCISE}:
+                continue                                      # a chat with nobody free: the stock AI; medicine and
+                                                              # exercise are BelieversSpots'
             self._check(text, steps)
             wanted.discard(text)
             if not wanted:
@@ -1187,13 +1238,19 @@ class Labels(_Base):
         import re
         text = SOURCE.read_text(encoding="utf-8")
         labels = re.findall(r'vvfp_trf?\("vvfp\.heathen_life/[^"]+", "([^"]+)"', text)
-        self.assertEqual(sorted(labels), ["Going back to the camp", "Looking at the love shack",
-                                          "Looking at the unfinished statue"], "only where the believers have no text")
+        # (with Guardians of Isola Rewrite the walk to the mud hut keeps PR #925's "their village" words)
+        # (the owner, 2026-12-05: "they can say Practicing X instead of X (heathens)": the camp practice; "with" and
+        # "to" join a two-person action to the partner's name)
+        self.assertEqual(sorted(labels), ["Going back to the camp", "Going to the heart of their village",
+                                          "Looking at the love shack", "Looking at the unfinished statue",
+                                          "Practicing Building", "Practicing Farming", "Practicing Healing",
+                                          "Practicing Parenting", "to", "with"],
+                         "only where the believers have no text")
         for english in labels:
             shown = english.replace("%s", "")
             self.assertLessEqual(len(shown), LONGEST_STOCK_DETAILS, english)
             self.assertNotIn("Waiting for someone", english)
-            self.assertNotRegex(english, r"Practi[cs]ing", "never 'Practicing <skill>' (the owner, 2026-12-05)")
+            self.assertNotRegex(english, r"Practising", "American spelling")
         self.assertIn("#define LABEL_LONGEST 37", text)
         self.assertIn("R_DOING_CAP", text)
 
@@ -1209,7 +1266,9 @@ class StockLabels(unittest.TestCase):
         ids = {int(x, 16) for x in re.findall(r"return (0x[0-9A-F]+);", body)}
         self.assertEqual(ids, {0x157, 0xDE, 0x4B7, 0x214, 0x192, 0x194, 0x232, 0x233, 0x106, 0x18A, 0x189, 0x16E,
                                0x163, 0x145, 0x4C4, 0x35, 0x1B9, 0x34D, 0x4DF, 0x4C1, 0x4CE, 0x4CF, 0x4BB, 0x20F,
-                               0x138, 0x1A6, 0x1A9, 0x1A7, 0x211, 0x212})
+                               0x211, 0x212, 0x160, 0x4BD, 0x341, 0x193, 0x18E, 0x18F, 0x324, 0x331, 0x333, 0x332,
+                               0x327, 0x18B})
+        self.assertNotIn(0x138, ids, "the bare skill words are the patcher's 'Practicing <skill>' now")
         self.assertIn("{ 0x151, 0x152, 0x153, 0x154, 0x155, 0x156, 0x18E }", text, "the talk's seven (0x4598A0)")
 
     def test_the_translation_rows(self):
@@ -1217,7 +1276,9 @@ class StockLabels(unittest.TestCase):
         rows = json.loads((ROOT / "data/translations/patcher_strings.json").read_text(encoding="utf-8"))["strings"]
         stems = sorted(r["stem"].rsplit(".", 1)[1] for r in rows
                        if r.get("stem", "").startswith("vvfp.heathen_life/vvfp_heathen_life.label."))
-        self.assertEqual(stems, ["back", "love_look_at", "statue_look"])
+        # camp_heart_go: the walk to the mud hut with Guardians of Isola Rewrite ("their village", PR #925)
+        self.assertEqual(stems, ["back", "camp_heart_go", "love_look_at", "practice_building", "practice_farming",
+                                 "practice_healing", "practice_parenting", "statue_look", "to", "with"])
 
 
 AWAY_FIRST = ({TEXT_NONI, TEXT_CROPS, TEXT_FISH, TEXT_POOLS, TEXT_STATUE, TEXT_LAB, TEXT_SWIM} | DOORS
@@ -1226,8 +1287,9 @@ ENCOUNTER, NEAR_TEST, ORANGE_TEST, BEHAVIOUR_START = 0x46E2E0, 0x476260, 0x4661F
 ORANGE, RED, FAITH, CARRY, SELF = 0x1CED, 0x1CEE, 0x1CF0, 0x1D0C, 0x1B88
 HE_LIFE_HELD = 0x200
 JOB_OF_TEXT = {TEXT_NONI: "farming", TEXT_CROPS: "farming", TEXT_FISH: "farming", TEXT_LAB: "research",
-               TEXT_STATUE: "devotion", "T138": "farming", "T1A6": "parenting", "T1A9": "healing", "T1A7": "building",
-               "T4B7": "healing", "T214": "building"}
+               TEXT_STATUE: "devotion", PRACTICE[FARMING]: "farming", PRACTICE[PARENTING]: "parenting",
+               PRACTICE[HEALING]: "healing", PRACTICE[BUILDING]: "building", "T4B7": "healing", "T214": "building",
+               TEXT_HUT: "building", TEXT_FIX_MUD_HUT: "building", TEXT_FIX_TOTEM: "building"}
 TEXT_MEDICINE, TEXT_EXERCISE = "T4B7", "T214"               # Studying medicine, Doing exercise
 MEDICINE_AREA, EXERCISE_LAPS = 0x24, (0x82, 0x27, 0x73, 0x83, 0x45, 0x73)
 NEVER_AREAS = (0x05, 0x38, 0x7B)                       # the granary / food bin, the Mausoleum and its honoring spot
@@ -1321,8 +1383,8 @@ class BelieversSpots(_Base):
             camp.solve(puzzle)
         seen = self._seen(camp, (0, 80.0, 0, 0, 0, 0))
         self.assertNotIn(TEXT_NURSERY, seen)
-        if "T1A6" in seen:
-            walks = self.walks(seen["T1A6"])
+        if PRACTICE[PARENTING] in seen:
+            walks = self.walks(seen[PRACTICE[PARENTING]])
             self.assertTrue(all(_inside(self.areas[CAMP], x, y) for _, x, y in walks))
 
 
@@ -1347,9 +1409,12 @@ class PuzzleHeathensVanilla(_Base):
                 self.assertEqual(camp.steps(healer), [], "no Heathen healer is sent")
 
     def test_puzzle_heathens_never_practise_hold_a_job_or_move_a_puzzle(self):
+        # (every puzzle Heathen's own puzzle unsolved: the Farmer's, role 16, is the Hydroponic Farm (5), and once
+        # it is solved he lives the ordinary Heathen Life -- OwnerRules1205)
         camp = Camp(options=FREE)
         for puzzle in OPEN_ALL:
-            camp.solve(puzzle)
+            if puzzle != 5:
+                camp.solve(puzzle)
         camp.put32(MEDICINE, 3)
         puzzles = [camp.villager(3 + k, age=500, role=12 + k, skills=(30.0, 30.0, 30.0, 30.0, 30.0, 30.0),
                                  likes=(LEARNING, 2, 3)) for k in range(6)]
@@ -1484,7 +1549,8 @@ class Pace(_Base):
             camp.clock += 10000
             camp.unit(r, HE_LIFE_IDLE | HE_LIFE_ROW)
         texts = [t for t, _ in self.picks(camp, r, 20)]
-        self.assertFalse(set(texts) & AWAY_FIRST, texts)
+        # (the totems' own actions keep their own rate whatever the time out says: THE TOTEMS' OWN ACTIONS GO ON)
+        self.assertFalse(set(texts) & (AWAY_FIRST - TOTEM_TEXTS), texts)
 
     def test_paused_time_is_never_counted(self):
         # The game's pause adds 999 to the speed at game +0x17D7C (0x41B562..0x41B57E); the time routine 0x425E30
@@ -1541,6 +1607,7 @@ class Pace(_Base):
         """The owner (2026-12-05): Heathens use spots even when believers are there; the believer is never
         stopped."""
         camp = Camp(options=FREE)
+        camp.solve(4)                                       # the lab opens with the Knowing Totem (rule 4)
         r = camp.villager(3)
         box = self.areas[LAB]
         believer = camp.villager(4, heathen=False)
@@ -1552,25 +1619,46 @@ class Pace(_Base):
 
 @unittest.skipIf(_skip(), _skip() or "")
 class Chats(_Base):
-    def test_a_heathen_chats_with_an_idle_believer_and_nothing_of_theirs_changes(self):
+    def test_a_heathen_never_talks_to_a_believer(self):
+        """The owner, 2026-12-05: "unconverted heathens should only interact with other heathens, like chatting
+        telling jokes or stories. (just those types of actions)": an idle believer (and a believer child) is never
+        stopped, posed or named; with no other Heathen free there is no talk."""
         camp = Camp(options=FREE)
-        r = camp.villager(3)
+        for puzzle in OPEN_ALL:
+            camp.solve(puzzle)
+        r = camp.villager(3, skills=(0, 80.0, 0, 0, 0, 0))
         b = camp.villager(4, heathen=False)
-        camp.put32(b + BEHAVIOUR, 0x13)                   # relaxing
-        camp.put32(b + CARRY, 0xFFFFFFFF)
-        camp.put32(b + FAITH, 55)
-        camp.positions[b] = (6000, 6000)
-        camp.write(b + DOING, b"Relaxing\0")
-        for text, steps in self.picks(camp, r, 600):
-            if text in TALK_TEXTS and self.walks(steps)[0][1:] == (6000 + 0x14, 6000 + 0x4B):
-                break
-        else:
-            self.fail("no chat with the idle believer")
-        self.assertEqual(camp.cstring(b + DOING), "Relaxing", "the partner's text is left, as 0x4598A0 leaves it")
-        self.assertIn(b, camp.stopped)
-        self.assertEqual([s[1] for s in camp.steps(b) if s[0] == 3], [0x10], "the listening pose (animation 0x10)")
-        self.assertEqual(camp.u32(b + FAITH), 55, "no Faith change")
-        self.assertEqual(self.walks(steps)[0][1:], (6000 + 0x14, 6000 + 0x4B), "up to the believer")
+        kid = camp.villager(5, heathen=False, age=200)
+        for who in (b, kid):
+            camp.put32(who + BEHAVIOUR, 0x9C)
+            camp.put32(who + CARRY, 0xFFFFFFFF)
+            camp.put32(who + FAITH, 55)
+            camp.positions[who] = (6000, 6000)
+            camp.write(who + DOING, b"Relaxing\0")
+        before = camp.snapshot([(r, STRIDE)])
+        texts = [t for t, _ in self.picks(camp, r, 600)]
+        self.assertFalse([t for t in texts if t.split(" ")[0] in TALK_TEXTS | {TEXT_EMBRACE}], "no talk, story or embrace")
+        for who in (b, kid):
+            self.assertNotIn(who, camp.stopped)
+            self.assertEqual(camp.cstring(who + DOING), "Relaxing")
+        self.assertEqual(camp.snapshot([(r, STRIDE)]), before, "nothing of the believers' changed")
+
+    def test_a_converted_former_heathen_is_a_believer_in_every_way(self):
+        """The owner, 2026-12-06: "'heathens' means people in the heathen tribe and NOT converted ones."  Only the
+        record's current tribe (+0x1CEC, the picker's own faction test 0x46F0BA) counts, never a Heathen role, mask
+        or name it kept: a converted villager is never given a Heathen look, never a Heathen's partner."""
+        camp = Camp(options=FREE)
+        for puzzle in OPEN_ALL:
+            camp.solve(puzzle)
+        r = camp.villager(3, skills=(0, 80.0, 0, 0, 0, 0))
+        convert = camp.villager(4, heathen=False, role=5, sex=1)     # a former camp Heathen, her old role kept
+        camp.write(convert + ORANGE, b"\x01")                        # and her old mask byte
+        camp.put32(convert + BEHAVIOUR, 0x9C)
+        camp.write(convert + DOING, b"Relaxing\0")
+        texts = [t for t, _ in self.picks(camp, r, 400)]
+        self.assertFalse([t for t in texts if talk(t)], "no talk with the convert")
+        self.assertNotIn(convert, camp.stopped)
+        self.assertEqual(camp.cstring(convert + DOING), "Relaxing")
 
     def test_a_believer_at_work_carrying_or_held_is_never_asked(self):
         camp = Camp(options=FREE)
@@ -1595,22 +1683,57 @@ class Chats(_Base):
         other = camp.villager(4)
         camp.put32(other + BEHAVIOUR, 0x9C)                # the camp wander
         for text, steps in self.picks(camp, r, 600):
-            if text in TALK_TEXTS:
+            if talk(text):
                 break
         else:
             self.fail("no chat")
+        self.assertEqual(talk(text)[1], "V4", "the label names the partner")
         self.assertIn(other, camp.stopped, "the partner stops to listen")
+        self.assertEqual([s[1] for s in camp.steps(other) if s[0] == 3], [0x10], "the listening pose (animation 0x10)")
+
+    def test_a_long_name_is_cut_to_fit_and_the_action_words_stay_whole(self):
+        """The label is the believers' text, the joining word and the name, at most 37 bytes (the longest Details
+        text the game writes itself); only the name is ever cut, and with no room for a letter of it the action words
+        stand alone."""
+        for words, name, want in (
+                ("Chatting", "Kalahuna Moonwhisperer X", "Chatting with Kalahuna Moonwhisperer X"[:37]),
+                ("Chatting", "Ana", "Chatting with Ana"),
+                ("A very long stock text, 36 bytes ok", "Ana", "A very long stock text, 36 bytes ok")):
+            with self.subTest(words=words, name=name):
+                camp = Camp(options=FREE)
+                r = camp.villager(3)
+                other = camp.villager(4)
+                camp.write(other + NAME, name.encode() + b"\0")
+                camp.put32(other + BEHAVIOUR, 0x9C)
+                text_of, spot = camp._text, camp.alloc(0x40)
+
+                def text(p, words=words, text_of=text_of, spot=spot):
+                    if p.arg(0) in (0x151, 0x153):
+                        p.write(spot, words.encode() + b"\0")
+                        return spot, 4
+                    return text_of(p)
+                camp.stub(TEXT, text)
+                for shown, _ in self.picks(camp, r, 800):
+                    if shown.startswith(words):
+                        break
+                else:
+                    self.fail("no Chatting or Arguing")
+                self.assertEqual(shown, want)
+                self.assertLessEqual(len(shown), LONGEST_STOCK_DETAILS)
 
     def test_the_talk_is_one_of_the_believers_seven_texts(self):
         """0x4598A0: rand(7) picks Chatting, Telling a joke, Arguing, Complaining, Praising, Teaching or Telling a
         story, 1 in 7 each."""
         camp = Camp(options=FREE)
         r = camp.villager(3)
-        camp.put32(camp.villager(4) + BEHAVIOUR, 0x9C)
+        # A partner listens until the game's picker next runs for them (their queue's end); these partners are never
+        # picked here, so each listens once: forty of them, enough for the seven texts.
+        for k in range(40):
+            camp.put32(camp.villager(4 + k) + BEHAVIOUR, 0x9C)
         seen = set()
         for text, _ in self.picks(camp, r, 3000):
-            if text in TALK_TEXTS:
-                seen.add(text)
+            if talk(text):
+                seen.add(talk(text)[0])
             if seen == TALK_TEXTS:
                 break
         self.assertEqual(seen, TALK_TEXTS)
@@ -1951,7 +2074,7 @@ class OwnerRules1204(_Base):
         r = camp.villager(3)
         want = {TEXT_SWIM: SWIM_STEP, TEXT_POOLS: SWIM_STEP, TEXT_FALLS: DIVE_STEP}
         before = camp.snapshot([(r, STRIDE)])
-        for text, steps in self.picks(camp, r, 600):
+        for text, steps in self.picks(camp, r, 600, untrained=True):
             types = [s[0] for s in steps]
             self.assertNotIn(PAYOFF_STEP, types)
             self.assertNotIn(SKILL_CHECK_STEP, types)
@@ -1993,22 +2116,299 @@ class OwnerRules1204(_Base):
                 self.assertGreater(share, 0.6, (skills, share))
                 self.assertLess(share, 1.0, "never forced: about 1 in 7 something else")
 
-    def test_a_stay_lasts_one_to_three_rounds(self):
+    def test_a_stay_lasts_as_long_as_the_believers(self):
+        """The owner, 2026-12-05: Heathens use the believers' durations: one swim in the lake (0x45BF80), four
+        soaks in the pools (0x45C000)."""
         camp = self._camp()
         r = camp.villager(3)
-        rounds = set()
-        for text, steps in self.picks(camp, r, 600):
-            if text == TEXT_SWIM:
-                rounds.add(sum(s[0] == SWIM_STEP for s in steps))
-            if len(rounds) >= 3:
+        rounds: dict[str, set[int]] = {TEXT_SWIM: set(), TEXT_POOLS: set()}
+        seen = {TEXT_SWIM: 0, TEXT_POOLS: 0}
+        for text, steps in self.picks(camp, r, 1200, untrained=True):
+            if text in rounds:
+                rounds[text].add(sum(s[0] == SWIM_STEP for s in steps))
+                seen[text] += 1
+            if min(seen.values()) >= 4:
                 break
-        self.assertEqual(rounds, {1, 2, 3})
+        self.assertEqual(rounds, {TEXT_SWIM: {1}, TEXT_POOLS: {4}})
 
     def test_no_look_says_waiting_but_the_real_waits(self):
         text = SOURCE.read_text(encoding="utf-8")
         labels = re.findall(r'vvfp_trf?\("vvfp\.heathen_life/[^"]+", "([^"]+)"', text)
         self.assertEqual([x for x in labels if x.startswith("Waiting")], [], "only the stock Waiting for someone (0x45CFD0), for a patient")
         self.assertIn("Looking at the love shack", labels)
+
+
+AGING_MODULE = 0x0F000000                               # "VVFP Heathen Aging.dll" loaded, for the embrace tests
+TABLE, PROOF, MUD_HUT_AREA, STORY_LISTEN = 0x0D, 0x58, 0x86, 0x27
+TOTEM_AREAS = {3: 0x31, 4: 0x32, 7: 0x35, 11: 0x34, 12: 0x49}
+LOOK_ONLY_NEVER = (SKILL_CHECK_STEP, PAYOFF_STEP, 0x12, 0x13)  # no skill check, payoff, carry or drop
+
+
+@unittest.skipIf(_skip(), _skip() or "")
+class OwnerRules1205(_Base):
+    """The owner's rules of 2026-12-05: builders practice at huts, the mud hut and totems; researchers at the research
+    table, the lab and the lab chalkboard; Parenting at the Love Shack, with a story to a Heathen child, or an
+    embrace by Heathen Aging's conception rule; the totems' own actions go on once a totem is down; the pools' pool
+    party; solved puzzles' Heathens and role 18 live the normal Heathen Life.  Every look only walks, poses and
+    talks: no skill check, payoff, carry or drop, and nothing of the believers' changes."""
+
+    def _camp(self, puzzles=OPEN_ALL, options: str = OUT_FREE) -> Camp:
+        camp = Camp(options=options)
+        for puzzle in puzzles:
+            camp.solve(puzzle)
+        return camp
+
+    def _look_only(self, text: str, steps: list) -> None:
+        types = [s[0] for s in steps]
+        for kind in LOOK_ONLY_NEVER:
+            self.assertNotIn(kind, types, text)
+
+    def _first(self, steps: list) -> tuple[int, int]:
+        return self.walks(steps)[0][1:]
+
+    def test_builders_practice_at_huts_the_mud_hut_and_standing_totems(self):
+        camp = self._camp()
+        camp.build(3, 22, 0x10)
+        camp.build(4, 23, 0x11)
+        r = camp.villager(3, skills=(0, 0, 0, 0, 80.0, 0))
+        before = camp.snapshot([(r, STRIDE)])
+        seen: dict[str, list] = {}
+        for text, steps in self.picks(camp, r, 600):
+            if text in BUILD_TEXTS:
+                self._look_only(text, steps)
+                self.assertEqual(said(steps), [text, BACK])
+                seen.setdefault(text, []).append(self._first(steps))
+            if len(seen) == 3 and min(map(len, seen.values())) >= 3:
+                break
+        self.assertEqual(set(seen), BUILD_TEXTS)
+        for x, y in seen[TEXT_HUT]:
+            self.assertIn((y // 8 - 1200 // 8) // 8, (3, 4), "a built hut's own area")
+        for x, y in seen[TEXT_FIX_MUD_HUT]:
+            self.assertTrue(_inside(self.areas[MUD_HUT_AREA], x, y), "the mud hut, area 0x86")
+        standing = [TOTEM_AREAS[p] for p in TOTEM_AREAS if p not in OPEN_ALL]
+        for x, y in seen[TEXT_FIX_TOTEM]:
+            self.assertTrue(any(_inside(self.areas[a], x, y) for a in standing), "only a totem still standing")
+        self.assertEqual(camp.snapshot([(r, STRIDE)]), before, "nothing of the believers' changed")
+
+    def test_researchers_use_the_table_the_lab_and_the_chalkboard(self):
+        camp = self._camp()
+        r = camp.villager(3, skills=(0, 0, 0, 80.0, 0, 0))
+        places = set()
+        for text, steps in self.picks(camp, r, 500):
+            if text != TEXT_LAB:
+                continue
+            self._look_only(text, steps)
+            x, y = self._first(steps)
+            for area in (TABLE, LAB, PROOF):
+                if _inside(self.areas[area], x, y):
+                    places.add(area)
+            if len(places) == 3:
+                break
+        self.assertEqual(places, {TABLE, LAB, PROOF})
+
+    def test_without_the_knowing_totem_no_research_place(self):
+        camp = self._camp(tuple(p for p in OPEN_ALL if p != 4))
+        r = camp.villager(3, skills=(0, 0, 0, 80.0, 0, 0))
+        for text, steps in self.picks(camp, r, 200):
+            if text == TEXT_LAB:
+                x, y = self._first(steps)
+                self.assertFalse(any(_inside(self.areas[a], x, y) for a in (TABLE, LAB, PROOF)))
+
+    def test_parenting_at_the_love_shack_and_a_story_for_a_heathen_child(self):
+        camp = self._camp()
+        camp.build(4, 23, 0x11)
+        r = camp.villager(3, skills=(0, 80.0, 0, 0, 0, 0))
+        child = camp.villager(5, age=200)
+        camp.put32(child + BEHAVIOUR, 0x9C)
+        believer_child = camp.villager(6, heathen=False, age=200)
+        camp.put32(believer_child + BEHAVIOUR, 0x9C)
+        story = love = None
+        for text, steps in self.picks(camp, r, 600):
+            if text == TEXT_LOVE:
+                love = steps
+            elif talk(text) == ("T18E", "V5") and story is None:
+                story = steps
+                self.assertEqual(camp.cstring(child + DOING), TEXT_LISTEN, "Listening to a story (0x4572E0)")
+                self.assertIn(child, camp.stopped)
+                x, y = self.walks(camp.steps(child))[0][1:]
+                self.assertTrue(_inside(self.areas[STORY_LISTEN], x, y), "beside the teller, area 0x27")
+            if love and story:
+                break
+        self.assertIsNotNone(love, "the Love Shack practises Parenting")
+        self.assertIsNotNone(story, "a story to the Heathen child, named")
+        self._look_only("story", story)
+        self.assertNotIn(believer_child, camp.stopped, "never a believer child")
+
+    def _aging(self, camp: Camp, answer: list[int]) -> list[tuple[int, int]]:
+        """'VVFP Heathen Aging.dll' loaded with its VvfpHeathenAgingMayEmbrace answering `answer[0]`."""
+        asked: list[tuple[int, int]] = []
+        may = camp.alloc(16)
+        camp.write(may, b"\xC3")
+        camp.stub(may, lambda p: (asked.append((p.arg(0), p.arg(1))) or answer[0], 8))
+        camp.api_handlers["GetModuleHandleA"] = lambda p: (
+            0x400000 if p.arg(0) == 0 else AGING_MODULE if p.cstring(p.arg(0)) == "VVFP Heathen Aging.dll" else 0, 4)
+        camp.api_handlers["GetProcAddress"] = lambda p: (
+            may if p.arg(0) == AGING_MODULE and p.cstring(p.arg(1)) == "VvfpHeathenAgingMayEmbrace" else 0, 8)
+        return asked
+
+    def test_an_embrace_follows_heathen_agings_rule(self):
+        camp = self._camp()
+        camp.build(4, 23, 0x11)                             # the Love Shack: Parenting picks out of camp too
+        asked = self._aging(camp, [1])
+        r = camp.villager(3, skills=(0, 80.0, 0, 0, 0, 0))
+        woman = camp.villager(4, sex=1)
+        camp.put32(woman + BEHAVIOUR, 0x9C)
+        before = camp.snapshot([(r, STRIDE), (woman, STRIDE)])
+        seen = self.picks(camp, r, 800, want=TEXT_EMBRACE + " V4")   # stops at it: the embrace still lasts
+        text, steps = seen[-1]
+        self.assertEqual(text, TEXT_EMBRACE + " V4", "Embracing, the partner named")
+        self.assertFalse([t for t, _ in seen[:-1] if t.startswith(TEXT_EMBRACE)])
+        self._look_only(text, steps)
+        self.assertIn((3, 4), asked, "Heathen Aging's rule was asked for this pair")
+        self.assertEqual(camp.cstring(woman + DOING), TEXT_WAITING, "Waiting for someone (0x45CFD0)")
+        self.assertIn(woman, camp.stopped)
+        self.assertEqual(camp.export("VvfpHeathenLifeEmbracing", 3), 4)
+        self.assertEqual(camp.export("VvfpHeathenLifeEmbracing", 4), 3)
+        self.assertEqual(camp.u32(woman + PREGNANT), 0, "an embrace never conceives")
+        self.assertEqual(camp.snapshot([(r, STRIDE), (woman, STRIDE)]), before, "nothing of the believers' changed")
+        camp.clock += 60000
+        self.assertEqual(camp.export("VvfpHeathenLifeEmbracing", 3), 0xFFFFFFFF, "it ends after a minute")
+
+    def test_no_second_embrace_while_the_first_lasts(self):
+        # (Codex, PR #937: a seeker still embracing never starts a second embrace with another partner)
+        camp = self._camp()
+        camp.build(4, 23, 0x11)
+        self._aging(camp, [1])
+        r = camp.villager(3, skills=(0, 80.0, 0, 0, 0, 0))
+        for slot in (4, 6):
+            camp.put32(camp.villager(slot, sex=1) + BEHAVIOUR, 0x9C)
+        for _ in range(800):                                 # one pick at a time: stop while the embrace lasts
+            if self.picks(camp, r, 1)[0][0].startswith(TEXT_EMBRACE):
+                break
+        else:
+            self.fail("no embrace")
+        partner = camp.export("VvfpHeathenLifeEmbracing", 3)
+        self.assertIn(partner, (4, 6))
+        for _ in range(300):
+            text, _ = self.picks(camp, r, 1)[0]
+            camp.clock -= PICK_GAP_MS                        # the clock held: the first embrace still lasts
+            self.assertFalse(text.startswith(TEXT_EMBRACE), "a second embrace while the first lasts")
+        self.assertEqual(camp.export("VvfpHeathenLifeEmbracing", 3), partner)
+        self.assertEqual(camp.export("VvfpHeathenLifeEmbracing", partner), 3)
+
+    def test_a_story_or_an_embrace_out_needs_room_for_both_under_away_max(self):
+        # (Codex, PR #937: a story and an embrace out of camp send TWO Heathens out; with away_max=1 neither starts,
+        # while the Love Shack, one Heathen out, still does)
+        camp = self._camp(options="show_percent=100\nout_percent=100\naway_max=1\nsame_action_max=64\n")
+        camp.build(4, 23, 0x11)
+        self._aging(camp, [1])
+        r = camp.villager(3, skills=(0, 80.0, 0, 0, 0, 0))
+        woman = camp.villager(4, sex=1)
+        camp.put32(woman + BEHAVIOUR, 0x9C)
+        child = camp.villager(5, age=200)
+        camp.put32(child + BEHAVIOUR, 0x9C)
+        texts = [t for t, _ in self.picks(camp, r, 800)]
+        self.assertIn(TEXT_LOVE, texts, "one Heathen out still goes")
+        self.assertFalse([t for t in texts if t.startswith(TEXT_EMBRACE)], "an embrace out would make two out")
+        self.assertFalse([t for t in texts if t.startswith("T18E")], "a story would make two out")
+        self.assertNotIn(child, camp.stopped)
+        self.assertNotIn(woman, camp.stopped)
+
+    def test_no_embrace_when_the_rule_says_no_the_same_sex_or_without_heathen_aging(self):
+        for case in ("no", "same sex", "not loaded"):
+            with self.subTest(case=case):
+                camp = self._camp()
+                camp.build(4, 23, 0x11)
+                asked = self._aging(camp, [0 if case == "no" else 1]) if case != "not loaded" else []
+                r = camp.villager(3, skills=(0, 80.0, 0, 0, 0, 0))
+                other = camp.villager(4, sex=0 if case == "same sex" else 1)
+                camp.put32(other + BEHAVIOUR, 0x9C)
+                texts = [t for t, _ in self.picks(camp, r, 300)]
+                self.assertFalse([t for t in texts if t.startswith(TEXT_EMBRACE)])
+                if case == "same sex":
+                    self.assertEqual(asked, [], "a pair of one sex is never asked")
+                if case == "no":
+                    self.assertIn((3, 4), asked)
+
+    def test_the_totems_actions_go_on_once_the_totem_is_down(self):
+        """At 27% of each action's stock share of the tribe (28 camp Heathens: health chanting 2, bathing 2,
+        devouring noni 3, the guards 1 each): about 8.7% of an adult's picks for the five below."""
+        camp = self._camp(OPEN_ALL + (PAIN_TOTEM, 3))
+        r = camp.villager(3)
+        before = camp.snapshot([(r, STRIDE)])
+        texts = []
+        for text, steps in self.picks(camp, r, 1200):
+            texts.append(text)
+            if text in TOTEM_TEXTS:
+                self._look_only(text, steps)
+                self.assertEqual(said(steps), [text, BACK])
+        self.assertEqual(set(texts) & TOTEM_TEXTS, TOTEM_TEXTS)
+        share = sum(t in TOTEM_TEXTS for t in texts) / len(texts)
+        self.assertGreater(share, 0.05, share)
+        self.assertLess(share, 0.13, share)
+        self.assertEqual(camp.snapshot([(r, STRIDE)]), before, "no noni taken, nothing of the believers' changed")
+
+    def test_no_totem_action_while_the_totems_stand_or_for_a_retired_elder(self):
+        camp = self._camp(())
+        r = camp.villager(3)
+        self.assertFalse({t for t, _ in self.picks(camp, r, 400)} & TOTEM_TEXTS)
+        camp = self._camp(OPEN_ALL + (PAIN_TOTEM, 3))
+        elder = camp.villager(4, age=1000)
+        self.assertFalse({t for t, _ in self.picks(camp, elder, 400)} & TOTEM_TEXTS)
+
+    def test_a_pool_party_when_four_other_heathens_are_in_the_pools(self):
+        camp = self._camp()
+        soakers = [camp.villager(4 + k) for k in range(4)]
+        for h in soakers:
+            self.assertEqual(self.picks(camp, h, 400, want=TEXT_POOLS, untrained=True)[-1][0], TEXT_POOLS)
+        r = camp.villager(3)
+        for text, steps in self.picks(camp, r, 400, untrained=True):
+            self.assertNotEqual(text, TEXT_POOLS, "with four in the pools a fifth joins the party")
+            if text == TEXT_POOL_PARTY:
+                break
+        else:
+            self.fail("no pool party")
+        self.assertEqual(said(steps), [TEXT_POOL_PARTY, BACK])
+        self.assertEqual(sum(s[0] == SWIM_STEP for s in steps), 5, "five soaks (0x45C070)")
+        self._look_only(text, steps)
+
+    def test_a_pool_party_starts_under_the_default_same_action_cap(self):
+        # (Codex, PR #937: with the default same_action_max the soakers stop at the cap, so the party is decided
+        # before the cap -- the Heathen who finds the pools full of soakers makes it a party)
+        camp = self._camp(options="show_percent=100\nout_percent=100\n")
+        got = []
+        for k in range(6):
+            h = camp.villager(3 + k)
+            text = ""
+            for _ in range(600):                               # one pick at a time: a soaker stays on its soak
+                text, steps = self.picks(camp, h, 1, untrained=True)[0]
+                if text in (TEXT_POOLS, TEXT_POOL_PARTY):
+                    break
+            got.append(text)
+            if text == TEXT_POOL_PARTY:
+                self.assertEqual(said(steps), [TEXT_POOL_PARTY, BACK])
+                self._look_only(text, steps)
+                break
+        self.assertEqual(got[-1], TEXT_POOL_PARTY, got)
+        self.assertGreaterEqual(len(got), 3, "at least two soaking first")
+        self.assertEqual(set(got[:-1]), {TEXT_POOLS}, got)
+
+    def test_a_child_never_soaks_or_bathes(self):
+        camp = self._camp()
+        camp.teacher = 1
+        child = camp.villager(3, age=200)
+        texts = {t for t, _ in self.picks(camp, child, 200)}
+        self.assertFalse(texts & {TEXT_POOLS, TEXT_POOL_PARTY, "T20F"})
+
+    def test_role_18_and_a_solved_puzzles_heathen_live_the_heathen_life(self):
+        camp = self._camp()
+        r = camp.villager(3, role=18)
+        self.assertTrue({t for t, _ in self.picks(camp, r, 60)} - {""}, "role 18 (0x469F20) is ordinary")
+        camp = self._camp()
+        p = camp.villager(4, role=12)                       # the puzzle 1 Heathen
+        self.assertEqual({t for t, _ in self.picks(camp, p, 60)}, {""}, "vanilla until the puzzle is solved")
+        camp.solve(1)
+        self.assertTrue({t for t, _ in self.picks(camp, p, 60)} - {""}, "its replacement then lives the Heathen Life")
 
 
 DROP, DROP_SITE, DROP_SITE_STOCK = 0x443BF0, 0x443D1A, bytes.fromhex("83BEFC1C00000C752A")
