@@ -82,6 +82,10 @@ CHECKED = {
     # src/vv_parents_follow_sex.py CHECKED, word for word (the owner, 2026-11-27).
     "parents_sex": "the parents of every child in the save and the Birth, History, Population and Unaccounted "
                    "records, against the sex the save and the logs record for each parent, and the player's answers",
+    # src/vv_missing_deaths.py CHECKED, word for word (the owner, 2026-12-06).
+    "missing_deaths": "the villagers each Village History snapshot holds against the next ones (under their name and "
+                      "looks, renamed or with new looks), the Death and Disappeared records, the save's graves and "
+                      "the Shrine to the Ancestors",
 }
 ADDED = {"sex": "Sex added", "special": "Special villager added", "custom": "Custom title added",
          "mask": "Mask added", "born_as": "Born as added", "golden": "Golden Child's Birth added",
@@ -97,6 +101,7 @@ ADDED = {"sex": "Sex added", "special": "Special villager added", "custom": "Cus
          "apprentice": "Grave line rewritten as the game draws it",
          "esteemed": "Esteemed Elder title given",
          "parents_sex": "Parents put by their sex",
+         "missing_deaths": "Missing Death or Disappeared record added",
          "reconcile": "Answered"}
 REMOVE_IT = "Remove"
 KEEP_IT = "Keep it"
@@ -2004,6 +2009,13 @@ def write_elder_graves(folder: Path, game: int, slot: int, kinds: list[Kind], ch
         raise tools.LogToolError(str(exc)) from exc
 
 
+def _plan_missing_deaths(folder: Path, game: int, slot: int) -> Kind:
+    """Every villager the Village History shows gone with no Death or Disappeared record (the owner, 2026-12-06:
+    "every villager heathen of believer needs to be logged so Revive works"; src/vv_missing_deaths.py)."""
+    import vv_missing_deaths
+    return vv_missing_deaths.plan_kind(folder, game, slot)
+
+
 def plan(folder: Path, game: int, slot: int, game_folders: list[Path] | None = None, rec=None) -> list[Kind]:
     """Everything older records of this slot's village lack, kind by kind.  Reads only.  `game_folders`:
     where the game's exe may be (the repair window's), for what depends on its patches.  `rec`: a
@@ -2026,6 +2038,7 @@ def plan(folder: Path, game: int, slot: int, game_folders: list[Path] | None = N
         plan_faction(folder, game, slot, people, current),
         plan_lost(folder, game, slot),
         plan_left_tribe(folder, game, slot),
+        _plan_missing_deaths(folder, game, slot),
         plan_born_arrived(folder, game, slot),
         plan_birth_numbers(folder, game, slot),
         plan_apprentice(folder, game, slot, game_folders),
@@ -2471,4 +2484,13 @@ def apply(folder: Path, kinds: list[Kind], chosen: set[str],
                 raise tools.LogToolError(f"{path.name} could not be given the Golden Child's mark ({exc}).") from exc
             done.setdefault(kind.id, []).append(tools.WordFix(str(path.relative_to(folder)), 1,
                                                               backup.name if backup else "(a new file)"))
+    # New Believers: the graves at the Shrine to the Ancestors the player chose for Heathens gone with no record
+    # (src/vv_missing_deaths.py), after their records are in.
+    for kind in kinds:
+        if kind.id in chosen and kind.context.get("shrine"):
+            import vv_missing_deaths
+            added, copy = vv_missing_deaths.write_shrine(folder, kind, answers)
+            if added:
+                shrine = kind.context["shrine"]["path"]
+                done.setdefault(kind.id, []).append(tools.WordFix(str(Path(shrine).relative_to(folder)), added, copy))
     return done

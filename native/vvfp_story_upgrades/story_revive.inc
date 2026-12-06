@@ -114,7 +114,12 @@
    -55).  0: they come back as believers.  The owner decides (2026-11-23 question). */
 #define RV_HEATHENS_STAY_HEATHENS 1
 
-enum { RV_DEATH = 1, RV_GONE = 2 };
+/* RV_LOST: an "Unaccounted <n>" record, "Left the village with no Death or Disappeared record" -- a villager the
+   save-time reconciliation found gone with no other record ("VVFP Cause of Death.dll" cod_roster.inc), listed so
+   Revive can bring them back (the owner, 2026-12-06: "every villager heathen of believer needs to be logged so
+   Revive works"). */
+enum { RV_DEATH = 1, RV_GONE = 2, RV_LOST = 3 };
+#define RV_LOST_WHAT "Left the village with no Death or Disappeared record"
 
 /* What a purchase came to (the probes' answer). */
 enum {
@@ -129,13 +134,13 @@ enum {
 };
 
 typedef struct {
-    int kind;                         /* RV_DEATH / RV_GONE */
-    int number;                       /* "Death <n>"; 0 for Disappeared */
+    int kind;                         /* RV_DEATH / RV_GONE / RV_LOST */
+    int number;                       /* "Death <n>" or "Unaccounted <n>"; 0 for Disappeared */
     char name[RV_NAME];
     int age;                          /* at death, age units; -1 unknown */
     int sex;                          /* STORY_SEX_*; 0 unknown */
     int head, body;                   /* -1 unknown */
-    char *cause;                      /* Cause of death / What happened, whole (process heap; NULL unknown) */
+    char *cause;                      /* Cause of death / What happened / What, whole (process heap; NULL unknown) */
     char grave_line[48];              /* the Death record's "Grave:" */
     char epitaph[96];                 /* the longest a grave or the epitaphs file keeps: 80 (grave_backfill.h) */
     char title[32];                   /* Custom title */
@@ -390,6 +395,31 @@ static int rv_same_person(const rv_person *x, const rv_person *y);
 static void rv_close(rv_person *p, int prefs_known) {
     int i;
     p->prefs_known = prefs_known;
+    if (p->kind == RV_LOST) {
+        /* An Unaccounted record is listed only for one who left with no record ("Back in the village" and
+           "Arrived" are not departures), and never for one a Death or Disappeared record already lists: those
+           are read first (rv_load), and any of them of the same person -- no younger than they were last seen
+           -- wins, whenever it was written. */
+        int drop = p->cause == NULL || lstrcmpA(p->cause, RV_LOST_WHAT) != 0;
+        for (i = 0; i < rv_count - 1 && !drop; ++i) {
+            const rv_person *q = &rv_people[i];
+            drop = q->kind != RV_LOST && rv_same_person(q, p) && (q->age < 0 || p->age < 0 || p->age <= q->age);
+        }
+        if (drop) {
+            rv_forget(p);
+            --rv_count;               /* `p` is the last one read */
+            return;
+        }
+        for (i = 0; i < rv_count - 1; ++i) {
+            if (rv_people[i].kind == RV_LOST && rv_same_person(&rv_people[i], p)) {
+                rv_forget(&rv_people[i]);   /* an older Unaccounted record of the same person: the newest is kept */
+                memmove(&rv_people[i], &rv_people[i + 1], (size_t)(rv_count - 1 - i) * sizeof(rv_person));
+                --rv_count;
+                return;
+            }
+        }
+        return;
+    }
     for (i = 0; i < rv_count - 1; ++i) {
         if (rv_same_person(&rv_people[i], p)) {
             rv_forget(&rv_people[i]);
@@ -400,7 +430,9 @@ static void rv_close(rv_person *p, int prefs_known) {
     }
 }
 
-/* Every Death and Disappeared record of `text` (a whole log file, NUL-terminated), appended in order. */
+/* Every Death and Disappeared record of `text` (a whole log file, NUL-terminated), appended in order -- and, read
+   from the Unaccounted Villagers log, every "Unaccounted <n>" record (RV_LOST; rv_close keeps only the ones that
+   left with no record). */
 static void rv_parse_deaths(const ce_adapter *a, const char *text, int length) {
     const char *cursor = text, *end = text + length;
     static char line[8192];          /* a Custom Island Event's cause is up to 4,095 characters */
@@ -437,6 +469,13 @@ static void rv_parse_deaths(const ce_adapter *a, const char *text, int length) {
                 if (p != NULL) {
                     rv_begin(p, RV_GONE, 0);
                 }
+            } else if (strncmp(line, "Unaccounted ", 12) == 0 && line[12] >= '0' && line[12] <= '9') {
+                int number = 0;           /* the Unaccounted Villagers log (rv_load) */
+                (void)rv_number(line + 12, &number);
+                p = rv_room();
+                if (p != NULL) {
+                    rv_begin(p, RV_LOST, number);
+                }
             }
             continue;
         }
@@ -449,7 +488,8 @@ static void rv_parse_deaths(const ce_adapter *a, const char *text, int length) {
             (void)rv_number(v, &p->age);
         } else if ((v = rv_field(line, "  Sex: ")) != NULL) {
             p->sex = lstrcmpA(v, "Male") == 0 ? STORY_SEX_MALE : lstrcmpA(v, "Female") == 0 ? STORY_SEX_FEMALE : 0;
-        } else if ((v = rv_field(line, "  Cause of death: ")) != NULL || (v = rv_field(line, "  What happened: ")) != NULL) {
+        } else if ((v = rv_field(line, "  Cause of death: ")) != NULL || (v = rv_field(line, "  What happened: ")) != NULL
+                   || (p->kind == RV_LOST && (v = rv_field(line, "  What: ")) != NULL)) {
             rv_forget(p);
             p->cause = rv_dup(v);
         } else if ((v = rv_field(line, "  Grave: ")) != NULL) {
@@ -969,9 +1009,12 @@ static int rv_snap_is(const ce_adapter *a, int game, const rv_person *p, const v
     char name[RV_NAME];
     const int *likes, *dislikes;
     int age = vv_rs_int(e, l->age, -1);
-    /* A capture holds the age at the departure; a backfill the age when its source was saved (no later). */
+    /* A capture holds the age at the departure; a backfill the age when its source was saved (no later).  An
+       Unaccounted record (RV_LOST) holds the age at the last save they were in, so a capture of them is no
+       younger, and the one made from that save (cod_revive.inc revive_note_unaccounted) no older. */
     if (p->age < 0 || p->sex == 0 || p->head < 0 || p->body < 0
-        || (e->source == VV_RS_CAPTURED ? age != p->age : age < 0 || age > p->age)
+        || (e->source == VV_RS_CAPTURED ? (p->kind == RV_LOST ? age < p->age : age != p->age)
+                                        : age < 0 || age > p->age)
         || vv_rs_int(e, l->head, -1) != p->head
         || vv_rs_int(e, l->body, -1) != p->body
         || vv_rs_int(e, l->sex, -99) != (p->sex == STORY_SEX_MALE ? a->sex_male : a->sex_female)) {
@@ -1611,6 +1654,8 @@ static void rv_load(int game) {
     rv_load_snaps(game, slot);        /* first: the logs then reuse the read buffer */
     rv_merge_pending(game);           /* ...and those not saved yet (VVFP Cause of Death.dll) */
     rv_each_log(a, slot, L"Deaths and Disappearances", L"Deaths", rv_parse_deaths);
+    /* ...then those who left with no record (RV_LOST), after every Death and Disappeared record (rv_close). */
+    rv_each_log(a, slot, L"Unaccounted Villagers", NULL, rv_parse_deaths);
     if (rv_count > 0) {
         rv_each_log(a, slot, L"Tribe History", NULL, rv_parse_history);
     }
@@ -1893,7 +1938,8 @@ static void rv_row_text(const rv_person *p, char *out, int size) {
                 : p->sex == STORY_SEX_FEMALE ? "female"
                                              : vvfp_tr("vvfp.story/story_revive.rv_row_text.s1", "sex unknown", 40),
                 p->kind == RV_DEATH ? vvfp_tr("vvfp.story/story_revive.rv_row_text.s2", "died at", 40)
-                                    : vvfp_tr("vvfp.story/story_revive.rv_row_text.s3", "vanished at", 40),
+                : p->kind == RV_LOST ? vvfp_tr("vvfp.story/story_revive.rv_row_text.s8", "last seen at", 40)
+                                     : vvfp_tr("vvfp.story/story_revive.rv_row_text.s3", "vanished at", 40),
                 p->age >= 0 ? years : vvfp_tr("vvfp.story/story_revive.rv_row_text.s4", "an unknown age", 60),
                 p->refusal != NULL ? vvfp_tr("vvfp.story/story_revive.rv_row_text.s5", " - can not come back", 60)
                 : p->heathen ? vv5_isolan(cg_guardians_on(), vvfp_tr("vvfp.story/story_revive.rv_row_text.s6", " - a Heathen", 40))
@@ -1982,11 +2028,16 @@ static void rv_details(int game, const ce_adapter *a, const rv_person *p, char *
                 : p->sex == STORY_SEX_FEMALE ? "Female" : "unknown");
     rv_add(out, size, line);
     rv_years(p->age, years);
-    wsprintfA(line, "%s: %s\r\n", p->kind == RV_DEATH ? vvfp_tr("vvfp.story/story_revive.rv_details.s1", "Age at death", 120) : vvfp_tr("vvfp.story/story_revive.rv_details.s2", "Age when they vanished", 120),
+    wsprintfA(line, "%s: %s\r\n", p->kind == RV_DEATH ? vvfp_tr("vvfp.story/story_revive.rv_details.s1", "Age at death", 120)
+                                  : p->kind == RV_LOST ? vvfp_tr("vvfp.story/story_revive.rv_details.s39", "Age when last seen at a save", 120)
+                                                       : vvfp_tr("vvfp.story/story_revive.rv_details.s2", "Age when they vanished", 120),
                 years);
     rv_add(out, size, line);
     if (p->kind == RV_DEATH) {
         rv_add_ds(out, size, vvfp_tr("vvfp.story/story_revive.rv_details.s3", "Death record: Death %d\r\nCause of death: %s\r\n", 400), p->number,
+                  p->cause != NULL && p->cause[0] ? p->cause : "unknown");
+    } else if (p->kind == RV_LOST) {
+        rv_add_ds(out, size, vvfp_tr("vvfp.story/story_revive.rv_details.s40", "Record: Unaccounted %d\r\nWhat: %s\r\n", 400), p->number,
                   p->cause != NULL && p->cause[0] ? p->cause : "unknown");
     } else {
         rv_add_s(out, size, vvfp_tr("vvfp.story/story_revive.rv_details.s4", "Record: Disappeared\r\nWhat happened: %s\r\n", 400),
@@ -2091,13 +2142,19 @@ static void rv_details(int game, const ce_adapter *a, const rv_person *p, char *
         } else {
             lstrcpyA(when, "unknown");
         }
-        wsprintfA(line, vvfp_tr("vvfp.story/story_revive.rv_details.s31", "\r\nKept afterwards by Repair Saves & Logs, from %s saved %s: their name, sex, looks, family, parents, likes and dislikes exactly; their skills, job preference and titles %s.\r\n", 600),
-                  e->source == VV_RS_FROM_SAVE ? vvfp_tr("vvfp.story/story_revive.rv_details.s32", "the copy of their record the save still held", 120)
-                                                : vvfp_tr("vvfp.story/story_revive.rv_details.s33", "a backup of the save", 120),
-                  when,
-                  (e->exact & VV_RS_EXACT_LATER) ? vvfp_tr("vvfp.story/story_revive.rv_details.s34", "as they were at the end", 120)
-                                                 : vvfp_tr("vvfp.story/story_revive.rv_details.s35", "as they were then (they may have grown since)", 120));
-        rv_add(out, size, line);
+        if (p->kind == RV_LOST && e->source == VV_RS_FROM_SAVE) {
+            /* Made from the last save they were in (cod_revive.inc revive_note_unaccounted). */
+            rv_add_s(out, size, vvfp_tr("vvfp.story/story_revive.rv_details.s41", "\r\nKept from the last save they were in (%s): their name, sex, looks, family, parents, likes and dislikes exactly; their skills, job preference and titles as they were then (they may have grown since).\r\n", 600),
+                     when);
+        } else {
+            wsprintfA(line, vvfp_tr("vvfp.story/story_revive.rv_details.s31", "\r\nKept afterwards by Repair Saves & Logs, from %s saved %s: their name, sex, looks, family, parents, likes and dislikes exactly; their skills, job preference and titles %s.\r\n", 600),
+                      e->source == VV_RS_FROM_SAVE ? vvfp_tr("vvfp.story/story_revive.rv_details.s32", "the copy of their record the save still held", 120)
+                                                    : vvfp_tr("vvfp.story/story_revive.rv_details.s33", "a backup of the save", 120),
+                      when,
+                      (e->exact & VV_RS_EXACT_LATER) ? vvfp_tr("vvfp.story/story_revive.rv_details.s34", "as they were at the end", 120)
+                                                     : vvfp_tr("vvfp.story/story_revive.rv_details.s35", "as they were then (they may have grown since)", 120));
+            rv_add(out, size, line);
+        }
     } else if (p->snap >= 0) {
         rv_add(out, size, vvfp_tr("vvfp.story/story_revive.rv_details.s36", "\r\nEvery detail was kept at their death: they come back with their own looks, family, parents, likes, dislikes, skills, job preference and titles, and what the patcher keeps for them. Only their age, health and what they were doing start fresh.\r\n", 600));
     } else if (p->snap_ambiguous) {

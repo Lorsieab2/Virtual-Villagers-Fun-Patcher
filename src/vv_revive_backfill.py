@@ -392,33 +392,47 @@ class Departed:
 def departed(folder: Path, game: int, slot: int) -> list[Departed]:
     """Each person of the Deaths and Disappeared records, once (their newest record; repeats are repeats)."""
     import vv_log_additions as additions
-    import vv_log_tools as tools
-    from vv_lost_titles import PREFERENCES
-    words = {w: k for k, w in enumerate(PREFERENCES[game])}
-    male, female = SEX_VALUES[game]
     found: dict[tuple, Departed] = {}
     for b in additions.person_blocks(folder, slot, game):
-        if not (b.heading.startswith("Death ") or b.heading.startswith("Disappeared")):
+        person = _departed_of(game, b)
+        if person is not None:
+            found[(person.name, person.sex, person.head, person.body, person.likes, person.dislikes)] = person
+    return list(found.values())                 # the newest record of each person wins
+
+
+def _departed_of(game: int, b) -> Departed | None:
+    """A Death or Disappeared record's person, or None (another record, or one without its sex, looks or age)."""
+    import vv_log_tools as tools
+    from vv_lost_titles import PREFERENCES
+    if not (b.heading.startswith("Death ") or b.heading.startswith("Disappeared")):
+        return None
+    words = {w: k for k, w in enumerate(PREFERENCES[game])}
+    male, female = SEX_VALUES[game]
+    name, head, body = b.identity
+    sex = {"Male": male, "Female": female}.get(b.value("Sex") or "")
+    age = b.value("Age at death") or b.value("Age")
+    if not name or head is None or body is None or sex is None or not age or not age.lstrip("-").isdigit():
+        return None
+    prefs = []
+    for label in ("Likes", "Dislikes"):
+        value = b.value(label)
+        if value is None:
+            prefs.append(None)
             continue
-        name, head, body = b.identity
-        sex = {"Male": male, "Female": female}.get(b.value("Sex") or "")
-        age = b.value("Age at death") or b.value("Age")
-        if not name or head is None or body is None or sex is None or not age or not age.lstrip("-").isdigit():
-            continue
-        prefs = []
-        for label in ("Likes", "Dislikes"):
-            value = b.value(label)
-            if value is None:
-                prefs.append(None)
-                continue
-            ws = tools.preference_words(value)
-            prefs.append(tuple(sorted(words[w] for w in ws)) if all(w in words for w in ws) else None)
-        father = (b.value("Father", "    ") or "").strip()
-        mother = (b.value("Mother", "    ") or "").strip()
-        person = Departed(name, sex, int(age), head, body, prefs[0], prefs[1],
-                          "" if father == "(none)" else father, "" if mother == "(none)" else mother, b.heading)
-        found[(name, sex, head, body, person.likes, person.dislikes)] = person   # the newest record wins
-    return list(found.values())
+        ws = tools.preference_words(value)
+        prefs.append(tuple(sorted(words[w] for w in ws)) if all(w in words for w in ws) else None)
+    father = (b.value("Father", "    ") or "").strip()
+    mother = (b.value("Mother", "    ") or "").strip()
+    return Departed(name, sex, int(age), head, body, prefs[0], prefs[1],
+                    "" if father == "(none)" else father, "" if mother == "(none)" else mother, b.heading)
+
+
+def departed_from_record(game: int, text: str) -> Departed | None:
+    """The person of a Death or Disappeared record's text not yet in a log (src/vv_missing_deaths.py dry_run)."""
+    import vv_log_additions as additions
+    found = additions.blocks(Path(f"Virtual Villagers {game} Deaths Log 1.txt"), text.split("\n"))
+    people = [p for p in (_departed_of(game, b) for b in found) if p is not None]
+    return people[0] if len(people) == 1 else None
 
 
 def _is(person: Departed, s: Snapshot, exact_age: bool) -> bool:
@@ -461,8 +475,9 @@ def _keep(game: int, data: bytes) -> bytes:
     return b"".join(data_at(game, data, o, n) for o, n in keep)
 
 
-def plan(folder: Path, game: int, slot: int) -> tuple[list[Snapshot], Result]:
-    """What a backfill would add (reads only)."""
+def plan(folder: Path, game: int, slot: int, extra: list[Departed] | None = None) -> tuple[list[Snapshot], Result]:
+    """What a backfill would add (reads only).  `extra`: people of records not yet written (a dry run of the
+    missing departure records, src/vv_missing_deaths.py), after the logs' own."""
     target = path(folder, game, slot)
     result = Result(target, False)
     existing: list[Snapshot] = []
@@ -472,7 +487,7 @@ def plan(folder: Path, game: int, slot: int) -> tuple[list[Snapshot], Result]:
             result.note = "the Revive Snapshots file is not one this version reads; it was left as it is"
             return [], result
         existing = parsed
-    people = departed(folder, game, slot)
+    people = departed(folder, game, slot) + list(extra or ())
     srcs = sources(folder, game, slot)
     used: set[tuple[int, int]] = set()
     added: list[Snapshot] = []
