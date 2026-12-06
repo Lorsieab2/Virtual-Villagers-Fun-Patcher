@@ -69,6 +69,14 @@ def write(folder: Path, relative: str, text: str) -> Path:
     return path
 
 
+def own_deaths(folder: Path, game: int) -> Path:
+    """The slot's own Deaths log the repair appends to (src/vv_save_layout.py slot_log_folder) -- never a copy of
+    one in the backup Repair makes first, which a search of the folder may find first."""
+    import vv_save_layout
+    return (vv_save_layout.slot_log_folder(folder, "Deaths and Disappearances", 1)
+            / f"Virtual Villagers {game} Deaths Log 1.txt")
+
+
 class Fixture:
     """A village of one game: three snapshots, the Chief gone after the first (Poi's shape)."""
 
@@ -121,7 +129,7 @@ class Departures(unittest.TestCase):
                 result = tools.approve_repair(folder, game, 1, FakeProcesses(), NOW, chosen={md.KIND_ID},
                                               answers={}, kinds=additions.plan(folder, game, 1), rearm=False)
                 self.assertEqual(result.added[md.KIND_ID][0].count, 1)
-                own = next(p for p in folder.rglob(f"Virtual Villagers {game} Deaths Log 1.txt") if p != f.deaths)
+                own = own_deaths(folder, game)
                 written = own.read_bytes().decode("latin-1")
                 self.assertIn("Disappeared\r\n  Name: Poi Kaikala\r\n", written)
                 self.assertTrue(written.startswith(VILLAGE), "the village's header leads the slot's new log")
@@ -277,7 +285,7 @@ class Departures(unittest.TestCase):
         self.assertEqual(struct.unpack_from("<5i", entry, 0x1C), (1380, 11, 25, 0, 100))
         self.assertEqual(struct.unpack_from("<i", entry, 0x34)[0], -1, "the cause is not known")
         self.assertTrue(md._entry_valid(entry))
-        own = next(p for p in self.folder.rglob("Virtual Villagers 5 Deaths Log 1.txt") if p != f.deaths)
+        own = own_deaths(self.folder, 5)
         written = own.read_bytes().decode("latin-1")
         self.assertIn("Death 1\r\n  Name: Poi Kaikala\r\n", written)
         self.assertIn("  Grave: the Shrine to the Ancestors (Master Farmer)\r\n", written)
