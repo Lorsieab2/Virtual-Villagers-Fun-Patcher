@@ -2631,6 +2631,26 @@ class TotemsAndPuzzleReplacements1206(_Base):
                 else:
                     self.assertEqual(died, HE_LIFE_DIES, "every other later holder starves as a normal Heathen")
 
+    def test_a_solved_chief_never_retires(self):
+        """The owner, 2026-12-05: "The Chief: never retires and dies only of old age".  Past the game's elder age
+        (1,000 at Medicine 1, 0x46F790) the Chief -- the real one once his puzzle (16) is solved, or one for show
+        (HE_LIFE_HELD) -- still goes to a job's place and takes the totems' actions; an ordinary elder retires."""
+        work = {TEXT_LAB} | set(PRACTICE.values())
+        for kind in ("real", "for show", "ordinary elder"):
+            with self.subTest(kind=kind):
+                camp = Camp(options=OUT_FREE)
+                for puzzle in OPEN_ALL + (16, PAIN_TOTEM, HUNGRY_TOTEM):
+                    camp.solve(puzzle)
+                r = camp.villager(3, age=1200, role=13 if kind == "real" else 0, skills=(0, 0, 0, 80.0, 0, 0))
+                if kind == "for show":
+                    camp.unit(r, HE_LIFE_UNIT | HE_LIFE_ROW | HE_LIFE_HELD)
+                texts = {t for t, _ in self.picks(camp, r, 1200, advance=kind != "for show")}
+                if kind == "ordinary elder":
+                    self.assertFalse(texts & (work | TOTEM_TEXTS), "retired: leisure only")
+                else:
+                    self.assertTrue(texts & work, ("a job's place", texts))
+                    self.assertTrue(texts & TOTEM_TEXTS, ("the totems' actions", texts))
+
 
 if __name__ == "__main__":
     unittest.main()

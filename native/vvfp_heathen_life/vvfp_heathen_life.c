@@ -20,7 +20,8 @@
       believers' half of the unit (0x472EA0..0x472FC1), every chance drawn from this companion's own xorshift
       (native/shared/slider_scale.h's rule: the game's rand is never drawn more or less often):
         sickness damage   (0x472EA0..0x472ED1) on a roll of 60 or less in 100, when health is over 20 or a second
-                          roll is 30 or less: -1 health.  A protected Heathen (the Chief, real or for show: held()) never goes below the floor (decision 8: 21, the options file's sick_floor; the
+                          roll is 30 or less: -1 health.  A protected Heathen (the Chief, real or for show:
+                          held()) never goes below the floor (decision 8: 21, the options file's sick_floor; the
                           game's "low health" line is 20) and never dies of it; an ordinary one can, and starves as
                           believers do (DEATHS AND THE FOOD, at life_unit);
         recovery          (0x472F44..0x472F77) a Heathen who is not sick gains 1 health (an elder, 0x46F790, only on
@@ -2573,6 +2574,13 @@ static int held(int index, const unsigned char *record) {
     return !(role >= 14 && role <= 16) && g_held_who[index] == identity(record) && g_held[index];
 }
 
+/* An elder who has retired to the encampment: every elder but the Chief, real or for show (the owner, 2026-12-05:
+   "The Chief: never retires and dies only of old age"; the real one, 13, reaches here only once his puzzle is
+   solved). */
+static int retired_elder(int index, const unsigned char *record) {
+    return elder(record) && (index < 0 || !held(index, record));
+}
+
 /* An ordinary adult Heathen below the elder age who holds no Chief's or Master's role: one who has a job. */
 static int job_holder(int index, const unsigned char *r) {
     return heathen(r) && living(r) && ordinary(r) && i32(r, R_AGE) >= ADULT && !elder(r) && !held(index, r);
@@ -2707,7 +2715,7 @@ static int pool_party(int *room) {
 static int show(unsigned char *record, int out) {
     int open[ACT_COUNT], areas[ACT_COUNT], count = 0, choice, area, age = i32(record, R_AGE), k, act;
     int tribe, away, same, trains = training(record), best = best_skill(record), may_go_out = out, build_kind = 0;
-    int index = rec_index(record), retired = elder(record), party = 0;
+    int index = rec_index(record), retired = retired_elder(index, record), party = 0;
     unsigned char *partner, *child = NULL;
     if (index >= 0 && job_holder(index, record)) {
         best = choose_job(record, index, best);           /* the job held (THE EVEN SHARE OF JOBS) */
@@ -2977,7 +2985,7 @@ static int __cdecl pick(unsigned char *record) {
         /* THE TOTEMS' OWN ACTIONS GO ON: rolled on every adult pick (not a retired elder's), at the totem's own
            share of the tribe's picks, whatever the time out says, while fewer than away_cap() are out and the
            options file's outing_cooldown (if any) has passed. */
-        if (rested && !elder(record) && (act = totem_act()) >= 0) {
+        if (rested && !retired_elder(index, record) && (act = totem_act()) >= 0) {
             tally(&tribe, &away, &same, ACT_TOTEM);
             if (away < away_cap(tribe)) {
                 look_totem_act(record, act);

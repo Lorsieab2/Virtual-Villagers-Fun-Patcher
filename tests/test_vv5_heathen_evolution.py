@@ -1604,6 +1604,7 @@ class LifeBridge(unittest.TestCase):
                 skills = struct.unpack("<6f", v.read(heir + SKILLS, 24))
                 self.assertIn(100.0 if role == 13 else 90.0, skills, "the heir took the role for show (pass_role)")
                 v.life_calls.clear()
+                v.look(3)                                 # Heathen Life is reached from the periodic look (evo_pass)
                 v.put32(heir + AGE, v.i32(heir, PROCESSED) + 1)
                 v.life_tick()
                 self.assertIn((heir, 0x101 | held), v.life_calls, "the heir for show")
