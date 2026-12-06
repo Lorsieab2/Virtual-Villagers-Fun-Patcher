@@ -2668,10 +2668,10 @@ class ShowDislikes(_Base):
     0x38 nowhere else, so a partner who dislikes talking still listens.  No likes boost: stock has none."""
 
     def _counts(self, dislikes=(4, 5, 6), partner_dislikes=(4, 5, 6), count: int = 1200) -> dict:
-        camp = Camp(options=OUT_FREE)
+        camp = Camp(options=FREE)                           # half out (Dancing, Relaxing), half at the camp (a chat)
         for puzzle in OPEN_ALL:
             camp.solve(puzzle)
-        for k in range(12):                                 # each partner listens once (see the seven texts test)
+        for k in range(12):                               # each partner listens once (see the seven texts test)
             camp.put32(camp.villager(4 + k, dislikes=partner_dislikes) + BEHAVIOUR, 0x9C)
         r = camp.villager(3, dislikes=dislikes)
         got = {"dance": 0, "relax": 0, "chat": 0}
