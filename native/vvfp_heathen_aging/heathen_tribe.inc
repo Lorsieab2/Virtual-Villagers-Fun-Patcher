@@ -78,7 +78,9 @@
      (VvfpCauseHeathenMask, marked a Heathen, the skill named); a convert keeps it as a believer (Heathens Keep
      Their Masks), the conversion's own records saying so.
      Titles are the game's: a Heathen master of the camp shows "Master <skill>" by the panel's rank (with Esteemed
-     Elders' row a Heathen is never an Esteemed Elder), the puzzle Heathens their own titles.
+     Elders' row a Heathen is never an Esteemed Elder), the puzzle Heathens their own titles -- except the purple
+     Devotion master's, set through Story Upgrades (devotee_titled below): "Esteemed Isolan Devotee" for the first
+     one ever, "Isolan Master Devotee" later, "Heathen Master Devotee" without the Guardians of Isola Rewrite.
 
    The tribe file: Data\Heathen Tribe\Heathen Tribe - Save <S>.dat (heathen_evo.h section 5), written through
    sidecar_io.h; the Rascal caps drawn once from this companion's own numbers; the timers' waits left and the
@@ -138,10 +140,12 @@ static int tribe_path(int slot, char *out, int make) {
     return data_path(slot, out, make, HE_TRIBE_FOLDER, HE_TRIBE_FILE);
 }
 
-/* Version 2 (11 words), or version 1 (8 words: no timers yet). */
+/* Version 3 (12 words), 2 (11 words: no first Devotee yet) or 1 (8 words: no timers yet). */
 static int valid_tribe(const unsigned char *data, DWORD len, void *ctx) {
     const unsigned int *u = (const unsigned int *)data;
-    int v2 = len == HE_TRIBE_HEADER + HE_TRIBE_WORDS * 4u && u[1] == HE_TRIBE_VERSION && u[3] == HE_TRIBE_WORDS;
+    int v3 = len == HE_TRIBE_HEADER + HE_TRIBE_WORDS * 4u && u[1] == HE_TRIBE_VERSION && u[3] == HE_TRIBE_WORDS;
+    int v2 = v3 || (len == HE_TRIBE_HEADER + HE_TRIBE_WORDS_2 * 4u && u[1] == HE_TRIBE_VERSION_2
+                    && u[3] == HE_TRIBE_WORDS_2);
     int v1 = len == HE_TRIBE_HEADER + HE_TRIBE_WORDS_1 * 4u && u[1] == HE_TRIBE_VERSION_1
         && u[3] == HE_TRIBE_WORDS_1;
     if ((!v1 && !v2) || u[0] != HE_TRIBE_MAGIC || u[2] != HA_GAME || u[4] != (unsigned int)*(const int *)ctx) {
@@ -175,9 +179,9 @@ static void read_tribe(int slot) {
                              valid_tribe, &slot);
     g_tribe_blocked = status == VV_SIDECAR_LOAD_BLOCKED;
     if (status == VV_SIDECAR_LOAD_VALID) {
-        memcpy(g_tribe_words, g_tribe_buffer + 5, g_tribe_buffer[3] * 4u);   /* a version 1 file: no timers yet */
+        memcpy(g_tribe_words, g_tribe_buffer + 5, g_tribe_buffer[3] * 4u);   /* an older file: the words it lacks 0 */
         if (g_tribe_buffer[1] != HE_TRIBE_VERSION) {
-            g_tribe_dirty = 1;                          /* written back as version 2 */
+            g_tribe_dirty = 1;                          /* written back as version 3 */
         }
     } else if (!g_tribe_blocked) {
         /* A village seen for the first time (or its file set aside): its Rascal caps, fixed from now on. */
@@ -794,14 +798,52 @@ static void log_mask(const unsigned char *record, int skill, int worn) {
     }
 }
 
+/* THE DEVOTEE TITLES (the owner, 2026-12-05): the purple Devotion master -- the one purple master of Devotion
+   above -- is titled through Story Upgrades' Custom Titles, as the later holders of the puzzle places are
+   (master_title): the first the camp ever had (HE_TRIBE_FIRST_DEVOTEE) "Esteemed Isolan Devotee", anyone later in
+   that place "Isolan Master Devotee", with the Guardians of Isola Rewrite; without it "Heathen Master Devotee" (the
+   owner named that one title without the rewrite).  The title is taken off when the place is given up living: a
+   conversion, or the mastery lost as an ordinary Heathen; a holder who took a role has that role's title instead. */
+#define SKILL_DEVOTION 5u
+
+static void devotee_titled(unsigned char *record) {
+    unsigned int who = identity(record);
+    if (g_tribe_words[HE_TRIBE_FIRST_DEVOTEE] == 0u) {
+        g_tribe_words[HE_TRIBE_FIRST_DEVOTEE] = who;    /* the first one ever (an older file's master too) */
+        g_tribe_dirty = 1;
+    }
+    set_title(record, !vv5_guardians_of_isola() ? HE_DEVOTEE_HEATHEN
+              : g_tribe_words[HE_TRIBE_FIRST_DEVOTEE] == who ? HE_DEVOTEE_FIRST_ISOLAN : HE_DEVOTEE_LATER_ISOLAN);
+}
+
+/* The Devotion master converted: the believer (the same identity, living) loses the title. */
+static void devotee_converted(unsigned int who) {
+    unsigned int i;
+    for (i = 0; i < g_slots; ++i) {
+        unsigned char *r = rec_at((int)i);
+        if (r[R_FACTION] == 0 && living(r) && identity(r) == who) {
+            clear_show_title(r);
+        }
+    }
+}
+
 static void purple_masters(void) {
     unsigned int k, i;
     if (g_tribe_slot == 0 || g_tribe_blocked) {
         return;
     }
+    if (g_tribe_words[2 + SKILL_DEVOTION] != 0u && g_tribe_words[HE_TRIBE_FIRST_DEVOTEE] == 0u) {
+        unsigned char *holder = living_heathen_of(g_tribe_words[2 + SKILL_DEVOTION]);
+        if (holder != NULL) {
+            devotee_titled(holder);                     /* a master from before the titles: the first one */
+        }
+    }
     for (k = 0; k < 6; ++k) {
         unsigned int *word = &g_tribe_words[2 + k];
         if (*word != 0u && living_heathen_of(*word) == NULL) {
+            if (k == SKILL_DEVOTION) {
+                devotee_converted(*word);
+            }
             *word = 0u;                                 /* died, converted or left: the next master may */
             g_tribe_dirty = 1;
         }
@@ -818,6 +860,9 @@ static void purple_masters(void) {
                 log_mask(holder, (int)k, 0);
                 if (ordinary) {
                     (void)store_mask(holder, MASK_STORE_BLUE);
+                    if (k == SKILL_DEVOTION) {
+                        clear_show_title(holder);       /* (a new role's own title stays) */
+                    }
                 }
                 *word = 0u;
                 g_tribe_dirty = 1;
@@ -840,6 +885,9 @@ static void purple_masters(void) {
                 *word = identity(r);
                 g_tribe_dirty = 1;
                 log_mask(r, (int)k, 1);
+                if (k == SKILL_DEVOTION) {
+                    devotee_titled(r);
+                }
             }
             break;                                      /* the first master of the skill, or nobody can show it */
         }

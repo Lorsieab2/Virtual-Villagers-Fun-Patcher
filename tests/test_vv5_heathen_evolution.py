@@ -563,8 +563,8 @@ class Embraces(unittest.TestCase):
         for _ in range(3):
             v.look(1)
         words = _tribe_words(v)
-        self.assertEqual(len(words), 11, "version 2: eleven words")
-        self.assertEqual(struct.unpack_from("<I", v.files[TRIBE_FILE], 4)[0], 2)
+        self.assertEqual(len(words), 12, "version 3: twelve words (the first Devotee's last)")
+        self.assertEqual(struct.unpack_from("<I", v.files[TRIBE_FILE], 4)[0], 3)
         self.assertEqual((words[8], words[10]), (150 - 1 - 40, 0), "the wait left, nothing due")
 
     def test_a_version_1_tribe_file_is_read_and_its_timers_drawn(self):
@@ -575,7 +575,7 @@ class Embraces(unittest.TestCase):
         for _ in range(3):
             v.look(1)
         words = _tribe_words(v)
-        self.assertEqual((len(words), words[:2], words[8]), (11, [2, 1], 60), "the caps kept; a wait of 60 drawn")
+        self.assertEqual((len(words), words[:2], words[8]), (12, [2, 1], 60), "the caps kept; a wait of 60 drawn")
 
     def test_an_embrace_shown_by_heathen_life_is_preferred_and_never_adds_a_conception(self):
         """The owner, 2026-12-05: "parent heathens can autonomously embrace ~20% of the time following the heathen
