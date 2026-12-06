@@ -15,7 +15,8 @@
 
    1. THE LIFE UNIT (the bridge export VvfpHeathenLifeUnit, called by "VVFP Heathen Aging.dll" from its life-tick
       splice 0x472CB7 once a unit for every aging Heathen, and every pass with HE_LIFE_IDLE to ask about the sick
-      byte; heathen_evo.h section 3).  Only with HE_LIFE_ROW in the flags, for a living Heathen.  In order, as the
+      byte; heathen_evo.h section 3).  Only with HE_LIFE_ROW in the flags, for a living Heathen, and never for a
+      puzzle Heathen (roles 12..17) before their puzzle is solved: their health is the stock game's.  In order, as the
       believers' half of the unit (0x472EA0..0x472FC1), every chance drawn from this companion's own xorshift
       (native/shared/slider_scale.h's rule: the game's rand is never drawn more or less often):
         sickness damage   (0x472EA0..0x472ED1) on a roll of 60 or less in 100, when health is over 20 or a second
@@ -3106,6 +3107,10 @@ static int life_unit(int index, unsigned char *record) {
     paced(record, index);
     ++g_units[index];
     train_sync();
+    if (!ordinary(record)) {
+        g_practice[index] = 0;
+        return 0;                                         /* a puzzle Heathen before the solve: the stock life */
+    }
     if (mortal) {
         int counter = i32(record, R_COUNTER);
         if (food <= LOW_FOOD && rnd(100) >= 50 && rnd(100) < 30 && --health <= 0) {
