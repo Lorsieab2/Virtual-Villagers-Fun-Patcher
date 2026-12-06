@@ -597,6 +597,25 @@ class Embraces(unittest.TestCase):
         v.credit(v.record(1), 30)                         # one due, in the catch-up
         self.assertEqual([c for c, _ in v.conceived], [v.record(4)], "the embracing couple's, not the other")
 
+    def test_may_embrace_is_the_conception_rules_pair(self):
+        """VvfpHeathenAgingMayEmbrace (heathen_evo.h section 3), which Heathen Life asks before showing an embrace:
+        pick_pair's own rule -- a couple of a woman and a man, or a Heathen titled Parent with a free Heathen of the
+        other sex, not kin, the woman able to conceive.  It only answers: no conception, nothing written."""
+        v = Evo()
+        man, woman = _couple(v)
+        other = v.villager(3, heathen=True, sex=0, name="Ioane")
+        may = lambda a, b: v.export("VvfpHeathenAgingMayEmbrace", a, b)
+        self.assertEqual((may(1, 2), may(2, 1)), (1, 1), "the couple")
+        self.assertEqual(may(2, 3), 0, "not her partner, and neither is titled Parent")
+        v.put32(other + JOB_SKILL, M32)                                   # no ticked job
+        for k, value in enumerate((0.0, 60.0, 0.0, 0.0, 0.0, 0.0)):        # Ioane: Parent (Parenting 60)
+            v.write(other + SKILLS + 4 * k, struct.pack("<f", value))
+        self.assertEqual((may(2, 3), may(3, 2)), (1, 1), "a titled Parent with any free woman not his kin")
+        self.assertEqual((may(1, 3), may(1, 1), may(1, 400), may(-1, 2)), (0, 0, 0, 0), "two men, one, out of range")
+        v.put32(woman + PREGNANT, 5)
+        self.assertEqual((may(1, 2), may(3, 2)), (0, 0), "never a woman already expecting")
+        self.assertEqual(v.conceived, [])
+
     def test_the_baby_skill_is_0x467d20s(self):
         v, man, woman = self._start(None, lambda r: r < 1000)
         for k, value in enumerate((10.0, 60.0, 5.0, 0.0, 0.0, 0.0)):     # her best: Parenting
@@ -1559,6 +1578,36 @@ class LifeBridge(unittest.TestCase):
                 v.life_tick()
                 self.assertEqual(v.read(h + SICK, 1)[0], 0)
                 self.assertEqual(v.life_calls, [])
+
+    def test_only_the_chief_is_held_real_or_for_show(self):
+        """The owner, 2026-12-05 (final): after a solve the replacements live by "the same rules as the normal
+        heathens"; only "The Chief: never retires and dies only of old age".  HE_LIFE_HELD (0x200) goes with the
+        Chief's role, real or for show (pass_role), never with a Master's (14-16)."""
+        for role, puzzle in ((13, 16), (14, 13), (15, 9), (16, 5)):
+            held = 0x200 if role == 13 else 0
+            with self.subTest(role=role, kind="real"):
+                v = Evo(life=True)
+                v.solve(puzzle)
+                h = v.villager(1, heathen=True, role=role, age=600)
+                v.look(1)
+                v.put32(h + AGE, 601)
+                v.life_tick()
+                self.assertIn((h, 0x101 | held), v.life_calls)
+            with self.subTest(role=role, kind="for show"):
+                v = Evo(life=True)
+                v.solve(puzzle)
+                holder = v.villager(1, heathen=True, role=role, name="Holder", age=900)
+                heir = v.villager(3, heathen=True, role=2, name="Heir", age=700)
+                v.villager(4, heathen=True, role=1, name="Younger", age=500)
+                _due_to_die(v, holder)
+                v.life_tick()
+                skills = struct.unpack("<6f", v.read(heir + SKILLS, 24))
+                self.assertIn(100.0 if role == 13 else 90.0, skills, "the heir took the role for show (pass_role)")
+                v.life_calls.clear()
+                v.look(3)                                 # Heathen Life is reached from the periodic look (evo_pass)
+                v.put32(heir + AGE, v.i32(heir, PROCESSED) + 1)
+                v.life_tick()
+                self.assertIn((heir, 0x101 | held), v.life_calls, "the heir for show")
 
 
 FOOD = 0x51D34C

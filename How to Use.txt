@@ -1816,13 +1816,27 @@ of its own:
   any Heathen. A tribe of only the Chief and the Masters can grow again.
 - Idle adult Heathens sometimes do a show action (25% of their choices by
   default): harvesting noni, crops or fish once the puzzle that opens each
-  is solved, taking nothing and carrying it to the encampment; visiting the
-  pools, the Believer Idol, the science lab, the farm plots, and the Love
-  Shack and Clothing Hut doors once built (no embrace, no clothes); a show
-  meal; praying at the mud hut; studying medicine by the hospital (after the
-  Pain Totem) and your villagers' exercise laps, where believers practice
-  Healing and Building. Only what believers of their age do:
+  is solved, taking nothing and carrying it to the encampment; soaking in
+  the pools (a pool party when four other Heathens are in them), the
+  Believer Idol, the research table, the science lab and its chalkboard,
+  the farm plots, and the Love Shack and Clothing Hut doors once built (no
+  clothes); a show meal; praying at the mud hut; studying medicine by the
+  hospital (after the Pain Totem) and your villagers' exercise laps;
+  examining the built huts, fixing up the mud hut and repairing a totem
+  still standing (never building or tearing a totem down). Each stays as
+  long as a believer's would. Only what believers of their age do:
   children play in the nursery while someone teaches there.
+- Heathens talk only with Heathens, never your believers: chatting,
+  joking, arguing and the like, with the other Heathen's name in the label
+  ("Chatting with Kalani"); a story to a Heathen child; and, about 1 time in
+  5 when practicing Parenting, an embrace with a Heathen of the other sex
+  aged 18 to 49 whom the tribe's own conception rule allows. An embrace
+  never adds a baby: only the tribe's birth timer does. Practice at the
+  camp says "Practicing Farming" and so on.
+- Once a totem is down, its Heathens' old actions go on at about a quarter
+  of their old rate, believers there or not: health chanting by the
+  hospital, bathing in the pools, devouring noni (none is taken), and
+  guarding a totem, the lab or the noni.
 - Skills grow by practice, Devotion included, with the village's Learning
   tech as for believers (no trophies); a Heathen keeps them on joining your
   tribe.
