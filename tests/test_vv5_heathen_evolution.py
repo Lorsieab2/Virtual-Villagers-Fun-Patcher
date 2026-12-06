@@ -2273,6 +2273,22 @@ class PuzzleGuard(unittest.TestCase):
         self.assertEqual([a[7] for _, a in v.created], [12])
         self.assertNotIn(PUZZLE_FILE, v.files)
 
+    def test_a_kept_puzzle_heathen_is_never_the_village_clock(self):
+        # Codex (#935): first in the table, it keeps the game's age through a Time Warp, so the clock would miss
+        # the warp; the next living record is the clock, and the warp's units reach the tribe's timers.
+        v = Evo()
+        keeper = v.villager(0, heathen=True, role=14, age=540)
+        a = v.villager(1, heathen=True, sex=0, name="Aa")
+        b = v.villager(2, heathen=True, sex=1, name="Bb")
+        v.look(1)
+        v.look(1)
+        self.assertEqual(v.couple_of(1), -1, "no clock step yet")
+        for r in (keeper, a, b):
+            v.put32(r + AGE, v.i32(r, AGE) + 30)       # a Time Warp writes every age at once
+        v.look(1)
+        self.assertEqual(v.i32(keeper, AGE), 540, "the puzzle Heathen kept at the game's age")
+        self.assertEqual(v.couple_of(1), 2, "the warp moved the village's clock")
+
     def test_a_bad_or_other_slots_request_is_never_acted_on(self):
         for data in (_puzzle_request((12,), slot=2), _puzzle_request((12,), version=2),
                      _puzzle_request((12,))[:-1], struct.pack("<6I", 0x31504856, 1, 5, 1, 1, 1 << 3)):

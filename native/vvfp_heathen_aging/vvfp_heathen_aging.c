@@ -1774,10 +1774,15 @@ static void evo_pass(void) {
     embraces_follow();                     /* the embraces under way: met, the conception */
     growth();                              /* the clock's units: conceptions (embraces) and arrivals */
     regrown_roles();
-    g_clock_index = -1;
+    g_clock_index = -1;                    /* the first living record whose age moves: never a puzzle Heathen kept */
+    for (i = 0; i < g_slots && g_clock_index < 0; ++i) {   /* at the game's own age (a Time Warp passes it by) */
+        if (living(rec_at((int)i)) && !puzzle_guarded(rec_at((int)i))) {
+            g_clock_index = (int)i;
+        }
+    }
     for (i = 0; i < g_slots && g_clock_index < 0; ++i) {
         if (living(rec_at((int)i))) {
-            g_clock_index = (int)i;
+            g_clock_index = (int)i;        /* (only kept ones living: the first, as before) */
         }
     }
 }
