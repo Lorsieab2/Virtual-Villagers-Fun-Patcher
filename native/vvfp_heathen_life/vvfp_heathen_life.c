@@ -280,7 +280,8 @@
 #define G_POSE_TALK 0x4749C0u          /* type 0x23: pose 5 (0x4656C0), the believers' talking pose */
 #define G_POSE_4 0x474970u             /* type 0x0F: pose 4 (0x465690) */
 #define G_POSE_10 0x474B00u            /* type 0x27: pose 0x10 (0x465780) */
-#define G_POSE_29 0x474BA0u            /* type 0x29 (watching the clouds, 0x462C45) */
+#define G_POSE_11 0x474B50u            /* type 0x28: pose 0x11 (0x4657B0), bathing's last pose (0x455E2E) */
+#define G_POSE_29 0x474BA0u           /* type 0x29 (watching the clouds, 0x462C45) */
 #define G_POSE_2E 0x474C40u            /* type 0x2C (0x465B40) */
 #define G_POSE_26 0x474AB0u            /* type 0x26 */
 #define G_POSE_EXERCISE 0x474C90u      /* type 0x2E, (n): Doing exercise's stretch between laps (0x456EAF) */
@@ -314,6 +315,7 @@
 #define A_PROOF_2 0x59                 /* its second spot */
 #define A_MUD_HUT 0x86                 /* "Fixing up the mud hut" (0x459ED0), px 2144..2279 x 1504..1599 */
 #define A_BATH 0x37                    /* the pools' bathing cells (0x455CA0, 0x455960) */
+#define A_BATH_RED 0x7D                /* the Heathens' own bath with a red mask (0x455960: 0x37 + 0x46) */
 
 /* Projects (0x51E008; the constructors' 0x43ABB0 ids). */
 #define P_FENCE 2
@@ -700,7 +702,7 @@ enum {
      0x4CE Enjoying the lake            0x457E00 (behaviour 0x1E)
      0x4CF Enjoying the waterfall       0x45C960 (behaviour 0x22)
      0x4BB Dancing                      0x4575D0 (behaviour 0x0F)
-     0x20F Bathing                      0x455880 (behaviour 0x4B)
+     0x20F Bathing                      0x455CA0 (behaviour 0x99), in the pools' bathing cells
      0x211 Looking for mushrooms        0x456C10 (behaviour 0x4C), a child's find throughout
      0x212 Looking for collectibles     0x456C10 (behaviour 0x4C)
      0x160 Examining the hut            0x463E80 (behaviour 0x35)
@@ -1340,16 +1342,17 @@ static void hops(unsigned char *record, int a, int b, int c) {
     pose(record, G_HOP, c);
 }
 
-/* Bathing (0x455CA0; the Heathens' own 0x455960 is the same script): its walks in the bathing cells, poses, hops
-   and splash effects (0x474F50 only shows particles: 0x473D63 -> 0x41D460). */
-static void bath_steps(unsigned char *record) {
+/* Bathing (0x455CA0; the Heathens' own 0x455960 is the same script, in area 0x7D for a red mask, 0x45598F): its
+   walks in the bathing cells `area`, poses, hops and splash effects (0x474F50 only shows particles: 0x473D63 ->
+   0x41D460). */
+static void bath_steps(unsigned char *record, int area) {
     if (rnd(2) == 0) {
         pose(record, G_POSE_2E, rnd(4) + 2);
     } else {
         hops(record, 10, 20, 30);
     }
-    walk_area(record, A_BATH, 0x64);
-    walk_area(record, A_BATH, 0x64);
+    walk_area(record, area, 0x64);
+    walk_area(record, area, 0x64);
     if (rnd(2) == 0) {
         pose(record, G_POSE_10, rnd(4) + 2);
         effect(record, 7, -10, 10);
@@ -1361,14 +1364,14 @@ static void bath_steps(unsigned char *record) {
     if (rnd(2) == 0) {
         hops(record, 10, 20, 30);
     } else {
-        walk_area(record, A_BATH, 0x64);
+        walk_area(record, area, 0x64);
         gesture(record, rnd(4) + 2, 0);
     }
-    walk_area(record, A_BATH, 0x64);
-    walk_area(record, A_BATH, 0x64);
-    walk_area(record, A_BATH, 0x64);
+    walk_area(record, area, 0x64);
+    walk_area(record, area, 0x64);
+    walk_area(record, area, 0x64);
     if (rnd(2) == 0) {
-        pose(record, G_POSE_10, rnd(4) + 2);
+        pose(record, G_POSE_11, rnd(4) + 2);             /* 0x455E2E / 0x455AFA: pose 0x11, not 0x10 */
         effect(record, 7, -10, 10);
     } else {
         pose(record, G_POSE_26, rnd(4) + 2);
@@ -1438,7 +1441,7 @@ static void look_leisure(unsigned char *record, int kind) {
         sound_end(record);
         break;
     default:
-        bath_steps(record);
+        bath_steps(record, A_BATH);
         break;
     }
     then(record, L_BACK);
@@ -1474,11 +1477,21 @@ static void look_swim(unsigned char *record, int area) {
                             soaking or partying joins them in the party instead: a walk to area 0x7C at distance 300,
                             then five times a walk in it, a soak of rand(8) + 8, on 70% hops of 10, 20 and 24 and on
                             70% the sound 0x73 (its payoff likewise left out);
-     Bathing                behaviour 0x99, 0x455CA0, in the bathing cells (area 0x37): the leisure look above, which
-                            the believers' leisure chooser 0x46A610 picks three times as often as soaking (with the
-                            totem solved, 75% bathing to 25% washing in the stream, 0x46A740).
-   Not offered: the dye drops (0xA4..0xA6, the Rainbow Totem's puzzle steps), "Curious about the pools" (0xC8, only
-   while the totem stands) and "Hiding in the water" (0xAA, the Bee Swarm spell's). */
+     Bathing                behaviour 0x99, 0x455CA0, in the bathing cells (area 0x37): the leisure look above.  The
+                            believers' leisure chooser 0x46A610 (its case 4, 0x46A740) tests no like, dislike or
+                            weather for it, so neither does this: a Heathen who dislikes water (0x25) still bathes,
+                            as a believer does, though never soaks.  With the totem solved it is 75% bathing to 25%
+                            washing in the stream; before, 25% to 75% -- a Heathen bathes only once the totem is
+                            down (the owner's rule: a place only once the villagers have restored it).
+   The soak's payoff, checked in the stock executable: the work dispatcher 0x46CE60's case 0x16 (its jump table
+   0x46DEB0) is 0x46D80A..0x46D85B and nothing more -- two counts of the villagers in behaviour 2 and 3 (0x4717A0, on
+   the villager table 0x554148) and, at 25 or more, 0x413450(0x3D, 1) on the achievement table 0x4DB358 (string
+   0x56E "Pool Party").  No other code tests behaviour 2 or 3, so soaking gives a believer no health, Faith, skill or
+   store, and the payoff is left out: a Heathen never earns the player's achievement.
+   Not offered: the dye drops (0x434020, "Putting dye in the pools", the Rainbow Totem's puzzle steps), "Curious about
+   the pools" (0xC8, only while the totem stands), "Hiding in the water" (0xAA, the Bee Swarm spell's), "Playing a
+   joke on the adults" in area 0x4B by the pools (0x15 / 0xA7, a child's) and The Spa (an island event, not an
+   action). */
 static void look_soak(unsigned char *record, int area) {
     int rounds;
     begin(record, L_POOLS_GO);
@@ -1782,7 +1795,7 @@ static void guard_round(unsigned char *record, int area) {
 
 static void look_totem_act(unsigned char *record, int act) {
     static const int chant_areas[3] = { 0x1F, 0x24, A_HOSPITAL };
-    int k;
+    int k, area;
     switch (act) {
     case TA_CHANT:
         begin(record, L_CHANT);
@@ -1803,9 +1816,10 @@ static void look_totem_act(unsigned char *record, int act) {
         break;
     case TA_BATH:
         begin(record, L_HEATHEN_BATH);
-        walk_area(record, A_BATH, 0x64);
+        area = record[R_RED] ? A_BATH_RED : A_BATH;      /* 0x455986..0x45599D */
+        walk_area(record, area, 0x64);
         then(record, L_HEATHEN_BATH);
-        bath_steps(record);
+        bath_steps(record, area);
         break;
     case TA_DEVOUR:
         begin(record, L_DEVOUR);
@@ -2787,8 +2801,9 @@ static int show(unsigned char *record, int out) {
                                        || prefers(record, R_DISLIKES, DISLIKE_FALLS))) {
                 continue;
             }
-            if (k == LEISURE_BATH && (!puzzle_done(P_RAINBOW) || prefers(record, R_DISLIKES, DISLIKE_WATER))) {
-                continue;                                 /* the pools' bathing cells: the Rainbow Totem solved */
+            if (k == LEISURE_BATH && !puzzle_done(P_RAINBOW)) {
+                continue;                                 /* the pools' bathing cells: the Rainbow Totem solved; no
+                                                             dislike test, as 0x46A740 has none (THE HOT SPRINGS) */
             }
             if (!in_use(LEISURE[k].area)) {
                 OFFER(ACT_LEISURE + k, LEISURE[k].area);
