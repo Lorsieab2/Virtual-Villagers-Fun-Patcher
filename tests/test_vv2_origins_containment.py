@@ -41,6 +41,8 @@ REMAINING = {
     "vv2_totems_out_of_entries",
     # Sharp Full Screen Picture (4K Filter): companion only, the game's SDL import entries at run time
     "vv2_sharp_picture",
+    # Big Game Window: companion only, the game's SDL_CreateWindow import entry at run time
+    "vv2_big_window",
     # companion only: detours the island event trigger's three wait draws at run time, owns no bytes
     "vv2_more_frequent_island_events",
     # companion only: detours the panel's and the burial's elder tests at run time, owns no bytes (Esteemed Elders)

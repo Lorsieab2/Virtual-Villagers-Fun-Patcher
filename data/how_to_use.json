@@ -1197,6 +1197,15 @@
       ]
     },
     {
+      "ids": ["vv1_big_window", "vv2_big_window", "vv3_big_window", "vv4_big_window"],
+      "guide": [
+        "The game's window opens big, at New Believers' size (1024x768), instead of 800x600. Nothing to set.",
+        "The picture is stretched the plain way, as in full screen; leaving full screen brings the window back to this size.",
+        "Keep Fix Vanilla Bugs on with it: it keeps the mouse on the right spot. Without it the window stays its normal size.",
+        "With the 4K filter on, the filter makes the window big itself (and sharp). On by default and in Owner's Defaults."
+      ]
+    },
+    {
       "ids": ["vv5_unfinished_statue_drops_honor"],
       "guide": [
         "On by default, in Owner's Defaults and Select All. Nothing to set: drop a villager as usual.",

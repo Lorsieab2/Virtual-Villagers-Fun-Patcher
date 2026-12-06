@@ -83,6 +83,11 @@ static const char *const VVFP_STARTUP_COMPANIONS_3[] = {
        down by the head rule and drawn from that tone's copy of the head and body sheets (the owner, 2026-11-26).
        Bit 25 (23 is Statue Honoring, PR #898; 24 the 4K filter's Sharp Picture). */
     "VVFP Skin Tones.dll",
+    /* Big Game Window (A New Home, The Lost Children, The Secret City, The Tree of Life): the game's window opens at
+       New Believers' size, 1024x768 (the owner, 2026-12-05: always big).  Bit 26: after Window Restore (bit 20),
+       which starts the full screen mouse fix it needs, and after the 4K filter (bit 24), which sizes the window
+       itself when installed. */
+    "VVFP Big Window.dll",
     /* APPEND ONLY (see above). */
 };
 #define VVFP_STARTUP_COMPANION_COUNT_3 \

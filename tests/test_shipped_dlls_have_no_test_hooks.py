@@ -72,6 +72,7 @@ TEST_BUILDS = {
     "assets/fullscreen_mouse/VVFP Fullscreen Mouse.dll": ("VVFP Fullscreen Mouse.test.dll", "vvfp_fullscreen_mouse"),
     "assets/sharp_picture/VVFP Sharp Picture.dll": ("VVFP Sharp Picture.test.dll", "vvfp_sharp_picture"),
     "assets/exact_pickups/VVFP Exact Pickups.dll": ("VVFP Exact Pickups.test.dll", "vvfp_exact_pickups"),
+    "assets/big_window/VVFP Big Window.dll": ("VVFP Big Window.test.dll", "vvfp_big_window"),
 }
 
 # Test builds of code the shipped DLLs compile from a shared header, with no
