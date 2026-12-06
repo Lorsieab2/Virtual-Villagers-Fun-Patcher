@@ -155,6 +155,22 @@ class Compiler(unittest.TestCase):
             text = (ROOT / "data" / "event_collection" / "drafts_d" / "dr_he" / f"{name}.json").read_text("utf-8")
             self.assertNotIn("(at the encampment)", text)
 
+    def test_the_action_box_keeps_the_encampments_key(self):
+        # Codex on #933: the box shows "Reflecting" for the encampment's; it must never become the believers' own
+        import vv_cie_library_window as lw
+        plain = lw.common_actions([5])
+        self.assertEqual(lw.action_choices([5], "Reflecting"), (plain, False))
+        for key in list(self.SHORT) + list(OLD_WORDS):
+            with self.subTest(action=key):
+                acts, camp = lw.action_choices([5], key)
+                shown = cg.action_label(key)
+                self.assertTrue(camp)
+                self.assertEqual(acts[0], shown, "its own choice, first")
+                self.assertEqual(acts.count(shown), 1, "nothing shown twice")
+                self.assertEqual(set(acts[1:]), set(plain) - {shown})
+        source = (ROOT / "src" / "vv_cie_library_window.py").read_text(encoding="utf-8")
+        self.assertIn("if camp and act.current() == 0:", source)
+
     def test_kept_apart_from_the_believers_own_actions(self):
         for key in cg.ENCAMPMENT_ACTIONS:
             for gn in cg.GAMES:
