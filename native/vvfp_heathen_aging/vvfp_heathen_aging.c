@@ -2014,6 +2014,14 @@ static const char *const REPLACED_EVENT = "Replaced a Heathen lost in an island 
 #define CAUSE_DISEASE 0                   /* the game's causes (0x4758F0's second argument) */
 #define CAUSE_STARVATION 1
 static int g_replace_cause = -1;          /* CAUSE_DISEASE or CAUSE_STARVATION: the Arrived record's words; -1 other */
+/* The lost puzzle Heathen's sex (0 a man, 1 a woman; -1 not known): a puzzle role made again before its puzzle is
+   solved is of the same sex (the owner, 2026-12-05: "a new replacement of the same gender"); not known (an older
+   owed entry), the stock camp's -- the Chief and the Master Farmer men, the others either. */
+static int g_replace_sex = -1;
+
+static int puzzle_role_sex(int role) {
+    return g_replace_sex == 0 || g_replace_sex == 1 ? g_replace_sex : role == 13 || role == 16 ? 0 : -1;
+}
 #define G_FOOD 0x51D34Cu                  /* the village's food store: read only */
 
 static int village_food(void) {
@@ -2039,7 +2047,7 @@ static int replace(int role, unsigned char orange, unsigned char red) {
         if (pg_holder(role) != NULL) {
             return 1;                      /* (an older owed one: puzzle_guard.inc made the role's Heathen already) */
         }
-        index = create_role(role, -1);
+        index = create_role(role, puzzle_role_sex(role));   /* the same sex as the lost one (the owner) */
     } else if (role == 12 || role == 17) {
         index = create_ordinary(0, 0, 0);              /* either sex (the owner) */
     } else {
@@ -2079,13 +2087,16 @@ static int replace(int role, unsigned char orange, unsigned char red) {
 #define OWED_CHILD 0x20000u   /* bit 17: a camp child who grew up, replaced by a child (replace_child) */
 #define OWED_DISEASE 0x40000u /* bit 18: died of disease -- paid only while the village has food */
 #define OWED_STARVED 0x80000u /* bit 19: died of starvation -- likewise */
+#define OWED_SEX_KNOWN 0x10000000u   /* bit 28: the lost one's sex is in bit 29 (a puzzle role's replacement) */
+#define OWED_FEMALE 0x20000000u      /* bit 29: she was a woman */
 static int g_owing_child;
 
 static unsigned int owed_pack(int role, int orange, int red, int faith, int number) {
     return 0x80000000u | ((unsigned int)(number & 0xFF) << 20) | ((unsigned int)(-faith & 0xFF) << 8)
         | ((unsigned int)(red != 0) << 7) | ((unsigned int)(orange != 0) << 6) | (unsigned int)(role & 0x3F)
         | (g_replace_words == REPLACED_EVENT ? OWED_EVENT : 0u) | (g_owing_child ? OWED_CHILD : 0u)
-        | (g_replace_cause == CAUSE_DISEASE ? OWED_DISEASE : g_replace_cause == CAUSE_STARVATION ? OWED_STARVED : 0u);
+        | (g_replace_cause == CAUSE_DISEASE ? OWED_DISEASE : g_replace_cause == CAUSE_STARVATION ? OWED_STARVED : 0u)
+        | (g_replace_sex == 0 ? OWED_SEX_KNOWN : g_replace_sex == 1 ? OWED_SEX_KNOWN | OWED_FEMALE : 0u);
 }
 
 /* ---- a camp child who grows up (the owner, 2026-11-26: "if the heathen children age up immediately spawn
@@ -2201,15 +2212,18 @@ static void pay_owed(void) {
             g_replace_faith = -(int)((packed >> 8) & 0xFF);
             g_replace_words = (packed & OWED_EVENT) ? REPLACED_EVENT : REPLACED_OLD_AGE;   /* the real cause */
             g_replace_cause = (packed & OWED_DISEASE) ? CAUSE_DISEASE : (packed & OWED_STARVED) ? CAUSE_STARVATION : -1;
+            g_replace_sex = (packed & OWED_SEX_KNOWN) ? ((packed & OWED_FEMALE) ? 1 : 0) : -1;
             if (!replace((int)(packed & 0x3F), (unsigned char)((packed >> 6) & 1), (unsigned char)((packed >> 7) & 1))) {
                 g_replace_faith = 0;
                 g_replace_words = NULL;
                 g_replace_cause = -1;
+                g_replace_sex = -1;
                 return;
             }
             g_replace_faith = 0;
             g_replace_words = NULL;
             g_replace_cause = -1;
+            g_replace_sex = -1;
             known_drop(packed, KIND_OWED);
             i = g_known_count;             /* the list moved */
         }
@@ -2331,6 +2345,7 @@ static int gone(unsigned char *record, int how, int cause) {
        food (the owner, 2026-12-04: "Only after food is back"): otherwise owed, paid once the food store is above 0. */
     g_replace_cause = how == HA_DIED && g_replace_words != REPLACED_EVENT
         && (cause == CAUSE_DISEASE || cause == CAUSE_STARVATION) ? cause : -1;
+    g_replace_sex = puzzle_of_role(role) != 0 && !puzzle_done(puzzle_of_role(role)) ? i32(record, R_SEX) : -1;
     if (how == HA_TAKEN || (g_replace_cause >= 0 && village_food() <= 0) || !replace(role, orange, red)) {
         /* An island event's disappearance (Codex on #852): its record is the caller's to log next, and the Cause of
            Death companion needs it as it was left -- the presence byte cleared -- so the replacement is owed, made
@@ -2338,6 +2353,7 @@ static int gone(unsigned char *record, int how, int cause) {
         owe(role, orange, red, g_replace_faith);
     }
     g_replace_cause = -1;
+    g_replace_sex = -1;
     g_replace_faith = 0;
     g_mommy_parent_name[0] = 0;
     return body ? 2 : 1;
