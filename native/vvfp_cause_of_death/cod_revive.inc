@@ -308,6 +308,60 @@ static void revive_note(int index, const unsigned char *record) {
     ++rvs_pending_count;
 }
 
+/* A villager the save-time reconciliation found gone with no Death or Disappeared record (cod_roster.inc: an
+   "Unaccounted <n>" record, "Left the village with no Death or Disappeared record") at the save of `slot`: their
+   snapshot built from the last roster data -- `record` the roster's copy of their saved windows, `index` the record they had then,
+   `saved` the roster's local FILETIME, `father` / `mother` A New Home's parents the roster kept (NULL elsewhere)
+   -- so Revive can list and bring them back (the owner, 2026-12-06: "every villager heathen of believer needs to
+   be logged so Revive works").  The source is VV_RS_FROM_SAVE and only the identity is exact: skills and the rest
+   are as at that save.  The patcher's own answers are the ones kept while they were present (rvs_kept), when
+   that record still held them; the companions are never asked about a record someone else may hold now.  A
+   real capture (VV_RS_CAPTURED) of the same person always beats this one in Revive (story_revive.inc). */
+static void revive_note_unaccounted(int slot, int index,const unsigned char *record, const unsigned char *saved,
+                                    const char *father, const char *mother) {
+    vv_rs_entry *e;
+    FILETIME local, utc;
+    if (record == NULL || g_game < 1 || g_game > 5) {
+        return;
+    }
+    if (rvs_pending == NULL) {
+        rvs_pending = (vv_rs_entry *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY,
+                                               (SIZE_T)RVS_PENDING * sizeof(vv_rs_entry));
+        if (rvs_pending == NULL) {
+            return;
+        }
+    }
+    if (rvs_pending_count == RVS_PENDING) {
+        memmove(rvs_pending, rvs_pending + 1, (RVS_PENDING - 1) * sizeof(vv_rs_entry));
+        memmove(rvs_pending_slot, rvs_pending_slot + 1, (RVS_PENDING - 1) * sizeof(int));
+        --rvs_pending_count;
+    }
+    e = &rvs_pending[rvs_pending_count];
+    vv_rs_begin(e, g_game);
+    if (!vv_rs_take(e, record)) {
+        return;
+    }
+    e->source = VV_RS_FROM_SAVE;
+    e->exact = VV_RS_EXACT_IDENTITY;
+    memcpy(&local, saved, sizeof local);
+    if (!LocalFileTimeToFileTime(&local, &utc)) {
+        GetSystemTimeAsFileTime(&utc);
+    }
+    e->when_lo = utc.dwLowDateTime;
+    e->when_hi = utc.dwHighDateTime;
+    if (index >= 0 && index < RECORDS_MAX && rvs_kept[index].who != 0u && rvs_kept[index].who == rvs_who(record)) {
+        rvs_side_to(e, &rvs_kept[index]);
+    }
+    if (father != NULL && mother != NULL && !(e->flags & VV_RS_PARENTS) && (father[0] != '\0' || mother[0] != '\0')) {
+        lstrcpynA(e->father, father, VV_RS_NAME);
+        lstrcpynA(e->mother, mother, VV_RS_NAME);
+        e->flags |= VV_RS_PARENTS;
+    }
+    vv_rs_seal(e);
+    rvs_pending_slot[rvs_pending_count] = slot;   /* the village the reconciliation saved */
+    ++rvs_pending_count;
+}
+
 /* A save of `slot`: its departures added to its file.  Those noted for another slot's village are dropped (that
    village was left without a save); a file that cannot be read keeps them for the next save. */
 static void revive_saved(int slot) {
