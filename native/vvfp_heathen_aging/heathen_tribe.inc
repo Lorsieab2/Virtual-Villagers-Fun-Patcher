@@ -253,9 +253,9 @@ static void flush_tribe(void) {
 /* A master's identity follows the villager (follow_identities' rekey). */
 static void tribe_rekey(unsigned int from, unsigned int to) {
     unsigned int k;
-    for (k = 2; k < TRIBE_MASTERS_END; ++k) {
-        if (g_tribe_words[k] == from && from != 0u) {
-            g_tribe_words[k] = to;
+    for (k = 2; k < HE_TRIBE_WORDS; ++k) {
+        if ((k < TRIBE_MASTERS_END || k == HE_TRIBE_FIRST_DEVOTEE) && g_tribe_words[k] == from && from != 0u) {
+            g_tribe_words[k] = to;              /* the purple masters, and the first Devotee (Codex, #936) */
             g_tribe_dirty = 1;
         }
     }

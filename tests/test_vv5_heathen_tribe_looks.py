@@ -25,7 +25,7 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tests"))
 
 from story_emulator import RETURN, STACK_TOP  # noqa: E402
-from test_vv5_heathen_aging import AGE, FACTION, ORANGE, PRESENT, RED, ROLE, SKILLS, _identity, _skip  # noqa: E402
+from test_vv5_heathen_aging import AGE, FACTION, NAME, ORANGE, PRESENT, RED, ROLE, SKILLS, _identity, _skip  # noqa: E402
 from test_vv5_heathen_evolution import FOOD, GROW, GROW_HIT, Evo, _couple, _tribe_file, first_output  # noqa: E402
 from test_vv5_mud_hut_graves_logged import guardians  # noqa: E402
 
@@ -350,6 +350,35 @@ class DevoteeTitles(unittest.TestCase):
         v.put32(first + ROLE, 13)                     # made the Chief: the Chief's title is set by that path
         v.look(1)
         self.assertEqual(v.titles, [(1, "Esteemed Isolan Devotee")], "never taken off over the new role's")
+
+    def test_the_first_devotee_renamed_is_still_the_first(self):
+        # Codex (#936): the first Devotee's identity follows a rename, so losing and regaining the mastery
+        # afterwards still gives the first one's title.
+        v = self._village(isolan=True)
+        first = self._devotee(v, 1)
+        v.look(1)
+        v.write(first + NAME, b"Pua Akikai\0")        # a last name given: a new identity
+        v.look(1)
+        v.look(1)
+        self.assertEqual(_tribe_words(v)[11], _identity(v, first), "word 11 follows the rename")
+        v.write(first + SKILLS + 4 * DEVOTION, struct.pack("<f", 90.0))
+        v.look(1)
+        v.write(first + SKILLS + 4 * DEVOTION, struct.pack("<f", 100.0))
+        v.look(1)
+        self.assertEqual(v.titles[-1], (1, "Esteemed Isolan Devotee"), "the first one again, not a later one")
+
+    def test_the_rename_planner_rekeys_the_first_devotee(self):
+        import tempfile
+
+        import vv_last_names as ln
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / TRIBE_FILE
+            words = [1, 2, 0, 0, 0, 0, 0, 0xA1, 5, 6, 0, 0xA1]
+            path.write_bytes(struct.pack("<5I", 0x31544856, 3, 5, 12, 1) + struct.pack("<12I", *words))
+            plan = ln.Plan({})
+            ln._plan_u32_file(plan, path, b"VHT1", {1: 4, 2: 4, 3: 4}, 5, 20, 0, {0xA1: 0xC1}, "Heathen Tribe", {})
+            after = struct.unpack_from("<12I", plan.changes[0].updated, 20)
+            self.assertEqual((after[7], after[11]), (0xC1, 0xC1), "the Devotion master and the first Devotee")
 
     def test_a_devotion_master_from_before_the_titles_is_the_first(self):
         v = self._village(isolan=True)
