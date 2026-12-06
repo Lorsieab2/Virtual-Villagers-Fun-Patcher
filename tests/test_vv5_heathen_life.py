@@ -2656,6 +2656,67 @@ class HotSprings(_Base):
         self.assertNotIn("0x455880 (behaviour 0x4B)", text, "0x455880 is Getting out of the rain, not Bathing")
 
 
+TEXT_DANCE, TEXT_RELAX = "T4BB", "T4DF"
+DISLIKE_DANCE, DISLIKE_TALK, DISLIKE_RELAX = 0x28, 0x38, 2
+
+
+@unittest.skipIf(_skip(), _skip() or "")
+class ShowDislikes(_Base):
+    """The owner, 2026-12-06: Heathens skip dancing, chatting and relaxing when they dislike them, like stock
+    believers.  The adult chooser 0x46A8BC asks only the chooser's own dislikes (+0x1F68, 0x464F90): Dancing
+    (0x4575D0) never on 0x28, the talk (0x4598A0) never on 0x38, Relaxing (0x459790) never on 2.  The exe asks for
+    0x38 nowhere else, so a partner who dislikes talking still listens.  No likes boost: stock has none."""
+
+    def _counts(self, dislikes=(4, 5, 6), partner_dislikes=(4, 5, 6), count: int = 1200) -> dict:
+        camp = Camp(options=OUT_FREE)
+        for puzzle in OPEN_ALL:
+            camp.solve(puzzle)
+        for k in range(12):                                 # each partner listens once (see the seven texts test)
+            camp.put32(camp.villager(4 + k, dislikes=partner_dislikes) + BEHAVIOUR, 0x9C)
+        r = camp.villager(3, dislikes=dislikes)
+        got = {"dance": 0, "relax": 0, "chat": 0}
+        for text, _ in self.picks(camp, r, count, untrained=True):
+            if text == TEXT_DANCE:
+                got["dance"] += 1
+            elif text == TEXT_RELAX:
+                got["relax"] += 1
+            elif talk(text):
+                got["chat"] += 1
+        return got
+
+    def test_the_stock_chooser_gates(self):
+        for at, push in ((0x46A936, b"\x6A\x28"), (0x46A96E, b"\x6A\x38"), (0x46A9D6, b"\x6A\x02")):
+            with self.subTest(at=hex(at)):
+                self.assertEqual(_stock_bytes(at, 2), push)
+                self.assertEqual(_stock_bytes(at + 2, 6)[:2], b"\x8D\x88", "lea ecx, [eax + 0x1F68]: the dislikes")
+                self.assertEqual(_stock_bytes(at + 2, 6)[2:], (0x1F68).to_bytes(4, "little"))
+
+    def test_a_heathen_who_likes_or_minds_nothing_dances_relaxes_and_chats(self):
+        got = self._counts()
+        self.assertGreater(got["dance"], 0, got)
+        self.assertGreater(got["relax"], 0, got)
+        self.assertGreater(got["chat"], 0, got)
+
+    def test_a_heathen_who_dislikes_dancing_never_dances(self):
+        got = self._counts(dislikes=(DISLIKE_DANCE, 5, 6))
+        self.assertEqual(got["dance"], 0, got)
+        self.assertGreater(got["relax"] + got["chat"], 0, got)
+
+    def test_a_heathen_who_dislikes_relaxing_never_relaxes(self):
+        got = self._counts(dislikes=(DISLIKE_RELAX, 5, 6))
+        self.assertEqual(got["relax"], 0, got)
+        self.assertGreater(got["dance"] + got["chat"], 0, got)
+
+    def test_a_heathen_who_dislikes_talking_never_starts_a_chat(self):
+        got = self._counts(dislikes=(DISLIKE_TALK, 5, 6))
+        self.assertEqual(got["chat"], 0, got)
+        self.assertGreater(got["dance"] + got["relax"], 0, got)
+
+    def test_a_partner_who_dislikes_talking_still_listens(self):
+        """Stock never asks the talk's partner (0x46A976 is the exe's only check of 0x38)."""
+        self.assertGreater(self._counts(partner_dislikes=(DISLIKE_TALK, 5, 6))["chat"], 0)
+
+
 DROP, DROP_SITE, DROP_SITE_STOCK = 0x443BF0, 0x443D1A, bytes.fromhex("83BEFC1C00000C752A")
 ORANGE, RED, CURE_MARK = 0x1CED, 0x1CEE, 0x1C54
 WAITS, CURES, TALKS = 6, 0x26, 0x27

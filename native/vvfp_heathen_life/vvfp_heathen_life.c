@@ -358,6 +358,15 @@
    the pick (the pools one more entry, the leisure bath one more entry of its own). */
 #define LIKE_WATER 0x25
 
+/* SHOW DISLIKES (the owner, 2026-12-06: Heathens skip dancing, chatting and relaxing when they dislike them, like
+   stock believers).  The adult chooser's own gates (0x46A8BC), on the chooser's own dislikes only: Dancing
+   (0x4575D0, behaviour 0x0F) never on dislike 0x28 (0x46A93E), the talk (0x4598A0, behaviour 0x2A) never on
+   dislike 0x38 (0x46A976, the exe's only check of 0x38: the talk's partner is never asked), Relaxing (0x459790,
+   behaviour 0x13) never on dislike 2 (0x46A9DE).  No like-boost: the stock game asks no likes list for these. */
+#define DISLIKE_DANCE 0x28
+#define DISLIKE_TALK 0x38
+#define DISLIKE_RELAX 2
+
 /* Building sites in 0x4CBDC0 (CHouse1..3 0..2, CClothingHut 3, CLoveShack 4, CNurseryHut 5). */
 #define SITE_CLOTHING 3
 #define SITE_LOVE 4
@@ -2861,6 +2870,10 @@ static int show(unsigned char *record, int out) {
                                        || prefers(record, R_DISLIKES, DISLIKE_FALLS))) {
                 continue;
             }
+            if ((k == LEISURE_DANCE && prefers(record, R_DISLIKES, DISLIKE_DANCE))
+                || (k == LEISURE_RELAX && prefers(record, R_DISLIKES, DISLIKE_RELAX))) {
+                continue;                                 /* SHOW DISLIKES (0x46A93E, 0x46A9DE) */
+            }
             if (k == LEISURE_BATH) {
                 continue;                                 /* one choice with washing, just below */
             }
@@ -2905,7 +2918,7 @@ static int show(unsigned char *record, int out) {
                allows one pair, never three Heathens (Codex, PR #899). */
             int s_, a_, t_;
             tally(&t_, &a_, &s_, ACT_CHAT);
-            if ((s_ + 1) / 2 < same_cap(t_)) {
+            if ((s_ + 1) / 2 < same_cap(t_) && !prefers(record, R_DISLIKES, DISLIKE_TALK)) {   /* 0x46A976 */
                 open[count] = ACT_CHAT;
                 areas[count++] = A_CAMP;
             }
