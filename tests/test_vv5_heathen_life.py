@@ -2342,7 +2342,8 @@ class OwnerRules1205(_Base):
         for k in range(6):
             h = camp.villager(3 + k)
             text = ""
-            for text, steps in self.picks(camp, h, 600, untrained=True):
+            for _ in range(600):                               # one pick at a time: a soaker stays on its soak
+                text, steps = self.picks(camp, h, 1, untrained=True)[0]
                 if text in (TEXT_POOLS, TEXT_POOL_PARTY):
                     break
             got.append(text)
