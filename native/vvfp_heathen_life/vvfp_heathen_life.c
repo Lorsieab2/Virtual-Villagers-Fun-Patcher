@@ -79,7 +79,7 @@
           the spa         the pools, area 0x7C (0x45C000's walk; its payoff step 0x16, the soak, left out);
           the statue      the Believer Idol, once carved (project 14), area 0x45 (where the believers show a baby
                           "the statue", 0x462430); Devotion practised; while carved to stage 1 or 2 (+8 of the
-                          statue 0x51D950), one visit in two is the believers' Confused look (section 5);
+                          statue 0x51D950), one visit in two they only look at it (section 5);
           the science lab area 0x0E (0x45A890's walk); Research practised;
           the Love Shack  once built (project 23), its walk area (+0x14, 0x11), waiting at its door: no
                           embrace step (0x474CE0) and no conception; only at the couples' ages (18 to 49: the
@@ -109,18 +109,16 @@
       The record's behaviour id +0x1D10 is the Heathens' own camp wander 0x9C.  The stock Heathens' noni eating
       (behaviour 0x97, role 1) is vanilla and left alone.
 
-   4. THE DETAILS TEXT (the owner, 2026-11-27: "the labels aren't super descriptive. please change them to describe
-      where they are going and what they are doing", then "and practicing skills too").  A show action's Details
-      text (+0x1D14, the text the Details screen and the hover line show) says where the Heathen is going; when the
-      walk ends the game's own text step (type 6, added by 0x474270, which the believers' scripts use through
-      0x4742E0 and 0x43821F) changes it to what they do there -- "Practising <skill> at <place>" where a skill is
-      practised -- and again on the walk back ("Going back to the camp", or for a harvest what they carry).  The
-      doctor's lines name the patient when they fit.  Each text is the patcher's own, in the player's language
-      through "VVFP Translations.dll" (native/shared/vvfp_translate.h; rows "vvfp.heathen_life/...label.*" of
-      data/translations/patcher_strings.json), and at most 37 characters in English -- the longest Details text the
-      stock game writes itself -- within the field's 0x27 bytes.  A child's walk to the nursery keeps the game's own
-      line (text 0x35).  Role practice (1 unit in 20) has no action of its own, so it shows no text: the Heathen
-      goes on with the stock Heathen AI's action and its own line.
+   4. THE DETAILS TEXT (the owner, 2026-12-04: "heathens doig jobs should preferably have the same labels as
+      villagers doing the jobs.").  A show action's Details text (+0x1D14, the text the Details screen and the hover
+      line show) is the believers' own stock text for the same action, by its id in the game's text table (THE LABELS
+      below: every id and the address where the believers' script writes it), so the game itself shows it in the
+      player's language.  The game's own text step (type 6, 0x474270) right after the walk repeats it; only the walk
+      back says "Going back to the camp", and a look at the love shack and at the unfinished statue keep their own
+      words (the believers have none), in the player's language through "VVFP Translations.dll"
+      (native/shared/vvfp_translate.h; rows "vvfp.heathen_life/...label.*" of data/translations/patcher_strings.json),
+      at most 37 characters in English -- the longest Details text the stock game writes itself.  Role practice (1
+      unit in 20) has no action of its own, so it shows no text.
 
    5. THE HEATHENS ACT LIKE BELIEVERS (the owner, 2026-11-27: "talk to each other and do practically almost every
       action believers do. they are humans too!", look-only; 2026-11-28: "the villagers should be able to take
@@ -146,8 +144,8 @@
         Each Heathen's own time out is measured on the real clock (THE TIME OUT below): while under out_percent()
         (Quiet 15, Normal 25, Lively 35, or the options file's out_percent) a pick goes out, else stays at the
         camp.  A look out lingers 1 to 3 rounds of its action (stay()).  away_cap() (the share out plus ten
-        points of the tribe) and same_cap() only stop a chance bunching.  The believers are primary: no Heathen
-        goes to a place while a believer stands in its walk area.  The options file's busyness, out_percent,
+        points of the tribe) and same_cap() only stop a chance bunching.  A Heathen goes to a place whether or not believers are there (THE SHARED
+        SPOTS).  The options file's busyness, out_percent,
         away_max, same_action_max and outing_cooldown (0: none) set these.
         THE WATER (the believers' own scripts, look-only): swimming in the lake (behaviour 1, 0x45BF80: area 0x69
         or 0x6A, the swim step type 8, 0x4746D0, its splash 1 in 10) once The Lake (10) is solved; soaking in the
@@ -281,7 +279,6 @@
 #define G_POSE_24 0x474A10u            /* type 0x24, (n): Doing exercise's last pose (0x45702A) */
 #define G_SOUND_END 0x4751D0u          /* type 0x1C, (): stops the sound a 0x475160 step played (0x44C0A0) */
 #define G_EFFECT 0x474F50u             /* type 0x16, (a, b, c); ret 0xC: an effect at the villager (0x41D460) */
-#define G_GESTURE_AT 0x474370u         /* type 3, (count, 0, frame, frame); ret 0x10: Confused's head shakes (0x4594CA) */
 #define G_STATUE 0x51D950u             /* the statue object: its stage at +8 (0x4271C0); 1 or 2 carved, waiting for
                                           technology (0x46CDC6, the believers' Honoring offer) */
 #define STATUE_STAGE 0x08u
@@ -428,7 +425,6 @@ static unsigned int g_practice_who[256];
 
 /* The walk areas the live map has cells for (looked at most every 2 s). */
 static unsigned char g_area_seen[2048 / 8];
-static short g_area_box[G_AREA_BOXES][4];   /* each walk area's cells' box in pixels (x0, y0, x1, y1) */
 static DWORD g_areas_at;
 static int g_areas_known;
 
@@ -619,138 +615,114 @@ enum {
     L_FIND_LAB, L_FIND_LAB_CARRY, L_FIND_LAB_DROP,
     L_FIND_RELIC, L_FIND_RELIC_CARRY, L_FIND_RELIC_DROP,
     /* the owner's rules of 2026-12-04: swimming, soaking, "Looking at" rather than "Waiting" */
-    L_SWIM_GO, L_SWIM_AT, L_SOAK_AT, L_FALLS_SWIM_AT, L_LOVE_LOOK_AT, L_STATUE_CONFUSED,
+    L_SWIM_GO, L_SWIM_AT, L_SOAK_AT, L_FALLS_SWIM_AT, L_LOVE_LOOK_AT, L_STATUE_LOOK,
     /* the owner, 2026-12-04: "sick heathens can go to the hospital to rest or the camp." */
     L_HOSPITAL_GO, L_HOSPITAL_AT,
     /* the owner, 2026-12-04: "heathens can go to typical spots to practice their skills." */
     L_MEDICINE_GO, L_MEDICINE_AT, L_EXERCISE_GO, L_EXERCISE_AT
 };
 
-/* Each label in the player's language (Translations: native/shared/vvfp_translate.h), at most the Details text's
-   0x27 bytes with its NUL; the English is at most LABEL_LONGEST characters, as the game's own. */
-static const char *label(int which) {
+/* THE LABELS (the owner, 2026-12-04: "heathens doig jobs should preferably have the same labels as villagers doing
+   the jobs.", and 2026-12-05: never "Practicing <skill>").  Every label is the believers' own Details text for the
+   same action, word for word from the game's text table (id -> text through 0x450D40 / 0x4506D0, so in the
+   player's language by the game itself), the id where the believers' script writes it:
+     0x157 Not feeling well             the sick rest 0x45C3A0 (behaviour 0x20)
+     0x0DE Recovering at the hospital   the hospital rest 0x45C140 (behaviour 0x3D)
+     0x4B7 Studying medicine            0x4552A9 (behaviour 0x65)
+     0x214 Doing exercise               0x456E60 (behaviour 0x4E)
+     0x192 Waiting for someone          0x45CFD0 (behaviour 6): a patient waiting for the doctor
+     0x194 Healing someone              0x45D068 (behaviour 0x26)
+     0x232 Harvesting noni              0x457918 (behaviour 0x6C), the whole harvest, carrying included
+     0x233 Harvesting crops             0x457C88 (behaviour 0x6D)
+     0x106 Retrieving a fish            the fishing job 0x463B21
+     0x18A Soaking in the pools         0x45C000 (behaviour 2)
+     0x189 Going swimming               0x45BF80 (behaviour 1)
+     0x16E Honoring                     0x45CB79 (behaviour 0x3A): at the statue and the mud hut
+     0x163 Researching                  0x45A621 / 0x45A8A1 (behaviour 4)
+     0x145 Getting new clothes!         0x45CF10 (behaviour 0x3E): the walk to the Clothing Hut (no clothes given)
+     0x4C4 Eating                       0x457D33 (behaviour 0x33)
+     0x035 Going to play in the nursery 0x460EF0 (behaviour 0x81): a child's nursery play throughout
+     0x151..0x156, 0x18E                the talk 0x4598A0 (behaviour 0x2A): Chatting, Telling a joke, Arguing,
+                                        Complaining, Praising, Teaching, Telling a story, 1 in 7 each (rand(7) at
+                                        0x4598A1); the partner's own text is left as it is, as the game leaves it
+     0x1B9 Cooling feet in the stream   0x459110 (behaviour 0x1A)
+     0x34D Washing up in the stream     0x455B50 (behaviour 0xD3)
+     0x4DF Relaxing                     0x459790 (behaviour 0x13)
+     0x4C1 Watching the clouds          0x462C00 (behaviour 0x86)
+     0x4CE Enjoying the lake            0x457E00 (behaviour 0x1E)
+     0x4CF Enjoying the waterfall       0x45C960 (behaviour 0x22)
+     0x4BB Dancing                      0x4575D0 (behaviour 0x0F)
+     0x20F Bathing                      0x455880 (behaviour 0x4B)
+     0x211 Looking for mushrooms        0x456C10 (behaviour 0x4C), a child's find throughout
+     0x212 Looking for collectibles     0x456C10 (behaviour 0x4C)
+     0x138 Farming, 0x1A6 Parenting, 0x1A9 Healing, 0x1A7 Building: the skills' own names (the Details screen's,
+                                        0x44A4CF..0x44A6B3), for practice that has no believer script of its own.
+   Only where the believers have no text of their own is the label this companion's (American spelling, through
+   "VVFP Translations.dll": native/shared/vvfp_translate.h, rows "vvfp.heathen_life/...label.*"): the walk back to
+   the camp, looking at the love shack (the believers only go there as a couple) and looking at the unfinished
+   statue. */
+static const char *stock_text(int id) {
+    void *table = ((texts_fn)(UINT_PTR)G_TEXTS)();
+    return ((text_fn)(UINT_PTR)G_TEXT)(table, NULL, id);
+}
+
+static int stock_id(int which) {
     switch (which) {
-    case L_SICK_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.sick_go", "Going home to the camp, sick", R_DOING_CAP);
-    case L_SICK_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.sick_at", "Resting at the camp, sick", R_DOING_CAP);
-    case L_HOSPITAL_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.hospital_go", "Going to the hospital, sick", R_DOING_CAP);
-    case L_HOSPITAL_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.hospital_at", "Recovering at the hospital", R_DOING_CAP);
-    case L_MEDICINE_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.medicine_go", "Going to study medicine", R_DOING_CAP);
-    case L_MEDICINE_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.medicine_at", "Practising Healing: studying medicine", R_DOING_CAP);
-    case L_EXERCISE_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.exercise_go", "Going to do exercise", R_DOING_CAP);
-    case L_EXERCISE_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.exercise_at", "Practising Building: doing exercise", R_DOING_CAP);
-    case L_WAIT_HEALER: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.wait_healer", "Waiting for the healer", R_DOING_CAP);
-    case L_HEAL_GO_ANY: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.heal_go_any", "Going to heal someone sick", R_DOING_CAP);
-    case L_HEAL_AT_ANY: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.heal_at_any", "Practising Healing on the sick", R_DOING_CAP);
-    case L_BACK: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.back", "Going back to the camp", R_DOING_CAP);
-    case L_NONI_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.noni_go", "Going to the noni bushes", R_DOING_CAP);
-    case L_NONI_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.noni_at", "Practising Farming at the noni bushes", R_DOING_CAP);
-    case L_NONI_CARRY: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.noni_carry", "Bringing noni home to the camp", R_DOING_CAP);
-    case L_NONI_DROP: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.noni_drop", "Dropping off noni at the camp", R_DOING_CAP);
-    case L_CROPS_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.crops_go", "Going to the farm plots", R_DOING_CAP);
-    case L_CROPS_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.crops_at", "Practising Farming at the farm plots", R_DOING_CAP);
-    case L_CROPS_CARRY: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.crops_carry", "Bringing crops home to the camp", R_DOING_CAP);
-    case L_CROPS_DROP: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.crops_drop", "Dropping off crops at the camp", R_DOING_CAP);
-    case L_FISH_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.fish_go", "Going fishing at the lake", R_DOING_CAP);
-    case L_FISH_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.fish_at", "Practising Farming at the lake", R_DOING_CAP);
-    case L_FISH_CARRY: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.fish_carry", "Bringing a fish home to the camp", R_DOING_CAP);
-    case L_FISH_DROP: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.fish_drop", "Dropping off a fish at the camp", R_DOING_CAP);
-    case L_POOLS_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.pools_go", "Going to the pools", R_DOING_CAP);
-    case L_STATUE_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.statue_go", "Going to the statue", R_DOING_CAP);
-    case L_STATUE_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.statue_at", "Practising Devotion at the statue", R_DOING_CAP);
-    case L_LAB_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.lab_go", "Going to the lab", R_DOING_CAP);
-    case L_LAB_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.lab_at", "Practising Research at the lab", R_DOING_CAP);
-    case L_LOVE_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.love_go", "Going to the love shack", R_DOING_CAP);
-    case L_CLOTHING_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.clothing_go", "Going to the clothing hut", R_DOING_CAP);
-    case L_CLOTHING_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.clothing_at", "Looking at the clothes", R_DOING_CAP);
-    case L_MEAL_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.meal_go", "Going to eat at the camp", R_DOING_CAP);
-    case L_MEAL_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.meal_at", "Eating at the camp", R_DOING_CAP);
-    /* The owner, 2026-12-04: with Guardians of Isola Rewrite the mud hut is never called that ("the camp"), and
-       "i prefer "village" or "village camp" rather than encampment in guardians of isola" ("their village": the
-       Heathen's own, within LABEL_LONGEST); the rewrite itself says "Decorating the village camp" for the game's
-       own eFixUpMudHut. */
-    case L_MUD_HUT_GO:
-        return vv5_guardians_of_isola()
-            ? vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.camp_heart_go", "Going to the heart of their village", R_DOING_CAP)
-            : vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.mud_hut_go", "Going to the mud hut", R_DOING_CAP);
-    case L_MUD_HUT_AT:
-        return vv5_guardians_of_isola()
-            ? vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.camp_heart_at", "Practicing Devotion in their village", R_DOING_CAP)
-            : vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.mud_hut_at", "Practising Devotion at the mud hut", R_DOING_CAP);
-    case L_NURSERY_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.nursery_at", "Playing in the nursery", R_DOING_CAP);
-    case L_CHAT_GO_ANY: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.chat_go_any", "Going to chat with someone", R_DOING_CAP);
-    case L_CHAT_AT_ANY: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.chat_at_any", "Chatting with a neighbour", R_DOING_CAP);
-    case L_FEET_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.feet_go", "Going to the stream", R_DOING_CAP);
-    case L_FEET_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.feet_at", "Cooling their feet in the stream", R_DOING_CAP);
-    case L_WASH_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.wash_go", "Going to wash in the stream", R_DOING_CAP);
-    case L_WASH_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.wash_at", "Washing in the stream", R_DOING_CAP);
-    case L_RELAX_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.relax_go", "Going off to relax", R_DOING_CAP);
-    case L_RELAX_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.relax_at", "Relaxing for a while", R_DOING_CAP);
-    case L_CLOUDS_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.clouds_go", "Going to watch the clouds", R_DOING_CAP);
-    case L_CLOUDS_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.clouds_at", "Watching the clouds go by", R_DOING_CAP);
-    case L_LAKE_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.lake_go", "Going to the lake", R_DOING_CAP);
-    case L_LAKE_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.lake_at", "Relaxing by the lake", R_DOING_CAP);
-    case L_FALLS_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.falls_go", "Going to the waterfall", R_DOING_CAP);
-    case L_DANCE_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.dance_go", "Going off to dance", R_DOING_CAP);
-    case L_DANCE_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.dance_at", "Dancing for fun", R_DOING_CAP);
-    case L_BATH_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.bath_go", "Going to bathe", R_DOING_CAP);
-    case L_BATH_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.bath_at", "Having a bath", R_DOING_CAP);
-    case L_TRAIN_GO_FARMING: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.train_go_farming", "Going to practise Farming", R_DOING_CAP);
-    case L_TRAIN_AT_FARMING: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.train_at_farming", "Practising Farming at the camp", R_DOING_CAP);
-    case L_TRAIN_GO_PARENTING: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.train_go_parenting", "Going to practise Parenting", R_DOING_CAP);
-    case L_TRAIN_AT_PARENTING: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.train_at_parenting", "Practising Parenting at the camp", R_DOING_CAP);
-    case L_TRAIN_GO_HEALING: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.train_go_healing", "Going to practise Healing", R_DOING_CAP);
-    case L_TRAIN_AT_HEALING: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.train_at_healing", "Practising Healing at the camp", R_DOING_CAP);
-    case L_TRAIN_GO_RESEARCH: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.train_go_research", "Going to practise Research", R_DOING_CAP);
-    case L_TRAIN_AT_RESEARCH: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.train_at_research", "Practising Research at the camp", R_DOING_CAP);
-    case L_TRAIN_GO_BUILDING: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.train_go_building", "Going to practise Building", R_DOING_CAP);
-    case L_TRAIN_AT_BUILDING: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.train_at_building", "Practising Building at the camp", R_DOING_CAP);
-    case L_FIND_GO_MUSHROOMS: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.find_go_mushrooms", "Going to look for mushrooms", R_DOING_CAP);
-    case L_FIND_GO_COLLECTIBLES: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.find_go_collectibles", "Going to look for collectibles", R_DOING_CAP);
-    case L_FIND_MUSHROOM: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.find_mushroom", "Picking up a mushroom", R_DOING_CAP);
-    case L_FIND_MUSHROOM_CARRY: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.find_mushroom_carry", "Bringing a mushroom to camp", R_DOING_CAP);
-    case L_FIND_MUSHROOM_DROP: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.find_mushroom_drop", "Dropping off a mushroom", R_DOING_CAP);
-    case L_FIND_RARE: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.find_rare", "Picking up a rare mushroom", R_DOING_CAP);
-    case L_FIND_RARE_CARRY: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.find_rare_carry", "Bringing a rare mushroom to camp", R_DOING_CAP);
-    case L_FIND_RARE_DROP: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.find_rare_drop", "Dropping off a rare mushroom", R_DOING_CAP);
-    case L_FIND_GOLDEN: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.find_golden", "Picking up a golden mushroom", R_DOING_CAP);
-    case L_FIND_GOLDEN_CARRY: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.find_golden_carry", "Bringing a golden mushroom to camp", R_DOING_CAP);
-    case L_FIND_GOLDEN_DROP: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.find_golden_drop", "Dropping off a golden mushroom", R_DOING_CAP);
-    case L_FIND_LAB: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.find_lab", "Picking up lab equipment", R_DOING_CAP);
-    case L_FIND_LAB_CARRY: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.find_lab_carry", "Bringing lab equipment to camp", R_DOING_CAP);
-    case L_FIND_LAB_DROP: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.find_lab_drop", "Dropping off lab equipment", R_DOING_CAP);
-    case L_FIND_RELIC: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.find_relic", "Picking up a relic", R_DOING_CAP);
-    case L_FIND_RELIC_CARRY: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.find_relic_carry", "Bringing a relic to camp", R_DOING_CAP);
-    case L_FIND_RELIC_DROP: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.find_relic_drop", "Dropping off a relic", R_DOING_CAP);
-    case L_SWIM_GO: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.swim_go", "Going swimming in the lake", R_DOING_CAP);
-    case L_SWIM_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.swim_at", "Swimming in the lake", R_DOING_CAP);
-    /* (was "Relaxing by the pools", "Admiring the waterfall" and "Waiting at the love shack": the owner, 2026-12-04,
-       "Waiting" only when someone really waits for something or someone) */
-    case L_POOLS_AT: case L_SOAK_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.soak_at", "Soaking in the pools", R_DOING_CAP);
-    case L_FALLS_AT: case L_FALLS_SWIM_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.falls_swim_at", "Swimming at the waterfall", R_DOING_CAP);
-    case L_LOVE_AT: case L_LOVE_LOOK_AT: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.love_look_at", "Looking at the love shack", R_DOING_CAP);
-    default: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.statue_confused", "Confused at the unfinished statue", R_DOING_CAP);
+    case L_SICK_GO: case L_SICK_AT: return 0x157;
+    case L_HOSPITAL_GO: case L_HOSPITAL_AT: return 0xDE;
+    case L_MEDICINE_GO: case L_MEDICINE_AT: return 0x4B7;
+    case L_EXERCISE_GO: case L_EXERCISE_AT: return 0x214;
+    case L_WAIT_HEALER: return 0x192;
+    case L_HEAL_GO_ANY: case L_HEAL_AT_ANY: return 0x194;
+    case L_NONI_GO: case L_NONI_AT: case L_NONI_CARRY: case L_NONI_DROP: return 0x232;
+    case L_CROPS_GO: case L_CROPS_AT: case L_CROPS_CARRY: case L_CROPS_DROP: return 0x233;
+    case L_FISH_GO: case L_FISH_AT: case L_FISH_CARRY: case L_FISH_DROP: return 0x106;
+    case L_POOLS_GO: case L_POOLS_AT: case L_SOAK_AT: return 0x18A;
+    case L_SWIM_GO: case L_SWIM_AT: return 0x189;
+    case L_STATUE_GO: case L_STATUE_AT: case L_MUD_HUT_GO: case L_MUD_HUT_AT: return 0x16E;
+    case L_LAB_GO: case L_LAB_AT: case L_TRAIN_GO_RESEARCH: case L_TRAIN_AT_RESEARCH: return 0x163;
+    case L_CLOTHING_GO: case L_CLOTHING_AT: return 0x145;
+    case L_MEAL_GO: case L_MEAL_AT: return 0x4C4;
+    case L_NURSERY_AT: return 0x35;
+    case L_FEET_GO: case L_FEET_AT: return 0x1B9;
+    case L_WASH_GO: case L_WASH_AT: return 0x34D;
+    case L_RELAX_GO: case L_RELAX_AT: return 0x4DF;
+    case L_CLOUDS_GO: case L_CLOUDS_AT: return 0x4C1;
+    case L_LAKE_GO: case L_LAKE_AT: return 0x4CE;
+    case L_FALLS_GO: case L_FALLS_AT: case L_FALLS_SWIM_AT: return 0x4CF;
+    case L_DANCE_GO: case L_DANCE_AT: return 0x4BB;
+    case L_BATH_GO: case L_BATH_AT: return 0x20F;
+    case L_TRAIN_GO_FARMING: case L_TRAIN_AT_FARMING: return 0x138;
+    case L_TRAIN_GO_PARENTING: case L_TRAIN_AT_PARENTING: return 0x1A6;
+    case L_TRAIN_GO_HEALING: case L_TRAIN_AT_HEALING: return 0x1A9;
+    case L_TRAIN_GO_BUILDING: case L_TRAIN_AT_BUILDING: return 0x1A7;
+    case L_FIND_GO_MUSHROOMS: case L_FIND_MUSHROOM: case L_FIND_MUSHROOM_CARRY: case L_FIND_MUSHROOM_DROP:
+    case L_FIND_RARE: case L_FIND_RARE_CARRY: case L_FIND_RARE_DROP:
+    case L_FIND_GOLDEN: case L_FIND_GOLDEN_CARRY: case L_FIND_GOLDEN_DROP: return 0x211;
+    case L_FIND_GO_COLLECTIBLES: case L_FIND_LAB: case L_FIND_LAB_CARRY: case L_FIND_LAB_DROP:
+    case L_FIND_RELIC: case L_FIND_RELIC_CARRY: case L_FIND_RELIC_DROP: return 0x212;
+    default: return 0;
     }
 }
+
+static const char *label(int which) {
+    int id = stock_id(which);
+    if (id != 0) {
+        return stock_text(id);
+    }
+    switch (which) {
+    case L_BACK: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.back", "Going back to the camp", R_DOING_CAP);
+    case L_LOVE_GO: case L_LOVE_AT: case L_LOVE_LOOK_AT:
+        return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.love_look_at", "Looking at the love shack", R_DOING_CAP);
+    default: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.statue_look", "Looking at the unfinished statue", R_DOING_CAP);
+    }
+}
+
+/* The talk's seven texts (0x4598A0: rand(7) picks one; the eighth case, never drawn, is "Praising"). */
+static const int TALK_TEXTS[7] = { 0x151, 0x152, 0x153, 0x154, 0x155, 0x156, 0x18E };
 
 static int with_name(const char *format, const unsigned char *record, char *out);
 static const char *kept_label(const char *got, const char *filled, char *out);
-
-/* The chat's two labels, naming the other villager when it fits. */
-static const char *chat_label(int going, const unsigned char *other, char *out) {
-    char filled[R_DOING_CAP];
-    if (going) {
-        if (with_name("Going to chat with %s", other, filled)) {
-            return kept_label(vvfp_trf("vvfp.heathen_life/vvfp_heathen_life.label.chat_go", "Going to chat with %s",
-                                       filled, out, R_DOING_CAP), filled, out);
-        }
-        return label(L_CHAT_GO_ANY);
-    }
-    if (with_name("Chatting with %s", other, filled)) {
-        return kept_label(vvfp_trf("vvfp.heathen_life/vvfp_heathen_life.label.chat_at", "Chatting with %s", filled,
-                                   out, R_DOING_CAP), filled, out);
-    }
-    return label(L_CHAT_AT_ANY);
-}
 
 /* `format`'s one %s filled with the record's name into `out` (R_DOING_CAP bytes); 0 when the English would be
    longer than the game's own Details texts (then the caller shows the label without the name). */
@@ -786,23 +758,6 @@ static const char *kept_label(const char *got, const char *filled, char *out) {
         return out;
     }
     return got;
-}
-
-/* The doctor's two labels, naming the patient when it fits. */
-static const char *heal_label(int at_patient, const unsigned char *patient, char *out) {
-    char filled[R_DOING_CAP];
-    if (at_patient) {
-        if (with_name("Practising Healing on %s", patient, filled)) {
-            return kept_label(vvfp_trf("vvfp.heathen_life/vvfp_heathen_life.label.heal_at", "Practising Healing on %s",
-                                       filled, out, R_DOING_CAP), filled, out);
-        }
-        return label(L_HEAL_AT_ANY);
-    }
-    if (with_name("Going to heal %s", patient, filled)) {
-        return kept_label(vvfp_trf("vvfp.heathen_life/vvfp_heathen_life.label.heal_go", "Going to heal %s", filled,
-                                   out, R_DOING_CAP), filled, out);
-    }
-    return label(L_HEAL_GO_ANY);
 }
 
 /* ---- the game's step adders ------------------------------------------------------------------------------- */
@@ -932,8 +887,8 @@ static int area_drawn(int area);
 /* THE HOSPITAL (the owner, 2026-12-04: "sick heathens can go to the hospital to rest or the camp.").  The believers'
    sick rest 0x45C3A0 (behaviour 0x20) goes to the hospital, walk area 0x25 at the sick pace 0x28 (0x45C700), once
    the Pain Totem (puzzle 11) is solved (0x45C3CE: 0x43AE80(0x0B) on 0x51E008), and rests there with the same pose as
-   in the open.  A sick ordinary Heathen rests there on half of the sick looks while it is open, drawn on the map and
-   no believer is in it ("the believers are primary"); otherwise at the encampment, as before.  Only a walk and a
+   in the open.  A sick ordinary Heathen rests there on half of the sick looks while it is open, drawn on the map,
+   believers there or not (THE SHARED SPOTS); otherwise at the encampment, as before.  Only a walk and a
    pose: no hospital step, nothing of the believers' changes, and getting well stays this companion's rule. */
 #define P_PAIN 11
 #define A_HOSPITAL 0x25
@@ -956,11 +911,9 @@ static void look_waiting(unsigned char *record) {        /* 0x45CFD0's pose */
 
 static void look_healing(unsigned char *doctor, const unsigned char *patient) {   /* 0x46CD86 + 0x45D060 */
     int spot[2];
-    char words[R_DOING_CAP];
     int *at = ((position_fn)(UINT_PTR)G_POSITION)((void *)patient, NULL, spot);
-    begin_with(doctor, heal_label(0, patient, words));
+    begin(doctor, L_HEAL_GO_ANY);
     walk_point(doctor, at[0], at[1] + 10, 0x96);
-    then_say(doctor, heal_label(1, patient, words));
     animate(doctor, 0x11);
     wait_for(doctor, 3);
     gesture(doctor, 1, 1);
@@ -1061,19 +1014,6 @@ static void look_at_map(void) {
     memset(g_area_seen, 0, sizeof g_area_seen);
     for (i = 0; i < G_MAP_CELLS; ++i) {
         unsigned int area = (cells[i] >> 4) & 0x7FFu;
-        short x = (short)((i % 320u) * 8u), y = (short)((i / 320u) * 8u);
-        if (area < G_AREA_BOXES) {
-            short *box = g_area_box[area];
-            if (!((g_area_seen[area >> 3] >> (area & 7u)) & 1u)) {
-                box[0] = box[2] = x;
-                box[1] = box[3] = y;
-            } else {
-                box[0] = x < box[0] ? x : box[0];
-                box[1] = y < box[1] ? y : box[1];
-                box[2] = x > box[2] ? x : box[2];
-                box[3] = y > box[3] ? y : box[3];
-            }
-        }
         g_area_seen[area >> 3] |= (unsigned char)(1u << (area & 7u));
     }
     g_areas_at = now;
@@ -1188,19 +1128,16 @@ static int statue_unfinished(void) {
    pose) without its skill check and payoff; Devotion practised (the caller plans it).  While the statue is
    unfinished (stage 1 or 2), as for a believer dropped there with "Villagers Dropped on an Unfinished Statue May
    Honor" (the owner, 2026-11-27: "same skill practice rules apply to heathens with the heathen expansion patch
-   too"): one visit in two, of this companion's numbers, is the believers' Confused look instead (behaviour 0x1F,
-   0x459480: its head shakes 0x474370 and gestures; its tip, voice and message left out) -- 0 returned, nothing
-   practised. */
+   too"): one visit in two, of this companion's numbers, they only look at it (the owner, 2026-12-05: "Instead of
+   heathens being confused at the unfinished statue they should just look at it": no Confused head shakes, no
+   tip, voice or message) -- 0 returned, nothing practised. */
 static int look_statue(unsigned char *record, int area) {
     int rounds;
     begin(record, L_STATUE_GO);
     walk_area(record, area, 0x64);
     if (statue_unfinished() && rnd(2) == 0) {
-        then(record, L_STATUE_CONFUSED);
-        ((tc4_fn)(UINT_PTR)G_GESTURE_AT)(record, NULL, 1, 0, rnd(4), rnd(4));
-        ((tc4_fn)(UINT_PTR)G_GESTURE_AT)(record, NULL, 1, 0, rnd(4), rnd(4));
-        ((tc4_fn)(UINT_PTR)G_GESTURE_AT)(record, NULL, 1, 0, rnd(4), rnd(4));
-        gesture(record, 1, rnd(2));
+        then(record, L_STATUE_LOOK);
+        wait_for(record, rnd(5) + 6);
         then(record, L_BACK);
         walk_area(record, A_CAMP, 0x64);
         start(record);
@@ -1409,7 +1346,7 @@ static void look_medicine(unsigned char *record) {
 }
 
 static int medicine_open(void) {
-    /* every area the route goes to is free of believers ("the believers are primary") */
+    /* every area the route goes to is drawn on the map */
     return puzzle_done(P_PAIN) && area_drawn(A_MEDICINE) && area_drawn(A_HOSPITAL) && !in_use(A_MEDICINE)
         && !in_use(A_HOSPITAL);
 }
@@ -1448,19 +1385,16 @@ static void look_exercise(unsigned char *record) {
    the encampment when the partner was a believer.  Neither's Faith, skills or anything else changes. */
 static void look_chat(unsigned char *record, unsigned char *partner, int believer) {
     int spot[2];
-    char words[R_DOING_CAP], heard[R_DOING_CAP];
     int *at = ((position_fn)(UINT_PTR)G_POSITION)(partner, NULL, spot);
     int x = at[0], y = at[1];
     ((tc0_fn)(UINT_PTR)G_STOP)(partner, NULL);
     if (!believer) {
         *(int *)(partner + R_BEHAVIOUR) = CAMP_WANDER;
     }
-    put_doing(partner, chat_label(0, record, heard));
     gesture(partner, 0x1E, 0x10);
     start(partner);
-    begin_with(record, chat_label(1, partner, words));
+    begin_with(record, stock_text(TALK_TEXTS[rnd(7)]));
     walk_point(record, x + 0x14, y + 0x4B, 0x96);
-    then_say(record, chat_label(0, partner, words));
     wait_for(record, rnd(5) + 4);
     gesture(record, 4, 0xF);
     wait_for(record, rnd(5) + 4);
@@ -1948,27 +1882,12 @@ static void went_out(unsigned char *record, int action, int away) {
     }
 }
 
-/* "The believers are primary": a place is in use while any believer stands in its walk area (its cells' box, 24
-   px around); a Heathen then goes somewhere else. */
+/* THE SHARED SPOTS (the owner, 2026-12-05: Heathens use a spot even when believers are there, "same for jobs and
+   any other action"): a place is closed only while its ground is not drawn.  A Heathen's look never takes or blocks
+   a game reservation (it is only walks, poses and texts), and the stock red and yellow masks still disrupt the
+   believers nearby as before. */
 static int in_use(int area) {
-    unsigned int i;
-    const short *box;
-    if (!area_drawn(area)) {
-        return 1;
-    }
-    box = g_area_box[area];
-    for (i = 0; i < g_slots; ++i) {
-        unsigned char *r = rec_at((int)i);
-        int spot[2], *at;
-        if (r[R_FACTION] != 0 || !living(r)) {
-            continue;
-        }
-        at = ((position_fn)(UINT_PTR)G_POSITION)(r, NULL, spot);
-        if (at[0] >= box[0] - 24 && at[0] <= box[2] + 32 && at[1] >= box[1] - 24 && at[1] <= box[3] + 32) {
-            return 1;
-        }
-    }
-    return 0;
+    return !area_drawn(area);
 }
 
 /* A chase or a fright in progress, or the Heathens' own mask encounter (0x46E2E0: behaviour 0x14 chasing, 0xE5 its
@@ -2125,7 +2044,8 @@ static int choose_job(unsigned char *record, int index, int best) {
    `out` 1: the Heathen is going out (THE TIME OUT): only what leaves the encampment is offered, while fewer than
    away_cap() are out; 0: staying at the camp, only what is done there.  Every place is open only once the believers
    have it (its puzzle, its building, its drawn ground: the owner, 2026-12-04, "they only can do actions at places
-   that the villagers have restored"), never where a believer stands, no more than same_cap() on one action.
+   that the villagers have restored"), believers there or not (THE SHARED SPOTS), no more than same_cap() on one
+   action.
    THE JOB FOLLOWS THE SKILL (the owner, 2026-12-04: "heathens assigned to farming will preferentially 'harvest' in
    the noni bush, crops or lake. devotees honor at the shrine or the statue" and "heathens prefer to do their highest
    skill"): with a highest skill (best_skill, the game's own rule and tie-break), on 86 picks in 100 -- the game's
@@ -2136,7 +2056,7 @@ static int choose_job(unsigned char *record, int index, int best) {
 static int show(unsigned char *record, int out) {
     int open[ACT_COUNT], areas[ACT_COUNT], count = 0, choice, area, age = i32(record, R_AGE), k;
     int tribe, away, same, trains = training(record), best = best_skill(record), may_go_out = out;
-    int index = rec_index(record);
+    int index = rec_index(record), retired = elder(record);
     unsigned char *partner;
     if (index >= 0 && job_holder(index, record)) {
         best = choose_job(record, index, best);           /* the job held (THE EVEN SHARE OF JOBS) */
@@ -2145,10 +2065,12 @@ static int show(unsigned char *record, int out) {
     if (away >= away_cap(tribe)) {
         may_go_out = 0;
     }
-    if (elder(record)) {
-        /* An elder has retired to the encampment ("VVFP Heathen Aging.dll"; the owner, 2026-11-26: they "go to the
-           encampment where younger ones will take their place"): only what is done there. */
-        may_go_out = 0;
+    if (retired) {
+        /* An elder has retired ("VVFP Heathen Aging.dll"; the owner, 2026-11-26: they "go to the encampment where
+           younger ones will take their place"; 2026-12-05: retired Heathens do leisure like retired believers, but
+           no jobs): leisure, chats, meals and the Clothing Hut door, never a job's place, practice or training. */
+        trains = -1;
+        best = -1;
     }
     if (out && !may_go_out) {
         return 0;                                         /* nobody more may be out: the camp's own life */
@@ -2188,10 +2110,18 @@ static int show(unsigned char *record, int out) {
             return 1;
         }
     }
-    if (may_go_out) {
+    if (may_go_out && !retired) {
         if (puzzle_done(P_FENCE) && !in_use(A_NONI)) OFFER(ACT_NONI, A_NONI);
         if (puzzle_done(P_FARM) && !in_use(A_CROPS)) OFFER(ACT_CROPS, A_CROPS);
         if (puzzle_done(P_LAKE) && !in_use(A_LAKE)) OFFER(ACT_FISH, A_LAKE);
+        if ((puzzle_done(P_IDOL) || statue_unfinished()) && area_drawn(A_STATUE) && !in_use(A_STATUE)) {
+            OFFER(ACT_STATUE, A_STATUE);
+        }
+        if (puzzle_done(P_KNOWING) && area_drawn(A_LAB) && !in_use(A_LAB)) OFFER(ACT_LAB, A_LAB);
+        if (medicine_open()) OFFER(ACT_MEDICINE, A_MEDICINE);
+        if (exercise_open()) OFFER(ACT_EXERCISE, 0x73);
+    }
+    if (may_go_out) {
         if (puzzle_done(P_RAINBOW) && !prefers(record, R_DISLIKES, DISLIKE_WATER)
             && !prefers(record, R_DISLIKES, DISLIKE_SWIM) && area_drawn(A_POOLS) && !in_use(A_POOLS)) {
             OFFER(ACT_POOLS, A_POOLS);
@@ -2206,12 +2136,6 @@ static int show(unsigned char *record, int out) {
                 OFFER(ACT_SWIM, area);
             }
         }
-        if ((puzzle_done(P_IDOL) || statue_unfinished()) && area_drawn(A_STATUE) && !in_use(A_STATUE)) {
-            OFFER(ACT_STATUE, A_STATUE);
-        }
-        if (puzzle_done(P_KNOWING) && area_drawn(A_LAB) && !in_use(A_LAB)) OFFER(ACT_LAB, A_LAB);
-        if (medicine_open()) OFFER(ACT_MEDICINE, A_MEDICINE);
-        if (exercise_open()) OFFER(ACT_EXERCISE, 0x73);
         if (age >= LOVE_FIRST && age < LOVE_LAST && (area = building_area(SITE_LOVE)) != 0 && !in_use(area)) {
             OFFER(ACT_LOVE, area);
         }
@@ -2232,7 +2156,9 @@ static int show(unsigned char *record, int out) {
     }
     if (!out) {
         OFFER(ACT_MEAL, A_CAMP);
-        OFFER(ACT_MUD_HUT, A_CAMP);
+        if (!retired) {
+            OFFER(ACT_MUD_HUT, A_CAMP);                   /* Devotion practiced: a job's */
+        }
         if (best == SKILL_PARENTING || best == SKILL_HEALING || best == SKILL_BUILDING) {
             OFFER(ACT_TRAINING, A_CAMP);                  /* that skill's practice at the camp */
         }

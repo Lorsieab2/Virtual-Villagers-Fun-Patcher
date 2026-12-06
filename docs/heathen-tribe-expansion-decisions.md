@@ -17,7 +17,7 @@ die with skeletons they go in the mud hut memorial, only if their faction is Hea
 | 4 | 1x arrivals = one arrival (a single Heathen or a group) about every 48 real hours on Normal (480 units). |
 | 5 | Groups of 1 to 4, sometimes a couple with 0-2 children. |
 | 6 | New Chief / Masters: the real role 13-16 while that puzzle is unsolved (today's rule) or after The Last Heathen; otherwise cosmetic (the role's skills, a custom title, its mask). |
-| 7 | **Changed.** Owner: "preferably blue ones. red and orange ones should be much fewer." Arrivals and newborns are mostly blue: 90% blue, 7% orange, 3% red (a newborn too, not its parent's colour). The puzzle roles keep their own masks. |
+| 7 | **Changed.** Owner: "preferably blue ones. red and orange ones should be much fewer." Arrivals and newborns are mostly blue: 85% blue, 10% orange, 5% red since the owner's "mmm change the odds: 10% yellow 5% red" (2026-12-04; yellow is the orange mask; it was 90% blue, 7% orange, 3% red) (a newborn too, not its parent's colour). The puzzle roles keep their own masks. |
 | 8 | **Changed.** Owner: "i want doctor heathens to heal sick ones (besides the puzzle one)". Heathens fall sick; ordinary Heathens with healing skill act as the camp's doctors and heal sick Heathens (as the believers' healers do; the puzzle Heathen Doctor, role 12, is not one of them). A sick Heathen never dies of it and never looks near death (health floor 21). Heathen cures never count in People Cured. With no Heathen able to heal, they get well on their own. |
 | 9 | **Changed.** Owner: "heathens can "harvest" fish crops or noni after their puzzles are solved. they never deplete their resources in reality and walk to the encampment instead of the granary." Each show-harvest is available to Heathens only once the puzzle that opens that source for the believers is solved; it never takes from any source (no counter, no food) and they carry it to the encampment, not the granary. The stock Heathens' noni eating (vanilla) is left alone. |
 | 10 | **Changed.** Owner: "they can also use the science lab etc." Facilities, all for show and never changing the believers' state: the spa, the statue / Believer Idol, the nursery, the Love Shack door (no embrace), the farm plots, **the science lab**, and the game's other facilities where the same show-only use is safe (each listed in the row text). |
@@ -65,3 +65,26 @@ checked live.
    child from invaders", "A parent cares for their child until age two", "... about their daughter"), in the stock
    wording (Fix Vanilla Bugs' text fixes) and the Guardians of Isola wording (the rewrite's own sm.xml). The mid-game
    story page about the original Chief's own past ("Our chief... he had a daughter") stays as written.
+
+## The believers' own labels (2026-12-04)
+
+Owner: "heathens doig jobs should preferably have the same labels as villagers doing the jobs." A Heathen's Details
+text is the believers' own stock text for the same action, by its id in the game's text table, so the game shows it
+in the player's language: "Harvesting noni", "Harvesting crops", "Retrieving a fish", "Researching", "Honoring",
+"Studying medicine", "Doing exercise", "Not feeling well", "Recovering at the hospital", "Healing someone", "Waiting
+for someone", one of the talk's seven texts ("Chatting", "Telling a joke", "Arguing", "Complaining", "Praising",
+"Teaching", "Telling a story"), and the leisure texts. The patcher's own words are kept only where the believers have
+none: "Going back to the camp", "Looking at the love shack" and "Looking at the unfinished statue" (owner,
+2026-12-05: "Instead of heathens being confused at the unfinished statue they should just look at it": no Confused
+head shakes). The list with every id and the exe address where the believers' script writes it is in
+native/vvfp_heathen_life/vvfp_heathen_life.c (THE LABELS).
+
+## Shared spots and retired Heathens (2026-12-05)
+
+Owner: Heathens use spots even when believers are there ("same for jobs and any other action"). A place is closed
+to a Heathen only while its ground is not drawn on the map; a Heathen's look is only walks, poses and texts, so it
+never takes or blocks a game reservation, and the stock red and yellow masks still disrupt believers nearby.
+
+Owner: retired Heathens do leisure like retired believers, but no jobs. A Heathen at the game's elder age (0x46F790)
+goes out for leisure, chats, meals and the Clothing Hut door, never to a job's place (the harvests, the statue, the
+lab, medicine, exercise, the mud hut's Devotion) and never trains. The Chief never retires (Heathen Aging).

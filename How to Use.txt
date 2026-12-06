@@ -1758,7 +1758,7 @@ of its own:
 - New Heathens arrive (none unless set): at 1x about one arrival every 48
   real-life hours on Normal, one to four Heathens, sometimes a couple with up
   to two children, also after The Last Heathen. Newcomers and babies are
-  mostly blue: 90% blue, 7% orange, 3% red.
+  mostly blue: 85% blue, 10% orange, 5% red.
 - When the Heathen Chief or a Master dies after their puzzle is solved, the
   eldest adult Heathen takes the role: for show until The Last Heathen (the
   role's skills, mask and title), the real role after it. Any sex after the

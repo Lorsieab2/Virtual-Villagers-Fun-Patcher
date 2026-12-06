@@ -96,7 +96,7 @@ def _heathen_evolution_facts(add, village, where: str) -> None:
     births = _rate(village, "VVFP Heathen Tribe Births.txt", False)
     arrivals = _rate(village, "VVFP Heathen Arrivals.txt", True)
     show = _option(village, "show_percent", 25) if getattr(village, "exe", None) is not None else None
-    blue = (_option(village, "mask_orange_percent", 7) == 0 and _option(village, "mask_red_percent", 3) == 0)
+    blue = (_option(village, "mask_orange_percent", 10) == 0 and _option(village, "mask_red_percent", 5) == 0)
     name = gm.feature_name(EVOLUTION)
     add(f"With \"{name}\" ({where}) the Heathen camp lives as a tribe of its own. Every Heathen ages as believers do "
         "and can die of old age by the believers' own rule (each whole year past 1,100 age units, 55 years, or later "
@@ -142,7 +142,7 @@ def _heathen_evolution_facts(add, village, where: str) -> None:
             "half of the groups of two or more are a couple with 0 to 2 children aged 2 to 12; the adults are 18 to 40.",
             sub=True)
     add("Masks of arrivals and Heathen babies: " + ("all blue (\"Keep every new Heathen blue\")." if blue else
-        "90% blue, 7% orange, 3% red.") + " Never more than 10 orange or 10 red Heathens (the camp's own may be "
+        "85% blue, 10% orange, 5% red.") + " Never more than 10 orange or 10 red Heathens (the camp's own may be "
         "more), and among the children at most 1 or 2 of each (the village's own number), every orange or red child "
         "a \"Rascal\"; a village with more already keeps them and its new children are blue. The first Heathen of "
         "the camp to master each skill (100) wears the purple mask, one for each of the six skills (with Heathens "
@@ -186,15 +186,15 @@ def _heathen_evolution_facts(add, village, where: str) -> None:
         "are the game's own Heathen life): harvesting noni once the Fence is built, crops once the Hydroponic Farm is "
         "restored and fish once The Lake is solved -- taking nothing, carried to the encampment, not the granary; "
         "visiting the pools, the Believer Idol once carved (the believers' honoring; while it waits for technology at "
-        "its first or second stage, half the visits are the believers' Confused look, as for a believer dropped "
-        "there), the science lab (their research "
+        "its first or second stage, half the visits they only look at it, never "
+        "confused), the science lab (their research "
         "poses), and the Love Shack and Clothing Hut doors once built (no embrace, no clothes); the believers' own "
         "leisure with their animations -- cooling feet in the stream, washing in it, relaxing, watching the clouds, "
         "the lake once The Lake is solved, the waterfall, dancing, bathing; a chat with an idle Heathen or an idle "
         "believer (one resting, thinking or wandering, never one at work or carrying; nobody's Faith changes); a "
         "show meal; praying at the mud hut. Only what believers of their age "
-        "do: every show action is an adult's (14 or older; an elder, retired to the encampment, only eats there and "
-        "prays at the mud hut), the Love Shack only at the couples' ages (18 to 49); a Heathen child plays in the "
+        "do: every show action is an adult's (14 or older; a retired elder does leisure like a retired believer -- "
+        "chats, meals, the stream, the lake, the waterfall -- but no job), the Love Shack only at the couples' ages (18 to 49); a Heathen child plays in the "
         "nursery only while someone teaches at the nursery school, and brings a mushroom (of any kind) or a "
         "collectible home to the encampment -- only its picture: nothing is picked up, counted or collected. A "
         "sick Heathen rests at the encampment. The "

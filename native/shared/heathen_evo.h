@@ -28,8 +28,9 @@
      HE_FILE_OPTIONS     "VVFP Heathen Options.txt"           optional key=value lines (ASCII, one a line, '#'
                          comments, unknown keys ignored), read by he_option() below; a missing file or key is the
                          default the reader passes.  The keys:
-                           mask_orange_percent  (default 7)   decision 7: arrivals and newborns 90% blue,
-                           mask_red_percent     (default 3)     7% orange, 3% red;
+                           mask_orange_percent  (default 10)  arrivals and newborns 85% blue, 10% orange,
+                           mask_red_percent     (default 5)   5% red (the owner, 2026-12-04: "mmm change the
+                                                              odds: 10% yellow 5% red"; decision 7 was 90/7/3);
                            group_max            (default 4)   decision 5: an arrival is a group of 1..group_max;
                            sick_floor           (default 21)  decision 8 (W-B): a sick Heathen's health floor;
                            show_percent         (default 0 = W-B's own choice)  W-B's show-action mix;
@@ -165,8 +166,8 @@
 #define HE_OPT_SAME_MAX "same_action_max"
 #define HE_OPT_OUTING_COOLDOWN "outing_cooldown"
 #define HE_OPT_OUT_PERCENT "out_percent"
-#define HE_MASK_ORANGE_DEFAULT 7
-#define HE_MASK_RED_DEFAULT 3
+#define HE_MASK_ORANGE_DEFAULT 10
+#define HE_MASK_RED_DEFAULT 5
 #define HE_GROUP_MAX_DEFAULT 4
 #define HE_SICK_FLOOR_DEFAULT 21
 
