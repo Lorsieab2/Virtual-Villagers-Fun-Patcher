@@ -1579,6 +1579,35 @@ class LifeBridge(unittest.TestCase):
                 self.assertEqual(v.read(h + SICK, 1)[0], 0)
                 self.assertEqual(v.life_calls, [])
 
+    def test_only_the_chief_is_held_real_or_for_show(self):
+        """The owner, 2026-12-05 (final): after a solve the replacements live by "the same rules as the normal
+        heathens"; only "The Chief: never retires and dies only of old age".  HE_LIFE_HELD (0x200) goes with the
+        Chief's role, real or for show (pass_role), never with a Master's (14-16)."""
+        for role, puzzle in ((13, 16), (14, 13), (15, 9), (16, 5)):
+            held = 0x200 if role == 13 else 0
+            with self.subTest(role=role, kind="real"):
+                v = Evo(life=True)
+                v.solve(puzzle)
+                h = v.villager(1, heathen=True, role=role, age=600)
+                v.look(1)
+                v.put32(h + AGE, 601)
+                v.life_tick()
+                self.assertIn((h, 0x101 | held), v.life_calls)
+            with self.subTest(role=role, kind="for show"):
+                v = Evo(life=True)
+                v.solve(puzzle)
+                holder = v.villager(1, heathen=True, role=role, name="Holder", age=900)
+                heir = v.villager(3, heathen=True, role=2, name="Heir", age=700)
+                v.villager(4, heathen=True, role=1, name="Younger", age=500)
+                _due_to_die(v, holder)
+                v.life_tick()
+                skills = struct.unpack("<6f", v.read(heir + SKILLS, 24))
+                self.assertIn(100.0 if role == 13 else 90.0, skills, "the heir took the role for show (pass_role)")
+                v.life_calls.clear()
+                v.put32(heir + AGE, v.i32(heir, PROCESSED) + 1)
+                v.life_tick()
+                self.assertIn((heir, 0x101 | held), v.life_calls, "the heir for show")
+
 
 FOOD = 0x51D34C
 HE_LIFE_HANDLED, HE_LIFE_DIES, HE_LIFE_STARVED = 2, 4, 8

@@ -2517,5 +2517,120 @@ class DropCure(_Base):
                     heathen = self.heathen(camp, slots - 1, sick=True)
                     self.assertEqual(self.drop(camp, believer, heathen), [(heathen, WAITS), (believer, CURES)])
 
+
+# Each totem's own actions (THE TOTEMS' OWN ACTIONS GO ON): the puzzle that tears it down, its texts, and where its
+# guards walk first (0x462F40: areas 0x4D / 0x4E; 0x463010: 0x4F / 0x50).
+HUNGRY_TOTEM, KNOWING_TOTEM = 3, 4
+TOTEM_OWN = {PAIN_TOTEM: {TEXT_CHANT}, HUNGRY_TOTEM: {TEXT_DEVOUR, TEXT_GUARD_TOTEM, TEXT_GUARD_NONI},
+             KNOWING_TOTEM: {TEXT_GUARD_TOTEM, TEXT_GUARD_LAB}}
+TOTEM_GUARD_AREAS = {HUNGRY_TOTEM: 0x4D, KNOWING_TOTEM: 0x4F}
+PUZZLE_OF_ROLE = {12: 1, 13: 16, 14: 13, 15: 9, 16: 5, 17: 17}
+
+
+@unittest.skipIf(_skip(), _skip() or "")
+class TotemsAndPuzzleReplacements1206(_Base):
+    """The owner's two Heathen Life rules: (a) "Heathens' totem actions continue at about 25-30% of their usual
+    frequency after the totems are destroyed" -- and never at that rate while a totem stands, when its actions are
+    the stock Heathen AI's; (b) "Puzzle replacements get Heathen Life after their puzzle is solved" -- and a puzzle
+    Heathen whose own puzzle is unsolved stays the stock game's whatever else is solved."""
+
+    def test_each_totems_actions_wait_for_that_totem_alone(self):
+        for totem, own in TOTEM_OWN.items():
+            with self.subTest(totem=totem):
+                camp = Camp(options=OUT_FREE)
+                camp.solve(totem)
+                r = camp.villager(3)
+                seen: set[str] = set()
+                for text, steps in self.picks(camp, r, 2500):
+                    if text not in TOTEM_TEXTS:
+                        continue
+                    self.assertIn(text, own, "only the actions of the totem that is down")
+                    if text == TEXT_GUARD_TOTEM:
+                        x, y = self.walks(steps)[0][1:]
+                        self.assertTrue(_inside(self.areas[TOTEM_GUARD_AREAS[totem]], x, y), "that totem's guard")
+                    seen.add(text)
+                    if seen == own:
+                        break
+                self.assertEqual(seen, own)
+
+    def test_with_every_totem_standing_no_totem_action_whatever_else_is_open(self):
+        camp = Camp(options=OUT_FREE)
+        for puzzle in (2, 5, 10, 14):                       # every place but the totems' puzzles
+            camp.solve(puzzle)
+        r = camp.villager(3)
+        texts = {t for t, _ in self.picks(camp, r, 1500)}
+        self.assertFalse(texts & TOTEM_TEXTS, "while a totem stands its actions are the stock Heathen AI's")
+
+    def test_a_downed_totems_action_runs_at_a_quarter_to_three_tenths_of_its_stock_share(self):
+        """Health chanting was 2 of the stock camp's 28 Heathens (0x4249B0: role 4 x2): once the Pain Totem is down
+        an adult chants on 27% of that share of their picks, 25-30% by the owner's rule."""
+        camp = Camp(options=OUT_FREE)
+        camp.solve(PAIN_TOTEM)
+        r = camp.villager(3)
+        picks = 3000
+        chants = sum(t == TEXT_CHANT for t, _ in self.picks(camp, r, picks))
+        rate = chants / picks / (2 / 28)
+        self.assertGreaterEqual(rate, 0.20, rate)
+        self.assertLessEqual(rate, 0.35, rate)
+
+    def test_an_unsolved_puzzle_heathen_is_never_ordinary_whatever_else_is_solved(self):
+        for role, own in PUZZLE_OF_ROLE.items():
+            with self.subTest(role=role):
+                camp = Camp(options=OUT_FREE)
+                for puzzle in range(32):
+                    if puzzle != own:
+                        camp.solve(puzzle)
+                camp.put32(FOOD, 0)
+                camp.put32(MEDICINE, 3)
+                r = camp.villager(3, role=role, health=25, skills=(30.0,) * 6, likes=(LEARNING, 2, 3))
+                before = camp.read(r + SKILLS, 24)
+                self.assertEqual({t for t, _ in self.picks(camp, r, 60, advance=False)}, {""})
+                self.assertEqual(camp.stock_ai, [r] * 60, "every pick the stock Heathen AI's")
+                for _ in range(400):
+                    camp.write(r + SICK, b"\x01")
+                    answer = camp.unit(r)
+                    self.assertEqual(answer & (KEEP_SICK | HE_LIFE_DIES), 0, "the stock skip; never starves")
+                self.assertEqual(camp.i32(r, HEALTH), 25, "no sick or hungry health loss")
+                self.assertEqual(camp.read(r + SKILLS, 24), before, "no practice")
+
+    def test_once_its_puzzle_is_solved_a_puzzle_roles_heathen_lives_the_whole_heathen_life(self):
+        """A replacement left in the role (or the Master Farmer, who is never converted): looks, the believers'
+        sickness kept, practice, and the deaths of an unprotected Heathen.  The owner, 2026-12-05: only the Chief
+        (13) stays protected ("dies only of old age"), with no flag from Heathen Aging; the Scientist, Builder and
+        Farmer (14-16) live by the normal Heathen rules, as the Doctor's and the Mommy's places (12, 17) do -- even
+        with Heathen Aging's HE_LIFE_HELD for the real role."""
+        for role, own in PUZZLE_OF_ROLE.items():
+            with self.subTest(role=role):
+                camp = Camp(options=OUT_FREE)
+                for puzzle in OPEN_ALL + (own,):
+                    camp.solve(puzzle)
+                camp.put32(MEDICINE, 3)
+                r = camp.villager(3, role=role, skills=(30.0,) * 6, likes=(LEARNING, 2, 3))
+                self.assertTrue({t for t, _ in self.picks(camp, r, 60)} - {""}, "Heathen Life's looks")
+                camp.write(r + SICK, b"\x01")
+                self.assertEqual(camp.unit(r) & KEEP_SICK, KEEP_SICK, "a sickness is kept and healed as theirs")
+                camp.write(r + SICK, b"\x00")
+                before = camp.read(r + SKILLS, 24)
+                for _ in range(200):
+                    camp.unit(r)
+                    camp.write(r + SICK, b"\x00")
+                self.assertNotEqual(camp.read(r + SKILLS, 24), before, "role practice")
+                camp.put32(FOOD, 0)
+                camp.put32(r + HEALTH, 22)
+                # Heathen Aging flags a real 13-16 HE_LIFE_HELD (held_role); the Chief is protected without it too.
+                flags = HE_LIFE_UNIT | HE_LIFE_ROW | (HE_LIFE_HELD if 14 <= role <= 16 else 0)
+                died = 0
+                for _ in range(400):
+                    camp.write(r + SICK, b"\x00")
+                    died |= camp.unit(r, flags) & HE_LIFE_DIES
+                    if died:
+                        break
+                if role == 13:
+                    self.assertEqual(died, 0, "the Chief only dies of old age")
+                    self.assertGreaterEqual(camp.i32(r, HEALTH), 21)
+                else:
+                    self.assertEqual(died, HE_LIFE_DIES, "every other later holder starves as a normal Heathen")
+
+
 if __name__ == "__main__":
     unittest.main()
