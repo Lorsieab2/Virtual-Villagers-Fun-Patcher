@@ -465,6 +465,17 @@ def _inside(box: tuple[int, int, int, int], x: int, y: int) -> bool:
     return box[0] <= x <= box[2] + 7 and box[1] <= y <= box[3] + 7
 
 
+_CELLS: list = []
+
+
+def _cell_area(x: int, y: int) -> int:
+    """The walk area of the real lcmap.dat cell under pixel (x, y) (8 px cells, 320 a row): exact, where two areas'
+    boxes overlap (the bathing cells 0x37 and the red-mask bath 0x7D)."""
+    if not _CELLS:
+        _CELLS.extend(struct.unpack("<102400I", LCMAP.read_bytes()))
+    return (_CELLS[(y // 8) * 320 + x // 8] >> 4) & 0x7FF
+
+
 class _Base(unittest.TestCase):
     areas: ClassVar[dict[int, tuple[int, int, int, int]]] = {}
 
@@ -2516,31 +2527,108 @@ class HotSprings(_Base):
         self.assertEqual(types.count(HOP_STEP) % 3, 0, "hops come in threes")
         self.assertLessEqual(types.count(SOUND_STEP), 5)
 
-    def test_bathing_tests_no_dislike(self):
-        """The leisure chooser's bathing (0x46A740) tests no like or dislike: a Heathen who dislikes water bathes as a
-        believer does, though never soaks (0x46AA2C)."""
-        camp = self._camp()
-        r = camp.villager(3, dislikes=(0x25, 5, 6))
-        texts = {t for t, _ in self.picks(camp, r, 800, want=TEXT_BATH, untrained=True)}
-        self.assertIn(TEXT_BATH, texts)
-        self.assertNotIn(TEXT_POOLS, texts)
+    def _bath_areas(self, steps: list) -> frozenset:
+        """The walk areas (by the real lcmap.dat cell) of a bath's walks, the walk back to the camp left out."""
+        return frozenset(_cell_area(x, y) for _, x, y in self.walks(steps)[:-1])
+
+    def _red(self, camp: Camp, record: int) -> None:
+        """A red mask (+0x1CEE): the Heathens' own bath (a totem action, 0x455960) then goes to area 0x7D, so it is
+        told apart from the leisure bath (0x455CA0, always area 0x37) by where it walks, not by its text 0x20F."""
+        camp.write(record + RED, b"\x01")
+
+    def _water_picks(self, likes=(1, 2, 3), dislikes=(4, 5, 6), count: int = 1500) -> dict:
+        """One Heathen's picks with the Rainbow Totem down and four others soaking (so a pool party can start):
+        how many leisure baths (area 0x37), totem baths (0x7D: a red mask), soaks, parties and washes."""
+        camp = self._camp(options=OUT_DEFAULT_CAP)
+        for k in range(4):
+            self._look(camp, camp.villager(4 + k), TEXT_POOLS)
+        r = camp.villager(3, likes=likes, dislikes=dislikes)
+        self._red(camp, r)
+        got = {"bath": 0, "totem bath": 0, "soak": 0, "party": 0, "wash": 0, "other": 0}
+        for text, steps in self.picks(camp, r, count, untrained=True):
+            if text == TEXT_BATH:
+                where = self._bath_areas(steps)
+                self.assertIn(where, {frozenset({BATH_AREA}), frozenset({BATH_AREA_RED})}, where)
+                got["bath" if where == frozenset({BATH_AREA}) else "totem bath"] += 1
+            else:
+                got[{TEXT_POOLS: "soak", TEXT_POOL_PARTY: "party", TEXT_WASH: "wash"}.get(text, "other")] += 1
+        return got
+
+    def test_a_heathen_who_dislikes_water_never_bathes_soaks_or_parties(self):
+        """The owner, 2026-12-06: "Meh if they dislike water they dont have to bathe. Keep in mind likes and
+        dislikes": a Heathen who dislikes water (0x25) never bathes (the leisure bath nor the Heathens' own totem
+        bath), soaks or joins a pool party; washing in the stream stays."""
+        got = self._water_picks(dislikes=(0x25, 5, 6))
+        self.assertEqual((got["bath"], got["totem bath"], got["soak"], got["party"]), (0, 0, 0, 0), got)
+        self.assertGreater(got["wash"], 0, got)
+        neutral = self._water_picks()
+        self.assertGreater(neutral["bath"], 0, neutral)
+        self.assertGreater(neutral["totem bath"], 0, neutral)
+        self.assertGreater(neutral["soak"] + neutral["party"], 0, neutral)
+
+    def test_a_heathen_who_likes_water_bathes_and_soaks_more_often(self):
+        """The stock game never asks the likes list for water (0x25), so this companion's own modest boost: each
+        water option (the pools, the leisure bath) counts twice in the pick -- about twice as many."""
+        liked = self._water_picks(likes=(0x25, 2, 3))
+        neutral = self._water_picks()
+        water = lambda got: got["bath"] + got["soak"] + got["party"]
+        self.assertGreater(water(neutral), 10, neutral)
+        self.assertGreater(water(liked), 1.4 * water(neutral), (liked, neutral))
+
+    def test_a_red_masked_heathens_own_bath_is_in_area_0x7d(self):
+        """0x455986..0x45599D: the Heathens' own bath walks in area 0x37 + 0x46 = 0x7D with a red mask, else 0x37;
+        the leisure bath is always in 0x37."""
+        for red in (True, False):
+            with self.subTest(red=red):
+                camp = self._camp()
+                r = camp.villager(3)
+                if red:
+                    self._red(camp, r)
+                seen = {self._bath_areas(steps) for text, steps in self.picks(camp, r, 900, untrained=True)
+                        if text == TEXT_BATH}
+                if red:
+                    self.assertEqual(seen, {frozenset({BATH_AREA}), frozenset({BATH_AREA_RED})}, seen)
+                else:
+                    self.assertEqual(seen, {frozenset({BATH_AREA})}, seen)
 
     def test_bathing_before_and_after_the_rainbow_totem(self):
         """The owner, 2026-12-06: "Heathens can bathe both before and after the totem".  Bathing and washing in the
-        stream are the believers' one choice (0x46A740): bathing 75 in 100 with the totem down, 25 before it.
-        Soaking and the pool party still wait for the totem."""
-        for down, low, high in ((True, 0.5, 1.0), (False, 0.0, 0.5)):
+        stream are the believers' ONE leisure choice (0x46A610's case 4, 0x46A740), one option at the normal weight:
+        bathing 75 in 100 with the totem down, 25 before it.  Only leisure baths are counted (a red mask sends the
+        Heathens' own totem bath to 0x7D).  Soaking and the pool party still wait for the totem."""
+        for down, low, high in ((True, 0.6, 0.9), (False, 0.1, 0.4)):
             with self.subTest(totem_down=down):
                 camp = self._camp(OPEN_ALL if down else tuple(p for p in OPEN_ALL if p != 12))
                 r = camp.villager(3)
-                texts = [t for t, _ in self.picks(camp, r, 700, untrained=True)]
-                baths, washes = texts.count(TEXT_BATH), texts.count(TEXT_WASH)
+                self._red(camp, r)
+                baths = washes = 0
+                texts = set()
+                for text, steps in self.picks(camp, r, 1500, untrained=True):
+                    texts.add(text)
+                    washes += text == TEXT_WASH
+                    baths += text == TEXT_BATH and self._bath_areas(steps) == frozenset({BATH_AREA})
                 self.assertGreater(baths, 0, "bathing is open")
                 self.assertGreater(washes, 0)
                 share = baths / (baths + washes)
                 self.assertTrue(low < share < high, (down, baths, washes))
                 if not down:
-                    self.assertFalse(set(texts) & {TEXT_POOLS, TEXT_POOL_PARTY}, "no soak before the totem")
+                    self.assertFalse(texts & {TEXT_POOLS, TEXT_POOL_PARTY}, "no soak before the totem")
+
+    def test_washing_and_bathing_are_one_leisure_option(self):
+        """In the leisure pick, washing and bathing together are one option, as one case of the believers' chooser:
+        never two options (which would make the pair twice as likely as any other leisure).  Against Relaxing and
+        Watching the clouds (two single options): one option is about half of the two together, two would be about
+        all of them."""
+        camp = self._camp()
+        r = camp.villager(3)
+        self._red(camp, r)
+        pair = singles = 0
+        for text, steps in self.picks(camp, r, 1500, untrained=True):
+            pair += text == TEXT_WASH or (text == TEXT_BATH and self._bath_areas(steps) == frozenset({BATH_AREA}))
+            singles += text in ("T4DF", "T4C1")
+        self.assertGreater(singles, 20, singles)
+        self.assertLess(pair / singles, 0.8, (pair, singles))
+        self.assertGreater(pair / singles, 0.25, (pair, singles))
 
     def test_bathing_is_the_believers_script_in_the_bathing_cells(self):
         """0x455CA0: every walk in area 0x37, then back; its last pose 0x11 (0x474B50, type 0x28) or 0x26 (type 0x26),

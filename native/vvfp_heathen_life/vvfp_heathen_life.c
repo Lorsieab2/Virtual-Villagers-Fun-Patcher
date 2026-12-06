@@ -348,6 +348,15 @@
 #define DISLIKE_SWIM 0x11
 #define DISLIKE_FALLS 0x10
 
+/* WATER LIKES (the owner, 2026-12-06: "if they dislike water they dont have to bathe. Keep in mind likes and
+   dislikes").  Likes and dislikes are one id space, read as the game reads a believer's (0x464F90 on the record's
+   +0x1F5C likes and +0x1F68 dislikes; 0x46B27F asks both lists for the same id 0x27), so 0x25 is water in either.
+   A Heathen who dislikes water never bathes (the leisure bath and the Heathens' own totem bath), soaks or joins a
+   pool party; washing in the stream stays as it is.  The stock game never asks the likes list for 0x25, so a
+   Heathen who likes water gets this companion's own modest boost: each of those water options counts twice in
+   the pick (the pools one more entry, the leisure bath one more entry of its own). */
+#define LIKE_WATER 0x25
+
 /* Building sites in 0x4CBDC0 (CHouse1..3 0..2, CClothingHut 3, CLoveShack 4, CNurseryHut 5). */
 #define SITE_CLOTHING 3
 #define SITE_LOVE 4
@@ -1479,11 +1488,14 @@ static void look_swim(unsigned char *record, int area) {
                             70% the sound 0x73 (its payoff likewise left out);
      Bathing                behaviour 0x99, 0x455CA0, in the bathing cells (area 0x37): the leisure look above.  The
                             believers' leisure chooser 0x46A610 (its case 4, 0x46A740) tests no like, dislike or
-                            weather for it, so neither does this: a Heathen who dislikes water (0x25) still bathes,
-                            as a believer does, though never soaks.  With the totem solved it is 75% bathing to 25%
+                            weather for it, but the owner's rule does (WATER LIKES): a Heathen who dislikes water
+                            (0x25) never bathes, soaks or joins a party, and one who likes it does each about twice
+                            as often.  With the totem solved it is 75% bathing to 25%
                             washing in the stream; before, 25% to 75% -- and so for a Heathen, before and after the
                             totem (the owner, 2026-12-06: "Heathens can bathe both before and after the totem"):
-                            a pick of either is that one choice (show()).
+                            washing and bathing are one option at the normal weight, the two drawn after it
+                            (show()), as the leisure chooser's one case.  With a red mask the Heathens' own bath
+                            (a totem action) is in area 0x7D, the leisure bath always in 0x37.
    The soak's payoff, checked in the stock executable: the work dispatcher 0x46CE60's case 0x16 (its jump table
    0x46DEB0) is 0x46D80A..0x46D85B and nothing more -- two counts of the villagers in behaviour 2 and 3 (0x4717A0, on
    the villager table 0x554148) and, at 25 or more, 0x413450(0x3D, 1) on the achievement table 0x4DB358 (string
@@ -2713,7 +2725,9 @@ static int pool_party(int *room) {
 static int show(unsigned char *record, int out) {
     int open[ACT_COUNT], areas[ACT_COUNT], count = 0, choice, area, age = i32(record, R_AGE), k, act;
     int tribe, away, same, trains = training(record), best = best_skill(record), may_go_out = out, build_kind = 0;
-    int index = rec_index(record), retired = elder(record), party = 0;
+    int index = rec_index(record), retired = elder(record), party = 0, wash_ok = 0, bath_ok = 0;
+    int likes_water = prefers(record, R_LIKES, LIKE_WATER);
+    int dislikes_water = prefers(record, R_DISLIKES, DISLIKE_WATER);
     unsigned char *partner, *child = NULL;
     if (index >= 0 && job_holder(index, record)) {
         best = choose_job(record, index, best);           /* the job held (THE EVEN SHARE OF JOBS) */
@@ -2805,6 +2819,10 @@ static int show(unsigned char *record, int out) {
             if (room_) {
                 open[count] = ACT_POOLS;
                 areas[count++] = A_POOLS;
+                if (likes_water) {                        /* WATER LIKES: twice the weight */
+                    open[count] = ACT_POOLS;
+                    areas[count++] = A_POOLS;
+                }
             }
         }
         if (puzzle_done(P_LAKE) && !prefers(record, R_DISLIKES, DISLIKE_WATER)
@@ -2826,8 +2844,31 @@ static int show(unsigned char *record, int out) {
                                        || prefers(record, R_DISLIKES, DISLIKE_FALLS))) {
                 continue;
             }
-            /* Bathing: before and after the Rainbow Totem (the owner, 2026-12-06: "Heathens can bathe both before
-               and after the totem"), with no dislike test, as 0x46A740 has none (THE HOT SPRINGS). */
+            if (k == LEISURE_BATH) {
+                continue;                                 /* one choice with washing, just below */
+            }
+            if (k == LEISURE_WASH) {
+                /* Washing in the stream and bathing are the believers' ONE leisure choice (0x46A610's case 4,
+                   0x46A740), so one option here at the normal weight; which of the two is drawn after the pick.
+                   Bathing before and after the Rainbow Totem (the owner, 2026-12-06: "Heathens can bathe both
+                   before and after the totem"), never for a Heathen who dislikes water (the owner, 2026-12-06:
+                   "if they dislike water they dont have to bathe"; WATER LIKES).  Each of the two only while its
+                   place is open and under its own same-action cap. */
+                int s_, a_, t_;
+                tally(&t_, &a_, &s_, ACT_LEISURE + LEISURE_WASH);
+                wash_ok = !in_use(LEISURE[LEISURE_WASH].area) && s_ < same_cap(t_);
+                tally(&t_, &a_, &s_, ACT_LEISURE + LEISURE_BATH);
+                bath_ok = !dislikes_water && !in_use(LEISURE[LEISURE_BATH].area) && s_ < same_cap(t_);
+                if (wash_ok || bath_ok) {
+                    open[count] = ACT_LEISURE + LEISURE_WASH;
+                    areas[count++] = LEISURE[LEISURE_WASH].area;
+                }
+                if (bath_ok && likes_water) {             /* WATER LIKES: a second chance, bathing alone */
+                    open[count] = ACT_LEISURE + LEISURE_BATH;
+                    areas[count++] = LEISURE[LEISURE_BATH].area;
+                }
+                continue;
+            }
             if (!in_use(LEISURE[k].area)) {
                 OFFER(ACT_LEISURE + k, LEISURE[k].area);
             }
@@ -2875,18 +2916,15 @@ static int show(unsigned char *record, int out) {
     }
     area = areas[choice];
     act = open[choice];
-    if (act == ACT_LEISURE + LEISURE_WASH || act == ACT_LEISURE + LEISURE_BATH) {
-        /* The believers' one choice between them (0x46A740): bathing on 75 in 100 with the Rainbow Totem down, 25
-           before it, washing in the stream otherwise -- each only while it is open here. */
-        int other = act == ACT_LEISURE + LEISURE_WASH ? ACT_LEISURE + LEISURE_BATH : ACT_LEISURE + LEISURE_WASH;
-        int want = rnd(100) < (puzzle_done(P_RAINBOW) ? 75 : 25) ? ACT_LEISURE + LEISURE_BATH
-                                                                  : ACT_LEISURE + LEISURE_WASH;
-        for (k = 0; want != act && k < count; ++k) {
-            if (open[k] == other) {
-                act = other;
-                area = areas[k];
-            }
+    if (act == ACT_LEISURE + LEISURE_WASH) {
+        /* The believers' one choice (0x46A740): bathing on 75 in 100 with the Rainbow Totem down, 25 before it,
+           washing in the stream otherwise -- the other one when the drawn one is not open here. */
+        int bath = rnd(100) < (puzzle_done(P_RAINBOW) ? 75 : 25);
+        if (bath ? !bath_ok : !wash_ok) {
+            bath = !bath;
         }
+        act = ACT_LEISURE + (bath ? LEISURE_BATH : LEISURE_WASH);
+        area = LEISURE[act - ACT_LEISURE].area;
     }
     if (!retired && (action_skill(act) == SKILL_PARENTING || (act == ACT_TRAINING && best == SKILL_PARENTING))
         && try_embrace(record, index, out)) {
@@ -2995,7 +3033,8 @@ static int __cdecl pick(unsigned char *record) {
         /* THE TOTEMS' OWN ACTIONS GO ON: rolled on every adult pick (not a retired elder's), at the totem's own
            share of the tribe's picks, whatever the time out says, while fewer than away_cap() are out and the
            options file's outing_cooldown (if any) has passed. */
-        if (rested && !elder(record) && (act = totem_act()) >= 0) {
+        if (rested && !elder(record) && (act = totem_act()) >= 0
+            && !(act == TA_BATH && prefers(record, R_DISLIKES, DISLIKE_WATER))) {   /* WATER LIKES */
             tally(&tribe, &away, &same, ACT_TOTEM);
             if (away < away_cap(tribe)) {
                 look_totem_act(record, act);
