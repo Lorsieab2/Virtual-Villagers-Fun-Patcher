@@ -1317,9 +1317,8 @@ static void chooser_fill_list_rows(HWND window) {
 
 static INT_PTR CALLBACK chooser_dialog(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
     INT_PTR handled;
-    if (message == WM_MEASUREITEM && chooser_measure_item(window, (MEASUREITEMSTRUCT *)lparam)) {
-        return TRUE;                    /* as the dialog kit's own measure answers */
-    }
+    /* The list's rows are measured here (one context for the whole fill); everything else goes to the kit. */
+    if (message == WM_MEASUREITEM && chooser_measure_item(window, (MEASUREITEMSTRUCT *)lparam)) return TRUE;
     if (vk_dialog_hook(window, message, wparam, lparam, &handled)) {
         return handled;
     }
