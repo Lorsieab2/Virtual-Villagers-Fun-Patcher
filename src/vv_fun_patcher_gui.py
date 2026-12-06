@@ -3594,8 +3594,8 @@ class App(tk.Tk):
         if hasattr(self, "sharp_picture_fit_var"):
             self.sharp_picture_fit_var.set("bars")
         if hasattr(self, "skin_tone_preferred_var"):
-            # Default/Base Game preferred (the owner, 2026-12-04: "my preferred skin tone is the game's own, with
-            # random skin tone inheritance and 100% random chance in owners defaults" -- "all games vv vf").
+            # No preference: every tone about equally often, Default/Base Game included, with random inheritance
+            # on at 50% (below). The owner confirmed it on 2026-12-06: "no preference, 50% random" (every game).
             self.skin_tone_preferred_var.set(SKIN_TONE_PREFERRED_OWNERS_DEFAULT)
         if hasattr(self, "skin_tone_random_var"):
             # Random inheritance on at 50: half the babies a random tone, half by the head rule (the owner, 2026-12-04: "maybe for owners defaults there should be a 50:50 random:head inheritance chance.").
