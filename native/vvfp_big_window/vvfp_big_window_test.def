@@ -1,0 +1,5 @@
+LIBRARY "VVFP Big Window.test.dll"
+EXPORTS
+    VvfpStartup=_VvfpStartup@8
+    VvfpBigWindowInstalled=_VvfpBigWindowInstalled@0
+    VvfpBigWindowTestUseModule=_VvfpBigWindowTestUseModule@4

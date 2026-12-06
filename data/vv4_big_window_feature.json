@@ -1,0 +1,27 @@
+{
+  "id": "vv4_big_window",
+  "enabled": true,
+  "catalog_enabled": true,
+  "catalog_hidden": false,
+  "game_id": "vv4",
+  "name": "Big Game Window",
+  "description": "The game's window opens big: at New Believers' size, 1024x768, instead of 800x600, so it shows as big as New Believers' window (times your Windows scaling, as Windows scales the game). The game's picture is stretched over it the same plain way as in a bigger window or full screen, with no sharpening; full screen and the way back from it work as before, and the window returns to this size. **Needs Fix Vanilla Bugs** (its full screen mouse fix keeps the mouse on the right spot of the bigger picture): **without it the window keeps its normal size.** **On a screen too small for it, the window opens at the biggest size that fits.** **With Sharp Full Screen Picture (4K Filter), the filter sizes the window itself** (as big, and sharp). **Not yet seen in a running game** (checked with the game's own executable, the games' own SDL2.dll and the mouse fix). The companion is \"VVFP Big Window.dll\"; it never writes a save or a game file.",
+  "output_tag": "Big Window",
+  "dependencies": [],
+  "behavior_changes": [
+    "The game's SDL_CreateWindow import (its one call, 0x408592, opens the 800x600 window) makes the window 1024x768 instead; when the screen's work area cannot hold that window with its frame, the largest 4:3 size that fits, never below 800x600. The game is not made DPI aware: Windows scales the window as before. The game's minimum size (800x600), its logical size and its full-screen toggle (the window's size saved before full screen and put back after) are unchanged.",
+    "Installed only when VVFP Fullscreen Mouse.dll (Fix Vanilla Bugs, started by VVFP Window Restore.dll, bit 20 of the third word) is installed, so SDL_GetMouseState and the pointer warp map the window's pixels to the 800x600 picture exactly; started at bit 26, after VVFP Sharp Picture.dll (bit 24): when the 4K filter has taken the SDL_CreateWindow entry, nothing is installed."
+  ],
+  "explicit_non_changes": [
+    "No executable byte is patched and no byte of SDL2.dll: the companion changes one entry of the game's import table (SDL_CreateWindow), only when SDL2.dll reports 2.0.3, the window setup's one call reaches that import and it still holds SDL2.dll's own address.",
+    "The game still draws its 800x600 picture; no file is read or written; game files, art and saves are untouched."
+  ],
+  "companion_files": [
+    {
+      "source": "assets/big_window/VVFP Big Window.dll",
+      "destination": "VVFP Big Window.dll",
+      "sha256": "FE1B0FBCF88D22949584F755AA972C56D7BC12C9AFF69877A052AA5190C45784"
+    }
+  ],
+  "patches": []
+}

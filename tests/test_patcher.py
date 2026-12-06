@@ -1225,8 +1225,9 @@ class ManifestTests(unittest.TestCase):
         # Villagers (vv2_revive_from_graves), no executable byte -- its flag file the Story / Cheat
         # Upgrades companion reads; 91 with Skin Tones (vv2_skin_tones), no executable byte -- its companion writes
         # the two engine draws' sites at run time; 92 with Sharp Full Screen Picture (4K Filter) (vv2_sharp_picture),
-        # no executable byte -- its companion changes the game's SDL import entries at run time.
-        self.assertEqual(len(feature_ids), 92)
+        # no executable byte -- its companion changes the game's SDL import entries at run time; 93 with Big Game Window
+        # (vv2_big_window), no executable byte -- its companion changes the game's SDL_CreateWindow import entry.
+        self.assertEqual(len(feature_ids), 93)
         expected_safety_offsets = {
             # Unbounded slot-scan guards: trampoline + cave per site.
             0x4C82E, 0x73D30,   # scan at 0x44C823
@@ -4252,6 +4253,10 @@ class StockIntegrationTests(unittest.TestCase):
             "vv2_village_solidarity",
             # Esteemed Elders in Every Game: companion only, no executable bytes.
             "vv2_esteemed_elders",
+            # Sharp Full Screen Picture (4K Filter) and Big Game Window: companions only, the game's SDL import
+            # entries at run time, no executable bytes.
+            "vv2_sharp_picture",
+            "vv2_big_window",
             }
             | {f"vv2_island_event_filter_f{n:02d}" for n in range(1, 29)},
         )

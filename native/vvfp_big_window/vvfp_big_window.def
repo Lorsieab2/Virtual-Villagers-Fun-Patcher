@@ -1,0 +1,4 @@
+LIBRARY "VVFP Big Window"
+EXPORTS
+    VvfpStartup=_VvfpStartup@8
+    VvfpBigWindowInstalled=_VvfpBigWindowInstalled@0
