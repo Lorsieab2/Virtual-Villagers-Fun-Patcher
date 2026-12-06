@@ -872,6 +872,7 @@ static void roster_reconcile(int slot) {
     static int live[RECORDS_MAX], kept_match[RECORDS_MAX], live_match[RECORDS_MAX];
     int live_count = 0;
     int matched = 0;
+    int noted = 0;                    /* Unaccounted departures given a Revive snapshot */
 
     if (records == NULL || slot <= 0) {
         return;
@@ -1043,6 +1044,12 @@ static void roster_reconcile(int slot) {
             }
             roster_log(roster_scratch, 0, (int)(e[0] | e[1] << 8),
                        "Left the village with no Death or Disappeared record", last_seen, now, e[4], parents);
+            /* ...and their Revive snapshot, from the same roster data (cod_revive.inc). */
+            revive_note_unaccounted(slot, (int)(e[0] | e[1] << 8), roster_scratch, e + 8,
+                                    read_version >= ROSTER_VERSION_VV1 ? (const char *)e + size - ROSTER_PARENTS : NULL,
+                                    read_version >= ROSTER_VERSION_VV1
+                                        ? (const char *)e + size - ROSTER_PARENTS + ROSTER_PARENT_NAME : NULL);
+            ++noted;
         }
         for (i = 0; i < (unsigned int)live_count; ++i) {
             char parents[128];
@@ -1124,6 +1131,9 @@ static void roster_reconcile(int slot) {
             gone_overflow[slot + 1] = 0;
             gone_overflow[0] = 0;
         }
+    }
+    if (noted > 0) {
+        revive_saved(slot);           /* this save's Unaccounted snapshots to the slot's file now (cod_revive.inc) */
     }
 }
 
