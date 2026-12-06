@@ -686,11 +686,16 @@ def size_range(kind: str, size: str, game: int) -> tuple[int, int]:
 ENCAMPMENT_ACTIONS = {"encampment:honor": 1, "encampment:reflect": 2, "encampment:either": 3}
 ENCAMPMENT_LABELS = {"encampment:honor": "Honoring the dead", "encampment:reflect": "Reflecting",
                      "encampment:either": "Honoring the dead or reflecting"}
+# The words an event saved before 2026-12-05 holds (a player's own library copy): read as the key, never written again
+# (the engine reads them too: story_graph.inc cg_encampment_kind).
+ENCAMPMENT_LEGACY = {"Honoring the dead (at the encampment)": "encampment:honor",
+                     "Reflecting (at the encampment)": "encampment:reflect",
+                     "Honoring the dead or reflecting (at the encampment)": "encampment:either"}
 
 
 def action_label(words: str) -> str:
     """The words a player sees for an action effect's `action`: the encampment's short ones, else the game's own."""
-    return ENCAMPMENT_LABELS.get(words, words)
+    return ENCAMPMENT_LABELS.get(ENCAMPMENT_LEGACY.get(words, words), words)
 
 
 def actions(game: int) -> dict[str, dict]:
@@ -1323,7 +1328,7 @@ def _norm_effect_fields(e: Any, where: str, problems: list[str], version: int = 
             act = e.get("action")
             if not isinstance(act, str) or not act or not act.isascii():
                 problems.append(f"{where}: action names the game's own action words")
-            out["action"] = act
+            out["action"] = ENCAMPMENT_LEGACY.get(act, act) if isinstance(act, str) else act
         elif do == "mood":
             known.add("mood")
             if e.get("mood") not in ("good", "bad"):

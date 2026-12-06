@@ -59,6 +59,19 @@ def compiled(g: dict) -> bytes:
     return cg.compile_graph(cg.load(copy.deepcopy(g), scrolling=True))
 
 
+# The encampment's words before 2026-12-05, as an event saved then holds them (now read as the keys).
+OLD_WORDS = {"Honoring the dead (at the encampment)": "encampment:honor",
+             "Reflecting (at the encampment)": "encampment:reflect",
+             "Honoring the dead or reflecting (at the encampment)": "encampment:either"}
+
+
+def compiled_old(words: str) -> bytes:
+    """A one-effect event compiled as before 2026-12-05: the action's string is the old words."""
+    lg = cg.load(graph([{"do": "action", "role": "subject", "action": OLD_WORDS[words]}]), scrolling=True)
+    lg["nodes"]["p"]["effects"][0]["action"] = words
+    return cg.compile_graph(lg)
+
+
 class Compiler(unittest.TestCase):
     def test_the_new_pieces_read_back(self):
         fx = [{"do": "action", "role": "subject", "action": "encampment:honor"},
@@ -161,6 +174,25 @@ class Compiler(unittest.TestCase):
         import scan_patch_text as scan
         for key in cg.ENCAMPMENT_ACTIONS:
             self.assertFalse(scan.is_candidate(key), "a key is never offered for translation")
+
+    def test_an_event_saved_with_the_old_words_still_works(self):
+        # Codex on #933: a player's library copy saved before 2026-12-05 holds the long words
+        self.assertEqual(cg.ENCAMPMENT_LEGACY, OLD_WORDS)
+        engine = (ROOT / "native" / "vvfp_story_upgrades" / "story_graph.inc").read_text(encoding="utf-8")
+        kind = engine.split("static int cg_encampment_kind(")[1].split("\n}\n")[0]
+        for words, key in OLD_WORDS.items():
+            with self.subTest(words=words):
+                self.assertIn(f'"{words}"', kind, "the engine still reads the old words")
+                self.assertEqual(cg.action_label(words), self.SHORT[key])
+                g, problems = cg.validate(graph([{"do": "action", "role": "subject", "action": words}]),
+                                          scrolling=True)
+                self.assertEqual(problems, [])
+                self.assertEqual(g["nodes"]["p"]["effects"][0]["action"], key, "read as the key, written as the key")
+        import scan_patch_text as scan
+        rules = scan.load_exclusions()
+        found = [f for f in scan.c_candidates() if f.text in OLD_WORDS]
+        self.assertEqual(len(found), 3, found)
+        self.assertTrue(all(scan.excluded_by(f, rules) for f in found), "never offered for translation")
 
 
 @emulated
@@ -275,6 +307,18 @@ class Engine(unittest.TestCase):
                 self.assertIsNone(r.queue6(compiled(graph(fx))))
                 r.walk_through()
                 self.assertEqual(len(r.calls[kind]), 1, (roll, r.calls))
+
+    def test_an_old_saved_event_still_starts_at_the_hovel(self):
+        # Codex on #933: a .cieg compiled before 2026-12-05 holds the long words; the engine still reads them
+        for words, kind in (("Honoring the dead (at the encampment)", "honor"),
+                            ("Reflecting (at the encampment)", "reflect")):
+            with self.subTest(words=words):
+                data = compiled_old(words)
+                self.assertIn(words.encode(), data)
+                r = self.run_with(self.ONE, heathens=(0,), hovel=True)
+                self.assertIsNone(r.queue6(data))
+                r.walk_through()
+                self.assertEqual(len(r.calls[kind]), 1, r.calls)
 
     def test_the_believers_own_reflecting_is_not_the_encampments(self):
         # 2026-12-05: the encampment's is shown as "Reflecting" too; the game's own "Reflecting" (0x1D) is unchanged

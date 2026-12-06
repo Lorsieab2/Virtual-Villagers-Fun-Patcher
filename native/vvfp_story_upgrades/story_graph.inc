@@ -6241,14 +6241,18 @@ static int test_graph_camp_last;       /* the test build: the last start (1 / 2 
 #endif
 
 static int cg_encampment_kind(const char *words) {
-    if (lstrcmpA(words, "encampment:honor") == 0) {
-        return CG_CAMP_HONOR;
-    }
-    if (lstrcmpA(words, "encampment:reflect") == 0) {
-        return CG_CAMP_REFLECT;
-    }
-    if (lstrcmpA(words, "encampment:either") == 0) {
-        return CG_CAMP_EITHER;
+    /* Each kind's key, then the words an event saved before 2026-12-05 holds (a player's own library copy): read
+       the same, never written again (src/vv_cie_graph.py ENCAMPMENT_LEGACY). */
+    static const char *const KEYS[3][2] = {
+        { "encampment:honor", "Honoring the dead (at the encampment)" },
+        { "encampment:reflect", "Reflecting (at the encampment)" },
+        { "encampment:either", "Honoring the dead or reflecting (at the encampment)" },
+    };
+    int k;
+    for (k = 0; k < 3; ++k) {
+        if (lstrcmpA(words, KEYS[k][0]) == 0 || lstrcmpA(words, KEYS[k][1]) == 0) {
+            return CG_CAMP_HONOR + k;
+        }
     }
     return 0;
 }
