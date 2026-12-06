@@ -276,6 +276,7 @@ static unsigned int g_he_seed = 0x6D2B79F5u;
 static int g_clock_index = -1;         /* the record whose age credit is the village's clock (arrivals) */
 static unsigned int g_clock_units;     /* units it was credited since the last throttled pass */
 static int g_clock_expect;             /* its age as the credits so far leave it (clock_follow) */
+static unsigned int g_credit_since[256];   /* each record's units credited since the clock's units were last used */
 static int g_clock_pending;            /* the units of the credit under way, not yet added to its age */
 static unsigned int g_clock_who;       /* its identity at the last look, 0 none */
 static void clock_follow(void);
@@ -995,6 +996,9 @@ static int __cdecl credit(unsigned char *record, int units) {
             answer = 2;
         } else {
             answer = 0;
+        }
+        if (index >= 0 && index < 256 && units > 0) {
+            g_credit_since[index] += (unsigned int)units;   /* her age holds these of the clock's units (growth) */
         }
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         answer = record[R_FACTION] == 0 ? 1 : 0;
@@ -1798,7 +1802,11 @@ static void clock_follow(void) {
     who = identity(r);
     actual = i32(r, R_AGE) + g_clock_pending;          /* the credit adds its own units after this look */
     if (who == g_clock_who && actual > g_clock_expect) {
-        g_clock_units += (unsigned int)(actual - g_clock_expect);
+        unsigned int i, jump = (unsigned int)(actual - g_clock_expect);
+        g_clock_units += jump;
+        for (i = 0; i < 256u; ++i) {
+            g_credit_since[i] += jump;             /* a Time Warp or a time skip writes every age at once */
+        }
     }
     g_clock_who = who;
     g_clock_expect = actual;
