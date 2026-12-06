@@ -13,6 +13,8 @@ Virtual Families games without asking the owner again.
 | `head-sweep.md` | The VV1-VV3 head sweep of 2026-12-04 (no light pixels left in a face; whole skin in every tone; VV1 man 7's tan bands), with `scripts/skin_head_sweep.py`. |
 | `grey-heads.md` | The skin marks of the VV1 old heads (Grey Hair at 55), made from the young heads' marks by `scripts/skin_grey_heads.py` (2026-12-04). |
 | `vv45-heads-full-skin.md` | The VV4/VV5 heads of 2026-12-04: whole skin in every tone, and eye whites never toned (`scripts/skin_vv45_heads_full.py`). |
+| `body-sweep.md` | The owner's VV1 outfit review of 2026-12-04 and how `scripts/skin_body_sweep.py` puts the left-out body skin in and makes every VV1-VV5 body mark whole skin. |
+| `release-gate-2026-12-05.md` | The v1.35.103 release gate ("Check all the heads and bodies for the release"): the numbers, the cells fixed by `scripts/skin_release_gate.py`, and what is left to the owner. |
 | `../../scripts/skin_tones/describe_sheets.py` | Makes the numbered pictures used for describing, and matches sprites between games. |
 
 Game art is never in the repository. Every script takes the game's own `Images` folder as an argument.

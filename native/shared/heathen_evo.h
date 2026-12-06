@@ -320,17 +320,30 @@ typedef struct {
                   master of each skill (Farming, Parenting, Healing, Research, Building, Devotion; 0 none); then
                   (version 2, the owner, 2026-12-05: the timers survive a reload) the units left of the births'
                   wait (0: none drawn yet), the units left of the arrivals' wait (0: none drawn yet), and the
-                  conceptions due and not yet made (0..HE_BIRTHS_DUE_MAX).
-       A version 1 file (8 words) is read as it is, its timers not drawn yet, and written back as version 2. */
+                  conceptions due and not yet made (0..HE_BIRTHS_DUE_MAX); then (version 3, the owner, 2026-12-05:
+                  the Devotee titles) the identity of the first purple Devotion master the camp ever had (0 none
+                  yet), the one titled "Esteemed Isolan Devotee".
+       A version 1 file (8 words) or 2 (11 words) is read as it is, the words it lacks 0, and written back as
+       version 3. */
 #define HE_TRIBE_MAGIC 0x31544856u       /* 'VHT1' */
-#define HE_TRIBE_VERSION 2u
+#define HE_TRIBE_VERSION 3u
+#define HE_TRIBE_VERSION_2 2u
 #define HE_TRIBE_VERSION_1 1u
 #define HE_TRIBE_HEADER 20u
-#define HE_TRIBE_WORDS 11u
+#define HE_TRIBE_WORDS 12u
+#define HE_TRIBE_WORDS_2 11u
 #define HE_TRIBE_WORDS_1 8u
 #define HE_TRIBE_BIRTH_WAIT 8u           /* the word of each timer */
 #define HE_TRIBE_ARRIVE_WAIT 9u
 #define HE_TRIBE_BIRTHS_DUE 10u
+#define HE_TRIBE_FIRST_DEVOTEE 11u       /* the first purple Devotion master's identity */
+
+/* The purple Devotion master's title (the owner, 2026-12-05), through Story Upgrades' Custom Titles: with the
+   Guardians of Isola Rewrite the first one ever "Esteemed Isolan Devotee", anyone later in that place "Isolan
+   Master Devotee"; without it "Heathen Master Devotee". */
+#define HE_DEVOTEE_FIRST_ISOLAN "Esteemed Isolan Devotee"
+#define HE_DEVOTEE_LATER_ISOLAN "Isolan Master Devotee"
+#define HE_DEVOTEE_HEATHEN "Heathen Master Devotee"
 #define HE_TRIBE_FOLDER "Heathen Tribe"
 #define HE_TRIBE_FILE "Heathen Tribe - Save %d.dat"
 

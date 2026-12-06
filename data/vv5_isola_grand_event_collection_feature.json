@@ -1244,7 +1244,7 @@
     {
       "source": "assets/event_collection/vv5/living-st_heathen_.pak",
       "destination": "Events/st_heathen_.pak",
-      "sha256": "302B0220810C9C31D077467329168C5AF9742456EF90F450161E02C98635DF5E"
+      "sha256": "82D60661D3961F2BAFAF155163E0E8B70B5516D8EB4C71DCC8ACDF9B6DCDD755"
     },
     {
       "source": "assets/event_collection/vv5/living-st_horizon.pak",
@@ -10984,22 +10984,22 @@
     {
       "source": "assets/event_collection/he01_quiet_hour_encampment.cieg",
       "destination": "Events/4483.cieg",
-      "sha256": "A7A2CC4590E00A06180B617E269EA499A454C6CE2723FAF3B2CE65303BAFA789"
+      "sha256": "F8DC53963D348328E20C3C0123B5ECBC3F71947D40E6D4B89A7332341D5C839B"
     },
     {
       "source": "assets/event_collection/he02_flowers_mud_hut.cieg",
       "destination": "Events/4484.cieg",
-      "sha256": "FFFCAADF5B106D806E7569464AB48114CC8F1EE8AD9DD33294ADA9B5E11FF9DE"
+      "sha256": "0991372BEE0AB26F9CC6A121B18136A08A4B75D926660D830DAD8385525D179B"
     },
     {
       "source": "assets/event_collection/he03_mask_hung_up_good.cieg",
       "destination": "Events/4485.cieg",
-      "sha256": "1BF6C3C5CAC80B83EB1E6F8D32E51A3F6B8F95712E4EC361002F54E2DC2C2128"
+      "sha256": "B43B72BB67FD72D32BD40BA62E9ADCF25FB24D6242FE255D4580BB720EF994AE"
     },
     {
       "source": "assets/event_collection/he04_song_ones_before.cieg",
       "destination": "Events/4486.cieg",
-      "sha256": "C619FAACA0E1D116A237058BE3BFB1B66525DE12C47AB4443503E7AF8AFB69FD"
+      "sha256": "9C571214FC969ABD423ED389EE0EADBCD4A755788B7BD00FF4BF21D6FFB3494D"
     },
     {
       "source": "assets/event_collection/he05_visit_mausoleum.cieg",
@@ -11029,7 +11029,7 @@
     {
       "source": "assets/event_collection/he10_heathen_day_honor.cieg",
       "destination": "Events/4492.cieg",
-      "sha256": "7A767ED4E8E17E063D5B1E35F1A1B313876F25EC20416BC91D943571DAA1240B"
+      "sha256": "017F559430B6B47130D5E8E21B29642E663A90A407F1364815758A808E0F0D86"
     },
     {
       "source": "assets/event_collection/he11_name_nobody_remembers.cieg",
@@ -11099,7 +11099,7 @@
     {
       "source": "assets/event_collection/he24_heathens_remembrance.cieg",
       "destination": "Events/4506.cieg",
-      "sha256": "F96EF3F99C8C54128276CB9A850B6363A6430C47D23BA767FE8CE6DF984EB97B"
+      "sha256": "252898201E4762A5CC19B1F7AF668CB3B4AFAC476CD831828C6C4D8075EF214E"
     },
     {
       "source": "assets/event_collection/he25_heathen_toy_lost_found.cieg",

@@ -25,8 +25,9 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tests"))
 
 from story_emulator import RETURN, STACK_TOP  # noqa: E402
-from test_vv5_heathen_aging import AGE, ORANGE, PRESENT, RED, ROLE, SKILLS, _skip  # noqa: E402
+from test_vv5_heathen_aging import AGE, FACTION, NAME, ORANGE, PRESENT, RED, ROLE, SKILLS, _identity, _skip  # noqa: E402
 from test_vv5_heathen_evolution import FOOD, GROW, GROW_HIT, Evo, _couple, _tribe_file, first_output  # noqa: E402
+from test_vv5_mud_hut_graves_logged import guardians  # noqa: E402
 
 NURSE_SITE, NURSE_CARRY, NURSE_ROLE = 0x46EAB8, 0x46EAC6, 0x46EACD
 MOTHERS = 0x46A1D0
@@ -160,8 +161,8 @@ class Rascals(unittest.TestCase):
 def _tribe_words(v: Looks) -> list[int]:
     path = next(k for k in v.files if k.endswith(TRIBE_FILE))
     data = v.files[path]
-    assert struct.unpack_from("<5I", data, 0)[:4] == (0x31544856, 2, 5, 11)   # version 2: the timers after
-    return list(struct.unpack_from("<8I", data, 20))
+    assert struct.unpack_from("<5I", data, 0)[:4] == (0x31544856, 3, 5, 12)   # version 3: the first Devotee last
+    return list(struct.unpack_from("<12I", data, 20))
 
 
 @unittest.skipIf(_skip(), _skip() or "")
@@ -174,7 +175,8 @@ class MaskCaps(unittest.TestCase):
         words = _tribe_words(v)
         self.assertIn(words[0], (1, 2))
         self.assertIn(words[1], (1, 2))
-        self.assertEqual(words[2:], [0] * 6)
+        self.assertEqual(words[2:8], [0] * 6)
+        self.assertEqual(words[11], 0, "no Devotion master yet")
 
     def test_a_newborn_is_blue_once_the_rascals_are_at_the_cap(self):
         v = Looks(options=GROW)
@@ -278,6 +280,115 @@ class PurpleMasters(unittest.TestCase):
         self.assertEqual(v.masks_logged, [], "and nothing logged")
         v.look(1)
         self.assertEqual(_tribe_words(v)[5], 0, "and nobody written down")
+
+
+DEVOTION = 5
+
+
+@unittest.skipIf(_skip(), _skip() or "")
+class DevoteeTitles(unittest.TestCase):
+    """The owner, 2026-12-05: the purple Devotion master is titled "Esteemed Isolan Devotee" (the first one ever) or
+    "Isolan Master Devotee" (anyone later in that place) with the Guardians of Isola Rewrite, and "Heathen Master
+    Devotee" without it -- through Story Upgrades' Custom Titles, as the later puzzle holders' titles; taken off
+    when the place is given up living (a conversion, the mastery lost), the first one kept in the tribe file."""
+
+    def _village(self, *, isolan: bool) -> Looks:
+        v = Looks(story=True)
+        v.store_on = True
+        if isolan:
+            guardians(v)
+        return v
+
+    def _devotee(self, v: Looks, index: int, *, name: str = "") -> int:
+        r = v.villager(index, heathen=True, name=name or f"D{index}")
+        v.write(r + SKILLS + 4 * DEVOTION, struct.pack("<f", 100.0))
+        return r
+
+    def test_the_first_is_esteemed_and_the_next_a_master_with_guardians_of_isola(self):
+        v = self._village(isolan=True)
+        first = self._devotee(v, 1)
+        self._devotee(v, 2)
+        v.look(1)
+        self.assertEqual(v.titles, [(1, "Esteemed Isolan Devotee")])
+        v.look(1)
+        self.assertEqual(_tribe_words(v)[11], _identity(v, first), "the first one ever, in the tribe file")
+        self.assertEqual(v.export("VvfpHeathenAgingEventGone", 5, 1, 0, 5), 2, "an island event's death")
+        v.look(2)
+        self.assertEqual(v.titles, [(1, "Esteemed Isolan Devotee"), (2, "Isolan Master Devotee")],
+                         "the next in that place: a Master Devotee")
+        v.look(2)
+        self.assertEqual(_tribe_words(v)[11], _identity(v, first), "still the first one")
+
+    def test_without_guardians_of_isola_every_one_is_a_heathen_master_devotee(self):
+        v = self._village(isolan=False)
+        self._devotee(v, 1)
+        self._devotee(v, 2)
+        v.look(1)
+        v.export("VvfpHeathenAgingEventGone", 5, 1, 0, 5)
+        v.look(2)
+        self.assertEqual(v.titles, [(1, "Heathen Master Devotee"), (2, "Heathen Master Devotee")])
+
+    def test_a_devotee_who_converts_loses_the_title(self):
+        v = self._village(isolan=True)
+        first = self._devotee(v, 1)
+        self._devotee(v, 2)
+        v.look(1)
+        v.write(first + FACTION, b"\x00")             # preached to: a believer
+        v.look(2)
+        self.assertEqual(v.titles, [(1, "Esteemed Isolan Devotee"), (1, ""), (2, "Isolan Master Devotee")])
+
+    def test_the_mastery_lost_takes_the_title_off_but_a_new_role_keeps_its_own(self):
+        v = self._village(isolan=True)
+        first = self._devotee(v, 1)
+        v.look(1)
+        v.write(first + SKILLS + 4 * DEVOTION, struct.pack("<f", 90.0))
+        v.look(1)
+        self.assertEqual(v.titles, [(1, "Esteemed Isolan Devotee"), (1, "")])
+        v = self._village(isolan=True)
+        first = self._devotee(v, 1)
+        v.look(1)
+        v.put32(first + ROLE, 13)                     # made the Chief: the Chief's title is set by that path
+        v.look(1)
+        self.assertEqual(v.titles, [(1, "Esteemed Isolan Devotee")], "never taken off over the new role's")
+
+    def test_the_first_devotee_renamed_is_still_the_first(self):
+        # Codex (#936): the first Devotee's identity follows a rename, so losing and regaining the mastery
+        # afterwards still gives the first one's title.
+        v = self._village(isolan=True)
+        first = self._devotee(v, 1)
+        v.look(1)
+        v.write(first + NAME, b"Pua Akikai\0")        # a last name given: a new identity
+        v.look(1)
+        v.look(1)
+        self.assertEqual(_tribe_words(v)[11], _identity(v, first), "word 11 follows the rename")
+        v.write(first + SKILLS + 4 * DEVOTION, struct.pack("<f", 90.0))
+        v.look(1)
+        v.write(first + SKILLS + 4 * DEVOTION, struct.pack("<f", 100.0))
+        v.look(1)
+        self.assertEqual(v.titles[-1], (1, "Esteemed Isolan Devotee"), "the first one again, not a later one")
+
+    def test_the_rename_planner_rekeys_the_first_devotee(self):
+        import tempfile
+
+        import vv_last_names as ln
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / TRIBE_FILE
+            words = [1, 2, 0, 0, 0, 0, 0, 0xA1, 5, 6, 0, 0xA1]
+            path.write_bytes(struct.pack("<5I", 0x31544856, 3, 5, 12, 1) + struct.pack("<12I", *words))
+            plan = ln.Plan({})
+            ln._plan_u32_file(plan, path, b"VHT1", {1: 4, 2: 4, 3: 4}, 5, 20, 0, {0xA1: 0xC1}, "Heathen Tribe", {})
+            after = struct.unpack_from("<12I", plan.changes[0].updated, 20)
+            self.assertEqual((after[7], after[11]), (0xC1, 0xC1), "the Devotion master and the first Devotee")
+
+    def test_a_devotion_master_from_before_the_titles_is_the_first(self):
+        v = self._village(isolan=True)
+        first = self._devotee(v, 1)
+        _tribe_file(v, masters=(0, 0, 0, 0, 0, _identity(v, first)))   # version 2: the master, no title yet
+        v.look(1)
+        self.assertEqual(v.titles, [(1, "Esteemed Isolan Devotee")], "titled once, as the first")
+        v.look(1)
+        self.assertEqual(v.titles, [(1, "Esteemed Isolan Devotee")], "once")
+        self.assertEqual(_tribe_words(v)[11], _identity(v, first), "written back as version 3")
 
 
 def _clock_index(v: Looks) -> int:

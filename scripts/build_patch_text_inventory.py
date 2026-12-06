@@ -234,7 +234,7 @@ def add_gui_rows(strings: list[dict]) -> None:
                         "notes": "a patcher window"})
     # Heathen Tribe Expansion and Evolution's Settings window (New Believers, v1.35.101): its intro and labels.
     for name, english in zip(("intro", "births", "arrivals_tick", "arrivals", "stop_after_last", "show", "keep_blue",
-                              "tribe_tick",
+                              "fix_puzzles", "tribe_tick",
                               "tribe", "room", "change", "busy", "busy_quiet", "busy_normal", "busy_lively"),
                              gui.HEATHEN_SETTINGS_TEXTS, strict=True):
         strings.append({"stem": f"vvfp.gui/heathen_evolution.{name}", "english": english, "games": ["vv5"],

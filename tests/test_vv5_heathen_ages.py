@@ -78,9 +78,13 @@ DATES = ["2026-01-01 10:00:00", "2026-01-02 10:00:00", "2026-01-03 10:00:00", "2
 FOUNDERS = ("Fa Alpha", "Fb Bravo", "Fd Delta", "Fc Charlie")
 
 
-def save_bytes(people=PEOPLE, medicine: int = 2) -> bytes:
-    data = bytearray(FIRST + 150 * STRIDE + 64)
+def save_bytes(people=PEOPLE, medicine: int = 2, solved: tuple[int, ...] = (17,)) -> bytes:
+    data = bytearray(max(FIRST + 150 * STRIDE + 64, 0x16D30 + 8 * 32))    # (a real save holds the projects too)
     struct.pack_into("<i", data, MEDICINE_AT, medicine)
+    # The puzzles solved (the save's projects 0x16D30 + 8 x puzzle): the Heathen Mommy's (17) unless a test says
+    # otherwise -- a puzzle Heathen is aged only once the puzzle is solved (the owner, 2026-12-05).
+    for puzzle in solved:
+        struct.pack_into("<i", data, 0x16D30 + 8 * puzzle, 1)
     for i, (name, head, body, heathen, role, stamp, ages) in enumerate(people):
         at = FIRST + i * STRIDE + 0x40
         data[at:at + len(name)] = name.encode()
@@ -134,12 +138,12 @@ def logs(people=PEOPLE) -> dict[str, str]:
 
 
 class Village:
-    def __init__(self, case: unittest.TestCase, people=PEOPLE, medicine: int = 2):
+    def __init__(self, case: unittest.TestCase, people=PEOPLE, medicine: int = 2, solved: tuple[int, ...] = (17,)):
         tmp = tempfile.TemporaryDirectory()
         case.addCleanup(tmp.cleanup)
         self.folder = Path(tmp.name)
         self.save = ln.save_path(self.folder, 5, 1)
-        self.save.write_bytes(save_bytes(people, medicine))
+        self.save.write_bytes(save_bytes(people, medicine, solved))
         for rel, text in logs(people).items():
             path = self.folder / LOGS / rel
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -197,6 +201,17 @@ class GuardiansOfIsola(unittest.TestCase):
         by = {c.name: c.add for c in found.changes}
         self.assertEqual(by.get("Ig Isolan"), 50, found.unknown)
         self.assertEqual(by.get("Fc Charlie"), 190, "Isolan factions read as Heathens")
+
+class UnsolvedPuzzles(unittest.TestCase):
+    def test_an_unsolved_puzzles_heathen_keeps_the_games_own_age(self):
+        """The owner, 2026-12-05: "puzzle heathens are immune to everything and behave as vanilla until their puzzles
+        have been solved" -- the Heathen Mommy of an unsolved puzzle is never caught up, and the survey says so."""
+        v = Village(self, solved=())
+        found = ha.survey(v.folder, 1)
+        self.assertNotIn("Pm Mommy", {c.name for c in found.changes})
+        self.assertIn("Ca Camp", {c.name for c in found.changes}, "the camp's other Heathens still are")
+        self.assertTrue(any("Not aged: Pm Mommy" in note for note in found.notes), found.notes)
+
 
 class TheSurvey(unittest.TestCase):
     def setUp(self):

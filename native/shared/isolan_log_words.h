@@ -34,6 +34,10 @@
 /* ...and of a camp child made in the place of one who grew up (Heathen Tribe Expansion and Evolution, v1.35.101). */
 #define VV5_REPLACED_CHILD_HEATHEN "Replaced a Heathen child who grew up"
 #define VV5_REPLACED_CHILD_ISOLAN "Replaced an Isolan child who grew up"
+/* ...and of a puzzle Heathen made again while the puzzle is unsolved (the owner, 2026-12-05: "if something happens to
+   the puzzle heathens anyway a new replacement of the same gender immediately spawns"). */
+#define VV5_REPLACED_PUZZLE_HEATHEN "Replaced a puzzle Heathen before the puzzle was solved"
+#define VV5_REPLACED_PUZZLE_ISOLAN "Replaced a puzzle Isolan before the puzzle was solved"
 /* The Village Statistics log's row of New Believers' conversions. */
 #define VV5_CONVERTED_ROW_HEATHENS "Heathens Converted"
 #define VV5_CONVERTED_ROW_ISOLANS "Isolans Converted"
@@ -62,6 +66,10 @@ static const char *vv5_word_replaced_starvation(void) {
 
 static const char *vv5_word_replaced_child(void) {
     return vv5_guardians_of_isola() ? VV5_REPLACED_CHILD_ISOLAN : VV5_REPLACED_CHILD_HEATHEN;
+}
+
+static const char *vv5_word_replaced_puzzle(void) {
+    return vv5_guardians_of_isola() ? VV5_REPLACED_PUZZLE_ISOLAN : VV5_REPLACED_PUZZLE_HEATHEN;
 }
 
 static const char *vv5_word_converted_row(void) {
