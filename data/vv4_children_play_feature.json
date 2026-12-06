@@ -4,13 +4,13 @@
   "catalog_enabled": true,
   "catalog_hidden": false,
   "game_id": "vv4",
-  "name": "Children Play Tag",
-  "description": "Children play tag, a new play choice using the game's own unused \"Playing tag\" words. Each time a child picks something to play, one roll of 1 to 15 decides: 1 is tag, anything else the child's usual choices with their usual odds (sandcastles on the beach are the game's own and unchanged): tag is 1 pick in 15. **The Lost Children's tag rule**: every child who is not sick, has empty hands and does not dislike playing joins, the child who started is \"It\", and they run together through the places the game's own \"Running around\" uses; it needs at least two children, otherwise the child picks as usual. **A child who dislikes playing never starts or joins it.** While playing, the game counts the children as \"Running around\". **On by default.** **Needs no other patch.** **Works the same with every other patch and in every population mode.** **Children play only while the game runs, as in the stock game: nothing happens while it is closed.** **Not yet seen in a running game** (checked by emulation of the stock executable). The companion is \"VVFP Children Play.dll\", started by VVFP Startup.dll; saves are never written by it.",
-  "output_tag": "Children Play Tag",
+  "name": "More Children Behaviors",
+  "description": "Children play tag, a new play choice using the game's own unused \"Playing tag\" words. Each time a child picks something to play, one roll of 1 to 15 decides: 1 is tag, anything else the child's usual choices with their usual odds (sandcastles on the beach are the game's own and unchanged): tag is 1 pick in 15. **The Lost Children's tag rule**: every child who is not sick, has empty hands and does not dislike playing joins, the child who started is \"It\", and **they meet up on the east beach**: everyone runs to the game's own sandcastle spot by the water and waits there a moment, then they chase each other between it and the beach spots of \"Relaxing at the beach\", and afterwards go back to what they were doing; it needs at least two children, otherwise the child picks as usual. **A child who dislikes playing never starts or joins it.** While playing, the game counts the children as \"Running around\". **On by default.** **Needs no other patch.** **Works the same with every other patch and in every population mode.** **Children play only while the game runs, as in the stock game: nothing happens while it is closed.** **Not yet seen in a running game** (checked by emulation of the stock executable). The companion is \"VVFP Children Play.dll\", started by VVFP Startup.dll; saves are never written by it.",
+  "output_tag": "More Children Behaviors",
   "dependencies": [],
   "behavior_changes": [
     "The pastime pick's call (0x4658D7 -> 0x465260) goes to the companion. Unless the child dislikes Playing (0x12 in +0x1E6C), rand(15) (0x4036D0): 0 tag, else the stock pick.",
-    "Tag: the players are every record in use (+0x1CC4), not a body (+0x1CC7), alive, under 0x118, not sick (+0x1C48), hands empty (+0x1CDC = -1) and not disliking Playing, and the starter; with fewer than two the stock pick runs. Each player: stop 0x468C60, do-action 0x45DEC0 \"Running around\" (0x46), stop again, string 0x1EB (the starter 0x1EC) through 0x44D3D0 into +0x1CE4 (0x4724E0, 39 bytes), six walks 0x469050 at speed 150 through the six places of \"Running around\" (0x450F10) in one order shared by the players, its last step 0x469EC0(1, 4, 1, 0.0), and the queue started (0x46A030)."
+    "Tag: the players are every record in use (+0x1CC4), not a body (+0x1CC7), alive, under 0x118, not sick (+0x1C48), hands empty (+0x1CDC = -1) and not disliking Playing, and the starter; with fewer than two the stock pick runs. Each player: stop 0x468C60, do-action 0x45DEC0 \"Running around\" (0x46), stop again, string 0x1EB (the starter 0x1EC) through 0x44D3D0 into +0x1CE4 (0x4724E0, 39 bytes), a walk 0x469050 at speed 150 to the meeting place, the game's own \"Making sandcastles\" place (0x4576F0: 1785..1860 x 740..801), the wait 0x4691D0 for 10..13, six walks at speed 150 among it and the first three places of \"Relaxing at the beach\" (0x452430: 1623..1646 x 883..902, 1566..1585 x 978..999, 1544..1581 x 1131..1168) in one order shared by the players (never the meeting place first), \"Running around\"'s last step 0x469EC0(1, 4, 1, 0.0), and the queue started (0x46A030)."
   ],
   "explicit_non_changes": [
     "No executable byte is patched: the companion replaces the call(s) at run time, only after verifying every one is the stock call; all are written or none.",
@@ -23,7 +23,7 @@
     {
       "source": "assets/children_play/VVFP Children Play.dll",
       "destination": "VVFP Children Play.dll",
-      "sha256": "D959E99B4FB771201E2956959E0AA82BDD92B3162ACF3B76C8205760CDDA2B35"
+      "sha256": "80E99EBAE581A5D8DE63DE0F8BCA09AC190EEAA17CB69A62618A5DCEFA60F2FB"
     }
   ],
   "patches": [],

@@ -1,8 +1,10 @@
-"""Write the five "Children Play Tag and Build Sandcastles" rows (the owner, 2026-11-14: "children should be able to
+"""Write the five "More Children Behaviors" rows (the owner, 2026-11-14: "children should be able to
 play tag and build sandcastles in VV1-VV4."; "don't need any art for sandcastles. but the children should build
 sandcastles near the ocean in each game if they don't already do that."; tag is a normal play choice like
 sandcastles, and The Lost Children's and New Believers' own tag comes up as often; "all children should participate
-in tag. Same rules as VV2 or whatever games have them natively. Same for making sandcastles.").
+in tag. Same rules as VV2 or whatever games have them natively. Same for making sandcastles."; 2026-12-05: "have
+them meet up on the beach in their respective games to play tag!", chosen as "Meet at the beach": in the first four
+games tag's players meet at one beach place by the water and play among the sandcastles' beach places).
 
 THE STOCK GAMES (research/stock-executables, capstone, 2026-11-14):
   * Each game picks a child's pastime in one routine, called from the villager's life tick for a child (age below
@@ -45,11 +47,11 @@ PICK = {1: 0x4479B0, 2: 0x45EE00, 3: 0x45B9B0, 4: 0x465260, 5: 0x46E3F0}
 SITES = {1: (0x448299,), 2: (0x4618C9,), 3: (0x45C16A, 0x45BDC9, 0x4269C9), 4: (0x4658D7,), 5: (0x46F125,)}
 
 NAMES = {
-    1: "Children Play Tag and Build Sandcastles",
-    2: "Children Build Sandcastles (and Tag More Often)",
-    3: "Children Play Tag",
-    4: "Children Play Tag",
-    5: "Children Play Tag More Often",
+    1: "More Children Behaviors",
+    2: "More Children Behaviors",
+    3: "More Children Behaviors",
+    4: "More Children Behaviors",
+    5: "More Children Behaviors",
 }
 
 COMMON_TAIL = (
@@ -64,34 +66,43 @@ DESCRIPTIONS = {
     1: ("Children play tag and build sandcastles on the beach, two new play choices taken from the later games. "
         + SLOT + "1 is tag, 2 is sandcastles, anything else the child's usual choices with their usual odds; a "
         "child playing tag or building sandcastles is 1 pick in 15 each. **Tag** (The Lost Children's own rule): "
-        "every child who is not sick and has empty hands joins, the child who started is \"It\", and they run "
-        "around the village centre; it needs at least two children, otherwise the child picks as usual. Running "
-        "only: A New Home has no picture of a child in the air, so there are no hops. **Sandcastles** (The Secret "
+        "every child who is not sick and has empty hands joins, the child who started is \"It\", and **they meet "
+        "up on the south beach**: everyone runs to the same spot by the water and waits there a moment, then they "
+        "chase each other between the beach spots the sandcastles use, and afterwards go back to what they were "
+        "doing; it needs at least two children, otherwise the child picks as usual. Running only: A New Home has "
+        "no picture of a child in the air, so there are no hops. **Sandcastles** (The Secret "
         "City's own play): one child goes to the south beach at the water and bends over in the sand, six times. "
         "The words are the later games' own (Playing tag, Playing tag - \"It\", Making sandcastles) "
         "and can be translated. **The Golden Child keeps his own choices**, but he joins a game "
         "of tag like any child." + COMMON_TAIL),
-    2: ("Children build sandcastles on the west beach, a new play choice taken from The Secret City, and play the "
-        "game's own tag as often. " + SLOT + "1 is the game's own tag, 2 is sandcastles, anything else the "
-        "child's usual choices with their usual odds; each is 1 pick in 15 (the game's own tag, about "
-        "1 pick in 400 for a child who does not like playing, stays as well). **Tag** is the game's own: "
-        "every child who is not sick and has empty hands joins when at least two can. **Sandcastles**: one "
+    2: ("Children build sandcastles on the west beach, a new play choice taken from The Secret City, and play tag "
+        "on the beach as often. " + SLOT + "1 is tag at the beach, 2 is sandcastles, anything else the "
+        "child's usual choices with their usual odds; each is 1 pick in 15 (the game's own tag at the village "
+        "centre, about 1 pick in 400 for a child who does not like playing, stays as well). **Tag** follows the "
+        "game's own rule and words: every child who is not sick and has empty hands joins when at least two can, "
+        "the child who started is \"It\", and **they meet up on the west beach**: everyone runs to the same spot "
+        "by the sea and waits there a moment, then they chase each other between the beach spots the sandcastles "
+        "use, with the game's own tag hops, and afterwards go back to what they were doing. **Sandcastles**: one "
         "child goes to the beach by the sea and bends over in the sand, six times, \"Making sandcastles\" (The Secret City's words, can be translated). **A child who "
         "dislikes playing never starts either one**, as the later games do for sandcastles." + COMMON_TAIL),
     3: ("Children play tag, a new play choice using the game's own unused \"Playing tag\" words. " + SLOT + "1 "
         "is tag, anything else the child's usual choices with their usual odds (sandcastles on the beach are the "
         "game's own and unchanged): tag is 1 pick in 15, also when the \"Whee! What a fun potion!\" makes a child "
         "pick at once. **The Lost Children's tag rule**: every child who is not sick, has empty hands and does not "
-        "dislike playing joins, the child who started is \"It\", and they run together through the places the "
-        "game's own \"Running around\" uses; it needs at least two children, otherwise the child picks as usual. "
+        "dislike playing joins, the child who started is \"It\", and **they meet up on the beach below the reef "
+        "lagoon**: everyone runs to the same spot by the water and waits there a moment, then they chase each "
+        "other between the beach spots the game's own sandcastles use, and afterwards go back to what they were "
+        "doing; it needs at least two children, otherwise the child picks as usual. "
         "**The Tribal Chief never joins.** **A child who dislikes playing never starts or joins it.** While "
         "playing, the game counts the children as \"Running around\"." + COMMON_TAIL),
     4: ("Children play tag, a new play choice using the game's own unused \"Playing tag\" words. " + SLOT + "1 "
         "is tag, anything else the child's usual choices with their usual odds (sandcastles on the beach are the "
         "game's own and unchanged): tag is 1 pick in 15. **The Lost Children's tag rule**: every child who is not "
-        "sick, has empty hands and does not dislike playing joins, the child who started is \"It\", and they run "
-        "together through the places the game's own \"Running around\" uses; it needs at least two children, "
-        "otherwise the child picks as usual. **A child who dislikes playing never starts or joins it.** While "
+        "sick, has empty hands and does not dislike playing joins, the child who started is \"It\", and **they "
+        "meet up on the east beach**: everyone runs to the game's own sandcastle spot by the water and waits there "
+        "a moment, then they chase each other between it and the beach spots of \"Relaxing at the beach\", and "
+        "afterwards go back to what they were doing; it needs at least two children, otherwise the child picks as "
+        "usual. **A child who dislikes playing never starts or joins it.** While "
         "playing, the game counts the children as \"Running around\"." + COMMON_TAIL),
     5: ("Children play the game's own tag as often as any other play choice. " + SLOT + "1 is the game's own "
         "tag, anything else the child's usual choices with their usual odds: tag is 1 pick in 15 instead "
@@ -106,15 +117,24 @@ BEHAVIOR = {
         "Tag (the port of The Lost Children's 0x455CF0): the players are every record in use (+0x28), under 0x118 "
         "(+0x348), alive (+0x344 > 0), not sick (+0x354 = 0) and with empty hands (+0x3C = 0x13), and the starter; "
         "with fewer than two the stock pick runs. Each player is stopped (0x439470) and given \"Playing tag\" (the "
-        "starter 'Playing tag - \"It\" ') in +0x314, then four rounds of the queue 0x4399F0: step 3 to "
-        "845..964 by 659..778 at speed 150 and step 5 for 10..13.",
+        "starter 'Playing tag - \"It\" ') in +0x314, then the queue 0x4399F0: step 3 at speed 150 to the meeting "
+        "place (480..591 x 1503..1557), step 5 for 10..13, and six step 3 runs at speed 150 among the three beach "
+        "places below, in one order shared by the players, never the meeting place first.",
         "Sandcastles (the port of The Secret City's 0x44DE40): \"Making sandcastles\" in +0x314; one of three stock "
         "\"Cleaning up the beach\" places (480..591 x 1503..1557, 600..711 x 1530..1614, 369..480 x 1452..1539); six "
         "rounds of step 3 there at speed 100, one time in five step 2 kind 0 for 5..14, and twice step 2 kind 1 "
         "(the bent-over picture, state 1) for 10..29."],
     2: ["The pastime pick's call (0x4618C9 -> 0x45EE00) goes to the companion. Unless the child dislikes Playing "
-        "(word 0x12 in +0x6E8, 62 slots), rand(15) (0x4031A0): 0 the stock tag 0x455CF0 (its own players and its "
-        "own fallback when fewer than two), 1 sandcastles, else the stock pick.",
+        "(word 0x12 in +0x6E8, 62 slots), rand(15) (0x4031A0): 0 tag at the beach, 1 sandcastles, else the stock "
+        "pick.",
+        "Tag at the beach (0x455CF0's rule and words, its meeting point moved to the beach): the players are every "
+        "record in use (+0x30), under 0x118 (+0x530), alive (+0x52C > 0), not sick (+0x53C = 0) and with empty "
+        "hands (+0x44 = 0x1A), and the starter; with fewer than two the stock pick runs. Each player is stopped "
+        "(0x4492A0) and given the text table's 0x15E (0x441680; the starter 0x48B4A4 'Playing tag - \"It\" ') in "
+        "+0x4FC, then the queue 0x449B70: step 3 at speed 150 to the meeting place (217..256 x 878..917), step 5 "
+        "for 10..13, step 0xA (the hop), six step 3 runs at speed 150 among the three beach places below in one "
+        "order shared by the players (never the meeting place first), and step 0xA; both hops left out when the "
+        "starter dislikes Jumping (0x30), as 0x455CF0 does. The stock tag 0x455CF0 and its own slot are unchanged.",
         "Sandcastles (the port of The Secret City's 0x44DE40): \"Making sandcastles\" in +0x4FC; one of the three "
         "stock \"Relaxing at the beach\" places nearest the sea (217..256 x 878..917, 142..181 x 878..917, 145..184 x "
         "752..791); six rounds of queue 0x449B70 step 3 there at speed 100, one time in five step 2 kind 0, and twice "
@@ -124,16 +144,21 @@ BEHAVIOR = {
         "Tag: the players are every record in use (+0xF10), alive, under 0x118, not sick (+0xE89), hands empty "
         "(+0xF20 = -1), not disliking Playing and not the Tribal Chief (+0xE80), and the starter; with fewer than "
         "two the stock pick runs. Each player: stop 0x460F70, do-action 0x455570 \"Running around\" (0x94), stop "
-        "again, string 0x190 (the starter 0x191) through 0x42F190 into +0xF28 (0x46F780, 39 bytes), six walks "
-        "0x4611B0 at speed 150 through the six places of \"Running around\" (0x4444B0) in one order shared by the "
-        "players, its last step 0x461B50(1, 0, 1, 0), and the queue started (0x461BF0)."],
+        "again, string 0x190 (the starter 0x191) through 0x42F190 into +0xF28 (0x46F780, 39 bytes), a walk "
+        "0x4611B0 at speed 150 to the meeting place (1355..1440 x 650..691), the wait 0x461250 for 10..13, six "
+        "walks at speed 150 among the three places of the game's own \"Making sandcastles\" (0x44DE40: also "
+        "1277..1350 x 586..631, 1423..1502 x 709..750) in one order shared by the players (never the meeting place "
+        "first), \"Running around\"'s last step 0x461B50(1, 0, 1, 0), and the queue started (0x461BF0)."],
     4: ["The pastime pick's call (0x4658D7 -> 0x465260) goes to the companion. Unless the child dislikes Playing "
         "(0x12 in +0x1E6C), rand(15) (0x4036D0): 0 tag, else the stock pick.",
         "Tag: the players are every record in use (+0x1CC4), not a body (+0x1CC7), alive, under 0x118, not sick "
         "(+0x1C48), hands empty (+0x1CDC = -1) and not disliking Playing, and the starter; with fewer than two the "
         "stock pick runs. Each player: stop 0x468C60, do-action 0x45DEC0 \"Running around\" (0x46), stop again, "
-        "string 0x1EB (the starter 0x1EC) through 0x44D3D0 into +0x1CE4 (0x4724E0, 39 bytes), six walks 0x469050 at "
-        "speed 150 through the six places of \"Running around\" (0x450F10) in one order shared by the players, its "
+        "string 0x1EB (the starter 0x1EC) through 0x44D3D0 into +0x1CE4 (0x4724E0, 39 bytes), a walk 0x469050 at "
+        "speed 150 to the meeting place, the game's own \"Making sandcastles\" place (0x4576F0: 1785..1860 x "
+        "740..801), the wait 0x4691D0 for 10..13, six walks at speed 150 among it and the first three places of "
+        "\"Relaxing at the beach\" (0x452430: 1623..1646 x 883..902, 1566..1585 x 978..999, 1544..1581 x "
+        "1131..1168) in one order shared by the players (never the meeting place first), \"Running around\"'s "
         "last step 0x469EC0(1, 4, 1, 0.0), and the queue started (0x46A030)."],
     5: ["The pastime pick's call (0x46F125 -> 0x46E3F0) goes to the companion. Unless the child dislikes Playing "
         "(0x12 in +0x1F68), rand(15) (0x403660): 0 the stock tag slot without its 5% roll (0x46E705..0x46E769: the "

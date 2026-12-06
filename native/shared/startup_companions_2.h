@@ -71,7 +71,7 @@ static const char *const VVFP_STARTUP_COMPANIONS_2[] = {
     /* Adults Dropped on Mushrooms or Collectibles Are Confused (all five games): the game's Confused action and
        its own message for an adult dropped on a mushroom or collectible. */
     "VVFP Adult Confused.dll",
-    /* Children Play Tag and Build Sandcastles (all five games): tag and sandcastles as normal play choices in each
+    /* More Children Behaviors (all five games): tag and sandcastles as normal play choices in each
        child's pastime pick. */
     "VVFP Children Play.dll",
     /* Change Sex and Gender Presentation (all five games): a villager drawn with the other sex's heads and bodies,

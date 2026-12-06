@@ -4,12 +4,13 @@
   "catalog_enabled": true,
   "catalog_hidden": false,
   "game_id": "vv2",
-  "name": "Children Build Sandcastles (and Tag More Often)",
-  "description": "Children build sandcastles on the west beach, a new play choice taken from The Secret City, and play the game's own tag as often. Each time a child picks something to play, one roll of 1 to 15 decides: 1 is the game's own tag, 2 is sandcastles, anything else the child's usual choices with their usual odds; each is 1 pick in 15 (the game's own tag, about 1 pick in 400 for a child who does not like playing, stays as well). **Tag** is the game's own: every child who is not sick and has empty hands joins when at least two can. **Sandcastles**: one child goes to the beach by the sea and bends over in the sand, six times, \"Making sandcastles\" (The Secret City's words, can be translated). **A child who dislikes playing never starts either one**, as the later games do for sandcastles. **On by default.** **Needs no other patch.** **Works the same with every other patch and in every population mode.** **Children play only while the game runs, as in the stock game: nothing happens while it is closed.** **Not yet seen in a running game** (checked by emulation of the stock executable). The companion is \"VVFP Children Play.dll\", started by VVFP Startup.dll; saves are never written by it.",
-  "output_tag": "Children Build Sandcastles (and Tag More Often)",
+  "name": "More Children Behaviors",
+  "description": "Children build sandcastles on the west beach, a new play choice taken from The Secret City, and play tag on the beach as often. Each time a child picks something to play, one roll of 1 to 15 decides: 1 is tag at the beach, 2 is sandcastles, anything else the child's usual choices with their usual odds; each is 1 pick in 15 (the game's own tag at the village centre, about 1 pick in 400 for a child who does not like playing, stays as well). **Tag** follows the game's own rule and words: every child who is not sick and has empty hands joins when at least two can, the child who started is \"It\", and **they meet up on the west beach**: everyone runs to the same spot by the sea and waits there a moment, then they chase each other between the beach spots the sandcastles use, with the game's own tag hops, and afterwards go back to what they were doing. **Sandcastles**: one child goes to the beach by the sea and bends over in the sand, six times, \"Making sandcastles\" (The Secret City's words, can be translated). **A child who dislikes playing never starts either one**, as the later games do for sandcastles. **On by default.** **Needs no other patch.** **Works the same with every other patch and in every population mode.** **Children play only while the game runs, as in the stock game: nothing happens while it is closed.** **Not yet seen in a running game** (checked by emulation of the stock executable). The companion is \"VVFP Children Play.dll\", started by VVFP Startup.dll; saves are never written by it.",
+  "output_tag": "More Children Behaviors",
   "dependencies": [],
   "behavior_changes": [
-    "The pastime pick's call (0x4618C9 -> 0x45EE00) goes to the companion. Unless the child dislikes Playing (word 0x12 in +0x6E8, 62 slots), rand(15) (0x4031A0): 0 the stock tag 0x455CF0 (its own players and its own fallback when fewer than two), 1 sandcastles, else the stock pick.",
+    "The pastime pick's call (0x4618C9 -> 0x45EE00) goes to the companion. Unless the child dislikes Playing (word 0x12 in +0x6E8, 62 slots), rand(15) (0x4031A0): 0 tag at the beach, 1 sandcastles, else the stock pick.",
+    "Tag at the beach (0x455CF0's rule and words, its meeting point moved to the beach): the players are every record in use (+0x30), under 0x118 (+0x530), alive (+0x52C > 0), not sick (+0x53C = 0) and with empty hands (+0x44 = 0x1A), and the starter; with fewer than two the stock pick runs. Each player is stopped (0x4492A0) and given the text table's 0x15E (0x441680; the starter 0x48B4A4 'Playing tag - \"It\" ') in +0x4FC, then the queue 0x449B70: step 3 at speed 150 to the meeting place (217..256 x 878..917), step 5 for 10..13, step 0xA (the hop), six step 3 runs at speed 150 among the three beach places below in one order shared by the players (never the meeting place first), and step 0xA; both hops left out when the starter dislikes Jumping (0x30), as 0x455CF0 does. The stock tag 0x455CF0 and its own slot are unchanged.",
     "Sandcastles (the port of The Secret City's 0x44DE40): \"Making sandcastles\" in +0x4FC; one of the three stock \"Relaxing at the beach\" places nearest the sea (217..256 x 878..917, 142..181 x 878..917, 145..184 x 752..791); six rounds of queue 0x449B70 step 3 there at speed 100, one time in five step 2 kind 0, and twice step 2 kind 1 (state 1, bent over) for 10..29."
   ],
   "explicit_non_changes": [
@@ -22,7 +23,7 @@
     {
       "source": "assets/children_play/VVFP Children Play.dll",
       "destination": "VVFP Children Play.dll",
-      "sha256": "D959E99B4FB771201E2956959E0AA82BDD92B3162ACF3B76C8205760CDDA2B35"
+      "sha256": "80E99EBAE581A5D8DE63DE0F8BCA09AC190EEAA17CB69A62618A5DCEFA60F2FB"
     }
   ],
   "patches": [],

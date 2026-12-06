@@ -44,20 +44,29 @@ STOCK = {
 PATCHED = {
     1: "a child's pick is tag 1 time in 15 and sandcastles 1 time in 15, the usual choices otherwise with their "
        "usual odds (the Golden Child keeps his own choices). Tag: every child who is not sick and has empty hands "
-       "joins (the Golden Child too), the starter is \"It\", they run around the village centre, four runs and "
-       "pauses each; it needs at least two, otherwise the child picks as usual. Sandcastles: one child, six times "
-       "a walk to one of three places on the south beach at the water and twice bent over in the sand",
-    2: "a child's pick is the game's own tag 1 time in 15 and sandcastles 1 time in 15, the usual choices "
-       "otherwise with their usual odds; never for a child who dislikes playing. Sandcastles: one child, six times "
-       "a walk to one of three places on the west beach by the sea and twice bent over in the sand",
+       "joins (the Golden Child too), the starter is \"It\", and they meet up on the south beach: all run to one "
+       "spot by the water and wait there a moment, then make six runs together between the three beach "
+       "spots of the sandcastles; it needs at least two, otherwise the child picks as usual. Sandcastles: one "
+       "child, six times a walk to one of three places on the south beach at the water and twice bent over in "
+       "the sand",
+    2: "a child's pick is tag 1 time in 15 and sandcastles 1 time in 15, the usual choices otherwise with their "
+       "usual odds; never for a child who dislikes playing. Tag follows the game's own rule (every child who is "
+       "not sick and has empty hands joins, the starter is \"It\", at least two), and they meet up on the west "
+       "beach: all run to one spot by the sea and wait there a moment, hop, then make six runs together "
+       "between the three beach spots of the sandcastles and hop again (no hops when the starter dislikes "
+       "jumping); the game's own tag stays as it was. Sandcastles: one child, six times a walk to one of three "
+       "places on the west beach by the sea and twice bent over in the sand",
     3: "a child's pick is tag 1 time in 15 (also the potion's pick), the usual choices otherwise with their usual "
        "odds; never for a child who dislikes playing. Every child who is not sick, has empty hands and does not "
-       "dislike playing joins (never the Tribal Chief), the starter is \"It\", and they run together through the "
-       "six places of \"Running around\"; it needs at least two, otherwise the child picks as usual",
+       "dislike playing joins (never the Tribal Chief), the starter is \"It\", and they meet up on the beach below "
+       "the reef lagoon: all run to one spot by the water and wait there a moment, then make six runs "
+       "together between the three spots of the game's own sandcastles; it needs at least two, otherwise the "
+       "child picks as usual",
     4: "a child's pick is tag 1 time in 15, the usual choices otherwise with their usual odds; never for a child "
        "who dislikes playing. Every child who is not sick, has empty hands and does not dislike playing joins, the "
-       "starter is \"It\", and they run together through the six places of \"Running around\"; it needs at least "
-       "two, otherwise the child picks as usual",
+       "starter is \"It\", and they meet up on the east beach: all run to the game's own sandcastle spot by the "
+       "water and wait there a moment, then make six runs together between it and three spots of "
+       "\"Relaxing at the beach\"; it needs at least two, otherwise the child picks as usual",
     5: "a child's pick is the game's own tag 1 time in 15 (without the 5 in 100), the usual choices otherwise with "
        "their usual odds; never for a child who dislikes playing; who joins is the game's own rule",
 }

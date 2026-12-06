@@ -1,6 +1,6 @@
 $ErrorActionPreference = "Stop"
 
-# Builds "VVFP Children Play.dll" (Children Play Tag and Build Sandcastles, all five games) from
+# Builds "VVFP Children Play.dll" (More Children Behaviors, all five games) from
 # native\vvfp_children_play.  32-bit, static CRT, like every other companion.  Re-run
 # scripts\build_children_play_feature.py afterwards: the rows pin the DLL by SHA-256.
 
