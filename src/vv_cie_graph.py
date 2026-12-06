@@ -679,8 +679,23 @@ def size_range(kind: str, size: str, game: int) -> tuple[int, int]:
 # entries (0x494B83 Honoring the dead, 0x494DF1 Reflecting: their walks go to the old hovel, as the Remembrance
 # Ceremony sends a villager there); without it the villager sits where they are ("Sitting").  The third is the
 # Remembrance Ceremony's own split: each villager one of the two, 50% each.  Never harmful (devotion).
-ENCAMPMENT_ACTIONS = {"Honoring the dead (at the encampment)": 1, "Reflecting (at the encampment)": 2,
-                      "Honoring the dead or reflecting (at the encampment)": 3}
+# The owner, 2026-12-05: the words shown are the short ones ("Honoring the dead", "Reflecting", "Honoring the dead or
+# reflecting").  The two short ones are also the believers' own actions (data/cie_actions.json), so the event file
+# and the engine (story_graph.inc cg_encampment_kind) carry these keys instead -- never shown, never one of the game's
+# action words -- and ENCAMPMENT_LABELS gives the words a player sees.
+ENCAMPMENT_ACTIONS = {"encampment:honor": 1, "encampment:reflect": 2, "encampment:either": 3}
+ENCAMPMENT_LABELS = {"encampment:honor": "Honoring the dead", "encampment:reflect": "Reflecting",
+                     "encampment:either": "Honoring the dead or reflecting"}
+# The words an event saved before 2026-12-05 holds (a player's own library copy): read as the key, never written again
+# (the engine reads them too: story_graph.inc cg_encampment_kind).
+ENCAMPMENT_LEGACY = {"Honoring the dead (at the encampment)": "encampment:honor",
+                     "Reflecting (at the encampment)": "encampment:reflect",
+                     "Honoring the dead or reflecting (at the encampment)": "encampment:either"}
+
+
+def action_label(words: str) -> str:
+    """The words a player sees for an action effect's `action`: the encampment's short ones, else the game's own."""
+    return ENCAMPMENT_LABELS.get(ENCAMPMENT_LEGACY.get(words, words), words)
 
 
 def actions(game: int) -> dict[str, dict]:
@@ -1313,7 +1328,7 @@ def _norm_effect_fields(e: Any, where: str, problems: list[str], version: int = 
             act = e.get("action")
             if not isinstance(act, str) or not act or not act.isascii():
                 problems.append(f"{where}: action names the game's own action words")
-            out["action"] = act
+            out["action"] = ENCAMPMENT_LEGACY.get(act, act) if isinstance(act, str) else act
         elif do == "mood":
             known.add("mood")
             if e.get("mood") not in ("good", "bad"):
@@ -4624,7 +4639,8 @@ def _validate_v6(g: dict, problems: list[str]) -> None:
             where = f"node {nid} effect {i + 1}"
             if e["do"] == "action" and isinstance(e["action"], str) and e["action"] in ENCAMPMENT_ACTIONS \
                     and set(g["games"]) - {5}:
-                problems.append(f"{where}: {e['action']!r} is New Believers' own: the event's games are [5]")
+                problems.append(f"{where}: {action_label(e['action'])!r} (at the encampment) is New Believers' own: "
+                                "the event's games are [5]")
             if (e.get("target") or {}).get("heathens") is not None and set(g["games"]) - {5}:
                 problems.append(f"{where}: a Heathens group is New Believers' own: the event's games are [5]")
             if e["do"] == "celebrate" and e.get("who", "all") not in ("all",) + tuple(NEW_ROLES) and \

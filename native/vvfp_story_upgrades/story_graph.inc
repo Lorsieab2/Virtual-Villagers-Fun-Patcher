@@ -6231,22 +6231,28 @@ static int cg_behaviour_by_words(const ce_adapter *a, const char *words) {
     return -1;
 }
 
-/* 47 (the owner's Heathen-Exclusive Events, 2026-11-23, E9): New Believers' encampment actions, by their words
-   (src/vv_cie_graph.py ENCAMPMENT_ACTIONS): 1 Honoring the dead, 2 Reflecting, 3 either (50% each, per villager). */
+/* 47 (the owner's Heathen-Exclusive Events, 2026-11-23, E9): New Believers' encampment actions, by their keys
+   (src/vv_cie_graph.py ENCAMPMENT_ACTIONS): 1 Honoring the dead, 2 Reflecting, 3 either (50% each, per villager).
+   The keys are never shown and are none of the game's action words, so the believers' own "Honoring the dead" and
+   "Reflecting" (the action table) are never taken for these (the owner, 2026-12-05: the words shown are short). */
 enum { CG_CAMP_HONOR = 1, CG_CAMP_REFLECT = 2, CG_CAMP_EITHER = 3 };
 #ifdef VVFP_TEST
 static int test_graph_camp_last;       /* the test build: the last start (1 / 2 at the hovel, 11 / 12 sat) */
 #endif
 
 static int cg_encampment_kind(const char *words) {
-    if (lstrcmpA(words, "Honoring the dead (at the encampment)") == 0) {
-        return CG_CAMP_HONOR;
-    }
-    if (lstrcmpA(words, "Reflecting (at the encampment)") == 0) {
-        return CG_CAMP_REFLECT;
-    }
-    if (lstrcmpA(words, "Honoring the dead or reflecting (at the encampment)") == 0) {
-        return CG_CAMP_EITHER;
+    /* Each kind's key, then the words an event saved before 2026-12-05 holds (a player's own library copy): read
+       the same, never written again (src/vv_cie_graph.py ENCAMPMENT_LEGACY). */
+    static const char *const KEYS[3][2] = {
+        { "encampment:honor", "Honoring the dead (at the encampment)" },
+        { "encampment:reflect", "Reflecting (at the encampment)" },
+        { "encampment:either", "Honoring the dead or reflecting (at the encampment)" },
+    };
+    int k;
+    for (k = 0; k < 3; ++k) {
+        if (lstrcmpA(words, KEYS[k][0]) == 0 || lstrcmpA(words, KEYS[k][1]) == 0) {
+            return CG_CAMP_HONOR + k;
+        }
     }
     return 0;
 }

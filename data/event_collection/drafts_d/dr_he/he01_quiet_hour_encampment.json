@@ -103,7 +103,7 @@
     {
      "do": "action",
      "role": "subject",
-     "action": "Honoring the dead (at the encampment)",
+     "action": "encampment:honor",
      "src": "L45"
     },
     {
@@ -133,7 +133,7 @@
     {
      "do": "action",
      "role": "subject",
-     "action": "Reflecting (at the encampment)",
+     "action": "encampment:reflect",
      "src": "L49"
     }
    ],

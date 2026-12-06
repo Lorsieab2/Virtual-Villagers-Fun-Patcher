@@ -1704,10 +1704,14 @@ whose games are not `[5]`.
   graves, the game's own count -- `0x464E90` on `0x5481A8`, as the Remembrance Ceremony and the Day of Honor's
   `0x414DB0` read it (`cg_graves`). A threshold fact like `min_children` (`min_graves:<n>`). Pick Island Event's
   refusal: "it needs at least n graves" / "fewer than n graves". HE-05 and HE-13 ask for one.
-- **E9, the encampment's actions** (an `action` effect's words, `ENCAMPMENT_ACTIONS`, story_graph.inc
-  `cg_encampment_kind`): "Honoring the dead (at the encampment)", "Reflecting (at the encampment)" and "Honoring the
-  dead or reflecting (at the encampment)" (the Remembrance Ceremony's split: each villager one of the two, 50% each,
-  `ce_random_below(100) < 50` honoring). With "Memorial Actions Can Also Occur at the Heathen Hovel" installed -- its
+- **E9, the encampment's actions** (an `action` effect's string, `ENCAMPMENT_ACTIONS`, story_graph.inc
+  `cg_encampment_kind`): the keys `encampment:honor`, `encampment:reflect` and `encampment:either`, shown as
+  "Honoring the dead", "Reflecting" and "Honoring the dead or reflecting" (`ENCAMPMENT_LABELS`; the owner,
+  2026-12-05: the short words). The keys are never shown and are none of the game's action words, so the believers'
+  own "Honoring the dead" and "Reflecting" stay their own actions. An event saved before then holds the old words
+  ("Honoring the dead (at the encampment)" and so on, `ENCAMPMENT_LEGACY`): both the loader and the engine still read
+  them as the keys, and only the keys are written. The third is the Remembrance Ceremony's split: each
+  villager one of the two, 50% each, `ce_random_below(100) < 50` honoring. With "Memorial Actions Can Also Occur at the Heathen Hovel" installed -- its
   exact bytes, the two sites and both caves, the check More Island Events' ceremony makes (`cr_hovel_patch`; story_c5.inc
   `c5_hovel_patch`, its byte arrays pinned equal) -- the villager is stopped (`0x473440`) and started through that
   patch's own entries past its everyday rolls: Honoring the dead `0x494B83` (thiscall: 17, &flag) or Reflecting
