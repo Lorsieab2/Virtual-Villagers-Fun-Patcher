@@ -80,7 +80,8 @@
      Titles are the game's: a Heathen master of the camp shows "Master <skill>" by the panel's rank (with Esteemed
      Elders' row a Heathen is never an Esteemed Elder), the puzzle Heathens their own titles -- except the purple
      Devotion master's, set through Story Upgrades (devotee_titled below): "Esteemed Isolan Devotee" for the first
-     one ever, "Isolan Master Devotee" later, "Heathen Master Devotee" without the Guardians of Isola Rewrite.
+     one ever, "Isolan Master Devotee" later; "Esteemed Heathen Devotee" and "Heathen Master Devotee" without the
+     Guardians of Isola Rewrite.
 
    The tribe file: Data\Heathen Tribe\Heathen Tribe - Save <S>.dat (heathen_evo.h section 5), written through
    sidecar_io.h; the Rascal caps drawn once from this companion's own numbers; the timers' waits left and the
@@ -801,19 +802,24 @@ static void log_mask(const unsigned char *record, int skill, int worn) {
 /* THE DEVOTEE TITLES (the owner, 2026-12-05): the purple Devotion master -- the one purple master of Devotion
    above -- is titled through Story Upgrades' Custom Titles, as the later holders of the puzzle places are
    (master_title): the first the camp ever had (HE_TRIBE_FIRST_DEVOTEE) "Esteemed Isolan Devotee", anyone later in
-   that place "Isolan Master Devotee", with the Guardians of Isola Rewrite; without it "Heathen Master Devotee" (the
-   owner named that one title without the rewrite).  The title is taken off when the place is given up living: a
+   that place "Isolan Master Devotee", with the Guardians of Isola Rewrite; without it "Esteemed Heathen Devotee"
+   and "Heathen Master Devotee".  The title is taken off when the place is given up living: a
    conversion, or the mastery lost as an ordinary Heathen; a holder who took a role has that role's title instead. */
 #define SKILL_DEVOTION 5u
 
 static void devotee_titled(unsigned char *record) {
     unsigned int who = identity(record);
+    int first;
     if (g_tribe_words[HE_TRIBE_FIRST_DEVOTEE] == 0u) {
         g_tribe_words[HE_TRIBE_FIRST_DEVOTEE] = who;    /* the first one ever (an older file's master too) */
         g_tribe_dirty = 1;
     }
-    set_title(record, !vv5_guardians_of_isola() ? HE_DEVOTEE_HEATHEN
-              : g_tribe_words[HE_TRIBE_FIRST_DEVOTEE] == who ? HE_DEVOTEE_FIRST_ISOLAN : HE_DEVOTEE_LATER_ISOLAN);
+    first = g_tribe_words[HE_TRIBE_FIRST_DEVOTEE] == who;
+    if (vv5_guardians_of_isola()) {
+        set_title(record, first ? HE_DEVOTEE_FIRST_ISOLAN : HE_DEVOTEE_LATER_ISOLAN);
+    } else {
+        set_title(record, first ? HE_DEVOTEE_FIRST_HEATHEN : HE_DEVOTEE_LATER_HEATHEN);
+    }
 }
 
 /* The Devotion master converted: the believer (the same identity, living) loses the title. */
