@@ -2351,7 +2351,8 @@ class OwnerRules1205(_Base):
 
 TEXT_BATH, BATH_AREA, BATH_AREA_RED = "T20F", 0x37, 0x7D
 HOP_STEP, POSE_10_STEP, POSE_11_STEP, POSE_26_STEP = 0x0E, 0x27, 0x28, 0x26
-SWIM_SECONDS = 21                   # the swim step's seconds: its last word, +0x54 (0x4746D0's [esp+0x60])
+OUT_DEFAULT_CAP = "show_percent=100\nout_percent=100\naway_max=64\n"   # same_action_max left at its default
+SWIM_SECONDS = 21                  # the swim step's seconds: its last word, +0x54 (0x4746D0's [esp+0x60])
 EXE_BASE = 0x400000
 
 
@@ -2379,8 +2380,8 @@ class HotSprings(_Base):
     Bathing (0x455CA0).  The soak's payoff 0x474EF0(0x16) only counts for the player's Pool Party achievement, so it
     is never queued for a Heathen."""
 
-    def _camp(self, puzzles=OPEN_ALL) -> Camp:
-        camp = Camp(options=OUT_FREE)
+    def _camp(self, puzzles=OPEN_ALL, options: str = OUT_FREE) -> Camp:
+        camp = Camp(options=options)
         for puzzle in puzzles:
             camp.solve(puzzle)
         return camp
@@ -2431,8 +2432,9 @@ class HotSprings(_Base):
 
     def test_a_pool_party_is_the_believers_script(self):
         """0x45C070: a walk to area 0x7C at distance 300, then five times a walk in it and a soak of rand(8) + 8, on
-        70% hops of 10, 20 and 24 and on 70% the sound 0x73; its sound stopped; no payoff."""
-        camp = self._camp()
+        70% hops of 10, 20 and 24 and on 70% the sound 0x73; its sound stopped; no payoff.  With the default
+        same_action_max (Normal), so the same-action cap on soaking never keeps the fifth Heathen out."""
+        camp = self._camp(options=OUT_DEFAULT_CAP)
         for k in range(4):
             self._look(camp, camp.villager(4 + k), TEXT_POOLS)
         r = camp.villager(3)
