@@ -169,6 +169,8 @@ class ReleasesLinkTests(unittest.TestCase):
                "vv_original_look", "vv_misfiled_records", "vv_sex_changes",
                # Revive's snapshots made afterwards by Repair Saves & Logs (v1.35.101).
                "vv_revive_backfill",
+               # Records for villagers gone from the Village History with none (the owner, 2026-12-06).
+               "vv_missing_deaths",
                # The mask a Former Heathen rejoined with, given back by Repair (v1.35.98).
                "vv5_rejoined_masks",
                # The parents by their sex, put right by Repair (the owner, 2026-11-27; v1.35.101).
@@ -333,6 +335,10 @@ class ReleasesLinkTests(unittest.TestCase):
             # (function-level) the saves and backups, the logs' Death records and the like words it reads.
             ("vv_revive_backfill", {"vv_save_layout", "vv_game_text", "vv_log_tools", "vv_save_backup", "vv_last_names",
                                     "vv_log_additions", "vv_lost_titles"}),
+            # Records for villagers gone from the Village History with none (the owner, 2026-12-06): the logs, the
+            # per-save files' places, and (function-level) the graves, the save and the revival backfill's dry run.
+            ("vv_missing_deaths", {"vv_log_tools", "vv_save_layout", "vv_log_additions", "vv_graves", "vv_last_names",
+                                   "vv_game_text", "vv_revive_backfill"}),
             # The player's "Retroactively edit records?" No answers (vv_log_decisions).
             # ...and the save slot's own log folders (vv_save_layout).
             # New Believers' log words in both wordings (Guardians of Isola, 2026-11-23): the generated role titles only.
@@ -353,7 +359,9 @@ class ReleasesLinkTests(unittest.TestCase):
                                   # ...and the Heathens' own masks, the row after it (v1.35.98)
                                   "vv5_heathen_masks_restore",
                                   # the parents by their sex, a row of Repair's checklist (v1.35.101)
-                                  "vv_parents_follow_sex"}),
+                                  "vv_parents_follow_sex",
+                                  # records for villagers gone with none, a row of Repair's checklist (2026-12-06)
+                                  "vv_missing_deaths"}),
             # Records written into another save's log (2026-10-31): the logs and every slot's village as Repair
             # reads them (function-level imports).
             ("vv_misfiled_records", {"vv_log_additions", "vv_save_layout", "vv_reconcile",

@@ -748,6 +748,8 @@ static void cw_reset(int slot);
 static const char *cw_words(unsigned int fingerprint);
 /* cod_revive.inc: every villager's complete record at their departure, for Revive (revive_snapshot.h). */
 static void revive_note(int index, const unsigned char *record);
+static void revive_note_unaccounted(int slot, int index, const unsigned char *record, const unsigned char *saved,
+                                    const char *father, const char *mother);
 static void revive_saved(int slot);
 static void revive_reset(int slot);
 static void revive_tick(void);

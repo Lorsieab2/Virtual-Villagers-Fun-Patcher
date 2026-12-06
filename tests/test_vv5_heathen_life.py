@@ -2334,6 +2334,26 @@ class OwnerRules1205(_Base):
         self.assertEqual(sum(s[0] == SWIM_STEP for s in steps), 5, "five soaks (0x45C070)")
         self._look_only(text, steps)
 
+    def test_a_pool_party_starts_under_the_default_same_action_cap(self):
+        # (Codex, PR #937: with the default same_action_max the soakers stop at the cap, so the party is decided
+        # before the cap -- the Heathen who finds the pools full of soakers makes it a party)
+        camp = self._camp(options="show_percent=100\nout_percent=100\n")
+        got = []
+        for k in range(6):
+            h = camp.villager(3 + k)
+            text = ""
+            for text, steps in self.picks(camp, h, 600, untrained=True):
+                if text in (TEXT_POOLS, TEXT_POOL_PARTY):
+                    break
+            got.append(text)
+            if text == TEXT_POOL_PARTY:
+                self.assertEqual(said(steps), [TEXT_POOL_PARTY, BACK])
+                self._look_only(text, steps)
+                break
+        self.assertEqual(got[-1], TEXT_POOL_PARTY, got)
+        self.assertGreaterEqual(len(got), 3, "at least two soaking first")
+        self.assertEqual(set(got[:-1]), {TEXT_POOLS}, got)
+
     def test_a_child_never_soaks_or_bathes(self):
         camp = self._camp()
         camp.teacher = 1

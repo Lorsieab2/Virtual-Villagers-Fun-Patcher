@@ -2650,14 +2650,20 @@ static int try_embrace(unsigned char *record, int index, int out) {
     return 1;
 }
 
-/* The Heathens soaking or partying in the pools now, this one aside: a Heathen going to soak while POOL_PARTY_CROWD
-   of them are there joins a pool party instead (THE HOT SPRINGS). */
+/* 1 when a Heathen going to the pools now joins a pool party instead of soaking (THE HOT SPRINGS): POOL_PARTY_CROWD
+   Heathens soaking or partying there, or the soakers at the same-action cap with at least two there (the pools full
+   of soakers: the next one makes it a party -- with Normal's cap of 3 a party of 4 could never start otherwise;
+   Codex, PR #937).  This is decided BEFORE the cap: *room is 1 while the action it would be, a soak or a party, has
+   room under its own same_cap(). */
 #define POOL_PARTY_CROWD 4
-static int pool_crowd(void) {
-    int tribe, away, soaking, partying;
+static int pool_party(int *room) {
+    int tribe, away, soaking, partying, cap, party;
     tally(&tribe, &away, &soaking, ACT_POOLS);
     tally(&tribe, &away, &partying, ACT_PARTY);
-    return soaking + partying;
+    cap = same_cap(tribe);
+    party = soaking + partying >= POOL_PARTY_CROWD || (soaking >= cap && soaking + partying >= 2);
+    *room = (party ? partying : soaking) < cap;
+    return party;
 }
 
 /* An adult's show action (the age rules: see the header's AGE RULES; the caller has checked the adult test).
@@ -2683,7 +2689,7 @@ static int pool_crowd(void) {
 static int show(unsigned char *record, int out) {
     int open[ACT_COUNT], areas[ACT_COUNT], count = 0, choice, area, age = i32(record, R_AGE), k, act;
     int tribe, away, same, trains = training(record), best = best_skill(record), may_go_out = out, build_kind = 0;
-    int index = rec_index(record), retired = elder(record);
+    int index = rec_index(record), retired = elder(record), party = 0;
     unsigned char *partner, *child = NULL;
     if (index >= 0 && job_holder(index, record)) {
         best = choose_job(record, index, best);           /* the job held (THE EVEN SHARE OF JOBS) */
@@ -2769,7 +2775,12 @@ static int show(unsigned char *record, int out) {
     if (may_go_out) {
         if (puzzle_done(P_RAINBOW) && !prefers(record, R_DISLIKES, DISLIKE_WATER)
             && !prefers(record, R_DISLIKES, DISLIKE_SWIM) && area_drawn(A_POOLS) && !in_use(A_POOLS)) {
-            OFFER(ACT_POOLS, A_POOLS);
+            int room_;
+            party = pool_party(&room_);                   /* a party or a soak, each under its own cap */
+            if (room_) {
+                open[count] = ACT_POOLS;
+                areas[count++] = A_POOLS;
+            }
         }
         if (puzzle_done(P_LAKE) && !prefers(record, R_DISLIKES, DISLIKE_WATER)
             && !prefers(record, R_DISLIKES, DISLIKE_SWIM)) {
@@ -2849,7 +2860,7 @@ static int show(unsigned char *record, int out) {
     case ACT_CROPS: look_harvest(record, L_CROPS_GO, area, 0, 0); plan_practice(record, SKILL_FARMING); break;
     case ACT_FISH: look_harvest(record, L_FISH_GO, area, 0x38, 1); plan_practice(record, SKILL_FARMING); break;
     case ACT_POOLS:
-        if (pool_crowd() >= POOL_PARTY_CROWD) {
+        if (party) {
             look_pool_party(record, area);
             act = ACT_PARTY;
         } else {

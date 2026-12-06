@@ -154,6 +154,61 @@ static void v345_grave_words(const unsigned char *entry, char *title, int size) 
     }
 }
 
+/* NEW BELIEVERS: EVERY DEAD HEATHEN HAS A PLACE AT THE SHRINE (the owner, 2026-12-06: "every villager heathen of
+   believer needs to be logged so Revive works!!!!!! all 5 games").  A Heathen whose death leaves no body to bury --
+   one "VVFP Heathen Aging.dll" takes with nothing left (VvfpCauseDiedAmongHeathens), or a body the game removes
+   unburied (v345_decayed_record) -- is laid in the Shrine to the Ancestors by the game's own roster writer
+   (0x464C70, thiscall (record, burier id); ret 8) called on the Heathens' table, exactly as the Heathen Mausoleum
+   companion routes a burial (its 0x473FA9 splice): the writer's exit hook (v345_written) reports the entry.  The
+   record's own cause is the grave's (`cause`, -1..4; any other is -1, the game's "unknown"); no burier (-1: the
+   burier ids are never saved).  Only while the Shrine is installed; a believer is never given a grave the stock game
+   would not make.  The entry written, or NULL (not a Heathen, no Shrine, or *full set: the Shrine was full). */
+#define VV5_ROSTER_WRITER 0x464C70u
+typedef int (__fastcall *v5_roster_writer_fn)(void *roster, void *edx, const void *record, int burier);
+
+static const unsigned char *v345_enshrine(unsigned char *record, int cause, int *full) {
+    const unsigned char *entry = NULL;
+    HMODULE module;
+    hm_table_fn table_of;
+    void *table;
+    *full = 0;
+    if (g_game != 5 || record[REC[5].heathen] == 0 || !hm_installed()) {
+        return NULL;
+    }
+    module = GetModuleHandleA(HE_MAUSOLEUM_DLL);
+    table_of = module != NULL ? (hm_table_fn)(void *)GetProcAddress(module, HM_TABLE_EXPORT) : NULL;
+    table = table_of != NULL ? (void *)table_of() : NULL;
+    if (table == NULL) {
+        return NULL;
+    }
+    *(int *)(record + V345[5].cause) = cause >= -1 && cause <= 4 ? cause : -1;
+    written_record = NULL;
+    __try {
+        (void)((v5_roster_writer_fn)(UINT_PTR)VV5_ROSTER_WRITER)(table, NULL, record, -1);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        written_record = NULL;
+    }
+    if (written_record == record) {
+        entry = v345_written_entry();
+    }
+    written_record = NULL;
+    *full = entry == NULL;
+    return entry;
+}
+
+/* The Death record's grave and epitaph for the Shrine entry v345_enshrine wrote (`entry`), or for none: `fallback`
+   when there is no Shrine, HM_GRAVE_FULL when it was full. */
+static void v345_shrine_words(const unsigned char *entry, int full, const char *fallback, char *title, int size,
+                              char *epitaph, int epitaph_size) {
+    epitaph[0] = '\0';
+    if (entry != NULL) {
+        v345_grave_words(entry, title, size);
+        cod_printable(epitaph, epitaph_size, (const char *)entry + V345[5].e_epitaph, EPITAPH_TEXT);
+    } else {
+        lstrcpynA(title, full ? HM_GRAVE_FULL : fallback, size);
+    }
+}
+
 static void v345_buried(int site, const unsigned int *regs) {
     const unsigned char *record = (const unsigned char *)(uintptr_t)regs[g_game == 3 ? R_EDI : R_ESI];
     const unsigned char *entry = NULL;
@@ -195,15 +250,22 @@ static void v345_buried(int site, const unsigned int *regs) {
     cod_log_death(record, cie_taken(record, *(const int *)(entry + V345[g_game].e_cause)), title, epitaph);
 }
 
-static void v345_decayed_record(const unsigned char *record) {
+static void v345_decayed_record(unsigned char *record) {
     int index = cod_index_of(record);
+    int cause, full;
+    const unsigned char *entry;
+    char title[96];
+    char epitaph[64];
     if (index < 0 || cod_temporary(index, record) || rec_lookalike(record) || !rec_present(record)
         || rec_health(record) > 0) {
         return;
     }
+    cause = *(const int *)(record + V345[g_game].cause);
+    /* New Believers: a Heathen's body nobody buried still goes to the Shrine to the Ancestors (v345_enshrine). */
+    entry = v345_enshrine(record, cause, &full);
     roster_departed(index, record);
-    cod_log_death(record, cie_taken(record, *(const int *)(record + V345[g_game].cause)),
-                  NO_GRAVE_NEVER_BURIED, NULL);
+    v345_shrine_words(entry, full, NO_GRAVE_NEVER_BURIED, title, (int)sizeof title, epitaph, (int)sizeof epitaph);
+    cod_log_death(record, cie_taken(record, cause), title, epitaph);
 }
 
 /* VV3 0x45F437 `div dword [ecx+0x12f20]`: edx:eax / the divisor >= 0xF0. */
@@ -212,18 +274,18 @@ static void vv3_decay(int site, const unsigned int *regs) {
     unsigned long long dividend = ((unsigned long long)regs[R_EDX] << 32) | regs[R_EAX];
     (void)site;
     if (divisor != 0 && dividend / divisor >= 0xF0u) {
-        v345_decayed_record((const unsigned char *)(uintptr_t)(regs[R_ESI] - 0xF10u));
+        v345_decayed_record((unsigned char *)(uintptr_t)(regs[R_ESI] - 0xF10u));
     }
 }
 
 static void vv4_decay(int site, const unsigned int *regs) {
     (void)site;
-    v345_decayed_record((const unsigned char *)(uintptr_t)(regs[R_ESI] - 0x1CC7u));
+    v345_decayed_record((unsigned char *)(uintptr_t)(regs[R_ESI] - 0x1CC7u));
 }
 
 static void vv5_decay(int site, const unsigned int *regs) {
     (void)site;
-    v345_decayed_record((const unsigned char *)(uintptr_t)regs[R_ESI]);
+    v345_decayed_record((unsigned char *)(uintptr_t)regs[R_ESI]);
 }
 
 static void v345_sites(void) {
