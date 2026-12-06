@@ -625,6 +625,19 @@ class Tribe(unittest.TestCase):
         v, r, _ = self._puzzle_dies(13, 16, solved=True)
         self.assertEqual(v.created[0][1][7], 0, "an ordinary Heathen instead")
 
+    def test_every_solved_puzzles_heathen_is_replaced_by_an_ordinary_heathen(self):
+        """The owner (2026-12-06): "Puzzle replacements get Heathen Life after their puzzle is solved" -- once a
+        puzzle is solved its Heathen's replacement is an ordinary Heathen (role 0, either sex), never one made in
+        the puzzle role, so "VVFP Heathen Life.dll" gives them the whole Heathen Life."""
+        for role, puzzle in PUZZLES.items():
+            with self.subTest(role=role):
+                v, r, _ = self._puzzle_dies(role, puzzle, solved=True)
+                self.assertEqual(len(v.created), 1)
+                index, args = v.created[0]
+                self.assertEqual(args[7], 0, "an ordinary Heathen's role")
+                self.assertEqual(args[3], -1, "either sex")
+                self.assertEqual(v.i32(v.record(index), ROLE), 0)
+
     def test_a_puzzle_heathens_skeleton_loses_the_role_so_the_finder_finds_the_new_one(self):
         v, r, _ = self._puzzle_lost(12, body=True, bones=(BONES_ALL,))
         self.assertEqual(v.read(r + PRESENT, 1), b"\x01")
