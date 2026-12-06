@@ -1,0 +1,110 @@
+# The v1.35.103 release gate: every VV head and body (2026-12-05)
+
+## Why
+
+The owner, 2026-12-05, word for word: "Check all the heads and bodies for the release".
+
+Every head, body, action, carrying and big Change Appearance sheet of VV1-VV5 (115 sheets) was checked two ways:
+
+1. **By number**, with `scripts/skin_marks_audit.py` and a release-gate audit of every cell: tone layers that
+   differ from `mask.png`, part shares (a tone layer weaker than the sprite, so the game's light skin shows
+   through), toned eye whites (the rule of `scripts/skin_vv45_heads_full.py`), light untoned pixels closed in by
+   toned skin, and toned pixels of a green, blue or purple hue.
+2. **By eye**: every sheet toned in Ebony (the darkest tone) and Porcelain (the lightest) beside the game art,
+   frame by frame, by four reviewers (VV1+VV2, VV3, VV4, VV5), and every fix below looked at again before and
+   after (added pixels red, removed pixels cyan).
+
+## The numbers
+
+| Game | Sheets | Layer mismatches | Part shares (before, main) | Part shares (now) | Toned eye whites |
+|---|---|---|---|---|---|
+| VV1 | 17 | 0 | 19,540 | 0 | 0 |
+| VV2 | 23 | 0 | 27,872 | 0 | 0 |
+| VV3 | 23 | 0 | 22,625 | 0 | 0 |
+| VV4 | 26 | 0 | 0 | 0 | 0 |
+| VV5 | 26 | 0 | 0 | 0 | 0 |
+
+The part shares went with the body sweep (`body-sweep.md`); the eye whites with `vv45-heads-full-skin.md` and
+the head sweep. The audit's light-pixel and off-hue counts are not defects by themselves (an eye white beside a
+brown iris, a white necklace, a green vine's edge blended into the skin); the by-eye check is what found the
+cells below.
+
+The held baby (`carrying.png`, cell column 3, row 0) is the same art in VV1-VV5 and its mark is the same in all
+five (60 pixels). VF1's baby is a different drawing (49x22 against 35x15), so it has its own mark.
+
+## The fixes (`scripts/skin_release_gate.py`)
+
+Each cell the check found wrong is listed in the script's `ITEMS` with what it needs. Only those frames change.
+
+| Game | Sheet | What was wrong |
+|---|---|---|
+| VV1 | male_heads row 4 | frame 0: a light patch of the face untoned |
+| VV1 | female_heads, vvfp_grey_female_heads row 16 | frames 2-4: the nape under the cap untoned (frames 0-1 tone it) |
+| VV1 | female_bodies01, female_bodies11, female_actions01 rows 8, 9 | women 18 and 19's yellow-white necklace toned; woman 12's orange top (row 2, frame 8) |
+| VV2 | female_heads row 26, female_heads_old row 26 | the jaw and chin's lower edge untoned |
+| VV2 | female_heads row 16, female_heads_old row 8 | a patch of the face untoned |
+| VV2 | male_heads row 0 | a light forehead patch untoned |
+| VV2 | male_heads row 7 | frames 4-5: the eye whites toned |
+| VV2 | male_heads_old row 12 | the brown hair beside the face toned |
+| VV2 | male_heads_old row 14 | frame 0: the face's light middle untoned |
+| VV2 | female_bodies00, female_bodies10, female_actions00, female_actions02 | cloth toned and skin left out (women 0, 4, 7, 14, 24) |
+| VV2 | male_bodies01 rows 6, 8; male_actions01 row 6 | man 16's khaki tunic and man 18's spotted shoulder cloth toned |
+| VV3 | female_heads, female_heads_old, male_heads (frame 7) | the face looking up: its chin and jaw untoned (women 0, 3, 5, 7, 28, 29; old women 3, 5, 7, 19, 24, 25, 28, 29; men 15, 16, 18, 19) |
+| VV3 | female_bodies01, 02, 11, 12; female_actions01; male_actions02 row 7 | light specks on the edges of arms and legs, and legs seen through straw skirts, untoned |
+| VV4 | BigHeads10 rows 0, 4, 5, 6 | the forehead under the hair, the hairline and the chin untoned |
+| VV4 | male_heads10 rows 0, 2, 17, 21 | the bald scalp or forehead untoned; rows 11 and 16 a patch of the face |
+| VV4 | male_bodies02 row 8 (man 28) | frames 0-7: the bare back and the feet below the fur cuffs untoned |
+| VV4 | female_bodies12 row 7 | frames 6-7: light specks on the edge |
+| VV5 | BigHeads00, BigHeads10 | eyebrows toned (rows 5, 8, 17, 18, 22, 23, 24, 28); hair strands over the face toned (rows 24, 28); the tie of row 10; row 11's forehead (BigHeads10) |
+| VV5 | female_bodies00, 01, 10, 11; male_bodies02; male_actions00; BigBodies row 6 | the legs seen through the straw dress, light specks and the vine-wrapped torso's gaps untoned |
+
+How a cell is fixed (the script's docstring has the details):
+
+- **fill / free / bald**: an unmarked pixel touching the frame's skin that is close to the row's own marked skin
+  colors (nearer them than to the row's hair and cloth), or a highlight or shading of the skin's hue, is put in.
+  Never an eye white, the ring around it, a brow or a dark feature. On a body only a notch or a gap the skin
+  closes around grows (4 or more of its 8 neighbors skin), so a cloth beside the skin stays out.
+- **chin**: below the marked face only, a pixel of the skin's hue and its colors or colorfulness, with skin on 3
+  or more sides.
+- **cloth / brows / eyes**: a marked pixel nearer the row's hair and cloth than its skin comes out (never the
+  skin's dark outline; a pixel the face closes all around stays); a brow is a marked pixel in the band above the
+  eyes, as wide as the eyes, far from the lower face's colors and of another hue; an eye white is a near-white
+  pixel touching a pupil.
+
+Every tone layer follows `mask.png` whole, and the manifest is pinned again.
+
+    python scripts/skin_release_gate.py --images <folder with "Virtual Villagers - <title>/Images"> [--write]
+
+## Left to the owner
+
+These were found but not changed: either the rule cannot tell them apart from cloth or hair, or they may be
+meant. Each is named by sheet, row (the outfit or head number in the sheet) and frame (column, from 0).
+
+**VV5 men 18 and 28 (khaki):**
+
+- Man 18's khaki: male_bodies01 row 8 frames 2, 5, 7, 13; male_bodies11 row 8 frames 0-7; male_actions01 row 8
+  the shoulders and neck (most frames, strongest 4-16), the left shin frame 11, the ankle frame 10, the knee and
+  shin frames 8-9; BigBodies row 18 frame 0, the left shin. Skin or a khaki wrap?
+- Man 28's shin band: BigBodies row 28 frame 0 keeps a khaki band at the bottom of the shins untoned.
+  male_bodies02/12 row 8 and male_actions02 row 8 tone the shins in every frame. Skin or a band?
+
+**VV1-VV4:**
+
+- VV1 and VV2 man 3's leopard torso bands: fur or skin?
+- VV2 woman 20 (female_bodies12 row 0 frames 0, 1, 2, 6): the leg under the skirt half toned.
+- VV2 man 23 (male_bodies12 row 3, male_actions02 row 3): the tan chest under the open robe toned in some frames.
+- VV3 female_bodies01/11 row 4 notches; female_bodies10 row 9 frames 11-12; man 23 (male_bodies02/12,
+  male_actions02 row 3) tan spots on the shirt; male_bodies00 row 3; male_bodies01/actions01 row 3 a shoulder
+  patch; female_heads_old rows 17 and 26.
+- VV4 woman 10 (female_actions01 row 0): the white top; man 28 (male_bodies12 row 8 frames 8-11): peach below
+  the knee band, or a cream fur wrap; male_bodies12 row 9 a speck; BigHeads10 rows 11 and 13 the crown, row 9 a
+  forehead bar; male_heads10 rows 5, 14, 23, 24; BigBodies row 4.
+- VV4 heads the rule leaves alone: woman 3's gold headdress strings (BigHeads00/10 row 3, female_heads00/10 row
+  3) lie as near the skin as the forehead under them; woman 23's flowers (BigHeads00 row 23); man 22's orange
+  brows (BigHeads10 row 22); woman 20's hair over the face (female_heads10 row 20).
+- Cells the rule found nothing to change in (still to look at by hand): VV4 male_heads00 row 11 frames 1, 2, 4,
+  5, 6; male_heads10 row 11 frame 4; male_actions02 row 9 frames 0, 3-7; VV5 male_heads10 row 11 frames 1, 4, 6;
+  VV2 male_heads_old row 7 frame 3; VV2 male_actions01 row 3 frames 4-5 (man 13's orange shirt); VV1
+  female_bodies10 row 2 frame 8.
+- VV5 woman 28's pale yellow-green skirt (female_bodies02 row 8), VV5 woman 15's hair (female_heads00/10 row
+  15) and VV5 male_actions02 row 7 frame 8: the rule's change took skin with the cloth, so they were left.
