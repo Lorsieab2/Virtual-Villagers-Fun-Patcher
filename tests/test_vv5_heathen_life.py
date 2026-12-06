@@ -1199,7 +1199,7 @@ class Labels(_Base):
         # (unreachable here: the Pain and Hungry Totems' actions -- their puzzles are unsolved -- and a pool party,
         # which needs four other Heathens in the pools)
         wanted = set(THEN) - {TEXT_NURSERY, TEXT_SICK, TEXT_CHANT, TEXT_DEVOUR, TEXT_GUARD_NONI, TEXT_POOL_PARTY}
-        for text, steps in self.picks(camp, r, 3000):
+        for text, steps in self.picks(camp, r, 3000, untrained=True):
             if text == "":
                 continue                                      # a chat with nobody free: the stock AI
             self._check(text, steps)
@@ -2071,7 +2071,7 @@ class OwnerRules1204(_Base):
         r = camp.villager(3)
         want = {TEXT_SWIM: SWIM_STEP, TEXT_POOLS: SWIM_STEP, TEXT_FALLS: DIVE_STEP}
         before = camp.snapshot([(r, STRIDE)])
-        for text, steps in self.picks(camp, r, 600):
+        for text, steps in self.picks(camp, r, 600, untrained=True):
             types = [s[0] for s in steps]
             self.assertNotIn(PAYOFF_STEP, types)
             self.assertNotIn(SKILL_CHECK_STEP, types)
@@ -2120,7 +2120,7 @@ class OwnerRules1204(_Base):
         r = camp.villager(3)
         rounds: dict[str, set[int]] = {TEXT_SWIM: set(), TEXT_POOLS: set()}
         seen = {TEXT_SWIM: 0, TEXT_POOLS: 0}
-        for text, steps in self.picks(camp, r, 600):
+        for text, steps in self.picks(camp, r, 1200, untrained=True):
             if text in rounds:
                 rounds[text].add(sum(s[0] == SWIM_STEP for s in steps))
                 seen[text] += 1

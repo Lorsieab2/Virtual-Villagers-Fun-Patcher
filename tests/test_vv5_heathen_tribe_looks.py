@@ -319,14 +319,17 @@ class DevoteeTitles(unittest.TestCase):
         v.look(2)
         self.assertEqual(_tribe_words(v)[11], _identity(v, first), "still the first one")
 
-    def test_without_guardians_of_isola_every_one_is_a_heathen_master_devotee(self):
+    def test_without_guardians_of_isola_the_first_is_esteemed_and_the_next_a_heathen_master(self):
+        # The owner, 2026-12-05: "yes use Esteemed Heathen Devotee for the first one".
         v = self._village(isolan=False)
-        self._devotee(v, 1)
+        first = self._devotee(v, 1)
         self._devotee(v, 2)
         v.look(1)
+        v.look(1)
+        self.assertEqual(_tribe_words(v)[11], _identity(v, first), "the first one ever, in the tribe file")
         v.export("VvfpHeathenAgingEventGone", 5, 1, 0, 5)
         v.look(2)
-        self.assertEqual(v.titles, [(1, "Heathen Master Devotee"), (2, "Heathen Master Devotee")])
+        self.assertEqual(v.titles, [(1, "Esteemed Heathen Devotee"), (2, "Heathen Master Devotee")])
 
     def test_a_devotee_who_converts_loses_the_title(self):
         v = self._village(isolan=True)
