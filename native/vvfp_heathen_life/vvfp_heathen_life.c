@@ -2558,8 +2558,10 @@ static int job_open(int job) {
     }
 }
 
+/* A Chief or a Master: the real role (13-16, here only once its puzzle is solved: ordinary()) or one for show. */
 static int held(int index, const unsigned char *record) {
-    return g_held_who[index] == identity(record) && g_held[index];
+    int role = i32(record, R_ROLE);
+    return (role >= 13 && role <= 16) || (g_held_who[index] == identity(record) && g_held[index]);
 }
 
 /* An ordinary adult Heathen below the elder age who holds no Chief's or Master's role: one who has a job. */
