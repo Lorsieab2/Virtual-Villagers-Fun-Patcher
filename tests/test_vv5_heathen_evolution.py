@@ -2300,5 +2300,61 @@ class PuzzleGuard(unittest.TestCase):
                 self.assertEqual(v.created, [])
 
 
+KNOWN_FILE = ("C:\\Docs\\LDW\\Game\\Virtual Villagers Fun Patcher\\Save 1\\Data\\Heathen Aging\\"
+              "Heathen Aging - Save 1.dat")
+OWED_SEX_KNOWN, OWED_FEMALE = 0x10000000, 0x20000000
+
+
+def _known_file(v: Evo, entries: list[tuple[int, int]]) -> None:
+    v.files[KNOWN_FILE] = (struct.pack("<5I", 0x31414856, 2, 5, len(entries), 1)
+                           + b"".join(struct.pack("<II", who, kind) for who, kind in entries))
+
+
+@unittest.skipIf(_skip(), _skip() or "")
+class OwnersVanishedChief(unittest.TestCase):
+    """The owner's 12-05 preview (main 179e4dcea, before the puzzle guard): "dude just disappeared".  Poi Kaikala,
+    the Heathen Chief (a puzzle Heathen, once a villager), was aged by Repair Logs (1000 -> 1042), kept aging in
+    play (1380), died of old age with his puzzle unsolved, and was replaced by a woman Chief ("Replaced an Isolan who
+    died of old age").  The owner: "puzzle heathens should be protected from aging and dying of old age until their
+    puzzles are complete"; a replacement before the solve is of the same sex."""
+
+    def _poi(self, v: Evo, age: int) -> int:
+        chief = v.villager(1, heathen=True, role=13, age=age, sex=0, name="Poi Kaikala")
+        v.villager(2, heathen=True, sex=1, name="Mele", age=600)
+        v.villager(3, heathen=True, sex=0, name="Kalo", age=600)
+        _known_file(v, [(_identity(v, chief), 1)])        # once a villager (KIND_FORMER)
+        return chief
+
+    def test_the_chief_aged_by_repair_logs_and_in_play_is_put_back_and_never_dies_of_old_age(self):
+        v = Evo()
+        chief = self._poi(v, 1042)                        # as Repair Logs left him (Repairs Log 1, line 34)
+        v.look(2)
+        self.assertEqual(v.i32(chief, AGE), 1000, "the drifted age put back to the stock 1000")
+        for _ in range(5):
+            v.credit(chief, 50)                           # the age credit: never his
+            v.look(2)
+        self.assertEqual(v.i32(chief, AGE), 1000, "not aged in play")
+        self.assertEqual(v.export("VvfpHeathenAgingAges", chief), 0, "nor by a Time Warp or a time skip")
+        _due_to_die(v, chief, at=1380)                    # as the preview had him: past old age, the roll at 0
+        v.life_tick()
+        self.assertEqual(v.read(chief + PRESENT, 1), b"\x01", "never dies of old age before the solve")
+        self.assertGreater(v.i32(chief, HEALTH), 0)
+        self.assertEqual(v.created, [], "and nobody replaces him")
+        v.look(2)
+        self.assertEqual((v.i32(chief, AGE), v.i32(chief, SEX), v.i32(chief, ROLE)), (1000, 0, 13))
+
+    def test_an_owed_puzzle_replacement_is_of_the_lost_ones_sex(self):
+        for role, packed_sex, sex in ((13, 0, 0),                          # an older entry: the stock man
+                                      (13, OWED_SEX_KNOWN | OWED_FEMALE, 1),
+                                      (12, OWED_SEX_KNOWN, 0), (12, OWED_SEX_KNOWN | OWED_FEMALE, 1)):
+            with self.subTest(role=role, sex=sex):
+                v = Evo()
+                kalo = v.villager(3, heathen=True, sex=0, name="Kalo", age=600)
+                _known_file(v, [(0x80000000 | packed_sex | role, 4)])   # owed (KIND_OWED), no holder alive
+                v.look(3)
+                self.assertEqual([(a[7], a[3]) for _, a in v.created], [(role, sex)], "the same sex")
+                _ = kalo
+
+
 if __name__ == "__main__":
     unittest.main()
