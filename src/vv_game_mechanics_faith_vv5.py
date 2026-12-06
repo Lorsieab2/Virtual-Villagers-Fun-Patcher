@@ -100,9 +100,19 @@ def _heathen_evolution_facts(add, village, where: str) -> None:
     name = gm.feature_name(EVOLUTION)
     add(f"With \"{name}\" ({where}) the Heathen camp lives as a tribe of its own. Every Heathen ages as believers do "
         "and can die of old age by the believers' own rule (each whole year past 1,100 age units, 55 years, or later "
-        "with Medicine: 10% for each year over), the puzzle Heathens too; a puzzle Heathen whose puzzle is unsolved "
-        "is replaced at once in the same role. Every Heathen who dies leaves a skeleton. A growing camp makes The "
-        "Last Heathen harder to reach, or impossible.", sub=True)
+        "with Medicine: 10% for each year over), the puzzle Heathens once their puzzle is solved. Every Heathen who "
+        "dies leaves a skeleton. A growing camp makes The Last Heathen harder to reach, or impossible.", sub=True)
+    # puzzle_guard.inc (the owner, 2026-12-05: "puzzle heathens are immune to everything and behave as vanilla until
+    # their puzzles have been solved"): the stock camp set-up 0x424AC0's values, kept at every look.
+    add("Puzzle Heathens before their puzzle is solved (the Heathen Doctor, the Heathen Chief, the three Masters "
+        "and the Heathen Mommy) stay exactly as the game makes them: they never age, die, fall sick, pair, retire or "
+        "are taken by an island event. If anything changes them, the game's own values come back: 400 age units "
+        "(20 years) for the Doctor and the Mommy, 540 (27 years) for the Masters, 1,000 (50 years) for the Chief; "
+        "health 90, no sickness, no orange or red mask, the role's own skill (Healing 70; Research, Building or "
+        "Farming 90; the Chief 100 in all six; the Mommy Parenting 70) and no pregnancy but the Mommy's one infant. "
+        "One lost anyway is replaced at once by one of the same sex, made by the game's own set-up, so every puzzle "
+        "can still be solved. Repair Saves & Logs' \"Fix the Heathen puzzles\" brings back one an older save lost "
+        "(the save folder is backed up first).", sub=True)
     tribe = _option(village, "tribe_max", 0) if getattr(village, "exe", None) is not None else None
     room = _option(village, "room_kept", 20) if getattr(village, "exe", None) is not None else None
     # Embraces: only with a tribe size (tribe_max 0: no conceptions); the births' timer (heathen_evo.h section 2:
@@ -189,10 +199,10 @@ def _heathen_evolution_facts(add, village, where: str) -> None:
         f"Last Heathen only while New Heathen Arrivals is above 0 and {stop_name} is unticked.", sub=True)
     # retire_elders: the elder test 0x46F790; the walk 0x4659C5 / 0x465A06.
     add("Elders retire: at the game's elder age (1,000 age units at Medicine 1, 160 more for each further level; the "
-        "game's own test) a Heathen with a camp role or a puzzle role -- the Heathen Doctor, a Heathen Master, the "
-        "Heathen Mommy -- gives it to the eldest adult Heathen who is not an elder and holds none, with the role's "
-        "own skill, Faith and (the Mommy) infant, and lives at the encampment. The Heathen Chief never retires. With "
-        "nobody younger the elder keeps the role. Elder Heathens walk at their normal pace; elder believers walk at "
+        "game's own test) a Heathen with a camp role, or a Heathen Master once the puzzle is solved, gives it to the "
+        "eldest adult Heathen who is not an elder and holds none, and lives at the encampment. The Heathen Chief "
+        "never retires, nor a puzzle Heathen before the puzzle is solved. With nobody younger the elder keeps the "
+        "role. Elder Heathens walk at their normal pace; elder believers walk at "
         "the slow pace (40) as in the game.", sub=True)
     # Heathen Life's unit (vvfp_heathen_life.c): onset 0x465F50; damage 60 in 100, floor 21; recovery +1 (elders 20%);
     # doctors by the skill check 0x46B270's rule; no healer: 1 in 240 a unit.
