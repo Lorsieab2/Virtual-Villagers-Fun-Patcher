@@ -178,7 +178,8 @@ def _heathen_evolution_facts(add, village, where: str) -> None:
         "changed\"; masters show the game's \"Master\" titles, and only the puzzle Heathens keep their own. The "
         "purple Devotion master has a title of their own, with Story / Cheat Upgrades: with the Guardians of Isola "
         "Rewrite the first one ever is the \"Esteemed Isolan Devotee\" and anyone later in that place an \"Isolan "
-        "Master Devotee\"; without it every one is a \"Heathen Master Devotee\". The title is taken off when they "
+        "Master Devotee\"; without it the first one ever is the \"Esteemed Heathen Devotee\" and anyone later a "
+        "\"Heathen Master Devotee\". The title is taken off when they "
         "convert or lose the mastery. The puzzle Heathens keep their own masks.", sub=True)
     add("Couples: two living adult Heathens of either sex who are not kin (never parent and child, full or half "
         "siblings) pair for life, at most one new couple at a time; a couple ends when one dies or joins the tribe. "

@@ -202,8 +202,8 @@ The owner's rules of 2026-12-05, as Heathen Life (native/vvfp_heathen_life/vvfp_
 
 Owner: the purple Devotion master (the one purple master of Devotion) is titled "Esteemed Isolan Devotee" if they
 are the first one ever, and "Isolan Master Devotee" if they later take over that place; those are the Guardians of
-Isola names. Without Guardians of Isola the title is "Heathen Master Devotee". The owner named only that one title
-without the rewrite, so the first/later split is used only with it. The titles go through Story / Cheat Upgrades'
+Isola names. Without Guardians of Isola the later ones are "Heathen Master Devotee", and the first one ever is
+"Esteemed Heathen Devotee" (owner, 2026-12-05: "yes use Esteemed Heathen Devotee for the first one"). The titles go through Story / Cheat Upgrades'
 Custom Titles, as the later puzzle holders' titles do. The first one's identity is kept in the tribe file (version 3,
 word 11); an older file's Devotion master is that first one. The title is taken off when the Devotee converts or, as
 an ordinary Heathen, loses the mastery; a Devotee made the Chief or a Master has that role's title instead.
