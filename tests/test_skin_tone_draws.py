@@ -221,7 +221,9 @@ class Draws:
         if conceived:
             self.g.later()
             held = p.export("VvfpSkinToneConceived", self.game, record, 0)
-            assert 1 <= held <= 10
+            # A tone 1..10, or Default/Base Game (GAMES_OWN, 15): since #910 it is one of the eleven tones a baby
+            # can be given at a conception (the 5% surprise and Random inheritance both pick from all eleven).
+            assert 1 <= held <= 10 or held == GAMES_OWN, held
         return record, held
 
     def carry(self, record: int, item: int | None = None) -> list:
@@ -630,9 +632,20 @@ class _Base:
                 self.assertEqual(t.draw(d["body_sites"][0], record, t.own[4]), t.own[4])
                 for tone in range(1, 11):
                     t.carrying_picture(tone)
-                carrier, _ = t.carrier(5, i=5)
-                self.assertNotEqual(t.carry(carrier)[0][0], t.own_carrying)
-                self.assertNotEqual(t.detail(d["detail_sites"][3], carrier, t.own_carrying), t.own_carrying)
+                # A conception may roll Default/Base Game (15, one of the eleven tones since #910): that baby is
+                # drawn with the game's own carrying art.  Conceive until one rolls a real tone, which is toned.
+                toned = False
+                for i in range(5, 13):
+                    carrier, held = t.carrier(5, i=i)
+                    if held == GAMES_OWN:
+                        self.assertEqual(t.carry(carrier)[0][0], t.own_carrying)
+                        self.assertEqual(t.detail(d["detail_sites"][3], carrier, t.own_carrying), t.own_carrying)
+                        continue
+                    self.assertNotEqual(t.carry(carrier)[0][0], t.own_carrying)
+                    self.assertNotEqual(t.detail(d["detail_sites"][3], carrier, t.own_carrying), t.own_carrying)
+                    toned = True
+                    break
+                self.assertTrue(toned, "no conception rolled a real tone")
 
 
 # ---- The Secret City ------------------------------------------------------------------------------
