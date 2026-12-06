@@ -446,15 +446,23 @@ __declspec(dllexport) void __stdcall VvfpCauseDiedUnrecovered(int game, int inde
     (void)cod_log_death(record, CAUSE_UNKNOWN, NO_GRAVE_NOT_RECOVERED, NULL);
 }
 
-/* New Believers' "VVFP Heathen Aging.dll": a Heathen it ages died of old age and left no body (no skeleton row
-   covers them: the owner, 2026-11-22, "a Heathen who dies just disappears from the camp, logged, no grave").  The
-   companion took them as the game's own disappearances do (the activity stopped, the presence byte cleared, health
-   untouched) and calls this at once: a Death record with the game's own cause (`cause`: 2, Old age) and the grave
-   line below, written by cod_log_death as every Death record.  The same checks as VvfpCauseDiedUnrecovered. */
+/* New Believers' "VVFP Heathen Aging.dll": a Heathen it ages died (old age, disease, starvation, an island event's
+   death) and left no body (no skeleton row covers them).  The companion took them as the game's own disappearances
+   do (the activity stopped, the presence byte cleared, health untouched) and calls this at once: a Death record with
+   the game's own cause (`cause`: 2, Old age), written by cod_log_death as every Death record, and the Revive
+   snapshot (roster_departed).  The grave: the owner's later rule (2026-11-26: Heathen graves at the Shrine to the
+   Ancestors, "the same epitaphs and grave behavior"; 2026-12-06: every dead Heathen logged, in the Shrine, revivable)
+   replaces the 2026-11-22 "logged, no grave": while the Shrine is installed the Heathen is laid there by the game's
+   own writer (cod_vv345.inc v345_enshrine) and the record names that grave; without it, "no grave (died among the
+   Heathens: nothing was left)" as before.  The same checks as VvfpCauseDiedUnrecovered. */
 #define NO_GRAVE_AMONG_HEATHENS "no grave (died among the Heathens: nothing was left)"
 
 __declspec(dllexport) void __stdcall VvfpCauseDiedAmongHeathens(int game, int index, int cause) {
     unsigned char *record;
+    const unsigned char *entry;
+    char title[96];
+    char epitaph[64];
+    int full;
     if (install_state != 1 || game != g_game || game != 5) {
         return;
     }
@@ -463,8 +471,11 @@ __declspec(dllexport) void __stdcall VvfpCauseDiedAmongHeathens(int game, int in
         return;
     }
     seen_alive[index] = 0;
+    entry = v345_enshrine(record, cause, &full);
     roster_departed(index, record);
-    (void)cod_log_death(record, cause, vv5_word_no_grave(), NULL);   /* "...the Isolans..." with Guardians of Isola */
+    /* "...the Isolans..." with Guardians of Isola */
+    v345_shrine_words(entry, full, vv5_word_no_grave(), title, (int)sizeof title, epitaph, (int)sizeof epitaph);
+    (void)cod_log_death(record, cause, title, epitaph);
 }
 
 /* The branching Custom Island Event's "baby lost" (story_graph.inc cg_tell_baby_lost): called right BEFORE it ends

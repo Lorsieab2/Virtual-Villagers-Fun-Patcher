@@ -80,6 +80,9 @@ Every tone layer follows `mask.png` whole, and the manifest is pinned again.
 These were found but not changed: either the rule cannot tell them apart from cloth or hair, or they may be
 meant. Each is named by sheet, row (the outfit or head number in the sheet) and frame (column, from 0).
 
+The owner answered VV5 men 18 and 28, VV1/VV2 man 3, VV4 man 28, VV2 woman 20 and VV2 man 23 on 2026-12-06:
+see `owner-answers-2026-12-06.md`.
+
 **VV5 men 18 and 28 (khaki):**
 
 - Man 18's khaki: male_bodies01 row 8 frames 2, 5, 7, 13; male_bodies11 row 8 frames 0-7; male_actions01 row 8

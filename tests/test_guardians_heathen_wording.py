@@ -305,7 +305,7 @@ class TheLogWords(unittest.TestCase):
             return (NATIVE / rel).read_text(encoding="utf-8")
         checks = {
             "vvfp_cause_of_death/cod_arrivals.inc": "lstrcpynA(arrivals[i].how, vv5_word_converted(), ARRIVAL_HOW);",
-            "vvfp_cause_of_death/cod_cie_words.inc": "cod_log_death(record, cause, vv5_word_no_grave(), NULL);",
+            "vvfp_cause_of_death/cod_cie_words.inc": "v345_shrine_words(entry, full, vv5_word_no_grave(),",
             # a replacement's words, by how the one replaced died (disease and starvation: the owner, 2026-12-04)
             "vvfp_heathen_aging/vvfp_heathen_aging.c": ": vv5_word_replaced(g_replace_words == REPLACED_EVENT);",
             "vvfp_faith_notice/vvfp_faith_notice.c": '"  %s: %s no -> yes\\n  %s: Faith %d -> %d\\n", g_left[i].name, vv5_heathen_word(),',

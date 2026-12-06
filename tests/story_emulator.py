@@ -282,6 +282,11 @@ class Process:
         self.write(self.arg(1), self.read(self.arg(0), 8))
         return 1, 8
 
+    def _api_LocalFileTimeToFileTime(self):
+        # the Unaccounted Revive snapshot's time: the roster's local stamp as UTC (cod_revive.inc)
+        self.write(self.arg(1), self.read(self.arg(0), 8))
+        return 1, 8
+
     def _api_FileTimeToSystemTime(self):
         import datetime
         ticks = struct.unpack("<Q", self.read(self.arg(0), 8))[0]
