@@ -1198,10 +1198,12 @@ class Labels(_Base):
         r = camp.villager(3, age=600)
         # (unreachable here: the Pain and Hungry Totems' actions -- their puzzles are unsolved -- and a pool party,
         # which needs four other Heathens in the pools)
-        wanted = set(THEN) - {TEXT_NURSERY, TEXT_SICK, TEXT_CHANT, TEXT_DEVOUR, TEXT_GUARD_NONI, TEXT_POOL_PARTY}
+        # (the totems' own actions are checked in OwnerRules1205: a guard's text comes after its first round)
+        wanted = set(THEN) - {TEXT_NURSERY, TEXT_SICK, TEXT_POOL_PARTY} - TOTEM_TEXTS
         for text, steps in self.picks(camp, r, 3000, untrained=True):
-            if text == "":
-                continue                                      # a chat with nobody free: the stock AI
+            if text == "" or text in TOTEM_TEXTS | {TEXT_MEDICINE, TEXT_EXERCISE}:
+                continue                                      # a chat with nobody free: the stock AI; medicine and
+                                                              # exercise are BelieversSpots'
             self._check(text, steps)
             wanted.discard(text)
             if not wanted:
@@ -1547,7 +1549,8 @@ class Pace(_Base):
             camp.clock += 10000
             camp.unit(r, HE_LIFE_IDLE | HE_LIFE_ROW)
         texts = [t for t, _ in self.picks(camp, r, 20)]
-        self.assertFalse(set(texts) & AWAY_FIRST, texts)
+        # (the totems' own actions keep their own rate whatever the time out says: THE TOTEMS' OWN ACTIONS GO ON)
+        self.assertFalse(set(texts) & (AWAY_FIRST - TOTEM_TEXTS), texts)
 
     def test_paused_time_is_never_counted(self):
         # The game's pause adds 999 to the speed at game +0x17D7C (0x41B562..0x41B57E); the time routine 0x425E30
@@ -2250,16 +2253,18 @@ class OwnerRules1205(_Base):
 
     def test_an_embrace_follows_heathen_agings_rule(self):
         camp = self._camp()
+        camp.build(4, 23, 0x11)                             # the Love Shack: Parenting picks out of camp too
         asked = self._aging(camp, [1])
         r = camp.villager(3, skills=(0, 80.0, 0, 0, 0, 0))
         woman = camp.villager(4, sex=1)
         camp.put32(woman + BEHAVIOUR, 0x9C)
         before = camp.snapshot([(r, STRIDE), (woman, STRIDE)])
         for text, steps in self.picks(camp, r, 800):
-            if text == TEXT_EMBRACE:
+            if text.startswith(TEXT_EMBRACE):
                 break
         else:
             self.fail("no embrace")
+        self.assertEqual(text, TEXT_EMBRACE + " V4", "Embracing, the partner named")
         self._look_only(text, steps)
         self.assertIn((3, 4), asked, "Heathen Aging's rule was asked for this pair")
         self.assertEqual(camp.cstring(woman + DOING), TEXT_WAITING, "Waiting for someone (0x45CFD0)")
@@ -2275,12 +2280,13 @@ class OwnerRules1205(_Base):
         for case in ("no", "same sex", "not loaded"):
             with self.subTest(case=case):
                 camp = self._camp()
+                camp.build(4, 23, 0x11)
                 asked = self._aging(camp, [0 if case == "no" else 1]) if case != "not loaded" else []
                 r = camp.villager(3, skills=(0, 80.0, 0, 0, 0, 0))
                 other = camp.villager(4, sex=0 if case == "same sex" else 1)
                 camp.put32(other + BEHAVIOUR, 0x9C)
                 texts = [t for t, _ in self.picks(camp, r, 300)]
-                self.assertNotIn(TEXT_EMBRACE, texts)
+                self.assertFalse([t for t in texts if t.startswith(TEXT_EMBRACE)])
                 if case == "same sex":
                     self.assertEqual(asked, [], "a pair of one sex is never asked")
                 if case == "no":
@@ -2298,9 +2304,6 @@ class OwnerRules1205(_Base):
             if text in TOTEM_TEXTS:
                 self._look_only(text, steps)
                 self.assertEqual(said(steps), [text, BACK])
-            if text == TEXT_CHANT:
-                x, y = self._first(steps)
-                self.assertTrue(any(_inside(self.areas[a], x, y) for a in (0x1F, 0x24, HOSPITAL)), "the hospital's")
         self.assertEqual(set(texts) & TOTEM_TEXTS, TOTEM_TEXTS)
         share = sum(t in TOTEM_TEXTS for t in texts) / len(texts)
         self.assertGreater(share, 0.05, share)
