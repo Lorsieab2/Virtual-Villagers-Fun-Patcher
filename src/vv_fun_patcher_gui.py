@@ -32,6 +32,7 @@ import vv_corrupt_skills
 import vv_golden_child_revive
 import vv5_heathen_ages
 import vv5_heathen_top_up
+import vv5_heathen_puzzles
 import vv_graves
 import vv_history_revision
 import vv_lost_titles
@@ -249,7 +250,7 @@ PATCH_SETTINGS_ROWS = {
     "heathen_tribe_evolution": ("_fill_heathen_evolution_settings",
                                 ("heathen_tribe_births_multiplier", "heathen_arrivals_multiplier",
                                  "heathen_stop_after_last", "heathen_show_percent", "heathen_keep_blue",
-                                 "heathen_tribe_max",
+                                 "heathen_fix_puzzles", "heathen_tribe_max",
                                  "heathen_room_kept", "heathen_change_multiplier", "heathen_busyness")),
     # Sharp Full Screen Picture (4K Filter): black bars or stretch (the owner, 2026-11-27).
     "sharp_picture": ("_fill_sharp_picture_settings", ("sharp_picture_fit",)),
@@ -337,6 +338,9 @@ HEATHEN_ARRIVALS_LABEL = "0-10x New Heathen Arrivals:"
 HEATHEN_STOP_AFTER_LAST_LABEL = "Stop new Heathens arriving after The Last Heathen"
 HEATHEN_SHOW_LABEL = "Show actions (% of an idle Heathen's choices):"
 HEATHEN_KEEP_BLUE_LABEL = "Keep every new Heathen blue (no orange or red masks for arrivals and babies)"
+# The owner, 2026-12-05: "a repair logs toggle fixes the heathen puzzles" -- ON in Owner's Defaults, OFF elsewhere:
+# Repair Saves & Logs' "Fix the Heathen puzzles" row (src/vv5_heathen_puzzles.py) comes ticked while this is on.
+HEATHEN_FIX_PUZZLES_LABEL = "Repair Saves & Logs fixes the Heathen puzzles (its row comes ticked)"
 # The owner, 2026-11-28: the tribe's size, the room kept for believers and how often the tribe changes.
 # The owner: "heathen tribe growth off = no conceptions (new heathens can still spawn from random island events)".
 HEATHEN_TRIBE_TICK = "Heathen tribe grows (babies are conceived, up to the tribe size)"
@@ -346,7 +350,8 @@ HEATHEN_CHANGE_LABEL = "0.1-10x How Often the Tribe Changes:"
 HEATHEN_BUSY_LABEL = "How busy the Heathens are:"
 HEATHEN_BUSY_NAMES = ("Quiet", "Normal", "Lively")       # HEATHEN_BUSYNESS_CHOICES, in order
 HEATHEN_SETTINGS_TEXTS = (HEATHEN_SETTINGS_INTRO, HEATHEN_BIRTHS_LABEL, HEATHEN_ARRIVALS_TICK, HEATHEN_ARRIVALS_LABEL,
-                          HEATHEN_STOP_AFTER_LAST_LABEL, HEATHEN_SHOW_LABEL, HEATHEN_KEEP_BLUE_LABEL, HEATHEN_TRIBE_TICK, HEATHEN_TRIBE_LABEL,
+                          HEATHEN_STOP_AFTER_LAST_LABEL, HEATHEN_SHOW_LABEL, HEATHEN_KEEP_BLUE_LABEL,
+                          HEATHEN_FIX_PUZZLES_LABEL, HEATHEN_TRIBE_TICK, HEATHEN_TRIBE_LABEL,
                           HEATHEN_ROOM_LABEL, HEATHEN_CHANGE_LABEL, HEATHEN_BUSY_LABEL, *HEATHEN_BUSY_NAMES)
 # No Safeguards for Island Events (and Additional Events too) sits under Classic VV Difficulty in the main list (the
 # owner, 2026-11-15), with its title colour -- never ticked by it (off everywhere).
@@ -879,6 +884,12 @@ def saved_heathen_stop_after_last(settings: dict) -> bool:
     """"Stop new Heathens arriving after The Last Heathen" as a settings file holds it: ticked unless saved unticked
     (the owner, 2026-12-05: a fresh install or a missing saved setting is ON)."""
     return not (isinstance(settings, dict) and settings.get("heathen_stop_after_last") is False)
+
+
+def saved_heathen_fix_puzzles(settings: dict) -> bool:
+    """"Repair Saves & Logs fixes the Heathen puzzles" as a settings file holds it: unticked unless saved ticked (the
+    owner, 2026-12-05: ON in Owner's Defaults, OFF elsewhere)."""
+    return isinstance(settings, dict) and settings.get("heathen_fix_puzzles") is True
 
 
 def saved_heathen_tribe(settings: dict) -> tuple:
@@ -2034,6 +2045,8 @@ class App(tk.Tk):
             self.heathen_keep_blue_var = tk.BooleanVar(value=False)
             # "Stop new Heathens arriving after The Last Heathen" (the owner, 2026-12-05): ticked unless chosen.
             self.heathen_stop_after_last_var = tk.BooleanVar(value=True)
+            # "Repair Saves & Logs fixes the Heathen puzzles" (the owner, 2026-12-05): Owner's Defaults only.
+            self.heathen_fix_puzzles_var = tk.BooleanVar(value=False)
             self.sharp_picture_fit_var = tk.StringVar(value="bars")   # the 4K filter: bars or stretch
             # The tribe's growth: a tick "Heathen tribe grows" (off unless chosen: no conceptions at all) and the
             # tribe size (50 when first ticked), the room kept for believers (20) and how often the tribe changes (1).
@@ -3833,6 +3846,8 @@ class App(tk.Tk):
             self.heathen_keep_blue_var.set(blue)
             if hasattr(self, "heathen_stop_after_last_var"):
                 self.heathen_stop_after_last_var.set(saved_heathen_stop_after_last(data))
+            if hasattr(self, "heathen_fix_puzzles_var"):
+                self.heathen_fix_puzzles_var.set(saved_heathen_fix_puzzles(data))
             tribe, room, change = saved_heathen_tribe(data)
             self.heathen_tribe_on_var.set(tribe > 0)
             self.heathen_tribe_var.set(tribe if tribe > 0 else HEATHEN_TRIBE_MAX_OWNERS_DEFAULT)
@@ -3912,6 +3927,7 @@ class App(tk.Tk):
             "heathen_show_percent": App._heathen_show_percent(self),
             "heathen_keep_blue": App._heathen_keep_blue(self),
             "heathen_stop_after_last": App._heathen_stop_after_last(self),
+            "heathen_fix_puzzles": App._heathen_fix_puzzles(self),
             # Sharp Full Screen Picture (4K Filter)'s Settings window.
             "sharp_picture_fit": App._sharp_picture_fit(self),
             "heathen_tribe_max": App._heathen_tribe_max(self),
@@ -4047,6 +4063,13 @@ class App(tk.Tk):
         except (tk.TclError, AttributeError):
             return True
 
+    def _heathen_fix_puzzles(self) -> bool:
+        """"Repair Saves & Logs fixes the Heathen puzzles": unticked unless chosen (Owner's Defaults ticks it)."""
+        try:
+            return bool(self.heathen_fix_puzzles_var.get())
+        except (tk.TclError, AttributeError):
+            return False
+
     def _heathen_tribe_max(self) -> int:
         """"Heathen tribe size": 0 (Off: no conceptions) while "Heathen tribe grows" is unticked, else 10 to 246 (50
         unless moved)."""
@@ -4121,6 +4144,9 @@ class App(tk.Tk):
         # The owner, 2026-12-05: "Default Patches: ON. Owner's Defaults: OFF."
         if hasattr(self, "heathen_stop_after_last_var"):
             self.heathen_stop_after_last_var.set(not owners)
+        # The owner, 2026-12-05: "a repair logs toggle fixes the heathen puzzles" -- ON in Owner's Defaults only.
+        if hasattr(self, "heathen_fix_puzzles_var"):
+            self.heathen_fix_puzzles_var.set(owners)
         # The tribe size (the owner, 2026-11-28): Off for players, on at 50 in Owner's Defaults; room 20; 1x.
         self.heathen_tribe_var.set(HEATHEN_TRIBE_MAX_OWNERS_DEFAULT)
         self.heathen_tribe_on_var.set(owners)
@@ -4178,6 +4204,11 @@ class App(tk.Tk):
         ttk.Checkbutton(stop, text=gui_text(HEATHEN_STOP_AFTER_LAST_LABEL, 5),
                         variable=self.heathen_stop_after_last_var, command=self._save_settings).pack(side="left")
         self._help_button(stop, "heathen_stop_after_last").pack(side="left", padx=(4, 0))
+        fix = ttk.Frame(frame)
+        fix.pack(fill="x", anchor="w", pady=2)
+        ttk.Checkbutton(fix, text=gui_text(HEATHEN_FIX_PUZZLES_LABEL, 5),
+                        variable=self.heathen_fix_puzzles_var, command=self._save_settings).pack(side="left")
+        self._help_button(fix, "heathen_fix_puzzles").pack(side="left", padx=(4, 0))
         show = ttk.Frame(frame)
         show.pack(fill="x", anchor="w", pady=(6, 2))
         getattr(show.winfo_toplevel(), "_vvfp_closers", []).append(
@@ -6680,6 +6711,15 @@ class App(tk.Tk):
                     skills["heathen_ages_note"] = (skills.get("heathen_ages_note", "") + " "
                                                    f"{vv5_heathen_top_up.LABEL}: not checked, the save could not "
                                                    f"be read ({exc}).").strip()
+                # The unsolved puzzles' Heathens (src/vv5_heathen_puzzles.py; the owner, 2026-12-05).
+                try:
+                    skills["heathen_puzzles"] = vv5_heathen_puzzles.survey(
+                        folder, info.slot, self._game_folders_for(folder))
+                except (vv_last_names.LastNamesError, vv_log_tools.LogToolError, ValueError, OSError,
+                        struct.error) as exc:
+                    skills["heathen_ages_note"] = (skills.get("heathen_ages_note", "") + " "
+                                                   f"{vv5_heathen_puzzles.LABEL}: not checked, the save could not "
+                                                   f"be read ({exc}).").strip()
             # The Lost Children's Esteemed Elders' totems (src/vv_vv2_totems.py), for the checklist's rows.
             if number == vv_vv2_totems.GAME:
                 try:
@@ -6798,6 +6838,8 @@ class App(tk.Tk):
         if skills.get("top_up_heathens"):
             grave_lines += self._top_up_heathens(parent, folder, info, skills["heathen_top_up"],
                                                  skills["top_up_heathens"])
+        if skills.get("fix_heathen_puzzles"):
+            grave_lines += self._fix_heathen_puzzles(parent, folder, info, skills["heathen_puzzles"])
         # Old "?" names back to the real names (src/vv_legacy_names.py): the logs only, in place.
         if skills.get("rewrite_legacy"):
             try:
@@ -7486,6 +7528,25 @@ class App(tk.Tk):
             ttk.Label(top_row, text="Heathens").pack(side="left")
             ttk.Label(frame, text=f"{top_up.summary()}. Nothing in the save changes.", wraplength=600,
                       justify="left", foreground="#555555").pack(anchor="w", padx=(20, 0))
+        # Fix the Heathen puzzles (src/vv5_heathen_puzzles.py; the owner, 2026-12-05: "a repair logs toggle fixes
+        # the heathen puzzles"): ticked while Heathen Tribe Expansion's setting is on (Owner's Defaults ticks it).
+        heathen_puzzles = skills.get("heathen_puzzles")
+        puzzles_var = tk.BooleanVar(value=False)
+        if heathen_puzzles is not None and heathen_puzzles.found:
+            puzzles_var.set(heathen_puzzles.offered and App._heathen_fix_puzzles(self))
+            puzzles_tick = ttk.Checkbutton(
+                frame, variable=puzzles_var,
+                text=f"{vv5_heathen_puzzles.LABEL}: {heathen_puzzles.summary()} (the save folder is backed up "
+                     "first; nothing in the save changes)")
+            puzzles_tick.pack(anchor="w", pady=(4, 0))
+            for f in heathen_puzzles.found:
+                ttk.Label(frame, text=f.describe(), wraplength=600, justify="left",
+                          foreground="#555555").pack(anchor="w", padx=(20, 0))
+            if not heathen_puzzles.installed:
+                puzzles_tick.state(["disabled"])
+                ttk.Label(frame, wraplength=600, justify="left", foreground="#8a4b00",
+                          text="Needs Heathen Tribe Expansion and Evolution or another Heathen aging patch in this "
+                               "game: patch first.").pack(anchor="w", padx=(20, 0))
         if skills.get("heathen_ages_note"):
             ttk.Label(frame, text=skills["heathen_ages_note"], wraplength=600, justify="left",
                       foreground="#555555").pack(anchor="w", padx=(20, 0))
@@ -7721,6 +7782,8 @@ class App(tk.Tk):
             skills["catch_up_heathens"] = bool(heathen_ages is not None and heathen_ages.changes) and heathen_var.get()
             skills["top_up_heathens"] = (int(top_up_count.get()) if top_up is not None and top_up.offered
                                          and top_up_var.get() else 0)
+            skills["fix_heathen_puzzles"] = bool(heathen_puzzles is not None and heathen_puzzles.offered
+                                                 and puzzles_var.get())
             skills["rewrite_legacy"] = bool(legacy is not None and legacy.found) and legacy_var.get()
             totems["give"] = totem_survey is not None and give_var.get()
             totems["fix"] = totem_survey is not None and fix_var.get()
@@ -8935,6 +8998,19 @@ class App(tk.Tk):
             return []
         return [f"{vv5_heathen_top_up.LABEL}: {count} Heathens will arrive at the camp when this village is next "
                 "played (as far as the tribe size and the room kept for believers let in)."]
+
+    def _fix_heathen_puzzles(self, parent, folder: Path, info, found) -> list[str]:
+        """Repair Saves & Logs' "Fix the Heathen puzzles" (src/vv5_heathen_puzzles.py), ticked in the checklist: the
+        save folder backed up, then the request written with the game closed.  Returns the summary lines."""
+        try:
+            _path, backup = self._run_with_wait(
+                "Fixing the Heathen puzzles…\n\nThe save folder is backed up first.",
+                lambda: vv5_heathen_puzzles.request(folder, info.slot, found))
+        except vv5_heathen_puzzles.PuzzleFixError as exc:
+            messagebox.showerror("Repair Saves & Logs", f"The Heathen puzzles were not fixed. {exc}", parent=parent)
+            return []
+        return [f"{vv5_heathen_puzzles.LABEL}: {found.summary()}, put right when this village is next played "
+                f"(a backup is in {backup.backup_folder})."]
 
     def _heathen_ages_dialog(self, parent, found, ask: bool) -> bool:
         """Catch up Heathen ages' list (src/vv5_heathen_ages.py Survey.describe): each villager's old age -> new age,

@@ -1586,11 +1586,12 @@ def plan_renames(folder: Path, game: int, slot: int, renames: dict[tuple, str],
         _plan_u32_file(result, _data_file(folder, "Heathen Couples", f"Heathen Couples - Save {slot}.dat"),
                        b"VHC1", {1: 16}, game, 20, 0, title_map, "Heathen Couples", title_conflicts,
                        more_fields=(4,))
-        # ...and its Heathen Tribe file (heathen_evo.h section 5): 8 words (version 1) or 11 (version 2) after a 20-byte
-        # header, the two Rascal caps (1 or 2, never an identity), the six purple masters' identities and (version 2)
-        # the timers' small counts, never an identity either.
+        # ...and its Heathen Tribe file (heathen_evo.h section 5): 8 words (version 1), 11 (version 2) or 12 (version
+        # 3) after a 20-byte header, the two Rascal caps (1 or 2, never an identity), the six purple masters'
+        # identities, (version 2) the timers' small counts, never an identity either, and (version 3) the first
+        # purple Devotion master's identity.
         _plan_u32_file(result, _data_file(folder, "Heathen Tribe", f"Heathen Tribe - Save {slot}.dat"),
-                       b"VHT1", {1: 4, 2: 4}, game, 20, 0, title_map, "Heathen Tribe", title_conflicts)
+                       b"VHT1", {1: 4, 2: 4, 3: 4}, game, 20, 0, title_map, "Heathen Tribe", title_conflicts)
         # ...and Heathen Life's Heathen Training file (native/vvfp_heathen_life): each untrained Heathen's chosen
         # skill by identity at +0 of each 8-byte entry (identity, skill) after a 20-byte header; version 1
         # (Codex, PR #899: a renamed Heathen keeps their training).

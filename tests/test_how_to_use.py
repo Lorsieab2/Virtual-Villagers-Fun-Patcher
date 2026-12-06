@@ -37,7 +37,7 @@ CONTROLS = {
     "select_all", "default_patches", "owners_defaults", "deselect_all",
     "heathen_tribe_births_multiplier", "heathen_arrivals_multiplier", "heathen_show_percent", "heathen_keep_blue",
     "heathen_tribe_max", "heathen_room_kept", "heathen_change_multiplier", "heathen_busyness",
-    "heathen_stop_after_last",
+    "heathen_stop_after_last", "heathen_fix_puzzles",
     # Sharp Full Screen Picture (4K Filter)'s Settings window: black bars or stretch.
     "sharp_picture_fit",
     "skin_tone_preferred",

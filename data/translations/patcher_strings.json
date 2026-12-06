@@ -75232,48 +75232,6 @@
    "notes": "a patcher window"
   },
   {
-   "stem": "vvfp.story/story_graph.cg_encampment_kind.s0",
-   "english": "Honoring the dead (at the encampment)",
-   "games": [
-    "vv1",
-    "vv2",
-    "vv3",
-    "vv4",
-    "vv5"
-   ],
-   "mechanism": "b",
-   "context": "VVFP Story Upgrades.dll",
-   "notes": "a patcher window"
-  },
-  {
-   "stem": "vvfp.story/story_graph.cg_encampment_kind.s1",
-   "english": "Reflecting (at the encampment)",
-   "games": [
-    "vv1",
-    "vv2",
-    "vv3",
-    "vv4",
-    "vv5"
-   ],
-   "mechanism": "b",
-   "context": "VVFP Story Upgrades.dll",
-   "notes": "a patcher window"
-  },
-  {
-   "stem": "vvfp.story/story_graph.cg_encampment_kind.s2",
-   "english": "Honoring the dead or reflecting (at the encampment)",
-   "games": [
-    "vv1",
-    "vv2",
-    "vv3",
-    "vv4",
-    "vv5"
-   ],
-   "mechanism": "b",
-   "context": "VVFP Story Upgrades.dll",
-   "notes": "a patcher window"
-  },
-  {
    "stem": "vvfp.story/story_graph.cg_cond_words.s7",
    "english": "fewer than %d graves",
    "games": [
@@ -76194,6 +76152,16 @@
   {
    "stem": "vvfp.gui/heathen_evolution.keep_blue",
    "english": "Keep every new Heathen blue (no orange or red masks for arrivals and babies)",
+   "games": [
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "Heathen Tribe Expansion and Evolution's Settings window (New Believers)",
+   "notes": "a patcher window"
+  },
+  {
+   "stem": "vvfp.gui/heathen_evolution.fix_puzzles",
+   "english": "Repair Saves & Logs fixes the Heathen puzzles (its row comes ticked)",
    "games": [
     "vv5"
    ],

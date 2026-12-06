@@ -3,8 +3,10 @@ of "VVFP Heathen Aging.dll" (the owner, 2026-11-22):
 
 * "Former Villagers Keep Aging Among the Heathens" (flag "VVFP Heathen Aging Former.txt"): only our villagers who
   became Heathens age, and can die of old age by the believers' own rule;
-* "Heathen Tribe Ages, Dies and Has Children" (flag "VVFP Heathen Aging Tribe.txt"): every Heathen, the puzzle
-  Heathens too ("PUZZLE HEATHENS TOO (IF THEY DIE ANOTHER ONE IMMEDIATELY SPAWNS IN"), and Heathen babies;
+* "Heathen Tribe Ages, Dies and Has Children" (flag "VVFP Heathen Aging Tribe.txt"): every Heathen, and Heathen
+  babies -- a puzzle Heathen only once the puzzle is solved (the owner, 2026-12-05: "puzzle heathens are immune to
+  everything and behave as vanilla until their puzzles have been solved"; one lost anyway is replaced at once by one
+  of the same sex: puzzle_guard.inc);
 * "Former Villagers Among the Heathens Leave Skeletons" / "All Heathens Leave Skeletons" (flags "VVFP Heathen
   Skeletons Former.txt" / "... All.txt"): who leaves a body the believers bury; without them a Heathen who dies
   disappears, logged, no grave.
@@ -60,6 +62,9 @@ COD = 0x0B200000
 PARENTAGE = 0x0B300000          # "VVFP Parentage Export.dll", as GetModuleHandleA hands it back here
 # Medicine 1: old age from 1,100 units (55 years): a roll at each whole year past it.
 OLD = 1100
+# Each puzzle role's puzzle, and its stock age (the camp's set-up 0x424AC0; the restored Mommy's).
+PUZZLES = {12: 1, 16: 5, 15: 9, 14: 13, 13: 16, 17: 17}
+STOCK_AGE = {12: 400, 13: 1000, 14: 540, 15: 540, 16: 540, 17: 400}
 
 
 class Village(Machine):
@@ -388,11 +393,11 @@ class FormerVillagers(unittest.TestCase):
     def test_a_camp_heathen_and_puzzle_heathens_never_age_with_the_former_row(self):
         v = Village((FORMER,))
         camp = v.villager(1, heathen=True)
-        doctor = v.villager(2, heathen=True, role=12)
+        doctor = v.villager(2, heathen=True, role=12, age=400)
         chief = v.villager(4, heathen=True, role=13, age=1000)
-        for r in (camp, doctor, chief):
+        for r, age in ((camp, 600), (doctor, 400), (chief, 1000)):
             v.credit(r, 7)
-            self.assertEqual(v.i32(r, AGE), 600 if r != chief else 1000)
+            self.assertEqual(v.i32(r, AGE), age)
         v.put32(chief + PROCESSED, 900)
         v.life_tick()
         self.assertEqual(v.i32(chief, PROCESSED), 1000, "the stock skip: processed age = age")
@@ -522,16 +527,65 @@ class Tribe(unittest.TestCase):
         v.life_tick()
         return v, r, man
 
+    def _puzzle_lost(self, role: int, *, sex: int = 1, body: bool = False, bones: tuple[str, ...] = (),
+                     flags: tuple[str, ...] = (TRIBE,)) -> tuple:
+        """A guarded puzzle Heathen (its puzzle unsolved) seen by one look, then lost anyway -- removed, or a body
+        (health 0) the game keeps -- and the next look."""
+        v = Village(flags + bones)
+        v.unsolve(PUZZLES[role])
+        man = v.villager(1, heathen=True, sex=0, name="Kalo")
+        r = v.villager(2, heathen=True, role=role, sex=sex, age=STOCK_AGE[role])
+        if role == 17:
+            v.put32(r + PREGNANT, 400)                    # the Heathen Mommy carries her puzzle infant
+            v.put32(r + LITTER, 1)
+        v.credit(man, 1)                                  # the watch sees the holder
+        if body:
+            v.put32(r + HEALTH, 0)
+        else:
+            v.write(r + PRESENT, b"\x00")
+        v.credit(man, 1)
+        return v, r, man
+
+    def test_an_unsolved_puzzles_heathen_never_dies_of_old_age(self):
+        """The owner (2026-12-05): "no puzzle heathens die unless of old age" -- and "immune to everything and behave
+        as vanilla until their puzzles have been solved": the stock game never ages a Heathen."""
+        for role, puzzle in PUZZLES.items():
+            with self.subTest(role=role):
+                v, r, _ = self._puzzle_dies(role, puzzle, solved=False)
+                self.assertEqual(v.read(r + PRESENT, 1), b"\x01")
+                self.assertEqual(v.i32(r, HEALTH), 90)
+                self.assertEqual(v.rand_calls, [], "no old-age roll")
+                self.assertEqual(v.created, [])
+
+    def test_each_puzzle_heathen_lost_anyway_is_replaced_at_once_by_one_of_the_same_sex(self):
+        stock = {12: (2, 70, 400, -14), 14: (3, 90, 540, -74), 15: (4, 90, 540, -74),
+                 16: (0, 90, 540, -74), 13: (2, 90, 1000, -94), 17: (1, 70, 400, -25)}
+        for role, (skill, value, age, faith) in stock.items():
+            for sex in (0, 1):
+                with self.subTest(role=role, sex=sex):
+                    v, r, man = self._puzzle_lost(role, sex=sex)
+                    self.assertEqual(len(v.created), 1)
+                    index, args = v.created[0]
+                    self.assertEqual(args[:8], [0, skill, value, sex, age, 0, 0, role],
+                                     "the stock camp's set-up, the lost one's sex (the owner: either for the Mommy)")
+                    new = v.record(index)
+                    self.assertEqual(v.i32(new, FAITH), faith)
+                    self.assertEqual(v.arrived, [(index, "Replaced a puzzle Heathen before the puzzle was solved")])
+                    if role == 17:
+                        carrier, cargs = v.conceived[0]
+                        self.assertEqual(carrier, new, "the Heathen Mommy comes with her infant")
+                    v.credit(man, 1)
+                    self.assertEqual(len(v.created), 1, "the next look watches the new one: never twice")
+
     def test_each_puzzle_heathen_is_replaced_in_the_same_role_while_the_puzzle_is_unsolved(self):
         stock = {12: (2, 70, -1, 400, -14), 14: (3, 90, -1, 540, -74), 15: (4, 90, -1, 540, -74),
                  16: (0, 90, -1, 540, -74), 13: (2, 90, -1, 1000, -94), 17: (1, 70, -1, 400, -25)}
-        puzzles = {12: 1, 16: 5, 15: 9, 14: 13, 13: 16, 17: 17}
         for role, (skill, value, sex, age, faith) in stock.items():
             with self.subTest(role=role):
-                v, r, man = self._puzzle_dies(role, puzzles[role], solved=False)
+                v, r, man = self._puzzle_lost(role, sex=1)
                 self.assertEqual(len(v.created), 1)
                 index, args = v.created[0]
-                self.assertEqual(args[:8], [0, skill, value, sex, age, 0, 0, role], "the stock camp's set-up")
+                self.assertEqual(args[:8], [0, skill, value, 1, age, 0, 0, role], "the stock camp's set-up")
                 new = v.record(index)
                 self.assertEqual(v.i32(new, FAITH), faith)
                 if role == 13:
@@ -557,9 +611,12 @@ class Tribe(unittest.TestCase):
                 v.unsolve(17)
                 for k, (name, sex, age) in enumerate(camp):
                     v.villager(3 + k, heathen=True, sex=sex, name=name, age=age)
-                r = v.villager(2, heathen=True, role=17, sex=0, name="Ahi Mashudu")
-                _due_to_die(v, r)
-                v.life_tick()
+                r = v.villager(2, heathen=True, role=17, sex=0, name="Ahi Mashudu", age=400)
+                v.put32(r + PREGNANT, 400)                  # her puzzle infant
+                v.put32(r + LITTER, 1)
+                v.credit(v.record(3), 1)
+                v.write(r + PRESENT, b"\x00")               # lost anyway
+                v.credit(v.record(3), 1)
                 carrier, cargs = v.conceived[0]
                 self.assertEqual(carrier, v.record(v.created[0][0]))
                 self.assertEqual(v.cstring(cargs[3]), expected)
@@ -569,7 +626,7 @@ class Tribe(unittest.TestCase):
         self.assertEqual(v.created[0][1][7], 0, "an ordinary Heathen instead")
 
     def test_a_puzzle_heathens_skeleton_loses_the_role_so_the_finder_finds_the_new_one(self):
-        v, r, _ = self._puzzle_dies(12, 1, solved=False, bones=(BONES_ALL,))
+        v, r, _ = self._puzzle_lost(12, body=True, bones=(BONES_ALL,))
         self.assertEqual(v.read(r + PRESENT, 1), b"\x01")
         self.assertEqual(v.i32(r, ROLE), 0)
         self.assertEqual(v.i32(v.record(v.created[0][0]), ROLE), 12)
@@ -725,6 +782,7 @@ class GravesAndStartOver(unittest.TestCase):
         believer = v.villager(9, heathen=False, name="Ana")
         v.put32(ROSTER + 0x1C, 700)                     # an older believer's grave in entry 0
         v.write(ROSTER, b"Old Believer\0")
+        v.solve(16)                                     # the Chief's puzzle solved: he ages and dies as any Heathen
         h = v.villager(1, heathen=True, role=13, name="Mojo Mahuru")
         _due_to_die(v, h)
         v.life_tick()
@@ -1008,10 +1066,14 @@ class OnlyCampHeathensAreReplaced(unittest.TestCase):
 
     def test_a_former_villager_in_a_puzzle_role_is_still_replaced_in_that_role(self):
         v = Village((FORMER,))
-        r = v.villager(2, heathen=True, parents=True, role=12)
-        v.villager(9, heathen=True, name="Other")          # another Heathen alive: never from nothing
+        r = v.villager(2, heathen=True, parents=True, role=12, age=400)
+        other = v.villager(9, heathen=True, name="Other")
         _due_to_die(v, r)
         v.life_tick()
+        self.assertEqual(v.read(r + PRESENT, 1), b"\x01", "immune while the puzzle is unsolved")
+        v.credit(other, 1)
+        v.write(r + PRESENT, b"\x00")                   # lost anyway
+        v.credit(other, 1)
         self.assertEqual([a[7] for _, a in v.created], [12], "the puzzle keeps working")
 
     def test_after_the_last_heathen_nobody_is_replaced(self):
@@ -1019,6 +1081,8 @@ class OnlyCampHeathensAreReplaced(unittest.TestCase):
             with self.subTest(role=role):
                 v = Village((TRIBE,))
                 v.solve(25)
+                if puzzle is not None:
+                    v.solve(puzzle)                      # an unsolved puzzle's Heathen is immune (the guard)
                 h = v.villager(1, heathen=True, role=role)
                 _due_to_die(v, h)
                 v.life_tick()
@@ -1061,6 +1125,7 @@ class NeverFromNothing(unittest.TestCase):
         for role in (4, 13):
             with self.subTest(role=role):
                 v = Village((TRIBE,))
+                v.solve(16)                              # the Chief's: solved, so he can die of old age
                 h = v.villager(1, heathen=True, role=role)
                 _due_to_die(v, h)
                 v.life_tick()

@@ -11,7 +11,9 @@ village was made.  This repair adds that frozen time to their age, where the log
   * a Heathen of the camp (never a villager): the time since the village started (the owner: "Camp
     Heathens too");
   * the puzzle Heathens (the role +0x1CFC 12 Heathen Doctor, 13 Chief, 14 Master Scientist, 15 Master
-    Builder, 16 Master Farmer, 17 Mommy) are aged the same way (the owner, 2026-11-22).
+    Builder, 16 Master Farmer, 17 Mommy) are aged the same way (the owner, 2026-11-22) -- once their puzzle is
+    solved: until then they keep the game's own age (the owner, 2026-12-05: "puzzle heathens are immune to
+    everything and behave as vanilla until their puzzles have been solved"; vv5_heathen_puzzles.solved).
 
 The FULL time is added, even when it takes someone past old age; the preview names each one past it.
 
@@ -70,6 +72,7 @@ from pathlib import Path
 import vv_last_names as ln
 import vv_log_tools as tools
 import vv_save_backup
+import vv5_heathen_puzzles as puzzles
 from vv_game_text import GAME_TEXT  # the games' bytes: Windows-1252, every byte kept
 from vv_log_additions import LEFT_RECORDS, faction_side, is_heathen_faction   # "Heathen", or Guardians of Isola's "Isolan"
 
@@ -341,6 +344,7 @@ def survey_village(data: bytes, blocks) -> Survey:
     for k, m in enumerate(moments):
         if m.start or (k and (k - 1) in at_start and elapsed[k] is not None and elapsed[k] == elapsed[k - 1]):
             at_start.add(k)
+    kept: list[str] = []
     for ident in sorted(now, key=lambda i: where[i][0]):
         age_now, heathen_now = now[ident]
         if not (heathen_now or ident in heathen_ever):
@@ -348,6 +352,9 @@ def survey_village(data: bytes, blocks) -> Survey:
         at = where[ident][0]
         who = f"{ident[0]} (head {ident[1]}, body {ident[2]})"
         role = _i32(data, at + ROLE)
+        if heathen_now and role in ROLES and not puzzles.solved(data, role):
+            kept.append(ident[0])            # the game's own age until the puzzle is solved (puzzle_guard.inc)
+            continue
         if ident in alike:
             out.unknown.append(Unknown(who, "two villagers in the save share this name, head and body, so the logs "
                                             "cannot tell them apart"))
@@ -389,6 +396,9 @@ def survey_village(data: bytes, blocks) -> Survey:
                         heathen_now, _i32(data, at + PREGNANCY))
         change.warning = _warning(change, out.threshold)
         out.changes.append(change)
+    if kept:
+        out.notes.append(f"Not aged: {', '.join(kept)} -- the puzzle Heathen(s) of a puzzle not solved yet keep the "
+                         "game's own age until it is solved.")
     return out
 
 

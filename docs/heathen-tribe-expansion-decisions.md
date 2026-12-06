@@ -97,6 +97,38 @@ G. **Arrivals on a timer, in groups of 3-5.** Owner: "new heathens can spawn in 
    records) the old rare roll stays, about one group every 48 hours at 1x, so an unlimited camp never fills the
    villager table every 6-8 hours (for the owner to confirm).
 
+M, N, O are on `feat/heathen-puzzle-guard` (stacked on this branch), in `native/vvfp_heathen_aging/puzzle_guard.inc`
+and `src/vv5_heathen_puzzles.py`.
+
+M. **Puzzle Heathens immune until solved.** Owner: "puzzle heathens are immune to everything and behave as vanilla
+   until their puzzles have been solved. Then new replacements without the puzzles can take their place with the
+   same rules as the normal heathens."; "The sick puzzle heathen should never be cured by heathens or anyone
+   automatically"; "no puzzle heathens die unless of old age". A Heathen in role 12-17 whose puzzle (1, 16, 13, 9, 5,
+   17) is unsolved is never aged (so no old age, no life tick unit, no Heathen Life sickness or cure, no retirement),
+   never paired or made a parent, and never taken or made pregnant by an island event. The Sick Heathen's sickness is
+   his role, answered only by the stock drop cure. Once the puzzle is solved the tribe's ordinary rules apply (the
+   2026-12-05 Master Doctor / Master Parent and the Chief's and Masters' succession are unchanged).
+
+N. **Kept in the stock state; same-sex respawn before the solve.** Owner: "the game should keep all puzzle heathens
+   in their normal conditions if they detect any changes from normal spawning conditions (age change etc - only
+   applies before the puzzle is complete)"; "Before heathen puzzles are complete, if something happens to the puzzle
+   heathens anyway a new replacement of the same gender immediately spawns"; "Mommy can spawn as either gender". Each
+   throttled look puts back the stock camp set-up's values (0x424AC0 calling 0x46FD20; the restored Mommy's): age and
+   processed age (400 / 1,000 / 540 / 540 / 540 / 400 units for roles 12-17), health 90 (0x475860), the sick byte,
+   the mask bytes, the role's skill (the Chief all six at 100), no pregnancy but the Mommy's one infant. Never the sex
+   or the Faith: every solve converts through the Faith. A holder seen alive and then lost is made again at once with
+   the stock set-up and the lost one's sex (the Mommy with her infant); its body loses the role; a conversion waits a
+   few seconds of real time for its solve to be written. Arrived record: "Replaced a puzzle Heathen before the puzzle
+   was solved" ("... a puzzle Isolan ..." with the Guardians of Isola Rewrite).
+
+O. **Repair Logs: "Fix the Heathen puzzles" (New Believers).** Owner: "a repair logs toggle fixes the heathen
+   puzzles" -- ON in Owner's Defaults, OFF elsewhere, backing up first. The Repair Saves & Logs row lists each unsolved
+   puzzle's Heathen the save lacks or holds changed; ticked, it backs up the save folder and writes the request file
+   `...\Data\Heathen Tribe\Heathen Puzzles - Save <S>.dat` ('VHP1'), which the companion reads once and deletes,
+   making each missing role by the stock set-up (the Mommy only with the restored Mommy puzzle). The save itself is
+   never written. The row comes ticked while the Settings toggle "Repair Saves & Logs fixes the Heathen puzzles" is
+   on (Owner's Defaults ticks it; Default Patches and a fresh install leave it off).
+
 ## The believers' own labels (2026-12-04)
 
 Owner: "heathens doig jobs should preferably have the same labels as villagers doing the jobs." A Heathen's Details
@@ -165,3 +197,13 @@ The owner's rules of 2026-12-05, as Heathen Life (native/vvfp_heathen_life/vvfp_
   rule above applies only to current members of the Heathen tribe, by the record's faction byte now (+0x1CEC, the
   game's own picker test), never by a role, mask or name kept from before. A converted villager lives 100% as a
   believer and is never a Heathen's partner.
+
+## The Devotee titles (2026-12-05)
+
+Owner: the purple Devotion master (the one purple master of Devotion) is titled "Esteemed Isolan Devotee" if they
+are the first one ever, and "Isolan Master Devotee" if they later take over that place; those are the Guardians of
+Isola names. Without Guardians of Isola the title is "Heathen Master Devotee". The owner named only that one title
+without the rewrite, so the first/later split is used only with it. The titles go through Story / Cheat Upgrades'
+Custom Titles, as the later puzzle holders' titles do. The first one's identity is kept in the tribe file (version 3,
+word 11); an older file's Devotion master is that first one. The title is taken off when the Devotee converts or, as
+an ordinary Heathen, loses the mastery; a Devotee made the Chief or a Master has that role's title instead.

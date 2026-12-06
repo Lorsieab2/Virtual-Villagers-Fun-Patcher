@@ -91,7 +91,7 @@
      "target": {
       "heathens": "all"
      },
-     "action": "Honoring the dead or reflecting (at the encampment)",
+     "action": "encampment:either",
      "src": "L190"
     },
     {
