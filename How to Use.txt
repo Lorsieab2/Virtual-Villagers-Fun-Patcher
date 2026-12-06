@@ -1789,6 +1789,13 @@ of its own:
   Tribal Chief, Heathen Master Scientist, Builder or Farmer, Heathen Master
   Doctor and Heathen Master Parent ("Isolan" with the Guardians of Isola
   Rewrite).
+- The first Heathen of the camp to master Devotion wears the purple mask
+  (with Heathens Keep Their Masks When Converted and the Origins icons). With
+  Story / Cheat Upgrades they are titled: with the Guardians of Isola
+  Rewrite the first one ever is the Esteemed Isolan Devotee, anyone who
+  later takes that place an Isolan Master Devotee; without it every one is
+  a Heathen Master Devotee. The title is taken off when they convert or
+  lose the mastery.
 - Heathens fall sick by the believers' rule; ordinary Heathens with Healing
   skill heal them, never the puzzle's Heathen Doctor; with nobody able they
   get well on their own. A sick Heathen rests at the camp, or at the

@@ -176,7 +176,10 @@ def _heathen_evolution_facts(add, village, where: str) -> None:
         "the camp to master each skill (100) wears the purple mask, one for each of the six skills (with Heathens "
         "Keep Their Masks When Converted and the Origins icons), each taking and giving up logged as \"Mask "
         "changed\"; masters show the game's \"Master\" titles, and only the puzzle Heathens keep their own. The "
-        "puzzle Heathens keep their own masks.", sub=True)
+        "purple Devotion master has a title of their own, with Story / Cheat Upgrades: with the Guardians of Isola "
+        "Rewrite the first one ever is the \"Esteemed Isolan Devotee\" and anyone later in that place an \"Isolan "
+        "Master Devotee\"; without it every one is a \"Heathen Master Devotee\". The title is taken off when they "
+        "convert or lose the mastery. The puzzle Heathens keep their own masks.", sub=True)
     add("Couples: two living adult Heathens of either sex who are not kin (never parent and child, full or half "
         "siblings) pair for life, at most one new couple at a time; a couple ends when one dies or joins the tribe. "
         "A natural conception is a woman's and a man's; an island event may give any couple a baby.", sub=True)

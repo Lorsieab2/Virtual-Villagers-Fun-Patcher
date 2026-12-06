@@ -151,3 +151,13 @@ never takes or blocks a game reservation, and the stock red and yellow masks sti
 Owner: retired Heathens do leisure like retired believers, but no jobs. A Heathen at the game's elder age (0x46F790)
 goes out for leisure, chats, meals and the Clothing Hut door, never to a job's place (the harvests, the statue, the
 lab, medicine, exercise, the mud hut's Devotion) and never trains. The Chief never retires (Heathen Aging).
+
+## The Devotee titles (2026-12-05)
+
+Owner: the purple Devotion master (the one purple master of Devotion) is titled "Esteemed Isolan Devotee" if they
+are the first one ever, and "Isolan Master Devotee" if they later take over that place; those are the Guardians of
+Isola names. Without Guardians of Isola the title is "Heathen Master Devotee". The owner named only that one title
+without the rewrite, so the first/later split is used only with it. The titles go through Story / Cheat Upgrades'
+Custom Titles, as the later puzzle holders' titles do. The first one's identity is kept in the tribe file (version 3,
+word 11); an older file's Devotion master is that first one. The title is taken off when the Devotee converts or, as
+an ordinary Heathen, loses the mastery; a Devotee made the Chief or a Master has that role's title instead.
