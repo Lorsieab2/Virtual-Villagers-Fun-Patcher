@@ -1463,8 +1463,8 @@ static void look_swim(unsigned char *record, int area) {
 
 /* THE HOT SPRINGS (the owner, 2026-12-05: "i want heathens to do soaking in the pools too! and other hot spring
    related actions").  Every believers' action there, read from the stock executable (the pools are drop zone 0x30,
-   px 344..895 x 120..311: walk areas 0x7C, the soak cells, and 0x37, the bathing cells), each once the Rainbow Totem
-   (12) is solved and for adults (elders too: the stock game has no elder branch; children never soak or bathe on
+   px 344..895 x 120..311: walk areas 0x7C, the soak cells, and 0x37, the bathing cells), soaking and the pool party
+   once the Rainbow Totem (12) is solved, bathing before and after it, each for adults (elders too: the stock game has no elder branch; children never soak or bathe on
    their own, 0x46E3F0):
      Soaking in the pools   behaviour 2, 0x45C000: four times a walk in area 0x7C and a soak (the swim step) of
                             rand(10) + 10 -- its payoff 0x474EF0(0x16) left out: it only counts the villagers in
@@ -1481,8 +1481,9 @@ static void look_swim(unsigned char *record, int area) {
                             believers' leisure chooser 0x46A610 (its case 4, 0x46A740) tests no like, dislike or
                             weather for it, so neither does this: a Heathen who dislikes water (0x25) still bathes,
                             as a believer does, though never soaks.  With the totem solved it is 75% bathing to 25%
-                            washing in the stream; before, 25% to 75% -- a Heathen bathes only once the totem is
-                            down (the owner's rule: a place only once the villagers have restored it).
+                            washing in the stream; before, 25% to 75% -- and so for a Heathen, before and after the
+                            totem (the owner, 2026-12-06: "Heathens can bathe both before and after the totem"):
+                            a pick of either is that one choice (show()).
    The soak's payoff, checked in the stock executable: the work dispatcher 0x46CE60's case 0x16 (its jump table
    0x46DEB0) is 0x46D80A..0x46D85B and nothing more -- two counts of the villagers in behaviour 2 and 3 (0x4717A0, on
    the villager table 0x554148) and, at 25 or more, 0x413450(0x3D, 1) on the achievement table 0x4DB358 (string
@@ -2825,10 +2826,8 @@ static int show(unsigned char *record, int out) {
                                        || prefers(record, R_DISLIKES, DISLIKE_FALLS))) {
                 continue;
             }
-            if (k == LEISURE_BATH && !puzzle_done(P_RAINBOW)) {
-                continue;                                 /* the pools' bathing cells: the Rainbow Totem solved; no
-                                                             dislike test, as 0x46A740 has none (THE HOT SPRINGS) */
-            }
+            /* Bathing: before and after the Rainbow Totem (the owner, 2026-12-06: "Heathens can bathe both before
+               and after the totem"), with no dislike test, as 0x46A740 has none (THE HOT SPRINGS). */
             if (!in_use(LEISURE[k].area)) {
                 OFFER(ACT_LEISURE + k, LEISURE[k].area);
             }
@@ -2876,6 +2875,19 @@ static int show(unsigned char *record, int out) {
     }
     area = areas[choice];
     act = open[choice];
+    if (act == ACT_LEISURE + LEISURE_WASH || act == ACT_LEISURE + LEISURE_BATH) {
+        /* The believers' one choice between them (0x46A740): bathing on 75 in 100 with the Rainbow Totem down, 25
+           before it, washing in the stream otherwise -- each only while it is open here. */
+        int other = act == ACT_LEISURE + LEISURE_WASH ? ACT_LEISURE + LEISURE_BATH : ACT_LEISURE + LEISURE_WASH;
+        int want = rnd(100) < (puzzle_done(P_RAINBOW) ? 75 : 25) ? ACT_LEISURE + LEISURE_BATH
+                                                                  : ACT_LEISURE + LEISURE_WASH;
+        for (k = 0; want != act && k < count; ++k) {
+            if (open[k] == other) {
+                act = other;
+                area = areas[k];
+            }
+        }
+    }
     if (!retired && (action_skill(act) == SKILL_PARENTING || (act == ACT_TRAINING && best == SKILL_PARENTING))
         && try_embrace(record, index, out)) {
         return 1;                                         /* a Parenting pick, made an embrace (THE EMBRACE) */

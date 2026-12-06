@@ -2411,7 +2411,7 @@ class OwnerRules1205(_Base):
         self.assertTrue({t for t, _ in self.picks(camp, p, 60)} - {""}, "its replacement then lives the Heathen Life")
 
 
-TEXT_BATH, BATH_AREA, BATH_AREA_RED = "T20F", 0x37, 0x7D
+TEXT_BATH, TEXT_WASH, BATH_AREA, BATH_AREA_RED = "T20F", "T34D", 0x37, 0x7D
 HOP_STEP, POSE_10_STEP, POSE_11_STEP, POSE_26_STEP = 0x0E, 0x27, 0x28, 0x26
 OUT_DEFAULT_CAP = "show_percent=100\nout_percent=100\naway_max=64\n"   # same_action_max left at its default
 SWIM_SECONDS = 21                  # the swim step's seconds: its last word, +0x54 (0x4746D0's [esp+0x60])
@@ -2516,18 +2516,31 @@ class HotSprings(_Base):
         self.assertEqual(types.count(HOP_STEP) % 3, 0, "hops come in threes")
         self.assertLessEqual(types.count(SOUND_STEP), 5)
 
-    def test_bathing_waits_for_the_rainbow_totem_and_tests_no_dislike(self):
+    def test_bathing_tests_no_dislike(self):
         """The leisure chooser's bathing (0x46A740) tests no like or dislike: a Heathen who dislikes water bathes as a
-        believer does, though never soaks (0x46AA2C).  Before the Rainbow Totem is down, no bathing."""
+        believer does, though never soaks (0x46AA2C)."""
         camp = self._camp()
         r = camp.villager(3, dislikes=(0x25, 5, 6))
         texts = {t for t, _ in self.picks(camp, r, 800, want=TEXT_BATH, untrained=True)}
         self.assertIn(TEXT_BATH, texts)
         self.assertNotIn(TEXT_POOLS, texts)
-        camp = self._camp(tuple(p for p in OPEN_ALL if p != 12))
-        r = camp.villager(3)
-        texts = {t for t, _ in self.picks(camp, r, 400, untrained=True)}
-        self.assertFalse(texts & {TEXT_BATH, TEXT_POOLS, TEXT_POOL_PARTY})
+
+    def test_bathing_before_and_after_the_rainbow_totem(self):
+        """The owner, 2026-12-06: "Heathens can bathe both before and after the totem".  Bathing and washing in the
+        stream are the believers' one choice (0x46A740): bathing 75 in 100 with the totem down, 25 before it.
+        Soaking and the pool party still wait for the totem."""
+        for down, low, high in ((True, 0.5, 1.0), (False, 0.0, 0.5)):
+            with self.subTest(totem_down=down):
+                camp = self._camp(OPEN_ALL if down else tuple(p for p in OPEN_ALL if p != 12))
+                r = camp.villager(3)
+                texts = [t for t, _ in self.picks(camp, r, 700, untrained=True)]
+                baths, washes = texts.count(TEXT_BATH), texts.count(TEXT_WASH)
+                self.assertGreater(baths, 0, "bathing is open")
+                self.assertGreater(washes, 0)
+                share = baths / (baths + washes)
+                self.assertTrue(low < share < high, (down, baths, washes))
+                if not down:
+                    self.assertFalse(set(texts) & {TEXT_POOLS, TEXT_POOL_PARTY}, "no soak before the totem")
 
     def test_bathing_is_the_believers_script_in_the_bathing_cells(self):
         """0x455CA0: every walk in area 0x37, then back; its last pose 0x11 (0x474B50, type 0x28) or 0x26 (type 0x26),
