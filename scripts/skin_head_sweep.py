@@ -34,6 +34,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import skin_masks_from_descriptions as S  # noqa: E402
 import skin_mask_row_fixes as R  # noqa: E402
+import skin_anatomy as SA  # noqa: E402
 
 SHEETS = ("female_heads", "female_heads_old", "male_heads", "male_heads_old")
 N4 = ndimage.generate_binary_structure(2, 1)
@@ -83,7 +84,9 @@ def _hue_ok(lab):
 def eye_whites(lc, op):
     """An eye's white, never skin: near-white (L at least EYE_L, chroma under EYE_C) touching a pupil or an iris
     (a dark patch of at most PUPIL_MAX pixels, L under EYE_DARK, or a blue, green or purple pixel), and the
-    near-white touching those.  The owner, 2026-12-04: eye whites are never toned."""
+    near-white touching those.  The owner, 2026-12-04: eye whites are never toned.  (This stays the broad rule that
+    protects the VV1-VV3 marks; the round-pupil rule of the audit of 2026-12-06, skin_anatomy.eye_whites, decides
+    only where a forehead patch may be toned.)"""
     lum = lc[..., 0]
     chroma = np.hypot(lc[..., 1], lc[..., 2])
     hue = np.degrees(np.arctan2(lc[..., 2], lc[..., 1]))
@@ -222,6 +225,10 @@ def sweep_row(game, stem, row, new, skip=()):
                 m |= ok
             if (m == grown).all():
                 break
+        # hair is never skin, however light: the region joined to the hair cap comes out but for the ring
+        # touching the face (skin_anatomy.hair_region, the audit of 2026-12-06)
+        cap_hair = SA.hair_region(lc, op, m, eyes_row[:, xs])
+        m &= ~(cap_hair & ~ndimage.binary_dilation(m & ~cap_hair, N8))
         m &= ~eyes_row[:, xs]
         added += int((m & ~before).sum())
     if removed:

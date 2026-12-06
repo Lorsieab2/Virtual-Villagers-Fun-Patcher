@@ -36,6 +36,7 @@ from scipy import ndimage
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
+import skin_anatomy as SA  # noqa: E402
 import skin_release_gate as G  # noqa: E402
 
 S, V = G.S, G.V
@@ -62,7 +63,7 @@ def sweep_cell(lc, op, m, pal, big):
     skin_all, mall, med = pal["all"], pal["med_all"], pal["med"]
     fh = float(np.degrees(np.arctan2(mall[2], mall[1])))
     medC = float(np.hypot(mall[1], mall[2]))
-    eyes = V.eye_whites(lc, op, V.BIG_PUPIL_MAX if big else V.PUPIL_MAX)
+    eyes = SA.eye_whites(lc, op, big)
     brow = np.zeros_like(m)
     if eyes.any():
         ey, ex = np.nonzero(eyes)
@@ -76,7 +77,8 @@ def sweep_cell(lc, op, m, pal, big):
             hue = np.abs((G._hue(c) - float(np.degrees(np.arctan2(med[2], med[1]))) + 180) % 360 - 180)
             cc = np.hypot(c[:, 1], c[:, 2])
             brow[sel] = (ds > G.BROW_FAR) & ((hue > 20) | (cc > 1.5 * float(np.hypot(med[1], med[2]))))
-    rim = ndimage.binary_dilation(eyes, N8) | brow
+    # never the hair joined to the cap, however light (skin_anatomy, the audit of 2026-12-06)
+    rim = ndimage.binary_dilation(eyes, N8) | brow | SA.hair_region(lc, op, m, eyes)
     if eyes.any():
         # a face seen from the front or side: its hairline (forehead, temples, sideburns, ears) lies no lower
         # than just below the eyes; lower beside the cheeks hang hair rings, beads and locks, never a hairline

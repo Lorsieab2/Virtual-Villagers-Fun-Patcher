@@ -1,0 +1,195 @@
+"""Anatomy-first helpers for the VV skin masks (the owner's directive of 2026-12-03: mask first from anatomy, never
+color alone).
+
+  - eye_whites: a real eye is a compact, round dark pupil (or a colored iris) next to a sizable hueless white.  A
+    bang tip, a lash line or a brow's dark stroke is long and thin, never round, so it is never taken for a pupil,
+    and the lit forehead beside it is never taken for an eye's white.
+  - hair_region: a head's hair is the region joined to the hair cap at the top of the head, grown through pixels
+    nearer the cap's own colors than the face's.  The face is the marked skin from the eyes down (or the lower half
+    of the mark when no eye shows).  A bald scalp is nearer the face than any hair, so it never joins.
+  - holes: unmarked pixels the marked face closes all around (an eye, a mouth, a brow, a freckle, a blush dot).
+
+Used by skin_audit_fixes_2026_12_06.py and skin_hairline_sweep.py.  See docs/skin-tones/audit-fixes-2026-12-06.md.
+"""
+from __future__ import annotations
+
+import numpy as np
+from scipy import ndimage
+
+N8 = np.ones((3, 3), bool)
+N4 = ndimage.generate_binary_structure(2, 1)
+SIDE = np.array([[0, 0, 0], [1, 1, 1], [0, 0, 0]], bool)
+
+EYE_L, EYE_C, EYE_DARK, EYE_IRIS_C = 0.80, 0.05, 0.45, 0.05   # as skin_vv45_heads_full
+PUPIL_SIDE, BIG_PUPIL_SIDE = 5, 12    # a pupil is at most this many pixels tall and wide (heads, BigHeads)
+PUPIL_ROUND = 2.5                     # and never longer than this many times its width (a lash or a bang tip is)
+PUPIL_FILL = 0.35                     # and fills at least this share of its box (a round blob, not a stroke)
+WHITE_MIN, BIG_WHITE_MIN = 2, 4       # the white beside it has at least this many pixels
+WHITE_MAX, BIG_WHITE_MAX = 30, 120    # and at most this many (a white forehead patch is bigger than an eye)
+EYE_ABOVE, EYE_BELOW = 0, 1           # rows an eye's white reaches above and below its pupil (heads)
+EYE_ABOVE_BIG, EYE_BELOW_BIG = 2, 2   # (BigHeads)
+PUPIL_MAX, BIG_PUPIL_MAX = 16, 64     # eyeish: a pupil or an iris of at most this many pixels
+HAIR_SEED_FAR = 0.08                # OKLab: a cap pixel this far from every face color is hair (or a hat)
+HAIR_NEAR = 0.10                      # a pixel joins the hair only this near the hair's own colors
+HAIR_MARGIN = 0.01                    # and nearer them than the face's by this
+HAIR_ROUNDS = 80
+FACE_CORE = 0.12                      # the face's core colors lie this near its middle color
+PURE_WHITE_L, PURE_WHITE_C = 0.93, 0.03   # an eye's pure white
+CAP_ROWS, BIG_CAP_ROWS = 4, 8        # rows of head above the eyes a hair cap needs (heads, BigHeads)
+LIT_BELOW, LIT_CHROMA, LIT_HUE = 0.02, 0.6, 25   # lit skin: L, chroma share and hue (degrees) of the face's
+CAP_MIN = 2                          # rows of the head above the eyes before the top is a hair cap
+SEED_NEAR = 0.04                      # a marked face pixel this near the cap's colors is hair, not a face color
+
+
+def oklch(lc):
+    return lc[..., 0], np.hypot(lc[..., 1], lc[..., 2]), np.degrees(np.arctan2(lc[..., 2], lc[..., 1]))
+
+
+def _round_blobs(mask, side):
+    lab_, n = ndimage.label(mask, N8)
+    keep = np.zeros(n + 1, bool)
+    for i, sl in enumerate(ndimage.find_objects(lab_), 1):
+        h, w = sl[0].stop - sl[0].start, sl[1].stop - sl[1].start
+        size = int((lab_[sl] == i).sum())
+        keep[i] = (max(h, w) <= side and max(h, w) <= PUPIL_ROUND * min(h, w)
+                   and size >= PUPIL_FILL * h * w)
+    return keep[lab_]
+
+
+def eye_whites(lc, op, big=False):
+    """Eye whites (and their pupils' rims) of one head frame, by the round-pupil rule."""
+    lum, chroma, hue = oklch(lc)
+    side = BIG_PUPIL_SIDE if big else PUPIL_SIDE
+    # the pupil and its iris together (a dark pupil inside a colored iris is one round eye)
+    core = _round_blobs(op & ((lum < EYE_DARK) | ((chroma >= EYE_IRIS_C) & ((hue <= -40) | (hue >= 110))
+                                                  & (lum < EYE_L))), side)
+    near_white = op & (lum >= EYE_L) & (chroma < EYE_C)
+    wl, n = ndimage.label(near_white, N8)
+    if n == 0 or not core.any():
+        return np.zeros_like(op)
+    sizes = np.bincount(wl.ravel(), minlength=n + 1)
+    lo, hi = (BIG_WHITE_MIN, BIG_WHITE_MAX) if big else (WHITE_MIN, WHITE_MAX)
+    # an eye's white flanks its pupil on the same row (left or right); a lit patch above or below it does not
+    touching = np.unique(wl[ndimage.binary_dilation(core, SIDE) & near_white])
+    out = np.zeros_like(op)
+    above, below = (EYE_ABOVE_BIG, EYE_BELOW_BIG) if big else (EYE_ABOVE, EYE_BELOW)
+    for i in touching:
+        if i == 0 or not lo <= sizes[i] <= hi:
+            continue
+        comp = wl == i
+        # the white lies on its pupil's rows (a big eye's a little above and below them): a lit forehead or a
+        # white band joined to it above is not the eye
+        cr = np.nonzero((core & ndimage.binary_dilation(comp, N8)).any(1))[0]
+        comp[:max(0, cr.min() - above)] = False
+        comp[cr.max() + below + 1:] = False
+        out |= comp
+    return out
+
+
+def eyeish(lc, op, big=False):
+    """A safety net under eye_whites: a hueless white with a small dark or colored blob (a pupil or an iris of at
+    most PUPIL_MAX pixels, any shape) beside it on the same row.  Never toned by a rule that adds skin."""
+    lum, chroma, hue = oklch(lc)
+    blob = op & ((lum < EYE_DARK) | ((chroma >= EYE_IRIS_C) & ((hue <= -40) | (hue >= 110)) & (lum < EYE_L)))
+    lab_, n = ndimage.label(blob, N8)
+    small = np.bincount(lab_.ravel(), minlength=n + 1) <= (BIG_PUPIL_MAX if big else PUPIL_MAX)
+    small[0] = False
+    near_white = op & (lum >= EYE_L) & (chroma < EYE_C)
+    w = near_white & ndimage.binary_dilation(small[lab_], SIDE)
+    # and the white joined to that round the iris
+    for _ in range(4 if big else 2):
+        w |= near_white & ndimage.binary_dilation(w, N8)
+    return w
+
+
+def face_colors(lc, op, m, eyes, n=400):
+    """The face's marked colors: the mark from the eyes' top row down (the lower half of the mark if no eye)."""
+    from skin_masks_from_descriptions import subsample
+    on = m & op & (lc[..., 0] >= 0.15)
+    rows = np.nonzero(on.any(1))[0]
+    if not len(rows):
+        return np.zeros((0, 3))
+    top = np.nonzero(eyes.any(1))[0].min() if eyes.any() else (rows[0] + rows[-1]) // 2
+    face = on.copy()
+    face[:top] = False
+    if face.sum() < 8:
+        face = on
+    # the face's core: inside the mark (not its shaded rim) and near the face's middle color
+    core = face & ndimage.binary_erosion(m & op, N8)
+    if core.sum() >= 8:
+        face = core
+    med = np.median(lc[face], 0)
+    near = face & (np.sqrt(((lc - med) ** 2).sum(-1)) < FACE_CORE)
+    if near.sum() >= 8:
+        face = near
+    return subsample(lc[face], n, 5)
+
+
+def hair_region(lc, op, m, eyes, face=None):
+    """The hair joined to the cap at the top of one head frame (never an eye; empty for a bald head)."""
+    from skin_masks_from_descriptions import dist_to, subsample
+    if face is None:
+        face = face_colors(lc, op, m, eyes)
+    region = np.zeros_like(op)
+    if len(face) < 8:
+        return region
+    # lit skin is never hair: as light as the face's middle or lighter, of its color (a bald or balding scalp's
+    # highlight, a lit forehead); blond, golden and red hair is darker than the lit face, gray hair has no color
+    lum, chroma, hue = oklch(lc)
+    fL = float(np.median(face[:, 0]))
+    fC = float(np.median(np.hypot(face[:, 1], face[:, 2])))
+    fH = float(np.degrees(np.arctan2(np.median(face[:, 2]), np.median(face[:, 1]))))
+    lit = ((lum >= fL - LIT_BELOW) & (chroma >= LIT_CHROMA * fC)
+           & (np.abs((hue - fH + 180) % 360 - 180) <= LIT_HUE))
+    ys = np.nonzero(op.any(1))[0]
+    if not len(ys):
+        return region
+    limit = np.nonzero(eyes.any(1))[0].min() if eyes.any() else (ys[0] + ys[-1]) // 2
+    pure = op & (lc[..., 0] >= PURE_WHITE_L) & (np.hypot(lc[..., 1], lc[..., 2]) < PURE_WHITE_C)
+    if not eyes.any() and pure[:limit].any():
+        limit = int(np.nonzero(pure.any(1))[0].min())   # no eye found: an eye's pure white marks where they are
+    if limit - ys[0] < (BIG_CAP_ROWS if op.shape[0] > 80 else CAP_ROWS):
+        return region          # no cap above the eyes: a face looking up, or a head with no hair on top
+    seeds = np.zeros_like(op)
+    for x in np.nonzero(op.any(0))[0]:
+        col = np.nonzero(op[:, x])[0]
+        top = col[0]
+        if top < limit - CAP_MIN:   # a cap above the eyes (a face looking up has none)
+            seeds[top:min(top + 2, limit), x] = op[top:min(top + 2, limit), x]
+    seeds &= ~eyes
+    if seeds.any():
+        far = dist_to(face, lc[seeds]) > HAIR_SEED_FAR
+        seeds[seeds] = far
+    if seeds.sum() < 3:
+        return region
+    # what the hair is weighed against: every marked face pixel from the eyes down (its shaded rim too), but for
+    # those of the cap's own colors (hair a sweep marked beside the face)
+    below = m & op & (lc[..., 0] >= 0.15)
+    below[:limit] = False
+    if below.any():
+        whole = lc[below]
+        cap = lc[seeds]
+        own = cap[cap[:, 0] >= 0.25]        # the hair's own colors, not the dark drawn outline
+        whole = whole[dist_to(subsample(own if len(own) >= 3 else cap, 300, 7), whole) > SEED_NEAR]
+        face = np.concatenate([face, subsample(whole, 600, 8)])
+    region = seeds & ~lit
+    # never through an eye's pure white (an eye the eye rules missed): white or gray hair is never this white
+    pure_white = (lc[..., 0] >= PURE_WHITE_L) & (np.hypot(lc[..., 1], lc[..., 2]) < PURE_WHITE_C)
+    for _ in range(HAIR_ROUNDS):
+        cand = ndimage.binary_dilation(region, N4) & op & ~region & ~eyes & ~pure_white & ~lit
+        if not cand.any():
+            break
+        hair = subsample(lc[region], 300, 6)
+        dh = dist_to(hair, lc[cand])
+        df = dist_to(face, lc[cand])
+        join = (dh < HAIR_NEAR) & (dh + HAIR_MARGIN < df)
+        if not join.any():
+            break
+        grow = np.zeros_like(op)
+        grow[cand] = join
+        region |= grow
+    return region
+
+
+def holes(m, op):
+    return ndimage.binary_fill_holes(m & op) & ~m & op
