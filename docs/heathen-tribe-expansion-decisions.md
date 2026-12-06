@@ -66,6 +66,37 @@ checked live.
    wording (Fix Vanilla Bugs' text fixes) and the Guardians of Isola wording (the rewrite's own sm.xml). The mid-game
    story page about the original Chief's own past ("Our chief... he had a daughter") stays as written.
 
+## The owner's rules of 2026-12-05 (timers, toggles, puzzle Heathens)
+
+Each rule is its own commit on `feat/heathen-tribe-timers`; the owner's words are quoted as given.
+
+A. **Births on a timer.** Owner: "heathens should have 1-2 babies every 6-20 hours". The births' timer waits 60 to
+   200 units of the village's clock (a unit is 6 real minutes on Normal: 10 units an hour, from the age credit
+   0x46FE90, which divides the seconds by 60 and by the game speed, 6 on Normal), then 1 or 2 conceptions (50/50)
+   are due, then it waits again. The births slider and "How often the tribe changes" scale the wait (2x half as
+   long). Kept: the tribe size and the room kept for believers, the couple and kinship rules, the Heathen Mommy only
+   after her puzzle, "heathen tribe growth off = no conceptions". A due conception with no eligible pair, no room or
+   a full tribe waits until it can be made; a famine (food 0 or less) stops the timer. The waits left and the
+   conceptions due are kept in the tribe file (version 2). The clock now also counts a Time Warp's units, and a
+   long catch-up runs every due wait in turn, conceiving at once. Owner: "parent heathens can autonomously embrace
+   ~20% of the time following the heathen conception rule": when the timer is due, a pair Heathen Life says is
+   embracing now is chosen first (its optional VvfpHeathenLifeEmbracing export); an embrace never adds a
+   conception, and an embrace that never meets leaves its conception due. The 2026-12-04 small-tribe multiplier
+   ("if the heathen tribe is low, they should make more babies!") belonged to the old per-unit roll and is gone with
+   it: the owner's new rate holds for every tribe size (for the owner to confirm).
+
+G. **Arrivals on a timer, in groups of 3-5.** Owner: "new heathens can spawn in groups of 3-5, every 6-8 hours". With
+   a tribe size set, the arrivals' timer waits 60 to 80 units (6-8 hours of village time) at 1x of the arrivals
+   slider and "How often the tribe changes" (2x half as long), then a group of 3, 4 or 5 comes (group_max, now 5 by
+   default, can cut it), then it waits again. About half the groups are a couple with 1-3 children aged 2-12 (every
+   group while the camp is short of children); masks by the usual mix within the caps. A group is cut to the tribe
+   size and the room kept for believers, and none comes when the camp is full. Before The Last Heathen a group comes
+   only while a Heathen is alive; after it, to an empty camp too, and a regrown camp of six adults gets a real Chief
+   and Masters (unchanged). The wait left is kept in the tribe file (word 9) and every catch-up runs it in turn. The
+   old slowing over the last fifth of the size is gone with the old roll. With the tribe size off (no limit but the
+   records) the old rare roll stays, about one group every 48 hours at 1x, so an unlimited camp never fills the
+   villager table every 6-8 hours (for the owner to confirm).
+
 ## The believers' own labels (2026-12-04)
 
 Owner: "heathens doig jobs should preferably have the same labels as villagers doing the jobs." A Heathen's Details

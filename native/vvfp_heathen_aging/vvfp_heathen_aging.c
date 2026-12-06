@@ -106,8 +106,9 @@
    events carry Heathens -- and adds, all drawn from this companion's own xorshift (never the game's rand):
      * VISIBLE EMBRACES, NURSING, THE TRIBE'S SIZE AND ITS MASKS (the owner, 2026-11-27/28; heathen_tribe.inc):
        a conception comes only through a visible embrace of a couple, or of a Heathen titled Parent with a Heathen
-       of the other sex who is not their kin -- about one for the whole tribe every 60 units (6 real hours on
-       Normal) at 1x of THE BIRTHS SLIDER (0.1x-10x, "VVFP Heathen Tribe Births.txt", 1x when missing), the
+       of the other sex who is not their kin -- 1 or 2 for the whole tribe every 60-200 units (6-20 hours of
+       village time: the owner, 2026-12-05) at 1x of THE BIRTHS SLIDER (0.1x-10x, "VVFP Heathen Tribe Births.txt",
+       1x when missing; a timer kept in the tribe file, run through every catch-up and Time Warp), the
        believers' own litter and Medicine rule; births go on after The Last Heathen while a Heathen woman and man
        are alive (decisions 1-3); the carrier nurses with the believers' mothers' routine until the birth; "Heathen
        tribe size", "Room kept for believers" and "How often the tribe changes" (the options file) bound and pace
@@ -124,10 +125,12 @@
        as many as the room allows; every forced conception -- the tribe's, the Heathen Mommy's infant, an island
        event's -- gets its Conception record (WriteParentageRecordWithFather: the game's own hook skips forced
        conceptions);
-     * ARRIVALS (0-10x, "VVFP Heathen Arrivals.txt", off when missing): on 1 unit in 4,800 / t of the village's
-       clock (the age credit of the first living record; with "Heathen tribe size" on the rates of heathen_evo.h
-       section 2), a group of 1 to 4 joins the camp -- half the groups of
-       two or more a couple with 0-2 children of theirs aged 2-12 -- by the game's own Heathen creator (the stock
+     * ARRIVALS (0-10x, "VVFP Heathen Arrivals.txt", off when missing): with "Heathen tribe size" on, every 60-80
+       units of the village's clock at 1x (6-8 hours of village time: the owner, 2026-12-05, "new heathens can
+       spawn in groups of 3-5, every 6-8 hours"; a timer kept in the tribe file, run through every catch-up and
+       Time Warp; heathen_evo.h section 2), off on 1 unit in 4,800 / t, a group of 3 to 5 joins the camp (as far
+       as the tribe size and the room kept let in) -- half the groups a couple with 1-3 children of theirs aged
+       2-12 -- by the game's own Heathen creator (the stock
        camp's spawn point), roles 0-11 as the stock camp's, each with its Arrived record.  Before The Last Heathen
        only while a Heathen is alive (never from nothing while the puzzle can still be solved); after it, whether
        or not anyone is (decision 1 and the design's "arrivals continue after The Last Heathen");
@@ -266,9 +269,15 @@ static int g_group_max = HE_GROUP_MAX_DEFAULT;
 static int g_tribe_max;                /* "Heathen tribe size": 0 off (heathen_evo.h tribe_max) */
 static int g_room = HE_ROOM_DEFAULT;   /* "Room kept for believers" (room_kept) */
 static unsigned int g_change_tenths = HE_CHANGE_DEFAULT;   /* "How often the tribe changes" (change_tenths) */
+static int g_stop_after_last = HE_STOP_AFTER_LAST_DEFAULT;  /* stop_after_last: no arrivals after The Last Heathen */
 static unsigned int g_he_seed = 0x6D2B79F5u;
 static int g_clock_index = -1;         /* the record whose age credit is the village's clock (arrivals) */
 static unsigned int g_clock_units;     /* units it was credited since the last throttled pass */
+static int g_clock_expect;             /* its age as the credits so far leave it (clock_follow) */
+static unsigned int g_credit_since[256];   /* each record's units credited since the clock's units were last used */
+static int g_clock_pending;            /* the units of the credit under way, not yet added to its age */
+static unsigned int g_clock_who;       /* its identity at the last look, 0 none */
+static void clock_follow(void);
 static unsigned char *g_manager;
 static unsigned char *g_records;
 static unsigned int g_slots;
@@ -378,8 +387,11 @@ static int puzzle_done(int puzzle) {
 #define KIND_EXPECTING 2u        /* a Heathen woman expecting a Heathen baby this companion conceived */
 #define KIND_GRAVE 3u            /* a Roster of the Dead entry a Heathen's body was buried into (identity = entry + 1) */
 #define KIND_OWED 4u             /* a replacement owed (a full table): owed_pack's role, masks, Faith, a number */
-#define KIND_ROLE 5u             /* 5..8: the camp's Chief (13) .. Master Farmer (16) for show (decision 6) */
-#define KIND_LAST 8u
+#define KIND_ROLE 5u             /* 5..8: the camp's Chief (13) .. Master Farmer (16) for show (decision 6), or a
+                                    later real holder after The Last Heathen (its title) */
+#define KIND_MASTER_DOCTOR 9u    /* a "Heathen Master Doctor": the Heathen Doctor's place once its puzzle is solved */
+#define KIND_MASTER_PARENT 10u   /* a "Heathen Master Parent": the Heathen Mommy's place once her puzzle is solved */
+#define KIND_LAST 10u
 #define HA_RESERVE ((int)sizeof(".unreadable-4294967295-999"))
 #define HA_WRITE_MS 1000u
 #define HA_KEEP_MS 250u          /* the slot looked at, the file kept, at most this often */
@@ -942,8 +954,11 @@ static int __cdecl credit(unsigned char *record, int units) {
     int answer = 1;
     __try {
         int index = rec_index(record);
+        g_clock_pending = 0;
         if (g_evo && index >= 0 && index == g_clock_index && units > 0) {
-            g_clock_units += (unsigned int)units;      /* the village's clock (arrivals) */
+            g_clock_units += (unsigned int)units;      /* the village's clock (the timers, the arrivals) */
+            g_clock_expect += units;
+            g_clock_pending = units;                   /* added to the age after this look */
         }
         if (GetTickCount() - g_kept_at >= HA_KEEP_MS) {
             g_kept_at = GetTickCount();
@@ -974,6 +989,9 @@ static int __cdecl credit(unsigned char *record, int units) {
             answer = 2;
         } else {
             answer = 0;
+        }
+        if (index >= 0 && index < 256 && units > 0) {
+            g_credit_since[index] += (unsigned int)units;   /* her age holds these of the clock's units (growth) */
         }
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         answer = record[R_FACTION] == 0 ? 1 : 0;
@@ -1178,8 +1196,8 @@ static void log_role(int index, int role) {
    blue", and among the children "at most ... 1-2 orange child heathens, 1-2 red child heathens, all are labeled
    Rascals.  the rest = blue".  A new orange or red mask is given only while fewer than HE_MASK_CAP living Heathens
    wear it (the stock camp's own, when it has more, are kept: no mask is ever changed), and, for a child, fewer than
-   the village's Rascal cap of that colour (1 or 2, drawn once and kept in the tribe file: g_rascal_cap).  An
-   adult's mix stays the owner's 90 / 7 / 3. */
+   the village's Rascal cap of that color (1 or 2, drawn once and kept in the tribe file: g_rascal_cap).  The mix,
+   adults and children alike, is the owner's 85 / 10 / 5 (2026-12-04: "10% yellow 5% red"). */
 static int g_rascal_cap[2] = { HE_RASCAL_CAP_MIN, HE_RASCAL_CAP_MIN };   /* orange, red (the tribe file) */
 
 static int masks_worn(unsigned int mask_at, int children) {
@@ -1426,9 +1444,9 @@ static int he_rnd(int n) {
 
 /* ---- arrivals (decisions 4 and 5) ---------------------------------------------------------------------------
 
-   A group of 1 (40%), 2 (30%), 3 (20%) or 4 (10%), at most the options' group_max and as many as the record cap
-   lets in (heathens_fit); a group of two or more is a couple on half the arrivals, with the rest (0-2) their
-   children aged 2-12.  Adults are 18-40, in a role of the stock camp's ordinary Heathens (0x424AC0: 1 farming, 2
+   A group of 3, 4 or 5 (the owner, 2026-12-05: "new heathens can spawn in groups of 3-5, every 6-8 hours"), at
+   most the options' group_max and as many as the tribe size and the record cap let in (tribe_fit); a group of two
+   or more is a couple on half the arrivals, with the rest (1-3) their children aged 2-12.  Adults are 18-40, in a role of the stock camp's ordinary Heathens (0x424AC0: 1 farming, 2
    research, 4 healing, 5 parenting, 6 building, 0 any) with that camp's skill value, the camp's Faith -38 to -67;
    children role 0 as the camp's children.  Each gets its Arrived record. */
 static const int ARRIVAL_ROLE[6] = { 0, 1, 2, 4, 5, 6 };
@@ -1464,15 +1482,15 @@ static int arrival_child(const unsigned char *mother, const unsigned char *fathe
     return index;
 }
 
-/* `family` (the camp is short of children: keep_children below): a couple with one or two children of theirs, as
-   many as the group size option and the room let in.  `wanted` > 0 (Repair Saves' top-up, below): a group of at
-   most that many (1..4), whatever the group size option.  Returns how many came. */
+/* `family` (the camp is short of children: keep_children below): a couple with children of theirs, as many as the
+   group size option and the room let in.  `wanted` > 0 (Repair Saves' top-up, below): a group of at most that many
+   (1..HE_GROUP_MAX), whatever the group size option.  Returns how many came. */
 static int arrive_group(int family, int wanted) {
-    int made[4], n = 0, size, roll = he_below(100), i, couple;
+    int made[HE_GROUP_MAX], n = 0, size, i, couple;
     char words[64];
-    size = family ? 3 + (roll >= 50) : roll < 40 ? 1 : roll < 70 ? 2 : roll < 90 ? 3 : 4;
+    size = HE_GROUP_MIN + he_below(HE_GROUP_MAX - HE_GROUP_MIN + 1);
     if (wanted > 0) {
-        size = wanted > 4 ? 4 : wanted;
+        size = wanted > HE_GROUP_MAX ? HE_GROUP_MAX : wanted;
     } else if (size > g_group_max) {
         size = g_group_max;
     }
@@ -1508,10 +1526,16 @@ static void arrive(int family) {
     (void)arrive_group(family, 0);
 }
 
+/* No arrivals of any kind after The Last Heathen while "Stop new Heathens arriving after The Last Heathen" is
+   ticked (the owner, 2026-12-05); births, island events and conversions are not touched. */
+static int arrivals_stopped(void) {
+    return g_stop_after_last && puzzle_done(LAST_HEATHEN);
+}
+
 /* An arrival may come now: before The Last Heathen only while a Heathen is alive (the puzzle is solved when none
-   is: never from nothing while it can be); after it, whether or not anyone is. */
+   is: never from nothing while it can be); after it, whether or not anyone is, unless arrivals_stopped(). */
 static int arrival_open(void) {
-    return g_arrivals_tenths > 0 && (puzzle_done(LAST_HEATHEN) || living_heathens() > 0);
+    return g_arrivals_tenths > 0 && !arrivals_stopped() && (puzzle_done(LAST_HEATHEN) || living_heathens() > 0);
 }
 
 /* ---- roles (decision 6) ---------------------------------------------------------------------------------------
@@ -1553,6 +1577,36 @@ static int store_mask(unsigned char *record, int mask) {
     return keep != NULL && keep(record, mask) == 1;
 }
 
+/* THE LATER HOLDERS' TITLES (the owner, 2026-12-05): a Heathen who takes a puzzle Heathen's place once that puzzle
+   is solved is titled "Heathen Tribal Chief", "Heathen Master <job>", "Heathen Master Doctor" or "Heathen Master
+   Parent" -- "Isolan" in place of "Heathen" with the Guardians of Isola Rewrite.  Set through Story Upgrades'
+   Custom Titles (VvfpStorySetCustomTitle) when it is in the game; taken off when the place is given up. */
+static const char *master_title(int role) {
+    static const char *const HEATHEN[6] = { "Heathen Master Doctor", "Heathen Tribal Chief",
+        "Heathen Master Scientist", "Heathen Master Builder", "Heathen Master Farmer", "Heathen Master Parent" };
+    static const char *const ISOLAN[6] = { "Isolan Master Doctor", "Isolan Tribal Chief",
+        "Isolan Master Scientist", "Isolan Master Builder", "Isolan Master Farmer", "Isolan Master Parent" };
+    if (role < 12 || role > 17) {
+        return NULL;
+    }
+    return vv5_guardians_of_isola() ? ISOLAN[role - 12] : HEATHEN[role - 12];
+}
+
+static void set_title(unsigned char *record, const char *words) {
+    HMODULE story = GetModuleHandleA(HE_STORY_DLL);
+    he_set_title_fn title = story != NULL ? (he_set_title_fn)(void *)GetProcAddress(story, HE_TITLE_EXPORT) : NULL;
+    if (title != NULL) {
+        (void)title(HA_GAME, rec_index(record), words);
+    }
+}
+
+/* The Heathen Doctor's (12) or the Heathen Mommy's (17) place this Heathen holds as a later "Master" (role 0 on the
+   record: the game's puzzles never look at them), else 0. */
+static int master_place(const unsigned char *record) {
+    unsigned int who = identity(record);
+    return known_find(who, KIND_MASTER_DOCTOR) >= 0 ? 12 : known_find(who, KIND_MASTER_PARENT) >= 0 ? 17 : 0;
+}
+
 /* The Chief or a Master in `role` (13-16) is wanted -- its holder died once its puzzle was solved, or (after The
    Last Heathen) the regrown camp has none: the eldest living adult ordinary Heathen of either sex (roles 0-11,
    holding no role; the owner: every later holder "can be any sex") takes it -- the real role after The Last
@@ -1572,7 +1626,8 @@ static int pass_role(int role, const unsigned char *dead) {
     for (i = 0; i < g_slots; ++i) {
         unsigned char *r = rec_at((int)i);
         if (r != dead && r[R_FACTION] != 0 && living(r) && i32(r, R_AGE) >= ADULT && i32(r, R_ROLE) >= 0
-            && i32(r, R_ROLE) <= 11 && held_role(r) == 0 && (role == 13 || !elder(r))   /* a Master is never an elder */
+            && i32(r, R_ROLE) <= 11 && held_role(r) == 0 && master_place(r) == 0
+            && (role == 13 || !elder(r))   /* a Master is never an elder */
             && (heir == NULL || i32(r, R_AGE) > i32(heir, R_AGE))) {
             heir = r;
         }
@@ -1589,21 +1644,16 @@ static int pass_role(int role, const unsigned char *dead) {
         *(int *)(heir + R_ROLE) = role;
         heir[R_ORANGE] = 0;
         heir[R_RED] = 0;
+    } else if (store_mask(heir, role == 13 ? MASK_STORE_CHIEF : MASK_STORE_PURPLE)) {
+        heir[R_ORANGE] = 0;
+        heir[R_RED] = 0;
     } else {
-        HMODULE story = GetModuleHandleA(HE_STORY_DLL);
-        he_set_title_fn title = story != NULL ? (he_set_title_fn)(void *)GetProcAddress(story, HE_TITLE_EXPORT) : NULL;
-        if (store_mask(heir, role == 13 ? MASK_STORE_CHIEF : MASK_STORE_PURPLE)) {
-            heir[R_ORANGE] = 0;
-            heir[R_RED] = 0;
-        } else {
-            heir[R_ORANGE] = role != 13;
-            heir[R_RED] = role == 13;
-        }
-        known_put(identity(heir), KIND_ROLE + (unsigned int)(role - 13));
-        if (title != NULL) {
-            (void)title(HA_GAME, rec_index(heir), vv5_role_title(role));   /* the original's own title */
-        }
+        heir[R_ORANGE] = role != 13;
+        heir[R_RED] = role == 13;
     }
+    /* kept in the file for the title too (roles_follow takes it off at a conversion) */
+    known_put(identity(heir), KIND_ROLE + (unsigned int)(role - 13));
+    set_title(heir, master_title(role));                /* "Heathen Tribal Chief", "Heathen Master ..." */
     log_role(rec_index(heir), role);
     return 1;
 }
@@ -1703,6 +1753,7 @@ static void evo_pass(void) {
     if (g_file_slot == 0 || g_couple_blocked) {
         return;                            /* the village's couples are not known yet */
     }
+    clock_follow();                        /* a Time Warp's or a time skip's units too */
     roles_follow();
     retire_elders();                       /* the elders give their places to younger ones (not the Chief) */
     couples_refresh();
@@ -1723,6 +1774,36 @@ static void evo_pass(void) {
     }
 }
 
+/* THE VILLAGE'S CLOCK (heathen_evo.h section 2): the units the age credit gives the first living record (credit()),
+   and the units its age moved by any other path -- an Origins Time Warp or the Story / Cheat Upgrades' time skip
+   write the ages themselves, past the age credit (#850) -- so the timers run through every kind of catch-up.  A
+   record that is not the one last seen, or whose age went down, starts the count afresh. */
+static void clock_follow(void) {
+    const unsigned char *r;
+    int actual;
+    unsigned int who;
+    if (g_clock_index < 0 || (unsigned int)g_clock_index >= g_slots) {
+        g_clock_who = 0u;
+        return;
+    }
+    r = rec_at(g_clock_index);
+    if (!living(r)) {
+        g_clock_who = 0u;
+        return;
+    }
+    who = identity(r);
+    actual = i32(r, R_AGE) + g_clock_pending;          /* the credit adds its own units after this look */
+    if (who == g_clock_who && actual > g_clock_expect) {
+        unsigned int i, jump = (unsigned int)(actual - g_clock_expect);
+        g_clock_units += jump;
+        for (i = 0; i < 256u; ++i) {
+            g_credit_since[i] += jump;             /* a Time Warp or a time skip writes every age at once */
+        }
+    }
+    g_clock_who = who;
+    g_clock_expect = actual;
+}
+
 /* The dead Heathen Mommy's own infant's other parent (gone() keeps it for her replacement's). */
 static char g_mommy_parent_name[R_PARENT_NAME_CAP + 1];
 static int g_mommy_parent_head, g_mommy_parent_body;
@@ -1740,6 +1821,7 @@ static void forget_village_evo(void) {
     g_mommy_parent_head = g_mommy_parent_body = 0;
     g_clock_index = -1;
     g_clock_units = 0;
+    g_clock_who = 0u;
 }
 
 /* The Heathen Mommy's infant, as the restored puzzle makes her carry it: one infant by the game's own conception
@@ -1847,7 +1929,7 @@ static unsigned char *younger_successor(const unsigned char *elder_one, int any_
         unsigned char *r = rec_at((int)i);
         int role = i32(r, R_ROLE);
         if (r == elder_one || r[R_FACTION] == 0 || !living(r) || i32(r, R_AGE) < ADULT || elder(r)
-            || role < 0 || role > 11 || held_role(r) != 0 || i32(r, R_PREGNANT) != 0) {
+            || role < 0 || role > 11 || held_role(r) != 0 || master_place(r) != 0 || i32(r, R_PREGNANT) != 0) {
             continue;
         }
         if (role == 0) {
@@ -1901,6 +1983,8 @@ static int retire(unsigned char *old) {
             return 0;
         }
         *(int *)(old + R_ROLE) = 0;
+        known_drop(identity(old), KIND_ROLE + (unsigned int)(role - 13));
+        clear_show_title(old);                      /* a later holder's "Heathen Master ..." goes with the role */
         log_retired(rec_index(old), role);
         return pass_role(role, old);
     }
@@ -1979,11 +2063,31 @@ static int replace(int role, unsigned char orange, unsigned char red) {
     int puzzle = puzzle_of_role(role);
     if (puzzle != 0 && !puzzle_done(puzzle)) {
         index = create_role(role);
+    } else if (role == 12 || role == 17) {
+        index = create_ordinary(0, 0, 0);              /* either sex (the owner) */
     } else {
         index = create_ordinary(puzzle != 0 ? 0 : role, orange, red);
     }
     if (index < 0) {
         return 0;
+    }
+    if (puzzle != 0 && puzzle_done(puzzle) && (role == 12 || role == 17)) {
+        /* The owner, 2026-12-05: once the puzzle is solved its Heathen's place is taken by a "Heathen Master Doctor"
+           (the Doctor's purple mask, Healing 90) or a "Heathen Master Parent" (the Mommy's blue mask, Parenting 70,
+           with an infant), who lives, ages and has babies as any Heathen. */
+        unsigned char *r = rec_at(index);
+        if (role == 12) {
+            ((unsigned int *)(r + R_SKILLS))[2] = FLOAT_90;
+            (void)store_mask(r, MASK_STORE_PURPLE);
+            known_put(identity(r), KIND_MASTER_DOCTOR);
+        } else {
+            ((unsigned int *)(r + R_SKILLS))[1] = 0x428C0000u;   /* 70 */
+            mommy_infant(r);
+            *(int *)(r + R_PREGNANT) = i32(r, R_AGE) > 0 ? i32(r, R_AGE) : 1;   /* born as a believer's, 2 years on */
+            known_put(identity(r), KIND_EXPECTING);
+            known_put(identity(r), KIND_MASTER_PARENT);
+        }
+        set_title(r, master_title(role));
     }
     /* the words in the Guardians of Isola wording with the rewrite on (shared/isolan_log_words.h) */
     tell_arrived(index, replaced_words());
@@ -2036,7 +2140,7 @@ static int camp_child(const unsigned char *r) {
 }
 
 static int children_replaced_now(void) {
-    return g_evo && (!puzzle_done(LAST_HEATHEN) || g_arrivals_tenths > 0);
+    return g_evo && (!puzzle_done(LAST_HEATHEN) || (g_arrivals_tenths > 0 && !g_stop_after_last));
 }
 
 static int replace_child(int role, int orange, int red) {
@@ -2188,8 +2292,17 @@ static int gone(unsigned char *record, int how, int cause) {
     int index = rec_index(record);
     int body = how == HA_DIED && keeps_body(record);
     int held = g_evo ? held_role(record) : 0;
+    int place = g_evo ? master_place(record) : 0;
     if (held != 0 && (role < 13 || role > 16)) {
         (void)store_mask(record, MASK_STORE_BLUE);   /* a role for show: its stored mask goes with it */
+    }
+    if (place != 0) {
+        /* a Heathen Master Doctor or Parent: the place is taken again, as the puzzle Heathen's was */
+        known_drop(identity(record), place == 12 ? KIND_MASTER_DOCTOR : KIND_MASTER_PARENT);
+        if (place == 12) {
+            (void)store_mask(record, MASK_STORE_BLUE);
+        }
+        role = place;
     }
     if (g_evo) {
         purple_gone(record);                         /* a purple master's mask too */
@@ -2860,10 +2973,11 @@ void __stdcall VvfpStartup(int game, unsigned int shipped) {
         g_arrivals_tenths = vvfp_read_tenths(HE_FILE_ARRIVALS, HE_ARRIVALS_DEFAULT, HE_ARRIVALS_MIN, HE_ARRIVALS_MAX);
         g_mask_orange = he_option(HE_OPT_MASK_ORANGE, HE_MASK_ORANGE_DEFAULT, 0, 100);
         g_mask_red = he_option(HE_OPT_MASK_RED, HE_MASK_RED_DEFAULT, 0, 100 - g_mask_orange);
-        g_group_max = he_option(HE_OPT_GROUP_MAX, HE_GROUP_MAX_DEFAULT, 1, 4);
+        g_group_max = he_option(HE_OPT_GROUP_MAX, HE_GROUP_MAX_DEFAULT, 1, HE_GROUP_MAX);
         g_room = he_option(HE_OPT_ROOM, HE_ROOM_DEFAULT, HE_ROOM_MIN, HE_ROOM_MAX);
         g_tribe_max = he_option(HE_OPT_TRIBE_MAX, 0, 0, 256);
         g_change_tenths = (unsigned int)he_option(HE_OPT_CHANGE, HE_CHANGE_DEFAULT, 1, 100);
+        g_stop_after_last = he_option(HE_OPT_STOP_AFTER_LAST, HE_STOP_AFTER_LAST_DEFAULT, 0, 1);
         g_he_seed ^= GetTickCount() ^ (GetCurrentProcessId() << 16);
         if (g_he_seed == 0u) {
             g_he_seed = 0x6D2B79F5u;

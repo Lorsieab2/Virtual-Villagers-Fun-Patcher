@@ -131,6 +131,8 @@ if step == "set":
             app.heathen_arrivals_var.set(2.5)
             next(w for w in ticks if str(w.cget("text")) == gui.HEATHEN_ARRIVALS_TICK).invoke()
             next(w for w in ticks if str(w.cget("text")) == gui.HEATHEN_KEEP_BLUE_LABEL).invoke()
+            # "Stop new Heathens arriving after The Last Heathen" (ticked unless chosen): unticked
+            next(w for w in ticks if str(w.cget("text")) == gui.HEATHEN_STOP_AFTER_LAST_LABEL).invoke()
             # the tribe size (the owner, 2026-11-28): ticked at 60, room 25, the pace 2x
             next(w for w in ticks if str(w.cget("text")) == gui.HEATHEN_TRIBE_TICK).invoke()
             app.heathen_tribe_var.set(60)
@@ -250,9 +252,9 @@ class PatchSettingsWindows(unittest.TestCase):
                     self.assertIn("Show Player Events...", window["buttons"])
                 elif key == "vv5_heathen_tribe_evolution":
                     # births, arrivals, show actions, tribe size, the pace and the room: six sliders; the show
-                    # percent's, the tribe size's and the room's boxes; three ticks
+                    # percent's, the tribe size's and the room's boxes; four ticks
                     self.assertEqual((window["scales"], window["spinboxes"], window["fonts"]), (6, 3, 0))
-                    self.assertEqual(len(window["ticks"]), 3)
+                    self.assertEqual(len(window["ticks"]), 4)
                 elif key.endswith("_sharp_picture"):
                     # the 4K filter: bars or stretch, a choice with no slider, number box or font box
                     self.assertEqual((window["scales"], window["spinboxes"], window["fonts"]), (0, 0, 0))
@@ -287,12 +289,13 @@ class PatchSettingsWindows(unittest.TestCase):
     def test_the_heathen_settings_save_and_come_back(self):
         saved = self.set["saved"]
         self.assertEqual((saved["heathen_tribe_births_multiplier"], saved["heathen_arrivals_multiplier"],
-                          saved["heathen_show_percent"], saved["heathen_keep_blue"]), (0.5, 2.5, 40, True))
+                          saved["heathen_show_percent"], saved["heathen_keep_blue"],
+                          saved["heathen_stop_after_last"]), (0.5, 2.5, 40, True, False))
         self.assertEqual((saved["heathen_tribe_max"], saved["heathen_room_kept"], saved["heathen_change_multiplier"]),
                          (60, 25, 2))
         self.assertEqual(self.read["heathen"], {"births": 0.5, "arrivals": 2.5, "show_percent": 40,
-                                                "keep_blue": True, "tribe_max": 60, "room_kept": 25, "change": 2,
-                                                "busyness": "normal"},
+                                                "keep_blue": True, "stop_after_last": False, "tribe_max": 60,
+                                                "room_kept": 25, "change": 2, "busyness": "normal"},
                          "read back and handed to the next patch")
 
     def test_the_preferred_skin_tone_saves_and_comes_back(self):

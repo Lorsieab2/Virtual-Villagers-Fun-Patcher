@@ -31,7 +31,9 @@
                            mask_orange_percent  (default 10)  arrivals and newborns 85% blue, 10% orange,
                            mask_red_percent     (default 5)   5% red (the owner, 2026-12-04: "mmm change the
                                                               odds: 10% yellow 5% red"; decision 7 was 90/7/3);
-                           group_max            (default 4)   decision 5: an arrival is a group of 1..group_max;
+                           group_max            (default 5)   the most Heathens in one arrival, 1..5 (the owner,
+                                                 2026-12-05: "new heathens can spawn in groups of 3-5"; a
+                                                 group of 3..5, cut to group_max);
                            sick_floor           (default 21)  decision 8 (W-B): a sick Heathen's health floor;
                            show_percent         (default 0 = W-B's own choice)  W-B's show-action mix;
                            tribe_max            (default 0 = off)  the owner, 2026-11-28: "Heathen tribe size", the
@@ -43,7 +45,12 @@
                                                  conceptions, births and arrivals of Heathens always leave free
                                                  (HE_ROOM_MIN .. HE_ROOM_MAX);
                            change_tenths        (default 10 = 1x)  "How often the tribe changes", 1..100 tenths:
-                                                 scales the growth rolls while tribe_max is on;
+                                                 scales both timers' waits (2x half as long);
+                           stop_after_last      (default 1)   "Stop new Heathens arriving after The Last Heathen"
+                                                 (the owner, 2026-12-05: "Default Patches: ON. Owner's
+                                                 Defaults: OFF."): 1, no arrivals at all once The Last
+                                                 Heathen is solved -- the timer's groups, the Repair top-up
+                                                 and grown camp children's replacements; births go on;
                            busyness            (default 2)   W-B's pace: 1 Quiet, 2 Normal, 3 Lively --
                                                 how many Heathens may be out at once, how often each goes;
                            away_max             (default 0)   W-B: at most this many away (0: from busyness);
@@ -56,21 +63,31 @@
                                                 out doing things"), Lively 35).
                          W-D need not write the file: every default is the owner's decision.
 
-   2. THE RATES (W-A; decision 4, the owner's of 2026-11-28).  Every roll is drawn from the companion's own xorshift
-      (slider_scale.h's rule), never the game's rand 0x403660.  b, a, c = the births, arrivals and change sliders in
-      tenths; one roll of each a unit of the village's clock (the age credit of the first living record).  A unit is
-      6 real minutes on Normal.
-        Conceptions (a visible embrace, then the conception): tribe_max off, NONE (the owner, 2026-11-28:
-                  "heathen tribe growth off = no conceptions (new heathens can still spawn from random island
-                  events)"; babies already on the way are still born).  tribe_max on, b x c x F (doubled while short
-                  of children) in HE_CONCEIVE_UNITS x 10 x 10 x 100, F the growth factor below: about one for the
-                  whole tribe every 60 units (6 real hours on Normal: "1-2 conceptions every 6-12 hours") at 1x.
-        Arrivals: tribe_max off, 1 in HE_ARRIVAL_ROLL / a (one every 480 units, 48 hours, at 1x; a = 0 none).
-                  tribe_max on, a x c x F in HE_ARRIVE_UNITS_SIZED x 10 x 10 x 100 (one every 120 units at 1x), so
-                  with every slider at 1x something new comes to the camp about every 40 units (4 hours: "every 2-6
-                  hours"), every 60 units with arrivals off.
-        F (0..100): 100 while the camp is HE_SLOWING_SHARE of tribe_max or more (at least 3) below the limit, then
-                  falling in step to 0 at the limit, so the camp settles at it.
+   2. THE TIMERS (W-A; the owner, 2026-12-05, in place of decision 4's per-unit rolls).  Every number is drawn from
+      the companion's own xorshift (slider_scale.h's rule), never the game's rand 0x403660.  b, a, c = the births,
+      arrivals and change sliders in tenths.  Time is the village's clock: the age of the first living record, so
+      the live age credit, the load-time catch-up and a Time Warp all move it.  A unit is 6 real minutes on Normal:
+      HE_UNITS_PER_HOUR = 10 (the age credit 0x46FE90: seconds / 60 at 0x470060..0x470069, times the record's
+      +0x1CC8 rate, divided by the game speed [game +0x17D7C] at 0x470071 -- 6 on Normal, 3 Fast, 10 Slow).
+        Births: "heathens should have 1-2 babies every 6-20 hours".  A wait of HE_BIRTH_WAIT_MIN..MAX units at 1x
+                  (6-20 hours), x 10 / b x 10 / c; when it runs out, 1 or 2 conceptions (50/50) are due, each an
+                  eligible pair's (the couple and kinship rules) -- a pair already embracing first -- within the
+                  tribe size and the room kept for believers; then the next wait.  A due conception with no
+                  eligible pair, no room or the tribe at its size waits (the timer with it) until it can be made.
+                  The timer stands still while the village's food is 0 or less (a famine) and while tribe_max is
+                  off (the owner, 2026-11-28: "heathen tribe growth off = no conceptions"; babies already on the
+                  way are still born).
+        Arrivals: "new heathens can spawn in groups of 3-5, every 6-8 hours".  tribe_max on: a wait of
+                  HE_ARRIVE_WAIT_MIN..MAX units at 1x (6-8 hours), x 10 / a x 10 / c; when it runs out, a group of
+                  HE_GROUP_MIN..HE_GROUP_MAX (cut to group_max, then to the tribe size and the room kept for
+                  believers: none when the camp is full), then the next wait.  About half the groups are a couple
+                  with their children aged 2-12 (every group while the camp is short of children).  Before The
+                  Last Heathen a group comes only while a Heathen is alive; after it, to an empty camp too, unless
+                  stop_after_last is 1 (then none after it).  a = 0:
+                  no arrivals, the timer stands still.  tribe_max off (no limit but the records): the old rare
+                  roll, 1 in HE_ARRIVAL_ROLL / a a unit (one group every 480 units, 48 hours, at 1x).
+      A long catch-up runs every due wait in turn (the catch-up conceives at once), so a long time away brings what
+      the same time played would, within the caps.  The waits left are kept in the tribe file (section 5).
 
    3. THE BRIDGE EXPORTS.
 
@@ -168,14 +185,19 @@
 #define HE_OPT_OUT_PERCENT "out_percent"
 #define HE_MASK_ORANGE_DEFAULT 10
 #define HE_MASK_RED_DEFAULT 5
-#define HE_GROUP_MAX_DEFAULT 4
+#define HE_GROUP_MAX_DEFAULT 5
 #define HE_SICK_FLOOR_DEFAULT 21
 
-/* ---- 2. rates ---------------------------------------------------------------------------------------------- */
-#define HE_CONCEIVE_UNITS 60u            /* one conception for the tribe in 60 units at 1x (6 h on Normal) */
+/* ---- 2. timers --------------------------------------------------------------------------------------------- */
+#define HE_UNITS_PER_HOUR 10u            /* a unit is 6 real minutes on Normal (0x46FE90) */
+#define HE_BIRTH_WAIT_MIN 60u            /* 6 hours: "1-2 babies every 6-20 hours" */
+#define HE_BIRTH_WAIT_MAX 200u           /* 20 hours */
+#define HE_BIRTHS_DUE_MAX 2u             /* 1 or 2 conceptions when the wait runs out */
+#define HE_ARRIVE_WAIT_MIN 60u           /* 6 hours: "groups of 3-5, every 6-8 hours" */
+#define HE_ARRIVE_WAIT_MAX 80u           /* 8 hours */
+#define HE_GROUP_MIN 3                   /* a group of 3..5 */
+#define HE_GROUP_MAX 5
 #define HE_ARRIVAL_ROLL 4800u            /* 480 units x 10 tenths (tribe_max off) */
-#define HE_ARRIVE_UNITS_SIZED 120u       /* one arrival in 120 units at 1x (tribe_max on) */
-#define HE_SLOWING_SHARE 5               /* growth slows over the last fifth of tribe_max */
 #define HE_ROOM_KEPT 10                  /* the fewest records ever left free (the game's own creator never runs out) */
 #define HE_ROOM_MIN 10
 #define HE_ROOM_MAX 100
@@ -186,6 +208,8 @@
 #define HE_OPT_TRIBE_MAX "tribe_max"
 #define HE_OPT_ROOM "room_kept"
 #define HE_OPT_CHANGE "change_tenths"
+#define HE_OPT_STOP_AFTER_LAST "stop_after_last"   /* 1: no arrivals after The Last Heathen (births go on) */
+#define HE_STOP_AFTER_LAST_DEFAULT 1               /* the owner, 2026-12-05: ON unless Owner's Defaults */
 /* The litter: the believers' own conception 0x465E00 sets it (0x465ECD..0x465F2D): one, unless Medicine is 3, then
    rand(100) < 7 a multiple birth, of which rand(100) < 25 triplets (1.75%), else twins (5.25%). */
 /* Masks (the owner, 2026-11-28; fixed rules): at most HE_MASK_CAP orange and HE_MASK_CAP red Heathens (or the stock
@@ -208,6 +232,12 @@
 #define HE_LIFE_DIES 4
 #define HE_LIFE_STARVED 8
 typedef int (__stdcall *he_life_unit_fn)(unsigned char *record, int flags);
+/* VvfpHeathenLifeEmbracing (OPTIONAL, exported by Heathen Life when it shows the parents' look-only embraces): the
+   record index of the Heathen that the Heathen in record `index` is embracing now, or -1.  Heathen Aging asks it
+   only when the births' timer is due, to prefer a pair already embracing; it never makes a conception of its own
+   (the owner, 2026-12-05: embraces never raise the birth rate).  Missing: no pair is preferred. */
+#define HE_LIFE_EMBRACING_EXPORT "VvfpHeathenLifeEmbracing"
+typedef int (__stdcall *he_embracing_fn)(int index);
 
 #define HE_AGING_DLL "VVFP Heathen Aging.dll"
 #define HE_AGING_COUPLE_EXPORT "VvfpHeathenAgingCoupleOf"
@@ -250,7 +280,7 @@ typedef void (__stdcall *he_role_fn)(int game, int index, int role);
 typedef int (__stdcall *he_set_title_fn)(int game, int index, const char *title);
 
 /* The Arrived record's "How:" of a new arrival (decision 5), in both wordings (the Guardians of Isola Rewrite:
-   native/shared/isolan_log_words.h; every reader takes both).  "%d" is the number of the others (1..3). */
+   native/shared/isolan_log_words.h; every reader takes both).  "%d" is the number of the others (1..4). */
 #define HE_ARRIVED_ALONE_HEATHEN "Arrived at the Heathen camp"
 #define HE_ARRIVED_ALONE_ISOLAN "Arrived at the Isolan camp"
 #define HE_ARRIVED_GROUP_HEATHEN "Arrived at the Heathen camp with %d other%s"
@@ -272,13 +302,22 @@ typedef struct {
 } he_couple;
 
 /* The tribe (W-A; the owner, 2026-11-28): Data\Heathen Tribe\Heathen Tribe - Save <S>.dat
-       header  HE_TRIBE_MAGIC 'VHT1', HE_TRIBE_VERSION 1, game 5, count (HE_TRIBE_WORDS), slot   (20 bytes; slot at +16)
+       header  HE_TRIBE_MAGIC 'VHT1', HE_TRIBE_VERSION 2, game 5, count (HE_TRIBE_WORDS), slot   (20 bytes; slot at +16)
        the words: the orange Rascals' cap (1 or 2), the red Rascals' cap (1 or 2), then the identity of the purple
-                  master of each skill (Farming, Parenting, Healing, Research, Building, Devotion; 0 none). */
+                  master of each skill (Farming, Parenting, Healing, Research, Building, Devotion; 0 none); then
+                  (version 2, the owner, 2026-12-05: the timers survive a reload) the units left of the births'
+                  wait (0: none drawn yet), the units left of the arrivals' wait (0: none drawn yet), and the
+                  conceptions due and not yet made (0..HE_BIRTHS_DUE_MAX).
+       A version 1 file (8 words) is read as it is, its timers not drawn yet, and written back as version 2. */
 #define HE_TRIBE_MAGIC 0x31544856u       /* 'VHT1' */
-#define HE_TRIBE_VERSION 1u
+#define HE_TRIBE_VERSION 2u
+#define HE_TRIBE_VERSION_1 1u
 #define HE_TRIBE_HEADER 20u
-#define HE_TRIBE_WORDS 8u
+#define HE_TRIBE_WORDS 11u
+#define HE_TRIBE_WORDS_1 8u
+#define HE_TRIBE_BIRTH_WAIT 8u           /* the word of each timer */
+#define HE_TRIBE_ARRIVE_WAIT 9u
+#define HE_TRIBE_BIRTHS_DUE 10u
 #define HE_TRIBE_FOLDER "Heathen Tribe"
 #define HE_TRIBE_FILE "Heathen Tribe - Save %d.dat"
 

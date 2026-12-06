@@ -1757,12 +1757,21 @@ of its own:
   Last Heathen while a Heathen woman and man are alive.
 - New Heathens arrive (none unless set): at 1x about one arrival every 48
   real-life hours on Normal, one to four Heathens, sometimes a couple with up
-  to two children, also after The Last Heathen. Newcomers and babies are
+  to two children. After The Last Heathen none arrive while "Stop new
+  Heathens arriving after The Last Heathen" is ticked (in Settings...;
+  ticked unless Owner's Defaults); births go on. Newcomers and babies are
   mostly blue: 85% blue, 10% orange, 5% red.
 - When the Heathen Chief or a Master dies after their puzzle is solved, the
   eldest adult Heathen takes the role: for show until The Last Heathen (the
   role's skills, mask and title), the real role after it. Any sex after the
   first. A show Chief who joins your tribe becomes a real Retired Chief.
+- When the Heathen Doctor or the Heathen Mommy dies after their puzzle is
+  solved, a new Heathen takes the place before The Last Heathen: a Heathen
+  Master Doctor (purple mask) or a Heathen Master Parent (blue mask, with an
+  infant). With Story / Cheat Upgrades the later holders are titled Heathen
+  Tribal Chief, Heathen Master Scientist, Builder or Farmer, Heathen Master
+  Doctor and Heathen Master Parent ("Isolan" with the Guardians of Isola
+  Rewrite).
 - Heathens fall sick by the believers' rule; ordinary Heathens with Healing
   skill heal them, never the puzzle's Heathen Doctor; with nobody able they
   get well on their own. A sick Heathen rests at the camp, or at the
@@ -1798,7 +1807,8 @@ of its own:
   place at once in the same role and mask: the Rascal, the camp's orange-
   masked child, is replaced by a new Rascal. Couples' babies and arrivals'
   children are not replaced. After The Last Heathen only while New Heathen
-  Arrivals is above 0.
+  Arrivals is above 0 and "Stop new Heathens arriving after The Last
+  Heathen" is unticked.
 - At the game's elder age (55, later with Medicine) a Heathen with a camp role
   or a puzzle role (the Heathen Doctor, a Master, the Heathen Mommy) retires to
   the encampment and the eldest younger adult takes the role, with the
@@ -1818,7 +1828,8 @@ of its own:
 Every Heathen record in the logs is marked as a Heathen. Heathens never count
 in the Village Statistics. Heathens always leave 10 villager records free.
 Its Settings... button holds 0.1-10x Heathen Tribe Births, 0-10x New Heathen
-Arrivals (tick "New Heathens arrive"), the share of show actions, Keep
+Arrivals (tick "New Heathens arrive"), Stop new Heathens arriving after The
+Last Heathen (ticked unless Owner's Defaults), the share of show actions, Keep
 every new Heathen blue and how busy the Heathens are (Quiet, Normal or
 Lively); patch again after changing them. It replaces "Heathen
 Tribe Ages, Dies and Has Children", "All Heathens Leave Skeletons" and

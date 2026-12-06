@@ -41,7 +41,7 @@ REPLACED = {
 }
 
 # Heathen Tribe Expansion and Evolution (v1.35.101; native/shared/heathen_evo.h HE_ARRIVED_*): a new Heathen's
-# Arrived record, "How: Arrived at the Heathen camp", or one of a group, "... with N other(s)" (N 1 to 3); the
+# Arrived record, "How: Arrived at the Heathen camp", or one of a group, "... with N other(s)" (N 1 to 4); the
 # rewrite's "Isolan camp".  Every such record also carries the Heathen Faction line, so no reader counts it.
 ARRIVED_ALONE = {"Arrived at the Heathen camp": "Arrived at the Isolan camp"}
 ARRIVED_GROUP = re.compile(r"^Arrived at the (Heathen|Isolan) camp with ([1-9]\d*) others?$")

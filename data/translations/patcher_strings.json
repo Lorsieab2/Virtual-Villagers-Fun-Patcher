@@ -76095,6 +76095,16 @@
    "notes": "a patcher window"
   },
   {
+   "stem": "vvfp.gui/heathen_evolution.stop_after_last",
+   "english": "Stop new Heathens arriving after The Last Heathen",
+   "games": [
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "Heathen Tribe Expansion and Evolution's Settings window (New Believers)",
+   "notes": "a patcher window"
+  },
+  {
    "stem": "vvfp.gui/heathen_evolution.show",
    "english": "Show actions (% of an idle Heathen's choices):",
    "games": [

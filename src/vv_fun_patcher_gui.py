@@ -248,7 +248,8 @@ PATCH_SETTINGS_ROWS = {
     # Heathen Tribe Expansion and Evolution (New Believers): its two sliders and two options.
     "heathen_tribe_evolution": ("_fill_heathen_evolution_settings",
                                 ("heathen_tribe_births_multiplier", "heathen_arrivals_multiplier",
-                                 "heathen_show_percent", "heathen_keep_blue", "heathen_tribe_max",
+                                 "heathen_stop_after_last", "heathen_show_percent", "heathen_keep_blue",
+                                 "heathen_tribe_max",
                                  "heathen_room_kept", "heathen_change_multiplier", "heathen_busyness")),
     # Sharp Full Screen Picture (4K Filter): black bars or stretch (the owner, 2026-11-27).
     "sharp_picture": ("_fill_sharp_picture_settings", ("sharp_picture_fit",)),
@@ -331,6 +332,9 @@ HEATHEN_SETTINGS_INTRO = (
 HEATHEN_BIRTHS_LABEL = "0.1-10x Heathen Tribe Births:"
 HEATHEN_ARRIVALS_TICK = "New Heathens arrive"
 HEATHEN_ARRIVALS_LABEL = "0-10x New Heathen Arrivals:"
+# The owner, 2026-12-05: "Default Patches: ON. Owner's Defaults: OFF." (a fresh install or a missing saved setting:
+# ON).  Only new arrivals stop once The Last Heathen is solved; births go on.
+HEATHEN_STOP_AFTER_LAST_LABEL = "Stop new Heathens arriving after The Last Heathen"
 HEATHEN_SHOW_LABEL = "Show actions (% of an idle Heathen's choices):"
 HEATHEN_KEEP_BLUE_LABEL = "Keep every new Heathen blue (no orange or red masks for arrivals and babies)"
 # The owner, 2026-11-28: the tribe's size, the room kept for believers and how often the tribe changes.
@@ -342,7 +346,7 @@ HEATHEN_CHANGE_LABEL = "0.1-10x How Often the Tribe Changes:"
 HEATHEN_BUSY_LABEL = "How busy the Heathens are:"
 HEATHEN_BUSY_NAMES = ("Quiet", "Normal", "Lively")       # HEATHEN_BUSYNESS_CHOICES, in order
 HEATHEN_SETTINGS_TEXTS = (HEATHEN_SETTINGS_INTRO, HEATHEN_BIRTHS_LABEL, HEATHEN_ARRIVALS_TICK, HEATHEN_ARRIVALS_LABEL,
-                          HEATHEN_SHOW_LABEL, HEATHEN_KEEP_BLUE_LABEL, HEATHEN_TRIBE_TICK, HEATHEN_TRIBE_LABEL,
+                          HEATHEN_STOP_AFTER_LAST_LABEL, HEATHEN_SHOW_LABEL, HEATHEN_KEEP_BLUE_LABEL, HEATHEN_TRIBE_TICK, HEATHEN_TRIBE_LABEL,
                           HEATHEN_ROOM_LABEL, HEATHEN_CHANGE_LABEL, HEATHEN_BUSY_LABEL, *HEATHEN_BUSY_NAMES)
 # No Safeguards for Island Events (and Additional Events too) sits under Classic VV Difficulty in the main list (the
 # owner, 2026-11-15), with its title colour -- never ticked by it (off everywhere).
@@ -869,6 +873,12 @@ def saved_heathen_evolution(settings: dict) -> tuple:
     if isinstance(show, bool) or not isinstance(show, int) or show not in HEATHEN_SHOW_PERCENT_RANGE:
         show = HEATHEN_SHOW_PERCENT_DEFAULT
     return births, arrivals, show, settings.get("heathen_keep_blue") is True
+
+
+def saved_heathen_stop_after_last(settings: dict) -> bool:
+    """"Stop new Heathens arriving after The Last Heathen" as a settings file holds it: ticked unless saved unticked
+    (the owner, 2026-12-05: a fresh install or a missing saved setting is ON)."""
+    return not (isinstance(settings, dict) and settings.get("heathen_stop_after_last") is False)
 
 
 def saved_heathen_tribe(settings: dict) -> tuple:
@@ -2022,6 +2032,8 @@ class App(tk.Tk):
             self.heathen_arrivals_var = tk.DoubleVar(value=HEATHEN_ARRIVALS_DEFAULT or HEATHEN_ARRIVALS_OWNERS_DEFAULT)
             self.heathen_show_var = tk.IntVar(value=HEATHEN_SHOW_PERCENT_DEFAULT)
             self.heathen_keep_blue_var = tk.BooleanVar(value=False)
+            # "Stop new Heathens arriving after The Last Heathen" (the owner, 2026-12-05): ticked unless chosen.
+            self.heathen_stop_after_last_var = tk.BooleanVar(value=True)
             self.sharp_picture_fit_var = tk.StringVar(value="bars")   # the 4K filter: bars or stretch
             # The tribe's growth: a tick "Heathen tribe grows" (off unless chosen: no conceptions at all) and the
             # tribe size (50 when first ticked), the room kept for believers (20) and how often the tribe changes (1).
@@ -2354,7 +2366,8 @@ class App(tk.Tk):
         self.solidarity_var.trace_add("write", lambda *_args: self._solidarity_changed())
         # Heathen Tribe Expansion and Evolution's settings (its Settings window): what the patch writes follows them.
         for variable in (self.heathen_births_var, self.heathen_arrivals_on_var, self.heathen_arrivals_var,
-                         self.heathen_show_var, self.heathen_keep_blue_var, self.heathen_tribe_on_var,
+                         self.heathen_show_var, self.heathen_keep_blue_var, self.heathen_stop_after_last_var,
+                         self.heathen_tribe_on_var,
                          self.heathen_tribe_var, self.heathen_room_var, self.heathen_change_var,
                          self.heathen_busy_var):
             variable.trace_add("write", lambda *_args: self._heathen_evolution_changed())
@@ -3818,6 +3831,8 @@ class App(tk.Tk):
             self.heathen_arrivals_var.set(arrivals if arrivals > 0 else HEATHEN_ARRIVALS_OWNERS_DEFAULT)
             self.heathen_show_var.set(show)
             self.heathen_keep_blue_var.set(blue)
+            if hasattr(self, "heathen_stop_after_last_var"):
+                self.heathen_stop_after_last_var.set(saved_heathen_stop_after_last(data))
             tribe, room, change = saved_heathen_tribe(data)
             self.heathen_tribe_on_var.set(tribe > 0)
             self.heathen_tribe_var.set(tribe if tribe > 0 else HEATHEN_TRIBE_MAX_OWNERS_DEFAULT)
@@ -3896,6 +3911,7 @@ class App(tk.Tk):
             "heathen_arrivals_multiplier": App._heathen_arrivals(self),
             "heathen_show_percent": App._heathen_show_percent(self),
             "heathen_keep_blue": App._heathen_keep_blue(self),
+            "heathen_stop_after_last": App._heathen_stop_after_last(self),
             # Sharp Full Screen Picture (4K Filter)'s Settings window.
             "sharp_picture_fit": App._sharp_picture_fit(self),
             "heathen_tribe_max": App._heathen_tribe_max(self),
@@ -4024,6 +4040,13 @@ class App(tk.Tk):
         except (tk.TclError, AttributeError):
             return False
 
+    def _heathen_stop_after_last(self) -> bool:
+        """"Stop new Heathens arriving after The Last Heathen": ticked unless chosen (the owner, 2026-12-05)."""
+        try:
+            return bool(self.heathen_stop_after_last_var.get())
+        except (tk.TclError, AttributeError):
+            return True
+
     def _heathen_tribe_max(self) -> int:
         """"Heathen tribe size": 0 (Off: no conceptions) while "Heathen tribe grows" is unticked, else 10 to 246 (50
         unless moved)."""
@@ -4061,7 +4084,8 @@ class App(tk.Tk):
         set_heathen_evolution(births=App._heathen_births(self), arrivals=App._heathen_arrivals(self),
                               show_percent=App._heathen_show_percent(self), keep_blue=App._heathen_keep_blue(self),
                               tribe_max=App._heathen_tribe_max(self), room_kept=App._heathen_room_kept(self),
-                              change=App._heathen_change(self), busyness=App._heathen_busyness(self))
+                              change=App._heathen_change(self), busyness=App._heathen_busyness(self),
+                              stop_after_last=App._heathen_stop_after_last(self))
 
     def _sharp_picture_fit(self) -> str:
         """The 4K filter's fit: "bars" (the default) or "stretch"."""
@@ -4094,6 +4118,9 @@ class App(tk.Tk):
         self.heathen_arrivals_on_var.set(owners)
         self.heathen_show_var.set(HEATHEN_SHOW_PERCENT_DEFAULT)
         self.heathen_keep_blue_var.set(False)
+        # The owner, 2026-12-05: "Default Patches: ON. Owner's Defaults: OFF."
+        if hasattr(self, "heathen_stop_after_last_var"):
+            self.heathen_stop_after_last_var.set(not owners)
         # The tribe size (the owner, 2026-11-28): Off for players, on at 50 in Owner's Defaults; room 20; 1x.
         self.heathen_tribe_var.set(HEATHEN_TRIBE_MAX_OWNERS_DEFAULT)
         self.heathen_tribe_on_var.set(owners)
@@ -4145,6 +4172,12 @@ class App(tk.Tk):
         arrivals.bind("<Destroy>", lambda event: (event.widget is arrivals) and self._forget_trace(
             self.heathen_arrivals_on_var, trace), add="+")
         grey()
+        # The owner, 2026-12-05: stops new arrivals after The Last Heathen only; births go on.
+        stop = ttk.Frame(frame)
+        stop.pack(fill="x", anchor="w", pady=2)
+        ttk.Checkbutton(stop, text=gui_text(HEATHEN_STOP_AFTER_LAST_LABEL, 5),
+                        variable=self.heathen_stop_after_last_var, command=self._save_settings).pack(side="left")
+        self._help_button(stop, "heathen_stop_after_last").pack(side="left", padx=(4, 0))
         show = ttk.Frame(frame)
         show.pack(fill="x", anchor="w", pady=(6, 2))
         getattr(show.winfo_toplevel(), "_vvfp_closers", []).append(
