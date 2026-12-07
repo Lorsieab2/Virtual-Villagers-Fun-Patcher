@@ -2741,7 +2741,32 @@ static void copy_name(unsigned char *to, const unsigned char *from, unsigned int
 
 static int g_dead_already;                /* catch_dead: the health and the body are the game's, untouched */
 
+/* A mother lost while she carries a Heathen baby this companion conceived -- and so logged, its Conception open in
+   the Births and Conceptions log (log_conception) -- gets the believers' own "Lost before birth" record for it (the
+   owner, 2026-12-06: everything is logged; "Nursing mothers who die will only produce a grave for the mother"):
+   "VVFP Cause of Death.dll" VvfpCauseHeathenBabyLost, in the words of its believer path (cod_lost.inc
+   lost_record: "the mother died / disappeared while nursing; never born").  Only a pregnancy this companion knows
+   it conceived (KIND_EXPECTING); a stock pregnancy the log never opened -- the unsolved puzzle Mommy's, which the
+   stock set-up gives and which never comes through here -- gets none. */
+static void tell_babies_lost(const unsigned char *record, int how) {
+    HMODULE cause;
+    he_baby_lost_fn lost;
+    int litter;
+    if (i32(record, R_PREGNANT) == 0 || known_find(identity(record), KIND_EXPECTING) < 0) {
+        return;
+    }
+    cause = GetModuleHandleA(HE_CAUSE_DLL);
+    lost = cause != NULL ? (he_baby_lost_fn)(void *)GetProcAddress(cause, HE_BABY_LOST_EXPORT) : NULL;
+    litter = i32(record, R_LITTER);
+    if (lost != NULL) {
+        lost(HA_GAME, rec_index(record), litter == 2 || litter == 3 ? litter : 1,
+             how == HA_DIED ? "the mother died while nursing; never born"
+                            : "the mother disappeared while nursing; never born");
+    }
+}
+
 static int gone(unsigned char *record, int how, int cause) {
+    tell_babies_lost(record, how);         /* before anything of hers is cleared */
     known_drop(identity(record), KIND_EXPECTING);
     forget_partner(rec_index(record));     /* before a replacement can take the record */
     if (rec_index(record) >= 0 && rec_index(record) < 256) {
