@@ -177,13 +177,16 @@
         MASKS.  A chase (orange) or a fright (red) is the game's own encounter 0x46E2E0, started by nearness
         (0x471C50, 0x471F70) whatever a Heathen is doing: nothing here stops it, and a Heathen chasing (behaviour
         0x14) or a believer running (0x15, 0x16) is never stopped for a sick look, a doctor's visit or a chat.
+        Once The Last Heathen (25) is solved, every orange or red Heathen behaves as a blue one, its mask still worn
+        (MASKS AFTER THE LAST HEATHEN, below): no chase or fright, the blue rain shelter, bath and drop.
 
    NOT LOGGED.  The believers' logs have no sickness, recovery or skill records, so none are written for Heathens.
    Nothing depends on a Heathen's sex.
 
-   SAFETY.  Six splices (0x46F0BA, 8 bytes; the carry setter's two listener calls 0x466434 and 0x466464, 5 each,
+   SAFETY.  Eight splices (0x46F0BA, 8 bytes; the carry setter's two listener calls 0x466434 and 0x466464, 5 each,
    so a pretend find never reaches a pick-up or release listener; the drop cure's 0x443D1A, 9 (THE DROP CURE, by
-   SITE_DROP); 0x468C3C, 8; 0x468D4D, 7 -- the last two only when
+   SITE_DROP); the meeting's mask test 0x46E32C, 10, and the rain's 0x46EA31, 8 (MASKS AFTER THE LAST HEATHEN);
+   0x468C3C, 8; 0x468D4D, 7 -- the last two only when
    the Statistics row's are not there), stock bytes checked first, all or none (native/shared/install_sites.h).  Every step
    of ours runs under structured exception handling; a fault leaves the stock behaviour.  No debug output; the only
    file written is section 5's training file, and the only text shown is the Details text of section 4. */
@@ -325,6 +328,7 @@
 #define P_IDOL 14
 #define P_KNOWING 4                    /* The Knowing Totem: it opens the lab (the work dispatcher 0x46C75E) */
 #define P_RAINBOW 12                   /* The Rainbow Totem: the warm springs, the pools (the chooser 0x46AA5C) */
+#define P_LAST_HEATHEN 25              /* The Last Heathen (CConvertLastHeathenPuzzle): MASKS AFTER THE LAST HEATHEN */
 
 /* The believers' own water steps (the owner, 2026-12-04: "heathens can swim in bodies of water (lake waterfall springs
    etc)" and "when heathens do their jobs they should use the same animations as our villagers when doing them").
@@ -425,6 +429,7 @@
 #define DROP_DOCTOR 0x443D23u
 #define DROP_MASKS 0x443D4Du
 #define DROP_CURE 0x443DB6u
+#define DROP_TALK 0x443D65u            /* past the mask test: the blue talk pair (6 and 0x27) */
 #define R_ORANGE 0x1CEDu
 #define R_RED 0x1CEEu
 
@@ -564,6 +569,16 @@ static int elder(const unsigned char *record) {   /* 0x46F790 */
 static int puzzle_done(int puzzle) {
     return *(const volatile int *)(UINT_PTR)(G_PUZZLE_PROGRESS + (unsigned int)puzzle * 8u)
         >= *(const volatile int *)(UINT_PTR)(G_PUZZLE_NEEDED + (unsigned int)puzzle * 4u);
+}
+
+/* MASKS AFTER THE LAST HEATHEN (the owner, 2026-12-07: the replacements behave "like blue heathens", then "same for
+   any red and orange heathens. both these rules only take effect after The Last Heathen is complete").  Once puzzle
+   25 is solved every Heathen behaves as a blue one: an orange or red mask is still WORN (the bytes +0x1CED / +0x1CEE
+   are never written, so the tribe's mask floor still counts it) but read as blue -- no chase or scare at the
+   meeting 0x46E2E0 (the splice at 0x46E32C), the rain's shelter as blue (0x46EA31), the pools' blue bathing cells,
+   and a drop cures or talks as on a blue one (0x443D1A).  Before it, everything is as stock. */
+static int masks_blue(void) {
+    return puzzle_done(P_LAST_HEATHEN);
 }
 
 static int raining(void) {
@@ -1830,7 +1845,7 @@ static void look_totem_act(unsigned char *record, int act) {
         break;
     case TA_BATH:
         begin(record, L_HEATHEN_BATH);
-        area = record[R_RED] ? A_BATH_RED : A_BATH;      /* 0x455986..0x45599D */
+        area = record[R_RED] && !masks_blue() ? A_BATH_RED : A_BATH;   /* 0x455986..0x45599D; MASKS AFTER... */
         walk_area(record, area, 0x64);
         then(record, L_HEATHEN_BATH);
         bath_steps(record, area);
@@ -3467,11 +3482,15 @@ __declspec(naked) static void cure_count_stub(void) {
     }
 }
 
-/* 1 when a drop on `record` (a Heathen not the Doctor) is to cure it: ordinary, alive, sick, blue. */
+/* A drop on `record` (a Heathen not the Doctor): 1 to cure it (ordinary, alive, sick, blue), 2 the blue talk pair
+   (0x443D65: an orange or red mask read as blue once The Last Heathen is solved), 0 the stock mask test. */
 static int __cdecl drop_cures(const unsigned char *record) {
     __try {
-        return heathen(record) && ordinary(record) && record[R_SICK] != 0 && record[R_ORANGE] == 0
-            && record[R_RED] == 0;
+        int blue = (record[R_ORANGE] == 0 && record[R_RED] == 0) || (heathen(record) && masks_blue());
+        if (heathen(record) && ordinary(record) && record[R_SICK] != 0 && blue) {
+            return 1;
+        }
+        return blue && heathen(record) && masks_blue() ? 2 : 0;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return 0;
     }
@@ -3480,6 +3499,7 @@ static int __cdecl drop_cures(const unsigned char *record) {
 static const unsigned int g_drop_doctor = DROP_DOCTOR;
 static const unsigned int g_drop_masks = DROP_MASKS;
 static const unsigned int g_drop_cure = DROP_CURE;
+static const unsigned int g_drop_talk = DROP_TALK;
 static int g_drop_result;
 
 /* In place of 0x443D1A's `cmp dword [esi+0x1CFC], 0Ch; jne 0x443D4D` (esi the Heathen). */
@@ -3495,13 +3515,89 @@ __declspec(naked) static void drop_stub(void) {
         add esp, 4
         mov dword ptr [g_drop_result], eax
         popad
-        cmp dword ptr [g_drop_result], 0
-        jne cure
+        cmp dword ptr [g_drop_result], 1
+        je cure
+        cmp dword ptr [g_drop_result], 2
+        je talk
         jmp dword ptr [g_drop_masks]
     cure:
         jmp dword ptr [g_drop_cure]
+    talk:
+        jmp dword ptr [g_drop_talk]
     }
 }
+
+/* ---- MASKS AFTER THE LAST HEATHEN: the meeting and the rain ------------------------------------------------------
+   The meeting 0x46E2E0 (ecx the Heathen's record, esi the believer; reached through a pointer, no direct call): at
+   0x46E32C `mov al, [ecx+0x1CED]; test al, al; jne 0x46E346` -- orange chases (behaviour 0x14, the believer 0x15),
+   then 0x46E336 tests red (it scares, 0x16); both 0 go to 0x46E3E0, "no meeting".  The rain's shelter (ecx a
+   record, ebx 0) at 0x46EA31 `cmp [ecx+0x1CED], bl; je 0x46EA42`: blue shelters (0x46EA42), orange only in weather
+   5 (0x46EA39).  Once masks_blue(), both go the blue way; before it, the stock instructions run unchanged. */
+#define SITE_MEET 0x46E32Cu
+#define MEET_ORANGE 0x46E346u
+#define MEET_RED_TEST 0x46E336u
+#define MEET_NONE 0x46E3E0u
+#define SITE_RAIN 0x46EA31u
+#define RAIN_SHELTER 0x46EA42u
+#define RAIN_ORANGE 0x46EA39u
+static const unsigned int g_meet_orange = MEET_ORANGE;
+static const unsigned int g_meet_red_test = MEET_RED_TEST;
+static const unsigned int g_meet_none = MEET_NONE;
+static const unsigned int g_rain_shelter = RAIN_SHELTER;
+static const unsigned int g_rain_orange = RAIN_ORANGE;
+static int g_masks_result;
+
+static int __cdecl masks_read_blue(const unsigned char *record) {
+    __try {
+        return heathen(record) && masks_blue();
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 0;
+    }
+}
+
+/* In place of 0x46E32C's 10 bytes. */
+__declspec(naked) static void meet_stub(void) {
+    __asm {
+        pushad
+        push ecx
+        call masks_read_blue
+        add esp, 4
+        mov dword ptr [g_masks_result], eax
+        popad
+        cmp dword ptr [g_masks_result], 0
+        jne blue
+        mov al, byte ptr [ecx + 0x1CED]
+        test al, al
+        jne orange
+        jmp dword ptr [g_meet_red_test]
+    orange:
+        jmp dword ptr [g_meet_orange]
+    blue:
+        jmp dword ptr [g_meet_none]
+    }
+}
+
+/* In place of 0x46EA31's 8 bytes. */
+__declspec(naked) static void rain_stub(void) {
+    __asm {
+        cmp byte ptr [ecx + 0x1CED], bl
+        je shelter
+        pushad
+        push ecx
+        call masks_read_blue
+        add esp, 4
+        mov dword ptr [g_masks_result], eax
+        popad
+        cmp dword ptr [g_masks_result], 0
+        jne shelter
+        jmp dword ptr [g_rain_orange]
+    shelter:
+        jmp dword ptr [g_rain_shelter]
+    }
+}
+
+static const unsigned char MEET_STOCK[10] = { 0x8A, 0x81, 0xED, 0x1C, 0x00, 0x00, 0x84, 0xC0, 0x75, 0x10 };
+static const unsigned char RAIN_STOCK[8] = { 0x38, 0x99, 0xED, 0x1C, 0x00, 0x00, 0x74, 0x09 };
 
 static const unsigned char DROP_STOCK[9] = { 0x83, 0xBE, 0xFC, 0x1C, 0x00, 0x00, 0x0C, 0x75, 0x2A };
 
@@ -3537,7 +3633,7 @@ static int cure_guard(vvfp_site_write *sites) {
 
 /* Called once by the patcher's start-up chain before WinMain. */
 void __stdcall VvfpStartup(int game, unsigned int shipped) {
-    vvfp_site_write sites[6];
+    vvfp_site_write sites[8];
     unsigned int manager_rva;
     int guard;
     (void)shipped;
@@ -3563,7 +3659,7 @@ void __stdcall VvfpStartup(int game, unsigned int shipped) {
     if (g_seed == 0u) {
         g_seed = 0x9E3779B9u;
     }
-    guard = cure_guard(&sites[4]);
+    guard = cure_guard(&sites[6]);
     if (guard < 0) {
         return;                                           /* all or none: People Cured could not be guarded */
     }
@@ -3571,7 +3667,9 @@ void __stdcall VvfpStartup(int game, unsigned int shipped) {
     vvfp_site_branch(&sites[1], SITE_PICKUP, 5, PICKUP_STOCK, 0xE8, (const void *)pickup_stub);
     vvfp_site_branch(&sites[2], SITE_RELEASE, 5, RELEASE_STOCK, 0xE8, (const void *)release_stub);
     vvfp_site_branch(&sites[3], SITE_DROP, 9, DROP_STOCK, 0xE9, (const void *)drop_stub);
-    if (vvfp_install_sites(sites, 4 + guard)) {
+    vvfp_site_branch(&sites[4], SITE_MEET, 10, MEET_STOCK, 0xE9, (const void *)meet_stub);
+    vvfp_site_branch(&sites[5], SITE_RAIN, 8, RAIN_STOCK, 0xE9, (const void *)rain_stub);
+    if (vvfp_install_sites(sites, 6 + guard)) {
         g_installed = 1;
     }
 }

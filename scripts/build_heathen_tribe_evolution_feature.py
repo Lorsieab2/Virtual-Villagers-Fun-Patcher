@@ -79,7 +79,16 @@ LIFE_SITES = (
      "the drop handler 0x443BF0's Heathen Doctor test (`cmp dword [esi+0x1CFC], 0Ch; jne 0x443D4D`): the Doctor as "
      "stock; an ordinary Heathen who is sick and blue goes to the believers' own drop cure 0x443DB6 (the owner, "
      "2026-12-04: believers cure a sick Heathen before speaking to them, on a manual drop only), so the next drop "
-     "talks; everyone else the mask test 0x443D4D as before"),
+     "talks; everyone else the mask test 0x443D4D as before -- once The Last Heathen (25) is solved, an orange or "
+     "red Heathen is cured or talked to (0x443D65) as a blue one (its mask still worn)"),
+    (0x46E32C, "8A81ED1C000084C07510", "E9",
+     "the Heathens' meeting 0x46E2E0's mask test (`mov al, [ecx+0x1CED]; test al, al; jne`): as stock (orange "
+     "chases, red scares) until The Last Heathen (25) is solved; then (the owner, 2026-12-07: red and orange "
+     "Heathens behave like blue ones once The Last Heathen is complete) every mask is read as blue: no chase or "
+     "scare. The mask itself is never changed"),
+    (0x46EA31, "3899ED1C00007409", "E9",
+     "the rain's shelter test (`cmp [ecx+0x1CED], bl; je`: blue shelters, orange only in weather 5): as stock until "
+     "The Last Heathen (25) is solved; then an orange Heathen shelters as a blue one"),
     (0x468C3C, "389E481C0000751D", "E9",
      "the drag-a-healer cure 0x468C10's sickness test: the patient's faction is noted as the cure begins (only "
      "when the Village Statistics row's detour is not already there; with it, nothing of ours is written here)"),

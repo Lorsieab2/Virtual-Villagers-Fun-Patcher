@@ -83,7 +83,7 @@
     {
       "source": "assets/heathen_life/VVFP Heathen Life.dll",
       "destination": "VVFP Heathen Life.dll",
-      "sha256": "68F9A9D58E0730C58944440FDF02EDDF424353319F2D121C6C56CE2196A0CEF6"
+      "sha256": "BACB13BBEAAE8FD7D7C2C325D7CCBC79CB0C11D7A5C47734FF1068E1352F0F80"
     },
     {
       "source": "assets/heathen_mausoleum/VVFP Heathen Mausoleum.dll",
@@ -158,7 +158,21 @@
       "va": "0x443D1A",
       "stock_bytes": "83BEFC1C00000C752A",
       "written_bytes": "E9XXXXXXXX90909090",
-      "routine": "the drop handler 0x443BF0's Heathen Doctor test (`cmp dword [esi+0x1CFC], 0Ch; jne 0x443D4D`): the Doctor as stock; an ordinary Heathen who is sick and blue goes to the believers' own drop cure 0x443DB6 (the owner, 2026-12-04: believers cure a sick Heathen before speaking to them, on a manual drop only), so the next drop talks; everyone else the mask test 0x443D4D as before",
+      "routine": "the drop handler 0x443BF0's Heathen Doctor test (`cmp dword [esi+0x1CFC], 0Ch; jne 0x443D4D`): the Doctor as stock; an ordinary Heathen who is sick and blue goes to the believers' own drop cure 0x443DB6 (the owner, 2026-12-04: believers cure a sick Heathen before speaking to them, on a manual drop only), so the next drop talks; everyone else the mask test 0x443D4D as before -- once The Last Heathen (25) is solved, an orange or red Heathen is cured or talked to (0x443D65) as a blue one (its mask still worn)",
+      "installed_by": "VVFP Heathen Life.dll, VvfpStartup (started by VVFP More Companions.dll, third word)"
+    },
+    {
+      "va": "0x46E32C",
+      "stock_bytes": "8A81ED1C000084C07510",
+      "written_bytes": "E9XXXXXXXX9090909090",
+      "routine": "the Heathens' meeting 0x46E2E0's mask test (`mov al, [ecx+0x1CED]; test al, al; jne`): as stock (orange chases, red scares) until The Last Heathen (25) is solved; then (the owner, 2026-12-07: red and orange Heathens behave like blue ones once The Last Heathen is complete) every mask is read as blue: no chase or scare. The mask itself is never changed",
+      "installed_by": "VVFP Heathen Life.dll, VvfpStartup (started by VVFP More Companions.dll, third word)"
+    },
+    {
+      "va": "0x46EA31",
+      "stock_bytes": "3899ED1C00007409",
+      "written_bytes": "E9XXXXXXXX909090",
+      "routine": "the rain's shelter test (`cmp [ecx+0x1CED], bl; je`: blue shelters, orange only in weather 5): as stock until The Last Heathen (25) is solved; then an orange Heathen shelters as a blue one",
       "installed_by": "VVFP Heathen Life.dll, VvfpStartup (started by VVFP More Companions.dll, third word)"
     },
     {

@@ -2656,6 +2656,18 @@ class HotSprings(_Base):
                 else:
                     self.assertEqual(seen, {frozenset({BATH_AREA})}, seen)
 
+    def test_after_the_last_heathen_a_red_mask_bathes_in_the_blue_cells(self):
+        """The owner, 2026-12-07: once The Last Heathen (25) is solved, red and orange Heathens behave like blue
+        ones: the Heathens' own bath walks in the blue cells 0x37, and the red mask is still worn."""
+        camp = self._camp()
+        camp.solve(25)
+        r = camp.villager(3)
+        self._red(camp, r)
+        seen = {self._bath_areas(steps) for text, steps in self.picks(camp, r, 900, untrained=True)
+                if text == TEXT_BATH}
+        self.assertEqual(seen, {frozenset({BATH_AREA})}, seen)
+        self.assertEqual(camp.read(r + RED, 1), b"\x01", "the mask is never changed")
+
     def test_bathing_before_and_after_the_rainbow_totem(self):
         """The owner, 2026-12-06: "Heathens can bathe both before and after the totem".  Bathing and washing in the
         stream are the believers' ONE leisure choice (0x46A610's case 4, 0x46A740), one option at the normal weight:
@@ -2886,6 +2898,98 @@ class DropCure(_Base):
                     believer = camp.villager(0, heathen=False)
                     heathen = self.heathen(camp, slots - 1, sick=True)
                     self.assertEqual(self.drop(camp, believer, heathen), [(heathen, WAITS), (believer, CURES)])
+
+    def test_after_the_last_heathen_a_masked_heathen_is_dropped_on_as_a_blue_one(self):
+        """The owner, 2026-12-07: once The Last Heathen (25) is solved, red and orange Heathens behave like blue
+        ones: a drop cures a sick one first and talks to a well one, exactly as for blue; the mask stays."""
+        for kind in ("orange", "red"):
+            with self.subTest(kind=kind):
+                camp = self.camp()
+                camp.solve(25)
+                believer = camp.villager(1, heathen=False, skills=(0, 0, 80, 0, 0, 0))
+                heathen = self.heathen(camp, 2, sick=True, kind=kind)
+                self.assertEqual(self.drop(camp, believer, heathen), [(heathen, WAITS), (believer, CURES)])
+                camp.write(heathen + SICK, b"\x00")
+                self.assertEqual(self.drop(camp, believer, heathen), [(heathen, WAITS), (believer, TALKS)])
+                self.assertEqual(camp.read(heathen + (ORANGE if kind == "orange" else RED), 1), b"\x01")
+
+
+MEET_SITE, MEET_STOCK = 0x46E32C, bytes.fromhex("8A81ED1C000084C07510")
+MEET_ORANGE, MEET_RED_TEST, MEET_NONE = 0x46E346, 0x46E336, 0x46E3E0
+RAIN_SITE, RAIN_STOCK = 0x46EA31, bytes.fromhex("3899ED1C00007409")
+RAIN_SHELTER, RAIN_ORANGE = 0x46EA42, 0x46EA39
+
+
+@unittest.skipIf(_skip(), _skip() or "")
+class MasksAfterTheLastHeathen(_Base):
+    """The owner, 2026-12-07: "the replacements for puzzle and chief heathens = same masks as the real ones, behavior
+    = like blue heathens", then "same for any red and orange heathens. both these rules only take effect after The
+    Last Heathen is complete".  The meeting 0x46E2E0's mask test (0x46E32C) and the rain's shelter test (0x46EA31)
+    run from their sites to where they lead (each target stood in for); the masks are never written."""
+
+    def _where(self, camp: Camp, site: int, targets: dict[int, str], record: int) -> str:
+        went: list[str] = []
+        for va, name in targets.items():
+            camp.stub(va, lambda p, name=name: (went.append(name), (0, 0))[1])
+        camp.call(site, [], ecx=record, regs={"ebx": 0})
+        return went[0]
+
+    def _meet(self, camp: Camp, record: int) -> str:
+        return self._where(camp, MEET_SITE, {MEET_ORANGE: "chase", MEET_RED_TEST: "red test", MEET_NONE: "none"},
+                           record)
+
+    def _rain(self, camp: Camp, record: int) -> str:
+        return self._where(camp, RAIN_SITE, {RAIN_SHELTER: "shelter", RAIN_ORANGE: "orange"}, record)
+
+    def _masked(self, camp: Camp, kind: str) -> int:
+        r = camp.villager(2)
+        camp.write(r + ORANGE, b"\x01" if kind == "orange" else b"\x00")
+        camp.write(r + RED, b"\x01" if kind == "red" else b"\x00")
+        return r
+
+    def test_the_sites_hold_our_branches_and_other_bytes_install_nothing(self):
+        camp = Camp()
+        self.assertEqual((camp.read(MEET_SITE, 1), camp.read(RAIN_SITE, 1)), (b"\xE9", b"\xE9"))
+        for site in (MEET_SITE + 2, RAIN_SITE + 2):
+            with self.subTest(site=hex(site)):
+                spoiled = Camp(spoil=(site,))
+                self.assertEqual(spoiled.installed, 0)
+                self.assertEqual(spoiled.read(PICK_SITE, 8), bytes.fromhex("389AEC1C0000740D"), "all or none")
+
+    def test_before_the_last_heathen_every_mask_is_as_stock(self):
+        for kind in ("blue", "orange", "red"):
+            with self.subTest(kind=kind):
+                stock, camp = Camp(row=False), Camp()
+                self.assertEqual((stock.read(MEET_SITE, 10), stock.read(RAIN_SITE, 8)), (MEET_STOCK, RAIN_STOCK))
+                for puzzle in range(32):
+                    if puzzle != 25:
+                        camp.solve(puzzle)                 # every other puzzle solved: still stock
+                self.assertEqual(self._meet(camp, self._masked(camp, kind)),
+                                 self._meet(stock, self._masked(stock, kind)))
+                self.assertEqual(self._rain(camp, self._masked(camp, kind)),
+                                 self._rain(stock, self._masked(stock, kind)))
+                self.assertEqual(self._meet(camp, self._masked(camp, kind)),
+                                 {"blue": "red test", "orange": "chase", "red": "red test"}[kind])
+                self.assertEqual(self._rain(camp, self._masked(camp, kind)),
+                                 "orange" if kind == "orange" else "shelter")
+
+    def test_after_the_last_heathen_every_mask_meets_and_shelters_as_blue(self):
+        for kind in ("blue", "orange", "red"):
+            with self.subTest(kind=kind):
+                camp = Camp()
+                camp.solve(25)
+                r = self._masked(camp, kind)
+                self.assertEqual(self._meet(camp, r), "none", "no chase, no scare")
+                self.assertEqual(self._rain(camp, r), "shelter")
+                self.assertEqual((camp.read(r + ORANGE, 1), camp.read(r + RED, 1)),
+                                 (b"\x01" if kind == "orange" else b"\x00", b"\x01" if kind == "red" else b"\x00"),
+                                 "the mask is never changed")
+
+    def test_a_believer_is_never_read_blue_by_us(self):
+        camp = Camp()
+        camp.solve(25)
+        believer = camp.villager(2, heathen=False)
+        self.assertEqual(self._meet(camp, believer), "red test", "only a Heathen's mask goes blue (as stock)")
 
 
 # Each totem's own actions (THE TOTEMS' OWN ACTIONS GO ON): the puzzle that tears it down and its texts.  The
