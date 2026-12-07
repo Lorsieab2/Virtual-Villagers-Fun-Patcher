@@ -164,6 +164,10 @@ FILES = [
     "assets/devotion_faith/VVFP Devotion Faith.dll",
     # Villagers Dropped on an Unfinished Statue May Honor (New Believers): the companion.
     "assets/statue_honoring/VVFP Statue Honoring.dll",
+    # Recharge God Powers (New Believers): the companion.
+    "assets/recharge_god_powers/VVFP Recharge God Powers.dll",
+    # Polish the Tribute Statue (New Believers): the companion.
+    "assets/statue_polishing/VVFP Statue Polishing.dll",
     # Esteemed Elders in Every Game (A New Home, The Lost Children, The Tree of Life): the companion.
     "assets/esteemed_elders/VVFP Esteemed Elders.dll",
     # The Heathen aging rows and Heathen Tribe Expansion and Evolution (New Believers): the companions and each row's
@@ -414,6 +418,9 @@ FILES = [
     # Heathen Masks on the Shrine to the Ancestors and Masks on the Mausoleum's Graves (New Believers).
     "data/vv5_shrine_grave_masks_feature.json",
     "data/vv5_mausoleum_grave_masks_feature.json",
+    # Recharge God Powers and Polish the Tribute Statue (New Believers).
+    "data/vv5_recharge_god_powers_feature.json",
+    "data/vv5_polish_finished_statue_feature.json",
     # Esteemed Elders in Every Game (A New Home, The Lost Children, The Tree of Life).
     "data/vv1_esteemed_elders_feature.json",
     "data/vv2_esteemed_elders_feature.json",
