@@ -13831,12 +13831,14 @@ STARTUP_LOADER_COMPANIONS_2 = (
 # companion list above is full (bits 1-29).  "VVFP Fullscreen Mouse.dll" (Fix
 # Vanilla Bugs, all five games) is loaded and started by VVFP Window Restore.dll,
 # which the same rows ship with it; so is "VVFP Exact Pickups.dll" (Fix Vanilla
-# Bugs, The Secret City, The Tree of Life and New Believers).
+# Bugs, The Secret City, The Tree of Life and New Believers), and so is "VVFP
+# Healer Walks.dll" (Fix Vanilla Bugs, The Tree of Life and New Believers).
 STARTUP_LOADER_ON_DEMAND = (
     "VVFP Number Names.dll",
     "VVFP VV1 Golden Child Safe.dll",
     "VVFP Fullscreen Mouse.dll",
     "VVFP Exact Pickups.dll",
+    "VVFP Healer Walks.dll",
 )
 # Bit 31 of the same word is not a companion: the "Check logs automatically"
 # setting (the patcher window, beside Check Saves & Logs / Repair Saves & Logs; ON by
