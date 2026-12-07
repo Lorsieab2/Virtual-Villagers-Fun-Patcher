@@ -170,6 +170,10 @@ PATCHER_READS: frozenset[str] = frozenset({
     # (vvfp_gender_presentation.c).
     "VVFP Golden Child Born Female.txt",
     "VVFP Revive From Graves.txt",       # Revive Buried/Disappeared Villagers: the Story companion's flag
+    # New Believers' Heathen Masks on the Shrine to the Ancestors and Masks on the Mausoleum's Graves: flag files
+    # whose presence beside the companions tells "VVFP Grave Masks.dll" which graves wear masks (vvfp_grave_masks.c).
+    "VVFP Shrine Grave Masks.txt",
+    "VVFP Mausoleum Grave Masks.txt",
 }) | frozenset(
     # The Unicode companions' bundled open fonts (assets/unicode_fonts), their licence texts and sources: loaded
     # privately by "VVFP Unicode Text.dll" / "VVFP Unicode Font.dll" from "Unicode Fonts\\" beside them.

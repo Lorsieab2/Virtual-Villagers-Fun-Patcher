@@ -1,0 +1,5 @@
+LIBRARY "VVFP Grave Masks"
+EXPORTS
+    VvfpStartup=_VvfpStartup@8
+    VvfpGraveMasksInstalled=_VvfpGraveMasksInstalled@0
+    VvfpGraveMasksProven=_VvfpGraveMasksProven@4
