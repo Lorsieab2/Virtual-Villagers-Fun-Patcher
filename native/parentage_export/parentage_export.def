@@ -25,3 +25,6 @@ EXPORTS
     VvfpVillagerSexChanged=_VvfpVillagerSexChanged@16
     WriteParentageRecordCarried=_WriteParentageRecordCarried@20
     WriteParentageBirthCarried=_WriteParentageBirthCarried@52
+    WriteVillageWideRecord=_WriteVillageWideRecord@12
+    VillagerChangesBegin=_VillagerChangesBegin@4
+    VillagerChangesEnd=_VillagerChangesEnd@8
