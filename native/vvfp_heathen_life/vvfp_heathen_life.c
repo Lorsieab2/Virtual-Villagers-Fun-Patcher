@@ -687,7 +687,7 @@ enum {
     L_MEDICINE_GO, L_MEDICINE_AT, L_EXERCISE_GO, L_EXERCISE_AT,
     /* the owner's rules of 2026-12-05 (Part 2 of the follow-up to PR #926) */
     L_HUT, L_MUD_HUT_FIX, L_TOTEM_FIX, L_CHALKBOARD, L_EMBRACE, L_WAIT_EMBRACE, L_STORY, L_LISTEN, L_CHANT,
-    L_GUARD_TOTEM, L_GUARD_LAB, L_GUARD_NONI, L_DEVOUR, L_HEATHEN_BATH, L_POOL_PARTY
+    L_DEVOUR, L_HEATHEN_BATH, L_POOL_PARTY
 };
 
 /* THE LABELS (the owner, 2026-12-04: "heathens doig jobs should preferably have the same labels as villagers doing
@@ -730,7 +730,6 @@ enum {
      0x193 Embracing, 0x192 Waiting     0x45D010 (behaviour 5) and 0x45CFD0 (behaviour 6)
      0x18E Telling a story              0x457190 (behaviour 0x3B); 0x18F Listening to a story, 0x4572E0 (0x3C)
      0x324 Health chanting              the Heathens' own 0x455580 (behaviour 0x67)
-     0x331 / 0x333 / 0x332 Guarding     a totem 0x462F40 / 0x463010, the lab 0x463140, the noni 0x4630E0
      0x327 Devouring noni               the Heathens' own 0x4579C0 (behaviour 0x97)
      0x18B Enjoying a pool party        0x45C070 (behaviour 3)
    (Every id above checked in the executable's own text table at 0x4D31F0, 16-byte records {id, name, English, 0}:
@@ -782,9 +781,6 @@ static int stock_id(int which) {
     case L_STORY: return 0x18E;                       /* "Telling a story", 0x457190 (behaviour 0x3B) */
     case L_LISTEN: return 0x18F;                      /* "Listening to a story", 0x4572E0 (behaviour 0x3C) */
     case L_CHANT: return 0x324;                       /* "Health chanting", 0x455580 (behaviour 0x67) */
-    case L_GUARD_TOTEM: return 0x331;                 /* "Guarding a totem", 0x462F40 / 0x463010 (0x92 / 0x93) */
-    case L_GUARD_LAB: return 0x333;                   /* "Guarding the lab", 0x463140 (behaviour 0x8B) */
-    case L_GUARD_NONI: return 0x332;                  /* "Guarding the noni", 0x4630E0 (behaviour 0x8A) */
     case L_DEVOUR: return 0x327;                      /* "Devouring noni", 0x4579C0 (behaviour 0x97) */
     case L_HEATHEN_BATH: return 0x20F;                /* "Bathing", the Heathens' 0x455960 (behaviour 0x98) */
     case L_POOL_PARTY: return 0x18B;                  /* "Enjoying a pool party", 0x45C070 (behaviour 3) */
@@ -1789,32 +1785,27 @@ static void look_build(unsigned char *record, int area, int kind) {
    stock game the Heathen AI 0x46E9E0 gives each totem's Heathens its action only while the totem stands, then
    reassigns them (0x469F20; the role chain 0x46EB03..0x46EEA2).  Once a totem is down, any ordinary adult Heathen
    (not retired) takes one of its actions on TOTEM_RATE percent (27) of the share of the tribe that did it in the
-   stock camp (the new game's 28 camp Heathens, 0x4249B0: role 4 x2, 5 x2, 1 x3, 8, 9, 10, 11 x1), each look-only,
-   the Heathens' own script without its payoff:
+   stock camp (the new game's 28 camp Heathens, 0x4249B0: role 4 x2, 5 x2, 1 x3), each look-only, the Heathens' own
+   script without its payoff -- the totems' activities only:
      the Pain Totem (11)     "Health chanting" (0x455580, behaviour 0x67, role 4): a walk to area 0x1F, 0x24 or
                              0x25 (the hospital's), hops, pose 4, gestures of animations 0xD, 0xA, 0xC and 0xB,
                              twice, hops;
      the Rainbow Totem (12)  "Bathing" (0x455960, behaviour 0x98, role 5): the bath above;
      the Hungry Totem (3)    "Devouring noni" (0x4579C0, behaviour 0x97, role 1) at the noni (area 0x1A): gestures of
                              animation 0xF, a wait of 3 and the eating sound 0x6F -- without its payoff 0x53, which
-                             takes noni from the village (0x46DA2D); "Guarding a totem" (0x462F40, behaviour 0x92,
-                             role 8: areas 0x4D, 0x4E, 0x4D, each gestures rand(10) + 5 of animation 0x10) and
-                             "Guarding the noni" (0x4630E0, behaviour 0x8A, role 11, area 0x1A);
-     the Knowing Totem (4)   "Guarding a totem" (0x463010, behaviour 0x93, role 9: areas 0x4F, 0x50, 0x4F) and
-                             "Guarding the lab" (0x463140, behaviour 0x8B, role 10, area 0x0D).
-   Never the Heathens' "Repairing a totem" job (0x91) or "Burying the mausoleum" (0x9A): their payoffs undo the
-   believers' puzzles. */
+                             takes noni from the village (0x46DA2D).
+   NO DUTIES (the owner, 2026-12-06: "after a totem's puzzle is solved, heathens no longer need to guard the place
+   associated with them or repair the totem or things like that"): never "Guarding a totem" (0x462F40 / 0x463010,
+   behaviours 0x92 / 0x93), "Guarding the noni" (0x4630E0, 0x8A) or "Guarding the lab" (0x463140, 0x8B) once the
+   Hungry (3) or Knowing (4) Totem is solved -- before it, the stock Heathen AI's guards are untouched -- and never
+   the Heathens' "Repairing a totem" job (0x91; BUILDING PRACTICE's look at a totem only while it stands) or
+   "Burying the mausoleum" (0x9A): their payoffs undo the believers' puzzles. */
 #define TOTEM_RATE 27
 #define TOTEM_TRIBE 28
-enum { TA_CHANT, TA_BATH, TA_DEVOUR, TA_GUARD_HUNGRY, TA_GUARD_NONI, TA_GUARD_KNOWING, TA_GUARD_LAB, TA_COUNT };
+enum { TA_CHANT, TA_BATH, TA_DEVOUR, TA_COUNT };
 static const struct { int puzzle, share; } TOTEM_ACTS[TA_COUNT] = {
-    { P_PAIN, 2 }, { P_RAINBOW, 2 }, { 3, 3 }, { 3, 1 }, { 3, 1 }, { P_KNOWING, 1 }, { P_KNOWING, 1 }
+    { P_PAIN, 2 }, { P_RAINBOW, 2 }, { 3, 3 }
 };
-
-static void guard_round(unsigned char *record, int area) {
-    walk_area(record, area, 0x64);
-    gesture(record, rnd(10) + 5, 0x10);
-}
 
 static void look_totem_act(unsigned char *record, int act) {
     static const int chant_areas[3] = { 0x1F, 0x24, A_HOSPITAL };
@@ -1844,7 +1835,7 @@ static void look_totem_act(unsigned char *record, int act) {
         then(record, L_HEATHEN_BATH);
         bath_steps(record, area);
         break;
-    case TA_DEVOUR:
+    default:                                              /* TA_DEVOUR */
         begin(record, L_DEVOUR);
         walk_area(record, A_NONI, 0x64);
         then(record, L_DEVOUR);
@@ -1853,19 +1844,6 @@ static void look_totem_act(unsigned char *record, int act) {
         sound(record, 0x6F, 1.0f);
         gesture(record, 1, 0xF);
         sound_end(record);
-        break;
-    case TA_GUARD_HUNGRY:
-    case TA_GUARD_KNOWING:
-        begin(record, L_GUARD_TOTEM);
-        guard_round(record, act == TA_GUARD_HUNGRY ? 0x4D : 0x4F);
-        then(record, L_GUARD_TOTEM);
-        guard_round(record, act == TA_GUARD_HUNGRY ? 0x4E : 0x50);
-        guard_round(record, act == TA_GUARD_HUNGRY ? 0x4D : 0x4F);
-        break;
-    default:
-        begin(record, act == TA_GUARD_LAB ? L_GUARD_LAB : L_GUARD_NONI);
-        guard_round(record, act == TA_GUARD_LAB ? A_TABLE : A_NONI);
-        then(record, act == TA_GUARD_LAB ? L_GUARD_LAB : L_GUARD_NONI);
         break;
     }
     then(record, L_BACK);
@@ -1981,7 +1959,16 @@ static void look_embrace(unsigned char *seeker, unsigned char *partner) {
    item): a mushroom or a collectible of any kind, carried to the encampment and set down there.
    FLAVOUR ONLY: nothing is taken off the map, nothing is counted or collected, nothing is made.  The carry step
    (0x474D80 -> 0x466420) would ask the pick-up listeners (0x413750 -> vf0 0x413DC0, which removes the nearest item of
-   that kind within 1,000 pixels); the guard at 0x466434 (pretend_pickup) answers "yes" for it without asking. */
+   that kind within 1,000 pixels); the guard at 0x466434 (pretend_pickup) answers "yes" for it without asking.
+   SOMETIMES NOTHING (the owner, 2026-12-06: "sometimes heathen children find mushrooms/collectibles, sometimes not
+   when they do their action. (cosmetic only)"): FIND_PERCENT of the trips find something; the rest walk there, search
+   (the search pose only: no pick-up animation, carry or sound) and walk back empty-handed, and return 0, so no
+   pretend find is queued (g_flavour_item stays 0: clear_flavour() and pretend_pickup() leave a 0 alone).  The
+   stock odds cannot be read from the game: the believer children's search (0x456C10, behaviour 0x4C) rolls nothing
+   for a find -- it only walks areas 0x4C / 0x51 with poses (0x474970) -- and a pick-up is a separate behaviour
+   (0x23 / 0x24: 0x45BAB0 / 0x45BBF0, registered at 0x4640E9 / 0x4640F5) started only when a real item lies there.
+   A pretend find has no real item, so it is 50%. */
+#define FIND_PERCENT 50
 #define ITEM_LAB_FIRST 0x50            /* 0x50..0x67 science items (0x45BC5D), 0x68..0x7F relics (0x45BC44) */
 #define ITEM_RELIC_FIRST 0x68
 #define ITEM_MUSHROOM 0x80             /* 0x80 a mushroom, 0x81 a rare one, 0x82 the golden mushroom (0x4136E6) */
@@ -1997,6 +1984,13 @@ static int look_find(unsigned char *record, int area) {
     going = kind <= 2 ? L_FIND_GO_MUSHROOMS : L_FIND_GO_COLLECTIBLES;
     begin(record, going);
     walk_area(record, area, 0x64);
+    if (rnd(100) >= FIND_PERCENT) {                       /* nothing found: the search, then back */
+        pose(record, G_POSE_4, rnd(3) + 1);
+        then(record, L_BACK);
+        walk_area(record, A_CAMP, 0x64);
+        start(record);
+        return 0;
+    }
     then(record, first);
     pose(record, G_POSE_4, rnd(3) + 1);                  /* (the believers' carry(-1) first is left out: it would
                                                              hand a real carried item to its drop handler) */

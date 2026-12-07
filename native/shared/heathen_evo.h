@@ -69,8 +69,8 @@
       the live age credit, the load-time catch-up and a Time Warp all move it.  A unit is 6 real minutes on Normal:
       HE_UNITS_PER_HOUR = 10 (the age credit 0x46FE90: seconds / 60 at 0x470060..0x470069, times the record's
       +0x1CC8 rate, divided by the game speed [game +0x17D7C] at 0x470071 -- 6 on Normal, 3 Fast, 10 Slow).
-        Births: "heathens should have 1-2 babies every 6-20 hours".  A wait of HE_BIRTH_WAIT_MIN..MAX units at 1x
-                  (6-20 hours), x 10 / b x 10 / c; when it runs out, 1 or 2 conceptions (50/50) are due, each an
+        Births: the owner, 2026-12-06: "make it like 4-8 hours. something visibly obvious but not explosive".  A wait of
+                  HE_BIRTH_WAIT_MIN..MAX units at 1x (4-8 hours), x 10 / b x 10 / c; when it runs out, 1 or 2 conceptions (50/50) are due, each an
                   eligible pair's (the couple and kinship rules) -- a pair already embracing first -- within the
                   tribe size and the room kept for believers; then the next wait.  A due conception with no
                   eligible pair, no room or the tribe at its size waits (the timer with it) until it can be made.
@@ -158,6 +158,9 @@
        Identities are native/shared/custom_titles.h vv_title_identity (name, likes, dislikes), as the Heathen Aging
        file's; src/vv_last_names.py's offline rename rekeys both identity fields.
 
+     Parents (W-A): Data\Heathen Parents\Heathen Parents - Save <S>.dat ('VHP1', below): each delivered Heathen
+                 baby's two parents by identity, for kin.
+
      Mausoleum (W-C): Data\Heathen Mausoleum\Heathen Mausoleum - Save <S>.dat
          header  HE_MAUSOLEUM_MAGIC 'VHM1', HE_MAUSOLEUM_VERSION 1, game 5, count, slot   (20 bytes)
          count entries of HE_ROSTER_ENTRY (0x5C) bytes, the stock Roster of the Dead layout (name +0, age +0x1C,
@@ -199,8 +202,8 @@
 
 /* ---- 2. timers --------------------------------------------------------------------------------------------- */
 #define HE_UNITS_PER_HOUR 10u            /* a unit is 6 real minutes on Normal (0x46FE90) */
-#define HE_BIRTH_WAIT_MIN 60u            /* 6 hours: "1-2 babies every 6-20 hours" */
-#define HE_BIRTH_WAIT_MAX 200u           /* 20 hours */
+#define HE_BIRTH_WAIT_MIN 40u            /* 4 hours: "make it like 4-8 hours" (2026-12-06) */
+#define HE_BIRTH_WAIT_MAX 80u            /* 8 hours */
 #define HE_BIRTHS_DUE_MAX 2u             /* 1 or 2 conceptions when the wait runs out */
 #define HE_ARRIVE_WAIT_MIN 60u           /* 6 hours: "groups of 3-5, every 6-8 hours" */
 #define HE_ARRIVE_WAIT_MAX 80u           /* 8 hours */
@@ -212,7 +215,7 @@
 #define HE_ROOM_MAX 100
 #define HE_ROOM_DEFAULT 20               /* the owner, 2026-11-28: "Room kept for believers", 20 */
 #define HE_TRIBE_MIN 10
-#define HE_TRIBE_OWNERS 50               /* Owner's Defaults: on at 50 */
+#define HE_TRIBE_OWNERS 100              /* Owner's Defaults: on at 100 (the owner, 2026-12-06) */
 #define HE_CHANGE_DEFAULT 10             /* 1x */
 #define HE_OPT_TRIBE_MAX "tribe_max"
 #define HE_OPT_ROOM "room_kept"
@@ -224,10 +227,18 @@
 /* Masks (the owner, 2026-11-28; fixed rules): at most HE_MASK_CAP orange and HE_MASK_CAP red Heathens (or the stock
    camp's own count when it has more), of whom 1 or 2 children each (the village's own cap, kept in the tribe file),
    every orange or red child labelled "Rascal"; at most one purple-masked master of each of the six skills besides
-   the puzzle Heathens. */
+   the puzzle Heathens, and only a blue Heathen ever turns purple (the owner, 2026-12-06: "only blue mastered
+   heathens can change masks into purple, not orange or red ones").
+   The stock ratio (the owner, 2026-12-06: "there must always be some red and orange heathens"; "stick to the ratio
+   of heathens for big heathen tribes"): the stock camp (0x4249B0) has HE_STOCK_ORANGE orange and HE_STOCK_RED red of
+   its HE_STOCK_CAMP Heathens.  For a tribe of N each color's floor is round(stock x N / 28), at least 1, and its cap
+   max(HE_MASK_CAP, floor); a color under its floor is the next new arrival's or newborn's (no mask is changed). */
 #define HE_MASK_CAP 10
 #define HE_RASCAL_CAP_MIN 1
 #define HE_RASCAL_CAP_MAX 2
+#define HE_STOCK_CAMP 28
+#define HE_STOCK_ORANGE 7
+#define HE_STOCK_RED 3
 
 /* ---- 3. bridge exports ------------------------------------------------------------------------------------- */
 #define HE_LIFE_DLL "VVFP Heathen Life.dll"
@@ -288,6 +299,11 @@ typedef int (__stdcall *he_couple_log_fn)(int game, const void *records, const v
    Farming .. 5 Devotion), marked a Heathen. */
 #define HE_MASK_EXPORT "VvfpCauseHeathenMask"
 typedef void (__stdcall *he_mask_log_fn)(int game, int index, int skill, int worn);
+/* VvfpCauseHeathenBabyLost ("VVFP Cause of Death.dll", the owner 2026-12-06): void __stdcall (int game, int index,
+   int babies, const char *what) -- the "Lost before birth" record that closes the open Conception of the living
+   Heathen in record `index` whose `babies` (1-3) will now never be born; called BEFORE the pregnancy is cleared. */
+#define HE_BABY_LOST_EXPORT "VvfpCauseHeathenBabyLost"
+typedef void (__stdcall *he_baby_lost_fn)(int game, int index, int babies, const char *what);
 typedef void (__stdcall *he_arrived_fn)(int game, int index, const char *how);
 typedef void (__stdcall *he_role_fn)(int game, int index, int role);
 
@@ -316,6 +332,26 @@ typedef struct {
     unsigned int formed;                 /* the first one's processed age when they paired */
     unsigned int state;                  /* HE_COUPLE_ACTIVE */
 } he_couple;
+
+/* The parents (W-A; the owner, 2026-12-06: Heathen kin from the logs too, "hell yes"): Data\Heathen Parents\
+   Heathen Parents - Save <S>.dat
+       header  HE_PARENTS_MAGIC 'VHP1', HE_PARENTS_VERSION 1, game 5, count, slot   (20 bytes; slot at +16)
+       count x he_parents (16 bytes): a Heathen baby this companion delivered, its carrier and its other parent, by
+               identity (0: not known), and 0.  Written at each birth, from the live records; kin only (it can only
+               block a pair, never change a record).  An entry is dropped only when the list is full and its child is
+               no longer in the village.  src/vv_last_names.py's offline rename rekeys the three identity fields. */
+#define HE_PARENTS_MAGIC 0x31504856u     /* 'VHP1' */
+#define HE_PARENTS_VERSION 1u
+#define HE_PARENTS_HEADER 20u
+#define HE_PARENTS_MAX 1024
+#define HE_PARENTS_FOLDER "Heathen Parents"
+#define HE_PARENTS_FILE "Heathen Parents - Save %d.dat"
+typedef struct {
+    unsigned int child;                  /* identities (vv_title_identity) */
+    unsigned int carrier;
+    unsigned int other;
+    unsigned int zero;                   /* 0 */
+} he_parents;
 
 /* The tribe (W-A; the owner, 2026-11-28): Data\Heathen Tribe\Heathen Tribe - Save <S>.dat
        header  HE_TRIBE_MAGIC 'VHT1', HE_TRIBE_VERSION 2, game 5, count (HE_TRIBE_WORDS), slot   (20 bytes; slot at +16)

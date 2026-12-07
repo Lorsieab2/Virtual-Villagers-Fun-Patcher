@@ -2049,7 +2049,7 @@ class App(tk.Tk):
             self.heathen_fix_puzzles_var = tk.BooleanVar(value=False)
             self.sharp_picture_fit_var = tk.StringVar(value="bars")   # the 4K filter: bars or stretch
             # The tribe's growth: a tick "Heathen tribe grows" (off unless chosen: no conceptions at all) and the
-            # tribe size (50 when first ticked), the room kept for believers (20) and how often the tribe changes (1).
+            # tribe size (100 when first ticked), the room kept for believers (20) and how often the tribe changes (1).
             self.heathen_tribe_on_var = tk.BooleanVar(value=HEATHEN_TRIBE_MAX_DEFAULT > 0)
             self.heathen_tribe_var = tk.IntVar(value=HEATHEN_TRIBE_MAX_DEFAULT or HEATHEN_TRIBE_MAX_OWNERS_DEFAULT)
             self.heathen_room_var = tk.IntVar(value=HEATHEN_ROOM_DEFAULT)
@@ -4071,7 +4071,7 @@ class App(tk.Tk):
             return False
 
     def _heathen_tribe_max(self) -> int:
-        """"Heathen tribe size": 0 (Off: no conceptions) while "Heathen tribe grows" is unticked, else 10 to 246 (50
+        """"Heathen tribe size": 0 (Off: no conceptions) while "Heathen tribe grows" is unticked, else 10 to 246 (100
         unless moved)."""
         try:
             if not bool(self.heathen_tribe_on_var.get()):
@@ -4147,7 +4147,7 @@ class App(tk.Tk):
         # The owner, 2026-12-05: "a repair logs toggle fixes the heathen puzzles" -- ON in Owner's Defaults only.
         if hasattr(self, "heathen_fix_puzzles_var"):
             self.heathen_fix_puzzles_var.set(owners)
-        # The tribe size (the owner, 2026-11-28): Off for players, on at 50 in Owner's Defaults; room 20; 1x.
+        # The tribe size (the owner, 2026-11-28): Off for players, on at 100 in Owner's Defaults (2026-12-06); room 20; 1x.
         self.heathen_tribe_var.set(HEATHEN_TRIBE_MAX_OWNERS_DEFAULT)
         self.heathen_tribe_on_var.set(owners)
         self.heathen_room_var.set(HEATHEN_ROOM_DEFAULT)

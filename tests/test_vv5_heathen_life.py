@@ -425,10 +425,13 @@ LEISURE_THEN = {
 # The owner's rules of 2026-12-05: building practice, the lab chalkboard (the lab's "Researching"), the totems' own
 # actions once a totem is down and the pool party -- each the believers' (or the Heathens' own) stock text.
 TEXT_HUT, TEXT_FIX_MUD_HUT, TEXT_FIX_TOTEM = "T160", "T4BD", "T341"
-TEXT_CHANT, TEXT_GUARD_TOTEM, TEXT_GUARD_LAB, TEXT_GUARD_NONI, TEXT_DEVOUR = "T324", "T331", "T333", "T332", "T327"
+TEXT_CHANT, TEXT_DEVOUR = "T324", "T327"
+# The Heathens' guard duties ("Guarding a totem / the noni / the lab"): never this companion's once a totem's puzzle
+# is solved (the owner, 2026-12-06), and before it the stock Heathen AI's.
+GUARD_TEXTS = {"T331", "T332", "T333"}
 TEXT_POOL_PARTY, TEXT_EMBRACE, TEXT_LISTEN = "T18B", "T193", "T18F"
 BUILD_TEXTS = {TEXT_HUT, TEXT_FIX_MUD_HUT, TEXT_FIX_TOTEM}
-TOTEM_TEXTS = {TEXT_CHANT, TEXT_GUARD_TOTEM, TEXT_GUARD_LAB, TEXT_GUARD_NONI, TEXT_DEVOUR}
+TOTEM_TEXTS = {TEXT_CHANT, TEXT_DEVOUR}
 PRACTICE = {FARMING: "Practicing Farming", PARENTING: "Practicing Parenting", HEALING: "Practicing Healing",
             BUILDING: "Practicing Building"}
 LEISURE_THEN.update({text: [text, BACK] for text in BUILD_TEXTS | TOTEM_TEXTS | {TEXT_POOL_PARTY}})
@@ -1209,7 +1212,7 @@ class Labels(_Base):
         r = camp.villager(3, age=600)
         # (unreachable here: the Pain and Hungry Totems' actions -- their puzzles are unsolved -- and a pool party,
         # which needs four other Heathens in the pools)
-        # (the totems' own actions are checked in OwnerRules1205: a guard's text comes after its first round)
+        # (the totems' own actions are checked in OwnerRules1205 and TotemsAndPuzzleReplacements1206)
         wanted = set(THEN) - {TEXT_NURSERY, TEXT_SICK, TEXT_POOL_PARTY} - TOTEM_TEXTS
         for text, steps in self.picks(camp, r, 3000, untrained=True):
             if text == "" or text in TOTEM_TEXTS | {TEXT_MEDICINE, TEXT_EXERCISE}:
@@ -1277,8 +1280,8 @@ class StockLabels(unittest.TestCase):
         ids = {int(x, 16) for x in re.findall(r"return (0x[0-9A-F]+);", body)}
         self.assertEqual(ids, {0x157, 0xDE, 0x4B7, 0x214, 0x192, 0x194, 0x232, 0x233, 0x106, 0x18A, 0x189, 0x16E,
                                0x163, 0x145, 0x4C4, 0x35, 0x1B9, 0x34D, 0x4DF, 0x4C1, 0x4CE, 0x4CF, 0x4BB, 0x20F,
-                               0x211, 0x212, 0x160, 0x4BD, 0x341, 0x193, 0x18E, 0x18F, 0x324, 0x331, 0x333, 0x332,
-                               0x327, 0x18B})
+                               0x211, 0x212, 0x160, 0x4BD, 0x341, 0x193, 0x18E, 0x18F, 0x324, 0x327, 0x18B})
+        self.assertFalse(ids & {0x331, 0x332, 0x333}, "no guard duty is ever this companion's (the owner, 12-06)")
         self.assertNotIn(0x138, ids, "the bare skill words are the patcher's 'Practicing <skill>' now")
         self.assertIn("{ 0x151, 0x152, 0x153, 0x154, 0x155, 0x156, 0x18E }", text, "the talk's seven (0x4598A0)")
 
@@ -1819,8 +1822,8 @@ class Finds(_Base):
             before = camp.snapshot([(child, STRIDE)])
             (text, steps), = self.picks(camp, child, 1, advance=False)
             self.assertEqual(camp.snapshot([(child, STRIDE)]), before, "nothing of the believers' changes")
-            if text not in FIND_GOING:
-                continue
+            if text not in FIND_GOING or said(steps) == [BACK]:
+                continue                                      # (a find with nothing found: Finds1206)
             first, carry_text, drop_text = said(steps)
             self.assertIn(first, FINDS)
             carry_label, drop_label, items = FINDS[first]
@@ -1869,8 +1872,9 @@ class Finds(_Base):
         """Pick until a find is queued; the item it will carry."""
         for _ in range(400):
             (text, steps), = self.picks(camp, child, 1)
-            if text in FIND_GOING:
-                return [s[1] for s in steps if s[0] == 0x12][0]
+            carried = [s[1] for s in steps if s[0] == 0x12]
+            if text in FIND_GOING and carried:
+                return carried[0]
         self.fail("no find was queued")
 
     def test_a_pretend_find_never_reaches_the_games_listeners(self):
@@ -1940,6 +1944,65 @@ class Finds(_Base):
                 self.assertNotEqual(spoiled.read(PICK_SITE, 1), b"\xE9")
                 for other in (self.SITE_PICKUP, self.SITE_RELEASE):
                     self.assertNotEqual(spoiled.read(other, 5), camp.read(other, 5), "all or none")
+
+    def _trips(self, camp: Camp, child: int, count: int) -> list[list]:
+        """The steps of `count` find trips (other picks skipped)."""
+        out = []
+        for _ in range(count * 40):
+            (text, steps), = self.picks(camp, child, 1)
+            if text in FIND_GOING:
+                out.append(steps)
+                if len(out) == count:
+                    break
+        self.assertEqual(len(out), count, "enough find trips")
+        return out
+
+    def test_sometimes_a_find_finds_nothing(self):
+        """The owner, 2026-12-06: "sometimes heathen children find mushrooms/collectibles, sometimes not when they do
+        their action. (cosmetic only)".  A trip with nothing found keeps "Looking for ..." and the walk there, then
+        the search pose and the walk back: no pick-up animation (a sound step), no carry step, no sound, no drop, no
+        skill check or payoff -- and nothing of the believers' changes.  About half the trips find something
+        (FIND_PERCENT 50: the stock search 0x456C10 rolls nothing; a real pick-up needs a real item)."""
+        camp = Camp(options=FREE)
+        child = camp.villager(3, age=200)
+        before = camp.snapshot([(child, STRIDE)])
+        found = empty = 0
+        for steps in self._trips(camp, child, 300):
+            types = [s[0] for s in steps]
+            if said(steps) == [BACK]:
+                empty += 1
+                for kind in (0x12, 0x13, SOUND_STEP, SKILL_CHECK_STEP, PAYOFF_STEP):
+                    self.assertNotIn(kind, types, "nothing found: no pick-up, carry, sound or payoff")
+                walks = self.walks(steps)
+                self.assertEqual(len(walks), 2, "there and back")
+                self.assertTrue(_inside(self.areas[CAMP], walks[-1][1], walks[-1][2]), "back at the encampment")
+            else:
+                found += 1
+                self.assertEqual(types.count(0x12), 1, "a find carries its item")
+                self.assertIn(SOUND_STEP, types, "the pick-up animation")
+        self.assertEqual(camp.snapshot([(child, STRIDE)]), before, "cosmetic only")
+        self.assertGreater(found, 0)
+        self.assertGreater(empty, 0)
+        self.assertTrue(0.38 < found / (found + empty) < 0.62, (found, empty))
+
+    def test_nothing_found_queues_no_pretend_find(self):
+        """An empty trip returns 0: no pretend find is queued, so a real carry afterwards (the player dropping the
+        child on an item) is the game's own, asked for and released as stock."""
+        camp = Camp(options=FREE)
+        child = camp.villager(3, age=200)
+        camp.put32(child + 0x1B80, child)
+        camp.put32(child + CARRY, 0xFFFFFFFF)
+        for _ in range(400):
+            (text, steps), = self.picks(camp, child, 1)
+            if text in FIND_GOING and said(steps) == [BACK]:
+                break
+        else:
+            self.fail("no empty trip")
+        heard = self._real_carry(camp)
+        camp.call(self.CARRY_SET, [0x80], ecx=child)
+        camp.call(STOP, ecx=child)
+        self.assertEqual(heard["pickup"], [(child, 0x80)], "no pretend find was queued")
+        self.assertEqual(heard["release"], [(child, 0x80)])
 
 
 @unittest.skipIf(_skip(), _skip() or "")
@@ -2343,7 +2406,8 @@ class OwnerRules1205(_Base):
 
     def test_the_totems_actions_go_on_once_the_totem_is_down(self):
         """At 27% of each action's stock share of the tribe (28 camp Heathens: health chanting 2, bathing 2,
-        devouring noni 3, the guards 1 each): about 8.7% of an adult's picks for the five below."""
+        devouring noni 3; guarding is no Heathen's duty once a totem is solved): about 4.8% of an adult's picks for
+        the two below (bathing says the believers' own "Bathing")."""
         camp = self._camp(OPEN_ALL + (PAIN_TOTEM, 3))
         r = camp.villager(3)
         before = camp.snapshot([(r, STRIDE)])
@@ -2355,8 +2419,9 @@ class OwnerRules1205(_Base):
                 self.assertEqual(said(steps), [text, BACK])
         self.assertEqual(set(texts) & TOTEM_TEXTS, TOTEM_TEXTS)
         share = sum(t in TOTEM_TEXTS for t in texts) / len(texts)
-        self.assertGreater(share, 0.05, share)
-        self.assertLess(share, 0.13, share)
+        self.assertGreater(share, 0.025, share)
+        self.assertLess(share, 0.075, share)
+        self.assertFalse(set(texts) & GUARD_TEXTS, "no guard duty once a totem is solved")
         self.assertEqual(camp.snapshot([(r, STRIDE)]), before, "no noni taken, nothing of the believers' changed")
 
     def test_no_totem_action_while_the_totems_stand_or_for_a_retired_elder(self):
@@ -2823,12 +2888,12 @@ class DropCure(_Base):
                     self.assertEqual(self.drop(camp, believer, heathen), [(heathen, WAITS), (believer, CURES)])
 
 
-# Each totem's own actions (THE TOTEMS' OWN ACTIONS GO ON): the puzzle that tears it down, its texts, and where its
-# guards walk first (0x462F40: areas 0x4D / 0x4E; 0x463010: 0x4F / 0x50).
+# Each totem's own actions (THE TOTEMS' OWN ACTIONS GO ON): the puzzle that tears it down and its texts.  The
+# Knowing Totem has none left: its Heathens only guarded (the owner, 2026-12-06: no guarding once solved).
 HUNGRY_TOTEM, KNOWING_TOTEM = 3, 4
-TOTEM_OWN = {PAIN_TOTEM: {TEXT_CHANT}, HUNGRY_TOTEM: {TEXT_DEVOUR, TEXT_GUARD_TOTEM, TEXT_GUARD_NONI},
-             KNOWING_TOTEM: {TEXT_GUARD_TOTEM, TEXT_GUARD_LAB}}
-TOTEM_GUARD_AREAS = {HUNGRY_TOTEM: 0x4D, KNOWING_TOTEM: 0x4F}
+TOTEM_OWN = {PAIN_TOTEM: {TEXT_CHANT}, HUNGRY_TOTEM: {TEXT_DEVOUR}}
+# Where the stock totem guards walk (0x462F40: areas 0x4D / 0x4E; 0x463010: 0x4F / 0x50).
+GUARD_AREAS = (0x4D, 0x4E, 0x4F, 0x50)
 PUZZLE_OF_ROLE = {12: 1, 13: 16, 14: 13, 15: 9, 16: 5, 17: 17}
 
 
@@ -2850,13 +2915,52 @@ class TotemsAndPuzzleReplacements1206(_Base):
                     if text not in TOTEM_TEXTS:
                         continue
                     self.assertIn(text, own, "only the actions of the totem that is down")
-                    if text == TEXT_GUARD_TOTEM:
-                        x, y = self.walks(steps)[0][1:]
-                        self.assertTrue(_inside(self.areas[TOTEM_GUARD_AREAS[totem]], x, y), "that totem's guard")
                     seen.add(text)
                     if seen == own:
                         break
                 self.assertEqual(seen, own)
+
+    def test_no_guard_duty_once_the_hungry_or_knowing_totem_is_solved(self):
+        """The owner, 2026-12-06: "after a totem's puzzle is solved, heathens no longer need to guard the place
+        associated with them or repair the totem or things like that".  With the Hungry (3), Knowing (4), Pain (11)
+        and Rainbow (12) Totems solved: never "Guarding a totem / the noni / the lab" and no look that heads for the
+        totem guards' areas (0x4D..0x50), while health chanting, devouring noni and the Heathens' own bath (a red mask
+        sends it to area 0x7D) still come up."""
+        camp = Camp(options=OUT_FREE)
+        for puzzle in (HUNGRY_TOTEM, KNOWING_TOTEM, PAIN_TOTEM, 12):
+            camp.solve(puzzle)
+        r = camp.villager(3)
+        camp.write(r + RED, b"\x01")
+        seen: set[str] = set()
+        for text, steps in self.picks(camp, r, 3000):
+            self.assertNotIn(text, GUARD_TEXTS, "no guard duty once solved")
+            walks = self.walks(steps)
+            if walks:
+                self.assertNotIn(_cell_area(*walks[0][1:]), GUARD_AREAS, (text, "a totem guard's round"))
+            if text in TOTEM_TEXTS:
+                seen.add(text)
+            elif text == TEXT_BATH and walks and _cell_area(*walks[0][1:]) == 0x7D:
+                seen.add("totem bath")
+        self.assertEqual(seen, TOTEM_TEXTS | {"totem bath"}, "chanting, devouring noni and bathing go on")
+
+    def test_no_totem_is_repaired_once_its_puzzle_is_solved(self):
+        """"Repairing a totem" (Building practice, 0x341) only ever heads for a totem still standing: with every
+        totem solved but the Blocking Totem (7) it goes there alone, and with all five solved it never comes up."""
+        for solved in ((3, 4, 11, 12), (3, 4, 7, 11, 12)):
+            with self.subTest(solved=solved):
+                camp = Camp(options=OUT_FREE)
+                for puzzle in solved:
+                    camp.solve(puzzle)
+                r = camp.villager(3, skills=(0, 0, 0, 0, 80.0, 0))
+                fixes = []
+                for text, steps in self.picks(camp, r, 800):
+                    if text == TEXT_FIX_TOTEM:
+                        fixes.append(self.walks(steps)[0][1:])
+                standing = [TOTEM_AREAS[p] for p in TOTEM_AREAS if p not in solved]
+                if standing:
+                    self.assertTrue(fixes, "a standing totem is still repaired")
+                for x, y in fixes:
+                    self.assertTrue(any(_inside(self.areas[a], x, y) for a in standing), "only a totem still standing")
 
     def test_with_every_totem_standing_no_totem_action_whatever_else_is_open(self):
         camp = Camp(options=OUT_FREE)

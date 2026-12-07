@@ -1586,6 +1586,11 @@ def plan_renames(folder: Path, game: int, slot: int, renames: dict[tuple, str],
         _plan_u32_file(result, _data_file(folder, "Heathen Couples", f"Heathen Couples - Save {slot}.dat"),
                        b"VHC1", {1: 16}, game, 20, 0, title_map, "Heathen Couples", title_conflicts,
                        more_fields=(4,))
+        # ...and its Heathen Parents file (heathen_evo.h section 5; kin only): a delivered baby's, its carrier's and its
+        # other parent's identities at +0, +4 and +8 of each 16-byte entry after a 20-byte header; version 1.
+        _plan_u32_file(result, _data_file(folder, "Heathen Parents", f"Heathen Parents - Save {slot}.dat"),
+                       b"VHP1", {1: 16}, game, 20, 0, title_map, "Heathen Parents", title_conflicts,
+                       more_fields=(4, 8))
         # ...and its Heathen Tribe file (heathen_evo.h section 5): 8 words (version 1), 11 (version 2) or 12 (version
         # 3) after a 20-byte header, the two Rascal caps (1 or 2, never an identity), the six purple masters'
         # identities, (version 2) the timers' small counts, never an identity either, and (version 3) the first

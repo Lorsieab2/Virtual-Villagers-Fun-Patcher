@@ -108,8 +108,8 @@
    events carry Heathens -- and adds, all drawn from this companion's own xorshift (never the game's rand):
      * VISIBLE EMBRACES, NURSING, THE TRIBE'S SIZE AND ITS MASKS (the owner, 2026-11-27/28; heathen_tribe.inc):
        a conception comes only through a visible embrace of a couple, or of a Heathen titled Parent with a Heathen
-       of the other sex who is not their kin -- 1 or 2 for the whole tribe every 60-200 units (6-20 hours of
-       village time: the owner, 2026-12-05) at 1x of THE BIRTHS SLIDER (0.1x-10x, "VVFP Heathen Tribe Births.txt",
+       of the other sex who is not their kin -- 1 or 2 for the whole tribe every 40-80 units (4-8 hours of
+       village time: the owner, 2026-12-06) at 1x of THE BIRTHS SLIDER (0.1x-10x, "VVFP Heathen Tribe Births.txt",
        1x when missing; a timer kept in the tribe file, run through every catch-up and Time Warp), the
        believers' own litter and Medicine rule; births go on after The Last Heathen while a Heathen woman and man
        are alive (decisions 1-3); the carrier nurses with the believers' mothers' routine until the birth; "Heathen
@@ -714,6 +714,344 @@ static void couples_rekey(unsigned int from, unsigned int to) {
     }
 }
 
+/* ---- KIN BEYOND THE RECORDS (the owner, 2026-12-06: Heathen kin from the logs too, "hell yes") ----------------
+   Kin only ever BLOCKS a pair (couples, embraces); nothing here changes a record, a log or a parent.  Two sources
+   are added to the records' own parent fields (kin(), below), never taking anything away:
+   (A) THE PARENTS FILE (heathen_evo.h section 5, 'VHP1'): at each birth this companion delivers, the baby's, its
+       carrier's and (when exactly one living Heathen is the other parent the carrier holds: name, head and body)
+       the other parent's identities, from the live records.
+   (B) THE BIRTHS AND CONCEPTIONS LOGS, read once when the village is first seen (never per pick, never written):
+       each Birth record's child is tied to a living Heathen only when EXACTLY ONE living Heathen has its name, sex,
+       head, body, likes and dislikes (none, or more than one: the record is skipped); its mother and father are
+       kept as the log names them -- name, head and body, the very fields kin() compares -- and never tied to a
+       record.  So a Heathen matching a tied child's parent is kin to it, and two tied children who share a mother
+       or a father are siblings, even when that parent is dead.  Read from the slot's own log folders ("...Fun
+       Patcher Logs\Save <S>\Births and Conceptions" and "...Fun Patcher\Save <S>\Logs\Births and Conceptions";
+       the shared folder of older builds is left out, since it can hold another village's records).  A log that
+       cannot be read, or "VVFP Parentage Export.dll" (whose likes and dislikes words the log uses) not loaded:
+       the records and (A) alone. */
+static he_parents g_parents[HE_PARENTS_MAX];
+static int g_parent_count;
+static vv_sidecar_gate g_parent_gate;
+static int g_parent_blocked;
+static int g_parent_dirty;
+static DWORD g_parent_synced_at;
+static unsigned int g_parent_buffer[(HE_PARENTS_HEADER + HE_PARENTS_MAX * sizeof(he_parents)) / 4u + 1u];
+
+static int parents_path(int slot, char *out, int make) {
+    return data_path(slot, out, make, HE_PARENTS_FOLDER, HE_PARENTS_FILE);
+}
+
+static int valid_parents(const unsigned char *data, DWORD len, void *ctx) {
+    const unsigned int *u = (const unsigned int *)data;
+    unsigned int count, i;
+    if (len < HE_PARENTS_HEADER || u[0] != HE_PARENTS_MAGIC || u[1] != HE_PARENTS_VERSION || u[2] != HA_GAME
+        || u[4] != (unsigned int)*(const int *)ctx) {
+        return 0;
+    }
+    count = u[3];
+    if (count > HE_PARENTS_MAX || len != HE_PARENTS_HEADER + count * (unsigned int)sizeof(he_parents)) {
+        return 0;
+    }
+    for (i = 0; i < count; ++i) {
+        const unsigned int *e = u + 5 + i * 4;
+        if (e[0] == 0u || e[3] != 0u || (e[1] == 0u && e[2] == 0u)) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static void read_parents(int slot) {
+    char path[MAX_PATH];
+    DWORD got = 0;
+    int status;
+    vv_sidecar_gate_bind(&g_parent_gate, slot);
+    g_parent_blocked = 0;
+    if (!parents_path(slot, path, 0)) {
+        vv_sidecar_gate_block(&g_parent_gate);
+        g_parent_blocked = 1;
+        return;
+    }
+    status = vv_sidecar_load(&g_parent_gate, path, (unsigned char *)g_parent_buffer, sizeof g_parent_buffer, &got,
+                             valid_parents, &slot);
+    g_parent_blocked = status == VV_SIDECAR_LOAD_BLOCKED;
+    if (status == VV_SIDECAR_LOAD_VALID) {
+        unsigned int i;
+        for (i = 0; i < g_parent_buffer[3] && g_parent_count < HE_PARENTS_MAX; ++i) {
+            g_parents[g_parent_count++] = *(const he_parents *)(g_parent_buffer + 5 + i * 4);
+        }
+    }
+    g_parent_synced_at = GetTickCount() - HA_WRITE_MS;
+}
+
+static void write_parents(int slot) {
+    unsigned int header[5];
+    const void *parts[2];
+    DWORD sizes[2];
+    char path[MAX_PATH];
+    if (!g_parent_dirty || slot == 0 || g_parent_blocked || !vv_sidecar_gate_ready(&g_parent_gate, slot)
+        || GetTickCount() - g_parent_synced_at < HA_WRITE_MS || !parents_path(slot, path, 1)) {
+        return;
+    }
+    g_parent_synced_at = GetTickCount();
+    header[0] = HE_PARENTS_MAGIC;
+    header[1] = HE_PARENTS_VERSION;
+    header[2] = HA_GAME;
+    header[3] = (unsigned int)g_parent_count;
+    header[4] = (unsigned int)slot;
+    parts[0] = header;
+    sizes[0] = sizeof header;
+    parts[1] = g_parents;
+    sizes[1] = (DWORD)(sizeof(he_parents) * (size_t)g_parent_count);
+    if (vv_sidecar_publish(&g_parent_gate, path, parts, sizes, g_parent_count > 0 ? 2 : 1)) {
+        g_parent_dirty = 0;
+    }
+}
+
+/* A full list: the entries of children no record of the village holds now are dropped (a child who is gone pairs
+   with nobody; each living child keeps its own entry, so siblings stay kin through it). */
+static void parents_prune(void) {
+    int k;
+    for (k = g_parent_count; k-- > 0;) {
+        unsigned int i;
+        int present = 0;
+        for (i = 0; i < g_slots && !present; ++i) {
+            const unsigned char *r = rec_at((int)i);
+            present = r[R_PRESENT] != 0 && identity(r) == g_parents[k].child;
+        }
+        if (!present) {
+            memmove(&g_parents[k], &g_parents[k + 1], sizeof g_parents[0] * (size_t)(g_parent_count - k - 1));
+            --g_parent_count;
+            g_parent_dirty = 1;
+        }
+    }
+}
+
+static void parents_put(unsigned int child, unsigned int carrier, unsigned int other) {
+    if (child == 0u || (carrier == 0u && other == 0u)) {
+        return;
+    }
+    if (g_parent_count >= HE_PARENTS_MAX) {
+        parents_prune();
+    }
+    if (g_parent_count >= HE_PARENTS_MAX) {
+        return;
+    }
+    g_parents[g_parent_count].child = child;
+    g_parents[g_parent_count].carrier = carrier;
+    g_parents[g_parent_count].other = other;
+    g_parents[g_parent_count].zero = 0u;
+    ++g_parent_count;
+    g_parent_dirty = 1;
+}
+
+static void parents_rekey(unsigned int from, unsigned int to) {
+    int i;
+    for (i = 0; i < g_parent_count; ++i) {
+        unsigned int *f = &g_parents[i].child;
+        int k;
+        for (k = 0; k < 3; ++k) {
+            if (f[k] == from) {
+                f[k] = to;
+                g_parent_dirty = 1;
+            }
+        }
+    }
+}
+
+/* (B): one tied child -- a living Heathen's identity -- and the two parents its Birth record names. */
+#define LOG_KIN_MAX 512
+#define LOG_FILE_MAX (8u * 1024u * 1024u)        /* a log file larger than this is not read (records alone) */
+typedef struct {
+    unsigned int who;
+    char name[2][R_NAME_CAP];                    /* the mother's, the father's; "" not known */
+    int head[2], body[2];
+} log_kin;
+static log_kin g_log_kin[LOG_KIN_MAX];
+static int g_log_kin_count;
+static int g_log_kin_slot;                       /* the slot whose logs were read (0: not yet) */
+
+typedef int (__stdcall *pe_pref_text_fn)(int game, const void *record, int dislikes, char *out, int out_size);
+
+/* The text of `line` after `prefix`, up to the line's end, into `out` (cap bytes): 1 when the line starts so. */
+static int log_value(const char *line, const char *end, const char *prefix, char *out, int cap) {
+    int n = lstrlenA(prefix), k = 0;
+    if (end - line < n || strncmp(line, prefix, (size_t)n) != 0) {
+        return 0;
+    }
+    line += n;
+    while (line < end && *line != '\r' && *line != '\n' && k + 1 < cap) {
+        out[k++] = *line++;
+    }
+    out[k] = '\0';
+    return 1;
+}
+
+/* A whole decimal number, else -1 (a log's "(unknown)"). */
+static int log_number(const char *text) {
+    int v = 0, any = 0;
+    while (*text >= '0' && *text <= '9' && v < 100000) {
+        v = v * 10 + (*text++ - '0');
+        any = 1;
+    }
+    return any && *text == '\0' ? v : -1;
+}
+
+/* One Birth record (its text from "Birth" to the blank line after it): tied when exactly one living Heathen has the
+   child's name, sex, head, body, likes and dislikes (`likes` / `dislikes`: each living record's own words). */
+static void log_kin_birth(const char *at, const char *end, char (*likes)[192], char (*dislikes)[192]) {
+    char value[192], child[R_NAME_CAP], sex[16], c_likes[192], c_dislikes[192];
+    int head = -1, body = -1, part = 0, found = -1;
+    log_kin e;
+    unsigned int i;
+    child[0] = sex[0] = c_likes[0] = c_dislikes[0] = '\0';
+    memset(&e, 0, sizeof e);
+    e.head[0] = e.head[1] = e.body[0] = e.body[1] = -1;
+    while (at < end) {
+        const char *eol = at;
+        while (eol < end && *eol != '\n') {
+            ++eol;
+        }
+        if (log_value(at, eol, "  Child: ", child, (int)sizeof child)) {
+            part = 1;
+        } else if (log_value(at, eol, "  Mother: ", e.name[0], R_NAME_CAP)) {
+            part = 2;
+        } else if (log_value(at, eol, "  Father: ", e.name[1], R_NAME_CAP)) {
+            part = 3;
+        } else if (part == 1 && log_value(at, eol, "    Sex: ", sex, (int)sizeof sex)) {
+        } else if (part == 1 && log_value(at, eol, "    Likes: ", c_likes, (int)sizeof c_likes)) {
+        } else if (part == 1 && log_value(at, eol, "    Dislikes: ", c_dislikes, (int)sizeof c_dislikes)) {
+        } else if (part >= 1 && log_value(at, eol, "    Head: ", value, (int)sizeof value)) {
+            if (part == 1) head = log_number(value); else e.head[part - 2] = log_number(value);
+        } else if (part >= 1 && log_value(at, eol, "    Body: ", value, (int)sizeof value)) {
+            if (part == 1) body = log_number(value); else e.body[part - 2] = log_number(value);
+        }
+        at = eol < end ? eol + 1 : end;
+    }
+    for (part = 0; part < 2; ++part) {                 /* a parent the log does not know is no one's */
+        if (e.head[part] < 0 || e.body[part] < 0 || e.name[part][0] == '(') {
+            e.name[part][0] = '\0';
+        }
+    }
+    if (child[0] == '\0' || head < 0 || body < 0 || (e.name[0][0] == '\0' && e.name[1][0] == '\0')
+        || g_log_kin_count >= LOG_KIN_MAX) {
+        return;
+    }
+    for (i = 0; i < g_slots && i < 256u; ++i) {
+        const unsigned char *r = rec_at((int)i);
+        if (r[R_FACTION] == 0 || !living(r) || likes[i][0] == '\0'
+            || strncmp((const char *)(r + R_NAME), child, R_NAME_CAP) != 0
+            || strcmp(sex, i32(r, R_SEX) == 1 ? "Female" : "Male") != 0
+            || i32(r, R_HEAD) != head || i32(r, R_BODY) != body
+            || strcmp(likes[i], c_likes) != 0 || strcmp(dislikes[i], c_dislikes) != 0) {
+            continue;
+        }
+        if (found >= 0) {
+            return;                                    /* more than one: never a guess */
+        }
+        found = (int)i;
+    }
+    if (found < 0) {
+        return;
+    }
+    e.who = identity(rec_at(found));
+    g_log_kin[g_log_kin_count++] = e;
+}
+
+/* One log file read whole (read only), each Birth record in it taken: 0 when it cannot be opened. */
+static int log_kin_file(const char *path, char *buffer, char (*likes)[192], char (*dislikes)[192]) {
+    HANDLE file = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING,
+                              FILE_ATTRIBUTE_NORMAL, NULL);
+    DWORD total = 0, got = 0;
+    const char *at, *end;
+    if (file == INVALID_HANDLE_VALUE) {
+        return 0;
+    }
+    while (total < LOG_FILE_MAX && ReadFile(file, buffer + total, LOG_FILE_MAX - total, &got, NULL) && got > 0) {
+        total += got;
+    }
+    CloseHandle(file);
+    if (total >= LOG_FILE_MAX) {
+        return 1;                                      /* too large to be one of ours whole: left out */
+    }
+    buffer[total] = '\0';
+    at = buffer;
+    end = buffer + total;
+    while (at < end) {
+        const char *stop = strstr(at, "\n\n"), *crlf = strstr(at, "\r\n\r\n");
+        if (crlf != NULL && (stop == NULL || crlf < stop)) {
+            stop = crlf;
+        }
+        if (stop == NULL) {
+            stop = end;
+        }
+        if (strncmp(at, "Birth", 5) == 0 && (at[5] == '\r' || at[5] == '\n' || at[5] == ' ')) {
+            log_kin_birth(at, stop, likes, dislikes);
+        }
+        at = stop;
+        while (at < end && (*at == '\r' || *at == '\n')) {
+            ++at;
+        }
+    }
+    return 1;
+}
+
+/* (B) for the village in `slot`, once: every log file of the slot's Births and Conceptions folders. */
+static void log_kin_load(int slot) {
+    static char likes[256][192], dislikes[256][192];
+    static const char *const FOLDERS[2] = {
+        "Virtual Villagers Fun Patcher Logs\\Save %d\\Births and Conceptions",
+        "Virtual Villagers Fun Patcher\\Save %d\\Logs\\Births and Conceptions",
+    };
+    HMODULE parentage = GetModuleHandleA(HE_PARENTAGE_DLL);
+    pe_pref_text_fn words = parentage != NULL
+        ? (pe_pref_text_fn)(void *)GetProcAddress(parentage, "VillagePreferenceListText") : NULL;
+    char base[MAX_PATH], path[MAX_PATH], *cut, *buffer;
+    unsigned int i;
+    int f, n, misses;
+    g_log_kin_count = 0;
+    g_log_kin_slot = slot;
+    if (words == NULL || !data_path(slot, base, 0, "x", "x")) {
+        return;
+    }
+    cut = strstr(base, "\\Virtual Villagers Fun Patcher\\Save ");
+    if (cut == NULL) {
+        return;
+    }
+    *cut = '\0';                                       /* <Documents>\LDW\<exe> */
+    for (i = 0; i < 256u; ++i) {
+        likes[i][0] = dislikes[i][0] = '\0';
+        if (i < g_slots) {
+            const unsigned char *r = rec_at((int)i);
+            if (r[R_FACTION] != 0 && living(r)
+                && (!words(HA_GAME, r, 0, likes[i], 192) || !words(HA_GAME, r, 1, dislikes[i], 192))) {
+                likes[i][0] = '\0';
+            }
+        }
+    }
+    buffer = (char *)HeapAlloc(GetProcessHeap(), 0, LOG_FILE_MAX + 1u);
+    if (buffer == NULL) {
+        return;
+    }
+    for (f = 0; f < 2; ++f) {
+        for (n = 1, misses = 0; misses < 16 && n < 10000; ++n) {
+            char folder[MAX_PATH];
+            wsprintfA(folder, FOLDERS[f], slot);
+            if (lstrlenA(base) + lstrlenA(folder) + 64 >= MAX_PATH) {
+                break;
+            }
+            wsprintfA(path, "%s\\%s\\Virtual Villagers 5 Births and Conceptions Log %d.txt", base, folder, n);
+            if (!log_kin_file(path, buffer, likes, dislikes)) {
+                ++misses;                              /* (numbered from 1; a gap of 16 ends the folder) */
+                continue;
+            }
+            misses = 0;
+        }
+    }
+    HeapFree(GetProcessHeap(), 0, buffer);
+}
+
 /* The slot's file read when the slot is first seen (a lock retried on the gate's throttle), changes written.  A
    different slot: what was known belongs to that village, and the new slot's file is read. */
 static void keep_known(void) {
@@ -729,12 +1067,15 @@ static void keep_known(void) {
             if (g_evo) {
                 g_couple_synced_at = GetTickCount() - HA_WRITE_MS;
                 write_couples(g_file_slot);
+                g_parent_synced_at = GetTickCount() - HA_WRITE_MS;
+                write_parents(g_file_slot);
                 flush_tribe();
             }
             forget_village_evo();          /* the couples, the partner cache and every other piece of it */
         }                                  /* (noted before any slot was known: this village's, kept) */
         g_dirty = g_known_count > 0;
         g_couple_dirty = g_couple_count > 0;
+        g_parent_dirty = g_parent_count > 0;
         g_file_slot = slot;
         g_body_count = 0;                  /* another village's bodies, believers and roster */
         g_roster_known = 0;
@@ -745,6 +1086,7 @@ static void keep_known(void) {
         read_known(slot);
         if (g_evo) {
             read_couples(slot);
+            read_parents(slot);
         }
     } else if (g_load_blocked && !vv_sidecar_gate_throttled(&g_gate)) {
         read_known(slot);
@@ -752,9 +1094,16 @@ static void keep_known(void) {
     if (g_evo && g_couple_blocked && !vv_sidecar_gate_throttled(&g_couple_gate)) {
         read_couples(slot);
     }
+    if (g_evo && g_parent_blocked && !vv_sidecar_gate_throttled(&g_parent_gate)) {
+        read_parents(slot);
+    }
+    if (g_evo && g_log_kin_slot != slot) {
+        log_kin_load(slot);                /* the logs, once for this village (kin beyond the records) */
+    }
     write_known();
     if (g_evo) {
         write_couples(g_file_slot);
+        write_parents(g_file_slot);
     }
 }
 
@@ -882,6 +1231,7 @@ static void rekey(const unsigned int *was, int n, unsigned int from, unsigned in
         ++i;
     }
     couples_rekey(from, to);
+    parents_rekey(from, to);
     if (g_evo) {
         tribe_rekey(from, to);
     }
@@ -1205,8 +1555,40 @@ static void log_role(int index, int role) {
    Rascals.  the rest = blue".  A new orange or red mask is given only while fewer than HE_MASK_CAP living Heathens
    wear it (the stock camp's own, when it has more, are kept: no mask is ever changed), and, for a child, fewer than
    the village's Rascal cap of that color (1 or 2, drawn once and kept in the tribe file: g_rascal_cap).  The mix,
-   adults and children alike, is the owner's 85 / 10 / 5 (2026-12-04: "10% yellow 5% red"). */
+   adults and children alike, is the owner's 85 / 10 / 5 (2026-12-04: "10% yellow 5% red").
+   ALWAYS SOME ORANGE AND RED (the owner, 2026-12-06: "for balance reasons, there must always be some red and orange
+   heathens in the heathen tribe"; "stick to the ratio of heathens for big heathen tribes"): the stock new game's camp
+   (0x4249B0: 28 calls of the creator 0x46FD20, its orange and red arguments) has 7 orange (0x424BAC, the Rascal
+   0x424D23, 0x424E73, 0x424E92, 0x424EB1, 0x424EDB, 0x424F59) and 3 red (0x424C7E, 0x424F05, 0x424F2F) of its 28.
+   For a tribe of N living Heathens each color's FLOOR is round(stock count x N / 28), at least 1, and its cap
+   max(HE_MASK_CAP, floor), so a big tribe is never held under the stock ratio.  While a color is under its floor
+   the next new arrival or newborn wears it (before the mix's roll, so also with the Options' mask percentages at 0),
+   within the caps and, for a child, the Rascal cap.  Only new Heathens fill a shortage: no mask is ever changed. */
 static int g_rascal_cap[2] = { HE_RASCAL_CAP_MIN, HE_RASCAL_CAP_MIN };   /* orange, red (the tribe file) */
+
+static int tribe_size(void) {
+    unsigned int i;
+    int n = 0;
+    for (i = 0; i < g_slots; ++i) {
+        const unsigned char *r = rec_at((int)i);
+        if (r[R_FACTION] != 0 && living(r)) {
+            ++n;
+        }
+    }
+    return n;
+}
+
+/* The stock ratio's floor of the orange (`red` 0) or red mask for the living tribe: at least 1. */
+static int mask_floor(int red) {
+    int stock = red ? HE_STOCK_RED : HE_STOCK_ORANGE;
+    int floor = (stock * tribe_size() + HE_STOCK_CAMP / 2) / HE_STOCK_CAMP;
+    return floor < 1 ? 1 : floor;
+}
+
+static int mask_cap(int red) {
+    int floor = mask_floor(red);
+    return floor > HE_MASK_CAP ? floor : HE_MASK_CAP;
+}
 
 static int masks_worn(unsigned int mask_at, int children) {
     unsigned int i;
@@ -1223,15 +1605,25 @@ static int masks_worn(unsigned int mask_at, int children) {
 /* 1 when one more Heathen (a child when `child`) may wear the orange (`red` 0) or red mask. */
 static int mask_free(int red, int child) {
     unsigned int at = red ? R_RED : R_ORANGE;
-    if (masks_worn(at, 0) >= HE_MASK_CAP) {
+    if (masks_worn(at, 0) >= mask_cap(red)) {
         return 0;
     }
     return !child || masks_worn(at, 1) < g_rascal_cap[red ? 1 : 0];
 }
 
-/* A new arrival's or newborn's mask (decision 7): orange, red or (the rest) blue, within the caps above. */
+/* A new arrival's or newborn's mask (decision 7): a color under its floor first, else orange, red or (the rest)
+   blue, within the caps above. */
 static void roll_mask_of(int *orange, int *red, int child) {
-    int roll = he_below(100);
+    int roll = he_below(100);                         /* (drawn either way: the draws after it never shift) */
+    *orange = *red = 0;
+    if (masks_worn(R_ORANGE, 0) < mask_floor(0) && mask_free(0, child)) {
+        *orange = 1;
+        return;
+    }
+    if (masks_worn(R_RED, 0) < mask_floor(1) && mask_free(1, child)) {
+        *red = 1;
+        return;
+    }
     *orange = roll < g_mask_orange;
     *red = !*orange && roll < g_mask_orange + g_mask_red;
     if ((*orange && !mask_free(0, child)) || (*red && !mask_free(1, child))) {
@@ -1246,9 +1638,10 @@ static void roll_mask(int *orange, int *red) {
 /* ---- couples (decision 15) ----------------------------------------------------------------------------------
 
    A couple is two living adult Heathens of either sex (14 or older; the Heathen Mommy only once her puzzle
-   is solved, her infant being the puzzle's until then), neither in a couple, not kin.  KIN, by the records alone (never a scan of names for
-   parents): one is the other's parent (the child's father or mother name, head and body are the parent's own),
-   or they share a mother or a father (the same parent name, head and body on both: full and half siblings).
+   is solved, her infant being the puzzle's until then), neither in a couple, not kin.  KIN, by the records first: one is the other's
+   parent (the child's father or mother name, head and body are the parent's own), or they share a mother or a father
+   (the same parent name, head and body on both: full and half siblings); then, only ever adding kin, the parents file
+   and the logs' Birth records (kin_beyond; the owner, 2026-12-06 -- see KIN BEYOND THE RECORDS above keep_known).
    Founders, the camp's own, arrivals and the Barrel's Heathens keep no parents, so they are no one's kin.  A
    couple lasts until one of them is no longer a living Heathen here (a death, a conversion, leaving the camp).
    g_partner caches each record's partner for the life tick, rebuilt at each throttled look. */
@@ -1273,6 +1666,74 @@ static int same_parent(const unsigned char *a, unsigned int an, unsigned int ah,
     return same_name(a, an, b, bn) && i32(a, ah) == i32(b, bh) && i32(a, ab) == i32(b, bb);
 }
 
+/* A log's parent (name, head, body) is this record. */
+static int log_parent_is(const log_kin *e, int k, const unsigned char *r) {
+    return e->name[k][0] != '\0' && strncmp(e->name[k], (const char *)(r + R_NAME), R_NAME_CAP) == 0
+        && e->head[k] == i32(r, R_HEAD) && e->body[k] == i32(r, R_BODY);
+}
+
+/* The two sources beyond the records' own fields (above keep_known): (A) the parents file by identity, (B) the
+   logs' tied children by their parents' name, head and body -- against the other's tied entries and its record's
+   own parent fields.  Only ever adds kin. */
+static int kin_beyond(const unsigned char *a, const unsigned char *b, const unsigned int (*field)[3]) {
+    unsigned int ia = identity(a), ib = identity(b);
+    int i, j, x, y, side;
+    for (i = 0; i < g_parent_count; ++i) {
+        const he_parents *p = &g_parents[i];
+        if ((p->child == ib && (p->carrier == ia || p->other == ia))
+            || (p->child == ia && (p->carrier == ib || p->other == ib))) {
+            return 1;
+        }
+        if (p->child != ia) {
+            continue;
+        }
+        for (j = 0; j < g_parent_count; ++j) {
+            const he_parents *q = &g_parents[j];
+            if (q->child == ib && ((p->carrier != 0u && (p->carrier == q->carrier || p->carrier == q->other))
+                                   || (p->other != 0u && (p->other == q->carrier || p->other == q->other)))) {
+                return 1;
+            }
+        }
+    }
+    for (side = 0; side < 2; ++side) {
+        const unsigned char *two = side == 0 ? b : a;
+        unsigned int who = side == 0 ? ia : ib, them = side == 0 ? ib : ia;
+        for (i = 0; i < g_log_kin_count; ++i) {
+            const log_kin *e = &g_log_kin[i];
+            if (e->who != who) {
+                continue;
+            }
+            for (x = 0; x < 2; ++x) {
+                if (log_parent_is(e, x, two)) {
+                    return 1;                          /* the other is this tied child's parent */
+                }
+                if (e->name[x][0] == '\0') {
+                    continue;
+                }
+                for (y = 0; y < 2; ++y) {              /* a parent shared with the other's record */
+                    if (strncmp(e->name[x], (const char *)(two + field[y][0]), R_NAME_CAP) == 0
+                        && e->head[x] == i32(two, field[y][1]) && e->body[x] == i32(two, field[y][2])) {
+                        return 1;
+                    }
+                }
+                for (j = 0; j < g_log_kin_count; ++j) { /* ...or with the other's tied entry */
+                    const log_kin *f = &g_log_kin[j];
+                    if (f->who != them) {
+                        continue;
+                    }
+                    for (y = 0; y < 2; ++y) {
+                        if (f->name[y][0] != '\0' && strncmp(e->name[x], f->name[y], R_NAME_CAP) == 0
+                            && e->head[x] == f->head[y] && e->body[x] == f->body[y]) {
+                            return 1;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return 0;
+}
+
 static int kin(const unsigned char *a, const unsigned char *b) {
     static const unsigned int FIELD[2][3] = {
         { R_MOTHER_NAME, R_MOTHER_HEAD, R_MOTHER_BODY },
@@ -1289,7 +1750,7 @@ static int kin(const unsigned char *a, const unsigned char *b) {
             }
         }
     }
-    return 0;
+    return kin_beyond(a, b, FIELD);            /* the parents file and the logs (above keep_known) */
 }
 
 static int ages(const unsigned char *record);
@@ -1623,7 +2084,11 @@ static int master_place(const unsigned char *record) {
    store above, else orange / red; the title through Story Upgrades when it can set one -- the very title the
    original shows, "Heathen Chief" / "Heathen Master ..." or the Guardians of Isola Rewrite's own (the owner,
    2026-11-26: "while still a Heathen, his title is the same as the original chief"); kept in the file); then its
-   "Took the role" record.  1 when someone took it. */
+   "Took the role" record.  1 when someone took it.  A Master's place (14-16: the purple mask, for show or the real
+   role's own art) goes only to a blue Heathen (the owner, 2026-12-06: "only blue mastered heathens can change masks
+   into purple, not orange or red ones"); with no blue heir it stays empty (after The Last Heathen the regrown camp
+   tries again at its next check).  The Chief's mask is not
+   purple: any Heathen may take his place. */
 static int elder(const unsigned char *r);   /* the game's elder test 0x46F790 (below) */
 
 static int pass_role(int role, const unsigned char *dead) {
@@ -1636,6 +2101,7 @@ static int pass_role(int role, const unsigned char *dead) {
         if (r != dead && r[R_FACTION] != 0 && living(r) && i32(r, R_AGE) >= ADULT && i32(r, R_ROLE) >= 0
             && i32(r, R_ROLE) <= 11 && held_role(r) == 0 && master_place(r) == 0
             && (!elder(r) || (role == 13 && !puzzle_done(puzzle_of_role(13))))   /* a holder who may retire: no elder */
+            && (role == 13 || (r[R_ORANGE] == 0 && r[R_RED] == 0))   /* a Master's purple: blue Heathens only */
             && (heir == NULL || i32(r, R_AGE) > i32(heir, R_AGE))) {
             heir = r;
         }
@@ -1700,9 +2166,8 @@ static void regrown_roles(void) {
         return;
     }
     for (role = 13; role <= 16; ++role) {
-        if (!held[role - 13]) {
-            (void)pass_role(role, NULL);
-            return;
+        if (!held[role - 13] && pass_role(role, NULL)) {
+            return;                                     /* (no blue heir for a Master's place: the next place) */
         }
     }
 }
@@ -1828,6 +2293,10 @@ static int g_mommy_parent_head, g_mommy_parent_body;
 static void forget_village_evo(void) {
     g_couple_count = 0;
     g_couple_dirty = 0;
+    g_parent_count = 0;                    /* the parents file's entries, and the logs' tied children */
+    g_parent_dirty = 0;
+    g_log_kin_count = 0;
+    g_log_kin_slot = 0;
     memset(g_partner, 0xFF, sizeof g_partner);
     forget_tribe();                        /* the tribe file's words and the embraces under way */
     g_mommy_parent_name[0] = 0;
@@ -2501,6 +2970,23 @@ static int follow_sex(unsigned char *baby, const unsigned char *carrier) {
     return 1;
 }
 
+/* The identity of the baby's other parent: the one living villager whose name, head and body are those the carrier
+   holds for it (the conception's), else 0 (none, or more than one: never a guess). */
+static unsigned int other_parent(const unsigned char *mother) {
+    unsigned int i, found = 0u;
+    int count = 0;
+    for (i = 0; i < g_slots; ++i) {
+        const unsigned char *r = rec_at((int)i);
+        if (r != mother && living(r) && r[R_NAME] != 0
+            && strncmp((const char *)(r + R_NAME), (const char *)(mother + R_BABY_FATHER_NAME), R_PARENT_NAME_CAP) == 0
+            && i32(r, R_HEAD) == i32(mother, R_BABY_FATHER_HEAD) && i32(r, R_BODY) == i32(mother, R_BABY_FATHER_BODY)) {
+            found = identity(r);
+            ++count;
+        }
+    }
+    return count == 1 ? found : 0u;
+}
+
 /* The birth, 40 units after conception, when there is room for every baby. */
 static void deliver(unsigned char *mother) {
     int litter = i32(mother, R_LITTER), i;
@@ -2537,6 +3023,9 @@ static void deliver(unsigned char *mother) {
         /* The parents by sex (follow_sex), before anything keys the baby by them. */
         swapped = follow_sex(baby, mother);
         known_put(identity(baby), KIND_BORN);
+        if (g_evo) {
+            parents_put(identity(baby), identity(mother), other_parent(mother));   /* kin beyond the records */
+        }
         tell_born(baby, litter, swapped ? (const char *)(mother + R_NAME) : NULL);
     }
     *(int *)(mother + R_PREGNANT) = 0;
