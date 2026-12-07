@@ -422,6 +422,7 @@ static int run_as_child(void) {
         return 0;                                       /* this is the child */
     }
     SetEnvironmentVariableA(HARNESS_CHILD_FLAG, "1");
+    fflush(stdout);                                     /* nothing buffered is printed twice */
     copy = _strdup(line);
     memset(&si, 0, sizeof si);
     si.cb = sizeof si;
@@ -445,7 +446,9 @@ static int run_as_child(void) {
 }
 
 int main(int argc, char **argv) {
-    fflush(stdout);
+    harness_ldw_tree_begin();   /* a throwaway Documents of this process's own; leaves its LDW as it found it */
+    /* The parent and the child each have their own throwaway Documents (and so their own harness lock,
+       which is keyed to it): the child runs while the parent waits. */
     if (run_as_child() < 0) {
         printf("cannot start the harness again with the save-manager pages; not running\n");
         return 2;
@@ -454,16 +457,6 @@ int main(int argc, char **argv) {
         printf("cannot give the games' save-manager addresses a page of their own; not running\n");
         return 2;
     }
-    /* The whole process's Documents is a throwaway folder of its own under %TEMP%
-       (harness_redirect_documents.h): the DLL's logs and this harness's reads never
-       share the real Documents\LDW\death_log_harness with another run -- a second
-       worktree, a parallel CI shard -- and never touch the player's LDW (the owner,
-       2026-10-10).  Before anything resolves a folder. */
-    if (!harness_redirect_documents_process()) {
-        printf("cannot redirect Documents to a throwaway folder; not running\n");
-        return 2;
-    }
-    harness_ldw_tree_begin();   /* leaves the (throwaway) Documents\LDW as it found it */
     char expected[512];
     char record_text[5][512];
     int game;
