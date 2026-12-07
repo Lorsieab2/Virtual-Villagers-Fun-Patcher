@@ -1620,7 +1620,14 @@ static int vv5_barrel_has_room_for_three(void) {
        (0x4713F0 on the manager the game's own `mov ecx` at 0x4426F6 loads),
        so Heathens never take a believer's place -- and there the three
        children must also fit in the physical records (the slot count at
-       0x41F1E6: 150, or 256). */
+       0x41F1E6: 150, or 256).
+       Without the slot counter's first bytes at 0x4944C0 (the automatic
+       slot-safety row: push ecx / push edx / xor eax, eax) or the game's own
+       `mov ecx, imm32` (0xB9) at 0x4426F6 there is nothing safe to call: no
+       room, the very answer the payload's barrel_room gives there. */
+    if (*(volatile unsigned int *)(UINT_PTR)0x4944C0 != 0xC0335251u) {
+        return 0;
+    }
     if (*(volatile unsigned char *)(UINT_PTR)0x472C49 == 0xE9
         && *(volatile unsigned char *)(UINT_PTR)0x494506 == 0xE8) {
         __asm {
@@ -1629,6 +1636,9 @@ static int vv5_barrel_has_room_for_three(void) {
             mov current, eax
         }
         return (current + 3u <= maximum) ? 1 : 0;
+    }
+    if (*(volatile unsigned char *)(UINT_PTR)0x4426F6 != 0xB9) {
+        return 0;
     }
     __asm {
         mov ecx, dword ptr ds:[0x4426F7]

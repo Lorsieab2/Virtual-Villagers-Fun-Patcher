@@ -2712,6 +2712,11 @@ def build_barrel(page: bytearray, page_va: int, s: dict[str, int]) -> bytes:
         jne room_base
         mov esi, 0xF
     room_base:
+        # The slot counter 0x4944C0 is the automatic slot-safety row every
+        # render installs; without its first bytes (push ecx / push edx /
+        # xor eax, eax) there is nothing to count with: no room.
+        cmp dword ptr [0x4944C0], 0xC0335251
+        jne room_none
         cmp byte ptr [0x472C49], 0x83
         jne room_helper_base
         movzx eax, byte ptr [0x472C4B]
@@ -2732,6 +2737,9 @@ def build_barrel(page: bytearray, page_va: int, s: dict[str, int]) -> bytes:
         # The believers and the babies they carry against the cap, as the gate
         # counts them (0x4713F0 on the manager the game's own `mov ecx` at
         # 0x4426F6 loads; Heathens never take a believer's place) ...
+        # Not that `mov ecx, imm32` (0xB9): no manager to ask, no room.
+        cmp byte ptr [0x4426F6], 0xB9
+        jne room_none
         mov ecx, dword ptr [0x4426F7]
         call 0x4713F0
         add eax, 3
