@@ -1907,13 +1907,23 @@ class HeathenMotherLost(unittest.TestCase):
         return v, woman
 
     def test_an_island_events_death_or_disappearance_closes_her_conception(self):
-        for how, words in ((0, DIED_WORDS), (1, TAKEN_WORDS)):
+        # (how 2: an island event's death whose body is not recovered -- taken like a disappearance, but "died")
+        for how, words in ((0, DIED_WORDS), (1, TAKEN_WORDS), (2, DIED_WORDS)):
             for litter in (1, 2, 3):
                 with self.subTest(how=how, litter=litter):
                     v, woman = self._expecting(litter)
                     pregnant = v.i32(woman, PREGNANT)
                     self.assertGreater(v.export("VvfpHeathenAgingEventGone", 5, 4, how, 0), 0)
                     self.assertEqual(v.lost, [(5, 4, litter, words, pregnant)])
+
+    def test_a_death_with_no_body_is_taken_as_a_disappearance_is(self):
+        """How 2 differs from 1 only in the words: no body, the record left for the event, the replacement owed."""
+        for how in (1, 2):
+            with self.subTest(how=how):
+                v, woman = self._expecting(1)
+                self.assertEqual(v.export("VvfpHeathenAgingEventGone", 5, 4, how, 0), 1, "taken: no body")
+                self.assertEqual(v.read(woman + PRESENT, 1), b"\x00")
+                self.assertEqual(v.created, [], "owed: never made in the record before the event logs it")
 
     def test_a_death_by_another_path_closes_it_too(self):
         v, woman = self._expecting(2)

@@ -2734,9 +2734,12 @@ static void tell_died(int index, int cause) {
 
 /* The Heathen in `record` is gone (health not yet touched): `how` HA_DIED (a death with the game's `cause`: a body
    when a skeleton row covers them, else a Death record and nothing left) or HA_TAKEN (taken with no body, the
-   caller's own record: an island event's disappearance).  Then the replacement.  2 a body was made, 1 not. */
+   caller's own record: an island event's disappearance) or HA_TAKEN_DIED (the same, for an island event's death
+   whose body is not recovered: only the "Lost before birth" words say "died").  Then the replacement.  2 a body
+   was made, 1 not. */
 #define HA_DIED 0
 #define HA_TAKEN 1
+#define HA_TAKEN_DIED 2
 static void copy_name(unsigned char *to, const unsigned char *from, unsigned int cap);
 
 static int g_dead_already;                /* catch_dead: the health and the body are the game's, untouched */
@@ -2760,7 +2763,7 @@ static void tell_babies_lost(const unsigned char *record, int how) {
     litter = i32(record, R_LITTER);
     if (lost != NULL) {
         lost(HA_GAME, rec_index(record), litter == 2 || litter == 3 ? litter : 1,
-             how == HA_DIED ? "the mother died while nursing; never born"
+             how != HA_TAKEN ? "the mother died while nursing; never born"
                             : "the mother disappeared while nursing; never born");
     }
 }
@@ -2842,7 +2845,7 @@ static int gone(unsigned char *record, int how, int cause) {
     g_replace_cause = how == HA_DIED && g_replace_words != REPLACED_EVENT
         && (cause == CAUSE_DISEASE || cause == CAUSE_STARVATION) ? cause : -1;
     g_replace_sex = puzzle_of_role(role) != 0 && !puzzle_done(puzzle_of_role(role)) ? i32(record, R_SEX) : -1;
-    if (how == HA_TAKEN || (g_replace_cause >= 0 && village_food() <= 0) || !replace(role, orange, red)) {
+    if (how != HA_DIED || (g_replace_cause >= 0 && village_food() <= 0) || !replace(role, orange, red)) {
         /* An island event's disappearance (Codex on #852): its record is the caller's to log next, and the Cause of
            Death companion needs it as it was left -- the presence byte cleared -- so the replacement is owed, made
            at the next look (pay_owed), never in the record before the Disappeared record is written. */
@@ -3384,8 +3387,9 @@ int __stdcall VvfpHeathenAgingEvolution(void) {
    the Heathens' own rules: a body only when a skeleton row covers them (else nothing is left, a Death record says so),
    the statistics' death counter put back, and the replacement (a camp Heathen only, never a former villager, nobody
    once The Last Heathen is solved, never from nothing).  `how` 0 a death (the game's `cause`), 1 taken with no body
-   (a disappearance or a death whose body is not recovered: the event's own record).  2 a body was made (the event
-   then tells its cause as for any villager), 1 taken, 0 not this companion's (not installed, not a living Heathen). */
+   (a disappearance: the event's own record), 2 the same for a death whose body is not recovered (its "Lost before
+   birth" record then says "died", as a believer's).  2 a body was made (the event then tells its cause as for any
+   villager), 1 taken, 0 not this companion's (not installed, not a living Heathen). */
 int __stdcall VvfpHeathenAgingEventGone(int game, int index, int how, int cause) {
     int answer = 0;
     unsigned char *record;
@@ -3398,7 +3402,7 @@ int __stdcall VvfpHeathenAgingEventGone(int game, int index, int how, int cause)
     }
     __try {
         g_replace_words = REPLACED_EVENT;
-        answer = gone(record, how == 1 ? HA_TAKEN : HA_DIED, cause);
+        answer = gone(record, how == 1 ? HA_TAKEN : how == 2 ? HA_TAKEN_DIED : HA_DIED, cause);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         answer = 0;
     }
