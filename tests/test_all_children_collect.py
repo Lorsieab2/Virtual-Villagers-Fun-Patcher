@@ -54,6 +54,16 @@ def _rows_exist() -> bool:
     return any(p.id == ROW.format(5) for p in vfp.load_fun_patches())
 
 
+def _with_item_rows(game: int) -> list[str]:
+    """The row with Fix Vanilla Bugs, Picked Up Collectibles Stay Collected and the VV1 Mushroom/Collectible
+    Duplication Cheat (where the game has it): the other rows that touch the same pickups."""
+    import vv_fun_patcher as vfp
+    have = {p.id for p in vfp.load_fun_patches()}
+    rows = [ROW.format(game)] + [f"vv{game}_{name}" for name in
+                                 ("fix_vanilla_bugs", "collectibles_stay_collected", "everyone_collects_like_vv1")]
+    return [r for r in rows if r in have]
+
+
 def exe_for(game: int, mode: str = "stock", rows: bool = True) -> bytes:
     if rows and _rows_exist():
         return render(game, with_requirements(game, [ROW.format(game)]), mode)
@@ -404,15 +414,21 @@ class LaterGames(unittest.TestCase):
                     lab.drop(kids[0])
                     self.assertEqual(self.credits(lab, "mushroom", item), 3)
 
-    def test_with_fix_vanilla_bugs(self) -> None:
+    def test_with_the_other_item_rows(self) -> None:
         if not _rows_exist():
             self.skipTest("rows not present")
         for game in LATER:
             with self.subTest(game=game):
-                exe = render(game, with_requirements(game, [ROW.format(game), f"vv{game}_fix_vanilla_bugs"]), "stock")
+                exe = render(game, with_requirements(game, _with_item_rows(game)), "stock")
                 lab, kids, item = self.island(game, "mushroom", 3, exe=exe)
                 self.assertEqual(lab.drop(kids[0]), 1)
                 self.assertEqual(self.credits(lab, "mushroom", item), 3)
+                # Stay Collected pays wherever a load is put down: a cosmetic load still pays nothing.
+                for r in kids:
+                    self.assertEqual(lab.pickup(r, item), 1)
+                    lab.release(r, item)
+                self.assertEqual(self.credits(lab, "mushroom", item), 0)
+                self.assertEqual(lab.active()[:2], [0, 1], "nothing else is taken off the island")
 
 
 # ---- A New Home and The Lost Children -----------------------------------------------------------------------------
@@ -603,12 +619,12 @@ class FirstGames(unittest.TestCase):
     DISPATCHER_ROWS = {1: ["vv1_school_lessons_grant_skill"],
                        2: ["vv2_teaching_children_grants_skill", "vv2_hospital_recovery_heals"]}
 
-    def test_with_fix_vanilla_bugs_and_the_dispatcher_rows(self) -> None:
+    def test_with_the_other_item_rows_and_the_dispatcher_rows(self) -> None:
         if not _rows_exist():
             self.skipTest("rows not present")
         for game, kind, what, food in self.CASES:
             with self.subTest(game=game, kind=kind):
-                rows = [ROW.format(game), f"vv{game}_fix_vanilla_bugs"] + self.DISPATCHER_ROWS[game]
+                rows = _with_item_rows(game) + self.DISPATCHER_ROWS[game]
                 exe = render(game, with_requirements(game, rows), "stock")
                 self.assertEqual(exe[OLD[game]["dispatch"] - 0x400000], 0xE9, "the dispatcher's entry jump is there")
                 lab = Old(self, game, kind, exe=exe)

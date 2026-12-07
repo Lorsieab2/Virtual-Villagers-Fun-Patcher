@@ -71,8 +71,8 @@ EXTRA = {
 }
 
 COMMON_TAIL = (
-    " **Off by default; Owner's Defaults ticks it.** **Needs no other patch.** **Works with Fix Vanilla Bugs and in "
-    "every population mode.** **Not yet seen in a running game** (checked by emulation of the stock executable). "
+    " **Off by default; Owner's Defaults ticks it.** **Needs no other patch.** **Works with Fix Vanilla Bugs, Picked "
+    "Up Collectibles Stay Collected (still exactly once each) and in every population mode.** **Not yet seen in a running game** (checked by emulation of the stock executable). "
     "The companion is \"VVFP All Children Collect.dll\", started by VVFP More Companions.dll; nothing is written to a "
     "save."
 )
@@ -87,8 +87,12 @@ def description(game: int) -> str:
         "as the game's own pickup looks; **that run is only for show**: they already have it, so if it is "
         "interrupted nothing is lost, and finishing it adds nothing. A child already carrying something keeps its "
         "own load and is credited too. Dropping a child on the next item does the same again. Dropping an adult "
-        "is the game's own pickup, unchanged." + EXTRA[game] + COMMON_TAIL
+        "is the game's own pickup, unchanged." + EXTRA[game] + (CHEAT if game != 1 else "") + COMMON_TAIL
     )
+
+
+CHEAT = (" **With the VV1 Mushroom/Collectible Duplication Cheat also ticked, a dropped child takes the item at once, "
+         "so dropping more children on it does not multiply it** (every child already got one).")
 
 
 BEHAVIOR = {
