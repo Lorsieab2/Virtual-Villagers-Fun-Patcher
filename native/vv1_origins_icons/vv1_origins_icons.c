@@ -2546,6 +2546,19 @@ static void vv1_prefs_logged(int kind) {
     vv_change_log_end(VV1_LOG_GAME, name[kind >= 0 && kind < 3 ? kind : 2]);
 }
 #define VV_PREFS_LOGGED(kind) vv1_prefs_logged(kind)
+#elif VV_STORY_GAME == 2
+#include "../shared/village_change_log.h" /* what each Origins purchase changed, in the Births and Conceptions log */
+/* The Lost Children: the same records, "Changed by: <the row's English name>"
+   (the owner, 2026-12-06: "everything is important and must be logged for
+   everything in all vv and vf games"). */
+static void vv2_log_prefs(int kind) {
+    static const char *const name[3] = {
+        "Clear All Skill Preferences", "Check Highest Skill (Includes Parenting)",
+        "Check Highest Skill (No Parenting)"
+    };
+    vv_change_log_end(2, name[kind >= 0 && kind < 3 ? kind : 2]);
+}
+#define VV_PREFS_LOGGED(kind) vv2_log_prefs(kind)
 #else
 #define VV_PREFS_LOGGED(kind) ((void)0)
 #endif
@@ -2636,6 +2649,8 @@ static int vv_prefs_purchase(HWND owner, int kind) {
     /* Confirmed and affordable: the villagers as they are now, for the
        records of what this changes (its skill resets included). */
     vv_change_log_begin(VV1_LOG_GAME);
+#elif VV_STORY_GAME == 2
+    vv_change_log_begin(2);             /* the same, in The Lost Children */
 #endif
     /* Reset obviously corrupted skills (native/shared/skill_repair.h) of
        the villagers this purchase acts on, before anything reads them.  The
