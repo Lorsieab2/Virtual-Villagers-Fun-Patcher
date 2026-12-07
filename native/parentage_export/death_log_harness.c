@@ -1009,6 +1009,32 @@ int main(int argc, char **argv) {
         CHECK(write_record(game, 9, rec(1), 1, "", NULL, 0) == 0, "...and refused with no lines");
         CHECK(read_deaths(game, 1) && strstr(text, "Lost before birth") == NULL, "...never in the Deaths log");
 
+        /* 3f: "Daily changes" (kind 20, "VVFP Cause of Death.dll"'s cod_daily.inc; the owner, 2026-12-06): the Births
+           and Conceptions log, unnumbered, written at once; the name and looks, the caller's period above the looks
+           and its changes below, each "Skill <n>" in this game's own word, the same layout in every game. */
+        {
+            static const char *const FIRST[5] = { "Breeding", "Parenting", "Farming", "Farming", "Farming" };
+            static const char *const FIFTH[5] = { "Research", "Research", "Building", "Building", "Building" };
+            char want[512];
+            CHECK(write_record(game, 20, rec(0), 1, "  From: 2026-12-05 09:00:00\n  To: 2026-12-06 09:10:00\n",
+                               "  Skill changes:\n    Skill 0: 10 -> 12\n    Skill 4: 50 -> 51\n    Skill 7: 1 -> 2\n"
+                               "  Health: 80 -> 70\n  Became sick: 2026-12-05 14:00:00\n", 1) == 1,
+                  "a Daily changes record is written");
+            _snprintf(want, sizeof want,
+                      "\r\nDaily changes\r\n  Name: Ana\r\n  From: 2026-12-05 09:00:00\r\n  To: 2026-12-06 09:10:00\r\n"
+                      "  Head: 3\r\n  Body: 4\r\n");
+            CHECK(read_log("Births and Conceptions", "Births and Conceptions Log", game, 1) && strstr(text, want) != NULL,
+                  "Daily changes: in the Births and Conceptions log, unnumbered, the name, the period, the looks");
+            _snprintf(want, sizeof want,
+                      "  Skill changes:\r\n    %s: 10 -> 12\r\n    %s: 50 -> 51\r\n    Skill 7: 1 -> 2\r\n"
+                      "  Health: 80 -> 70\r\n  Became sick: 2026-12-05 14:00:00\r\n\r\n", FIRST[game - 1],
+                      FIFTH[game - 1]);
+            CHECK(strstr(text, want) != NULL, "...each skill in the game's own word (%s, %s), health, sickness",
+                  FIRST[game - 1], FIFTH[game - 1]);
+            CHECK(write_record(game, 20, rec(0), 1, "  From: x\n", "", 1) == 0, "...and refused with no changes");
+            CHECK(read_deaths(game, 1) && strstr(text, "Daily changes") == NULL, "...never in the Deaths log");
+        }
+
         /* 4: not a villager record; not a kind. */
         {
             unsigned char stray[0x4000];

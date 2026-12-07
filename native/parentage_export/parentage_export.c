@@ -1401,6 +1401,16 @@ enum {
     KIND_COUPLE = 11, KIND_ROLE = 12, KIND_RETIRED = 13, KIND_MASK = 14
 };
 
+/* DAILY CHANGES, kept apart from the kinds above (the owner, 2026-12-06: "everything is important and must be
+   logged for everything in all vv and vf games"; asked whether everyday skill and health changes should be logged
+   too: "yes").  births family, "Daily changes", never rolls -- one record per villager per game day whose skills,
+   health or sickness changed that day, from "VVFP Cause of Death.dll" (cod_daily.inc).  The same in all five games:
+   the name and identity lines as an Appearance changed record has them (detail 1), the caller's period lines
+   (`before`: "  From:", "  To:") above the looks and its changes (`after`) below.  A change line
+   "    Skill <n>: <old> -> <new>" is given the game's own word for skill <n> here (daily_skill_words), so the
+   companion never holds another game's words. */
+#define KIND_DAILY 20
+
 /* NEW BELIEVERS' HEATHENS (the owner, 2026-11-22: "do the logs log heathens
    too? they should"): every record of a Heathen -- a Death, a Disappeared,
    an Arrived, an Appearance or Name changed record -- says so in its own
@@ -6004,6 +6014,41 @@ static void gone_parents_block(int game_id, const struct game_layout *g, const u
     }
 }
 
+/* A Daily changes record's change lines (KIND_DAILY) with each "    Skill <n>: " line given the game's own word for
+   skill <n>, the same table the Birth and Unaccounted records' Skills block prints (skill_text); every other line,
+   and a skill number the game does not have, as it came.  0 when it does not fit. */
+static int daily_skill_words(const struct game_layout *g, const char *in, char *out, size_t size) {
+    size_t used = 0;
+    while (*in != '\0') {
+        const char *end = strchr(in, '\n');
+        size_t length = end != NULL ? (size_t)(end - in) + 1 : strlen(in);
+        const char *word = NULL;
+        const char *rest = NULL;
+        if (strncmp(in, "    Skill ", 10) == 0 && in[10] >= '0' && in[10] <= '9' && in[11] == ':'
+            && g->skill_names != NULL && (unsigned int)(in[10] - '0') < g->skill_count) {
+            word = g->skill_names[in[10] - '0'];
+            rest = in + 11;
+        }
+        if (word != NULL) {
+            int n = _snprintf(out + used, size - used, "    %s%.*s", word, (int)(length - 11), rest);
+            if (n < 0 || (size_t)n >= size - used) {
+                return 0;
+            }
+            used += (size_t)n;
+        } else {
+            if (length >= size - used) {
+                return 0;
+            }
+            memcpy(out + used, in, length);
+            used += length;
+            out[used] = '\0';
+        }
+        in += length;
+    }
+    out[used] = '\0';
+    return 1;
+}
+
 /* The Deaths and Unaccounted Villagers records, filed for "VVFP Cause of
    Death.dll", which sees the deaths, burials, removals and arrivals and
    decides what each record says.  One format in all five games:
@@ -6059,7 +6104,8 @@ __declspec(dllexport) int __stdcall WriteVillageRecord(
 
     if (game_id < GAME_VV1 || game_id > GAME_VV5 || record == NULL
         || kind < KIND_DEATH
-        || (kind > KIND_NAME_CHANGE && kind != KIND_ROLE && kind != KIND_RETIRED && kind != KIND_MASK)
+        || (kind > KIND_NAME_CHANGE && kind != KIND_ROLE && kind != KIND_RETIRED && kind != KIND_MASK
+            && kind != KIND_DAILY)
         || ((kind == KIND_ROLE || kind == KIND_RETIRED || kind == KIND_MASK) && game_id != GAME_VV5)) {
         return 0;
     }
@@ -6109,6 +6155,15 @@ __declspec(dllexport) int __stdcall WriteVillageRecord(
         heading = "Retired to the encampment\n";
     } else if (kind == KIND_MASK) {
         heading = "Mask changed\n";
+    }
+    if (kind == KIND_DAILY) {
+        /* Daily changes: the companion's skill lines in this game's own words (daily_skill_words). */
+        static char worded[1024];
+        heading = "Daily changes\n";
+        if (after == NULL || after[0] == '\0' || !daily_skill_words(g, after, worded, sizeof worded)) {
+            return 0;
+        }
+        after = worded;
     }
     copy_villager_name(g, record, name, sizeof name);
     preference_text(g, record, g->likes, likes, sizeof likes);

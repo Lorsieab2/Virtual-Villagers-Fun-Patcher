@@ -58,7 +58,9 @@
    See the parts for the sites: cod_vv12.inc (A New Home, The Lost
    Children), cod_vv345.inc (the later three), cod_epitaph_edit.inc (the
    epitaph's editing, every game), cod_gone.inc (disappearances),
-   cod_roster.inc (the save-time reconciliation and arrivals).
+   cod_roster.inc (the save-time reconciliation and arrivals), cod_daily.inc
+   (each villager's everyday skill, health and sickness changes, one "Daily
+   changes" record a game day).
 
    THE LOG.  The records are filed by "VVFP Parentage Export.dll"
    (WriteVillageRecord) -- the same village header, held records, numbered
@@ -753,8 +755,13 @@ static void revive_note_unaccounted(int slot, int index, const unsigned char *re
 static void revive_saved(int slot);
 static void revive_reset(int slot);
 static void revive_tick(void);
+/* cod_daily.inc: the everyday changes, a record per villager per game day, at each save. */
+static void daily_saved(int slot, int have_previous, const unsigned char *const *kept, unsigned int kept_count,
+                        const int *kept_match, const int *live, int live_count, unsigned char *records,
+                        const unsigned char *stamp);
 
 #include "cod_roster.inc"
+#include "cod_daily.inc"           /* skills, health and sickness: a record per villager per game day */
 #include "cod_gone.inc"
 #include "cod_lost.inc"
 #include "cod_vv12.inc"
@@ -931,6 +938,7 @@ __declspec(dllexport) void __stdcall VvfpCauseTick(int game) {
     }
     seen_tick();
     lost_tick();
+    daily_tick();
     arrival_tick();
     (void)creation_save_tick();
 }
@@ -1005,6 +1013,7 @@ __declspec(dllexport) void __stdcall VvfpCauseVillageReset(int game, int slot) {
         saved_slot = 0;
     }
     roster_reset(slot);
+    daily_reset(slot);
     backfill_reset(slot);
     arrival_reset(slot);
     memset(seen_alive, 0, sizeof seen_alive);
