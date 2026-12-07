@@ -100,16 +100,61 @@ static const struct layout *g;
 static unsigned char *records;
 static void *pointer_page;
 
+/* WHERE EACH GAME KEEPS ITS SAVE MANAGER (native/shared/game_save_slot.h VV_GAME_SAVE_MANAGER): the DLL
+   reads the loaded slot through the pointer at that fixed address (game_slot_now, village_files_slot).
+   In this harness nothing put a game there, so the DLL read whatever this process happened to have at
+   that address -- a heap block, a table page -- and on some runs took a stray value for the slot: the
+   custom title checks (3b) then read another slot's titles file and five checks failed, depending only
+   on where the process's allocations landed (seen under a parallel pytest run).  So each address is
+   given its 64 KB region before anything else is allocated, holding NULL: "no save manager", the
+   village named by its header, as in a game before its save manager exists. */
+static const unsigned int SAVE_MANAGER_AT[6] = {
+    0, 0x0048AEDCu, 0x004997BCu, 0x004B309Cu, 0x004CB51Cu, 0x004DACE0u
+};
+static int keep_save_managers_null(void) {
+    int game;
+    for (game = 1; game <= 5; ++game) {
+        void *page = (void *)(uintptr_t)(SAVE_MANAGER_AT[game] & ~0xFFFFu);   /* its whole 64 KB region */
+        MEMORY_BASIC_INFORMATION info;
+        if (VirtualQuery(page, &info, sizeof info) == 0) return 0;
+        if (info.State == MEM_FREE
+            && VirtualAlloc(page, 0x10000, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE) == NULL) {
+            return 0;
+        }
+        if (VirtualQuery((void *)(uintptr_t)SAVE_MANAGER_AT[game], &info, sizeof info) == 0
+            || info.State != MEM_COMMIT || info.AllocationBase != page || info.Protect != PAGE_READWRITE) {
+            return 0;                     /* someone else's memory: never written */
+        }
+        *(void **)(uintptr_t)SAVE_MANAGER_AT[game] = NULL;
+    }
+    return 1;
+}
+
+/* A save manager's page `at` is in: kept for the whole run (keep_save_managers_null). */
+static int is_manager_page(const void *at) {
+    int game;
+    for (game = 1; game <= 5; ++game) {
+        if (((uintptr_t)at & ~0xFFFFu) == (SAVE_MANAGER_AT[game] & ~0xFFFFu)) return 1;
+    }
+    return 0;
+}
+
 static unsigned char *alloc_table(int game) {
     size_t size = g->base + (size_t)g->slots * g->stride;
     unsigned char *at = (unsigned char *)((uintptr_t)GetModuleHandleW(NULL) + TABLE[game - 1].rva);
     unsigned char *table;
     if (TABLE[game - 1].is_pointer) {
-        /* The pointer's page first: a table allocated anywhere could land on it. */
-        pointer_page = VirtualAlloc((void *)((uintptr_t)at & ~0xFFFu), 0x1000, MEM_RESERVE | MEM_COMMIT,
-                                    PAGE_READWRITE);
+        /* The pointer's page first: a table allocated anywhere could land on it.  A New Home's and
+           The Lost Children's pointers share a 64 KB region with their save managers', already committed:
+           used as it is, never freed. */
+        if (is_manager_page(at)) {
+            pointer_page = NULL;
+        } else {
+            pointer_page = VirtualAlloc((void *)((uintptr_t)at & ~0xFFFu), 0x1000, MEM_RESERVE | MEM_COMMIT,
+                                        PAGE_READWRITE);
+        }
         table = (unsigned char *)VirtualAlloc(NULL, size, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
-        if (table == NULL || pointer_page == NULL) return NULL;
+        if (table == NULL || (pointer_page == NULL && !is_manager_page(at))) return NULL;
         *(unsigned char **)at = table;
         return table;
     }
@@ -122,7 +167,7 @@ static unsigned char *alloc_table(int game) {
 static void free_table(int game) {
     if (TABLE[game - 1].is_pointer) {
         VirtualFree(*(unsigned char **)((uintptr_t)GetModuleHandleW(NULL) + TABLE[game - 1].rva), 0, MEM_RELEASE);
-        VirtualFree(pointer_page, 0, MEM_RELEASE);
+        if (pointer_page != NULL) VirtualFree(pointer_page, 0, MEM_RELEASE);
     } else {
         VirtualFree((void *)((uintptr_t)records & ~0xFFFFu), 0, MEM_RELEASE);
     }
@@ -359,8 +404,65 @@ static vv_custom_title known_entry(int game, unsigned int index, unsigned int fi
 #define BURIED "  Age at death: 1234\n  Cause of death: Old age\n  Grave: Master Builder\n  Epitaph: Inspired Architect\n"
 #define UNBURIED "  Age at death: 300\n  Cause of death: Unknown causes\n  Grave: no grave (never buried: the game removed the body)\n  Epitaph: (none)\n"
 
+/* The save managers' addresses lie where this process's own heap is made (its low addresses; the
+   harness is linked at 0x30000000 to keep them free for the tables, but the loader's heap takes them),
+   so their pages are taken in a child: this harness starts itself again suspended -- before the
+   loader has made any heap -- gives each address its zeroed page there, and lets it run.  The parent
+   only waits and passes the child's exit code on.  -1: the child could not be made. */
+#define HARNESS_CHILD_FLAG "VVFP_DEATH_LOG_HARNESS_CHILD"
+static int run_as_child(void) {
+    STARTUPINFOA si;
+    PROCESS_INFORMATION pi;
+    DWORD code = 2;
+    int game;
+    char *line = GetCommandLineA();
+    char *copy;
+    if (GetEnvironmentVariableA(HARNESS_CHILD_FLAG, NULL, 0) > 0) {
+        return 0;                                       /* this is the child */
+    }
+    SetEnvironmentVariableA(HARNESS_CHILD_FLAG, "1");
+    copy = _strdup(line);
+    memset(&si, 0, sizeof si);
+    si.cb = sizeof si;
+    if (copy == NULL || !CreateProcessA(NULL, copy, NULL, NULL, TRUE, CREATE_SUSPENDED, NULL, NULL, &si, &pi)) {
+        return -1;
+    }
+    for (game = 1; game <= 5; ++game) {
+        void *page = (void *)(uintptr_t)(SAVE_MANAGER_AT[game] & ~0xFFFFu);
+        MEMORY_BASIC_INFORMATION info;
+        if (VirtualQueryEx(pi.hProcess, page, &info, sizeof info) != 0 && info.State == MEM_FREE) {
+            VirtualAllocEx(pi.hProcess, page, 0x10000, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);   /* zeroed */
+        }
+    }
+    ResumeThread(pi.hThread);
+    WaitForSingleObject(pi.hProcess, INFINITE);
+    GetExitCodeProcess(pi.hProcess, &code);
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    free(copy);
+    exit((int)code);
+}
+
 int main(int argc, char **argv) {
-    harness_ldw_tree_begin();   /* first: leaves Documents\LDW as it found it */
+    fflush(stdout);
+    if (run_as_child() < 0) {
+        printf("cannot start the harness again with the save-manager pages; not running\n");
+        return 2;
+    }
+    if (!keep_save_managers_null()) {   /* the child: each address holds NULL in a page of its own */
+        printf("cannot give the games' save-manager addresses a page of their own; not running\n");
+        return 2;
+    }
+    /* The whole process's Documents is a throwaway folder of its own under %TEMP%
+       (harness_redirect_documents.h): the DLL's logs and this harness's reads never
+       share the real Documents\LDW\death_log_harness with another run -- a second
+       worktree, a parallel CI shard -- and never touch the player's LDW (the owner,
+       2026-10-10).  Before anything resolves a folder. */
+    if (!harness_redirect_documents_process()) {
+        printf("cannot redirect Documents to a throwaway folder; not running\n");
+        return 2;
+    }
+    harness_ldw_tree_begin();   /* leaves the (throwaway) Documents\LDW as it found it */
     char expected[512];
     char record_text[5][512];
     int game;
@@ -1075,7 +1177,7 @@ int main(int argc, char **argv) {
             CHECK(write_record(game, 17, rec(1), 1, "  Grave: Master Builder\n  Changed by: Revive from Graves\n",
                                NULL, 1) == 1, "a Grave removed record is accepted");
             CHECK(write_record(game, 24, rec(1), 1, "  Food: 1 -> 2\n", NULL, 1) == 0
-                  && write_record(game, 26, rec(1), 1, "  Food: 1 -> 2\n", NULL, 1) == 0,
+                  && write_record(game, 27, rec(1), 1, "  Food: 1 -> 2\n", NULL, 1) == 0,
                   "...a village's kind, or none, is refused for a villager");
             CHECK(!read_log("Births and Conceptions", "Births and Conceptions Log", game, 1)
                   || strstr(text, "\r\nTitle earned\r\n") == NULL, "Title earned: held until the save");
