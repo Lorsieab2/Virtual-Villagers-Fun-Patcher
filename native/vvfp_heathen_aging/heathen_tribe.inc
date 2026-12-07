@@ -35,8 +35,8 @@
    WHAT THIS DOES.
      EMBRACES (in place of the old invisible roll).  Only while "Heathen tribe size" is on (the owner, 2026-11-28:
      "heathen tribe growth off = no conceptions"; off, babies already on the way are still born and island events
-     still bring Heathens): THE BIRTHS' TIMER (the owner, 2026-12-05: "heathens should have 1-2 babies every 6-20
-     hours"; heathen_evo.h section 2) waits 60-200 units of the village's clock at 1x (10 units an hour), then 1 or
+     still bring Heathens): THE BIRTHS' TIMER (the owner, 2026-12-06: "make it like 4-8 hours. something visibly
+     obvious but not explosive"; heathen_evo.h section 2) waits 40-80 units of the village's clock at 1x (10 units an hour), then 1 or
      2 conceptions are due, then it waits again; it stands still in a famine (food 0 or less) and while a
      conception is due.  Each due conception picks, at random (a pair Heathen Life says embraces now first), one
      pair who may have a baby: a Heathen couple of a woman and a man, or a Heathen whose title says Parent (the Details
@@ -577,7 +577,7 @@ static unsigned int scaled_wait(unsigned int base, unsigned int tenths) {
     return wait < 1u ? 1u : wait;
 }
 
-/* "heathens should have 1-2 babies every 6-20 hours": 60..200 units at 1x of the births slider. */
+/* "make it like 4-8 hours" (the owner, 2026-12-06): 40..80 units at 1x of the births slider. */
 static unsigned int draw_birth_wait(void) {
     return scaled_wait(HE_BIRTH_WAIT_MIN + (unsigned int)he_below(HE_BIRTH_WAIT_MAX - HE_BIRTH_WAIT_MIN + 1u),
                        g_births_tenths);
@@ -885,7 +885,8 @@ static void purple_masters(void) {
             int role = i32(r, R_ROLE);
             if (r[R_FACTION] == 0 || !living(r) || role < 0 || role > 11 || held_role(r) != 0 || master_place(r) != 0
                 || i32(r, R_AGE) < ADULT || ((const float *)(r + R_SKILLS))[k] < 100.0f
-                || purple_already(identity(r))) {
+                || purple_already(identity(r))
+                || r[R_ORANGE] != 0 || r[R_RED] != 0) {   /* only blue turns purple (the owner, 2026-12-06) */
                 continue;
             }
             if (store_mask(r, MASK_STORE_PURPLE)) {
@@ -898,7 +899,7 @@ static void purple_masters(void) {
                     devotee_titled(r);
                 }
             }
-            break;                                      /* the first master of the skill, or nobody can show it */
+            break;                                      /* the first blue master of the skill, or nobody can show it */
         }
     }
 }
