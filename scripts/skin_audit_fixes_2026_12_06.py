@@ -103,6 +103,7 @@ DESC: dict = {}      # the owner's outfit and head descriptions, read once
 FEAT_DARK = 0.25     # a head pixel this much darker than its row's skin is a brow, lash or outline: never newly toned
 BLEED_DARK, BLEED_NEAR, BLEED_FAR = 0.15, 0.6, 0.05   # a newly marked head pixel nearer the row's hair or cloth
                                                      # colors than its skin (as the audit's bleed test) is taken back
+BODY_NEAR = 0.75     # bodies: the same test with a margin (the audit samples its palettes per cell)
 
 # Per-cell edits (the coordinator, 12-06: the cells two rounds of rules left wrong get an explicit mask edit, drawn by
 # region from the anatomy).  (game, sheet): {(row, col): [(op, y0, y1, x0, x1), ...]}, rows and columns inside the
@@ -121,6 +122,10 @@ CELL_EDITS = {
     ("vv3", "female_bodies01"): {(8, 1): [("skirt", 33, 49, 12, 39)], (8, 11): [("skirt", 32, 51, 0, 39)],
                                  (8, 12): [("skirt", 32, 49, 15, 39)]},
     ("vv3", "female_actions01"): {(8, 16): [("skirt", 34, 53, 0, 39)]},
+    # round 3: forehead and hairline skin main toned that the hair rules took out (checked pixel by pixel)
+    ("vv4", "BigHeads10"): {(22, 1): [("tone", 33, 33, 38, 38), ("tone", 33, 33, 43, 43)],
+                            (23, 0): [("tone", 28, 28, 56, 56)]},
+    ("vv4", "male_heads10"): {(23, 5): [("tone", 13, 13, 18, 18)]},
 }
 
 
@@ -496,6 +501,41 @@ def feature_guard(lc, A, before, after, cw, ch, big):
     return (after & ~back) | restore, int(back.sum()) + int(restore.sum())
 
 
+def body_bleed_guard(lc, A, before, after, ch, skip_rows=()):
+    """Bodies: a pixel the rules newly mark (C's outline and band pixels) is taken back when its color is nearer the
+    row's cloth than its skin (the audit's bleed test with a margin, BODY_NEAR, on the new marks' own skin and cloth
+    palettes), or of a hue no skin has (green, blue, purple): a cloth edge, never skin.  Rows in skip_rows (F's free fill, bare skin by the owner) are left as they are."""
+    op = A > 0
+    lum = lc[..., 0]
+    back = np.zeros_like(op)
+    for y in range(0, A.shape[0] - ch + 1, ch):
+        if y // ch in skip_rows:
+            continue
+        ys = slice(y, y + ch)
+        mr = after[ys] & op[ys]
+        new = mr & ~before[ys] & (A[ys] == 255)
+        if not new.any():
+            continue
+        inner = mr & (A[ys] == 255) & ndimage.binary_erosion(mr, N8) & (lum[ys] >= 0.22)
+        if inner.sum() < 15:
+            inner = mr & (A[ys] == 255) & (lum[ys] >= 0.22)
+        rest = op[ys] & (A[ys] == 255) & ~ndimage.binary_dilation(mr, N8, iterations=2)
+        if inner.sum() < 8 or rest.sum() < 8:
+            continue
+        medL = float(np.median(lc[ys][inner][:, 0]))
+        cand = new & (lum[ys] >= medL - BLEED_DARK)
+        if not cand.any():
+            continue
+        px = lc[ys][cand]
+        ds = S.dist_to(S.subsample(lc[ys][inner], 700, 1), px)
+        dr = S.dist_to(S.subsample(lc[ys][rest], 700, 2), px)
+        b = np.zeros_like(mr)
+        b[cand] = (dr < BODY_NEAR * ds) & (ds > BLEED_FAR)
+        _, C, Hh = SA.oklch(lc[ys])
+        back[ys] = b | (new & (C >= 0.05) & ((Hh <= -35) | (Hh >= 110)))
+    return after & ~back, int(back.sum())
+
+
 def load_mask(marks, game, stem):
     return np.array(Image.open(marks / game / stem / "mask.png").convert("RGBA"))[..., 3] > 0
 
@@ -602,6 +642,12 @@ def main(argv=None):
     for (game, stem), m in masks.items():
         (cw, ch), heads = G.cell_of(game, stem)
         if not heads:
+            if game != "vv1":
+                a = G.stock(game, stem)
+                masks[(game, stem)], n = body_bleed_guard(S.lab(a), a[..., 3], load_mask(args.marks, game, stem), m,
+                                                          ch, FREE_ITEMS.get((game, stem), {}).keys())
+                if n:
+                    print(f"{game} {stem} body guard: {n} cloth-edge pixels kept untoned", flush=True)
             continue
         a = G.stock(game, stem)
         masks[(game, stem)], n = feature_guard(S.lab(a), a[..., 3], load_mask(args.marks, game, stem), m, cw, ch,

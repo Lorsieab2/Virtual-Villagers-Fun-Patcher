@@ -31,13 +31,18 @@ The other way: a pixel main toned that the rules took out is put back when it is
 audit's halo test: warm, light, nearer the row's skin than its hair or cloth), unless it is a brow, lip, iris or eye
 white. So the hair rules cannot eat the lit glow at a hairline.
 
+Bodies (VV2-VV5) get the same bleed guard on the pixels the rules newly toned (mostly C's outline and band pixels):
+one nearer the row's cloth than its skin (with a margin, 0.75 instead of the audit's 0.6, because the audit samples
+its palettes per cell), or of a hue no skin has (green, blue, purple), is a cloth edge and is taken back. F's free-fill
+rows are left alone (the owner named them bare skin). VV1 bodies are not touched.
+
 Heads the owner's descriptions call fully bald (`outfit-and-head-descriptions.md`: "bald" with no "except", "almost",
 "mostly", "buzz" or "balding"; VV1 men 15, 16 and 19, VV2-VV5 man 29) skip the hair rule A: the lit scalp is skin.
 The gray-hair cap takes a pixel only when its chroma is under half the face's (0.5; lit forehead skin is above that).
 
 ## Per-cell edits
 
-Four cells stayed wrong after two rounds of rules. Each gets an explicit edit, drawn by region from the anatomy
+Four cells stayed wrong after two rounds of rules (and four VV4 pixels were found in round 3's check). Each gets an explicit edit, drawn by region from the anatomy
 (`CELL_EDITS` in the script, applied last; rows and columns inside the cell):
 
 | Cell | Edit |
@@ -45,6 +50,7 @@ Four cells stayed wrong after two rounds of rules. Each gets an explicit edit, d
 | VV2 `male_heads` row 5 frames 4 and 5 (man 5) | The white forehead patch (the owner: skin) is toned: the art in rows 17-19 above the eye boxes (his pupils are on rows 22-23), but never a pixel as dark as his brows or hair. The broad eye-white rule (`skin_head_sweep.eye_whites`) calls this patch white, so `test_no_head_mark_has_an_eye_white` leaves out exactly these 'tone' boxes. |
 | VV2 `male_heads_old` row 23 frames 0 and 3 (old man 23, side views) | The gray cap above and behind the eye (the eye is on rows 21-23) comes out: frame 0 rows 12-25, columns 12-24; frame 3 rows 12-25, columns 18-30, and rows 12-20, columns 12-18. |
 | VV3 `female_bodies01` row 8 frames 1, 11 and 12, `female_actions01` row 8 frame 16 (woman 18) | The straw skirt, from the waist (below the red belt) to the hem, comes out; a hand on the skirt joined to its arm stays, and the legs below the hem stay. Frame 1: rows 33-49, columns 12-39; frame 11: rows 32-51; frame 12: rows 32-49, columns 15-39; actions frame 16: rows 34-53. |
+| VV4 `BigHeads10` row 22 frame 1 (33,38) and (33,43), row 23 frame 0 (28,56); `male_heads10` row 23 frame 5 (13,18) | Round 3's pixel-by-pixel check of the 48 VV4 head pixels main toned and the rules took out: these four are forehead or hairline skin, so they are toned again. The other 44 stay untoned: lips (BigHeads10 row 0), brows (male_heads10 rows 4, 5, 18, 29; BigHeads10 row 29), eye whites and irises (man 29), hair strands (BigHeads10 rows 5, 13, 25, 28; BigHeads00 row 28's light-brown hair band; male_heads10 row 28's faint hair), and mouths (male_heads10 rows 11, 21). |
 | VV2 `female_heads` row 19 (woman 19) | No edit needed: after the D rule and the lips guard, the cheek blush is toned; only her eyes (white and pink-red iris) and her lips stay untoned. |
 
 ## Left alone on purpose
