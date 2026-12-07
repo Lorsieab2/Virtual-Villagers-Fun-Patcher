@@ -126,6 +126,12 @@ slots instead (see the 256 VILLAGERS (EXPERIMENTAL) section below).
    Dies and Has Children", "All Heathens Leave Skeletons" and "Heathens can be
    selected in Island Events/Heathen-Exclusive Events"; a saved selection with
    any of them ticks it.
+   Also optional for New Believers (off by default, on in Owner's Defaults):
+   "Heathen Masks on the Shrine to the Ancestors" (each Heathen's grave
+   portrait wears the mask they wore in life) and "Masks on the Mausoleum's
+   Graves" (a villager who wore a mask is shown wearing it in the believers'
+   Mausoleum). The mask is kept when they are buried; an older grave wears one
+   only when the Deaths log names it.
 8. Optional for any game: check that game's "Write Village Statistics to Text
    File" feature. It refreshes a separate "Village Statistics - Save N.txt"
    file after each successful save of slots 1 through 5.

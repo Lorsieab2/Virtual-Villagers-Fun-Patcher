@@ -509,6 +509,12 @@ CASES = [
          lambda g: [f"vv{g}_former_villager_heathens_leave_skeletons"],
          lambda m, g: (m.export("VvfpStartup", g, 0), m.export("VvfpHeathenMausoleumInstalled"))[1],
          present=("VVFP Heathen Skeletons Former.txt",)),
+    # Heathen Masks on the Shrine to the Ancestors and Masks on the Mausoleum's Graves (New Believers): the Mausoleum
+    # screen's head draw and the roster writer's entry (either row's flag file present).
+    Case("Grave Masks", "assets/grave_masks/VVFP Grave Masks.dll", (5,),
+         lambda g: [f"vv{g}_shrine_grave_masks", f"vv{g}_mausoleum_grave_masks"],
+         lambda m, g: (m.export("VvfpStartup", g, 0), m.export("VvfpGraveMasksInstalled"))[1],
+         present=("VVFP Shrine Grave Masks.txt",)),
     # More Frequent Island Events (all five games): the trigger's draws of the next wait (two in New Believers).
     Case("Island Frequency", "assets/island_frequency/VVFP Island Frequency.dll", (1, 2, 3, 4, 5),
          lambda g: [f"vv{g}_more_frequent_island_events"],

@@ -88,6 +88,9 @@ static const char *const VVFP_STARTUP_COMPANIONS_3[] = {
        which starts the full screen mouse fix it needs, and after the 4K filter (bit 24), which sizes the window
        itself when installed. */
     "VVFP Big Window.dll",
+    /* Heathen Masks on the Shrine to the Ancestors, and Masks on the Mausoleum's Graves (New Believers): a grave's
+       portrait wears the mask its villager wore in life, the game's own mask art (the owner, 2026-12-07).  Bit 27. */
+    "VVFP Grave Masks.dll",
     /* APPEND ONLY (see above). */
 };
 #define VVFP_STARTUP_COMPANION_COUNT_3 \
