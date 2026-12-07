@@ -43,6 +43,8 @@ REMAINING = {
     "vv2_sharp_picture",
     # Big Game Window: companion only, the game's SDL_CreateWindow import entry at run time
     "vv2_big_window",
+    # All Children Collect a Dropped-On Item: companion only, the drop's two job calls at run time
+    "vv2_all_children_collect",
     # companion only: detours the island event trigger's three wait draws at run time, owns no bytes
     "vv2_more_frequent_island_events",
     # companion only: detours the panel's and the burial's elder tests at run time, owns no bytes (Esteemed Elders)

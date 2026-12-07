@@ -91,6 +91,12 @@ static const char *const VVFP_STARTUP_COMPANIONS_3[] = {
     /* No Racing or Jumping Contest (The Tree of Life, New Believers): a child dropped on a child no longer starts
        Racing! or Jumping contest (the owner, 2026-12-07).  Bit 27. */
     "VVFP No Racing.dll",
+    /* Heathen Masks on the Shrine to the Ancestors, and Masks on the Mausoleum's Graves (New Believers): a grave's
+       portrait wears the mask its villager wore in life, the game's own mask art (the owner, 2026-12-07).  Bit 28. */
+    "VVFP Grave Masks.dll",
+    /* All Children Collect a Dropped-On Item (all five games): dropping one child on a mushroom or collectible
+       credits every child once and sends the others to run over for show (the owner, 2026-12-07).  Bit 29. */
+    "VVFP All Children Collect.dll",
     /* APPEND ONLY (see above). */
 };
 #define VVFP_STARTUP_COMPANION_COUNT_3 \

@@ -504,9 +504,11 @@ __declspec(dllexport) void __stdcall VvfpCauseBabyLost(int game, int index, cons
 
 /* New Believers: a pregnancy "VVFP Heathen Aging.dll" conceived (and logged) that it now ends without a birth --
    a guarded puzzle Heathen put back to the stock game's state (puzzle_guard.inc pg_keep; the owner, 2026-12-06:
-   everything is logged).  Called right BEFORE the pregnancy is cleared: its open Conception is closed with the
-   same "Lost before birth" record, `babies` never born, `what` happened (at most 120 characters kept).  Only for
-   a living Heathen of New Believers. */
+   everything is logged), or a Heathen mother who died or disappeared while she carried it (vvfp_heathen_aging.c
+   tell_babies_lost, in the believer path's own words; the body a death leaves may already be at 0 health).
+   Called right BEFORE the pregnancy or the record is cleared: its open Conception is closed with the same "Lost
+   before birth" record, `babies` never born, `what` happened (at most 120 characters kept).  Only for a Heathen
+   of New Believers still in the record table. */
 __declspec(dllexport) void __stdcall VvfpCauseHeathenBabyLost(int game, int index, int babies, const char *what) {
     const struct game_records *r = &REC[g_game];
     char words[128];
@@ -516,8 +518,7 @@ __declspec(dllexport) void __stdcall VvfpCauseHeathenBabyLost(int game, int inde
         return;
     }
     record = cod_record(index);
-    if (record == NULL || !rec_present(record) || rec_health(record) <= 0 || r->heathen == 0u
-        || record[r->heathen] == 0) {
+    if (record == NULL || !rec_present(record) || r->heathen == 0u || record[r->heathen] == 0) {
         return;
     }
     for (i = 0; i < 120 && what[i] != '\0'; ++i) {
