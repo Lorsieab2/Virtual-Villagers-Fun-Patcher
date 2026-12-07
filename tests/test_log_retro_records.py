@@ -276,6 +276,86 @@ class GravesRemoved(unittest.TestCase):
                 self.logs(folder, g, births, deaths)
                 self.assertEqual(self.kind(folder, g).decided, 0)
 
+def formed(first: str, second: str, ages=(500, 520), sexes=("Female", "Male")) -> str:
+    return (f"Couple formed\n  First: {first}\n    Age: {ages[0]}\n    Sex: {sexes[0]}\n    Head: 2\n    Body: 3\n"
+            f"  Second: {second}\n    Age: {ages[1]}\n    Sex: {sexes[1]}\n    Head: 4\n    Body: 5\n"
+            "  Faction: Heathen\n\n")
+
+
+def heathen_death(n: int, name: str, age: int = 900, sex: str = "Male") -> str:
+    return (f"Death {n}\n  Name: {name}\n  Faction: Heathen\n  Age at death: {age}\n  Sex: {sex}\n  Head: 4\n"
+            "  Body: 5\n  Cause of death: Old age\n\n")
+
+
+class CouplesEnded(unittest.TestCase):
+    """New Believers: a Heathen couple the logs show ending (a partner's death, conversion or disappearance): one
+    "Couple ended" record on the partner left, in the Births and Conceptions log."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.folder = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def kind(self, folder: Path, game: int = 5) -> additions.Kind:
+        return next(k for k in additions.plan(folder, game, 1) if k.id == retro.COUPLE_ID)
+
+    def logs(self, folder: Path, births: str, deaths: str, game: int = 5) -> None:
+        write(folder, f"Births and Conceptions/Virtual Villagers {game} Births and Conceptions Log 1.txt",
+              f"{VILLAGE}\n{births}")
+        write(folder, f"Deaths and Disappearances/Virtual Villagers {game} Deaths Log 1.txt", f"{VILLAGE}\n{deaths}")
+
+    def test_a_death_a_conversion_and_a_disappearance_each_end_a_couple_once(self):
+        ends = {
+            "died": ("", heathen_death(3, "Kalo")),
+            "became a believer": ("Arrived 6\n  Name: Kalo\n  Age at arrival: 700\n  Sex: Male\n  Head: 4\n"
+                                  "  Body: 5\n  How: Converted from the Heathens\n\n", ""),
+            "is no longer in the village": ("", "Disappeared\n  Name: Kalo\n  Faction: Heathen\n  Age: 650\n"
+                                                "  Sex: Male\n\n"),
+        }
+        for why, (births, deaths) in ends.items():
+            with self.subTest(why):
+                folder = self.folder / why.replace(" ", "_")
+                self.logs(folder, formed("Mele", "Kalo") + births, deaths)
+                kind = self.kind(folder)
+                self.assertEqual((kind.decided, kind.asked), (1, 0))
+                text = kind.inserts[0].line
+                self.assertIn("Couple ended\n  Name: Mele\n  Faction: Heathen\n  Age: (unknown)\n  Sex: Female\n"
+                              f"  Partner: Kalo -> none (Kalo {why})\n"
+                              "  Changed by: Heathen Tribe Expansion and Evolution\n  Head: 2\n  Body: 3\n", text)
+                self.assertIn("the Couple formed record pairs Mele with Kalo", text)
+                result = tools.approve_repair(folder, 5, 1, FakeProcesses(), NOW, chosen={retro.COUPLE_ID},
+                                              answers={}, kinds=additions.plan(folder, 5, 1), rearm=False)
+                self.assertEqual(result.added[retro.COUPLE_ID][0].count, 1)
+                written = own_births(folder, 5).read_bytes().decode("latin-1")
+                self.assertIn("Couple ended\r\n  Name: Mele\r\n", written)
+                self.assertEqual(self.kind(folder).decided, 0, "running it again adds nothing")
+
+    def test_only_new_believers(self):
+        for game in range(1, 5):
+            with self.subTest(game=game):
+                folder = self.folder / str(game)
+                self.logs(folder, formed("Mele", "Kalo"), heathen_death(3, "Kalo"), game)
+                self.assertEqual(self.kind(folder, game).decided, 0)
+
+    def test_ambiguous_means_skip(self):
+        cases = {
+            "both partners ended": (formed("Mele", "Kalo"), heathen_death(3, "Kalo") + heathen_death(4, "Mele",
+                                                                                                   sex="Female")),
+            "paired twice": (formed("Mele", "Kalo") + formed("Mele", "Tane"), heathen_death(3, "Kalo")),
+            "two deaths of that name": (formed("Mele", "Kalo"), heathen_death(3, "Kalo") + heathen_death(5, "Kalo")),
+            "died before pairing": (formed("Mele", "Kalo"), heathen_death(3, "Kalo", age=400)),
+            "a believer namesake": (formed("Mele", "Kalo"), death(3, "Kalo", 900, 4, 5, "Male")),
+            "another Heathen's looks": (formed("Mele", "Kalo"), heathen_death(3, "Kalo", sex="Female")),
+            "already recorded": (formed("Mele", "Kalo") + "Couple ended\n  Name: Mele\n  Faction: Heathen\n"
+                                 "  Partner: Kalo -> none (Kalo died)\n\n", heathen_death(3, "Kalo")),
+        }
+        for label, (births, deaths) in cases.items():
+            with self.subTest(label):
+                folder = self.folder / label.replace(" ", "_").replace("'", "")
+                self.logs(folder, births, deaths)
+                self.assertEqual(self.kind(folder).decided, 0)
 
 if __name__ == "__main__":
     unittest.main()

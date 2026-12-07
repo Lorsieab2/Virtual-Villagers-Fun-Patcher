@@ -26,6 +26,12 @@ The owner (2026-12-06): "everything is important and must be logged for everythi
     say) is it, and a "Grave removed" record naming it is added to the Deaths log.  Never when the name has more than
     one such Arrived record or Death record, any Disappeared record (Revive brings those back too, with no grave), or
     a "Grave removed" record already.
+  * A HEATHEN COUPLE'S END (New Believers, Heathen Tribe Expansion and Evolution; the companion writes "Couple
+    ended" since v1.35.103, native/vvfp_heathen_aging/vvfp_heathen_aging.c log_couple_ended).  A "Couple formed"
+    record and, for one of its two Heathens, their one Death, conversion ("Converted from the Heathens") or
+    Disappeared record at an age no younger than at the pairing prove the couple ended: a "Couple ended" record on
+    the partner left is added, the age "(unknown)".  Never when either is in another Couple formed record, both
+    partners have such a record, the name has more than one, or a "Couple ended" record already names them.
 
 NEVER: a save is only read; a log is appended to through Repair Saves & Logs' own writer (copied first, the slot's
 own log, never the shared one an older build wrote); running it again adds nothing (the records it added are the
@@ -54,6 +60,11 @@ GRAVE_LABEL = "Grave removed records for villagers Revive brought back with none
 GRAVE_CHECKED = ("each Arrived record that says \"How: Returned from the dead\" against the Death, Disappeared and "
                  "Grave removed records of that name")
 GRAVE_ADDED = "Grave removed record added"
+COUPLE_ID = "logged_couples_ended"
+COUPLE_LABEL = "Couple ended records for Heathen couples that ended with none written"
+COUPLE_CHECKED = ("each Couple formed record against the Death, Arrived (converted), Disappeared and Couple ended "
+                  "records of its two Heathens")
+COUPLE_ADDED = "Couple ended record added"
 RANK = 1100                             # after the other kinds' records appended at the same place
 ESTEEMED = "Esteemed Elder"
 RETURNED = "Returned from the dead"
@@ -204,9 +215,11 @@ def plan_renames(folder: Path, game: int, slot: int):
 
 # Who gives the title, as the companion's record says it (cod_titles.inc): the stock game in The Secret City and
 # New Believers, "Esteemed Elders in Every Game" in A New Home and The Tree of Life, either in The Lost Children
-# (the game's own elder flag, or the row's rule) -- which one is not in the Village History.
+# (the game's own elder flag -- the elder pass 0x44D4C0: three skills at 88 or more, an Elder Totem made -- or the row's
+# rule) -- which one is not in the Village History.
 TITLE_BY = {1: "Esteemed Elders in Every Game (three skills mastered)",
-            2: "the game or Esteemed Elders in Every Game (three skills mastered)",
+            2: ("the game (three skills at 88 or more; an Elder Totem made) or Esteemed Elders in Every Game "
+                "(three skills mastered)"),
             3: "the game (three skills mastered)",
             4: "Esteemed Elders in Every Game (three skills mastered)",
             5: "the game (three skills mastered)"}
@@ -388,6 +401,140 @@ def plan_graves_removed(folder: Path, game: int, slot: int):
     anchor, lead = additions._append_point(target, slot, game, villages, header)
     for n, r in enumerate(found):
         kind.inserts.append(additions.Insert(target, anchor, RANK + 400 + n, line=lead + grave_record(r) + "\n"))
+    if lead:
+        kind.context["leads"] = {target: lead}
+    return kind
+
+# ---------------------------------------------------------------------------------------------------
+# Couple ended (New Believers)
+# ---------------------------------------------------------------------------------------------------
+
+@dataclass
+class Ended:
+    formed: object                      # the "Couple formed" block
+    left: dict                          # the partner left: Name, Age, Sex, Head, Body (from the Couple formed block)
+    gone: str                           # the partner whose record shows the couple's end
+    why: str                            # "died", "became a believer", "is no longer in the village"
+    proof: object                       # that record (Death, Arrived "Converted from the ...", Disappeared)
+
+
+def _partners(b) -> list[dict]:
+    """The two partners of a "Couple formed" block: "  First: <name>" / "  Second: <name>", each with its own
+    "    Age:", "    Sex:", "    Head:", "    Body:" lines."""
+    out: list[dict] = []
+    for line in b.lines[1:]:
+        if line.startswith("  First:") or line.startswith("  Second:"):
+            out.append({"Name": line.split(":", 1)[1].strip()})
+        elif line.startswith("    ") and out and ":" in line:
+            label, value = line.strip().split(":", 1)
+            out[-1].setdefault(label.strip(), value.strip())
+    return out
+
+
+def _int(value) -> int | None:
+    try:
+        return int(str(value).strip())
+    except (TypeError, ValueError):
+        return None
+
+
+def _fits(partner: dict, b) -> bool:
+    """`b` can be the partner's record: the name, and the sex, head and body where both say."""
+    if b.value("Name") != partner.get("Name"):
+        return False
+    for label in ("Sex", "Head", "Body"):
+        x, y = partner.get(label), b.value(label)
+        if x is not None and y is not None and x != y and "(unknown)" not in (x, y):
+            return False
+    return True
+
+
+def find_couples_ended(folder: Path, game: int, slot: int) -> list[Ended]:
+    """Every New Believers Heathen couple whose end the logs prove that no "Couple ended" record names (reads only):
+    a "Couple formed" record, and for ONE of its partners exactly one later record -- a Heathen's Death, an Arrived
+    "Converted from the Heathens" (or "... Isolans") or a Heathen's Disappeared -- at an age no younger than at the
+    pairing.  Never when either name is in more than one Couple formed record (who paired again with whom is not
+    known), when both partners have such a record (which ended it first is not known), when the name has more than
+    one such record, or when a "Couple ended" record already names that partner."""
+    import re
+    import vv_log_additions as additions
+    if game != 5:
+        return []
+    folder = Path(folder)
+    found = _village_blocks(folder, game, slot, lambda h: bool(
+        re.fullmatch(r"Couple formed|Couple ended|Death \d+|Arrived \d+", h) or additions.DISAPPEARED_HEADING.match(h)))
+    formed = [b for b in found if b.heading == "Couple formed"]
+    ended = {(b.value("Partner") or "").split(" -> ", 1)[0].strip() for b in found if b.heading == "Couple ended"}
+    names = [p.get("Name") for b in formed for p in _partners(b)]
+
+    def endings(partner: dict) -> list:
+        out = []
+        for b in found:
+            if b.heading.startswith("Death ") and additions.is_heathen_faction(b.value("Faction")):
+                out.append((b, "died", _int(b.value("Age at death"))))
+            elif b.heading.startswith("Arrived ") and b.value("How") in additions.CONVERTED_HOWS:
+                out.append((b, "became a believer", _int(b.value("Age at arrival"))))
+            elif (additions.DISAPPEARED_HEADING.match(b.heading)
+                  and additions.is_heathen_faction(b.value("Faction"))):
+                out.append((b, "is no longer in the village", _int(b.value("Age at disappearance")
+                                                                    or b.value("Age"))))
+        return [e for e in out if e[0].value("Name") == partner.get("Name")]
+
+    result = []
+    for b in formed:
+        two = _partners(b)
+        if len(two) != 2 or any(not p.get("Name") or names.count(p["Name"]) != 1 for p in two):
+            continue
+        ends = [endings(p) for p in two]
+        sides = [k for k in (0, 1) if ends[k]]
+        if len(sides) != 1:
+            continue                    # neither ended, or both did (which first is not known)
+        k = sides[0]
+        gone, left = two[k], two[1 - k]
+        if len(ends[k]) != 1 or gone["Name"] in ended:
+            continue
+        proof, why, age = ends[k][0]
+        paired = _int(gone.get("Age"))
+        if not _fits(gone, proof) or age is None or paired is None or age < paired:
+            continue                    # a namesake's record, or one from before they paired
+        result.append(Ended(b, left, gone["Name"], why, proof))
+    return result
+
+
+def couple_record(e: Ended) -> str:
+    left = e.left
+    lines = ["Couple ended", f"  Name: {left['Name']}", "  Faction: Heathen", "  Age: (unknown)",
+             f"  Sex: {left.get('Sex') or '(unknown)'}", f"  Partner: {e.gone} -> none ({e.gone} {e.why})",
+             "  Changed by: Heathen Tribe Expansion and Evolution"]
+    lines += [f"  {label}: {left[label]}" for label in ("Head", "Body") if left.get(label)]
+    lines += [f"  Note: Recorded afterwards (the Couple formed record pairs {left['Name']} with {e.gone}; "
+              f"{e.proof.heading} says {e.gone} {e.why}, so the couple ended then)",
+              "  Details: who and why exact (the two records); when unknown, so the age is unknown"]
+    return "\n".join(lines)
+
+
+def plan_couples_ended(folder: Path, game: int, slot: int):
+    """The Repair Saves & Logs checklist row: each Heathen couple's end appended to the slot's own Births and
+    Conceptions log (where "Couple formed" and the companion's "Couple ended" go)."""
+    import vv_log_additions as additions
+    kind = additions.Kind(COUPLE_ID, COUPLE_LABEL)
+    try:
+        found = find_couples_ended(folder, game, slot)
+    except (OSError, ValueError, KeyError, IndexError) as exc:
+        kind.notes.append(f"the logs could not be read for Heathen couples that ended with no record ({exc})")
+        return kind
+    if not found:
+        return kind
+    folder = Path(folder)
+    header = found[0].formed.village
+    if header is None:
+        return kind
+    villages = additions.current_villages(folder, game, slot)
+    target = layout.append_target(folder, "Births and Conceptions",
+                                  f"Virtual Villagers {game} Births and Conceptions Log", slot, "Conception ")
+    anchor, lead = additions._append_point(target, slot, game, villages, header)
+    for n, e in enumerate(found):
+        kind.inserts.append(additions.Insert(target, anchor, RANK + 600 + n, line=lead + couple_record(e) + "\n"))
     if lead:
         kind.context["leads"] = {target: lead}
     return kind

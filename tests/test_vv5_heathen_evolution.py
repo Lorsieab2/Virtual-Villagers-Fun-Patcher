@@ -146,6 +146,10 @@ class Evo(Village):
         self.retired_logged: list[tuple[int, int]] = []
         self.cod_exports["VvfpCauseHeathenRetired"] = stubs + 0x50
         self.stub(stubs + 0x50, lambda p: (self.retired_logged.append((p.arg(1), p.arg(2))), (0, 12))[1])
+        self.changes_logged: list[tuple[int, int, int, str]] = []   # WriteVillageRecord: (kind, record, check, lines)
+        self.parentage_exports["WriteVillageRecord"] = stubs + 0x60
+        self.stub(stubs + 0x60, lambda p: (self.changes_logged.append(
+            (p.arg(1), p.arg(2), p.arg(3), p.cstring(p.arg(4)))), (1, 28))[1])
         self.parentage_exports["WriteParentageRecordWithFather"] = stubs
         self.parentage_exports["WriteParentageHeathenCouple"] = stubs + 0x10
         self.cod_exports["VvfpCauseHeathenRole"] = stubs + 0x20
@@ -1005,6 +1009,45 @@ class Couples(unittest.TestCase):
                 self.assertEqual(v.couple_of(2), 3, "she pairs again, with the one left")
                 _ = other
 
+    def test_a_couple_ended_record_on_the_partner_left(self):
+        """The owner (2026-12-06): everything is logged.  When a couple ends, a "Couple ended" record (kind 15) on the
+        partner still a living Heathen names the other and why; a couple with no partner left in the table gets
+        none (nothing is invented)."""
+        for how, why in (("death", "Kalo died"), ("conversion", "Kalo became a believer"),
+                         ("gone", "Kalo is no longer in the village")):
+            with self.subTest(how=how):
+                v = Evo()
+                man, woman = _couple(v)
+                v.look(1)
+                if how == "death":
+                    v.put32(man + HEALTH, 0)
+                elif how == "conversion":
+                    v.write(man + FACTION, b"\x00")
+                else:
+                    v.write(man + PRESENT, b"\x00")
+                v.look(2)
+                self.assertEqual(v.couple_of(2), -1)
+                self.assertEqual(v.changes_logged, [(15, woman, 1, f"  Partner: Kalo -> none ({why})\n"
+                                                     "  Changed by: Heathen Tribe Expansion and Evolution\n")])
+                v.look(2)
+                self.assertEqual(len(v.changes_logged), 1, "once")
+        v = Evo()
+        man, woman = _couple(v)
+        v.look(1)
+        v.put32(man + HEALTH, 0)
+        v.put32(woman + HEALTH, 0)
+        v.look(1)
+        self.assertEqual(v.changes_logged, [(15, woman, 1, "  Partner: Kalo -> none (Kalo died)\n"
+                                             "  Changed by: Heathen Tribe Expansion and Evolution\n")],
+                         "both died: one record, on a partner still in the table")
+        v = Evo()
+        man, woman = _couple(v)
+        v.look(1)
+        v.write(man + PRESENT, b"\x00")
+        v.write(woman + PRESENT, b"\x00")
+        v.villager(3, heathen=True, sex=0, name="Tane")
+        v.look(3)
+        self.assertEqual(v.changes_logged, [], "neither partner in the table: nobody to write it on")
     def test_a_renamed_partner_stays_her_partner(self):
         v = Evo()
         man, woman = _couple(v)
