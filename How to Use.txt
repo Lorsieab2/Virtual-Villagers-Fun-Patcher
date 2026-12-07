@@ -1987,6 +1987,21 @@ child walks to the beach at the water and bends over in the sand. In A New
 Home the Golden Child keeps his own choices but joins a game of tag. On by
 default. Needs no other patch. Not yet seen in a running game.
 
+NO RACING OR JUMPING CONTEST (THE TREE OF LIFE, NEW BELIEVERS)
+
+Only The Tree of Life and New Believers have Racing! and Jumping Contest!;
+A New Home, The Lost Children and The Secret City have neither. In those two
+games, dropping a child (under 14) on another child starts one of them: the
+two race, the two jump, or the village's children start a jumping contest.
+With No Racing or Jumping Contest ticked, that drop never starts either. It
+then does what the game does when you drop a child on a 14-17 year old: in
+The Tree of Life nothing happens, and in New Believers the child is dropped
+on that spot as if no one stood there. Neither child is stopped or held, and
+both go on with what they were doing. Only your drops change: children still
+race and hold jumping contests by themselves. A sick child you drop on is
+still sent for healing. Off by default and in Owner's Defaults. Needs no
+other patch. Not yet seen in a running game.
+
 CHANGE SEX AND GENDER PRESENTATION (ALL FIVE GAMES)
 
 Adds two choices to Change Appearance (the Origins upgrades' per-villager
