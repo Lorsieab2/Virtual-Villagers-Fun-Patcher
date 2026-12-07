@@ -901,6 +901,53 @@ class PopulationCapTests(unittest.TestCase):
                     self.assertEqual(self._cap(render(mode, with_256), collections), expected)
 
 
+class HeathensNeverTakeABelieversPlaceTests(unittest.TestCase):
+    """The owner, 2026-12-07 (Modded 256, Collection Progression): "i just converted all the heathens but my max
+    pop is still at 240".  The 256 modes compared every occupied record -- Heathens and stand-ins too -- with
+    the believers' cap, so each Heathen took a believer's place, and converting them changed nothing.  The cap
+    now counts the believers and the babies they carry, as the stock game does (0x472C4C `cmp ebx, esi`);
+    the 256 physical records stay guarded by the room predicate's wrapper (no room at all while none is left)."""
+
+    def _room(self, image: bytes, believers: int, heathens: int, collections: int, *, carrying: int = 0) -> bool:
+        m = Machine(image)
+        for i in range(believers):
+            m.villager(i, nursing=int(i == 0 and carrying > 0), babies=carrying if i == 0 else 0)
+        for i in range(believers, believers + heathens):
+            m.villager(i, heathen=1)
+        found = {0x68: collections > 0, 0x50: collections > 1}
+        m.stub(0x414690, lambda mm: (int(found[mm.arg(0)]), 4))
+        m.stub(0x43AE80, lambda mm: (1, 4))                  # all three huts built
+        return bool(m.call(0x472BD0, ecx=m.manager) & 0xFF)
+
+    def test_collection_progression_counts_believers_only(self):
+        image = render("collection_progression", True)
+        for believers, heathens, collections, room in (
+            (150, 100, 0, True),      # 250 records, 150 believers under 241: was refused
+            (240, 0, 0, True),        # the owner's village with no baby on the way
+            (241, 0, 0, False),       # 241 believers: the cap without collections
+            (240, 15, 2, True),       # 255 records: one free, 240 believers under 256
+            (100, 156, 2, False),     # every record of 256 used: no room at any cap
+        ):
+            with self.subTest(believers=believers, heathens=heathens, collections=collections):
+                self.assertEqual(self._room(image, believers, heathens, collections), room)
+        # The owner's save: 240 believers, one carrying a baby (241 of 241), no Heathens, no collection done.
+        self.assertFalse(self._room(image, 240, 0, 0, carrying=1))
+        self.assertTrue(self._room(image, 240, 0, 1, carrying=1))   # one collection: 246
+
+    def test_immediate_fixed_counts_believers_only(self):
+        image = render("immediate_fixed", True)
+        for believers, heathens, room in ((150, 100, True), (255, 0, True), (256, 0, False), (200, 56, False)):
+            with self.subTest(believers=believers, heathens=heathens):
+                self.assertEqual(self._room(image, believers, heathens, 0), room)
+
+    def test_cap_helper_compares_ebx(self):
+        for mode, base in (("collection_progression", 241), ("immediate_fixed", 0x5A)):
+            with self.subTest(mode=mode):
+                m = Machine(render(mode, True))
+                self.assertEqual(m.read(0x494500, 24), b"\x81\xC6" + struct.pack("<I", base) + bytes.fromhex(
+                    "3BDE0F8D42E7FDFFE943E7FDFF9090909090"))
+
+
 class SlotSafetyTests(unittest.TestCase):
     def test_demand_counter(self):
         """The automatic safety layer's demand counter (0x4944C0) walks the
