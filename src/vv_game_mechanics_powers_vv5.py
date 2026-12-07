@@ -75,6 +75,25 @@ PATCHED = ("Stock or patched: no patch changes a power's cost, range, duration, 
            "(Experimental)\" (off by default) the records are 256 instead of 150, so that refusal comes later (see "
            "Revive).")
 
+# Recharge God Powers (the owner, 2026-12-07): a Tech screen button that refills the Divine Energy the powers spend;
+# native/vvfp_recharge_god_powers (the game's adder 0x424F80 up to the cap +0x17D60, then 0x4237B0(-2000)).
+RECHARGE = "vv5_recharge_god_powers"
+RECHARGE_PRICE = 2000
+
+
+def recharge_line(on: bool | None) -> str:
+    """The Recharge God Powers line: on (True), not in this game (False) or not known (None)."""
+    name = gm.feature_name(RECHARGE)
+    if on is False:
+        return (f"Without \"{name}\" (not in this game): Divine Energy is only earned in play, as in the normal "
+                f"game; the Tech screen has no \"Recharge\" button.")
+    where = "in this game" if on else gm.UNTOLD
+    return (f"With \"{name}\" ({where}): the Tech screen has a \"Recharge\" button. It costs {RECHARGE_PRICE:,} tech "
+            f"points and fills Divine Energy right up to the cap, so every power within the cap can be used again at "
+            f"once. It can be bought as often as you like. When Divine Energy is already full, or there are fewer than "
+            f"{RECHARGE_PRICE:,} tech points, nothing is taken. The powers' costs, ranges and effects stay the same.")
+
+
 # (power index, main line, sub-lines); every sub-line is from the code cited in it.
 EFFECTS = (
     # Spawn Butterflies: the real clock 0x422A4F (126 s); the children are drawn by 0x41F170.
@@ -338,6 +357,8 @@ def lines(village: gm.Village) -> list[gm.Fact]:
         f"{name} {cost} (\"{hint}\")" for name, cost, hint in TABLE) + ".")
     for text in RULES:
         add(text, sub=True)
+    recharge = village.has(RECHARGE)
+    add(recharge_line(recharge), gm.CODE, True)
     add(PATCHED, gm.CODE, True)
     for index, text, subs in EFFECTS:
         name, cost, _ = TABLE[index]
