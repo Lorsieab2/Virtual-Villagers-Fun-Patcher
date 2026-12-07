@@ -456,6 +456,9 @@ DIVINE_ENERGY_CAP_ID = "vv5_max_divine_energy_increases"
 # Sharp Full Screen Picture (4K Filter) (all five games; the owner, 2026-11-27: "off by default"; 2026-12-03: "in all
 # games", and Owner's Defaults turns it on in every game).
 SHARP_PICTURE_IDS = ["vv%d_sharp_picture" % game for game in (1, 2, 3, 4, 5)]
+# No Racing or Jumping Contest (The Tree of Life, New Believers; the owner, 2026-12-07: "default off patches to disable
+# Racing! and Jumping Contest! when two children are dropped on each other" and "that one is off in owners defaults").
+NO_RACING_IDS = ["vv%d_no_racing_or_jumping_contest" % game for game in (4, 5)]
 # What Owner's Defaults sets both sliders to (the owner, 2026-11-07: "set the sliders to 2x").
 OWNERS_DEFAULT_SLIDER = 2
 
@@ -624,6 +627,8 @@ DEFAULT_OFF_FUN_PATCH_IDS = frozenset(
     # Sharp Full Screen Picture (4K Filter): off by default (the owner, 2026-11-27); Owner's Defaults ticks it
     # (the owner, 2026-11-28: "yes"), as every default-off row it does not name; Select All likewise.
     + SHARP_PICTURE_IDS
+    # No Racing or Jumping Contest (the owner, 2026-12-07: "default off"): off here and in Owner's Defaults.
+    + NO_RACING_IDS
     # Respecting the Legacy of Isola (New Believers): off by default, on in
     # Owner's Defaults and Select All (it ticks its five pieces there too).
     + [LEGACY_OF_ISOLA_FUN_PATCH_ID]
@@ -675,6 +680,8 @@ OWNERS_DEFAULT_OFF_FUN_PATCH_IDS = frozenset(
     # (No Restrictions on Fog of Doom Conversions is NOT here: the owner, 2026-11-20, turned it on in Owner's
     # Defaults; it stays off by default and in Select All.)
     # (Skin Tones is NOT here: the owner, 2026-11-28, turned it on in Owner's Defaults.)
+    # No Racing or Jumping Contest (the owner, 2026-12-07: "that one is off in owners defaults").
+    + NO_RACING_IDS
 )
 
 # Patches even Select All Patches leaves OFF, by exact id.  The owner: Select

@@ -28,6 +28,7 @@ prerequisite are rejected before any copied game folder or EXE is written.
 - **An added island event never brings the game's own event right after it** (all five games; the owner, New Believers with Owner's Defaults: an added event, then at once "Stretchy Vines" -- "Literally one after the other"). After a replaced event the next natural event now comes the game's usual wait later, shortened by More Frequent Island Events exactly as the game's own waits are. New Believers made the replaced event due at once, so the time kept for the next natural event was worked out from 0 and had already passed. **Not yet tested in play.**
 - **Sharp Full Screen Picture (4K Filter) in every game** (A New Home, The Lost Children, The Secret City and The Tree of Life join New Believers; off by default, on in Owner's Defaults; **use it with Fix Vanilla Bugs**): the same filter, the same Settings window (black bars or stretch) and the same window size, 1024x768 times your Windows scaling, in all five games. The four older games draw their 800x600 picture through the same frame code as New Believers, so one companion serves them all. Not yet seen in a running game.
 - **Big Game Window** (A New Home, The Lost Children, The Secret City and The Tree of Life; the owner: "I want that for all games!!" and, with the 4K filter off, "Always big"; on by default and in Owner's Defaults; **needs Fix Vanilla Bugs**): the game's window opens at New Believers' size, 1024x768, instead of 800x600, so on the screen it is as big as New Believers' window (about 1536x1152 at 150% Windows scaling). The picture is stretched the same plain way as in a bigger window or full screen, with no sharpening; leaving full screen brings the window back to this size, and the mouse stays exact (Fix Vanilla Bugs' full screen mouse fix; without it the window keeps its normal size). On a screen too small for it, the window opens at the biggest size that fits. With the 4K filter on, the filter sizes the window itself. New Believers already opens at 1024x768, so it needs no row. A new companion, "VVFP Big Window.dll". Not yet seen in a running game.
+- **No Racing or Jumping Contest** (The Tree of Life and New Believers, the only games with the two; the owner: "default off patches to disable Racing! and Jumping Contest! when two children are dropped on each other", "must be one patch" and "off in owners defaults"; **off by default and in Owner's Defaults**): one row that stops a child dropped on another child from starting Racing! or Jumping Contest! (the pair's race, the pair's jumping, or the village children's jumping contest). The drop then does what the game does for a child dropped on a 14-17 year old: nothing in The Tree of Life, and in New Believers a drop on that spot as if no one stood there. Neither child is stopped or held. Children still race and hold jumping contests by themselves, and a sick child dropped on is still sent for healing. A new companion, "VVFP No Racing.dll". Not yet seen in a running game.
 
 ## What's new in v1.35.102
 
@@ -1871,6 +1872,12 @@ On the "Select 5 villagers" screen at the start of a new village, an X beside ea
 
 - Patch ID: `vv4_founder_x_buttons`
 
+**No Racing or Jumping Contest**
+
+Dropping a child (under 14) on another child normally starts Racing! or Jumping Contest!: the two race or jump, or the village's children start a jumping contest. With this patch, that drop never starts either: nothing happens, as when you drop a child on a 14-17 year old. Neither child is stopped or held, and both go on with what they were doing. **In The Tree of Life and New Believers only: A New Home, The Lost Children and The Secret City have no Racing! or Jumping Contest!.** **Only your drops change: children still race and hold jumping contests by themselves, as in the normal game.** A sick child you drop on is still sent for healing, and every other drop works as before. **Off by default and in Owner's Defaults.** **Needs no other patch; works the same with every other patch and in every population mode.** **Not yet seen in a running game** (checked by emulation of the stock executable). The companion is "VVFP No Racing.dll"; it never writes a save or a file.
+
+- Patch ID: `vv4_no_racing_or_jumping_contest`
+
 ### Virtual Villagers - New Believers
 
 **Clickable Tips**
@@ -2239,6 +2246,12 @@ Puts back the Options dialog's Difficulty choice -- Easy, Normal or Hard -- as A
 On the "Select 5 villagers" screen at the start of a new village, an X beside each chosen villager sends them away so you can pick another. Each X stands at the right end of that villager's name plank. Clicking it removes that villager for good, just as Reject does; the villagers chosen after them move along to fill the gap, and the candidate on show stays. Keep choosing until five are chosen. After the fifth pick, while the button says Done, an X takes you back to choosing: Select and Reject come back and a new candidate is shown. **Once the island has started, the five chosen are your founders and there are no X buttons.** The X buttons are the game's own stone button with an X on it. **Works the same with every other patch and in every population mode.** **Seen working in a running game** (2026-11-24; bringing Select and Reject back after the fifth pick is checked by emulation and a test harness only). The companion is "VVFP Founder X Buttons.dll"; it never writes a save or a file. On by default.
 
 - Patch ID: `vv5_founder_x_buttons`
+
+**No Racing or Jumping Contest**
+
+Dropping a child (under 14) on another child normally starts Racing! or Jumping Contest!: the two race or jump, or the village's children start a jumping contest. With this patch, that drop never starts either: the child is dropped on that spot as if no one stood there, as when you drop a child on a 14-17 year old. Neither child is stopped or held, and both go on with what they were doing. **In The Tree of Life and New Believers only: A New Home, The Lost Children and The Secret City have no Racing! or Jumping Contest!.** **Only your drops change: children still race and hold jumping contests by themselves, as in the normal game.** A sick child you drop on is still sent for healing, and every other drop works as before. **Off by default and in Owner's Defaults.** **Needs no other patch; works the same with every other patch and in every population mode.** **Not yet seen in a running game** (checked by emulation of the stock executable). The companion is "VVFP No Racing.dll"; it never writes a save or a file.
+
+- Patch ID: `vv5_no_racing_or_jumping_contest`
 
 ## The Origins upgrades menus
 

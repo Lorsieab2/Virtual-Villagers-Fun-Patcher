@@ -1206,6 +1206,14 @@
       ]
     },
     {
+      "ids": ["vv4_no_racing_or_jumping_contest", "vv5_no_racing_or_jumping_contest"],
+      "guide": [
+        "The Tree of Life and New Believers only. Off by default and in Owner's Defaults. Nothing to set.",
+        "Drop a child on another child: they no longer start Racing! or Jumping Contest!, and both go on as before.",
+        "Children still race and hold jumping contests by themselves. Not yet seen in a running game."
+      ]
+    },
+    {
       "ids": ["vv5_unfinished_statue_drops_honor"],
       "guide": [
         "On by default, in Owner's Defaults and Select All. Nothing to set: drop a villager as usual.",
@@ -1664,7 +1672,8 @@
         "Scrolling Popups, More Island Events, Isola Grand Event Collection, Every Island Event Can Happen, both Island Events Scale patches, One-Time Collectibles Appear Again,",
         "the 0.1-10x sliders and the island event controls. Respecting the Legacy of Isola, Heathens Keep Their Masks When Converted, Memorial Actions Can Also Occur at the Heathen Hovel,",
         "Shrine to the Ancestors, both Fog of Doom patches, Practicing Devotion Builds Faith and Divine Energy, Esteemed Elders in Every Game,",
-        "the three Heathen aging patches, Revive Buried/Disappeared Villagers, Max Divine Energy Continues to Increase, the 4K Filter, Skin Tones."
+        "the three Heathen aging patches, Revive Buried/Disappeared Villagers, Max Divine Energy Continues to Increase, the 4K Filter, Skin Tones,",
+        "No Racing or Jumping Contest."
       ]
     },
     "owners_defaults": {
@@ -1678,7 +1687,7 @@
         "and except All Fruit Trees Refill at the Same Time: Fruit Trees Take Turns Refilling is ticked instead.",
         "Use Unicode Font (overrides in-game fonts) is off too: Render Unicode with In-Game Fonts is ticked instead.",
         "Move the \"Playing in the dirt\" Spot is off too: Puddle Play Moves to the Lake Shore is ticked instead.",
-        "Yellow Breadfruit Refills Partially Every Time is off too.",
+        "Yellow Breadfruit Refills Partially Every Time is off too. So is No Racing or Jumping Contest.",
         "Heathen Tribe Expansion and Evolution is ticked, with New Heathen Arrivals at 1x.",
         "That includes Story / Cheat Upgrades, Respecting the Legacy of Isola and 256 Villagers (Experimental), which uses its own save folder.",
         "It ticks the harder-game patches too, Classic VV Difficulty and 0.1-10x Tech Cost included, and sets both sliders to 2.",

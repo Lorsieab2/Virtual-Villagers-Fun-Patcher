@@ -220,7 +220,10 @@ class DefaultPatchSelectionTests(unittest.TestCase):
                   # only).
                   or p == "vv5_max_divine_energy_increases"
                   # Sharp Full Screen Picture (4K Filter) (all five games; the owner, 2026-11-27: off by default).
-                  or p.endswith("_sharp_picture")})
+                  or p.endswith("_sharp_picture")
+                  # No Racing or Jumping Contest (The Tree of Life, New Believers; the owner, 2026-12-07: "default
+                  # off patches").
+                  or p.endswith("_no_racing_or_jumping_contest")})
 
     def test_birth_control_is_on_by_default_in_all_five_games(self) -> None:
         """The owner (2026-11-19): the new The Tree of Life and New Believers Birth Control rows are ON BY DEFAULT,

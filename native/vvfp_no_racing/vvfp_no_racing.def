@@ -1,0 +1,4 @@
+LIBRARY "VVFP No Racing"
+EXPORTS
+    VvfpStartup=_VvfpStartup@8
+    VvfpNoRacingInstalled=_VvfpNoRacingInstalled@0
