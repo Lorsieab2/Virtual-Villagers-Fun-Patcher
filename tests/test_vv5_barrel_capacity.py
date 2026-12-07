@@ -270,6 +270,19 @@ class BarrelCavePlacementTests(unittest.TestCase):
         self.assertIn(b"\x80\x3d" + struct.pack("<I", 0x494506) + b"\xe8", page)
         self.assertIn(b"\x3b\x05" + struct.pack("<I", 0x41F1E6), page)
 
+    def test_no_room_without_the_counter_or_the_managers_mov_ecx(self) -> None:
+        """Fails closed: the slot counter 0x4944C0 must start with its own
+        bytes, and 0x4426F6 must be the game's `mov ecx, imm32`, before either
+        is called -- in the page and in the companion."""
+        page, _va, _layouts = self._page()
+        self.assertIn(b"\x81\x3d" + struct.pack("<II", 0x4944C0, 0xC0335251), page)
+        self.assertIn(b"\x80\x3d" + struct.pack("<I", 0x4426F6) + b"\xb9", page)
+        source = (ROOT / "native" / "vv5_task9_origins" / "vv5_task9_origins.c").read_text(encoding="utf-8")
+        body = source[source.index("static int vv5_barrel_has_room_for_three(void) {"):]
+        body = body[:body.index("\n}\n")]
+        self.assertLess(body.index("0x4944C0 != 0xC0335251u"), body.index("mov eax, 0x4944C0"))
+        self.assertLess(body.index("0x4426F6 != 0xB9"), body.index("mov ecx, dword ptr ds:[0x4426F7]"))
+
     def test_both_cap_forms_are_read(self) -> None:
         """Stock keeps `add esi, 0x5A`; the modes jump to the helper.
 
