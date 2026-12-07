@@ -198,7 +198,7 @@ class Settings(unittest.TestCase):
                                                   "heathen_change_multiplier": 2.5}), (50, 30, 2.5))
         self.assertEqual(gui.saved_heathen_tribe({"heathen_tribe_max": 5, "heathen_room_kept": 5,
                                                   "heathen_change_multiplier": 50}), (0, 20, 10))
-        self.assertEqual(vfp.HEATHEN_TRIBE_MAX_OWNERS_DEFAULT, 50, "Owner's Defaults: on at 50")
+        self.assertEqual(vfp.HEATHEN_TRIBE_MAX_OWNERS_DEFAULT, 100, "Owner's Defaults: on at 100")
         for kwargs in ({"tribe_max": 9}, {"tribe_max": 247}, {"tribe_max": True}, {"room_kept": 9},
                        {"room_kept": 101}, {"change": 0}, {"change": 11}):
             with self.subTest(**kwargs), self.assertRaises(vfp.PatcherError):
@@ -356,6 +356,13 @@ class CopySlot(unittest.TestCase):
         self.assertEqual(vv_copy_slot._SLOT_FIELD[b"VHM1"], 16)
         self.assertEqual(vv_copy_slot._SLOT_FIELD[b"VHC1"], 16)
         self.assertEqual(vv_copy_slot._SLOT_FIELD[b"VHT1"], 16, "the tribe file (Rascal caps, purple masters)")
+        self.assertEqual(vv_copy_slot._SLOT_FIELD[b"VHP1"], 16, "the parents file (kin)")
+
+    def test_a_rename_rekeys_the_parents_file(self):
+        import inspect
+        import vv_last_names as ln
+        self.assertIn('b"VHP1", {1: 16}, game, 20, 0, title_map, "Heathen Parents"', inspect.getsource(ln.plan_renames))
+        self.assertIn('more_fields=(4, 8)', inspect.getsource(ln.plan_renames))
 
 
 class GameMechanics(unittest.TestCase):

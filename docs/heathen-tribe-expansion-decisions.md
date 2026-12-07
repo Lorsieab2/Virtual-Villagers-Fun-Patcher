@@ -70,8 +70,8 @@ checked live.
 
 Each rule is its own commit on `feat/heathen-tribe-timers`; the owner's words are quoted as given.
 
-A. **Births on a timer.** Owner: "heathens should have 1-2 babies every 6-20 hours". The births' timer waits 60 to
-   200 units of the village's clock (a unit is 6 real minutes on Normal: 10 units an hour, from the age credit
+A. **Births on a timer.** Owner: "heathens should have 1-2 babies every 6-20 hours", then (2026-12-06) "make it like
+   4-8 hours. something visibly obvious but not explosive". The births' timer waits 40 to 80 units of the village's clock (a unit is 6 real minutes on Normal: 10 units an hour, from the age credit
    0x46FE90, which divides the seconds by 60 and by the game speed, 6 on Normal), then 1 or 2 conceptions (50/50)
    are due, then it waits again. The births slider and "How often the tribe changes" scale the wait (2x half as
    long). Kept: the tribe size and the room kept for believers, the couple and kinship rules, the Heathen Mommy only

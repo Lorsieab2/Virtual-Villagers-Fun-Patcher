@@ -79,7 +79,16 @@ LIFE_SITES = (
      "the drop handler 0x443BF0's Heathen Doctor test (`cmp dword [esi+0x1CFC], 0Ch; jne 0x443D4D`): the Doctor as "
      "stock; an ordinary Heathen who is sick and blue goes to the believers' own drop cure 0x443DB6 (the owner, "
      "2026-12-04: believers cure a sick Heathen before speaking to them, on a manual drop only), so the next drop "
-     "talks; everyone else the mask test 0x443D4D as before"),
+     "talks; everyone else the mask test 0x443D4D as before -- once The Last Heathen (25) is solved, an orange or "
+     "red Heathen is cured or talked to (0x443D65) as a blue one (its mask still worn)"),
+    (0x46E32C, "8A81ED1C000084C07510", "E9",
+     "the Heathens' meeting 0x46E2E0's mask test (`mov al, [ecx+0x1CED]; test al, al; jne`): as stock (orange "
+     "chases, red scares) until The Last Heathen (25) is solved; then (the owner, 2026-12-07: red and orange "
+     "Heathens behave like blue ones once The Last Heathen is complete) every mask is read as blue: no chase or "
+     "scare. The mask itself is never changed"),
+    (0x46EA31, "3899ED1C00007409", "E9",
+     "the rain's shelter test (`cmp [ecx+0x1CED], bl; je`: blue shelters, orange only in weather 5): as stock until "
+     "The Last Heathen (25) is solved; then an orange Heathen shelters as a blue one"),
     (0x468C3C, "389E481C0000751D", "E9",
      "the drag-a-healer cure 0x468C10's sickness test: the patient's faction is noted as the cure begins (only "
      "when the Village Statistics row's detour is not already there; with it, nothing of ours is written here)"),
@@ -202,8 +211,8 @@ def description() -> str:
         "Heathen whose title says Parent may also embrace any Heathen of the other sex who is not their kin. **Babies "
         "are conceived only while \"Heathen tribe grows\" is ticked in Settings** (off by default; island events and "
         "new arrivals can still bring Heathens, and babies already on the way are still born). **The tribe has 1 or 2 "
-        "babies every 6 to 20 hours of village time** (10 age units an hour; at 1x of \"0.1-10x Heathen Tribe Births\", "
-        "2x half as long): a timer waits 6-20 hours, then 1 or 2 couples conceive, then it waits again. With no "
+        "babies every 4 to 8 hours of village time** (10 age units an hour; at 1x of \"0.1-10x Heathen Tribe Births\", "
+        "2x half as long): a timer waits 4-8 hours, then 1 or 2 couples conceive, then it waits again. With no "
         "couple who may, the baby waits until there is one; while the village is starving the timer waits too. The "
         "timer is kept with the save, and the time the game catches up when you come back counts in full. "
         "Twins and triplets come as for believers: only with Medicine at level 3 (5.25% twins, 1.75% "
@@ -219,7 +228,7 @@ def description() -> str:
         "Heathen\" (Settings, ticked unless Owner's Defaults): no arrivals after that puzzle; births go on.** "
         "Unticked, they keep coming after it, to an empty camp too. "
         "TRIBE SIZE (Settings): \"Heathen tribe grows\" unticked (the default: no Heathen conceptions) or ticked with "
-        "a tribe size of 10 up to what the game can hold (50 in Owner's Defaults): babies on the way count, growth "
+        "a tribe size of 10 up to what the game can hold (100 in Owner's Defaults): babies on the way count, growth "
         "waits at the size, and nobody is ever removed. While it is on, \"How often the tribe changes\" "
         "(0.1-10x) scales both waits (2x half as long), and while the camp has fewer children than a tenth of its "
         "size (at least 2) arrivals are families with children. \"Room kept for believers\" (20 unless changed, at least 10) is always left free for your "
@@ -368,8 +377,8 @@ EVOLUTION_CHANGES = [
     "Its Arrived record: \"Replaced a puzzle Heathen before the puzzle was solved\" (\"... a puzzle Isolan ...\").",
     "Embraces and births (the owner, 2026-11-27/28; native/vvfp_heathen_aging/heathen_tribe.inc): only with the "
     "tribe size on (tribe_max 0: no conception roll at all -- \"heathen tribe growth off = no conceptions\"; babies "
-    "on the way are still born, island events still bring Heathens), the births' timer (the owner, 2026-12-05: "
-    "\"heathens should have 1-2 babies every 6-20 hours\"): a wait of 60-200 units of the village's clock (10 units "
+    "on the way are still born, island events still bring Heathens), the births' timer (the owner, 2026-12-06: "
+    "\"make it like 4-8 hours. something visibly obvious but not explosive\"): a wait of 40-80 units of the village's clock (10 units "
     "an hour: 0x46FE90 divides the seconds by 60 and by the game speed, 6 on Normal) x 10 / b x 10 / c (b the "
     "births slider in tenths, \"VVFP Heathen Tribe Births.txt\"), then 1 or 2 conceptions (50/50) due, then the "
     "next wait; a due conception waits for a pair, for room and while the food store is 0 or less (a famine stops "

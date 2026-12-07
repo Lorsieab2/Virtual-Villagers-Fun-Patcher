@@ -119,7 +119,7 @@ slots instead (see the 256 VILLAGERS (EXPERIMENTAL) section below).
    Defaults), the share of show actions (25%), "Keep every new Heathen
    blue", the tribe's growth (tick "Heathen tribe grows" for Heathen babies,
    up to the tribe size; off by default, so no Heathen baby is conceived;
-   ticked at 50 in Owner's Defaults), "Room kept for believers" (20),
+   ticked at 100 in Owner's Defaults), "Room kept for believers" (20),
    "0.1-10x How Often the Tribe Changes" (1) and how busy the Heathens are
    (Quiet, Normal or Lively; Normal unless chosen). Patch again after changing
    them. It replaces "Heathen Tribe Ages,

@@ -9,10 +9,12 @@ EMULATED on the stock New Believers executable, as tests/test_vv5_heathen_evolut
   nobody carrying 0x46EACD.
 * RASCALS -- the Details panel's child title test 0x4430C6 run as the game reaches it: an orange or red Heathen child
   is titled "Rascal" (0x4430CE), any other "Child" (0x4430E3).
-* MASK CAPS -- at most 10 orange / 10 red Heathens, and the village's 1 or 2 Rascals of each colour among the
-  children, kept in the tribe file; an existing mask is never changed.
-* PURPLE MASTERS -- the first camp Heathen to master each skill wears the purple mask through the Origins mask store,
-  one a skill, the next one after a death."""
+* MASK CAPS -- at most 10 orange / 10 red Heathens (more in a big tribe: its floor), and the village's 1 or 2 Rascals
+  of each colour among the children, kept in the tribe file; an existing mask is never changed.  The FLOORS (the
+  owner, 2026-12-06): the stock camp's 7 orange and 3 red of 28, scaled to the tribe, at least 1 each -- a color
+  under its floor is the next arrival's or newborn's.
+* PURPLE MASTERS -- the first blue camp Heathen to master each skill wears the purple mask through the Origins mask
+  store (never an orange or red one: the owner, 2026-12-06), one a skill, the next one after a death."""
 from __future__ import annotations
 
 import struct
@@ -183,6 +185,7 @@ class MaskCaps(unittest.TestCase):
         _man, woman = _mother(v)
         for i in range(2):                            # two orange children already: at any cap (1 or 2)
             v.villager(20 + i, heathen=True, age=100, orange=1, name=f"Rascal{i}")
+        v.villager(22, heathen=True, age=100, red=1, name="Red")   # (the red floor met)
         at = v.i32(woman, 0x1C4C)
         v.put32(woman + AGE, at + 42)
         v.seed(first_output((100, 0)))                # the roll asks for orange
@@ -193,14 +196,100 @@ class MaskCaps(unittest.TestCase):
                          "an existing child's mask is never changed")
 
     def test_never_more_than_ten_orange_heathens(self):
-        v = Looks(arrivals="10", options="group_max=1\n")
-        for i in range(10):
-            v.villager(i, heathen=True, orange=1, age=100, name=f"O{i}")   # children: no pairing roll
+        v = self._tribe(11, 10, 1)
+        self.assertEqual(self._arrive(v, 0), (0, 0), "an orange roll, but ten orange already: blue")
+
+    # THE STOCK RATIO (the owner, 2026-12-06: "there must always be some red and orange heathens in the heathen
+    # tribe"; "stick to the ratio of heathens for big heathen tribes"): the stock camp 0x4249B0 has 7 orange and 3
+    # red of 28.  Each color's floor is round(stock x N / 28), at least 1; its cap max(10, floor).
+    STOCK_CAMP, STOCK_ORANGE, STOCK_RED = 28, 7, 3
+
+    def _tribe(self, size: int, orange: int, red: int, options: str = "") -> Looks:
+        """`size` Heathen children (no pairing roll), the first `orange` orange and the next `red` red."""
+        v = Looks(arrivals="10", options="group_max=1\n" + options)
+        for i in range(size):
+            v.villager(i, heathen=True, age=100, orange=int(i < orange), red=int(orange <= i < orange + red),
+                       name=f"H{i}")
+        return v
+
+    def _arrive(self, v: Looks, roll: int) -> tuple[int, int]:
+        """One adult arrives (the group cut to 1, a role with its own skill) on the mix roll `roll`: its mask."""
         v.look(0)
+        before = len(v.created)
         v.seed(first_output((4800, 0), (3, lambda r: True), (2, lambda r: True), (6, lambda r: r != 0),
-                            (100, 0)))
+                            (100, roll)))
         v.credit(v.record(0), 1)
-        self.assertEqual(tuple(v.created[0][1][5:7]), (0, 0), "an orange roll, but ten orange already: blue")
+        self.assertEqual(len(v.created), before + 1)
+        return tuple(v.created[-1][1][5:7])
+
+    def test_the_stock_numbers_are_the_stock_camps(self):
+        from test_vv5_heathen_life import _stock_bytes   # (the stock executable's own bytes)
+        import capstone
+        md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
+        pushes, made = [], []
+        for ins in md.disasm(_stock_bytes(0x424AC0, 0x424F73 - 0x424AC0), 0x424AC0):
+            if ins.mnemonic == "push":
+                pushes.append(ins.op_str)
+            elif ins.mnemonic == "call":
+                if ins.op_str == "0x46fd20":           # the creator: (.., age, orange, red, role, faith)
+                    made.append(list(reversed(pushes[-9:])))
+                pushes = []
+        self.assertEqual(len(made), self.STOCK_CAMP)
+        self.assertEqual(sum(a[5] != "0" for a in made), self.STOCK_ORANGE)
+        self.assertEqual(sum(a[6] != "0" for a in made), self.STOCK_RED)
+        header = (ROOT / "native" / "shared" / "heathen_evo.h").read_text(encoding="utf-8")
+        for name, value in (("HE_STOCK_CAMP", 28), ("HE_STOCK_ORANGE", 7), ("HE_STOCK_RED", 3)):
+            self.assertRegex(header, rf"#define {name} {value}\b")
+
+    def test_a_color_under_its_floor_is_the_next_arrivals(self):
+        # (size, orange, red) -> the mask of an arrival whose own roll says blue (99)
+        for size, orange, red, mask in (
+                (28, 6, 3, (1, 0)), (28, 7, 2, (0, 1)), (28, 7, 3, (0, 0)),          # the stock camp: 7 and 3
+                (100, 24, 11, (1, 0)), (100, 25, 10, (0, 1)), (100, 25, 11, (0, 0)),  # 100: 25 and round(10.7) 11
+                (5, 0, 1, (1, 0)), (5, 1, 0, (0, 1)), (5, 1, 1, (0, 0))):            # small: at least 1 each
+            with self.subTest(size=size, orange=orange, red=red):
+                v = self._tribe(size, orange, red)
+                masks = [(v.read(v.record(i) + ORANGE, 1), v.read(v.record(i) + RED, 1)) for i in range(size)]
+                self.assertEqual(self._arrive(v, 99), mask)
+                self.assertEqual([(v.read(v.record(i) + ORANGE, 1), v.read(v.record(i) + RED, 1))
+                                  for i in range(size)], masks, "no mask is ever changed")
+
+    def test_the_floor_with_the_mask_percentages_at_zero(self):
+        v = self._tribe(5, 0, 1, "mask_orange_percent=0\nmask_red_percent=0\n")
+        self.assertEqual(self._arrive(v, 0), (1, 0), "short of orange: orange, whatever the mix")
+        v = self._tribe(5, 1, 1, "mask_orange_percent=0\nmask_red_percent=0\n")
+        self.assertEqual(self._arrive(v, 0), (0, 0), "both floors met: the mix (all blue)")
+
+    def test_a_big_tribes_cap_is_its_floor(self):
+        v = self._tribe(100, 24, 11)
+        self.assertEqual(self._arrive(v, 0), (1, 0), "100 Heathens: more than ten orange")
+        v = self._tribe(100, 25, 11)
+        self.assertEqual(self._arrive(v, 0), (0, 0), "an orange roll at the cap of 25: blue")
+        v = self._tribe(100, 25, 11)
+        self.assertEqual(self._arrive(v, 12), (0, 0), "a red roll at the cap of 11: blue")
+        v = self._tribe(28, 7, 3)
+        self.assertEqual(self._arrive(v, 0), (1, 0), "28 Heathens: the cap is still ten")
+
+    def test_a_newborn_fills_a_shortage_within_the_rascal_caps(self):
+        v = Looks(options=GROW)
+        _man, woman = _mother(v)                      # two Heathens, both blue: short of orange and red
+        at = v.i32(woman, 0x1C4C)
+        v.put32(woman + AGE, at + 42)
+        v.seed(first_output((100, 99)))               # the roll says blue
+        v.rand_answers.extend([0, 0, 1])
+        v.life_tick()
+        self.assertEqual(tuple(v.created[0][1][5:7]), (1, 0), "short of orange: an orange newborn")
+        # Short of orange (2 of a floor of 7) with both orange Heathens children at the Rascal cap: not orange.
+        v = Looks(options=GROW)
+        _man, woman = _mother(v)
+        for i in range(26):
+            v.villager(20 + i, heathen=True, age=100, orange=int(i < 2), red=int(2 <= i < 5), name=f"K{i}")
+        at = v.i32(woman, 0x1C4C)
+        v.put32(woman + AGE, at + 42)
+        v.seed(first_output((100, 99)))
+        v.rand_answers.extend([0, 0, 1])
+        v.life_tick()
+        self.assertEqual(tuple(v.created[0][1][5:7]), (0, 0), "the Rascal cap holds: blue")
 
 
 @unittest.skipIf(_skip(), _skip() or "")
@@ -214,18 +303,36 @@ class PurpleMasters(unittest.TestCase):
         v = Looks()
         v.store_on = True
         farmer = self._master(v, 1, 0)
-        v.write(farmer + ORANGE, b"\x01")
         second = self._master(v, 2, 0)
         builder = self._master(v, 3, 4)
         v.look(1)
         self.assertEqual(sorted(v.kept), sorted([(farmer, 4), (builder, 4)]), "one a skill: Farming and Building")
         self.assertEqual(sorted(v.masks_logged), [(1, 0, 1), (3, 4, 1)], "each taking a \"Mask changed\" record")
-        self.assertEqual(v.read(farmer + ORANGE, 1), b"\x00")
         self.assertNotIn((second, 4), v.kept)
         v.look(1)                                     # (the file written at most once a second)
         words = _tribe_words(v)
         self.assertNotEqual(words[2], 0, "Farming's master kept in the tribe file")
         self.assertNotEqual(words[6], 0, "Building's")
+
+    def test_only_a_blue_master_turns_purple(self):
+        """The owner, 2026-12-06: "only blue mastered heathens can change masks into purple, not orange or red
+        ones".  An orange or a red master is passed over for the next blue master of the skill; with none, nobody."""
+        v = Looks()
+        v.store_on = True
+        orange = self._master(v, 1, 0)
+        v.write(orange + ORANGE, b"\x01")
+        red = self._master(v, 2, 0)
+        v.write(red + RED, b"\x01")
+        blue = self._master(v, 3, 0)
+        lone = self._master(v, 4, 4)                  # Building's only master: red
+        v.write(lone + RED, b"\x01")
+        v.look(1)
+        self.assertEqual(v.kept, [(blue, 4)], "the blue master of Farming, past the orange and the red")
+        self.assertEqual(v.masks_logged, [(3, 0, 1)])
+        self.assertEqual((v.read(orange + ORANGE, 1), v.read(red + RED, 1), v.read(lone + RED, 1)),
+                         (b"\x01", b"\x01", b"\x01"), "their own masks kept")
+        v.look(1)
+        self.assertEqual(_tribe_words(v)[6], 0, "Building: nobody")
 
     def test_the_next_master_takes_it_after_a_death(self):
         v = Looks()
