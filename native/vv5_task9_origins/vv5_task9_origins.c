@@ -2589,6 +2589,269 @@ static INT_PTR CALLBACK caf_dialog(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
 #define VV5_TW_APPLIED   1
 #define VV5_TW_REFUSED   2
 
+#include "../shared/village_change_log.h" /* what each Origins purchase changed, in the Births and Conceptions log */
+
+/* ---- Everything an Origins purchase changes is logged (the owner, 2026-12-06: "everything is important and
+   must be logged for everything in all vv and vf games") ----
+
+   The villagers: vv_change_log_begin when the player has confirmed a row that changes them
+   (ConfirmVV5Task9Action, before any of the page's writes -- the page calls it before its first write, the
+   corrupted-skill repairs included), and vv_change_log_end with the row's name once its result says it ran
+   (ShowVV5Task9Result; Equal Division of Labor and the three skill-preference rows show their own results:
+   ApplyVV5EqualDivision, ShowVV5SkillPreferenceUpgrade).  The Parentage Export writes the Age, Skills,
+   Likes and dislikes, Health and Job records itself.  Every one of these rows acts on Believers only (the
+   page's and this file's eligibility: no masked Heathen, no other faction).
+
+   The village: one "Village changed" record per Island Event, Barrel of Babies, doubler bought or removed and
+   Complete / Reset All Collections, with what changed old -> new.  The Tech menu's row is remembered when
+   the menu returns it (ShowOriginsUpgradeMenuState), with the village as it was; its result compares.  The
+   Island Event and the Barrel of Babies are the page's own (no result export): the page asks this file for
+   the owner (GetOriginsOwner) before each of its boxes, so its purchase is seen there, once its token is
+   set.  Time Warp and each step of Choose Time Skip Amount: one "Time warp" record.
+
+   A confirmed row is remembered until its own result arrives: a result for any other row never ends it, a
+   result that says nothing ran (cancelled, refused, nothing to change) forgets it, and the next
+   confirmation or menu replaces it; the page's single exit (EndOriginsOwner) forgets whatever is left.
+   Without the Parentage Export every call does nothing. */
+#define VV5_LOG_GAME 5
+#define VV5_LOG_FLAGS 0x0051D388u        /* the save's purchase word: 1/2 the doublers, 8 Barrel, 0x10 Island */
+#define VV5_LOG_FOUND 0x004DC5F8u        /* the collectible manager 0x4DBFC8 + 0x630: one found flag per item */
+#define VV5_LOG_ISLAND 100               /* the page's Island Event (Tech row 1) */
+#define VV5_LOG_BARREL 101               /* the page's Barrel of Babies (Tech row 2) */
+#define VV5_LOG_NONE   (-1)
+
+typedef struct {
+    int tech;
+    unsigned int flags;
+    int found;                           /* collectibles found, of the 48 the Collections rows cover */
+    int trophies;                        /* Relics, Science Items and Master Collector earned */
+} vv5_log_state;
+
+static int vv5_log_action = VV5_LOG_NONE;    /* the confirmed villager row awaiting its result */
+static int vv5_log_village_row = VV5_LOG_NONE; /* the village row awaiting its result */
+static vv5_log_state vv5_log_before;          /* the village as it was when that row was chosen */
+
+/* New Believers itself: "VVFP Origins Icons.dll" is this file in The Tree of Life's experimental
+   Expanded-256 Time Warp too (data/vv4_expanded_time_warp.json), where none of these addresses are the
+   game's.  The image must reach the purchase word, and the clock routine 0x4036E0 must be New Believers'
+   (lea eax, [esp-8]; sub esp, 0xC; push eax; call _time64). */
+static int vv5_log_in_vv5(void) {
+    static int known = -1;
+    if (known < 0) {
+        /* Every Virtual Villagers executable is fixed at 0x400000 (no relocations), its headers there. */
+        const unsigned char *image = (const unsigned char *)(UINT_PTR)0x400000u;
+        static const unsigned char clock[] = { 0x8D, 0x44, 0x24, 0xF8, 0x83, 0xEC, 0x0C, 0x50, 0xE8 };
+        const IMAGE_NT_HEADERS *nt = (const IMAGE_NT_HEADERS *)(image + ((const IMAGE_DOS_HEADER *)image)->e_lfanew);
+        known = nt->OptionalHeader.SizeOfImage > VV5_TECH + 4u - 0x400000u
+            && memcmp((const void *)(UINT_PTR)0x4036E0u, clock, sizeof clock) == 0;
+    }
+    return known;
+}
+
+/* The rows' names as the player sees them (English: logs are never translated). */
+static const char *vv5_log_name(int action) {
+    switch (action) {
+    case ACTION_YOUTH: return "Grant Youth";
+    case ACTION_MASTERY: return "Grant Full Mastery";
+    case ACTION_RUNNING: return "Grant Running";
+    case ACTION_AGE18: return "Set Age to 18";
+    case ACTION_HEAL: return "Full Heal / Cure All";
+    case ACTION_COMPLETE_COLLECTIONS: return "Complete All Collections";
+    case ACTION_RESET_COLLECTIONS: return "Reset All Collections";
+    case ACTION_TECH_DOUBLER: return "Tech Point Doubler";
+    case ACTION_FOOD_DOUBLER: return "Food Point Doubler";
+    case ACTION_GRANT_RUNNING_ALL: return "Grant Running to All Villagers";
+    case ACTION_GRANT_MASTERY_ALL: return "Grant Full Mastery to All Villagers";
+    case ACTION_SET_AGE_18_ALL: return "All Villagers are Exactly 18";
+    case ACTION_EQUAL_DIVISION_PARENTING: return "Equal Division of Labor (Includes Parenting)";
+    case ACTION_EQUAL_DIVISION_NO_PARENTING: return "Equal Division of Labor (No Parenting)";
+    case ACTION_CLEAR_SKILL_PREFERENCES: return "Clear All Skill Preferences";
+    case ACTION_HIGHEST_SKILL_PARENTING: return "Check Highest Skill (Includes Parenting)";
+    case ACTION_HIGHEST_SKILL_NO_PARENTING: return "Check Highest Skill (No Parenting)";
+    case VV5_LOG_ISLAND: return "Island Event";
+    case VV5_LOG_BARREL: return "Barrel of Babies";
+    default: return NULL;
+    }
+}
+
+/* 1 for a row that changes the villagers (Change Appearance and Change Appearance for All keep their own
+   records, appearance_log.h). */
+static int vv5_log_changes_villagers(int action) {
+    return (action >= ACTION_YOUTH && action <= ACTION_HEAL)
+        || (action >= ACTION_GRANT_RUNNING_ALL && action <= ACTION_EQUAL_DIVISION_NO_PARENTING)
+        || (action >= ACTION_CLEAR_SKILL_PREFERENCES && action <= ACTION_HIGHEST_SKILL_NO_PARENTING);
+}
+
+static void vv5_log_read(vv5_log_state *s) {
+    const volatile int *found = (const volatile int *)(UINT_PTR)VV5_LOG_FOUND;
+    int i;
+    s->tech = *(volatile int *)(UINT_PTR)VV5_TECH;
+    s->flags = *(volatile unsigned int *)(UINT_PTR)VV5_LOG_FLAGS;
+    s->found = 0;
+    for (i = 0x50; i < 0x80; ++i) {      /* Science Items 0x50..0x67, Relics 0x68..0x7F */
+        s->found += found[i] != 0;
+    }
+    s->trophies = (*(volatile unsigned char *)(UINT_PTR)0x004DB400u != 0)
+        + (*(volatile unsigned char *)(UINT_PTR)0x004DB40Cu != 0)
+        + (*(volatile unsigned char *)(UINT_PTR)0x004DB418u != 0);
+}
+
+/* The Tech menu returned `row`: the village rows are remembered with the village as it is. */
+static void vv5_log_menu_row(int row) {
+    static const int action[11] = {
+        VV5_LOG_NONE, VV5_LOG_ISLAND, VV5_LOG_BARREL, ACTION_TECH_DOUBLER, ACTION_FOOD_DOUBLER,
+        VV5_LOG_NONE, VV5_LOG_NONE, VV5_LOG_NONE, VV5_LOG_NONE, ACTION_COMPLETE_COLLECTIONS,
+        ACTION_RESET_COLLECTIONS
+    };
+    vv5_log_village_row = row >= 0 && row < 11 && vv5_log_in_vv5() ? action[row] : VV5_LOG_NONE;
+    if (vv5_log_village_row != VV5_LOG_NONE) {
+        vv5_log_read(&vv5_log_before);
+    }
+}
+
+/* The player pressed OK on `action`: nothing has changed yet. */
+static void vv5_log_confirmed(unsigned int action) {
+    vv5_log_action = VV5_LOG_NONE;
+    if (vv5_log_changes_villagers((int)action)) {
+        vv5_log_action = (int)action;
+        vv_change_log_begin(VV5_LOG_GAME);
+    } else if ((int)action == vv5_log_village_row) {
+        vv5_log_read(&vv5_log_before);   /* the village as it is when the purchase is confirmed */
+    }
+}
+
+/* The player pressed Cancel: nothing awaits a result. */
+static void vv5_log_cancelled(void) {
+    vv5_log_action = VV5_LOG_NONE;
+    vv5_log_village_row = VV5_LOG_NONE;
+}
+
+/* 1 when `action` is the confirmed villager row awaiting its result; it is forgotten either way. */
+static int vv5_log_take(unsigned int action) {
+    int match = vv5_log_action != VV5_LOG_NONE && vv5_log_action == (int)action;
+    if (match) {
+        vv5_log_action = VV5_LOG_NONE;
+    }
+    return match;
+}
+
+/* The confirmed row ran: what it changed in the villagers is written. */
+static void vv5_log_villagers_changed(unsigned int action) {
+    if (vv5_log_take(action)) {
+        vv_change_log_end(VV5_LOG_GAME, vv5_log_name((int)action));
+    }
+}
+
+/* One "Village changed" record for the village row `action` if it changed the village since it was chosen:
+   1 when written (or nothing to write with no Parentage Export), 0 when nothing changed. */
+static int vv5_log_village_changed(int action) {
+    char lines[512];
+    char line[128];
+    vv5_log_state now;
+    const vv5_log_state *was = &vv5_log_before;
+    vv5_log_read(&now);
+    lines[0] = '\0';
+    if (action == VV5_LOG_ISLAND || action == VV5_LOG_BARREL) {
+        unsigned int token = action == VV5_LOG_ISLAND ? 0x10u : 0x08u;
+        if ((was->flags & token) != 0 || (now.flags & token) == 0) {
+            return 0;                    /* not bought (yet) */
+        }
+        wsprintfA(line, "  %s: on its way\n", vv5_log_name(action));
+        lstrcatA(lines, line);
+    } else if (action == ACTION_TECH_DOUBLER || action == ACTION_FOOD_DOUBLER) {
+        unsigned int bit = action == ACTION_TECH_DOUBLER ? 1u : 2u;
+        if ((was->flags & bit) != (now.flags & bit)) {
+            wsprintfA(line, "  %s: %s -> %s\n", vv5_log_name(action), (was->flags & bit) ? "on" : "off",
+                      (now.flags & bit) ? "on" : "off");
+            lstrcatA(lines, line);
+        }
+    } else if (action == ACTION_COMPLETE_COLLECTIONS || action == ACTION_RESET_COLLECTIONS) {
+        if (was->found != now.found) {
+            wsprintfA(line, "  Collectibles found: %d -> %d\n", was->found, now.found);
+            lstrcatA(lines, line);
+        }
+        if (was->trophies != now.trophies) {
+            wsprintfA(line, "  Collection trophies earned: %d -> %d\n", was->trophies, now.trophies);
+            lstrcatA(lines, line);
+        }
+    }
+    if (lines[0] == '\0') {
+        return 0;
+    }
+    if (was->tech != now.tech) {
+        wsprintfA(line, "  Tech points: %d -> %d\n", was->tech, now.tech);
+        lstrcatA(lines, line);
+    }
+    wsprintfA(line, "  Changed by: %s\n", vv5_log_name(action));
+    lstrcatA(lines, line);
+    vv_change_log_village(VV5_LOG_GAME, VV_KIND_VILLAGE, lines);
+    return 1;
+}
+
+/* A result for `action` (the Tech rows' and the Details rows' ShowVV5Task9Result): the confirmed villager
+   row ends when it ran -- in full, verified with an unknown charge, partly (its verified effects stay), a
+   Running dislike cleared for free, or only its corrupted skills reset -- and the village row writes what
+   it changed.  Any other result forgets the row. */
+static void vv5_log_result(unsigned int action, unsigned int status, unsigned int repaired) {
+    if (vv5_log_action == (int)action) {
+        if (status == RESULT_SUCCESS || status == RESULT_RUNNING_DISLIKE_CLEARED || status == RESULT_RETAINED
+            || status == RESULT_CHARGE_UNKNOWN || repaired > 0) {
+            vv5_log_villagers_changed(action);
+        }
+        vv5_log_take(action);
+    }
+    if (vv5_log_village_row != VV5_LOG_NONE && vv5_log_village_row == (int)action) {
+        vv5_log_village_changed((int)action);
+        vv5_log_village_row = VV5_LOG_NONE;
+    }
+}
+
+/* The page asks for the owner before each of its own boxes: an Island Event or Barrel of Babies just bought
+   (its token set since the row was chosen) is written once. */
+static void vv5_log_page_box(void) {
+    if ((vv5_log_village_row == VV5_LOG_ISLAND || vv5_log_village_row == VV5_LOG_BARREL)
+        && vv5_log_village_changed(vv5_log_village_row)) {
+        vv5_log_village_row = VV5_LOG_NONE;
+    }
+}
+
+/* The speed's English name for the "Time warp" record (vv5_speed_name is the player's language). */
+static const char *vv5_log_speed(int speed) {
+    switch (speed) {
+    case VV5_TW_SPEED_SLOW:   return "slow";
+    case VV5_TW_SPEED_NORMAL: return "normal";
+    case VV5_TW_SPEED_FAST:   return "fast";
+    default:                  return "unknown";
+    }
+}
+
+/* The moment the game's world clock is read at, in the game's own _time64() count: seconds since
+   1970-01-01 UTC (which this system time is). */
+static __int64 vv5_log_now(void) {
+    FILETIME ft;
+    ULARGE_INTEGER t;
+    GetSystemTimeAsFileTime(&ft);
+    t.LowPart = ft.dwLowDateTime;
+    t.HighPart = ft.dwHighDateTime;
+    return (__int64)((t.QuadPart - 116444736000000000ULL) / 10000000ULL);
+}
+
+/* The world clock in seconds, as the game computes it: its clock routine 0x4036E0 calls _time64 (0x47C96A)
+   for `now` and returns _difftime64(now, the 64-bit epoch at 0x4C6250) (0x47CF8A: a 64-bit subtraction,
+   sub / sbb) truncated to an int (fistp under a truncating control word) -- `now` less the epoch the Time Warp moves.  Read at one `now`
+   before and after the move, so the two differ by exactly what the warp moved the epoch. */
+static int vv5_log_world_clock(__int64 now) {
+    return (int)(now - *(volatile __int64 *)(UINT_PTR)VV5_TW_TIME_EPOCH_VA);
+}
+
+/* One "Time warp" record: `years` at `speed`, the world clock `before` -> `after` seconds. */
+static void vv5_log_time_warp(int years, int speed, int before, int after, const char *changed_by) {
+    char lines[256];
+    wsprintfA(lines, "  Time: %d years (%s speed)\n  World clock: %d -> %d (seconds)\n  Changed by: %s\n",
+              years, vv5_log_speed(speed), before, after, changed_by);
+    vv_change_log_village(VV5_LOG_GAME, VV_KIND_TIME_WARP, lines);
+}
+
 
 static int vv5_time_warp_years(int speed) {
     switch (speed) {
@@ -2829,6 +3092,8 @@ static int __stdcall vv5_story_time_skip_step(int years) {
     unsigned char *world = vv5_story_world();
     unsigned char *base = (unsigned char *)(UINT_PTR)VV5_REC_BASE;
     int speed, step, i, slots;
+    int clock_before;
+    __int64 now;
     if (world == 0 || years <= 0) {
         return 0;
     }
@@ -2840,9 +3105,13 @@ static int __stdcall vv5_story_time_skip_step(int years) {
     if (step > years) {
         step = years;
     }
+    now = vv5_log_now();
+    clock_before = vv5_log_world_clock(now);
     if (vv5_time_warp_apply(speed, step) <= 0) {
         return 0;
     }
+    /* Each step is one Time Warp: one "Time warp" record. */
+    vv5_log_time_warp(step, speed, clock_before, vv5_log_world_clock(now), "Choose Time Skip Amount");
     vv5_skip_watch = -1;
     slots = vv5_slots();
     for (i = 0; i < slots; ++i) {
@@ -2960,7 +3229,13 @@ __declspec(dllexport) int __stdcall ShowVv5TimeWarp(int cost) {
             return VV5_TW_REFUSED;
         }
     }
-    vv5_time_warp_apply(speed, years);
+    {
+        __int64 now = vv5_log_now();
+        int clock_before = vv5_log_world_clock(now);
+        vv5_time_warp_apply(speed, years);
+        /* One "Time warp" record; its aging is the warp itself, not a villager record. */
+        vv5_log_time_warp(years, speed, clock_before, vv5_log_world_clock(now), "Time Warp");
+    }
     wsprintfA(message, "Advanced %d years.", years);
     MessageBoxA(owner, message, TITLE,
                 MB_OK | MB_ICONINFORMATION | MB_TOPMOST | MB_SETFOREGROUND);
@@ -3049,7 +3324,11 @@ __declspec(dllexport) int __stdcall BeginOriginsOwner(void) {
 }
 
 __declspec(dllexport) HWND __stdcall GetOriginsOwner(void) {
-    HWND owner = validate_same_process_window(origins_owner);
+    HWND owner;
+    /* The page's Island Event and Barrel of Babies ask for the owner before each box they show, their
+       success box after the purchase: the purchase is logged there (vv5_log_page_box). */
+    vv5_log_page_box();
+    owner = validate_same_process_window(origins_owner);
     if (owner == NULL) {
         origins_owner = NULL;
     }
@@ -3057,6 +3336,9 @@ __declspec(dllexport) HWND __stdcall GetOriginsOwner(void) {
 }
 
 __declspec(dllexport) void __stdcall EndOriginsOwner(void) {
+    /* The page's single exit after a menu and the row it ran: whatever was chosen and never bought (refused,
+       cancelled) is forgotten, so nothing later is ever taken for it. */
+    vv5_log_cancelled();
     origins_owner = NULL;
 }
 
@@ -3209,7 +3491,10 @@ __declspec(dllexport) int __stdcall ShowOriginsUpgradeMenuState(
     int villager_menu,
     int dialog_state
 ) {
-    HWND owner = GetOriginsOwner();
+    HWND owner;
+    int row;
+    vv5_log_cancelled();    /* a new menu: nothing chosen before it awaits a result */
+    owner = GetOriginsOwner();
     vvfp_story_bridge(5);   /* before any price is shown or charged */
     vvfp_cause_bridge(5);  /* cause of death companion: once, fail-open */
     if (owner == NULL) {
@@ -3218,13 +3503,17 @@ __declspec(dllexport) int __stdcall ShowOriginsUpgradeMenuState(
     if (villager_menu) {
         dialog_state |= STATE_VILLAGER;
     }
-    return (int)DialogBoxParamA(
+    row = (int)DialogBoxParamA(
         module_instance,
         MAKEINTRESOURCEA(villager_menu ? IDD_ORIGINS_VILLAGER : IDD_ORIGINS_TECH),
         owner,
         upgrade_dialog,
         dialog_state
     );
+    if (!villager_menu) {
+        vv5_log_menu_row(row);  /* a village row: the village as it is, for what the purchase changes */
+    }
+    return row;
 }
 
 static const char *action_name(unsigned int action) {
@@ -3460,6 +3749,14 @@ __declspec(dllexport) int __stdcall ApplyVV5EqualDivision(
             ++changed;
         }
     }
+    /* What it changed in the villagers (the confirmed row, vv5_log_confirmed): the new preferences, or only
+       the corrupted skills reset (they stay); nobody eligible changed nothing. */
+    if (changed > 0 || repaired > 0) {
+        vv5_log_villagers_changed(parenting ? ACTION_EQUAL_DIVISION_PARENTING
+                                            : ACTION_EQUAL_DIVISION_NO_PARENTING);
+    } else {
+        vv5_log_take(parenting ? ACTION_EQUAL_DIVISION_PARENTING : ACTION_EQUAL_DIVISION_NO_PARENTING);
+    }
     if (total == 0) {
         MessageBoxA(
             owner,
@@ -3516,6 +3813,7 @@ __declspec(dllexport) int __stdcall ConfirmVV5Task9Action(
     (void)amount_a;
     (void)amount_b;
     if (owner == NULL) {
+        vv5_log_cancelled();
         return 0;
     }
     /* One OK/Cancel purchase box naming the upgrade and its cost. */
@@ -3526,7 +3824,14 @@ __declspec(dllexport) int __stdcall ConfirmVV5Task9Action(
         action_name(action),
         action_cost(action)
     );
-    return MessageBoxA(owner, message, title, MB_OKCANCEL | MB_ICONQUESTION) == IDOK;
+    if (MessageBoxA(owner, message, title, MB_OKCANCEL | MB_ICONQUESTION) != IDOK) {
+        vv5_log_cancelled();             /* cancelled: nothing awaits a result */
+        return 0;
+    }
+    /* Before any of the page's writes for this row: the villagers as they are, and the village for the
+       village rows. */
+    vv5_log_confirmed(action);
+    return 1;
 }
 
 __declspec(dllexport) int __stdcall ShowVV5Task9GeneticsWarning(void) {
@@ -3550,7 +3855,7 @@ __declspec(dllexport) int __stdcall ShowVV5Task9Result(
 ) {
     HWND owner = GetOriginsOwner();
     char message[512];
-    const char *name = action_name(action);
+    const char *name;
     /* Corrupted skill values repaired by this purchase. The page's two Full
        Mastery routines hand the count over in the amounts: Grant Full Mastery
        to All packs it above the already-mastered count on success
@@ -3564,6 +3869,16 @@ __declspec(dllexport) int __stdcall ShowVV5Task9Result(
     } else if (action == ACTION_MASTERY || action == ACTION_GRANT_MASTERY_ALL) {
         repaired += amount_a;
     }
+    /* The Expanded-256 page names a doubler by its row (3, 4) in its result, not its action: as the stock
+       page, 18 and 19 -- it said "Set Age to 18 was removed" or "Full Heal / Cure All completed" for a
+       doubler (only the doublers' results carry these two statuses). */
+    if ((status == RESULT_REMOVED || status == RESULT_PURCHASED)
+        && (action == ACTION_AGE18 || action == ACTION_HEAL)) {
+        action = action == ACTION_AGE18 ? ACTION_TECH_DOUBLER : ACTION_FOOD_DOUBLER;
+    }
+    name = action_name(action);
+    /* What the row changed is logged (vv5_log_confirmed): before the owner, so a log never needs a box. */
+    vv5_log_result(action, status, repaired);
     if (owner == NULL) {
         return 0;
     }
@@ -3836,12 +4151,18 @@ __declspec(dllexport) int __stdcall ShowVV5SkillPreferenceUpgrade(unsigned int a
         }
     }
     if (eligible == 0) {
+        vv5_log_take(action);              /* nothing ran */
         MessageBoxA(owner,
                     "No villagers were eligible. No tech points have been deducted.",
                     "Origins Upgrades", MB_OK | MB_ICONINFORMATION);
         return 0;
     }
     if (changed == 0) {
+        if (repaired > 0) {
+            vv5_log_villagers_changed(action);   /* the skill resets stay */
+        } else {
+            vv5_log_take(action);
+        }
         vv5_reset_line(
             message + wsprintfA(message, "%s",
                 clear
@@ -3865,10 +4186,11 @@ __declspec(dllexport) int __stdcall ShowVV5SkillPreferenceUpgrade(unsigned int a
         caf_charge(-price);
         if (*(volatile int *)(UINT_PTR)VV5_TECH != before - price) {
             g_vv5_reset_note = repaired;
-            ShowVV5Task9Result(action, RESULT_CHARGE_UNKNOWN, 0, 0);
+            ShowVV5Task9Result(action, RESULT_CHARGE_UNKNOWN, 0, 0);   /* ends the log (it ran) */
             return 1;
         }
     }
+    vv5_log_villagers_changed(action);
     if (clear) {
         wsprintfA(message, "Cleared %u %s Skill Preferences.",
                   (unsigned int)changed, vpl_pos((unsigned int)changed));
