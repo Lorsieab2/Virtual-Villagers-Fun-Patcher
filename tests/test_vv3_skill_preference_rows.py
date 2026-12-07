@@ -293,7 +293,12 @@ class _Emulator:
             self._return(len(path), 3)
         elif name in ("LoadLibraryW", "LoadLibraryA", "LoadLibraryExW", "LoadLibraryExA"):
             pops = 3 if "Ex" in name else 1
-            self._return(self.STORY if self.free else 0, pops)
+            # Only the story companion is shipped here (not, say, "VVFP Parentage Export.dll", which the
+            # rows' change log asks for).
+            wide = "W" in name[-2:]
+            asked = self.wstr(self._arg(0)) if wide else self.cstr(self._arg(0)).decode(errors="replace")
+            story = asked.endswith("VVFP Story Upgrades.dll")
+            self._return(self.STORY if self.free and story else 0, pops)
         elif name in ("GetModuleHandleW", "GetModuleHandleA"):
             self._return(0, 1)
         elif name in ("GetFileAttributesW", "GetFileAttributesA"):
