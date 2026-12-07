@@ -2008,6 +2008,24 @@ race and hold jumping contests by themselves. A sick child you drop on is
 still sent for healing. Off by default and in Owner's Defaults. Needs no
 other patch. Not yet seen in a running game.
 
+ALL CHILDREN COLLECT A DROPPED-ON ITEM (ALL FIVE GAMES)
+
+Drop one child on a mushroom or collectible (A New Home: a mushroom) and
+every child gets one. At that moment the item leaves the island (only that
+one) and every child the game lets pick things up is credited once, exactly
+as the game's own pickup credits it: the food, Mushrooms Found (the golden
+mushroom counts), the collection piece or its tech points, and the tips.
+Then every other child with empty hands runs over and carries it to the
+store. That run is only for show: they already have it, so if it is
+interrupted nothing is lost, and finishing it adds nothing. A child already
+carrying something keeps its own load and is credited too. Dropping an adult
+is the game's own pickup. In The Tree of Life a mushroom the stew quest
+wants is left to the game; in New Believers Heathens and a child on the
+healer's stretcher are left out. With the VV1 Mushroom/Collectible
+Duplication Cheat also ticked, a dropped child takes the item at once, so it
+is not multiplied. Off by default; Owner's Defaults ticks it. Needs no other
+patch. Not yet seen in a running game.
+
 CHANGE SEX AND GENDER PRESENTATION (ALL FIVE GAMES)
 
 Adds two choices to Change Appearance (the Origins upgrades' per-villager
