@@ -9,7 +9,10 @@ color alone).
     of the mark when no eye shows).  A bald scalp is nearer the face than any hair, so it never joins.
   - holes: unmarked pixels the marked face closes all around (an eye, a mouth, a brow, a freckle, a blush dot).
 
-  - head_text, fully_bald, balding: the owner's head descriptions (a bald or balding scalp is skin).
+  - head_text, fully_bald, balding: the owner's head descriptions (a bald or balding scalp is skin); old_head and
+    lit_scalp: an old head's light top is gray hair, a young balding head's is its lit scalp.
+  - row_face_chroma, gray_cap, hair_out: rule A of the audit of 2026-12-06 (the hair out, gray hair whole), shared
+    by the audit and both sweeps.
 
 Used by skin_audit_fixes_2026_12_06.py, skin_head_sweep.py and skin_hairline_sweep.py.  See docs/skin-tones/audit-fixes-2026-12-06.md.
 """
@@ -48,6 +51,10 @@ CAP_MIN = 2                          # rows of the head above the eyes before th
 SEED_NEAR = 0.04                      # a marked face pixel this near the cap's colors is hair, not a face color
 BIG_WOMAN = 3                         # BigHeads: frames 0-2 are the row's man, 3-5 its woman
 DESC: dict = {}                       # the owner's outfit and head descriptions, read once
+GRAY_CAP_SHARE = 0.5   # gray hair: chroma under this share of the face's chroma (its 80th percentile); lit skin is above it
+CAP_SPECK = 12         # marked specks this small left inside gray hair are hair
+GRAY_CAP_L = 0.92      # and darker than this (a skin highlight can be nearly white)
+OLD_HEAD = re.compile(r"_old$|heads10$|^vvfp_grey")   # old heads' sheets (gray hair)
 
 
 def head_text(game, stem, row, col=0):
@@ -249,3 +256,90 @@ def hair_region(lc, op, m, eyes, face=None):
 
 def holes(m, op):
     return ndimage.binary_fill_holes(m & op) & ~m & op
+
+
+def old_head(stem):
+    """An old head's sheet (VV1's gray heads, VV2/VV3 *_old, VV4/VV5 *heads10 and BigHeads10): its hair is gray."""
+    return bool(OLD_HEAD.search(stem))
+
+
+def lit_scalp(game, stem, row, col=0):
+    """A young balding head (bald in some measure, not fully): the light top of its gray cap is its lit scalp, skin.
+    An old head's light top is gray hair: gray hair is hair, never skin (the review of 2026-12-07)."""
+    return balding(game, stem, row, col) and not fully_bald(game, stem, row, col) and not old_head(stem)
+
+
+def row_face_chroma(lc, A, m, cw, ch, y, big):
+    """The face's chroma (its 80th percentile) for one head row (one person), from its front frame: the frame with
+    the most eye white found, and that frame's top eye row.  A side or back view has no two eyes; it is the same
+    head, so it uses its front frame's face and eye line.  Returns (chroma, eye top) or None."""
+    best, chroma, top = 0, None, None
+    for x in range(0, A.shape[1] - cw + 1, cw):
+        ys, xs = slice(y, y + ch), slice(x, x + cw)
+        op = A[ys, xs] > 0
+        eyes = eye_whites(lc[ys, xs], op, big)
+        n = int(eyes.sum())
+        if n > best:
+            face = face_colors(lc[ys, xs], op, m[ys, xs] & op, eyes)
+            if len(face) >= 8:
+                best, chroma = n, float(np.percentile(np.hypot(face[:, 1], face[:, 2]), 80))
+                top = int(np.nonzero(eyes.any(1))[0].min())
+    return (chroma, top) if chroma else None
+
+
+def gray_cap(lc, op, m, face_c, eye_top, lit=False):
+    """Gray or gray-blond hair: the pixels joined to the top of the head through colorless pixels (chroma under
+    GRAY_CAP_SHARE of the face's), lighter than the drawn outline and darker than a skin highlight.  Only above the
+    eye line (eye_top, from the row's front frame): below it, shaded skin is as colorless as gray hair.  With lit
+    (a young balding head, lit_scalp), what is as light as the marked skin's middle or lighter is its lit scalp and
+    stays out of the cap."""
+    lum, chroma, _ = oklch(lc)
+    low = op & (chroma < GRAY_CAP_SHARE * face_c) & (lum >= 0.3) & (lum < GRAY_CAP_L)
+    low[eye_top:] = False
+    top = np.zeros_like(op)
+    for x in np.nonzero(op.any(0))[0]:
+        t = np.nonzero(op[:, x])[0][0]
+        top[t:t + 3, x] = True
+    lab_, _ = ndimage.label(low, N4)
+    keep = np.unique(lab_[top & low])
+    keep = keep[keep > 0]
+    cap = np.isin(lab_, keep) if len(keep) else np.zeros_like(op)
+    if lit and (m & op).any():
+        cap &= lum < float(np.median(lum[m & op]))
+    return cap
+
+
+def hair_out(lc, op, m, seen, face=None, face_c=None, bald=False, lit=False):
+    """Rule A of the audit of 2026-12-06 on one head frame (m changed in place): the hair joined to the cap comes
+    out but for the ring touching the face; gray or gray-blond hair (gray_cap) comes out whole, and marked specks
+    left inside it.  A head the owner calls bald (fully_bald) has no hair to take out.  Used by the audit and by
+    both sweeps, so a rerun of a sweep never puts back what the audit took out.  Returns (pixels taken out, the
+    hair, the ring of hair kept)."""
+    if bald:
+        return 0, np.zeros_like(op), np.zeros_like(op)
+    hair = hair_region(lc, op, m, seen, face)
+    n = 0
+    ring = np.zeros_like(op)
+    inhair = m & hair
+    if inhair.any():
+        ring = hair & ndimage.binary_dilation(m & ~hair, N8)
+        gone = inhair & ~ring
+        m &= ~gone
+        n = int(gone.sum())
+    if face_c:
+        cap = gray_cap(lc, op, m, *face_c, lit=lit)
+        gone = m & cap
+        if gone.any():
+            m &= ~gone
+            hair = hair | cap
+            n += int(gone.sum())
+            il, k = ndimage.label(m & op, N8)
+            for i in range(1, k + 1):
+                comp = il == i
+                if comp.sum() > CAP_SPECK:
+                    continue
+                border = ndimage.binary_dilation(comp, N8) & ~comp
+                if (border & cap).sum() >= 0.6 * border.sum():
+                    m &= ~comp
+                    n += int(comp.sum())
+    return n, hair, ring & m

@@ -7,7 +7,9 @@ is fixed here by a rule over every frame, never by a list of pixels:
      (skin_anatomy.hair_region), however blond, gray-blond or golden it is; lit skin (a bald or balding scalp, a
      lit forehead) never joins it.  Every marked pixel in it comes out, except the one ring that touches the face
      (the owner, 2026-12-06: a pixel into the hairline edge is better than a gap).  Gray or gray-blond hair joined
-     to the top of the head (gray_cap, by the row's front-frame face) comes out whole.
+     to the top of the head (gray_cap, by the row's front-frame face) comes out whole, but for a young balding
+     head's lit scalp (an old head's light top is gray hair).  The rule is skin_anatomy.hair_out, which both
+     sweeps run too.
   B  forehead and eyelids.  Above the eyes' lowest row, a small patch the face, its eyes and its hair close all
      around (mostly the face) is skin unless it is an eye (the round-pupil rule, skin_anatomy.eye_whites, and
      skin_anatomy.eyeish under it; an eye's white lies in its pupil's box, skin_anatomy.eye_boxes: anything white
@@ -85,9 +87,7 @@ PEEL_L, PEEL_HUE = 0.08, 20   # as light as it (OKLab L) and of its hue (degrees
 PEEL_ROUNDS = 3
 ISLAND_FAR = 0.06     # and its color is this far (OKLab) from the frame's other skin: a hand is the skin's color
 ISLAND_FLAT = 0.6    # of which this share is as light as the island (cloth, not a dark outline)
-GRAY_CAP_SHARE = 0.5   # gray hair: chroma under this share of the face's chroma (its 80th percentile); lit skin is above it
-CAP_SPECK = 12         # marked specks this small left inside gray hair are hair
-GRAY_CAP_L = 0.92      # and darker than this (a skin highlight can be nearly white)
+GRAY_CAP_SHARE, CAP_SPECK, GRAY_CAP_L = SA.GRAY_CAP_SHARE, SA.CAP_SPECK, SA.GRAY_CAP_L   # gray hair (skin_anatomy)
 BELT_DARK, BELT_PX = 0.2, 4   # VV1 man 3's belt: the first row in the figure's middle with this many dark px
 NECK_ROWS, NECK_MID = 2, 0.25   # man 3's neck: a piece reaching this near his top, this near his middle,
 NECK_SIZE = 8                   # and this compact (px); a long strip along the shawl's top is its fur edge
@@ -178,46 +178,16 @@ def _hue_off(h, ref):
     return np.abs((h - ref + 180) % 360 - 180)
 
 
-def row_face_chroma(lc, A, m, cw, ch, y, big):
-    """The face's middle chroma for one head row (one person), from its front frame: the frame with the most eye
-    white found, and that frame's top eye row.  A side or back view has no two eyes; it is the same head, so it uses
-    its front frame's face and eye line."""
-    best, chroma, top = 0, None, None
-    for x in range(0, A.shape[1] - cw + 1, cw):
-        ys, xs = slice(y, y + ch), slice(x, x + cw)
-        op = A[ys, xs] > 0
-        eyes = SA.eye_whites(lc[ys, xs], op, big)
-        n = int(eyes.sum())
-        if n > best:
-            face = SA.face_colors(lc[ys, xs], op, m[ys, xs] & op, eyes)
-            if len(face) >= 8:
-                best, chroma = n, float(np.percentile(np.hypot(face[:, 1], face[:, 2]), 80))
-                top = int(np.nonzero(eyes.any(1))[0].min())
-    return (chroma, top) if chroma else None
-
-
-def gray_cap(lc, op, m, face_c, eye_top):
-    """Gray or gray-blond hair: the pixels joined to the top of the head through colorless pixels (chroma under
-    GRAY_CAP_SHARE of the face's), lighter than the drawn outline and darker than a skin highlight.  Only above the
-    eye line (eye_top, from the row's front frame): below it, shaded skin is as colorless as gray hair."""
-    lum, chroma, _ = SA.oklch(lc)
-    low = op & (chroma < GRAY_CAP_SHARE * face_c) & (lum >= 0.3) & (lum < GRAY_CAP_L)
-    low[eye_top:] = False
-    top = np.zeros_like(op)
-    for x in np.nonzero(op.any(0))[0]:
-        t = np.nonzero(op[:, x])[0][0]
-        top[t:t + 3, x] = True
-    lab_, n = ndimage.label(low, N4)
-    keep = np.unique(lab_[top & low])
-    keep = keep[keep > 0]
-    return np.isin(lab_, keep) if len(keep) else np.zeros_like(op)
+# rule A's helpers live in skin_anatomy (shared with both sweeps)
+row_face_chroma, gray_cap = SA.row_face_chroma, SA.gray_cap
 
 
 def head_cell(lc, op, m, big, face_c=None, bald=False, lit_scalp=False):
-    """A, B and D on one head frame (m changed in place).  Returns {class: pixels changed}."""
-    out = {"A": 0, "B": 0, "D": 0}
+    """A, B and D on one head frame (m changed in place).  Returns ({class: pixels changed}, the ring of hair A
+    kept)."""
+    out = {"A": 0, "B": 0, "D": 0, "ring": np.zeros_like(op)}
     if not (m & op).any():
-        return out
+        return out, out.pop("ring")
     before = m.copy()
     try:
         _head_cell(lc, op, m, big, face_c, out, bald, lit_scalp)
@@ -233,7 +203,8 @@ def head_cell(lc, op, m, big, face_c=None, bald=False, lit_scalp=False):
                 take = min(n, out[k])
                 out[k] -= take
                 n -= take
-    return out
+    ring = out.pop("ring")
+    return out, ring & m
 
 
 def _head_cell(lc, op, m, big, face_c, out, bald=False, lit_scalp=False):
@@ -243,38 +214,13 @@ def _head_cell(lc, op, m, big, face_c, out, bald=False, lit_scalp=False):
     # lies above them
     seen = eyes | SA.eyeish(lc, op, big)
     face = SA.face_colors(lc, op, m, seen)
-    # a head the owner described as bald has no hair to take out: the whole scalp, its highlight too, is skin
-    hair = np.zeros_like(op) if bald else SA.hair_region(lc, op, m, seen, face)
-    # A: the hair comes out, but for the ring touching the face
-    inhair = m & hair
-    if inhair.any():
-        ring = hair & ndimage.binary_dilation(m & ~hair, N8)
-        gone = inhair & ~ring
-        m &= ~gone
-        out["A"] = int(gone.sum())
-    # A: gray or gray-blond hair joined to the top of the head comes out whole (no ring: gray hair at the cap's
-    # edge shows as dark patches when toned); the face's chroma is the row's front frame's (the same person)
-    if face_c and not bald:
-        cap = gray_cap(lc, op, m, *face_c)
-        if lit_scalp and (m & op).any():
-            # a balding head's lit scalp is skin, never gray hair: what is as light as the marked skin's middle or
-            # lighter (the scalp's highlight) stays
-            cap &= lum < float(np.median(lum[m & op]))
-        gone = m & cap
-        if gone.any():
-            m &= ~gone
-            hair = hair | cap
-            out["A"] += int(gone.sum())
-            # and a few marked pixels left inside that hair, touching no other skin, are the hair's own
-            il, n = ndimage.label(m & op, N8)
-            for i in range(1, n + 1):
-                comp = il == i
-                if comp.sum() > CAP_SPECK:
-                    continue
-                border = ndimage.binary_dilation(comp, N8) & ~comp
-                if (border & cap).sum() >= 0.6 * border.sum():
-                    m &= ~comp
-                    out["A"] += int(comp.sum())
+    # A (skin_anatomy.hair_out, shared with both sweeps): the hair comes out, but for the ring touching the face; a
+    # head the owner described as bald has no hair to take out (the whole scalp, its highlight too, is skin); gray
+    # or gray-blond hair joined to the top of the head comes out whole (no ring: gray hair at the cap's edge shows as
+    # dark patches when toned), the face's chroma being the row's front frame's (the same person), and a few marked
+    # specks left inside it; a young balding head's lit scalp (as light as the marked skin's middle or lighter)
+    # stays, while an old head's light top is gray hair and comes out
+    out["A"], hair, out["ring"] = SA.hair_out(lc, op, m, seen, face, face_c, bald, lit_scalp)
     if not eyes.any() or len(face) < 8 or not (m & op).any():
         return out
     medL, medC = float(np.median(face[:, 0])), float(np.median(np.hypot(face[:, 1], face[:, 2])))
@@ -302,7 +248,7 @@ def _head_cell(lc, op, m, big, face_c, out, bald=False, lit_scalp=False):
     if nl:
         sizes = ndimage.sum(lipc, ll, range(1, nl + 1))
         lips = ndimage.binary_dilation(ll == int(np.argmax(sizes)) + 1, N8)
-    hl, n = ndimage.label(shut & ~lips, N8)
+    hl, _ = ndimage.label(shut & ~lips, N8)
     cols = np.nonzero((m & op).any(0))[0]
     mid, width = (cols[0] + cols[-1]) / 2, max(1, cols[-1] - cols[0] + 1)
     face_or_eye = m | rim
@@ -473,7 +419,7 @@ def fur_trim(lc, op, m):
     # the bare back above the arm) and stays; the fur edge lies on the shawl, with no skin under it
     long_ = m & op & ~short
     below = np.zeros_like(op)
-    for d in range(1, ARM_GAP + 1):
+    for d in range(1, ARM_GAP + 2):   # the long piece starts at most ARM_GAP rows below the short one's end
         below[:-d] |= long_[d:]
     sl, k = ndimage.label(short, N8)
     gone = np.zeros_like(op)
@@ -485,7 +431,7 @@ def fur_trim(lc, op, m):
     return int(gone.sum())
 
 
-def feature_guard(lc, A, before, after, cw, ch, big):
+def feature_guard(lc, A, before, after, cw, ch, big, ring=None):
     """Heads: a pixel the rules newly mark is taken back when it is a feature, never skin: a brow or lash (darker
     than the row's skin by FEAT_DARK), a lip (red and more colorful than the skin), an iris, face paint or hair of a
     hue no skin has (blue, green or purple), colorless gray hair, an eye's white, or any color nearer the row's
@@ -541,7 +487,15 @@ def feature_guard(lc, A, before, after, cw, ch, big):
             # (the face's strength from the row's front frame, as the gray cap measures it: the starting marks can
             # hold toned hair, which would pull the row's own middle down)
             fc = row_face_chroma(lc, A, before, cw, ch, y, big)
-            keep &= ndimage.binary_dilation(after[ys] & op[ys], N8) | (C >= GRAY_CAP_SHARE * (fc[0] if fc else medC))
+            # (that ring is measured from the mark as it was before A kept its own ring of hair, ring, so a second
+            # ring of hair is never put back; and within each frame, never from the next frame's mark)
+            base = after[ys] & op[ys]
+            if ring is not None:
+                base &= ~ring[ys]
+            near = np.zeros_like(b)
+            for x in range(0, A.shape[1] - cw + 1, cw):
+                near[:, x:x + cw] = ndimage.binary_dilation(base[:, x:x + cw], N8)
+            keep &= near | (C >= GRAY_CAP_SHARE * (fc[0] if fc else medC))
             restore[ys] = keep
     return (after & ~back) | restore, int(back.sum()) + int(restore.sum())
 
@@ -585,7 +539,7 @@ def load_mask(marks, game, stem):
     return np.array(Image.open(marks / game / stem / "mask.png").convert("RGBA"))[..., 3] > 0
 
 
-fully_bald, balding = SA.fully_bald, SA.balding   # the owner's head descriptions (skin_anatomy)
+fully_bald = SA.fully_bald   # the owner's head descriptions (skin_anatomy)
 
 
 def do_sheet(job):
@@ -597,14 +551,16 @@ def do_sheet(job):
     (cw, ch), heads = G.cell_of(game, stem)
     big = stem.startswith("Big")
     totals = {}
+    rings = np.zeros_like(m)
     if heads:
         for y in range(0, A.shape[0] - ch + 1, ch):
             face_c = row_face_chroma(lc, A, m, cw, ch, y, big)
             for x in range(0, A.shape[1] - cw + 1, cw):
                 ys, xs = slice(y, y + ch), slice(x, x + cw)
                 cell = m[ys, xs] & (A[ys, xs] > 0)
-                r = head_cell(lc[ys, xs], A[ys, xs] > 0, cell, big, face_c, fully_bald(game, stem, y // ch, x // cw),
-                              balding(game, stem, y // ch, x // cw))
+                r, rings[ys, xs] = head_cell(lc[ys, xs], A[ys, xs] > 0, cell, big, face_c,
+                                             fully_bald(game, stem, y // ch, x // cw),
+                                             SA.lit_scalp(game, stem, y // ch, x // cw))
                 m[ys, xs] = cell
                 for k, v in r.items():
                     totals[k] = totals.get(k, 0) + v
@@ -628,7 +584,7 @@ def do_sheet(job):
                 m[ys, xs] = cell
                 for k, v in r.items():
                     totals[k] = totals.get(k, 0) + v
-    return game, stem, m, totals
+    return game, stem, m, totals, rings
 
 
 def main(argv=None):
@@ -639,7 +595,7 @@ def main(argv=None):
     p.add_argument("--write", action="store_true", help="write the marks and pin them")
     args = p.parse_args(argv)
     S.IMAGES, S.MARKS = args.images, args.marks
-    masks = {}
+    masks, rings = {}, {}
     for game in GAMES:
         for d in sorted((args.marks / game).iterdir()):
             if d.is_dir() and (d / "mask.png").exists():
@@ -651,8 +607,8 @@ def main(argv=None):
         print(f"{game} {stem} F: {sum(i for *_, i in report)} in, {sum(o for *_, o, _ in report)} out", flush=True)
     jobs = [(args.images, args.marks, g, s, m) for (g, s), m in masks.items()]
     with ProcessPoolExecutor(max_workers=args.workers) as ex:
-        for game, stem, m, totals in ex.map(do_sheet, jobs):
-            masks[(game, stem)] = m
+        for game, stem, m, totals, ring in ex.map(do_sheet, jobs):
+            masks[(game, stem)], rings[(game, stem)] = m, ring
             if any(totals.values()):
                 print(f"{game} {stem}: " + ", ".join(f"{k} {v}" for k, v in totals.items() if v), flush=True)
     # G: the old heads agree with the young where the art is the same
@@ -677,6 +633,7 @@ def main(argv=None):
             same &= ~((lc[..., 0] >= SA.EYE_L) & (np.hypot(lc[..., 1], lc[..., 2]) < SA.EYE_C))
             diff = same & (masks[(game, young)] != masks[(game, old)])
             masks[(game, old)] = np.where(same, masks[(game, young)], masks[(game, old)])
+            rings[(game, old)] = np.where(same, rings[(game, young)], rings[(game, old)])
             print(f"{game} {old} G: {int(diff.sum())} pixels now as {young}", flush=True)
     # no head feature is newly toned, by any rule above
     for (game, stem), m in masks.items():
@@ -690,7 +647,7 @@ def main(argv=None):
             continue
         a = G.stock(game, stem)
         masks[(game, stem)], n = feature_guard(S.lab(a), a[..., 3], load_mask(args.marks, game, stem), m, cw, ch,
-                                               stem.startswith("Big"))
+                                               stem.startswith("Big"), rings[(game, stem)] & m)
         if n:
             print(f"{game} {stem} guard: {n} feature pixels kept untoned", flush=True)
     # the per-cell edits, last

@@ -57,7 +57,7 @@ def head_sheets(marks):
                 yield game, d.name
 
 
-def sweep_cell(lc, op, m, pal, big, bald=False):
+def sweep_cell(lc, op, m, pal, big, bald=False, face_c=None, lit=False):
     """Grow one head frame's mark (in place) up to its hairline.  Returns pixels added."""
     lum = lc[..., 0]
     skin_all, mall, med = pal["all"], pal["med_all"], pal["med"]
@@ -77,13 +77,15 @@ def sweep_cell(lc, op, m, pal, big, bald=False):
             hue = np.abs((G._hue(c) - float(np.degrees(np.arctan2(med[2], med[1]))) + 180) % 360 - 180)
             cc = np.hypot(c[:, 1], c[:, 2])
             brow[sel] = (ds > G.BROW_FAR) & ((hue > 20) | (cc > 1.5 * float(np.hypot(med[1], med[2]))))
-    # never the hair joined to the cap, however light (skin_anatomy, the audit of 2026-12-06), with
-    # skin_audit_fixes' guards: the eyes are the round-pupil ones or, in a frame with none, any white beside a pupil
-    # (skin_anatomy.eyeish), never grown into; and a head the owner calls bald has no hair, its scalp is skin
+    # never the hair skin_audit_fixes' rule A takes out (skin_anatomy.hair_out, the audit of 2026-12-06), so a rerun
+    # here never undoes its fixes: the hair joined to the cap, however light, and gray hair joined to the top of the
+    # head (the gray cap, by the row's front-frame face, face_c), but for a young balding head's lit scalp (lit); a
+    # head the owner calls bald has no hair, its scalp is skin; the eyes are the round-pupil ones or, in a frame
+    # with none, any white beside a pupil (skin_anatomy.eyeish), never grown into
     seen = eyes | SA.eyeish(lc, op, big)
     rim = ndimage.binary_dilation(seen, N8) | brow
-    if not bald:
-        rim |= SA.hair_region(lc, op, m, seen)
+    _, hair, _ = SA.hair_out(lc, op, m.copy(), seen, None, face_c, bald, lit)
+    rim |= hair
     if eyes.any():
         # a face seen from the front or side: its hairline (forehead, temples, sideburns, ears) lies no lower
         # than just below the eyes; lower beside the cheeks hang hair rings, beads and locks, never a hairline
@@ -131,13 +133,15 @@ def sweep_sheet(game, stem, marks):
         if not (m[ys] & (A[ys] > 0)).any():
             continue
         pal = G.palettes(lc[ys], A[ys] == 255, m[ys], True, cw)
+        face_c = SA.row_face_chroma(lc, A, m, cw, ch, row * ch, big)
         for col in range(A.shape[1] // cw):
             xs = slice(col * cw, (col + 1) * cw)
             op = A[ys, xs] > 0
             cell = m[ys, xs] & op
             if not cell.any():
                 continue
-            n = sweep_cell(lc[ys, xs], op, cell, pal, big, SA.fully_bald(game, stem, row, col))
+            n = sweep_cell(lc[ys, xs], op, cell, pal, big, SA.fully_bald(game, stem, row, col), face_c,
+                           SA.lit_scalp(game, stem, row, col))
             if n:
                 m[ys, xs] = cell | (m[ys, xs] & ~op)
                 report.append((row, col, n))

@@ -108,6 +108,9 @@ def sweep_row(game, stem, row, new, skip=()):
     L = S.lab(a)
     cw, ch = S.cell_size(game, stem)
     ys = slice(row * ch, (row + 1) * ch)
+    big = stem.startswith("Big")
+    # the row's face chroma and eye line from its front frame (the gray cap's, as skin_audit_fixes measures it)
+    face_c = SA.row_face_chroma(L, A, new, cw, ch, row * ch, big)
     m_row, lc_row, op_row = new[ys], L[ys], A[ys] > 0
     full = A[ys] == 255
     # an eye's white is never skin, even where an older mark had it
@@ -225,15 +228,15 @@ def sweep_row(game, stem, row, new, skip=()):
                 m |= ok
             if (m == grown).all():
                 break
-        # hair is never skin, however light: the region joined to the hair cap comes out but for the ring
-        # touching the face (skin_anatomy.hair_region, the audit of 2026-12-06), with skin_audit_fixes' guards: a
-        # head the owner calls bald has no hair to take out; the eyes are the round-pupil ones or, in a frame with
-        # none, any white beside a pupil (skin_anatomy.eyeish); and the ring kept is the lit edge that script's
-        # guard puts back, so a rerun here never undoes its fixes
-        if not SA.fully_bald(game, stem, row, col):
-            seen = eyes_row[:, xs] | SA.eyeish(lc, op, stem.startswith("Big"))
-            cap_hair = SA.hair_region(lc, op, m, seen)
-            m &= ~(cap_hair & ~ndimage.binary_dilation(m & ~cap_hair, N8))
+        # hair is never skin, however light: skin_audit_fixes' rule A itself (skin_anatomy.hair_out, the audit of
+        # 2026-12-06), so a rerun here never undoes its fixes: the region joined to the hair cap comes out but for
+        # the ring touching the face; gray hair joined to the top of the head comes out whole (the gray cap, by the
+        # row's front-frame face), but for a young balding head's lit scalp (skin_anatomy.lit_scalp); a head the
+        # owner calls bald has no hair to take out; the eyes are the round-pupil ones (skin_anatomy.eye_whites) or,
+        # in a frame with none, any white beside a pupil (skin_anatomy.eyeish)
+        seen = SA.eye_whites(lc, op, big) | SA.eyeish(lc, op, big)
+        SA.hair_out(lc, op, m, seen, None, face_c, SA.fully_bald(game, stem, row, col),
+                    SA.lit_scalp(game, stem, row, col))
         m &= ~eyes_row[:, xs]
         added += int((m & ~before).sum())
     if removed:
