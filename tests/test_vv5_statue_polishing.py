@@ -8,7 +8,7 @@ EMULATED, on the executable the patcher renders for the row, in each of the thre
 * the job dispatcher 0x46C540's Building case runs from its pick (0x46CAE2) to its end, in the dispatcher's own frame
   (the option list at [esp+0x58], edi the count, ebx 0, ebp 1, the saved registers and the return above), through the
   game's own option starts (the jump table 0x46CE2C) and epilogues; stood in for: the game's rand 0x403660 (recorded,
-  answering the index the test chooses), the puzzle test 0x43AE80, the preference test 0x464F90 and the behaviour
+  answering the index the test chooses), the puzzle test 0x43AE80, the preference test 0x464F90 and the behavior
   setter 0x465580 (recorded).
 """
 from __future__ import annotations
@@ -38,10 +38,12 @@ FEATURE = ROOT / "data" / f"{ROW}_feature.json"
 MODES = ("stock", "collection_progression", "immediate_fixed")
 
 SITES = {0x46CAE2: bytes.fromhex("57E8786BF9FF"),
-         0x46CAF2: bytes.fromhex("83F80B0F87FC020000")}
+         0x46CAF2: bytes.fromhex("83F80B0F87FC020000"),
+         0x46CDF7: bytes.fromhex("5F5B5E32C0")}
 PICK = 0x46CAE2
 RECORD, FACTION, AGE, DISLIKES = 0x1B88, 0x1CEC, 0x1B8C, 0x1F68
 POLISHING, ROCKS, WOOD = 0x9D, 0x0F, 0x1E
+BUILDING = 4   # the dispatcher's skill argument [esp+0xA8] for the Building case
 
 
 class Dispatcher(Machine):
@@ -73,6 +75,7 @@ class Dispatcher(Machine):
         for i in range(15):
             self.put32(esp + 0x58 + 4 * i, options[i] if i < len(options) else 0)
         self.put32(esp + 0xA4, RETURN)
+        self.put32(esp + 0xA8, BUILDING)
         self.set_reg("esp", esp)
         for name, value in (("esi", self.villager), ("edi", len(options)), ("ebx", 0), ("ebp", 1)):
             self.set_reg(name, value)
@@ -232,16 +235,44 @@ class Polishing(unittest.TestCase):
         v.building([1, 2, 3, 4, 6, 7, 8, 9, 11, 12, 1, 2, 3, 4, 6], pick=0)
         self.assertEqual(v.rands, [15], "15 options: no room")
 
-    def test_an_empty_list_is_still_nothing(self):
-        v = self.dispatcher()
+    @staticmethod
+    def empty(v: Dispatcher, skill: int = BUILDING) -> int:
+        """An empty Building list from the stock test 0x46CADA (je 0x46CDF7): al at the dispatcher's return."""
         v.pick, v.rands, v.set = 0, [], []
         esp = v.stack_frame()
         v.put32(esp + 0xA4, RETURN)
+        v.put32(esp + 0xA8, skill)
         v.set_reg("esp", esp)
         for name, value in (("esi", v.villager), ("edi", 0), ("ebx", 0), ("ebp", 1)):
             v.set_reg(name, value)
         v.run(0x46CADA, RETURN)
-        self.assertEqual((v.reg("eax") & 0xFF, v.rands, v.set), (0, [], []))
+        return v.reg("eax") & 0xFF
+
+    def test_an_empty_list_polishes_once_the_statue_is_finished(self):
+        """Nothing left to build: polishing instead of doing nothing (the review, 2026-12-07)."""
+        for mode in MODES:
+            with self.subTest(mode=mode):
+                v = self.dispatcher(mode)
+                self.assertEqual(self.empty(v), 1)
+                self.assertEqual((v.rands, v.set), ([], [(v.record, POLISHING, 0)]), "the game's rand untouched")
+                self.assertEqual(v.export("VvfpStatuePolishingCount", 2), 1)
+
+    def test_an_empty_list_is_still_nothing_otherwise(self):
+        cases = {"unfinished statue": dict(solved=False), "child": dict(age=279), "Heathen": dict(heathen=True),
+                 "another skill": dict(skill=3)}
+        for name, case in cases.items():
+            with self.subTest(case=name):
+                v = self.dispatcher()
+                v.solved = case.get("solved", True)
+                v.villager_is(age=case.get("age", 400), heathen=case.get("heathen", False))
+                self.assertEqual(self.empty(v, case.get("skill", BUILDING)), 0)
+                self.assertEqual((v.rands, v.set), ([], []))
+                self.assertEqual(v.export("VvfpStatuePolishingCount", 2), 0)
+
+    def test_an_empty_list_is_nothing_when_unticked(self):
+        v = Dispatcher(render(5, with_requirements(5, ["vv5_story_cheat_upgrades"]), "collection_progression"))
+        v.villager_is()
+        self.assertEqual((self.empty(v), v.set), (0, []))
 
     def test_a_rocks_hater_polishes_far_less_often(self):
         v = self.dispatcher()

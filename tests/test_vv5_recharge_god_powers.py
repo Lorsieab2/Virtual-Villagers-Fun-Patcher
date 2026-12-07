@@ -144,6 +144,26 @@ class TheRow(unittest.TestCase):
         self.assertIn(NAME.upper() + " (NEW BELIEVERS)", how)
         self.assertIn(f"#### {NAME} (`{ROW}`)", log)
 
+    def test_the_label_and_messages_fit(self):
+        """The label fits the 93-pixel btn_done frame, and the longest message, centered at x 500 on the message
+        line (y 742), stays clear of Back (x 40..133) and of the button (x 891..984), in the game's own
+        ldwBurweed27 (the renderer's default font, glyph widths x2 - x1, spacing 0)."""
+        import re
+        import vv_font_glyphs as glyphs
+        width = {e[0]: e[3] - e[1] for e in glyphs.entries("vv5", "ldwBurweed27")}
+        self.assertEqual(glyphs.spacing("vv5", "ldwBurweed27"), 0)
+        measure = lambda text: sum(width[ord(c)] for c in text)  # noqa: E731
+        source = (ROOT / "native" / "vvfp_recharge_god_powers" / "vvfp_recharge_god_powers.c").read_text(
+            encoding="utf-8")
+        self.assertLessEqual(measure("Refill"), 93)
+        self.assertGreater(measure("Recharge"), 93, "why the label is Refill")
+        messages = re.findall(r'"([^"\n]*(?:nothing was taken|points spent)\.)"', source)
+        self.assertEqual(len(messages), 4, messages)
+        for text in messages:
+            half = (measure(text) + 1) // 2
+            self.assertGreater(500 - half, 133, text)
+            self.assertLess(500 + half, 891, text)
+
     def test_the_dll_exports_imports_and_shows_no_debug_text(self):
         try:
             import pefile
@@ -195,12 +215,12 @@ class Recharge(unittest.TestCase):
             with self.subTest(mode=mode):
                 v = self.screen(mode)
                 v.call(MAKE_SITE, [], regs={"esi": v.screen}, until=MAKE_BACK)
-                self.assertEqual(v.news, [0x14, 0x14], "the Recharge button, then the stock Back button")
+                self.assertEqual(v.news, [0x14, 0x14], "the Refill button, then the stock Back button")
                 kinds = [m[0] for m in v.made]
                 self.assertEqual(kinds, ["button", "label", "attach"])
                 button = v.made[0]
                 self.assertEqual(button[2:], (BUTTON_ID, 0x7800 + 0x48, 891, 722, v.screen, 0))
-                self.assertEqual(v.made[1][2], "Recharge")
+                self.assertEqual(v.made[1][2], "Refill")
                 colors = tuple(v.u32(0x4CD2A0 + 4 * i) for i in range(3))
                 self.assertEqual(v.made[1][3:], colors, "the Back button's label colors")
                 self.assertEqual(v.made[2], ("attach", v.screen, button[1]))

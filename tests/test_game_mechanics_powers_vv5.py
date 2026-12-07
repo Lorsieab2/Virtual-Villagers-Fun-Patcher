@@ -106,6 +106,10 @@ class GodPowers(unittest.TestCase):
             # a Tech screen button refills Divine Energy to its cap for 2,000 tech points (the owner, 2026-12-07); no
             # power's cost, range or effect changes (its own God powers line: powers.recharge_line, tested below)
             powers.RECHARGE,
+            # builders may polish the finished statue (the owner, 2026-12-07); its words name the +1 Divine Energy
+            # that Fix Vanilla Bugs already gives each polish (work event 40), but no power's cost, range or effect
+            # changes (Tribute Statue entry: vv_game_mechanics_items_vv5)
+            "vv5_polish_finished_statue",
         }
         data = ROOT / "data"
         catalog = [(row.get("id"), row) for row in json.loads((data / "builds.json").read_text(encoding="utf-8"))

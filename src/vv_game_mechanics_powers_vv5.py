@@ -86,9 +86,9 @@ def recharge_line(on: bool | None) -> str:
     name = gm.feature_name(RECHARGE)
     if on is False:
         return (f"Without \"{name}\" (not in this game): Divine Energy is only earned in play, as in the normal "
-                f"game; the Tech screen has no \"Recharge\" button.")
+                f"game; the Tech screen has no \"Refill\" button.")
     where = "in this game" if on else gm.UNTOLD
-    return (f"With \"{name}\" ({where}): the Tech screen has a \"Recharge\" button. It costs {RECHARGE_PRICE:,} tech "
+    return (f"With \"{name}\" ({where}): the Tech screen has a \"Refill\" button. It costs {RECHARGE_PRICE:,} tech "
             f"points and fills Divine Energy right up to the cap, so every power within the cap can be used again at "
             f"once. It can be bought as often as you like. When Divine Energy is already full, or there are fewer than "
             f"{RECHARGE_PRICE:,} tech points, nothing is taken. The powers' costs, ranges and effects stay the same.")

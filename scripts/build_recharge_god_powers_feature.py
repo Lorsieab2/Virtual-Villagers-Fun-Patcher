@@ -27,12 +27,12 @@ PRICE = 2000
 SITES = (
     (0x440738, "6A14E89DB40300",
      "the Tech screen constructor 0x4405F0's allocation of its Back button (`push 0x14 / call 0x47BBDC`): the "
-     "companion first makes and attaches a \"Recharge\" button exactly as the Back button is made (operator new "
+     "companion first makes and attaches a \"Refill\" button exactly as the Back button is made (operator new "
      "0x47BBDC, picture 0x44FA20(0x48) of the image manager 0x44FBB0, constructor 0x401BD0 at x 891, y 722, label "
      "0x4015D0 in the colors 0x4CD2A0..0x4CD2A8, attach 0x40C680), then does the stock allocation and returns to "
      "0x44073F"),
     (0x441608, "83FE0C0F87D6000000",
-     "the Tech screen click handler 0x4415F0's id test (`cmp esi, 0xC / ja 0x4416E7`): the Recharge button's id "
+     "the Tech screen click handler 0x4415F0's id test (`cmp esi, 0xC / ja 0x4416E7`): the Refill button's id "
      "0x5247 buys the recharge and returns through 0x4416E7; every other id goes on exactly as stock (0..12 to "
      "0x441611, the rest to 0x4416E7)"),
 )
@@ -40,7 +40,7 @@ SITES = (
 
 def description() -> str:
     return (
-        "Adds a \"Recharge\" button to the Tech screen, at the bottom right (across from Back). It costs 2,000 "
+        "Adds a \"Refill\" button to the Tech screen, at the bottom right (across from Back). It costs 2,000 "
         "tech points and fills Divine Energy (your God Powers) right up to its maximum: 1,000 in the normal game, or "
         "the higher maximum \"Max Divine Energy Continues to Increase\" gives. You can buy it again and again, "
         "whenever you have 2,000 tech points and Divine Energy is not already full. When Divine Energy is already "
@@ -69,7 +69,7 @@ def row(dll_sha: str) -> dict:
         "behavior_changes": [
             "The Tech screen (vtable 0x49A20C, constructor 0x4405F0) gets one more button of the game's own, id "
             "0x5247, made as its Back button is (image 0x48 btn_done.png at x 891, y 722: Back's x 40 mirrored), "
-            "labeled \"Recharge\" (translated through VVFP Translations.dll).",
+            "labeled \"Refill\" (translated through VVFP Translations.dll; \"Recharge\" is 95 px in the game's font, wider than the 93-px button).",
             f"Clicking it, with the village manager (the word 0x4DACE0; the getter 0x425950 is never called) "
             f"there: the click sound 0x62 (0x44C440 on 0x51F440); Divine Energy (+0x17D64) at or above its cap "
             f"(+0x17D60) -> nothing is charged and the message line 0x520F68 says it is full; tech points "

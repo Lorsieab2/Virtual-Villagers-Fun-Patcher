@@ -14,7 +14,7 @@
      The Tech screen (vtable 0x49A20C) is built by 0x4405F0 (esi the screen): its title, its bottom label (the
      message line 0x520F68's text, at x 500, y 742, redrawn by every draw at 0x441209..0x441217), then the Back
      button (0x440738: the button constructor 0x401BD0 with image 0x48 btn_done.png of the image manager 0x44FBB0,
-     at x 40, y 722; its label string 0xDA in the colours 0x4CD2A0 / 0x4CD2A4 / 0x4CD2A8; attached by 0x40C680),
+     at x 40, y 722; its label string 0xDA in the colors 0x4CD2A0 / 0x4CD2A4 / 0x4CD2A8; attached by 0x40C680),
      then the six technologies' rows.  A button's click comes to the screen's handler (vtable slot 3, 0x4415F0) as
      (8, id): 0 Back, 1..6 a technology's purchase (sound 0x62, the price, "Not enough tech points" 0x88 on the
      message line, else 0x4237B0(-price), the level, sound 0x60), 7..12 its "?"; any other id above 12 does nothing
@@ -22,8 +22,8 @@
      and keeps it 5 seconds (+0x100 = the clock 0x4036E0 on the manager + 5).
 
    WHAT THIS DOES (both sites, or none).
-     * 0x440738 (push 0x14 / call 0x47BBDC, the Back button's allocation): first a "Recharge" button of the game's
-       own, made exactly as the Back button is -- the same picture (image 0x48), the same constructor, label colours
+     * 0x440738 (push 0x14 / call 0x47BBDC, the Back button's allocation): first a "Refill" button of the game's
+       own, made exactly as the Back button is -- the same picture (image 0x48), the same constructor, label colors
        and attach -- at x 891, y 722: the bottom right, Back's place mirrored; id RG_BUTTON_ID.  The label is drawn
        by the game's button in the game's own font, in the player's language through "VVFP Translations.dll".
      * 0x441608 (cmp esi, 0xC / ja): the click on RG_BUTTON_ID buys the recharge; every other id goes on as stock.
@@ -62,13 +62,18 @@
 #define RG_IMAGES 0x44FBB0u             /* cdecl: the image manager */
 #define RG_IMAGE 0x44FA20u              /* thiscall(manager; id) ret 4: a button's picture */
 #define RG_BUTTON_NEW 0x401BD0u         /* thiscall(button; id, picture, x, y, parent, 0) ret 0x18 */
-#define RG_BUTTON_LABEL 0x4015D0u       /* thiscall(button; text, colour, hover, pressed, 0) ret 0x14 */
-#define RG_LABEL_COLOURS 0x4CD2A0u      /* three words: colour, hover, pressed (the Back button's) */
+#define RG_BUTTON_LABEL 0x4015D0u       /* thiscall(button; text, color, hover, pressed, 0) ret 0x14 */
+#define RG_LABEL_COLORS 0x4CD2A0u      /* three words: color, hover, pressed (the Back button's) */
 #define RG_ADD_CHILD 0x40C680u          /* thiscall(screen; child) ret 4 */
 #define RG_DONE_IMAGE 0x48              /* btn_done.png, the Back button's picture */
 #define RG_BUTTON_ID 0x5247             /* 'RG': clear of the screen's own ids (0..13) and Solidarity's 0x534F */
 #define RG_BUTTON_X 891                 /* 1024 - 40 - 93: Back's place (x 40, a 93-pixel frame) mirrored */
 #define RG_BUTTON_Y 722
+/* WHAT FITS (measured with the game's own glyph table of ldwBurweed27, the renderer's default font that a button's
+   label and the message line use: data/font_glyph_tables.json; tests/test_vv5_recharge_god_powers.py).  The label
+   is "Refill", 55 pixels in the 93-pixel frame ("Recharge" is 95: wider than the frame).  The message line is
+   centered at x 500 (its label 0x40DD90, alignment 1, as the screen's title); the longest message here is 607
+   pixels, x 197..803: clear of Back (x 40..133) and of this button (x 891..984). */
 
 #define RG_MANAGER_WORD 0x4DACE0u       /* the village manager, once built (never the getter 0x425950) */
 #define RG_ENERGY 0x17D64u
@@ -96,7 +101,7 @@ typedef void *(__cdecl *rg_get_fn)(void);
 typedef void *(__fastcall *rg_image_fn)(void *manager, void *edx, int id);
 typedef void *(__fastcall *rg_button_fn)(void *button, void *edx, int id, void *picture, int x, int y, void *parent,
                                          int zero);
-typedef void (__fastcall *rg_label_fn)(void *button, void *edx, const char *text, unsigned int colour,
+typedef void (__fastcall *rg_label_fn)(void *button, void *edx, const char *text, unsigned int color,
                                        unsigned int hover, unsigned int pressed, int zero);
 typedef void (__fastcall *rg_child_fn)(void *screen, void *edx, void *child);
 typedef void (__fastcall *rg_add_fn)(void *self, void *edx, int amount);
@@ -161,12 +166,12 @@ static int rg_buy(void) {
     tech_before = *tech;
     if (energy >= cap) {
         rg_say(manager, vvfp_tr("vvfp.recharge/vvfp_recharge_god_powers.full",
-                                "Divine Energy is already full. No tech points were taken.", RG_MESSAGE_CAP));
+                                "Divine Energy is already full: nothing was taken.", RG_MESSAGE_CAP));
         return RG_FULL;
     }
     if (tech_before < RG_PRICE) {
         rg_say(manager, vvfp_tr("vvfp.recharge/vvfp_recharge_god_powers.poor",
-                                "Recharge God Powers costs 2,000 tech points. Not enough tech points.",
+                                "Recharging needs 2,000 tech points: nothing was taken.",
                                 RG_MESSAGE_CAP));
         return RG_POOR;
     }
@@ -174,7 +179,7 @@ static int rg_buy(void) {
     if (*(int *)(manager + RG_ENERGY) != cap) {
         /* The game's adder did not fill it (never in the stock game): nothing is charged. */
         rg_say(manager, vvfp_tr("vvfp.recharge/vvfp_recharge_god_powers.refused",
-                                "Divine Energy could not be recharged. No tech points were taken.", RG_MESSAGE_CAP));
+                                "Divine Energy could not be recharged: nothing was taken.", RG_MESSAGE_CAP));
         return RG_REFUSED;
     }
     ((rg_add_fn)(UINT_PTR)RG_ADD_TECH)(tech, NULL, -RG_PRICE);
@@ -184,7 +189,7 @@ static int rg_buy(void) {
     ++g_bought;
     rg_log(energy, cap, tech_before, *tech);
     lstrcpynA(text, vvfp_tr("vvfp.recharge/vvfp_recharge_god_powers.bought",
-                            "God Powers recharged: Divine Energy is full. 2,000 tech points were taken.",
+                            "God Powers recharged: 2,000 tech points spent.",
                             RG_MESSAGE_CAP), sizeof text);
     rg_say(manager, text);
     rg_sound(RG_SOUND_BOUGHT);
@@ -199,9 +204,9 @@ static void __cdecl rg_clicked(void) {
     }
 }
 
-/* In the Tech screen's constructor: the "Recharge" button, made and attached as the Back button is. */
+/* In the Tech screen's constructor: the "Refill" button, made and attached as the Back button is. */
 static void rg_make_button(unsigned char *screen) {
-    const unsigned int *colours = (const unsigned int *)(UINT_PTR)RG_LABEL_COLOURS;
+    const unsigned int *colors = (const unsigned int *)(UINT_PTR)RG_LABEL_COLORS;
     void *button, *manager, *picture;
     if (screen == NULL) {
         return;
@@ -217,9 +222,9 @@ static void rg_make_button(unsigned char *screen) {
     if (button == NULL) {
         return;
     }
-    lstrcpynA(g_label, vvfp_tr("vvfp.recharge/vvfp_recharge_god_powers.button", "Recharge", sizeof g_label),
+    lstrcpynA(g_label, vvfp_tr("vvfp.recharge/vvfp_recharge_god_powers.button", "Refill", sizeof g_label),
               sizeof g_label);
-    ((rg_label_fn)(UINT_PTR)RG_BUTTON_LABEL)(button, NULL, g_label, colours[0], colours[1], colours[2], 0);
+    ((rg_label_fn)(UINT_PTR)RG_BUTTON_LABEL)(button, NULL, g_label, colors[0], colors[1], colors[2], 0);
     ((rg_child_fn)(UINT_PTR)RG_ADD_CHILD)(screen, NULL, button);
 }
 
