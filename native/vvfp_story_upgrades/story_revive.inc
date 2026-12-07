@@ -26,9 +26,12 @@
    already, or Custom Island Event's Revive is the way for a body).  Listed but
    refused, with the reason: a record whose sex or looks the log does not
    hold, A New Home's Golden Child (only his puzzle makes one: the creator's
-   family 0xC7), New Believers' puzzle Heathens (their role is the puzzle's),
-   and New Believers' believers who "Left the tribe: became a Heathen" (or "an Isolan") (they
-   are alive, among the Heathens).
+   family 0xC7), and New Believers' believers who "Left the tribe: became a
+   Heathen" (or "an Isolan") (they are alive, among the Heathens).  New
+   Believers' puzzle Heathens (roles 12..17) are never refused: they come
+   back in their role and its mask while the role is free (its puzzle
+   unsolved, nobody holding it), otherwise as ordinary Heathens (the owner,
+   2026-11-26; rv_role_free).
 
    SKILLS.  A Death or Disappeared record has no skills; the Village History
    snapshots (written at every save) do.  The newest snapshot of the same
@@ -1117,7 +1120,8 @@ static const vv_rs_entry *rv_snapshot_of(int game, const ce_adapter *a, const rv
 }
 
 /* A New Believers role the puzzles give (12 Doctor, 14..16 the Masters, 17 Mommy, 13 the Heathen Chief while a
-   Heathen): such a Heathen keeps the puzzle's role and never comes back (as RV_WHY_PUZZLE_HEATHEN). */
+   Heathen), from a Heathen's snapshot: such a Heathen is never refused -- they come back in that role while it is
+   free, otherwise as an ordinary Heathen (rv_role_free). */
 static int rv_snap_puzzle_role(int game, const vv_rs_entry *e) {
     const vv_rs_layout *l = &VV_RS_LAYOUT[game];
     const unsigned char *faction;
@@ -1315,18 +1319,17 @@ static const char *const RV_WHY[][2] = {
     { "vvfp.story/story_revive.RV_WHY.s2", "the log does not hold their likes and dislikes" },
     { "vvfp.story/story_revive.RV_WHY.s3", "their name is longer than the game holds" },
     { "vvfp.story/story_revive.RV_WHY.s4", "only the Golden Child puzzle makes the Golden Child" },
-    { "vvfp.story/story_revive.RV_WHY.s5", "a Heathen of the puzzles keeps the puzzle's role" },
     { "vvfp.story/story_revive.RV_WHY.s6", "they did not die: they live among the Heathens" },
 };
-enum { RV_WHY_WHO, RV_WHY_LOOKS, RV_WHY_PREFS, RV_WHY_NAME, RV_WHY_GOLDEN, RV_WHY_PUZZLE_HEATHEN, RV_WHY_HEATHEN };
+enum { RV_WHY_WHO, RV_WHY_LOOKS, RV_WHY_PREFS, RV_WHY_NAME, RV_WHY_GOLDEN, RV_WHY_HEATHEN };
 
 static const char *rv_why(const char *refusal) {
     int k;
     for (k = 0; k < (int)(sizeof RV_WHY / sizeof RV_WHY[0]); ++k) {
         if (refusal == RV_WHY[k][1]) {
-            /* the two New Believers refusals in the Guardians of Isola wording with the rewrite on */
-            return k >= RV_WHY_PUZZLE_HEATHEN ? vv5_isolan(cg_guardians_on(), vvfp_tr(RV_WHY[k][0], RV_WHY[k][1], 200))
-                                              : vvfp_tr(RV_WHY[k][0], RV_WHY[k][1], 200);
+            /* the New Believers refusal in the Guardians of Isola wording with the rewrite on */
+            return k == RV_WHY_HEATHEN ? vv5_isolan(cg_guardians_on(), vvfp_tr(RV_WHY[k][0], RV_WHY[k][1], 200))
+                                       : vvfp_tr(RV_WHY[k][0], RV_WHY[k][1], 200);
         }
     }
     return refusal;

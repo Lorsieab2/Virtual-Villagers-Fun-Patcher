@@ -73883,20 +73883,6 @@
    "notes": "a patcher window"
   },
   {
-   "stem": "vvfp.story/story_revive.RV_WHY.s5",
-   "english": "a Heathen of the puzzles keeps the puzzle's role",
-   "games": [
-    "vv1",
-    "vv2",
-    "vv3",
-    "vv4",
-    "vv5"
-   ],
-   "mechanism": "b",
-   "context": "VVFP Story Upgrades.dll",
-   "notes": "a patcher window"
-  },
-  {
    "stem": "vvfp.story/story_revive.RV_WHY.s6",
    "english": "they did not die: they live among the Heathens",
    "games": [

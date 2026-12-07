@@ -2177,7 +2177,6 @@ vv1	vvfp.story/story_revive.RV_WHY.s1	content	yes		the log does not hold their l
 vv1	vvfp.story/story_revive.RV_WHY.s2	content	yes		the log does not hold their likes and dislikes
 vv1	vvfp.story/story_revive.RV_WHY.s3	content	yes		their name is longer than the game holds
 vv1	vvfp.story/story_revive.RV_WHY.s4	content	yes		only the Golden Child puzzle makes the Golden Child
-vv1	vvfp.story/story_revive.RV_WHY.s5	content	yes		a Heathen of the puzzles keeps the puzzle's role
 vv1	vvfp.story/story_revive.RV_WHY.s6	content	yes		they did not die: they live among the Heathens
 vv1	vvfp.story/story_revive.rv_refusal_text.s0	key	yes		Your village is at its maximum population, so nobody can come back now. Make room first (more huts, or wait). Nothing was bought.
 vv1	vvfp.story/story_revive.rv_refusal_text.s1	key	yes		Reviving a villager costs 100,000 tech points, and your village has fewer. Nothing was bought.
@@ -4926,7 +4925,6 @@ vv2	vvfp.story/story_revive.RV_WHY.s1	content	yes		the log does not hold their l
 vv2	vvfp.story/story_revive.RV_WHY.s2	content	yes		the log does not hold their likes and dislikes
 vv2	vvfp.story/story_revive.RV_WHY.s3	content	yes		their name is longer than the game holds
 vv2	vvfp.story/story_revive.RV_WHY.s4	content	yes		only the Golden Child puzzle makes the Golden Child
-vv2	vvfp.story/story_revive.RV_WHY.s5	content	yes		a Heathen of the puzzles keeps the puzzle's role
 vv2	vvfp.story/story_revive.RV_WHY.s6	content	yes		they did not die: they live among the Heathens
 vv2	vvfp.story/story_revive.rv_refusal_text.s0	key	yes		Your village is at its maximum population, so nobody can come back now. Make room first (more huts, or wait). Nothing was bought.
 vv2	vvfp.story/story_revive.rv_refusal_text.s1	key	yes		Reviving a villager costs 100,000 tech points, and your village has fewer. Nothing was bought.
@@ -7471,7 +7469,6 @@ vv3	vvfp.story/story_revive.RV_WHY.s1	content	yes		the log does not hold their l
 vv3	vvfp.story/story_revive.RV_WHY.s2	content	yes		the log does not hold their likes and dislikes
 vv3	vvfp.story/story_revive.RV_WHY.s3	content	yes		their name is longer than the game holds
 vv3	vvfp.story/story_revive.RV_WHY.s4	content	yes		only the Golden Child puzzle makes the Golden Child
-vv3	vvfp.story/story_revive.RV_WHY.s5	content	yes		a Heathen of the puzzles keeps the puzzle's role
 vv3	vvfp.story/story_revive.RV_WHY.s6	content	yes		they did not die: they live among the Heathens
 vv3	vvfp.story/story_revive.rv_refusal_text.s0	key	yes		Your village is at its maximum population, so nobody can come back now. Make room first (more huts, or wait). Nothing was bought.
 vv3	vvfp.story/story_revive.rv_refusal_text.s1	key	yes		Reviving a villager costs 100,000 tech points, and your village has fewer. Nothing was bought.
@@ -9834,7 +9831,6 @@ vv4	vvfp.story/story_revive.RV_WHY.s1	content	yes		the log does not hold their l
 vv4	vvfp.story/story_revive.RV_WHY.s2	content	yes		the log does not hold their likes and dislikes
 vv4	vvfp.story/story_revive.RV_WHY.s3	content	yes		their name is longer than the game holds
 vv4	vvfp.story/story_revive.RV_WHY.s4	content	yes		only the Golden Child puzzle makes the Golden Child
-vv4	vvfp.story/story_revive.RV_WHY.s5	content	yes		a Heathen of the puzzles keeps the puzzle's role
 vv4	vvfp.story/story_revive.RV_WHY.s6	content	yes		they did not die: they live among the Heathens
 vv4	vvfp.story/story_revive.rv_refusal_text.s0	key	yes		Your village is at its maximum population, so nobody can come back now. Make room first (more huts, or wait). Nothing was bought.
 vv4	vvfp.story/story_revive.rv_refusal_text.s1	key	yes		Reviving a villager costs 100,000 tech points, and your village has fewer. Nothing was bought.
@@ -12238,7 +12234,6 @@ vv5	vvfp.story/story_revive.RV_WHY.s1	content	yes		the log does not hold their l
 vv5	vvfp.story/story_revive.RV_WHY.s2	content	yes		the log does not hold their likes and dislikes
 vv5	vvfp.story/story_revive.RV_WHY.s3	content	yes		their name is longer than the game holds
 vv5	vvfp.story/story_revive.RV_WHY.s4	content	yes		only the Golden Child puzzle makes the Golden Child
-vv5	vvfp.story/story_revive.RV_WHY.s5	content	yes		a Heathen of the puzzles keeps the puzzle's role
 vv5	vvfp.story/story_revive.RV_WHY.s6	content	yes		they did not die: they live among the Heathens
 vv5	vvfp.story/story_revive.rv_refusal_text.s0	key	yes		Your village is at its maximum population, so nobody can come back now. Make room first (more huts, or wait). Nothing was bought.
 vv5	vvfp.story/story_revive.rv_refusal_text.s1	key	yes		Reviving a villager costs 100,000 tech points, and your village has fewer. Nothing was bought.

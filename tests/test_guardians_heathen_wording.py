@@ -207,7 +207,7 @@ class EachTableGoesThroughTheSwitch(unittest.TestCase):
             with self.subTest(stem=stem):
                 self.assertRegex(revive, r"vv5_isolan\(cg_guardians_on\(\), vvfp_tr\(\"vvfp\.story/story_revive\."
                                  + re.escape(stem))
-        self.assertIn("k >= RV_WHY_PUZZLE_HEATHEN ? vv5_isolan(cg_guardians_on()",
+        self.assertIn("k == RV_WHY_HEATHEN ? vv5_isolan(cg_guardians_on()",
                       self.function("story_revive.inc", "static const char *rv_why("))
         self.assertIn("k == CE_WHY_HEATHEN ? vv5_isolan(cg_guardians_on()",
                       self.function("story_custom.inc", "static const char *ce_why_word("))
