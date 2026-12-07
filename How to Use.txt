@@ -119,13 +119,19 @@ slots instead (see the 256 VILLAGERS (EXPERIMENTAL) section below).
    Defaults), the share of show actions (25%), "Keep every new Heathen
    blue", the tribe's growth (tick "Heathen tribe grows" for Heathen babies,
    up to the tribe size; off by default, so no Heathen baby is conceived;
-   ticked at 50 in Owner's Defaults), "Room kept for believers" (20),
+   ticked at 100 in Owner's Defaults), "Room kept for believers" (20),
    "0.1-10x How Often the Tribe Changes" (1) and how busy the Heathens are
    (Quiet, Normal or Lively; Normal unless chosen). Patch again after changing
    them. It replaces "Heathen Tribe Ages,
    Dies and Has Children", "All Heathens Leave Skeletons" and "Heathens can be
    selected in Island Events/Heathen-Exclusive Events"; a saved selection with
    any of them ticks it.
+   Also optional for New Believers (off by default, on in Owner's Defaults):
+   "Heathen Masks on the Shrine to the Ancestors" (each Heathen's grave
+   portrait wears the mask they wore in life) and "Masks on the Mausoleum's
+   Graves" (a villager who wore a mask is shown wearing it in the believers'
+   Mausoleum). The mask is kept when they are buried; an older grave wears one
+   only when the Deaths log names it.
 8. Optional for any game: check that game's "Write Village Statistics to Text
    File" feature. It refreshes a separate "Village Statistics - Save N.txt"
    file after each successful save of slots 1 through 5.
@@ -1986,6 +1992,39 @@ is). Sandcastles: one
 child walks to the beach at the water and bends over in the sand. In A New
 Home the Golden Child keeps his own choices but joins a game of tag. On by
 default. Needs no other patch. Not yet seen in a running game.
+
+NO RACING OR JUMPING CONTEST (THE TREE OF LIFE, NEW BELIEVERS)
+
+Only The Tree of Life and New Believers have Racing! and Jumping Contest!;
+A New Home, The Lost Children and The Secret City have neither. In those two
+games, dropping a child (under 14) on another child starts one of them: the
+two race, the two jump, or the village's children start a jumping contest.
+With No Racing or Jumping Contest ticked, that drop never starts either. It
+then does what the game does when you drop a child on a 14-17 year old: in
+The Tree of Life nothing happens, and in New Believers the child is dropped
+on that spot as if no one stood there. Neither child is stopped or held, and
+both go on with what they were doing. Only your drops change: children still
+race and hold jumping contests by themselves. A sick child you drop on is
+still sent for healing. Off by default and in Owner's Defaults. Needs no
+other patch. Not yet seen in a running game.
+
+ALL CHILDREN COLLECT A DROPPED-ON ITEM (ALL FIVE GAMES)
+
+Drop one child on a mushroom or collectible (A New Home: a mushroom) and
+every child gets one. At that moment the item leaves the island (only that
+one) and every child the game lets pick things up is credited once, exactly
+as the game's own pickup credits it: the food, Mushrooms Found (the golden
+mushroom counts), the collection piece or its tech points, and the tips.
+Then every other child with empty hands runs over and carries it to the
+store. That run is only for show: they already have it, so if it is
+interrupted nothing is lost, and finishing it adds nothing. A child already
+carrying something keeps its own load and is credited too. Dropping an adult
+is the game's own pickup. In The Tree of Life a mushroom the stew quest
+wants is left to the game; in New Believers Heathens and a child on the
+healer's stretcher are left out. With the VV1 Mushroom/Collectible
+Duplication Cheat also ticked, a dropped child takes the item at once, so it
+is not multiplied. Off by default; Owner's Defaults ticks it. Needs no other
+patch. Not yet seen in a running game.
 
 CHANGE SEX AND GENDER PRESENTATION (ALL FIVE GAMES)
 
