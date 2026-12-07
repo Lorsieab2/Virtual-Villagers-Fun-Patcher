@@ -1871,6 +1871,84 @@ class DeathByAnotherPath(unittest.TestCase):
         self.assertEqual(len(v.created), 1, "once")
 
 
+class _Lost(Evo):
+    """Evo with Cause of Death's VvfpCauseHeathenBabyLost stood in: (game, index, babies, what, pregnant then)."""
+
+    def before_start(self):
+        super().before_start()
+        self.lost: list[tuple[int, int, int, str, int]] = []
+        at = self.alloc(0x10)
+        self.cod_exports["VvfpCauseHeathenBabyLost"] = at
+        self.stub(at, lambda p: (self.lost.append(
+            (p.arg(0), p.arg(1), p.arg(2), p.cstring(p.arg(3)), self.i32(self.record(p.arg(1)), PREGNANT))),
+            (0, 16))[1])
+
+
+DIED_WORDS = "the mother died while nursing; never born"
+TAKEN_WORDS = "the mother disappeared while nursing; never born"
+
+
+@unittest.skipIf(_skip(), _skip() or "")
+class HeathenMotherLost(unittest.TestCase):
+    """The owner, 2026-12-06: everything is logged; and (2026-10-09) "Nursing mothers who die will only produce a
+    grave for the mother (nursing child just disappears)".  A Heathen mother lost while she carries a baby this
+    companion conceived (and logged) gets the believers' own "Lost before birth" record, through Cause of Death's
+    VvfpCauseHeathenBabyLost, in the believer path's words (cod_lost.inc lost_record), called while the pregnancy is
+    still on her record.  A pregnancy this companion never conceived (never logged) gets none."""
+
+    def _expecting(self, litter: int = 2) -> tuple[_Lost, int]:
+        v = _Lost(extra=(EVENTS,))
+        v.villager(1, heathen=True, sex=0, name="Kalo")
+        woman = v.villager(4, heathen=True, sex=1, name="Mele")
+        v.villager(9, heathen=True, name="Other")
+        v.look(9)
+        self.assertEqual(v.export("VvfpHeathenAgingEventPregnancy", 5, 4, 1, litter, 0), litter)
+        self.assertNotEqual(v.i32(woman, PREGNANT), 0)
+        return v, woman
+
+    def test_an_island_events_death_or_disappearance_closes_her_conception(self):
+        # (how 2: an island event's death whose body is not recovered -- taken like a disappearance, but "died")
+        for how, words in ((0, DIED_WORDS), (1, TAKEN_WORDS), (2, DIED_WORDS)):
+            for litter in (1, 2, 3):
+                with self.subTest(how=how, litter=litter):
+                    v, woman = self._expecting(litter)
+                    pregnant = v.i32(woman, PREGNANT)
+                    self.assertGreater(v.export("VvfpHeathenAgingEventGone", 5, 4, how, 0), 0)
+                    self.assertEqual(v.lost, [(5, 4, litter, words, pregnant)])
+
+    def test_a_death_with_no_body_is_taken_as_a_disappearance_is(self):
+        """How 2 differs from 1 only in the words: no body, the record left for the event, the replacement owed."""
+        for how in (1, 2):
+            with self.subTest(how=how):
+                v, woman = self._expecting(1)
+                self.assertEqual(v.export("VvfpHeathenAgingEventGone", 5, 4, how, 0), 1, "taken: no body")
+                self.assertEqual(v.read(woman + PRESENT, 1), b"\x00")
+                self.assertEqual(v.created, [], "owed: never made in the record before the event logs it")
+
+    def test_a_death_by_another_path_closes_it_too(self):
+        v, woman = self._expecting(2)
+        v.look(9)
+        v.put32(woman + HEALTH, 0)                       # a stock event's damage: the body is the game's
+        v.look(9)
+        self.assertEqual([(i, b, w) for _g, i, b, w, _p in v.lost], [(4, 2, DIED_WORDS)])
+        v.look(9)
+        self.assertEqual(len(v.lost), 1, "once")
+
+    def test_after_the_birth_or_with_a_pregnancy_we_never_conceived_nothing(self):
+        v = _Lost(extra=(EVENTS,))
+        woman = v.villager(4, heathen=True, sex=1, name="Mele")
+        v.villager(9, heathen=True, name="Other")
+        v.look(9)
+        v.put32(woman + PREGNANT, 500)                   # never conceived here: no Conception was logged for it
+        v.put32(woman + LITTER, 1)
+        self.assertGreater(v.export("VvfpHeathenAgingEventGone", 5, 4, 0, 0), 0)
+        self.assertEqual(v.lost, [])
+        v, woman = self._expecting(1)
+        v.put32(woman + PREGNANT, 0)                     # born (or cleared) before she was lost
+        self.assertGreater(v.export("VvfpHeathenAgingEventGone", 5, 4, 0, 0), 0)
+        self.assertEqual(v.lost, [])
+
+
 class OfflineFiles(unittest.TestCase):
     def test_copy_slot_retags_the_couples_file(self):
         import vv_copy_slot

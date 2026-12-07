@@ -300,8 +300,9 @@ typedef int (__stdcall *he_couple_log_fn)(int game, const void *records, const v
 #define HE_MASK_EXPORT "VvfpCauseHeathenMask"
 typedef void (__stdcall *he_mask_log_fn)(int game, int index, int skill, int worn);
 /* VvfpCauseHeathenBabyLost ("VVFP Cause of Death.dll", the owner 2026-12-06): void __stdcall (int game, int index,
-   int babies, const char *what) -- the "Lost before birth" record that closes the open Conception of the living
-   Heathen in record `index` whose `babies` (1-3) will now never be born; called BEFORE the pregnancy is cleared. */
+   int babies, const char *what) -- the "Lost before birth" record that closes the open Conception of the Heathen
+   in record `index` (still in the table: alive, or the body of a death) whose `babies` (1-3) will now never be
+   born; called BEFORE the pregnancy or the record is cleared (a puzzle Heathen put back; a mother lost). */
 #define HE_BABY_LOST_EXPORT "VvfpCauseHeathenBabyLost"
 typedef void (__stdcall *he_baby_lost_fn)(int game, int index, int babies, const char *what);
 typedef void (__stdcall *he_arrived_fn)(int game, int index, const char *how);
