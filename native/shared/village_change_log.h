@@ -34,6 +34,7 @@
 #include <windows.h>
 
 #include "patcher_files.h"
+#include "village_changes_logged.h"   /* VV_KIND_DAILY 26, and what Skills/Health changed told the Daily changes */
 
 /* parentage_export.c's kinds */
 #define VV_KIND_COUPLE_ENDED 15

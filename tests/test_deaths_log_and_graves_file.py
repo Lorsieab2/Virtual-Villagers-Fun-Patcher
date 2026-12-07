@@ -147,8 +147,10 @@ class Harnesses(unittest.TestCase):
         # and 32 in each game for the change records (the owner, 2026-12-06: "everything is important and must be
         # logged"): Title earned, Couple ended, Faith changed, Grave removed (the Deaths log), VillagerChangesBegin
         # / End's Age, Skills, Health and Job changed records, and WriteVillageWideRecord's Village changed and
-        # Time warp, each held until the save.
-        self.assertEqual(len(re.findall(r"^  ok ", result.stdout, re.M)), 429 + 5 * 32, result.stdout)
+        # Time warp, each held until the save; and 7 in each game for the Daily changes (kind 26, the owner,
+        # 2026-12-06): written, the period and looks, each skill in the game's own word, refused with no changes,
+        # never in the Deaths log, and VillagerChangesLogged's villager once and nothing after.
+        self.assertEqual(len(re.findall(r"^  ok ", result.stdout, re.M)), 429 + 5 * 32 + 5 * 7, result.stdout)
         self.assertEqual(result.stdout.count("  ok   VillagerChangesEnd: four records (age, skills, health, job)"), 5)
         self.assertEqual(result.stdout.count("  ok   Grave removed: in the Deaths log, unnumbered"), 5)
         self.assertEqual(result.stdout.count("  ok   a male carrier: Born as: Twin"), 4)

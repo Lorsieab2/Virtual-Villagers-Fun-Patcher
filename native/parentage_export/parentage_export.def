@@ -28,3 +28,4 @@ EXPORTS
     WriteVillageWideRecord=_WriteVillageWideRecord@12
     VillagerChangesBegin=_VillagerChangesBegin@4
     VillagerChangesEnd=_VillagerChangesEnd@8
+    VillagerChangesLogged=_VillagerChangesLogged@16

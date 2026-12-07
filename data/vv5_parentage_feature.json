@@ -1,11 +1,11 @@
 {
-  "companion_sha256": "DEA995749107A3C1AA9834DA09EFBE3E2BD7F375EBFC84E1691DD27F186258EB",
+  "companion_sha256": "145D940E2040FA45331920C91EED56413AF57B875237AF1662871F9C38980EE1",
   "features": [
     {
       "companion_files": [
         {
           "destination": "VVFP Parentage Export.dll",
-          "sha256": "DEA995749107A3C1AA9834DA09EFBE3E2BD7F375EBFC84E1691DD27F186258EB",
+          "sha256": "145D940E2040FA45331920C91EED56413AF57B875237AF1662871F9C38980EE1",
           "source": "assets/parentage/VVFP Parentage Export.dll"
         },
         {
