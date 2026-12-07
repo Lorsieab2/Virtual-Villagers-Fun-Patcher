@@ -174,6 +174,11 @@ FILES = [
     "assets/heathen_aging/VVFP Heathen Tribe Evolution.txt",
     "assets/heathen_life/VVFP Heathen Life.dll",
     "assets/heathen_mausoleum/VVFP Heathen Mausoleum.dll",
+    # Heathen Masks on the Shrine to the Ancestors and Masks on the Mausoleum's Graves (New Believers): the companion
+    # and each row's flag file.
+    "assets/grave_masks/VVFP Grave Masks.dll",
+    "assets/grave_masks/VVFP Shrine Grave Masks.txt",
+    "assets/grave_masks/VVFP Mausoleum Grave Masks.txt",
     # X Buttons to Remove Chosen Founders (The Tree of Life, New Believers): the companion.
     "assets/founder_x_buttons/VVFP Founder X Buttons.dll",
     # Max Divine Energy Continues to Increase (New Believers): the companion.
@@ -404,6 +409,9 @@ FILES = [
     "data/vv5_devotion_builds_faith_feature.json",
     # Villagers Dropped on an Unfinished Statue May Honor (New Believers).
     "data/vv5_unfinished_statue_drops_honor_feature.json",
+    # Heathen Masks on the Shrine to the Ancestors and Masks on the Mausoleum's Graves (New Believers).
+    "data/vv5_shrine_grave_masks_feature.json",
+    "data/vv5_mausoleum_grave_masks_feature.json",
     # Esteemed Elders in Every Game (A New Home, The Lost Children, The Tree of Life).
     "data/vv1_esteemed_elders_feature.json",
     "data/vv2_esteemed_elders_feature.json",
