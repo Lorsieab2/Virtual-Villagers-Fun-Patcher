@@ -88,6 +88,12 @@ static const char *const VVFP_STARTUP_COMPANIONS_3[] = {
        which starts the full screen mouse fix it needs, and after the 4K filter (bit 24), which sizes the window
        itself when installed. */
     "VVFP Big Window.dll",
+    /* Recharge God Powers (New Believers): a Recharge button on the Tech screen fills Divine Energy to its cap for
+       2,000 tech points (the owner, 2026-12-07).  Bit 27. */
+    "VVFP Recharge God Powers.dll",
+    /* Polish the Tribute Statue (New Believers): once the statue is finished, believers who practice Building may
+       polish it for practice (the owner, 2026-12-07).  Bit 28. */
+    "VVFP Statue Polishing.dll",
     /* APPEND ONLY (see above). */
 };
 #define VVFP_STARTUP_COMPANION_COUNT_3 \

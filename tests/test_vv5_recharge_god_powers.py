@@ -1,0 +1,305 @@
+"""New Believers' "Recharge God Powers" (the owner, 2026-12-07: "please add an upgrade for 1,000 tech points to recharge
+God Powers in the tech screen menu", then "or make it 2,000").
+
+EMULATED, on the executable the patcher renders for the row, in each of the three public modes and with 256 Villagers
+(Experimental):
+
+* "VVFP Recharge God Powers.dll" is started as VVFP More Companions.dll starts it (VvfpStartup(5, ...));
+* the Tech screen constructor's Back button allocation (0x440738..0x44073F) runs with the button routines stood in for
+  (operator new 0x47BBDC, the image manager 0x44FBB0, the picture 0x44FA20, the constructor 0x401BD0, the label
+  0x4015D0, the attach 0x40C680: each recorded);
+* the Tech screen's click handler 0x4415F0 runs, whole, with its message 8 and the button's id; the game's own Divine
+  Energy adder 0x424F80 and tech point adder 0x4237B0 run; stood in for: the screen refresh 0x450D40, the adder's
+  display refresh 0x450530 / 0x4500D0, the sound 0x44C440, the clock 0x4036E0 and the statistics call 0x413450.
+"""
+from __future__ import annotations
+
+import json
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "tests"))
+
+import vv_fun_patcher as patcher  # noqa: E402
+
+try:
+    from test_companion_installs_all_or_none import HAVE_EMULATOR, Machine, render, stock_path, with_requirements
+except ImportError:  # pragma: no cover - environment dependent
+    HAVE_EMULATOR = False
+
+ROW = "vv5_recharge_god_powers"
+NAME = "Recharge God Powers"
+DLL_NAME = "VVFP Recharge God Powers.dll"
+DLL = ROOT / "assets" / "recharge_god_powers" / DLL_NAME
+FEATURE = ROOT / "data" / f"{ROW}_feature.json"
+MODES = ("stock", "collection_progression", "immediate_fixed")
+
+SITES = {0x440738: bytes.fromhex("6A14E89DB40300"),
+         0x441608: bytes.fromhex("83FE0C0F87D6000000")}
+MAKE_SITE, MAKE_BACK, CLICK = 0x440738, 0x44073F, 0x4415F0
+MANAGER_WORD, ENERGY, CAP, TECH, MESSAGE = 0x4DACE0, 0x17D64, 0x17D60, 0x51D5F8, 0x520F68
+BUTTON_ID, PRICE = 0x5247, 2000
+BOUGHT, FULL, POOR, NO_VILLAGE = 1, 2, 3, 4
+
+
+class TechScreen(Machine):
+    """The rendered game and the companion; the Tech screen's button allocation and click handler."""
+
+    def __init__(self, exe: bytes):
+        super().__init__(exe, DLL)
+        self.manager = self.alloc(0x18000)
+        self.screen = self.alloc(0x200)
+        self.made: list[tuple] = []
+        self.sounds: list[int] = []
+        self.news: list[int] = []
+        self.stub(0x47BBDC, lambda p: (self.news.append(p.arg(0)), (self.alloc(max(p.arg(0), 4)), 0))[1])
+        self.stub(0x44FBB0, lambda p: (0x7700, 0))
+        self.stub(0x44FA20, lambda p: (0x7800 + p.arg(0), 4))
+        self.stub(0x401BD0, lambda p: (self.made.append(("button", p.reg("ecx")) + tuple(p.arg(i) for i in range(6))),
+                                       (p.reg("ecx"), 0x18))[1])
+        self.stub(0x4015D0, lambda p: (self.made.append(("label", p.reg("ecx"), p.cstring(p.arg(0)),
+                                                         p.arg(1), p.arg(2), p.arg(3))), (0, 0x14))[1])
+        self.stub(0x40C680, lambda p: (self.made.append(("attach", p.reg("ecx"), p.arg(0))), (0, 4))[1])
+        self.stub(0x450D40, lambda p: (0, 0))
+        self.stub(0x450530, lambda p: (0x7900, 0))
+        self.stub(0x4500D0, lambda p: (0, 0))
+        self.stub(0x44C440, lambda p: (self.sounds.append(p.arg(0)), (0, 4))[1])
+        self.stub(0x4036E0, lambda p: (1000, 0))
+        self.stub(0x413450, lambda p: (0, 8))
+
+    def village(self, *, energy: int, cap: int, tech: int, there: bool = True) -> None:
+        self.put32(MANAGER_WORD, self.manager if there else 0)
+        self.put32(self.manager + ENERGY, energy)
+        self.put32(self.manager + CAP, cap)
+        self.put32(TECH, tech)
+        self.write(MESSAGE, b"\0")
+        self.put32(MESSAGE + 0x100, 0)
+        self.sounds = []
+
+    def i32(self, va: int) -> int:
+        value = self.u32(va)
+        return value - (1 << 32) if value & 0x80000000 else value
+
+    def click(self, id_: int) -> int:
+        return self.call(CLICK, [8, id_], ecx=self.screen) & 0xFF
+
+    def state(self) -> tuple[int, int]:
+        return self.i32(self.manager + ENERGY), self.i32(TECH)
+
+    def message(self) -> str:
+        return self.cstring(MESSAGE)
+
+
+def _skip() -> str | None:
+    if not HAVE_EMULATOR:
+        return "unicorn/pefile not installed"
+    if not stock_path(5).is_file():
+        return "stock executable not present (inputs/)"
+    if not DLL.is_file():
+        return f"{DLL} missing"
+    return None
+
+
+class TheRow(unittest.TestCase):
+    def test_the_row(self):
+        row = json.loads(FEATURE.read_text(encoding="utf-8"))
+        self.assertEqual((row["id"], row["name"], row["game_id"]), (ROW, NAME, "vv5"))
+        self.assertEqual((row["dependencies"], row["patches"]), ([], []))
+        self.assertIn("It costs 2,000 tech points and fills Divine Energy", row["description"])
+        for bold in ("**Each purchase is logged**",
+                     "**Needs no other patch; works the same with every other patch and in every population mode.**",
+                     "**Not yet seen in a running game**"):
+            self.assertIn(bold, row["description"])
+        self.assertEqual([c["destination"] for c in row["companion_files"]], [DLL_NAME])
+        self.assertEqual([(int(d["va"], 16), bytes.fromhex(d["stock_bytes"])) for d in row["runtime_detours"]],
+                         list(SITES.items()))
+        self.assertIn(ROW, {p.id for p in patcher.load_public_fun_patches()})
+        # bit 27 of the append-only third word
+        self.assertEqual(patcher.STARTUP_LOADER_COMPANIONS_3.index(DLL_NAME), 27)
+        header = (ROOT / "native" / "shared" / "startup_companions_3.h").read_text(encoding="utf-8")
+        self.assertIn(f'"{DLL_NAME}"', header)
+
+    def test_defaults(self):
+        """On in Default Patches and in Owner's Defaults (the owner's own request)."""
+        from vv_fun_patcher_gui import default_fun_patch_selection, owners_default_fun_patch_selection
+        self.assertEqual((default_fun_patch_selection(ROW), owners_default_fun_patch_selection(ROW)), (True, True))
+
+    def test_registered_bundled_documented(self):
+        release = (ROOT / "scripts" / "build_release.py").read_text(encoding="utf-8")
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        guide = json.loads((ROOT / "data" / "how_to_use.json").read_text(encoding="utf-8"))
+        how = (ROOT / "How to Use.txt").read_text(encoding="utf-8")
+        log = (ROOT / "docs" / "transparency-log.md").read_text(encoding="utf-8")
+        row = json.loads(FEATURE.read_text(encoding="utf-8"))
+        for path in (f"assets/recharge_god_powers/{DLL_NAME}", f"data/{ROW}_feature.json"):
+            self.assertIn(f'"{path}"', release)
+        self.assertIn(f"- Patch ID: `{ROW}`", readme)
+        self.assertIn(row["description"], readme)
+        whats_new = readme.split("## What's new in v1.35.103")[1].split("\n## ")[0]
+        self.assertIn(f"- **{NAME}** (New Believers, new;", whats_new)
+        self.assertEqual(len([e for e in guide["patches"] if ROW in e.get("ids", [])]), 1)
+        self.assertIn(NAME.upper() + " (NEW BELIEVERS)", how)
+        self.assertIn(f"#### {NAME} (`{ROW}`)", log)
+
+    def test_the_dll_exports_imports_and_shows_no_debug_text(self):
+        try:
+            import pefile
+        except ImportError:
+            self.skipTest("pefile is not installed")
+        pe = pefile.PE(str(DLL))
+        names = sorted(e.name.decode() for e in pe.DIRECTORY_ENTRY_EXPORT.symbols if e.name)
+        self.assertEqual(names, ["VvfpRechargeGodPowersInstalled", "VvfpRechargeGodPowersState", "VvfpStartup"])
+        imports = {i.name.decode() for e in pe.DIRECTORY_ENTRY_IMPORT for i in e.imports if i.name}
+        self.assertEqual(imports & {"LoadLibraryA", "LoadLibraryW", "OutputDebugStringA", "OutputDebugStringW",
+                                    "MessageBoxA", "MessageBoxW", "CreateFileA", "DeleteFileW",
+                                    "MoveFileW", "RegSetValueExW", "Sleep", "CreateThread"}, set())
+        source = (ROOT / "native" / "vvfp_recharge_god_powers" / "vvfp_recharge_god_powers.c").read_text(
+            encoding="utf-8")
+        self.assertNotIn("OutputDebugString", source)
+
+    def test_the_stock_sites(self):
+        """The stock bytes the companion checks, and the code around them it relies on."""
+        if not stock_path(5).is_file():
+            self.skipTest("stock executable not present (inputs/)")
+        exe = stock_path(5).read_bytes()
+        at = lambda va, n: exe[va - 0x400000:va - 0x400000 + n]  # noqa: E731 -- .text is mapped 1:1 in this exe
+        for va, stock in SITES.items():
+            self.assertEqual(at(va, len(stock)), stock, hex(va))
+        # mov edi, eax / add esp, 4 after the Back button's allocation; the Back button: image 0x48, x 40, y 722.
+        self.assertEqual(at(0x44073F, 5), bytes.fromhex("8BF883C404"))
+        # cmp dword [esp+8], 8 / jne / push esi / mov esi, [esp+0x10]: the click message and its id.
+        self.assertEqual(at(0x4415F8, 16), bytes.fromhex("837C2408080F85E5000000568B742410"))
+        # pop esi / xor al, al / pop edi / ret 8.
+        self.assertEqual(at(0x4416E7, 7), bytes.fromhex("5E32C05FC20800"))
+        # The stock purchase's own deduction: neg / push / mov ecx, 0x51D5F8 / call 0x4237B0.
+        self.assertIn(bytes.fromhex("B9F8D55100E8"), at(0x441690, 0x20))
+
+
+@unittest.skipIf(_skip(), _skip() or "")
+class Recharge(unittest.TestCase):
+    maxDiff = None
+
+    def screen(self, mode="collection_progression", *, big=False, start=True, rows=None) -> TechScreen:
+        rows = [ROW] + (["vv5_population_256"] if big else []) if rows is None else rows
+        v = TechScreen(render(5, with_requirements(5, rows), mode))
+        if start:
+            v.export("VvfpStartup", 5, 0)
+            self.assertEqual(v.export("VvfpRechargeGodPowersInstalled"), 1)
+        return v
+
+    def test_the_button_is_made_as_the_back_button_is(self):
+        for mode in MODES:
+            with self.subTest(mode=mode):
+                v = self.screen(mode)
+                v.call(MAKE_SITE, [], regs={"esi": v.screen}, until=MAKE_BACK)
+                self.assertEqual(v.news, [0x14, 0x14], "the Recharge button, then the stock Back button")
+                kinds = [m[0] for m in v.made]
+                self.assertEqual(kinds, ["button", "label", "attach"])
+                button = v.made[0]
+                self.assertEqual(button[2:], (BUTTON_ID, 0x7800 + 0x48, 891, 722, v.screen, 0))
+                self.assertEqual(v.made[1][2], "Recharge")
+                colors = tuple(v.u32(0x4CD2A0 + 4 * i) for i in range(3))
+                self.assertEqual(v.made[1][3:], colors, "the Back button's label colors")
+                self.assertEqual(v.made[2], ("attach", v.screen, button[1]))
+                self.assertNotEqual(v.reg("eax"), button[1], "eax is the Back button's memory, as stock")
+
+    def test_a_purchase_fills_to_the_cap_and_takes_2000(self):
+        cases = [(mode, False) for mode in MODES] + [("immediate_fixed", True)]
+        for mode, big in cases:
+            for energy, cap, tech in ((0, 1000, 2000), (250, 1000, 5000), (999, 1000, 2001), (10, 1680, 123456)):
+                with self.subTest(mode=mode, big=big, energy=energy, cap=cap, tech=tech):
+                    v = self.screen(mode, big=big)
+                    v.village(energy=energy, cap=cap, tech=tech)
+                    self.assertEqual(v.click(BUTTON_ID), 0)
+                    self.assertEqual(v.export("VvfpRechargeGodPowersState", 1), BOUGHT)
+                    self.assertEqual(v.state(), (cap, tech - PRICE))
+                    self.assertEqual(v.sounds, [0x62, 0x60])
+                    self.assertIn("God Powers recharged", v.message())
+                    self.assertEqual(v.u32(MESSAGE + 0x100), 1005)
+
+    def test_again_and_again(self):
+        v = self.screen()
+        v.village(energy=100, cap=1000, tech=7000)
+        for n, tech in enumerate((5000, 3000, 1000), 1):
+            v.put32(v.manager + ENERGY, 100)
+            v.click(BUTTON_ID)
+            self.assertEqual(v.state(), (1000, tech))
+            self.assertEqual(v.export("VvfpRechargeGodPowersState", 0), n)
+        v.put32(v.manager + ENERGY, 100)
+        v.click(BUTTON_ID)
+        self.assertEqual(v.export("VvfpRechargeGodPowersState", 1), POOR)
+        self.assertEqual(v.state(), (100, 1000), "too few tech points: nothing taken")
+
+    def test_nothing_is_taken_when_full_or_poor(self):
+        for energy, cap, tech, answer, words in ((1000, 1000, 9000, FULL, "already full"),
+                                                 (1680, 1680, 9000, FULL, "already full"),
+                                                 (1200, 1000, 9000, FULL, "already full"),
+                                                 (0, 1000, 1999, POOR, "2,000 tech points"),
+                                                 (0, 1000, 0, POOR, "2,000 tech points")):
+            with self.subTest(energy=energy, cap=cap, tech=tech):
+                v = self.screen()
+                v.village(energy=energy, cap=cap, tech=tech)
+                v.click(BUTTON_ID)
+                self.assertEqual(v.export("VvfpRechargeGodPowersState", 1), answer)
+                self.assertEqual(v.state(), (energy, tech))
+                self.assertEqual(v.sounds, [0x62])
+                self.assertIn(words, v.message())
+
+    def test_no_village_no_purchase(self):
+        v = self.screen()
+        v.village(energy=0, cap=1000, tech=9000, there=False)
+        v.click(BUTTON_ID)
+        self.assertEqual(v.export("VvfpRechargeGodPowersState", 1), NO_VILLAGE)
+        self.assertEqual(v.state(), (0, 9000))
+
+    def test_other_ids_are_the_stock_handler(self):
+        """Ids above 12 (and not the button) do nothing; Back (0) and a technology's "?" go on to the stock code."""
+        for id_ in (13, 0x534F, 0x5246, 0x5248):
+            with self.subTest(id=id_):
+                v = self.screen()
+                v.village(energy=0, cap=1000, tech=9000)
+                self.assertEqual(v.click(id_), 0)
+                self.assertEqual(v.state(), (0, 9000))
+                self.assertEqual(v.sounds, [])
+        v = self.screen()
+        v.village(energy=0, cap=1000, tech=9000)
+        v.call(CLICK, [8, 0], ecx=v.screen, until=0x441615)
+        self.assertEqual(v.reg("eip"), 0x441615, "Back goes on to the stock code")
+
+    def test_untouched_when_unticked(self):
+        for mode in MODES:
+            with self.subTest(mode=mode):
+                exe = render(5, with_requirements(5, ["vv5_story_cheat_upgrades"]), mode)
+                for va, stock in SITES.items():
+                    self.assertEqual(exe[va - 0x400000:va - 0x400000 + len(stock)], stock)
+                v = TechScreen(exe)
+                v.village(energy=0, cap=1000, tech=9000)
+                v.click(BUTTON_ID)
+                self.assertEqual(v.state(), (0, 9000))
+
+    def test_the_install_is_refused_on_other_bytes_at_any_site(self):
+        for va, stock in SITES.items():
+            with self.subTest(site=hex(va)):
+                exe = bytearray(render(5, with_requirements(5, [ROW]), "collection_progression"))
+                exe[va - 0x400000 + len(stock) - 1] ^= 0x01
+                v = TechScreen(bytes(exe))
+                v.export("VvfpStartup", 5, 0)
+                self.assertEqual(v.export("VvfpRechargeGodPowersInstalled"), 0)
+                for other, other_stock in SITES.items():
+                    if other != va:
+                        self.assertEqual(v.read(other, len(other_stock)), other_stock, "none written")
+
+    def test_another_game_installs_nothing(self):
+        v = self.screen(start=False)
+        for game in (1, 2, 3, 4):
+            v.export("VvfpStartup", game, 0)
+        self.assertEqual(v.export("VvfpRechargeGodPowersInstalled"), 0)
+        for va, stock in SITES.items():
+            self.assertEqual(v.read(va, len(stock)), stock)
+
+
+if __name__ == "__main__":
+    unittest.main()

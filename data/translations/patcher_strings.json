@@ -76449,6 +76449,61 @@
    "context": "VVFP Story Upgrades.dll",
    "notes": "a patcher window",
    "route": "key"
+  },
+  {
+   "stem": "vvfp.recharge/vvfp_recharge_god_powers.bought",
+   "english": "God Powers recharged: Divine Energy is full. 2,000 tech points were taken.",
+   "games": [
+    "vv5"
+   ],
+   "mechanism": "a",
+   "context": "Recharge God Powers: the Tech screen (\"VVFP Recharge God Powers.dll\")",
+   "notes": "the Tech screen's message line, drawn by the game's text routine; at most 254 bytes",
+   "route": "key"
+  },
+  {
+   "stem": "vvfp.recharge/vvfp_recharge_god_powers.button",
+   "english": "Recharge",
+   "games": [
+    "vv5"
+   ],
+   "mechanism": "a",
+   "context": "Recharge God Powers: the Tech screen (\"VVFP Recharge God Powers.dll\")",
+   "notes": "the Tech screen button's label, drawn by the game's button in its own font; the button is the Back button's picture (93 pixels wide)",
+   "route": "key"
+  },
+  {
+   "stem": "vvfp.recharge/vvfp_recharge_god_powers.full",
+   "english": "Divine Energy is already full. No tech points were taken.",
+   "games": [
+    "vv5"
+   ],
+   "mechanism": "a",
+   "context": "Recharge God Powers: the Tech screen (\"VVFP Recharge God Powers.dll\")",
+   "notes": "the Tech screen's message line, drawn by the game's text routine; at most 254 bytes",
+   "route": "key"
+  },
+  {
+   "stem": "vvfp.recharge/vvfp_recharge_god_powers.poor",
+   "english": "Recharge God Powers costs 2,000 tech points. Not enough tech points.",
+   "games": [
+    "vv5"
+   ],
+   "mechanism": "a",
+   "context": "Recharge God Powers: the Tech screen (\"VVFP Recharge God Powers.dll\")",
+   "notes": "the Tech screen's message line, drawn by the game's text routine; at most 254 bytes",
+   "route": "key"
+  },
+  {
+   "stem": "vvfp.recharge/vvfp_recharge_god_powers.refused",
+   "english": "Divine Energy could not be recharged. No tech points were taken.",
+   "games": [
+    "vv5"
+   ],
+   "mechanism": "a",
+   "context": "Recharge God Powers: the Tech screen (\"VVFP Recharge God Powers.dll\")",
+   "notes": "the Tech screen's message line, drawn by the game's text routine; at most 254 bytes",
+   "route": "key"
   }
  ]
 }
