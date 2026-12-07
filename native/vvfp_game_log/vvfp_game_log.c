@@ -219,7 +219,10 @@ static int resolve_folder(void) {
             break;
         }
     }
-    if (base[0] == 0 || wlen(docs) + wlen(base) + 40 >= MAX_PATH) {
+    /* The folder and the longest file it holds, measured ("\LDW\" and a rolled log's "\ldwLog <n>.txt"); a fixed
+       slack refused legal paths under a long Documents folder. */
+    if (base[0] == 0
+        || wlen(docs) + 5 + wlen(base) + (int)(sizeof(L"\\ldwLog 4294967295.txt") / sizeof(wchar_t)) - 1 >= MAX_PATH) {
         return 0;
     }
     folder[0] = 0;

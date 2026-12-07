@@ -140,6 +140,7 @@
 #include "patcher_files.h"
 #include "save_layout.h"
 #include "per_save.h"
+#include "save_data_path.h"    /* paths measured, never guessed */
 #include "install_sites.h"     /* every site written, or none */
 
 #define VVFP_XC_PARENTAGE_DLL "VVFP VV1 Parentage.dll"
@@ -373,19 +374,19 @@ static int vvfp_xc_approval_path(int game, int slot, wchar_t *path) {
     if (!VVFP_XC_SAVE_FOLDER(folder)) {
         return 0;
     }
-    if (lstrlenW(folder) + 120 > MAX_PATH) {
-        return 0;
-    }
     /* "Log Checks" -- "Cross-Check" in older builds, used where it is, never moved (save_layout.h).
        An approval under BOTH names is acted on under neither: which one the player meant cannot be
-       told, so nothing is repaired without asking and neither file is touched. */
+       told, so nothing is repaired without asking and neither file is touched.  Both paths are measured
+       (save_data_path.h), not guessed from the folder's length. */
     {
         wchar_t old_path[MAX_PATH];
         int in_new, in_old;
-        wsprintfW(path, L"%ls\\Virtual Villagers Fun Patcher Data\\Log Checks\\Virtual Villagers %d Repair Approved - Save %d.dat",
-                  folder, game, slot);
-        wsprintfW(old_path, L"%ls\\Virtual Villagers Fun Patcher Data\\Cross-Check\\Virtual Villagers %d Repair Approved - Save %d.dat",
-                  folder, game, slot);
+        if (!vv_path_format_w(path, 0, L"%ls\\Virtual Villagers Fun Patcher Data\\Log Checks\\Virtual Villagers %d Repair Approved - Save %d.dat",
+                              folder, game, slot)
+            || !vv_path_format_w(old_path, 0, L"%ls\\Virtual Villagers Fun Patcher Data\\Cross-Check\\Virtual Villagers %d Repair Approved - Save %d.dat",
+                                 folder, game, slot)) {
+            return 0;
+        }
         /* "Log Checks" is in the save's own folder now, unless still in the older layout's
            (per_save.h); "Cross-Check" only ever was in the older layout. */
         (void)vv_ps_route_w(path, MAX_PATH, 0);
@@ -758,14 +759,15 @@ static char vvfp_xc_ln_request[VVFP_XC_LN_FILE_MAX + 1];
 /* The slot's Last Names file: `request` 0 the record, 1 the request. */
 static int vvfp_xc_ln_path(int game, int slot, int request, wchar_t *path) {
     wchar_t folder[MAX_PATH];
-    if (!VVFP_XC_SAVE_FOLDER(folder) || lstrlenW(folder) + 120 > MAX_PATH) {
-        return 0;
-    }
-    wsprintfW(path, request
+    /* Measured with the ".tmp" the answer is written through (save_data_path.h), not guessed. */
+    if (!VVFP_XC_SAVE_FOLDER(folder)
+        || !vv_path_format_w(path, VV_TMP_RESERVE, request
               ? L"%ls\\Virtual Villagers Fun Patcher Data\\Last Names\\Virtual Villagers %d Missing Last Names - Save %d.dat"
               : L"%ls\\Virtual Villagers Fun Patcher Data\\Last Names\\Virtual Villagers %d Last Names - Save %d.dat",
-              folder, game, slot);
-    (void)vv_ps_route_w(path, MAX_PATH - 8, 0);   /* the save's own folder, or the older layout's (per_save.h) */
+              folder, game, slot)) {
+        return 0;
+    }
+    (void)vv_ps_route_w(path, MAX_PATH - VV_TMP_RESERVE, 0);   /* the save's own folder, or the older layout's (per_save.h) */
     return 1;
 }
 
@@ -989,8 +991,8 @@ static int vvfp_xc_last_names_answer(int game, int slot, const char *state) {
     HANDLE f;
     DWORD put;
     int i, ok;
-    if (!vvfp_xc_ln_path(game, slot, 1, path) || !VVFP_XC_SAVE_FOLDER(folder)
-        || lstrlenW(folder) + 60 > MAX_PATH) {
+    /* (The folders made below are parts of `path`, which vvfp_xc_ln_path measured.) */
+    if (!vvfp_xc_ln_path(game, slot, 1, path) || !VVFP_XC_SAVE_FOLDER(folder)) {
         return 0;
     }
     if (wcsstr(path, vv_ps_new_stem) != NULL) {

@@ -6,6 +6,7 @@
 #include "village_rename.h"
 #include "log_slot.h"       /* one folder of logs per save slot */
 #include "log_words.h"      /* the Like and Dislike Words boundaries a deleted log leaves behind */
+#include "save_data_path.h"  /* paths measured, never guessed */
 
 #include <windows.h>
 #include <string.h>         /* memcmp, memcpy */
@@ -323,7 +324,8 @@ VV_RESET_STATIC int legacy_subfolder_w(wchar_t *out, const wchar_t *sub) {
     if (out == NULL || sub == NULL || sub[0] == L'\0') {
         return 0;
     }
-    if (!vv_save_folder_w(root, (int)wcslen(sub) + 1 + 64)) {
+    /* Only the folder must fit: every name a caller adds to it is measured where it is added (save_data_path.h). */
+    if (!vv_save_folder_w(root, (int)wcslen(sub) + 1)) {
         return 0;
     }
     wsprintfW(out, L"%ls\\%ls", root, sub);
@@ -334,10 +336,11 @@ VV_RESET_STATIC int legacy_subfolder_w(wchar_t *out, const wchar_t *sub) {
    Fun Patcher Logs\Save <S>\<sub>"), only when it is there; never created. */
 static int own_subfolder_w(wchar_t *out, const wchar_t *slot_sub) {
     wchar_t root[MAX_PATH], old[MAX_PATH];
-    if (out == NULL || slot_sub == NULL || !vv_save_folder_w(root, (int)wcslen(slot_sub) + 1 + 64 + 16)) {
+    if (out == NULL || slot_sub == NULL || !vv_save_folder_w(root, (int)wcslen(slot_sub) + 1)) {
         return 0;
     }
-    /* (vv_save_folder_w has refused a root that leaves no room for the tail and 64 more.) */
+    /* (vv_save_folder_w has refused a root that leaves no room for the tail; the save's own folder is as long as the
+       older layout's, and vv_ps_new_path_w measures it; every name a caller adds is measured where it is added.) */
     lstrcpyW(old, root);
     lstrcatW(old, L"\\");
     lstrcatW(old, slot_sub);
@@ -964,7 +967,7 @@ static int wipe_slot(int game, int slot, const char *village) {
     ZeroMemory(&w, sizeof w);
     w.game = game;
     w.slot = slot;
-    if (!vv_save_folder_w(root, 96)) {
+    if (!vv_save_folder_w(root, 0)) {        /* every path below is joined with wipe_join, which measures it */
         return 0;
     }
     w.root_len = lstrlenW(root);
@@ -1120,7 +1123,7 @@ int vv_reset_slot_state(int game, int slot, const char *village) {
         }
     }
 
-    if (!vv_save_folder_w(folder_w, 64)) {
+    if (!vv_save_folder_w(folder_w, 0)) {   /* every path below is measured where it is built */
         return removed;         /* sidecars done; the logs need the wide form */
     }
 
@@ -1143,23 +1146,27 @@ int vv_reset_slot_state(int game, int slot, const char *village) {
     /* ONE FOLDER OF LOGS PER SAVE SLOT (log_slot.h): the shared folder older builds wrote, and the
        slot's own "...Logs\Save <slot>\Village Statistics" -- each probed, never created. */
     if (legacy_subfolder_w(sub_w, L"Virtual Villagers Fun Patcher Logs\\Village Statistics")) {
-        wsprintfW(path_w, L"%ls\\Village Statistics - Save %d.txt", sub_w, slot);
-        removed += delete_log_w(game, slot, path_w);
+        if (vv_path_format_w(path_w, 0, L"%ls\\Village Statistics - Save %d.txt", sub_w, slot)) {
+            removed += delete_log_w(game, slot, path_w);
+        }
         /* The current log, which replaced the file above. */
-        wsprintfW(path_w, L"%ls\\Village Statistics v2 - Save %d.txt", sub_w, slot);
-        removed += delete_log_w(game, slot, path_w);
+        if (vv_path_format_w(path_w, 0, L"%ls\\Village Statistics v2 - Save %d.txt", sub_w, slot)) {
+            removed += delete_log_w(game, slot, path_w);
+        }
     }
     {
         wchar_t slot_sub[MAX_PATH];
         if (vv_log_rel_w(slot_sub, MAX_PATH, slot, L"Village Statistics") && legacy_subfolder_w(sub_w, slot_sub)) {
             /* The same file the shared folder's sweep removes, no more. */
-            wsprintfW(path_w, L"%ls\\Village Statistics v2 - Save %d.txt", sub_w, slot);
-            removed += delete_log_w(game, slot, path_w);
+            if (vv_path_format_w(path_w, 0, L"%ls\\Village Statistics v2 - Save %d.txt", sub_w, slot)) {
+                removed += delete_log_w(game, slot, path_w);
+            }
         }
         /* ...and in the save's own folder (per_save.h). */
         if (vv_log_rel_w(slot_sub, MAX_PATH, slot, L"Village Statistics") && own_subfolder_w(sub_w, slot_sub)) {
-            wsprintfW(path_w, L"%ls\\Village Statistics v2 - Save %d.txt", sub_w, slot);
-            removed += delete_log_w(game, slot, path_w);
+            if (vv_path_format_w(path_w, 0, L"%ls\\Village Statistics v2 - Save %d.txt", sub_w, slot)) {
+                removed += delete_log_w(game, slot, path_w);
+            }
         }
     }
     /* THE STATISTICS COMPANION'S PER-SLOT DATA. Village Statistics holds the
@@ -1198,7 +1205,7 @@ int vv_reset_slot_state(int game, int slot, const char *village) {
                 int t;
                 for (t = 0; t < 2; ++t) {
                     if ((int)wcslen(folder_w) + 1 + (int)wcslen(DATA_FOLDERS[data]) + 1
-                            + (int)wcslen(DATA_STEMS[data]) + 16 < MAX_PATH) {
+                            + (int)wcslen(DATA_STEMS[data]) + (int)(sizeof(L" 1.dat.tmp") / sizeof(wchar_t)) - 1 < MAX_PATH) {
                         wchar_t digit[2];
                         digit[0] = (wchar_t)(L'0' + slot);
                         digit[1] = L'\0';
@@ -1219,10 +1226,12 @@ int vv_reset_slot_state(int game, int slot, const char *village) {
             if (!legacy_subfolder_w(sub_w, DATA_FOLDERS[data])) {
                 continue;
             }
-            wsprintfW(path_w, L"%ls\\%ls %d.dat", sub_w, DATA_STEMS[data], slot);
-            removed += delete_if_present_w(path_w);
-            wsprintfW(path_w, L"%ls\\%ls %d.dat.tmp", sub_w, DATA_STEMS[data], slot);
-            removed += delete_if_present_w(path_w);
+            if (vv_path_format_w(path_w, 0, L"%ls\\%ls %d.dat", sub_w, DATA_STEMS[data], slot)) {
+                removed += delete_if_present_w(path_w);
+            }
+            if (vv_path_format_w(path_w, 0, L"%ls\\%ls %d.dat.tmp", sub_w, DATA_STEMS[data], slot)) {
+                removed += delete_if_present_w(path_w);
+            }
         }
     }
     /* THE LOST CHILDREN'S ELDER TOTEMS (native/vvfp_vv2_totems): the slot's
@@ -1255,12 +1264,14 @@ int vv_reset_slot_state(int game, int slot, const char *village) {
        wrote, and a file left in a folder nothing writes to any more would
        survive a reset that was meant to clear it. */
     if (legacy_subfolder_w(sub_w, L"VVFP Logs\\Village Statistics")) {
-        wsprintfW(path_w, L"%ls\\Village Statistics - Save %d.txt", sub_w, slot);
-        removed += delete_log_w(game, slot, path_w);
+        if (vv_path_format_w(path_w, 0, L"%ls\\Village Statistics - Save %d.txt", sub_w, slot)) {
+            removed += delete_log_w(game, slot, path_w);
+        }
     }
     /* The pre-move location, probed and cleared but never recreated. */
-    wsprintfW(path_w, L"%ls\\Village Statistics - Save %d.txt", folder_w, slot);
-    removed += delete_log_w(game, slot, path_w);
+    if (vv_path_format_w(path_w, 0, L"%ls\\Village Statistics - Save %d.txt", folder_w, slot)) {
+        removed += delete_log_w(game, slot, path_w);
+    }
     /* THE ROSTER IS NUMBERED BY PAGE, NOT BY SLOT, so it is matched by the
        village header on each page's second line -- every page of the erased
        village, in the current folder and the retired one, and nothing else.
@@ -1428,8 +1439,8 @@ int vv_reset_slot_state(int game, int slot, const char *village) {
                 HANDLE search;
                 wchar_t filter[MAX_PATH];
                 int stem_len = lstrlenW(stem);
-                wsprintfW(filter, L"%ls\\%ls *.txt", sub_w, stem);
-                search = FindFirstFileW(filter, &found);
+                search = vv_path_format_w(filter, 0, L"%ls\\%ls *.txt", sub_w, stem)
+                         ? FindFirstFileW(filter, &found) : INVALID_HANDLE_VALUE;
                 if (search != INVALID_HANDLE_VALUE) {
                     do {
                         const wchar_t *tail;
@@ -1460,8 +1471,8 @@ int vv_reset_slot_state(int game, int slot, const char *village) {
                         if (lstrcmpiW(tail, L".txt") != 0) {
                             continue;
                         }
-                        wsprintfW(path_w, L"%ls\\%ls", sub_w, found.cFileName);
-                        if (log_header_matches(path_w, village)) {
+                        if (vv_path_format_w(path_w, 0, L"%ls\\%ls", sub_w, found.cFileName)
+                            && log_header_matches(path_w, village)) {
                             removed += delete_log_w(game, slot, path_w);
                         }
                     } while (FindNextFileW(search, &found));

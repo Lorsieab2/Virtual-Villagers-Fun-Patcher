@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "companion_sha256": "73DB5912C355FCB88420949E71394F8CFA699B0AFE68E1910D1582C5D974530B",
+  "companion_sha256": "0A96291CA596A91EB6C2D776FF4F6AFD3AB04C514BB238F0B8285F8978FED375",
   "features": [
     {
       "id": "vv1_write_village_statistics",
@@ -18,12 +18,12 @@
         {
           "source": "assets/statistics/VVFP Statistics Export.dll",
           "destination": "VVFP Statistics Export.dll",
-          "sha256": "73DB5912C355FCB88420949E71394F8CFA699B0AFE68E1910D1582C5D974530B"
+          "sha256": "0A96291CA596A91EB6C2D776FF4F6AFD3AB04C514BB238F0B8285F8978FED375"
         },
         {
           "source": "assets/population/VVFP Population Export.dll",
           "destination": "VVFP Population Export.dll",
-          "sha256": "9745765DB06463B1853556BBC5C917A3F86F2D22F030CD7B8EA3FC2BBF7C348E"
+          "sha256": "8E5FB50AC44C80D53685C8FD41D008BBCFCF32F19168F0C8B876504A5225D770"
         }
       ],
       "patches": [
@@ -59,12 +59,12 @@
         {
           "source": "assets/statistics/VVFP Statistics Export.dll",
           "destination": "VVFP Statistics Export.dll",
-          "sha256": "73DB5912C355FCB88420949E71394F8CFA699B0AFE68E1910D1582C5D974530B"
+          "sha256": "0A96291CA596A91EB6C2D776FF4F6AFD3AB04C514BB238F0B8285F8978FED375"
         },
         {
           "source": "assets/population/VVFP Population Export.dll",
           "destination": "VVFP Population Export.dll",
-          "sha256": "9745765DB06463B1853556BBC5C917A3F86F2D22F030CD7B8EA3FC2BBF7C348E"
+          "sha256": "8E5FB50AC44C80D53685C8FD41D008BBCFCF32F19168F0C8B876504A5225D770"
         }
       ],
       "patches": [
@@ -208,12 +208,12 @@
         {
           "source": "assets/statistics/VVFP Statistics Export.dll",
           "destination": "VVFP Statistics Export.dll",
-          "sha256": "73DB5912C355FCB88420949E71394F8CFA699B0AFE68E1910D1582C5D974530B"
+          "sha256": "0A96291CA596A91EB6C2D776FF4F6AFD3AB04C514BB238F0B8285F8978FED375"
         },
         {
           "source": "assets/population/VVFP Population Export.dll",
           "destination": "VVFP Population Export.dll",
-          "sha256": "9745765DB06463B1853556BBC5C917A3F86F2D22F030CD7B8EA3FC2BBF7C348E"
+          "sha256": "8E5FB50AC44C80D53685C8FD41D008BBCFCF32F19168F0C8B876504A5225D770"
         }
       ],
       "patches": [
@@ -279,12 +279,12 @@
         {
           "source": "assets/statistics/VVFP Statistics Export.dll",
           "destination": "VVFP Statistics Export.dll",
-          "sha256": "73DB5912C355FCB88420949E71394F8CFA699B0AFE68E1910D1582C5D974530B"
+          "sha256": "0A96291CA596A91EB6C2D776FF4F6AFD3AB04C514BB238F0B8285F8978FED375"
         },
         {
           "source": "assets/population/VVFP Population Export.dll",
           "destination": "VVFP Population Export.dll",
-          "sha256": "9745765DB06463B1853556BBC5C917A3F86F2D22F030CD7B8EA3FC2BBF7C348E"
+          "sha256": "8E5FB50AC44C80D53685C8FD41D008BBCFCF32F19168F0C8B876504A5225D770"
         }
       ],
       "patches": [
@@ -356,12 +356,12 @@
         {
           "source": "assets/statistics/VVFP Statistics Export.dll",
           "destination": "VVFP Statistics Export.dll",
-          "sha256": "73DB5912C355FCB88420949E71394F8CFA699B0AFE68E1910D1582C5D974530B"
+          "sha256": "0A96291CA596A91EB6C2D776FF4F6AFD3AB04C514BB238F0B8285F8978FED375"
         },
         {
           "source": "assets/population/VVFP Population Export.dll",
           "destination": "VVFP Population Export.dll",
-          "sha256": "9745765DB06463B1853556BBC5C917A3F86F2D22F030CD7B8EA3FC2BBF7C348E"
+          "sha256": "8E5FB50AC44C80D53685C8FD41D008BBCFCF32F19168F0C8B876504A5225D770"
         }
       ],
       "patches": [

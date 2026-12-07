@@ -95,10 +95,10 @@ class ReconcileSource(unittest.TestCase):
         # exactly as village_elders.c's own, never the older layout's alone.
         source = (STATS / "statistics_reconcile.inc").read_text(encoding="utf-8")
         path = body(source, "static int rc_elders_path(")
-        self.assertIn('vv_ps_data_file_w(path, L"Village Elders", name, 64)', path)
+        self.assertIn('vv_ps_data_file_w(path, L"Village Elders", name, VV_PS_STATS_ASIDE_RESERVE)', path)
         self.assertNotIn("vv_save_subfolder_w", path)
         elders = (STATS / "village_elders.c").read_text(encoding="utf-8")
-        self.assertIn('vv_ps_data_file_w(path, L"Village Elders", name, 64)', elders)
+        self.assertIn('vv_ps_data_file_w(path, L"Village Elders", name, VV_PS_STATS_ASIDE_RESERVE)', elders)
 
     def test_a_counter_is_never_lowered(self):
         store = (STATS / "statistics_store.c").read_text(encoding="utf-8")

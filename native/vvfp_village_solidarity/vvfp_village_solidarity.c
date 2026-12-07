@@ -279,7 +279,7 @@ static int vs_log_path(wchar_t *out, int slot, const vs_score_def *def, int *fre
     int n;
     *fresh = 0;
     wsprintfW(sub, L"Virtual Villagers Fun Patcher Logs\\Save %d\\%hs", slot, def->log_folder);
-    if (!vv_save_folder_w(folder, lstrlenW(sub) + 64)) {
+    if (!vv_save_folder_w(folder, 1 + lstrlenW(sub))) {   /* each file's whole path is measured below */
         return 0;
     }
     for (n = 1; n < 10000; ++n) {

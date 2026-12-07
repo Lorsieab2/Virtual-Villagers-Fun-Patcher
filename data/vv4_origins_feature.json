@@ -139,7 +139,7 @@
     {
       "source": "assets/origins/VVFP VV4 Origins Icons.dll",
       "destination": "VVFP VV4 Origins Icons.dll",
-      "sha256": "938B6C3BB58D2D6AEF6B23EE6AA273DD6F76D0E83074C168F5BED960451E6CD2"
+      "sha256": "60F0BFA7FB8C552EA090BA641D2EBE269E77641FCD6E1F9A149CB120541E4C02"
     },
     {
       "source": "assets/vv4_masks/vvfp_mask_atlas.png",
@@ -159,7 +159,7 @@
     {
       "source": "assets/save_reset/VVFP Save Reset.dll",
       "destination": "VVFP Save Reset.dll",
-      "sha256": "4BF6C0334A8BDF2BEF263B5BA452C6B31DD03B6B43802E1543BC115170F3BBAA"
+      "sha256": "D2DF15392EBC6889143BDD0A0142C74F42E7F369DF904EBAD689A980887AD7B8"
     },
     {
       "source": "assets/head_look/VVFP Head Look.dll",

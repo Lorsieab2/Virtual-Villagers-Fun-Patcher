@@ -229,13 +229,16 @@ static int build_output_paths(
        It also belongs in its OWN folder under Virtual Villagers Fun Patcher Logs, beside Tribe
        Population and Births and Conceptions, rather than loose in the save
        folder next to the .ldw files. vv_save_subfolder_w creates every
-       missing component and leaves `reserve` bytes for the caller's own
-       append, which here is the longer of the two tails below. */
+       missing component and leaves `reserve` characters for the caller's own
+       append, which here is the longer of the two tails below, measured exactly
+       (never a guessed slack): every caller's save_id is 1..5, one digit; any
+       other is still length-checked below. */
     /* In the slot's own folder, "...Logs\Save <S>\Village Statistics" (native/shared/log_slot.h);
        the file an older build wrote in the shared folder is left as it is and never written again. */
     wchar_t sub[MAX_PATH];
     if (!vv_log_rel_w(sub, MAX_PATH, save_id >= 1 && save_id <= VV_LOG_SLOTS ? save_id : 0, L"Village Statistics")
-        || !vv_save_subfolder_w(module_path, sub, 64)) {
+        || !vv_save_subfolder_w(module_path, sub,
+                                (int)(sizeof(L"\\Village Statistics v2 - Save 5.tmp") / sizeof(wchar_t)) - 1)) {
         return 0;
     }
     if (_snwprintf_s(
@@ -1447,6 +1450,10 @@ static int living_roster(int game_id, char rows[ROSTER_MAX][ROSTER_ROW]) {
     return count;
 }
 
+/* The room move_aside's name needs after the path, with the NUL (per_save_data.h's convention),
+   measured at its longest: the widest tick count %llu can print and n < 1000. */
+#define MOVE_ASIDE_RESERVE VV_PS_STATS_ASIDE_RESERVE
+
 /* 1 = moved (or nothing to move), 0 = the file is still in place. Never
    replaces an existing file: tries -0, -1, ... until a name is free. */
 static int move_aside(const wchar_t *path, unsigned long long stamp) {
@@ -1482,9 +1489,12 @@ static int g_roster_was_count;        /* rows of g_roster_was read by this save'
 static int roster_paths(int save_id, wchar_t *roster, wchar_t *temporary) {
     wchar_t folder[MAX_PATH], old[MAX_PATH], name[64];
     wchar_t *cut;
+    /* The roster's reserve is exactly what is appended to it: move_aside's name (the temporary is
+       the same length as the roster).  `folder` needs none: `old` is length-checked, and is shorter
+       than the roster's own older-layout path, which vv_ps_data_file_w already measured. */
     if (_snwprintf_s(name, 64, _TRUNCATE, L"Villagers Counted - Save %d.dat", save_id) <= 0
-        || !vv_ps_data_file_w(roster, L"Village Statistics", name, 64)
-        || !vv_save_folder_w(folder, 96)
+        || !vv_ps_data_file_w(roster, L"Village Statistics", name, MOVE_ASIDE_RESERVE)
+        || !vv_save_folder_w(folder, 0)
         || _snwprintf_s(old, MAX_PATH, _TRUNCATE,
                         L"%ls\\Virtual Villagers Fun Patcher Data\\Village Statistics\\Village Roster - Save %d.dat",
                         folder, save_id) <= 0) {
@@ -1641,7 +1651,7 @@ static int commit_roster(int save_id, int changed, int damaged) {
         ok = move_aside(g_store_counters, stamp);
         ok = move_aside(g_store_stews, stamp) && ok;
         if (_snwprintf_s(elders_folder, MAX_PATH, _TRUNCATE, L"Village Elders - Save %d.dat", save_id) > 0
-            && vv_ps_data_file_w(elders, L"Village Elders", elders_folder, 64)) {
+            && vv_ps_data_file_w(elders, L"Village Elders", elders_folder, MOVE_ASIDE_RESERVE)) {
             ok = move_aside(elders, stamp) && ok;
         } else {
             ok = 0;

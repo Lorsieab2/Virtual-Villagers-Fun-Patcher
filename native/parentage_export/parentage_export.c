@@ -1115,6 +1115,17 @@ static int legacy_logs_migrated;
 
 #define BIRTHS_SUB L"Births and Conceptions"
 
+/* THE ROOM A NUMBERED LOG NEEDS AFTER ITS FOLDER, MEASURED -- never a guessed slack.  A fixed
+   reserve refused a legal path under a long OneDrive Documents folder and a long exe name, and the
+   logs were lost.  The longest name a log of `stem` ever gets is "\<stem> 4096.txt": no walk numbers
+   a log past 4096 (select_family_log_file, the migration in build_log_path, highest_log_number).
+   Logs are appended in place, so there is no ".tmp" or set-aside name.  No NUL: vv_save_folder_w's
+   own test leaves room for it. */
+#define LOG_NUMBER_TAIL ((int)(sizeof(L" 4096.txt") / sizeof(wchar_t)) - 1)
+static int log_file_tail(const wchar_t *stem) {
+    return 1 + lstrlenW(stem) + LOG_NUMBER_TAIL;
+}
+
 /* `slot` (1..5) is the save slot of the village the record belongs to: the log is
    "...Logs\Save <slot>\Births and Conceptions\" (native/shared/log_slot.h).  0 (no village
    named) writes the shared folder older builds wrote. */
@@ -1137,11 +1148,11 @@ static int build_log_path(
        vv_save_folder_w resolves the folder the game itself saves into, derived
        from the exe basename so a renamed install follows its own save, and it
        fails rather than falling back to a directory that is not the save.  The
-       reserve covers the longest tail appended below: a backslash, the log
-       name, a space, the number and the NUL. */
-    /* The owner's layout: <save folder>\Virtual Villagers Fun Patcher Logs\Births and Conceptions\.
-       The reserve still covers the longest tail appended below. */
-    if (!vv_log_rel_w(sub, MAX_PATH, slot, BIRTHS_SUB) || !vv_save_subfolder_w(folder, sub, 64)) {
+       reserve is the exact longest tail appended below (log_file_tail): a
+       backslash, the log name, a space, the number and ".txt". */
+    /* The owner's layout: <save folder>\Virtual Villagers Fun Patcher Logs\Births and Conceptions\. */
+    if (!vv_log_rel_w(sub, MAX_PATH, slot, BIRTHS_SUB)
+        || !vv_save_subfolder_w(folder, sub, log_file_tail(g->log_name))) {
         return 0;
     }
     /* MOVE ANY LOGS AN OLDER BUILD LEFT IN THE RETIRED FOLDER.
@@ -1204,7 +1215,9 @@ static int build_log_path(
         wchar_t shared[MAX_PATH];
         shared[0] = L'\0';
         legacy_logs_migrated = 1;
-        if (vv_save_folder_w(root, 96)) {
+        /* No reserve: every path built from `root` below is length-checked, and a log too long
+           to name is one no build could have written. */
+        if (vv_save_folder_w(root, 0)) {
             for (pass = 0; pass < 3; ++pass) {
                 int moved;
                 const wchar_t *stem = g->log_name;
@@ -1247,7 +1260,7 @@ static int build_log_path(
                     continue;   /* nothing of that vintage to migrate */
                 }
                 if (shared[0] == L'\0'
-                    && !vv_save_subfolder_w(shared, VV_LOGS_DIR L"\\" BIRTHS_SUB, 64)) {
+                    && !vv_save_subfolder_w(shared, VV_LOGS_DIR L"\\" BIRTHS_SUB, log_file_tail(g->log_name))) {
                     legacy_logs_migrated = 0;   /* retry next time */
                     return 0;
                 }
@@ -1494,7 +1507,9 @@ static const char *family_marker(int family) {
    both exist, new records go to the new one, and the readers read both. */
 static const wchar_t *deaths_folder(void) {
     wchar_t root[MAX_PATH];
-    return vv_save_folder_w(root, 64) ? vv_layout_dir_rel_w(root, VV_DEATHS_LOGS_OLD, VV_DEATHS_LOGS_DIR)
+    /* No reserve: vv_layout_dir_rel_w measures both names itself and the writer's own folder check
+       (build_family_log_path) measures the log's real tail. */
+    return vv_save_folder_w(root, 0) ? vv_layout_dir_rel_w(root, VV_DEATHS_LOGS_OLD, VV_DEATHS_LOGS_DIR)
                                       : VV_DEATHS_LOGS_DIR;
 }
 
@@ -1531,7 +1546,9 @@ static const wchar_t *family_folder_in(int family, int slot, wchar_t *buffer) {
 static int log_read_folders(const wchar_t *sub, const wchar_t *old_sub, const char *village,
                             wchar_t (*out)[MAX_PATH]) {
     wchar_t root[MAX_PATH];
-    if (!vv_save_folder_w(root, 96)) {
+    /* No reserve: vv_log_read_folders_w and every reader's file name are length-checked, and a
+       folder too long to name holds no log any build wrote. */
+    if (!vv_save_folder_w(root, 0)) {
         return 0;
     }
     return vv_log_read_folders_w(root, sub, old_sub, vv_log_header_slot(village), out, READ_FOLDERS);
@@ -1624,7 +1641,7 @@ static int build_family_log_path(
         return build_log_path(g, slot, file_number, destination);
     }
     stem = family_stem(g, family);
-    if (stem == NULL || !vv_save_subfolder_w(folder, family_folder_in(family, slot, sub), 64)) {
+    if (stem == NULL || !vv_save_subfolder_w(folder, family_folder_in(family, slot, sub), log_file_tail(stem))) {
         return 0;
     }
     return _snwprintf_s(destination, MAX_LOG_PATH, _TRUNCATE,
@@ -2132,11 +2149,14 @@ static int family_number_floor(const struct game_layout *g, int family, int slot
     wchar_t sub[MAX_PATH];
     const wchar_t *stem = family_stem(g, family);
     int n, i, floor = walked, others = 0, written_highest = 0;
-    if (stem == NULL || !vv_save_folder_w(root, 96)
+    /* No reserve on `root`: everything built from it below is length-checked. */
+    if (stem == NULL || !vv_save_folder_w(root, 0)
         || _snwprintf_s(written, MAX_PATH, _TRUNCATE, L"%ls\\%ls", root, family_folder_in(family, slot, sub)) < 0) {
         return walked;
     }
-    (void)vv_ps_route_w(written, MAX_PATH - 64, 0);   /* the folder vv_save_subfolder_w writes (per_save.h) */
+    /* The folder vv_save_subfolder_w writes (per_save.h): routed with the same room the writer
+       keeps (build_family_log_path, select_family_log_file), so both pick the same folder. */
+    (void)vv_ps_route_w(written, MAX_PATH - log_file_tail(stem), 0);
     n = vv_log_read_folders_w(root, family_sub(family), family == LOG_DEATHS ? L"Deaths" : NULL, 0,
                               folders, VV_LOG_READ_MAX);
     for (i = 0; i < n; ++i) {
@@ -2246,7 +2266,8 @@ static int select_family_log_file(
     if (!build_family_log_path(g, family, slot, 1, destination)) {
         return 0;
     }
-    if (!vv_save_subfolder_w(folder, family_folder_in(family, slot, sub), 64)) {
+    /* The same exact room build_family_log_path keeps, so the folder is the one it just made. */
+    if (!vv_save_subfolder_w(folder, family_folder_in(family, slot, sub), log_file_tail(family_stem(g, family)))) {
         return 0;
     }
     ceiling = highest_log_number(family_stem(g, family), folder);
@@ -3234,7 +3255,8 @@ static int count_running_records(const struct game_layout *g, int births) {
     int number;
     int best = 0;
     int f, n;
-    if (stem == NULL || !vv_save_folder_w(root, 96)) {
+    /* No reserve: every path built from `root` below is length-checked. */
+    if (stem == NULL || !vv_save_folder_w(root, 0)) {
         return -1;
     }
     n = vv_log_read_folders_w(root, BIRTHS_SUB, NULL, 0, folders, VV_LOG_READ_MAX);
@@ -6537,14 +6559,17 @@ const struct game_layout *vv_parentage_layout(int game) {
     return layout_of(game);
 }
 
+/* The room build_log_path keeps: every game's births log name is the same length. */
+#define BIRTHS_LOG_TAIL log_file_tail(L"Virtual Villagers 5 Births and Conceptions Log")
+
 int vv_parentage_log_folder(wchar_t *out) {
     return vv_save_subfolder_w(
-        out, L"Virtual Villagers Fun Patcher Logs\\Births and Conceptions", 64);
+        out, L"Virtual Villagers Fun Patcher Logs\\Births and Conceptions", BIRTHS_LOG_TAIL);
 }
 
 /* "...Logs\Save <slot>\Births and Conceptions" (native/shared/log_slot.h), made. */
 int vv_parentage_slot_log_folder(int slot, wchar_t *out) {
     wchar_t sub[MAX_PATH];
-    return vv_log_rel_w(sub, MAX_PATH, slot, BIRTHS_SUB) && vv_save_subfolder_w(out, sub, 64);
+    return vv_log_rel_w(sub, MAX_PATH, slot, BIRTHS_SUB) && vv_save_subfolder_w(out, sub, BIRTHS_LOG_TAIL);
 }
 #endif

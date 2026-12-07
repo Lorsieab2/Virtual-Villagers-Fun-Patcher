@@ -93,9 +93,15 @@ static int vv_log_words_tracked(int game) {
 
 /* The game's boundary file under each name (save_layout.h): "Like and Dislike Words", and an
    older build's "Log Words".  Neither folder is made here. */
+/* The longest tail each kind of boundary file adds to the save folder, measured (a fixed slack refused legal paths
+   under a long Documents folder; the formatting below also refuses a path that does not fit `size`). */
+#define VV_LOG_WORDS_TAIL ((int)sizeof("\\" VV_LOG_WORDS_DIR_A "\\Virtual Villagers 1 Log Words.dat") - 1)
+#define VV_LOG_WORDS_SAVE_TAIL \
+    ((int)sizeof("\\" VV_SAVES_DIR_A "\\Save 1\\Data\\Like and Dislike Words\\Virtual Villagers 1 Log Words.dat") - 1)
+
 static int vv_log_words_paths(int game, char *new_dat, char *old_dat, size_t size) {
     char folder[MAX_PATH];
-    return vv_save_folder(folder, 96)
+    return vv_save_folder(folder, VV_LOG_WORDS_TAIL)
            && _snprintf_s(new_dat, size, _TRUNCATE, "%s\\" VV_LOG_WORDS_DIR_A "\\Virtual Villagers %d Log Words.dat",
                           folder, game) > 0
            && _snprintf_s(old_dat, size, _TRUNCATE, "%s\\" VV_LOG_WORDS_OLD_A "\\Virtual Villagers %d Log Words.dat",
@@ -121,7 +127,7 @@ static int vv_log_words_name_slot(const char *name) {
 
 static int vv_log_words_save_path(int game, int slot, char *out, size_t size) {
     char folder[MAX_PATH];
-    return vv_save_folder(folder, 160)
+    return vv_save_folder(folder, VV_LOG_WORDS_SAVE_TAIL)
            && _snprintf_s(out, size, _TRUNCATE, "%s\\" VV_SAVES_DIR_A "\\Save %d\\Data\\Like and Dislike Words\\"
                           "Virtual Villagers %d Log Words.dat", folder, slot, game) > 0;
 }
@@ -132,7 +138,7 @@ static int vv_log_words_save_path(int game, int slot, char *out, size_t size) {
 static int vv_log_words_path(int game, char *out, size_t size) {
     char folder[MAX_PATH], old_dat[MAX_PATH];
     const char *sub;
-    if (!vv_log_words_paths(game, out, old_dat, size) || !vv_save_folder(folder, 96)) {
+    if (!vv_log_words_paths(game, out, old_dat, size) || !vv_save_folder(folder, VV_LOG_WORDS_TAIL)) {
         return 0;
     }
     sub = vv_layout_dir_rel_a(folder, VV_LOG_WORDS_OLD_A, VV_LOG_WORDS_DIR_A);

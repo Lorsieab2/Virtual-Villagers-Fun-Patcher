@@ -1032,17 +1032,19 @@ int vvs_build_paths(int game_id, int save_id, wchar_t *counters, wchar_t *stews)
     }
     counters[0] = L'\0';
     stews[0] = L'\0';
-    /* 32 covers the longest tail the helpers append: ".unreadable-99" + ".tmp".  Each file is in the
+    /* The reserve is the longest name appended to these paths, measured (per_save_data.h): the statistics
+       companion's set-aside name when a new village moves them aside (32 covered only this file's own
+       ".unreadable-99" and ".tmp", so a long save folder could never commit a new village).  Each file is in the
        save's own "Virtual Villagers Fun Patcher\Save <S>\Data\<kind>\" now, unless still in the older
        layout's folder (native/shared/per_save_data.h). */
     if (_snwprintf_s(name, 64, _TRUNCATE, L"Village Statistics - Save %d.dat", save_id) < 0
-        || !vv_ps_data_file_w(counters, L"Village Statistics", name, 32)) {
+        || !vv_ps_data_file_w(counters, L"Village Statistics", name, VV_PS_STATS_ASIDE_RESERVE)) {
         counters[0] = L'\0';
         return 0;
     }
     if (g->stew_herbs != 0) {
         if (_snwprintf_s(name, 64, _TRUNCATE, L"Stew Discoveries - Save %d.dat", save_id) < 0
-            || !vv_ps_data_file_w(stews, L"Stew Discoveries", name, 32)) {
+            || !vv_ps_data_file_w(stews, L"Stew Discoveries", name, VV_PS_STATS_ASIDE_RESERVE)) {
             stews[0] = L'\0';
             return 0;
         }

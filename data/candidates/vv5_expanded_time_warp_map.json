@@ -26,7 +26,7 @@
   "companion": {
     "source": "data/candidates/VVFP VV5 Task9 Origins Icons.dll",
     "destination": "VVFP Origins Icons.dll",
-    "sha256": "7FCCF0A9F3C6F0540BE05155033B210E7B02E7AED82B96536C109DECEA780042",
+    "sha256": "65A60ECEBF378A619867403B9D200F13A2813D23167E5335561C92D07C6A96C5",
     "size": 1908224
   },
   "dependency": "vv5_enable_origins_exclusive_features",

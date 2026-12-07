@@ -1489,7 +1489,7 @@ static void rv_each_file(const ce_adapter *a, const wchar_t *folder, void (*visi
     WIN32_FIND_DATAW found;
     HANDLE find;
     int count = 0, i, j;
-    if (lstrlenW(folder) + 8 >= MAX_PATH) {
+    if (lstrlenW(folder) + 6 >= MAX_PATH) {      /* "\*.txt", measured */
         return;
     }
     lstrcpyW(pattern, folder);
@@ -1500,7 +1500,7 @@ static void rv_each_file(const ce_adapter *a, const wchar_t *folder, void (*visi
     }
     do {
         if (!(found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && count < RV_FILES
-            && lstrlenW(folder) + lstrlenW(found.cFileName) + 2 < MAX_PATH) {
+            && lstrlenW(folder) + 1 + lstrlenW(found.cFileName) < MAX_PATH) {   /* "\<name>", measured */
             lstrcpyW(names[count], found.cFileName);
             numbers[count] = rv_file_number(found.cFileName);
             ++count;
@@ -1539,7 +1539,7 @@ static void rv_each_log(const ce_adapter *a, int slot, const wchar_t *sub, const
     static wchar_t folders[VV_LOG_READ_MAX][MAX_PATH];
     wchar_t root[MAX_PATH];
     int n, k, shared;
-    if (slot < 1 || slot > 5 || !vv_save_folder_w(root, 120)) {
+    if (slot < 1 || slot > 5 || !vv_save_folder_w(root, 0)) {   /* every folder and file below is measured */
         return;
     }
     n = vv_log_read_folders_w(root, sub, old_sub, slot, folders, VV_LOG_READ_MAX);
