@@ -217,6 +217,43 @@ class OriginsChangesBetweenSaves(unittest.TestCase):
         self.assertEqual(kind.decided, 1)
         self.assertIn(f"  To: {T2}\n", kind.inserts[0].line)
 
+    def daily_file(self, folder: Path, game: int, starts: list[datetime]) -> Path:
+        """"VVFP Cause of Death.dll"'s Daily Changes file as its first save writes it, before any record."""
+        import struct
+        path = save_layout.route(folder, sc.DAILY_FILE.format(game=game, slot=1))
+        path.parent.mkdir(parents=True, exist_ok=True)
+        data = bytearray(struct.pack("<6IQ", sc.DAILY_MAGIC, 1, game, len(starts), 0, 0, 0))
+        for when in starts:
+            entry = bytearray(sc.DAILY_ENTRY)
+            ft = int((when - datetime(1601, 1, 1)).total_seconds()) * 10_000_000
+            struct.pack_into("<Q", entry, sc.DAILY_FROM, ft)
+            data += entry
+        path.write_bytes(bytes(data))
+        return path
+
+    def test_from_the_companions_first_save_both_backfills_leave_the_days_to_it(self):
+        """The Daily Changes file is there from the companion's first save; its first record waits for the game
+        day to end, and will tell everything since the save its day began at.  A Repair run in between must not
+        tell it too.  A snapshot a moment before the day's start is that save."""
+        game = 4
+        grown = [11, 20, 30, 40, 50]
+        snaps = [snapshot(game, T1, bystanders(game, 1, 0) + [person(game, 1, "Ana", 500, 3, 4)]),
+                 snapshot(game, T2, bystanders(game, 1, 1) + [person(game, 1, "Ana", 360, 3, 4)]),
+                 snapshot(game, T3, bystanders(game, 1, 2)[:2] + [person(game, 12, "Kai2", 462, 9, 10, grown),
+                                                                  person(game, 1, "Ana", 300, 3, 4)])]
+        folder = self.village(game, snaps, births=f"{VILLAGE}\n\nConception 1\n  Mother: Ana\n  Father: Kai0\n\n")
+        self.assertEqual(self.kind(folder, game).decided, 2, "both Ana's drops, with no companion yet")
+        self.assertEqual(self.kind(folder, game, sc.KIND_ID).decided, 1)
+        # The companion's day began at the T2 save (its From is a second after the snapshot's time).
+        self.daily_file(folder, game, [datetime(2026, 12, 1, 10, 10, 1), datetime(2026, 12, 1, 10, 15, 0)])
+        kind = self.kind(folder, game)
+        self.assertEqual(kind.decided, 1, [i.line for i in kind.inserts])
+        self.assertIn(f"  To: {T2}\n", kind.inserts[0].line)
+        self.assertEqual(self.kind(folder, game, sc.KIND_ID).decided, 0, "Kai2's T2 -> T3 is the companion's")
+        # A file that cannot be read: no pair is known to be untold, so none is added.
+        self.daily_file(folder, game, []).write_bytes(b"not a daily file")
+        self.assertEqual(self.kind(folder, game).decided, 0)
+
     def test_both_backfills_into_a_new_log_share_one_header(self):
         game = 1
         grown = [12, 20, 30, 40, 50]

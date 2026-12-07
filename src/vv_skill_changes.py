@@ -16,7 +16,9 @@ NEVER:
   * New Believers' Devotion (faith: logged on its own);
   * a pair where every skill is 100 in the later snapshot and one of them rose to it: an Origins mastery, which its
     own records tell;
-  * a pair from the earliest Daily changes record of the village on: the companion's records tell those;
+  * a pair from the save the companion's own days began at on (the earliest Daily changes From, or the Daily Changes
+    file its first save writes, before any record: daily_file_start; a snapshot a moment before is that save):
+    the companion's records tell those;
   * a pair a "Changes between saves" record already tells (the same name, From and To): running it again adds
     nothing.
 A save is only read; the slot's own Births and Conceptions log is appended to through Repair Saves & Logs' own writer
@@ -38,6 +40,7 @@ from __future__ import annotations
 import re
 import struct
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import vv_log_tools as tools
@@ -56,6 +59,18 @@ MASTERY = 100
 FAITH = "Devotion"                      # New Believers' sixth skill: faith, logged on its own
 _SKILL_LINE = re.compile(r"^    (\S+)\s+(-?\d+)\s*$")
 _DATE = re.compile(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}")
+_DATE_FORMAT = "%Y-%m-%d %H:%M:%S"
+# "VVFP Cause of Death.dll"'s Daily Changes file (native/vvfp_cause_of_death/cod_daily.inc): every villager's day
+# so far, kept at each save from the first save the companion made -- before the first Daily changes record, which
+# waits for the game day to end.
+DAILY_FILE = (layout.DATA + r"\Daily Changes\Virtual Villagers {game} Daily Changes - Save {slot}.dat")
+DAILY_MAGIC = 0x31434456               # 'VDC1'
+DAILY_HEADER = 32
+DAILY_ENTRY = 304                      # sizeof(struct daily_entry)
+DAILY_FROM = 40                        # its u64 `from`: when the day began for them (FILETIME, local time)
+# A Daily changes From and a Village History snapshot of the same save are written by two companions a moment
+# apart: a snapshot this close before a From is that save.
+SAME_SAVE = timedelta(seconds=10)
 
 
 def skills_of(block, game: int) -> list[tuple[str, int]]:
@@ -110,6 +125,62 @@ def pairs(before: list, after: list) -> list[tuple]:
     return out
 
 
+def _filetime(value: int) -> datetime | None:
+    try:
+        return datetime(1601, 1, 1) + timedelta(microseconds=value // 10) if value > 0 else None
+    except OverflowError:
+        return None
+
+
+def daily_file_start(folder: Path, game: int, slot: int) -> tuple[bool, datetime | None]:
+    """(whether the slot has a Daily Changes file, the earliest day it keeps begins).  The file is written at
+    the companion's first save, so it is there from the start of what its records will tell, before any record
+    is (the first waits for the game day to end).  A file that cannot be read is there with no start: then
+    nothing after the first snapshot is known to be untold."""
+    found = layout.both_places(Path(folder), DAILY_FILE.format(game=game, slot=slot))
+    if not found:
+        return False, None
+    starts = []
+    for path in found:
+        try:
+            data = path.read_bytes()
+            magic, _version, file_game, count = struct.unpack_from("<4I", data, 0)
+        except (OSError, struct.error):
+            continue
+        if magic != DAILY_MAGIC or file_game != game or len(data) != DAILY_HEADER + count * DAILY_ENTRY:
+            continue
+        for k in range(count):
+            when = _filetime(struct.unpack_from("<Q", data, DAILY_HEADER + k * DAILY_ENTRY + DAILY_FROM)[0])
+            if when is not None:
+                starts.append(when)
+    return True, min(starts) if starts else None
+
+
+def _as_time(text: str | None) -> datetime | None:
+    m = _DATE.search(text or "")
+    return datetime.strptime(m.group(0), _DATE_FORMAT) if m else None
+
+
+def companion_start(folder: Path, game: int, slot: int, first_record: str | None) -> tuple[bool, datetime | None]:
+    """When "VVFP Cause of Death.dll"'s own days begin for this village: (whether it has begun at all, the
+    earliest moment known -- a Daily changes record's From, or the Daily Changes file's earliest day).  Begun
+    with no moment known (an unreadable file): every pair of saves may be its."""
+    there, start = daily_file_start(folder, game, slot)
+    record = _as_time(first_record)
+    if record is not None and (start is None or record < start):
+        start = record
+    return there or record is not None, start
+
+
+def told_by_companion(begun: bool, start: datetime | None, before_date: str) -> bool:
+    """A pair of saves from `before_date` on is the companion's to tell: its days began at or before that save
+    (a snapshot a moment before a From is the same save: SAME_SAVE)."""
+    if not begun:
+        return False
+    when = _as_time(before_date)
+    return start is None or when is None or when >= start - SAME_SAVE
+
+
 def _written(folder: Path, game: int, slot: int) -> tuple[set[tuple], str | None]:
     """The (name, from, to) of every Changes between saves record of the village, and the earliest day a Daily
     changes record of it begins (None: none yet)."""
@@ -143,13 +214,14 @@ def find(folder: Path, game: int, slot: int) -> list[Change]:
     if len(snaps) < 2:
         return []
     told, first = _written(folder, game, slot)
+    begun, start = companion_start(folder, game, slot, first)
     out: list[Change] = []
     for i in range(len(snaps) - 1):
         before, after = snaps[i], snaps[i + 1]
         if not before or not after:
             continue
-        if first is not None and before[0].date >= first:
-            break                       # the companion's own records tell the days from its first one on
+        if told_by_companion(begun, start, before[0].date):
+            break                       # the companion's own days (its file, then its records) tell these
         for s, t in pairs(before, after):
             old = dict(skills_of(s.block, game))
             new = skills_of(t.block, game)

@@ -27,9 +27,10 @@ everybody alike.
 
 NEVER: a pair a recovered record already tells (the same heading, name, From and To: running it again adds nothing);
 a change an Origins upgrade's own record already tells (the same villager and the same new value, within those two
-saves); a pair from the earliest Daily changes record of the village on (the companions log those days
-themselves).  A save is only read; the slot's own Births and Conceptions log is appended to through Repair Saves &
-Logs' own writer (copied first); a record already written always stands.
+saves); a pair from the save the companions' own days began at on (vv_skill_changes.companion_start: the Daily
+Changes file or the earliest Daily changes record; their own records tell those).  A save is only read; the slot's
+own Births and Conceptions log is appended to through Repair Saves & Logs' own writer (copied first); a record
+already written always stands.
 
 THE RECORD, laid out as "VVFP Parentage Export.dll" lays out its own:
 
@@ -189,13 +190,14 @@ def find(folder: Path, game: int, slot: int) -> list[Change]:
     if len(snaps) < 2:
         return []
     recovered, live, first = _told(folder, game, slot)
+    begun, start = sc.companion_start(folder, game, slot, first)
     out: list[Change] = []
     for i in range(len(snaps) - 1):
         before, after = snaps[i], snaps[i + 1]
         if not before or not after:
             continue
-        if first is not None and before[0].date >= first:
-            break                       # the companions' own records tell the days from their first one on
+        if sc.told_by_companion(begun, start, before[0].date):
+            break                       # from the companions' first save on, their own records tell it
         step = _step(before, after)
         for s, t, level in matches(before, after):
             found: list[Change] = []
