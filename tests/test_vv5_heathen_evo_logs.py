@@ -90,8 +90,11 @@ class TookTheRole(unittest.TestCase):
         records = self.took(role=14, export="VvfpCauseHeathenRetired", kind=RETIRED)
         self.assertEqual(len(records), 1)
         self.assertEqual((records[0]["Age"], records[0]["Role"]), ("900", "Heathen Master Scientist"))
-        self.assertEqual(self.took(role=13, export="VvfpCauseHeathenRetired", kind=RETIRED), [],
-                         "the Chief never retires (the owner)")
+        # The owner, 2026-12-06: once his own puzzle is solved the Chief is an ordinary Heathen too and may retire
+        # (Heathen Aging retires him only then), so his retirement is logged like any other.
+        chief = self.took(role=13, export="VvfpCauseHeathenRetired", kind=RETIRED)
+        self.assertEqual(len(chief), 1)
+        self.assertEqual(chief[0]["Role"], self.took(role=13)[0]["Role"], "the Chief's own role name")
         self.assertEqual(self.took(heathen=False, role=5, export="VvfpCauseHeathenRetired", kind=RETIRED), [])
 
     def masked(self, *, heathen: bool = True, skill: int = 0, worn: int = 1) -> list[dict]:
