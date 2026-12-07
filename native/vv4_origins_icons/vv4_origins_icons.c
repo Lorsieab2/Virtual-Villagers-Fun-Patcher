@@ -1504,7 +1504,7 @@ static void vv4_log_barrel_refunded(int price);   /* with the Origins records, b
 static void vv4_br_withdrawn(void) {
     int price = vv4_br_price();
     vv_paid_withdrawn(4, vv_captured_save_slot());
-    /* vv_br_due has just cancelled the Barrel and given its price back: one "Village changed" record. */
+    /* vv_br_due has just canceled the Barrel and given its price back: one "Village changed" record. */
     vv4_log_barrel_refunded(price > 0 ? price : 0);
 }
 static const vv_barrel_refund_game VV4_BARREL_REFUND = {
@@ -2012,10 +2012,10 @@ static void vv4_log_collections(int row, int before, int after) {
     vv4_log_village(vv4_log_name(0, row), what, vv4_log_tech_before, confirmed);
 }
 
-/* A Barrel of Babies that could never arrive was cancelled and its `price` given back
+/* A Barrel of Babies that could never arrive was canceled and its `price` given back
    (native/shared/barrel_refund.h: the tech points already hold the refund). */
 static void vv4_log_barrel_refunded(int price) {
-    vv4_log_village("Barrel of Babies", "  Barrel of Babies: on its way -> cancelled (nobody left to receive it)\n",
+    vv4_log_village("Barrel of Babies", "  Barrel of Babies: on its way -> canceled (nobody left to receive it)\n",
                     vv4_log_tech() - price, 1);
 }
 
@@ -2544,7 +2544,7 @@ static INT_PTR CALLBACK upgrade_dialog(
                 if (MessageBoxA(window, msg,
                         g_villager_menu ? "Villager Upgrades" : "Origins Upgrades",
                         MB_OKCANCEL | MB_ICONQUESTION | VV_MB_FRONT) != IDOK) {
-                    vv4_log_row = -1;   /* cancelled: nothing awaits a result */
+                    vv4_log_row = -1;   /* canceled: nothing awaits a result */
                     return TRUE; /* Cancel: stay in the menu. */
                 }
                 /* Before any write for this row (the corrupted-skill repair

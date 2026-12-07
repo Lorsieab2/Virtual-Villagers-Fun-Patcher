@@ -1989,7 +1989,8 @@ static int read_log_header_read(const wchar_t *path, char *out, size_t size, int
         || strncmp(line, "Age changed", 11) == 0 || strncmp(line, "Skills changed", 14) == 0
         || strncmp(line, "Likes and dislikes changed", 26) == 0 || strncmp(line, "Health changed", 14) == 0
         || strncmp(line, "Job changed", 11) == 0 || strncmp(line, "Village changed", 15) == 0
-        || strncmp(line, "Time warp", 9) == 0
+        || strncmp(line, "Time warp", 9) == 0 || strncmp(line, "Daily changes", 13) == 0
+        || strncmp(line, "Changes between saves", 21) == 0
         || vv_is_birth_heading(line)) {
         *read = 1;
         fclose(file);
@@ -6551,9 +6552,11 @@ __declspec(dllexport) int __stdcall VillagerChangesLogged(int game_id, unsigned 
     return 1;
 }
 
-/* Write what changed in each villager since VillagerChangesBegin, "Changed by: `changed_by`", and forget
-   the copy.  The number of records written (0: nothing changed, or no copy was kept). */
-__declspec(dllexport) int __stdcall VillagerChangesEnd(int game_id, const char *changed_by) {
+/* Write what changed in the villager of table slot `only` (every villager: -1) since VillagerChangesBegin,
+   "Changed by: `changed_by`", and forget the copy.  The number of records written (0: nothing changed, or no
+   copy was kept).  A feature that knows whom it changed names them, so another villager's everyday change
+   in between is never written as the feature's. */
+__declspec(dllexport) int __stdcall VillagerChangesEndSlot(int game_id, const char *changed_by, int only) {
     const struct game_layout *g;
     const struct change_fields *c;
     const unsigned char *records;
@@ -6579,7 +6582,8 @@ __declspec(dllexport) int __stdcall VillagerChangesEnd(int game_id, const char *
         char name_was[MAX_NAME_BYTES], name_now[MAX_NAME_BYTES];
         char lines[1024], a[PREFERENCE_TEXT_MAX], b[PREFERENCE_TEXT_MAX];
         unsigned int told;
-        if (*(const unsigned char *)(was + g->active) != 1 || *(const unsigned char *)(now + g->active) != 1
+        if ((only >= 0 && slot != (unsigned int)only)
+            || *(const unsigned char *)(was + g->active) != 1 || *(const unsigned char *)(now + g->active) != 1
             || vv_lookalike(g->stride, now)) {
             continue;
         }
@@ -6657,6 +6661,11 @@ __declspec(dllexport) int __stdcall VillagerChangesEnd(int game_id, const char *
     }
     changes_table[game_id] = NULL;
     return written;
+}
+
+/* Write what changed in every villager since VillagerChangesBegin (VillagerChangesEndSlot, every slot). */
+__declspec(dllexport) int __stdcall VillagerChangesEnd(int game_id, const char *changed_by) {
+    return VillagerChangesEndSlot(game_id, changed_by, -1);
 }
 
 static void vv_note_save_names(int game_id) {

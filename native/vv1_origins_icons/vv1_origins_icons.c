@@ -4190,7 +4190,7 @@ int __stdcall ShowOriginsPermanentChangeConfirm(
             is_detail ? "Villager Upgrades" : "Origins Upgrades",
             MB_OKCANCEL | MB_ICONQUESTION | MB_TOPMOST | MB_SETFOREGROUND
         ) != IDOK) {
-        vv1_log_row = -1;                /* cancelled: nothing awaits a result */
+        vv1_log_row = -1;                /* canceled: nothing awaits a result */
         return 0;
     }
     /* Before any of the executable's writes for this row: the villagers as

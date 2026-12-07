@@ -827,11 +827,18 @@ static int vv3_story_recharge_clicked(HWND dialog) {
    ShowOriginsVillageWideResult); the others -- the Villager Details rows, Full Heal / Cure All and the two
    Collections rows -- show the payload's own result box with no call back here.  For those, a thread timer
    set at the confirmation fires in the first message loop after the payload's write (its result box, or the
-   game's own loop), and the menu's next opening settles too: each looks at what the row changes and ends it
-   only when that changed.
+   game's own loop): it looks at what the row changes and ends it only when that changed.
+
+   ONLY WHOM THE ROW CHANGED.  The game goes on between the confirmation and the settle, so another villager's
+   everyday change (a year older, health going up or down) must never be written as the row's.  A Villager
+   Details row changes one villager, in a way everyday life never does (younger, 18 at once, every skill 100,
+   new likes or dislikes): that villager alone is written (VillagerChangesEndSlot), and when no one villager
+   changed so, nothing is.  The menu's next opening (the Details loop reopens it at once) settles a Details or
+   Collections row the timer missed, the same way; a village-wide row it never settles: only its timer or
+   result, right after the change, can tell what that row changed in everyone.
 
    The confirmed row is remembered until it is settled: a result for any other row never ends it, a refused
-   or no-change purchase ends nothing, and the next opening of the menu settles it before anything else.
+   or no-change purchase ends nothing.
    Without the Parentage Export every call does nothing. */
 #define VV3_LOG_GAME 3
 #define VV3_LOG_TECH 0x00582644u        /* the tech points the menus charge */
@@ -852,6 +859,14 @@ static int vv3_log_flag_before;         /* the doubler's bit when it was confirm
 static int vv3_log_found_before;        /* collectibles found when it was confirmed */
 static unsigned int vv3_log_sig_before; /* the villagers' changeable fields when it was confirmed */
 static UINT_PTR vv3_log_timer;          /* the settle timer, 0 none */
+/* Each record's age, skills, likes and dislikes when a Villager Details row was confirmed (vv3_log_target). */
+static struct {
+    int active;
+    int age;
+    int skills[5];
+    int prefs[6];
+} vv3_log_before[256];
+static unsigned int vv3_log_before_bound;
 
 /* The rows' names as the player sees them on the buttons (English). */
 static const char *vv3_log_name(int is_detail, int row) {
@@ -897,6 +912,80 @@ static unsigned int vv3_log_villager_sig(void) {
     return h;
 }
 
+/* The fields a Villager Details row changes, of every record, as they are now. */
+static void vv3_log_keep_records(void) {
+    unsigned int bound = *(volatile unsigned int *)(UINT_PTR)VV3_SLOT_BOUND_PTR;
+    const unsigned char *rec = (const unsigned char *)(UINT_PTR)VV3_RECORD_BASE;
+    unsigned int i;
+    int k;
+    vv3_log_before_bound = 0u;
+    if (vv3_population_manager() == 0u || bound == 0u || bound > 256u) {
+        return;
+    }
+    for (i = 0; i < bound; ++i, rec += VV3_RECORD_STRIDE) {
+        vv3_log_before[i].active = rec[VV3_OFF_ACTIVE] != 0;
+        vv3_log_before[i].age = *(const int *)(rec + VV3_LOG_AGE);
+        for (k = 0; k < 5; ++k) {
+            vv3_log_before[i].skills[k] = *(const int *)(rec + VV3_LOG_SKILLS + 4 * k);
+        }
+        for (k = 0; k < 6; ++k) {
+            vv3_log_before[i].prefs[k] = *(const int *)(rec + VV3_LOG_LIKES + 4 * k);
+        }
+    }
+    vv3_log_before_bound = bound;
+}
+
+/* The one record a Villager Details row changed: younger, or older by more than a moment's ageing (Set Age to
+   18), every skill now 100 with one raised, or new likes or dislikes -- what everyday life never does.  -1
+   when no record, or more than one, changed so. */
+static int vv3_log_target(void) {
+    unsigned int bound = *(volatile unsigned int *)(UINT_PTR)VV3_SLOT_BOUND_PTR;
+    const unsigned char *rec = (const unsigned char *)(UINT_PTR)VV3_RECORD_BASE;
+    unsigned int i;
+    int k, found = -1;
+    if (vv3_log_before_bound == 0u || bound != vv3_log_before_bound || vv3_population_manager() == 0u) {
+        return -1;
+    }
+    for (i = 0; i < bound; ++i, rec += VV3_RECORD_STRIDE) {
+        int age = *(const int *)(rec + VV3_LOG_AGE);
+        int grew = age - vv3_log_before[i].age;
+        int mastered = 1, raised = 0, prefs = 0;
+        if (!vv3_log_before[i].active || rec[VV3_OFF_ACTIVE] == 0) {
+            continue;
+        }
+        for (k = 0; k < 5; ++k) {
+            int skill = *(const int *)(rec + VV3_LOG_SKILLS + 4 * k);
+            mastered &= skill == 100;
+            raised |= skill != vv3_log_before[i].skills[k];
+        }
+        for (k = 0; k < 6; ++k) {
+            prefs |= *(const int *)(rec + VV3_LOG_LIKES + 4 * k) != vv3_log_before[i].prefs[k];
+        }
+        if (grew < 0 || grew > 1 || (mastered && raised) || prefs) {
+            if (found >= 0) {
+                return -1;                  /* two villagers: not one row's */
+            }
+            found = (int)i;
+        }
+    }
+    return found;
+}
+
+/* End a confirmed row: a Villager Details row writes only the villager it changed (nothing when none is
+   certain); a village-wide row, everyone. */
+static void vv3_log_end(int is_detail, int row) {
+    if (is_detail) {
+        int target = vv3_log_target();
+        if (target >= 0) {
+            vv_change_log_end_slot(VV3_LOG_GAME, vv3_log_name(is_detail, row), target);
+        } else {
+            vv_change_log_end(VV3_LOG_GAME, NULL);          /* forgets the copy, writes nothing */
+        }
+        return;
+    }
+    vv_change_log_end(VV3_LOG_GAME, vv3_log_name(is_detail, row));
+}
+
 /* The collectibles found (ids 52..99, the ones the Collections rows set and clear). */
 static int vv3_log_found(void) {
     int id, n = 0;
@@ -922,7 +1011,7 @@ static int vv3_log_take(int is_detail, int row) {
 /* The confirmed row's result: it ran, so what it changed in the villagers is written. */
 static void vv3_log_villagers_changed(int is_detail, int row) {
     if (vv3_log_take(is_detail, row)) {
-        vv_change_log_end(VV3_LOG_GAME, vv3_log_name(is_detail, row));
+        vv3_log_end(is_detail, row);
     }
 }
 
@@ -966,8 +1055,9 @@ static void vv3_log_village_removed(int row) {
     vv3_log_village(row, what, 0, 0);
 }
 
-/* The rows whose result the payload shows itself: settled by what they change. */
-static void vv3_log_settle(void) {
+/* The rows whose result the payload shows itself: settled by what they change.  `reopened`: the menu's next
+   opening, which never settles a village-wide row (see above). */
+static void vv3_log_settle(int reopened) {
     int row = vv3_log_row;
     int is_detail = vv3_log_detail;
     if (vv3_log_timer != 0) {
@@ -979,8 +1069,12 @@ static void vv3_log_settle(void) {
     }
     vv3_log_row = -1;
     if (is_detail || (row >= 5 && row <= 8)) {
-        if (vv3_log_villager_sig() != vv3_log_sig_before) {
-            vv_change_log_end(VV3_LOG_GAME, vv3_log_name(is_detail, row));
+        if (reopened && !is_detail) {
+            vv_change_log_end(VV3_LOG_GAME, NULL);          /* forgets the copy, writes nothing */
+        } else if (vv3_log_villager_sig() != vv3_log_sig_before) {
+            vv3_log_end(is_detail, row);
+        } else {
+            vv_change_log_end(VV3_LOG_GAME, NULL);
         }
     } else if (row == 9 || row == 10) {
         int found = vv3_log_found();
@@ -1000,7 +1094,7 @@ static VOID CALLBACK vv3_log_timer_proc(HWND window, UINT message, UINT_PTR id, 
     KillTimer(NULL, id);
     if (id == vv3_log_timer) {
         vv3_log_timer = 0;
-        vv3_log_settle();
+        vv3_log_settle(0);
     }
 }
 
@@ -1022,6 +1116,9 @@ static void vv3_log_confirmed(int is_detail, int row) {
     vv3_log_sig_before = 0u;
     if (is_detail || (row >= 5 && row <= 8)) {
         vv3_log_sig_before = vv3_log_villager_sig();
+        if (is_detail) {
+            vv3_log_keep_records();
+        }
         vv_change_log_begin(VV3_LOG_GAME);
     }
     /* Every row: a refusal the payload shows itself ("Not enough tech points.") is settled there too. */
@@ -1213,7 +1310,7 @@ static int show_upgrade_menu(int villager_menu, int dialog_state) {
     int result;
     /* A row confirmed at the last opening is settled before anything else
        (the Villager Details menu reopens right after its row ran). */
-    vv3_log_settle();
+    vv3_log_settle(1);
     /* Story / Cheat Upgrades: this game has no per-frame companion tick, so
        the companion is installed here, before any price is shown or charged
        (every purchase and the Pick Island Event go through this menu). */

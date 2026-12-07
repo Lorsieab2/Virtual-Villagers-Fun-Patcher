@@ -120,4 +120,17 @@ static int vv_change_log_end(int game, const char *changed_by) {
     return end != NULL ? end(game, changed_by) : 0;
 }
 
+/* vv_change_log_end for the villager of table slot `slot` only (the one the feature changed): another villager's
+   everyday change since the begin is never written as the feature's.  Without that export nothing is written. */
+typedef int (__stdcall *vv_change_end_slot_fn)(int, const char *, int);
+static int vv_change_log_end_slot(int game, const char *changed_by, int slot) {
+    static vv_change_end_slot_fn end;
+    static int looked;
+    if (!looked) {
+        looked = 1;
+        end = (vv_change_end_slot_fn)vv_change_log_proc("VillagerChangesEndSlot");
+    }
+    return end != NULL ? end(game, changed_by, slot) : vv_change_log_end(game, NULL);
+}
+
 #endif

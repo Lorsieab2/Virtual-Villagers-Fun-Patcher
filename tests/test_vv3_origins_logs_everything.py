@@ -13,7 +13,9 @@ The Secret City's Upgrades menu is this companion's dialog: the player's OK on a
 and the executable's payload then makes the change.  Here the dialog procedure itself is run (WM_INITDIALOG, the
 Buy click and the OK), the menu export returns the confirmed row, and the test stands in for the payload's write.
 Rows whose result the payload shows itself (the Villager Details rows, Full Heal / Cure All, the Collections
-rows) are settled by the companion's thread timer -- fired here by hand -- or at the menu's next opening.
+rows) are settled by the companion's thread timer -- fired here by hand -- or, for a Villager Details or
+Collections row, at the menu's next opening.  A Villager Details row writes only the villager it changed
+(VillagerChangesEndSlot): another villager's everyday change before the settle is never the row's.
 
 What is proved:
 
@@ -82,6 +84,8 @@ class Game:
         self.kept: bytes | None = None
         self.timers: list[tuple[int, int]] = []           # (id, procedure) set
         self.ended: int | None = None
+        self.end_slots: list[int] = []                    # the slot each VillagerChangesEndSlot named
+        self.forgot = 0                                   # ends with no name: the copy forgotten, nothing written
         h = p.api_handlers
         for name, pop in QUIET.items():
             h[name] = lambda q, pop=pop: (0, pop)
@@ -92,6 +96,7 @@ class Game:
         h["VirtualAlloc"] = lambda q: (0, 16)
         if parentage:
             WriteVillageRecord(p, {"VillagerChangesBegin": self._begin, "VillagerChangesEnd": self._end,
+                                   "VillagerChangesEndSlot": self._end_slot,
                                    "WriteVillageWideRecord": self._wide})
         p.mu.mem_map(0x6E0000, 0x1000)                     # the patch's own .vv3md page (pending flags, slot)
         p.put32(BOUND, 8)                                  # two villagers, room for a barrel
@@ -130,10 +135,21 @@ class Game:
         return 1, 4
 
     def _end(self, q):
+        if q.arg(1) == 0:
+            self.forgot += 1
+            self.kept = None
+            return 0, 8
         now = self.p.read(self.kai, STRIDE)
         self.calls.append(("end", q.arg(0), q.cstring(q.arg(1)), self.kept is not None and self.kept != now))
         self.kept = None
         return 1, 8
+
+    def _end_slot(self, q):
+        now = self.p.read(self.kai, STRIDE)
+        self.calls.append(("end", q.arg(0), q.cstring(q.arg(1)), self.kept is not None and self.kept != now))
+        self.end_slots.append(q.arg(2))
+        self.kept = None
+        return 1, 12
 
     def _wide(self, q):
         self.calls.append(("wide", q.arg(0), q.arg(1), q.cstring(q.arg(2))))
@@ -254,6 +270,40 @@ class VillagerRowsBeginAndEnd(unittest.TestCase):
                 g.fire_timer()
                 g.reopen()
                 self.assertEqual(len(g.calls), 2, "settled once")
+
+    def test_a_details_row_writes_only_the_villager_it_changed(self):
+        """Review of #961: between the result and the settle the game goes on; Lani a year older and her health
+        down must never be written as Kai's Grant Youth."""
+        lani = Game.record(1)
+        for settle in ("timer", "reopen"):
+            with self.subTest(settle):
+                g = Game()
+                self.confirm(g, 1, 0, "Grant Youth")
+                g.p.put32(g.kai + AGE, 100)                # the payload's write
+                g.p.put32(lani + AGE, 801)                 # everyday life before the settle
+                g.p.put32(lani + HEALTH, 90)
+                g.fire_timer() if settle == "timer" else g.reopen()
+                self.assertEqual(g.calls[1:], [("end", 3, "Grant Youth", True)])
+                self.assertEqual(g.end_slots, [0], "Kai alone")
+
+    def test_a_details_row_with_only_everyday_changes_writes_nothing(self):
+        g = Game()
+        self.confirm(g, 1, 0, "Grant Youth")
+        g.p.put32(Game.record(1) + AGE, 801)               # only a year older: no villager the row changed
+        g.p.put32(Game.record(1) + HEALTH, 90)
+        g.fire_timer()
+        self.assertEqual(g.calls[1:], [])
+        self.assertEqual(g.forgot, 1, "the copy is forgotten")
+
+    def test_a_village_wide_row_is_never_settled_at_the_next_opening(self):
+        """Full Heal's timer missed: by the next opening the game has gone on, so nothing is written."""
+        g = Game()
+        g.p.put32(g.kai + HEALTH, 40)
+        self.confirm(g, 0, 5, "Full Heal / Cure All")
+        g.p.put32(g.kai + HEALTH, 100)
+        g.reopen()
+        self.assertEqual(g.calls[1:], [])
+        self.assertEqual(g.forgot, 1)
 
     def test_villager_details_rows_end_in_the_payloads_result_box(self):
         g = Game()

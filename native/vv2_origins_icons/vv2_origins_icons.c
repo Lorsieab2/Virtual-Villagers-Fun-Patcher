@@ -978,7 +978,7 @@ int __stdcall ConfirmVV2Upgrade(int action) {
             GetForegroundWindow(), message, vv2_result_title(action),
             MB_OKCANCEL | MB_ICONQUESTION | MB_TOPMOST | MB_SETFOREGROUND
         ) != IDOK) {
-        vv2_log_action = -1;             /* cancelled: nothing awaits a result */
+        vv2_log_action = -1;             /* canceled: nothing awaits a result */
         return 0;
     }
     /* Before any of the executable's writes for this row: the villagers as

@@ -602,7 +602,7 @@ class TheBarrelRefundIsLogged(unittest.TestCase):
         self.assertIn("vv4_log_barrel_refunded(price > 0 ? price : 0);", withdrawn)
         refunded = src[src.index("static void vv4_log_barrel_refunded(int price) {"):]
         refunded = refunded[:refunded.index("\n}\n")]
-        self.assertIn('"  Barrel of Babies: on its way -> cancelled (nobody left to receive it)\\n"', refunded)
+        self.assertIn('"  Barrel of Babies: on its way -> canceled (nobody left to receive it)\\n"', refunded)
         self.assertIn("vv4_log_tech() - price, 1", refunded, "the tech points before the refund -> after")
         shared = (ROOT / "native" / "shared" / "barrel_refund.h").read_text(encoding="utf-8")
         due = shared[shared.index("static int __cdecl vv_br_due("):]
