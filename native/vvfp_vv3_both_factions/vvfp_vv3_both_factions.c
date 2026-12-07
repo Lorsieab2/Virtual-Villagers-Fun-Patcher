@@ -494,6 +494,33 @@ static void __cdecl on_purchase(int id) {
     }
 }
 
+/* ---- the log ------------------------------------------------------------- */
+
+/* Everything is logged (the owner, 2026-12-06: "everything is important and must be logged for everything
+   in all vv and vf games"): a level of the second faction -- what only this row lets a village buy -- is one
+   "Village changed" record in the Births and Conceptions log (native/shared/village_change_log.h), the level
+   and the tech points old -> new.  The first faction's levels are the stock game's own purchases.  Without
+   "VVFP Parentage Export.dll" nothing is written. */
+#include "../shared/village_change_log.h"
+
+/* After the game's own level-up at NOTE_SITE: `id` the technology bought, `charge` the stock purchase's
+   negated price (edi, already added to the tech points by 0x427130 at 0x4657D0). */
+static void __cdecl vv3_log_faction_bought(int id, int charge) {
+    char lines[256];
+    int now = *(volatile int *)(uintptr_t)TECH_POINTS;
+    int was = now - charge;
+    if ((id != NATURE && id != MAGIC) || id != g_secondary || level(id) < 1) {
+        return;
+    }
+    wsprintfA(lines, "  %s level: %d -> %d\n", id == NATURE ? "Faction of Nature" : "Faction of Magic",
+              level(id) - 1, level(id));
+    if (was != now) {
+        wsprintfA(lines + lstrlenA(lines), "  Tech points: %d -> %d\n", was, now);
+    }
+    lstrcatA(lines, "  Changed by: Both Factions: Nature and Magic\n");
+    vv_change_log_village(VV3_GAME, VV_KIND_VILLAGE, lines);
+}
+
 /* ---- the both-herb recipes ---------------------------------------------- */
 
 typedef void (__fastcall *achieve_fn)(void *achievements, void *unused, int id);
@@ -710,7 +737,8 @@ static __declspec(naked) void load_stub(void) {
     }
 }
 
-/* At NOTE_SITE: esi = the technology bought. */
+/* At NOTE_SITE: esi = the technology bought, edi = its negated price (charged at 0x4657D0); after the
+   level-up, a second faction's level is logged. */
 static __declspec(naked) void note_stub(void) {
     __asm {
         pushad
@@ -722,6 +750,12 @@ static __declspec(naked) void note_stub(void) {
         mov ecx, 0x582618
         mov eax, 0x426FD0
         call eax
+        pushad
+        push edi
+        push esi
+        call vv3_log_faction_bought
+        add esp, 8
+        popad
         push 0x4657E0
         ret
     }
