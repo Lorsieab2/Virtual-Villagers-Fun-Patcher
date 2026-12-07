@@ -469,6 +469,15 @@
       ]
     },
     {
+      "ids": ["vv1_all_children_collect", "vv2_all_children_collect", "vv3_all_children_collect", "vv4_all_children_collect", "vv5_all_children_collect"],
+      "guide": [
+        "Off by default; Owner's Defaults ticks it. Nothing to set: pick up a child and drop it on a mushroom or collectible as usual.",
+        "At that moment every child gets one of the item, exactly once each, as the game's own pickup gives it, and only that item leaves the island.",
+        "The other children with empty hands then run over and carry it to the store. That run is only for show: if it is interrupted, they keep what they got.",
+        "Dropping an adult is the game's own pickup. Not yet seen in a running game."
+      ]
+    },
+    {
       "ids": ["vv5_heathen_mommy_puzzle"],
       "guide": [
         "New villages start with the Heathen Mommy: a Heathen mother with a nursing baby.",

@@ -469,6 +469,11 @@ CASES = [
     Case("Children Play", "assets/children_play/VVFP Children Play.dll", (1, 2, 3, 4, 5),
          lambda g: [f"vv{g}_children_play"],
          lambda m, g: (m.export("VvfpStartup", g, 0), m.export("VvfpChildrenPlayInstalled"))[1]),
+    # All Children Collect a Dropped-On Item (all five games): the drop's item job calls (A New Home, The Lost
+    # Children) or the item dispatcher call and the collectible manager's three vtable entries (the later games).
+    Case("All Children Collect", "assets/all_children_collect/VVFP All Children Collect.dll", (1, 2, 3, 4, 5),
+         lambda g: [f"vv{g}_all_children_collect"],
+         lambda m, g: (m.export("VvfpStartup", g, 0), m.export("VvfpAllChildrenCollectInstalled"))[1]),
     # Change Sex and Gender Presentation (all five games): every read of the sex field in the villager draw routines.
     Case("Gender Presentation", "assets/gender_presentation/VVFP Gender Presentation.dll", (1, 2, 3, 4, 5),
          lambda g: [f"vv{g}_gender_presentation"],

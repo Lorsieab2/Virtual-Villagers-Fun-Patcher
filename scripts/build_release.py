@@ -182,6 +182,8 @@ FILES = [
     "assets/sharp_picture/VVFP Sharp Picture.dll",
     # Big Game Window (A New Home .. The Tree of Life): the companion.
     "assets/big_window/VVFP Big Window.dll",
+    # All Children Collect a Dropped-On Item (all five games): the companion.
+    "assets/all_children_collect/VVFP All Children Collect.dll",
     # Fix Vanilla Bugs (all five games): no frozen picture after a maximized or full screen window comes back.
     "assets/window_restore/VVFP Window Restore.dll",
     # Fix Vanilla Bugs (all five games): the mouse in full screen and bigger windows (started by Window Restore).
@@ -427,6 +429,12 @@ FILES = [
     "data/vv2_big_window_feature.json",
     "data/vv3_big_window_feature.json",
     "data/vv4_big_window_feature.json",
+    # All Children Collect a Dropped-On Item (all five games).
+    "data/vv1_all_children_collect_feature.json",
+    "data/vv2_all_children_collect_feature.json",
+    "data/vv3_all_children_collect_feature.json",
+    "data/vv4_all_children_collect_feature.json",
+    "data/vv5_all_children_collect_feature.json",
     # 0.1-10x Tech Cost (all five games; scripts/build_tech_cost_multiplier_features.py).
     "data/vv1_tech_cost_multiplier_feature.json",
     "data/vv2_tech_cost_multiplier_feature.json",
