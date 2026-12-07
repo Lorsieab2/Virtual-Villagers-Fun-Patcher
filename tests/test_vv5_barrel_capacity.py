@@ -196,11 +196,15 @@ class BarrelCavePlacementTests(unittest.TestCase):
         """
         page, page_va, _layouts = self._page()
         counter_calls = self._calls(page, page_va, 0x4944C0)
+        # Two calls, both in the one shared routine: the 150-slot modes' total
+        # demand against the cap, and the physical-record check where the gate
+        # counts believers (stock, the 256 build).
         self.assertEqual(
             len(counter_calls),
-            1,
+            2,
             "the occupancy counter should be called from one shared routine",
         )
+        self.assertLess(max(counter_calls) - min(counter_calls), 0x60)
         # barrel_room itself is called once per capacity check.
         room_va = None
         for offset in counter_calls:
@@ -226,7 +230,7 @@ class BarrelCavePlacementTests(unittest.TestCase):
         # match rather than a real one.
         prologue = page.find(b"QRV")   # push ecx / push edx / push esi
         self.assertNotEqual(prologue, -1, "barrel_room's prologue is not in the page")
-        decoded = list(md.disasm(page[prologue:prologue + 160], page_va + prologue))
+        decoded = list(md.disasm(page[prologue:prologue + 224], page_va + prologue))
         def immediate(text: str):
             # capstone prints small immediates in decimal ("eax, 3") and larger
             # ones in hex, so accept either and reject register operands.
@@ -244,12 +248,27 @@ class BarrelCavePlacementTests(unittest.TestCase):
             and second.mnemonic == "cmp"
             and second.op_str == "eax, esi"
         ]
+        # Twice against the maximum: the 150-slot modes' total demand, or the
+        # believers and the babies they carry (then the physical records).
         self.assertEqual(
             reserved,
-            [CHILDREN],
+            [CHILDREN, CHILDREN],
             f"the shipped capacity check must reserve exactly {CHILDREN} slots "
             f"before comparing against the maximum; found {reserved}",
         )
+
+    def test_the_believer_gate_counts_believers_and_physical_records(self) -> None:
+        """Stock's and the 256 build's gate compare the believers and the babies
+        they carry (0x4713F0 on the manager the game's own `mov ecx` at 0x4426F6
+        loads), so Heathens never take a believer's place; the three children
+        must then fit in the physical records (the slot count at 0x41F1E6).
+        A 150-slot mode's helper (`call 0x4944C0` at 0x494506) keeps the total
+        demand.  Emulated end to end in test_vv5_population_256."""
+        page, page_va, _layouts = self._page()
+        self.assertEqual(len(self._calls(page, page_va, 0x4713F0)), 1)
+        self.assertIn(b"\x8b\x0d" + struct.pack("<I", 0x4426F7), page)
+        self.assertIn(b"\x80\x3d" + struct.pack("<I", 0x494506) + b"\xe8", page)
+        self.assertIn(b"\x3b\x05" + struct.pack("<I", 0x41F1E6), page)
 
     def test_both_cap_forms_are_read(self) -> None:
         """Stock keeps `add esi, 0x5A`; the modes jump to the helper.

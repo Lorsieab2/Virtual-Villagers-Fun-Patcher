@@ -940,6 +940,48 @@ class HeathensNeverTakeABelieversPlaceTests(unittest.TestCase):
             with self.subTest(believers=believers, heathens=heathens):
                 self.assertEqual(self._room(image, believers, heathens, 0), room)
 
+    def test_origins_barrel_counts_believers_and_physical_records(self):
+        """The Origins Barrel of Babies' pre-check (the Task9 page's barrel_room) counts what the gate counts:
+        the believers and the babies they carry against the cap, and room for its three children in the 256
+        records.  It counted every record against the cap, so Heathens refused a Barrel there was room for."""
+        import pefile
+        from vv5_population_256_harness import FEATURE
+
+        build = next(b for b in vfp.load_builds() if b.id == "vv5")
+        table = (
+            # mode, collections, believers, Heathens, room for three
+            ("collection_progression", 0, 138, 100, True),    # cap 241, 238 records: three of 256 free
+            ("collection_progression", 0, 238, 0, True),      # 238 + 3 = 241, the cap
+            ("collection_progression", 0, 239, 0, False),     # 239 + 3 > 241
+            ("collection_progression", 0, 150, 90, True),     # 240 records: was refused, Heathens counted
+            ("collection_progression", 2, 150, 103, True),    # 253 records: three of 256 free
+            ("collection_progression", 2, 150, 104, False),   # 254 records: only two free
+            ("immediate_fixed", 0, 253, 0, True),             # 253 + 3 = 256
+            ("immediate_fixed", 0, 254, 0, False),
+            ("immediate_fixed", 0, 100, 150, True),           # 250 records, 100 believers
+            ("immediate_fixed", 0, 100, 154, False),          # 254 records
+        )
+        images = {}
+        for mode, collections, believers, heathens, room in table:
+            if mode not in images:
+                data, _ = vfp.render_patched_bytes(EXE, build, mode, [FEATURE, "vv5_enable_origins_exclusive_features"])
+                image = bytes(data)
+                pe = pefile.PE(data=image, fast_load=True)
+                starts = [image.find(bytes.fromhex(p)) for p in ("51525631F66A68B9C8BF4D00", "51525633F66A68B9C8BF4D00")]
+                start = max(starts)
+                self.assertGreater(start, 0, "barrel_room is not in the page")
+                images[mode] = (image, 0x400000 + pe.get_rva_from_offset(start))
+            image, barrel_room = images[mode]
+            with self.subTest(mode=mode, collections=collections, believers=believers, heathens=heathens):
+                m = Machine(image)
+                for i in range(believers):
+                    m.villager(i)
+                for i in range(believers, believers + heathens):
+                    m.villager(i, heathen=1)
+                found = {0x68: collections > 0, 0x50: collections > 1}
+                m.stub(0x414690, lambda mm, found=found: (int(found[mm.arg(0)]), 4))
+                self.assertEqual(bool(m.call(barrel_room) & 0xFF), room)
+
     def test_cap_helper_compares_ebx(self):
         for mode, base in (("collection_progression", 241), ("immediate_fixed", 0x5A)):
             with self.subTest(mode=mode):

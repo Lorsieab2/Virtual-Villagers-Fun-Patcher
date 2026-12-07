@@ -1614,12 +1614,37 @@ static int vv5_barrel_has_room_for_three(void) {
         return 1;               /* unrecognised form -> claim nothing */
     }
 
+    /* What the installed gate counts.  A 150-slot population mode's helper
+       compares the total slot demand (`call 0x4944C0` at 0x494506); stock and
+       the 256 build compare the believers and the babies they carry
+       (0x4713F0 on the manager the game's own `mov ecx` at 0x4426F6 loads),
+       so Heathens never take a believer's place -- and there the three
+       children must also fit in the physical records (the slot count at
+       0x41F1E6: 150, or 256). */
+    if (*(volatile unsigned char *)(UINT_PTR)0x472C49 == 0xE9
+        && *(volatile unsigned char *)(UINT_PTR)0x494506 == 0xE8) {
+        __asm {
+            mov eax, 0x4944C0
+            call eax
+            mov current, eax
+        }
+        return (current + 3u <= maximum) ? 1 : 0;
+    }
+    __asm {
+        mov ecx, dword ptr ds:[0x4426F7]
+        mov eax, 0x4713F0
+        call eax
+        mov current, eax
+    }
+    if (current + 3u > maximum) {
+        return 0;
+    }
     __asm {
         mov eax, 0x4944C0
         call eax
         mov current, eax
     }
-    return (current + 3u <= maximum) ? 1 : 0;
+    return (current + 3u <= *(volatile unsigned int *)(UINT_PTR)0x41F1E6) ? 1 : 0;
 }
 
 /* Why a Tech-menu row is blocked, or BLOCK_NONE.
