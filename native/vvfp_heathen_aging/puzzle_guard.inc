@@ -173,6 +173,18 @@ static void pg_keep(unsigned char *r) {
         }
         *(int *)(r + R_LITTER) = 1;
     } else if (i32(r, R_PREGNANT) != 0 || i32(r, R_LITTER) != 0) {
+        if (i32(r, R_PREGNANT) != 0) {
+            /* A real pregnancy ends without a birth: its Conception is closed with a "Lost before birth" record
+               (the owner, 2026-12-06: everything is logged). */
+            HMODULE cause = GetModuleHandleA(HE_CAUSE_DLL);
+            he_baby_lost_fn lost = cause != NULL
+                ? (he_baby_lost_fn)(void *)GetProcAddress(cause, HE_BABY_LOST_EXPORT) : NULL;
+            int litter = i32(r, R_LITTER);
+            if (lost != NULL) {
+                lost(5, rec_index(r), litter == 2 || litter == 3 ? litter : 1,
+                     "the puzzle Heathen was put back to their stock state; never born");
+            }
+        }
         *(int *)(r + R_PREGNANT) = 0;
         *(int *)(r + R_LITTER) = 0;
         ((tc1_fn)(UINT_PTR)G_CARRY)(r, NULL, -1);
