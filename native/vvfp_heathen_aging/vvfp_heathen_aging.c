@@ -2627,8 +2627,10 @@ static int __cdecl unit(unsigned char *record) {
             }
         }
         if (g_life != NULL) {
-            /* (the Chief and the Masters, real or for show, stay out of the even share of jobs) */
-            int life = g_life(record, HE_LIFE_UNIT | row | (row != 0 && held_role(record) != 0 ? HE_LIFE_HELD : 0));
+            /* (only the Chief, real or for show, is protected and stays out of the even share of jobs: the owner,
+               2026-12-05, after a solve the replacements live by "the same rules as the normal heathens", and
+               "The Chief: never retires and dies only of old age" -- a Master, real or for show, is not held) */
+            int life = g_life(record, HE_LIFE_UNIT | row | (row != 0 && held_role(record) == 13 ? HE_LIFE_HELD : 0));
             if (row != 0 && (life & HE_LIFE_DIES) != 0 && living(record)) {
                 /* an ordinary Heathen's last point, of disease or starvation (Heathen Life's DEATHS AND THE FOOD) */
                 (void)gone(record, HA_DIED, (life & HE_LIFE_STARVED) != 0 ? CAUSE_STARVATION : CAUSE_DISEASE);
@@ -2829,6 +2831,26 @@ int __stdcall VvfpHeathenAgingCoupleOf(int index) {
         answer = partner != NULL ? rec_index(partner) : -1;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         answer = -1;
+    }
+    return answer;
+}
+
+/* heathen_evo.h section 3: 1 when the Heathens in records `a` and `b` may embrace by the Heathen conception rule
+   (heathen_tribe.inc's pick_pair: both free to embrace, a woman who could conceive and a man, not kin, and either a
+   couple or one of them titled Parent), else 0.  Asks only; Heathen Life's look-only embraces follow it (the owner,
+   2026-12-05). */
+int __stdcall VvfpHeathenAgingMayEmbrace(int a, int b) {
+    int answer = 0;
+    if (!g_installed || !g_evo || a < 0 || b < 0 || a == b || (unsigned int)a >= g_slots || (unsigned int)b >= g_slots
+        || a >= 256 || b >= 256) {
+        return 0;
+    }
+    __try {
+        const unsigned char *ra = rec_at(a), *rb = rec_at(b);
+        answer = free_to_embrace(ra) && free_to_embrace(rb) && baby_pair(ra, rb)
+            && (partner_of(ra) == rb || titled_parent(ra) || titled_parent(rb));
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        answer = 0;
     }
     return answer;
 }
