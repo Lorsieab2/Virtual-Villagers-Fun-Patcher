@@ -87,11 +87,11 @@
   "source_bindings": {
     "builder": {
       "path": "scripts/build_expanded_time_warp.py",
-      "source_text_sha256": "C61CFB161E50EF177F4DA5B7DF54889347F5BB2A20E47EB058ECD83E03DBC563"
+      "source_text_sha256": "3C6897CD008355CF0D276D7CC2B7C3F479458257A8961CB1FB73E875042D8297"
     },
     "task9_builder": {
       "path": "scripts/build_vv5_task9_native_actions.py",
-      "source_text_sha256": "4EB7468C4C6F28921F03C056DAF9AFD33A659F357AA198B0EBBABE0D3C4BE427"
+      "source_text_sha256": "30CBC3E6AAF142B143FE126DE9B6568F2711D4B033C657422D7482B92D0F59A8"
     },
     "task9_companion_c": {
       "path": "native/vv5_task9_origins/vv5_task9_origins.c",

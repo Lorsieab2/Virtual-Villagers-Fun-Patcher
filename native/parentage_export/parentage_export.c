@@ -6559,8 +6559,9 @@ const struct game_layout *vv_parentage_layout(int game) {
     return layout_of(game);
 }
 
-/* The room build_log_path keeps: every game's births log name is the same length. */
-#define BIRTHS_LOG_TAIL log_file_tail(L"Virtual Villagers 5 Births and Conceptions Log")
+/* The room build_log_path keeps: every game's births log name is the same length.  (Split in two so the one
+   literal of each name stays in its game's descriptor above.) */
+#define BIRTHS_LOG_TAIL log_file_tail(L"Virtual Villagers 5 " L"Births and Conceptions Log")
 
 int vv_parentage_log_folder(wchar_t *out) {
     return vv_save_subfolder_w(

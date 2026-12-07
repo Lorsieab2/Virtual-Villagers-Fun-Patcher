@@ -3,7 +3,7 @@ shrine to the ancestors suddenly empty???").
 
 THE CAUSE.  The companions built "<Documents>\\LDW\\<exe base>\\Virtual Villagers Fun Patcher\\Save <S>\\Data\\<folder>\\
 <file>" after a guess at its length: `lstrlen(docs) + lstrlen(exe base) + 160 >= MAX_PATH - 27` refused it.  The owner's
-Documents is OneDrive's ("C:\\Users\\Owner\\OneDrive\\Documents", 33 characters) and the 256 Villagers build's executable
+Documents is OneDrive's (33 characters with a five-letter user name) and the 256 Villagers build's executable
 is "Virtual Villagers - New Believers - Modded 256" (46): 33 + 46 + 160 = 239 >= 233, so New Believers' Shrine to the
 Ancestors ("VVFP Heathen Mausoleum.dll"), Heathen Aging and Heathen Life never wrote their files -- although the real
 path is about 175 characters.  Every Heathen grave was gone at the next load.  The path is now built and measured
@@ -27,8 +27,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tests"))
 
-OWNER_DOCS = "C:\\Users\\Owner\\OneDrive\\Documents"
-DOWNLOADS = "C:\\Users\\Owner\\Downloads\\VV5 Preview 2026-12-06 Heathen Rules v3\\"
+USERS = "C:\\Users\\"                       # joined at run time: no user's folder is written into the repo
+OWNER_DOCS = USERS + "Mabel" + "\\OneDrive\\Documents"     # 33 characters, a five-letter user name
+DOWNLOADS = USERS + "Mabel" + "\\Downloads\\VV5 Preview 2026-12-06 Heathen Rules v3\\"
 BASES = {
     3: "Virtual Villagers - The Secret City - Modded 256",
     4: "Virtual Villagers - The Tree of Life - Modded 256",
@@ -204,7 +205,7 @@ class TreeOfLifeYellowFruit(unittest.TestCase):
             self.assertIn(path, t.files.files, list(t.files.files))
 
 
-LONG_USER_DOCS = "C:\\Users\\" + "A" * 40 + "\\OneDrive\\Documents"     # a 40-character Windows user name
+LONG_USER_DOCS = USERS + "A" * 40 + "\\OneDrive\\Documents"     # a 40-character Windows user name
 
 
 @unittest.skipIf(not HAVE, "the emulated companions' tests could not be imported")
@@ -295,6 +296,9 @@ BIRTHS = "\\Virtual Villagers Fun Patcher Logs\\Save 1\\Births and Conceptions\\
 STATS_LOG = "\\Virtual Villagers Fun Patcher Logs\\Save 1\\Village Statistics\\Village Statistics v2 - Save 1.txt"
 OWN_STATS_LOG = "\\Virtual Villagers Fun Patcher\\Save 1\\Logs\\Village Statistics\\Village Statistics v2 - Save 1.txt"
 TOTEMS = "\\Virtual Villagers Fun Patcher\\Save 1\\Data\\Elder Totems\\ElderTotems.dat"
+DEATHS_LOG = "\\Virtual Villagers Fun Patcher\\Save 1\\Logs\\Deaths and Disappearances\\" \
+             "Virtual Villagers 5 Deaths Log 1.txt"
+GRAVE_MASKS = "\\Virtual Villagers Fun Patcher\\Save 1\\Data\\Grave Masks\\Grave Masks - Save 1.dat"
 
 SITES = [
     _site("Story / Origins purchases (paid_purchases.h)", "native/shared/paid_purchases.h",
@@ -336,6 +340,12 @@ SITES = [
     _site("The Lost Children's Elder Totems (vvfp_vv2_totems.c)", "native/vvfp_vv2_totems/vvfp_vv2_totems.c",
           'sizeof(".another-village-4294967295-999"))', "#define VV_PS_RESERVE_TOTEMS 40",
           lambda f: f + len(TOTEMS) + 40 < MAX_PATH, _fits(TOTEMS, len(".another-village-4294967295-999"))),
+    _site("Grave Masks: the Deaths logs it reads (vvfp_grave_masks.c)", "native/vvfp_grave_masks/vvfp_grave_masks.c",
+          'sizeof("\\\\Virtual Villagers 5 Deaths Log 4294967295.txt")', "base_path(base, 160)",
+          lambda f: f + 3 + 160 < MAX_PATH, _fits(DEATHS_LOG)),
+    _site("Grave Masks: its own file (vvfp_grave_masks.c)", "native/vvfp_grave_masks/vvfp_grave_masks.c",
+          'vv_save_data_path(slot, "Grave Masks", "Grave Masks - Save %d.dat", GM_RESERVE', "120 + GM_RESERVE",
+          lambda f: f + 3 + 120 + ASIDE < MAX_PATH, _fits(GRAVE_MASKS, ASIDE - 1)),
 ]
 
 
