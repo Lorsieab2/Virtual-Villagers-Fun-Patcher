@@ -90,6 +90,7 @@
 #include "mask_line.h"
 #include "heathen_word.h"         /* New Believers' "Faction: Heathen" / "Isolan" line */
 #include "patcher_files.h"
+#include "village_changes_logged.h"  /* what Skills/Health changed told, for the Daily changes */
 #include "vv3_villager_table.h"
 #include "vv4_villager_table.h"
 #include "vv5_villager_table.h"
@@ -1393,12 +1394,53 @@ enum { LOG_BIRTHS = 0, LOG_DEATHS = 1, LOG_UNACCOUNTED = 2, LOG_EVENTS = 3 };
      MASK         births family, "Mask changed", never rolls -- a Heathen
                   who took or gave up the purple mask of the camp's master of
                   a skill ("VVFP Cause of Death.dll" VvfpCauseHeathenMask; the
-                  owner, 2026-11-28).  A Heathen's only, as ROLE. */
+                  owner, 2026-11-28).  A Heathen's only, as ROLE.
+
+   EVERYTHING IS LOGGED (the owner, 2026-12-06: "everything is important and
+   must be logged for everything in all vv and vf games").  The kinds below
+   are one format in all five games -- no game gets less than another -- and
+   each is held until the next save like APPEARANCE (kind_waits_for_save), so
+   the log never runs ahead of the save.  Each names the villager by the usual
+   identity lines (Name, the title, Mask and Faction lines, then Age and Sex,
+   then the caller's lines, then Head, Body, skin tone, Likes and Dislikes:
+   WriteVillageRecord with `detail` 1), and the caller's lines say what changed,
+   "  <What>: <old> -> <new>" where the old value is known, and end with
+   "  Changed by: <the feature, as the player sees it>".
+
+     COUPLE_ENDED births family, "Couple ended" -- a couple parted (a death,
+                  a departure, a feature that ends it); the partner by name
+                  in the caller's lines
+     TITLE        births family, "Title earned" -- a title the villager earned
+                  (Esteemed Elder)
+     GRAVE_REMOVED deaths family, "Grave removed" -- a grave taken away (Revive
+                  from Graves); the villager's record may be a rebuilt copy
+     FAITH        births family, "Faith changed" -- New Believers' faith (the
+                  Devotion Faith); any game may file one, none other has faith
+     AGE          births family, "Age changed" -- Origins' Grant Youth, Set Age
+                  to 18, All Villagers are Exactly 18 (the age in game units)
+     SKILLS       births family, "Skills changed" -- Grant Full Mastery, and
+                  the corrupted-skill repair it makes; one line per skill
+     PREFERENCES  births family, "Likes and dislikes changed" -- Grant Running
+     HEALTH       births family, "Health changed" -- Full Heal / Cure All
+     JOB          births family, "Job changed" -- Equal Division of Labor (the
+                  job the villager prefers, by the skill's name)
+     VILLAGE      births family, "Village changed" -- a change to the whole
+                  village, no villager (WriteVillageWideRecord): food, tech,
+                  collections, technologies
+     TIME_WARP    births family, "Time warp" -- Time Warp (and Story Upgrades'
+                  Time Skip, which runs it): how much time, the world clock
+                  before -> after (WriteVillageWideRecord)
+
+   AGE to JOB are written by VillagerChangesEnd from what VillagerChangesBegin
+   kept, so their lines are the exporter's own and identical in every game. */
 enum {
     KIND_CONCEPTION = 0, KIND_BIRTH = 1, KIND_DEATH = 2, KIND_DISAPPEARED = 3,
     KIND_EPITAPH = 4, KIND_UNACCOUNTED = 5, KIND_ARRIVED = 6, KIND_APPEARANCE = 7,
     KIND_ISLAND_EVENT = 8, KIND_LOST_BIRTH = 9, KIND_NAME_CHANGE = 10,
-    KIND_COUPLE = 11, KIND_ROLE = 12, KIND_RETIRED = 13, KIND_MASK = 14
+    KIND_COUPLE = 11, KIND_ROLE = 12, KIND_RETIRED = 13, KIND_MASK = 14,
+    KIND_COUPLE_ENDED = 15, KIND_TITLE = 16, KIND_GRAVE_REMOVED = 17, KIND_FAITH = 18,
+    KIND_AGE = 19, KIND_SKILLS = 20, KIND_PREFERENCES = 21, KIND_HEALTH = 22, KIND_JOB = 23,
+    KIND_VILLAGE = 24, KIND_TIME_WARP = 25
 };
 
 /* DAILY CHANGES, kept apart from the kinds above (the owner, 2026-12-06: "everything is important and must be
@@ -1406,10 +1448,41 @@ enum {
    too: "yes").  births family, "Daily changes", never rolls -- one record per villager per game day whose skills,
    health or sickness changed that day, from "VVFP Cause of Death.dll" (cod_daily.inc).  The same in all five games:
    the name and identity lines as an Appearance changed record has them (detail 1), the caller's period lines
-   (`before`: "  From:", "  To:") above the looks and its changes (`after`) below.  A change line
-   "    Skill <n>: <old> -> <new>" is given the game's own word for skill <n> here (daily_skill_words), so the
-   companion never holds another game's words. */
-#define KIND_DAILY 20
+   (`before`: "  From:", "  To:") above the looks and its changes (`after`) below, each "  <What>: <old> -> <new>" as
+   VillagerChangesEnd writes them and "  Changed by: Everyday life".  A change line "  Skill <n>: <old> -> <new>" is
+   given the game's own word for skill <n> here (daily_skill_words), so the companion never holds another game's
+   words.  Its own kind, not SKILLS or HEALTH: it rolls up the day's drift, while those are one change a feature
+   made -- and a change one of those records already tells is left out of the day (VillagerChangesLogged). */
+#define KIND_DAILY VV_KIND_DAILY
+
+/* The "everything is logged" kinds a villager's record carries (WriteVillageRecord). */
+static int kind_is_change(int kind) {
+    return kind >= KIND_COUPLE_ENDED && kind <= KIND_JOB;
+}
+
+/* A record the game keeps only at its next save: held until then (emit_record, flush_pending). */
+static int kind_waits_for_save(int kind) {
+    return kind == KIND_APPEARANCE || kind == KIND_ISLAND_EVENT || kind == KIND_NAME_CHANGE
+        || (kind >= KIND_COUPLE_ENDED && kind <= KIND_TIME_WARP);
+}
+
+/* Each kind's heading, "" for the kinds WriteVillageRecord does not head itself. */
+static const char *change_heading(int kind) {
+    switch (kind) {
+    case KIND_COUPLE_ENDED: return "Couple ended\n";
+    case KIND_TITLE: return "Title earned\n";
+    case KIND_GRAVE_REMOVED: return "Grave removed\n";
+    case KIND_FAITH: return "Faith changed\n";
+    case KIND_AGE: return "Age changed\n";
+    case KIND_SKILLS: return "Skills changed\n";
+    case KIND_PREFERENCES: return "Likes and dislikes changed\n";
+    case KIND_HEALTH: return "Health changed\n";
+    case KIND_JOB: return "Job changed\n";
+    case KIND_VILLAGE: return "Village changed\n";
+    case KIND_TIME_WARP: return "Time warp\n";
+    default: return "";
+    }
+}
 
 /* NEW BELIEVERS' HEATHENS (the owner, 2026-11-22: "do the logs log heathens
    too? they should"): every record of a Heathen -- a Death, a Disappeared,
@@ -1476,7 +1549,7 @@ static const wchar_t *const UNACCOUNTED_LOG_NAME[6] = {
 };
 
 static int log_family_of(int kind) {
-    if (kind == KIND_DEATH || kind == KIND_DISAPPEARED || kind == KIND_EPITAPH) {
+    if (kind == KIND_DEATH || kind == KIND_DISAPPEARED || kind == KIND_EPITAPH || kind == KIND_GRAVE_REMOVED) {
         return LOG_DEATHS;
     }
     if (kind == KIND_ISLAND_EVENT) {
@@ -1911,6 +1984,12 @@ static int read_log_header_read(const wchar_t *path, char *out, size_t size, int
         || strncmp(line, "Appearance changed", 18) == 0 || strncmp(line, "Name changed", 12) == 0
         || strncmp(line, "Couple formed", 13) == 0 || strncmp(line, "Took the role", 13) == 0
         || strncmp(line, "Retired to the encampment", 25) == 0 || strncmp(line, "Mask changed", 12) == 0
+        || strncmp(line, "Couple ended", 12) == 0 || strncmp(line, "Title earned", 12) == 0
+        || strncmp(line, "Grave removed", 13) == 0 || strncmp(line, "Faith changed", 13) == 0
+        || strncmp(line, "Age changed", 11) == 0 || strncmp(line, "Skills changed", 14) == 0
+        || strncmp(line, "Likes and dislikes changed", 26) == 0 || strncmp(line, "Health changed", 14) == 0
+        || strncmp(line, "Job changed", 11) == 0 || strncmp(line, "Village changed", 15) == 0
+        || strncmp(line, "Time warp", 9) == 0
         || vv_is_birth_heading(line)) {
         *read = 1;
         fclose(file);
@@ -3942,9 +4021,7 @@ static void flush_pending(int game_id, const char *village, int at_save) {
         /* Another game's, or a record made while another slot was loaded: kept, in order, for its
            own village's save -- never written here, never dropped. */
         int ours = pending_goes_to(entry, game_id, header_slot);
-        if (ours && !at_save
-            && (entry->kind == KIND_APPEARANCE || entry->kind == KIND_ISLAND_EVENT
-                || entry->kind == KIND_NAME_CHANGE)) {
+        if (ours && !at_save && kind_waits_for_save(entry->kind)) {
             stopped = 1;
         }
         if (ours && !stopped) {
@@ -4042,8 +4119,7 @@ static int emit_record(
     if (!vv_village_recall(village, sizeof village)) {
         village[0] = '\0';
     }
-    if (!look_at_save && (kind == KIND_APPEARANCE || kind == KIND_ISLAND_EVENT || kind == KIND_NAME_CHANGE)
-        && village_publisher_present(game_id)) {
+    if (!look_at_save && kind_waits_for_save(kind) && village_publisher_present(game_id)) {
         return hold_record(game_id, kind, records, text);   /* written at the next save */
     }
     /* THE RECALLED HEADER MUST NAME THE SLOT THE GAME HAS LOADED.  The header is published only at
@@ -6014,8 +6090,9 @@ static void gone_parents_block(int game_id, const struct game_layout *g, const u
     }
 }
 
-/* A Daily changes record's change lines (KIND_DAILY) with each "    Skill <n>: " line given the game's own word for
-   skill <n>, the same table the Birth and Unaccounted records' Skills block prints (skill_text); every other line,
+/* A Daily changes record's change lines (KIND_DAILY) with each "  Skill <n>: " line given the game's own word for
+   skill <n>, the same table the Birth and Unaccounted records' Skills block prints (skill_text) and a Skills changed
+   record names them by, so the line reads as VillagerChangesEnd's "  <skill>: <old> -> <new>"; every other line,
    and a skill number the game does not have, as it came.  0 when it does not fit. */
 static int daily_skill_words(const struct game_layout *g, const char *in, char *out, size_t size) {
     size_t used = 0;
@@ -6024,13 +6101,13 @@ static int daily_skill_words(const struct game_layout *g, const char *in, char *
         size_t length = end != NULL ? (size_t)(end - in) + 1 : strlen(in);
         const char *word = NULL;
         const char *rest = NULL;
-        if (strncmp(in, "    Skill ", 10) == 0 && in[10] >= '0' && in[10] <= '9' && in[11] == ':'
-            && g->skill_names != NULL && (unsigned int)(in[10] - '0') < g->skill_count) {
-            word = g->skill_names[in[10] - '0'];
-            rest = in + 11;
+        if (strncmp(in, "  Skill ", 8) == 0 && in[8] >= '0' && in[8] <= '9' && in[9] == ':'
+            && g->skill_names != NULL && (unsigned int)(in[8] - '0') < g->skill_count) {
+            word = g->skill_names[in[8] - '0'];
+            rest = in + 9;
         }
         if (word != NULL) {
-            int n = _snprintf(out + used, size - used, "    %s%.*s", word, (int)(length - 11), rest);
+            int n = _snprintf(out + used, size - used, "  %s%.*s", word, (int)(length - 9), rest);
             if (n < 0 || (size_t)n >= size - used) {
                 return 0;
             }
@@ -6095,7 +6172,7 @@ __declspec(dllexport) int __stdcall WriteVillageRecord(
     char likes[PREFERENCE_TEXT_MAX], dislikes[PREFERENCE_TEXT_MAX];
     char skills[512];
     char parents[256];
-    char special[192];
+    char special[256];
     char custom[64];
     char skin[64];
     char text[RECORD_TEXT_MAX];
@@ -6105,7 +6182,7 @@ __declspec(dllexport) int __stdcall WriteVillageRecord(
     if (game_id < GAME_VV1 || game_id > GAME_VV5 || record == NULL
         || kind < KIND_DEATH
         || (kind > KIND_NAME_CHANGE && kind != KIND_ROLE && kind != KIND_RETIRED && kind != KIND_MASK
-            && kind != KIND_DAILY)
+            && !kind_is_change(kind) && kind != KIND_DAILY)
         || ((kind == KIND_ROLE || kind == KIND_RETIRED || kind == KIND_MASK) && game_id != GAME_VV5)) {
         return 0;
     }
@@ -6155,6 +6232,8 @@ __declspec(dllexport) int __stdcall WriteVillageRecord(
         heading = "Retired to the encampment\n";
     } else if (kind == KIND_MASK) {
         heading = "Mask changed\n";
+    } else if (kind_is_change(kind)) {
+        heading = change_heading(kind);
     }
     if (kind == KIND_DAILY) {
         /* Daily changes: the companion's skill lines in this game's own words (daily_skill_words). */
@@ -6206,6 +6285,17 @@ __declspec(dllexport) int __stdcall WriteVillageRecord(
     if (detail >= 1 && faction != NULL) {
         size_t used = strlen(special);
         _snprintf_s(special + used, sizeof special - used, _TRUNCATE, "%s", faction);
+    }
+    if (detail >= 1 && kind_is_change(kind)) {
+        /* The identity's age (game units, as the rosters print it) and sex, the same in all five games.  An
+           Age changed record says its age in its own "Age: old -> new" line. */
+        size_t used = strlen(special);
+        if (kind != KIND_AGE) {
+            _snprintf_s(special + used, sizeof special - used, _TRUNCATE, "  Age: %d\n",
+                        *(const int *)(record + g->age));
+            used = strlen(special);
+        }
+        _snprintf_s(special + used, sizeof special - used, _TRUNCATE, "  Sex: %s\n", sex_text(g, record));
     }
     if (detail >= 2) {
         skill_text(g, record, skills, sizeof skills);
@@ -6261,6 +6351,312 @@ __declspec(dllexport) int __stdcall WriteVillageRecord(
         return 0;
     }
     return emit_record(game_id, kind, check ? records : NULL, text);
+}
+
+/* A record of the whole village, with no villager of its own: a "Village changed" record (food, tech,
+   collections, technologies an Origins purchase changed) or a "Time warp" record (how much time, the world
+   clock before -> after), in the Births and Conceptions log, held until the next save like the villagers'
+   change records.  `text` is the record's lines after its heading, each "  Label: value\n", the last of them
+   "  Changed by: <feature>\n".  1 when written or held. */
+__declspec(dllexport) int __stdcall WriteVillageWideRecord(int game_id, int kind, const char *text) {
+    const struct game_layout *g;
+    char record[RECORD_TEXT_MAX];
+    int written;
+    if (game_id < GAME_VV1 || game_id > GAME_VV5 || (kind != KIND_VILLAGE && kind != KIND_TIME_WARP)
+        || text == NULL || text[0] == '\0') {
+        return 0;
+    }
+    g = layout_of(game_id);
+    if (!layout_is_usable(g)) {
+        return 0;
+    }
+    written = _snprintf(record, sizeof record, "%s%s\n", change_heading(kind), text);
+    if (written < 0 || (size_t)written >= sizeof record) {
+        return 0;
+    }
+    return emit_record(game_id, kind, villager_table(game_id), record);
+}
+
+/* ---- What an Origins purchase changed in each villager (the owner, 2026-12-06) -------------------------
+
+   VillagerChangesBegin keeps a copy of the game's villager table just before a change (the player has
+   confirmed the purchase); VillagerChangesEnd, just after, compares every villager still in the same slot
+   under the same name and writes one record per kind of change:
+
+       Age changed                 "  Age: <old> -> <new>"            (game units)
+       Skills changed              "  <skill>: <old> -> <new>"        (each skill that changed, by the game's
+                                                                       own names; a value no number can be read
+                                                                       from -- a corrupted skill -- "corrupted")
+       Likes and dislikes changed  "  Likes: <old> -> <new>", "  Dislikes: <old> -> <new>"
+       Health changed              "  Health: <old> -> <new>", "  Sick: Yes -> No"
+       Job changed                 "  Job: <old> -> <new>"            (the preferred job, by the skill's name;
+                                                                       "(none)" for no preference)
+
+   each followed by "  Changed by: <changed_by>".  The game does the change (the executable's own Origins
+   routines, or the companion's); this only reads.  The fields: the record layouts above (age, skills,
+   likes, dislikes) and, for health, sickness and the job, the ones every Origins companion and "VVFP
+   Island Events.dll" use (native/vvfp_island_events/island_event_games.inc; the job codes: A New Home's
+   and The Lost Children's choosers 0x439C53 / 0x449DD2, 0 for none; The Secret City to New Believers an
+   index into the skills, -1 for none). */
+struct change_fields {
+    unsigned int health;     /* i32 */
+    unsigned int sick;       /* the sick flag */
+    int sick_is_byte;        /* 1: a byte, 0: an i32 */
+    unsigned int job;        /* i32, the preferred job */
+    const int *job_skill;    /* code -> skill index (NULL: the code IS the skill index, -1 none) */
+    int job_codes;           /* how many codes job_skill maps, from 0 */
+};
+
+/* A New Home: 1 Farming, 2 Breeding, 3 Research, 4 Building, 5 Healing (0 none), as SKILL_NAMES_VV1. */
+static const int JOB_SKILL_VV1[6] = { -1, 2, 0, 4, 1, 3 };
+/* The Lost Children: 1 Farming, 2 Parenting, 3 Healing, 4 Research, 5 Building (0 none), as SKILL_NAMES_VV2. */
+static const int JOB_SKILL_VV2[6] = { -1, 2, 0, 3, 4, 1 };
+
+static const struct change_fields CHANGE_FIELDS[6] = {
+    { 0 },
+    { 0x344, 0x354, 0, 0x3D0, JOB_SKILL_VV1, 6 },
+    { 0x52C, 0x53C, 0, 0x7F8, JOB_SKILL_VV2, 6 },
+    { 0xE78, 0xE89, 1, 0xEC0, NULL, 0 },
+    { 0x1C40, 0x1C48, 1, 0x1C70, NULL, 0 },
+    { 0x1C40, 0x1C48, 1, 0x1C74, NULL, 0 },
+};
+
+static unsigned char *changes_before[6];   /* the villager table as VillagerChangesBegin found it */
+static size_t changes_span[6];
+static const unsigned char *changes_table[6];
+
+static void job_text(int game_id, const struct game_layout *g, int code, char *out, size_t size) {
+    const struct change_fields *c = &CHANGE_FIELDS[game_id];
+    int skill = c->job_skill != NULL ? (code >= 0 && code < c->job_codes ? c->job_skill[code] : -2) : code;
+    if (skill == -1 || (c->job_skill == NULL && code < 0)) {
+        _snprintf_s(out, size, _TRUNCATE, "(none)");
+    } else if (skill >= 0 && (unsigned int)skill < g->skill_count && g->skill_names != NULL) {
+        _snprintf_s(out, size, _TRUNCATE, "%s", g->skill_names[skill]);
+    } else {
+        _snprintf_s(out, size, _TRUNCATE, "(job %d)", code);
+    }
+}
+
+static void skill_value_text(const struct game_layout *g, const unsigned char *field, char *out, size_t size) {
+    if (g->skills_are_float) {
+        unsigned int bits = *(const unsigned int *)field;
+        if ((bits & 0x7FFFFFFFu) >= 0x7F800000u) {
+            _snprintf_s(out, size, _TRUNCATE, "corrupted");     /* NaN or an infinity: no number */
+            return;
+        }
+        _snprintf_s(out, size, _TRUNCATE, "%d", (int)*(const float *)field);
+        return;
+    }
+    _snprintf_s(out, size, _TRUNCATE, "%d", *(const int *)field);
+}
+
+static void add_line(char *out, size_t size, const char *label, const char *was, const char *now) {
+    size_t used = strlen(out);
+    if (used < size) {
+        _snprintf_s(out + used, size - used, _TRUNCATE, "  %s: %s -> %s\n", label, was, now);
+    }
+}
+
+static int write_change(int game_id, int kind, const unsigned char *record, char *lines, size_t size,
+                        const char *changed_by) {
+    size_t used = strlen(lines);
+    if (lines[0] == '\0') {
+        return 0;
+    }
+    if (used < size) {
+        _snprintf_s(lines + used, size - used, _TRUNCATE, "  Changed by: %s\n", changed_by);
+    }
+    return WriteVillageRecord(game_id, kind, record, 1, lines, NULL, 1) == 1;
+}
+
+/* What each Skills changed and Health changed record told, for "VVFP Cause of Death.dll"'s Daily changes
+   (native/shared/village_changes_logged.h): a ring it reads every frame, so it is never behind by more than one
+   purchase -- a whole village of the largest population twice over fits. */
+#define CHANGES_LOGGED_MAX 1024
+static struct vv_logged_change changes_logged[6][CHANGES_LOGGED_MAX];
+static unsigned int changes_logged_serial[6];
+
+static void note_change_logged(int game_id, const struct game_layout *g, const struct change_fields *c,
+                               unsigned int slot, const unsigned char *was, const unsigned char *now,
+                               unsigned int what) {
+    struct vv_logged_change *e;
+    unsigned int skill;
+    if (what == 0u) {
+        return;
+    }
+    ++changes_logged_serial[game_id];
+    e = &changes_logged[game_id][changes_logged_serial[game_id] % CHANGES_LOGGED_MAX];
+    memset(e, 0, sizeof *e);
+    e->serial = changes_logged_serial[game_id];
+    e->what = what;
+    e->slot = slot;
+    for (skill = 0; skill < g->skill_count && skill < VV_LOGGED_SKILL_FIELDS; ++skill) {
+        e->skills_was[skill] = *(const unsigned int *)(was + g->skills + skill * 4u);
+        e->skills_now[skill] = *(const unsigned int *)(now + g->skills + skill * 4u);
+    }
+    if (c->health != 0u) {
+        e->health_was = *(const int *)(was + c->health);
+        e->health_now = *(const int *)(now + c->health);
+        e->sick_was = c->sick_is_byte ? was[c->sick] != 0 : *(const int *)(was + c->sick) != 0;
+        e->sick_now = c->sick_is_byte ? now[c->sick] != 0 : *(const int *)(now + c->sick) != 0;
+    }
+}
+
+/* The changes written after serial `after`, oldest first, at most `max`.  How many were copied. */
+__declspec(dllexport) int __stdcall VillagerChangesLogged(int game_id, unsigned int after, struct vv_logged_change *out,
+                                                          int max) {
+    unsigned int serial, newest;
+    int copied = 0;
+    if (game_id < GAME_VV1 || game_id > GAME_VV5 || out == NULL || max <= 0) {
+        return 0;
+    }
+    newest = changes_logged_serial[game_id];
+    serial = after + 1u;
+    if (newest >= CHANGES_LOGGED_MAX && serial <= newest - CHANGES_LOGGED_MAX) {
+        serial = newest - CHANGES_LOGGED_MAX + 1u;          /* the oldest the ring still holds */
+    }
+    for (; serial <= newest && copied < max && serial != 0u; ++serial) {
+        out[copied++] = changes_logged[game_id][serial % CHANGES_LOGGED_MAX];
+    }
+    return copied;
+}
+
+/* Keep the villager table as it is now, for VillagerChangesEnd.  1 when kept. */__declspec(dllexport) int __stdcall VillagerChangesBegin(int game_id) {
+    const struct game_layout *g;
+    const unsigned char *records;
+    size_t span;
+    if (game_id < GAME_VV1 || game_id > GAME_VV5) {
+        return 0;
+    }
+    g = layout_of(game_id);
+    records = villager_table(game_id);
+    if (!layout_is_usable(g) || records == NULL) {
+        return 0;
+    }
+    span = g->record_base + (size_t)g->slots * g->stride;
+    if (!memory_is_readable(records, span)) {
+        return 0;
+    }
+    if (changes_before[game_id] == NULL || changes_span[game_id] != span) {
+        free(changes_before[game_id]);
+        changes_before[game_id] = (unsigned char *)malloc(span);
+        if (changes_before[game_id] == NULL) {
+            changes_span[game_id] = 0;
+            return 0;
+        }
+        changes_span[game_id] = span;
+    }
+    memcpy(changes_before[game_id], records, span);
+    changes_table[game_id] = records;
+    return 1;
+}
+
+/* Write what changed in each villager since VillagerChangesBegin, "Changed by: `changed_by`", and forget
+   the copy.  The number of records written (0: nothing changed, or no copy was kept). */
+__declspec(dllexport) int __stdcall VillagerChangesEnd(int game_id, const char *changed_by) {
+    const struct game_layout *g;
+    const struct change_fields *c;
+    const unsigned char *records;
+    const unsigned char *copy;
+    unsigned int slot, skill;
+    int written = 0;
+    if (game_id < GAME_VV1 || game_id > GAME_VV5 || changes_before[game_id] == NULL) {
+        return 0;
+    }
+    copy = changes_before[game_id];
+    g = layout_of(game_id);
+    c = &CHANGE_FIELDS[game_id];
+    records = villager_table(game_id);
+    if (changed_by == NULL || changed_by[0] == '\0' || records == NULL || records != changes_table[game_id]
+        || !layout_is_usable(g) || !memory_is_readable(records, changes_span[game_id])) {
+        changes_table[game_id] = NULL;
+        return 0;
+    }
+    for (slot = 0; slot < (unsigned int)g->slots; ++slot) {
+        size_t at = g->record_base + (size_t)slot * g->stride;
+        const unsigned char *was = copy + at;
+        const unsigned char *now = records + at;
+        char name_was[MAX_NAME_BYTES], name_now[MAX_NAME_BYTES];
+        char lines[1024], a[PREFERENCE_TEXT_MAX], b[PREFERENCE_TEXT_MAX];
+        unsigned int told;
+        if (*(const unsigned char *)(was + g->active) != 1 || *(const unsigned char *)(now + g->active) != 1
+            || vv_lookalike(g->stride, now)) {
+            continue;
+        }
+        copy_villager_name(g, was, name_was, sizeof name_was);
+        copy_villager_name(g, now, name_now, sizeof name_now);
+        if (strcmp(name_was, name_now) != 0) {
+            continue;                       /* another villager in the slot now: never one record of two */
+        }
+        /* Age */
+        lines[0] = '\0';
+        if (*(const int *)(was + g->age) != *(const int *)(now + g->age)) {
+            _snprintf_s(a, sizeof a, _TRUNCATE, "%d", *(const int *)(was + g->age));
+            _snprintf_s(b, sizeof b, _TRUNCATE, "%d", *(const int *)(now + g->age));
+            add_line(lines, sizeof lines, "Age", a, b);
+        }
+        written += write_change(game_id, KIND_AGE, now, lines, sizeof lines, changed_by);
+        /* Skills */
+        lines[0] = '\0';
+        for (skill = 0; skill < g->skill_count && g->skill_names != NULL; ++skill) {
+            const unsigned char *fa = was + g->skills + skill * 4u, *fb = now + g->skills + skill * 4u;
+            if (*(const unsigned int *)fa == *(const unsigned int *)fb) {
+                continue;
+            }
+            skill_value_text(g, fa, a, sizeof a);
+            skill_value_text(g, fb, b, sizeof b);
+            if (strcmp(a, b) != 0) {
+                add_line(lines, sizeof lines, g->skill_names[skill], a, b);
+            }
+        }
+        told = write_change(game_id, KIND_SKILLS, now, lines, sizeof lines, changed_by) ? VV_LOGGED_SKILLS : 0u;
+        written += told != 0u;
+        /* Likes and dislikes */
+        lines[0] = '\0';
+        if (g->likes != 0u) {
+            preference_text(g, was, g->likes, a, sizeof a);
+            preference_text(g, now, g->likes, b, sizeof b);
+            if (strcmp(a, b) != 0) {
+                add_line(lines, sizeof lines, "Likes", a, b);
+            }
+            preference_text(g, was, g->dislikes, a, sizeof a);
+            preference_text(g, now, g->dislikes, b, sizeof b);
+            if (strcmp(a, b) != 0) {
+                add_line(lines, sizeof lines, "Dislikes", a, b);
+            }
+        }
+        written += write_change(game_id, KIND_PREFERENCES, now, lines, sizeof lines, changed_by);
+        /* Health and sickness */
+        lines[0] = '\0';
+        if (c->health != 0u) {
+            int sick_was = c->sick_is_byte ? was[c->sick] != 0 : *(const int *)(was + c->sick) != 0;
+            int sick_now = c->sick_is_byte ? now[c->sick] != 0 : *(const int *)(now + c->sick) != 0;
+            if (*(const int *)(was + c->health) != *(const int *)(now + c->health)) {
+                _snprintf_s(a, sizeof a, _TRUNCATE, "%d", *(const int *)(was + c->health));
+                _snprintf_s(b, sizeof b, _TRUNCATE, "%d", *(const int *)(now + c->health));
+                add_line(lines, sizeof lines, "Health", a, b);
+            }
+            if (sick_was != sick_now) {
+                add_line(lines, sizeof lines, "Sick", sick_was ? "Yes" : "No", sick_now ? "Yes" : "No");
+            }
+        }
+        if (write_change(game_id, KIND_HEALTH, now, lines, sizeof lines, changed_by)) {
+            told |= VV_LOGGED_HEALTH;
+            ++written;
+        }
+        /* ...and what they told, so the Daily changes leave it out */
+        note_change_logged(game_id, g, c, slot, was, now, told);
+        /* The preferred job */
+        lines[0] = '\0';
+        if (c->job != 0u && *(const int *)(was + c->job) != *(const int *)(now + c->job)) {
+            job_text(game_id, g, *(const int *)(was + c->job), a, sizeof a);
+            job_text(game_id, g, *(const int *)(now + c->job), b, sizeof b);
+            add_line(lines, sizeof lines, "Job", a, b);
+        }
+        written += write_change(game_id, KIND_JOB, now, lines, sizeof lines, changed_by);
+    }
+    changes_table[game_id] = NULL;
+    return written;
 }
 
 static void vv_note_save_names(int game_id) {

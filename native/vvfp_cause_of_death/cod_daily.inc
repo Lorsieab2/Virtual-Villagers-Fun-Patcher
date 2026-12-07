@@ -41,20 +41,35 @@
    day's end is kept, so a quit and a load neither lose a day nor write one twice.  Its entries follow the roster's
    kept beside it, one to one; an entry that does not name the roster's villager in that place (a roster written
    without it) starts that villager's day from the roster's own copy of them.  Start Over deletes it with the village
-   (VvfpCauseVillageReset).  Without "VVFP Parentage Export.dll" only the records stop: the day goes on being kept. */
+   (VvfpCauseVillageReset).  Without "VVFP Parentage Export.dll" only the records stop: the day goes on being kept.
+
+   NEVER TWICE.  A change a feature made and logged in its own record -- an Origins purchase's "Skills changed" or
+   "Health changed" (VillagerChangesEnd) -- is not the day's: the exporter hands out what each such record told
+   (VillagerChangesLogged, native/shared/village_changes_logged.h), read every frame and at the save, and that
+   villager's day goes on from where the feature left them: a skill practiced from 40 to 43 that an Origins mastery
+   then set to 100 and that rose to 101 after says "40 -> 43" and "100 -> 101", never the jump itself; a sickness a
+   feature started or ended is the state from then on, never written as "Became sick" or "Recovered".  So a record
+   never repeats what another already says.  (Two features the same day: the practice between them goes with the
+   second's start, the values' sum kept.)
+
+   THE LINES are the exporter's change lines: "  <What>: <old> -> <new>" (the skill by the game's own word), the
+   sickness times, and "  Changed by: Everyday life". */
 
 #define DAILY_MAGIC 0x31434456u          /* 'VDC1' */
 #define DAILY_VERSION 1u
 #define DAILY_HEADER 32u
 #define DAILY_SKILLS 6
 #define DAILY_EVENTS 8
+#define DAILY_FIELDS 7                   /* the skills, then health (DAILY_HEALTH) */
+#define DAILY_HEALTH 6
 #define DAILY_SECONDS 86400u
 #define DAILY_SAMPLE_MS 500u
 #define DAILY_ORPHANS 64
 #define DAILY_SUB "Daily Changes"
-#define LOG_DAILY 20                     /* "VVFP Parentage Export.dll" KIND_DAILY */
+#define LOG_DAILY VV_KIND_DAILY           /* "VVFP Parentage Export.dll" KIND_DAILY (26) */
 
-enum { DAILY_SICK = 1, DAILY_WELL = 2 };
+/* SET_SICK / SET_WELL: a feature's change its own record tells -- the state from then on, never written */
+enum { DAILY_SICK = 1, DAILY_WELL = 2, DAILY_SET_SICK = 3, DAILY_SET_WELL = 4 };
 enum { DAILY_ARRIVED = 1 };
 
 /* Each game's skills (offset, how many are logged, floats), sick flag (offset, a byte) and last-update time. */
@@ -77,7 +92,7 @@ static const struct {
 struct daily_event {
     unsigned __int64 when;               /* FILETIME, local time */
     unsigned __int64 since;              /* 0: seen when it happened; else it happened between `since` and `when` */
-    unsigned int what;                   /* DAILY_SICK, DAILY_WELL */
+    unsigned int what;                   /* DAILY_SICK, DAILY_WELL, DAILY_SET_SICK, DAILY_SET_WELL */
     unsigned int spare;
 };
 struct daily_entry {
@@ -91,6 +106,11 @@ struct daily_entry {
     unsigned __int64 from;               /* when the day began for them */
     unsigned int more;                   /* sickness changes beyond the events kept */
     struct daily_event events[DAILY_EVENTS];
+    /* A feature changed the value that day (its own record says so): the day's part before it, early_from ->
+       early_to, and the value above is where the feature left it.  Bits 0-5 the skills, bit 6 health. */
+    unsigned int early;
+    int early_from[DAILY_FIELDS];
+    int early_to[DAILY_FIELDS];
 };
 #pragma pack(pop)
 
@@ -108,6 +128,16 @@ static struct {
     unsigned int more;
     struct daily_event events[DAILY_EVENTS];
 } ds_orphans[DAILY_ORPHANS];
+/* What features' own records told of each record's villager since the last save (VillagerChangesLogged): how far
+   their skills and health moved, taken off the day. */
+static struct {
+    unsigned int who;
+    unsigned int mask;                 /* bits as daily_entry.early */
+    int was[DAILY_FIELDS];             /* before the first such change */
+    int now[DAILY_FIELDS];             /* after the last */
+} ds_moved[RECORDS_MAX];
+static unsigned int ds_serial;                     /* the newest VillagerChangesLogged serial read */
+static int ds_serial_known;
 static int ds_slot = -1;
 static int ds_started;
 static DWORD ds_last;
@@ -128,6 +158,8 @@ static void daily_forget(void) {
     memset(ds_count, 0, sizeof ds_count);
     memset(ds_more, 0, sizeof ds_more);
     memset(ds_orphans, 0, sizeof ds_orphans);
+    memset(ds_moved, 0, sizeof ds_moved);
+    ds_serial_known = 0;
 }
 
 static void daily_add(unsigned char *count, unsigned int *more, struct daily_event *events, unsigned int what,
@@ -167,6 +199,83 @@ static int daily_sick(const unsigned char *p, int kept) {
     return DAILY_AT[g_game].sick_byte ? field[0] != 0 : *(const int *)field != 0;
 }
 
+/* A skill field as the Details screen shows it, from the bits the game holds. */
+static int daily_whole(unsigned int bits) {
+    if (DAILY_AT[g_game].is_float) {
+        float f;
+        memcpy(&f, &bits, sizeof f);
+        if (f != f || f > 100000.0f || f < -100000.0f) {
+            return 0;
+        }
+        return (int)f;
+    }
+    return (int)bits;
+}
+
+/* A feature moved field `k` of record `i`'s villager from `was` to `now`. */
+static void daily_moved(unsigned int i, unsigned int k, int was, int now) {
+    if (was == now) {
+        return;
+    }
+    if (!(ds_moved[i].mask & (1u << k))) {
+        ds_moved[i].mask |= 1u << k;
+        ds_moved[i].was[k] = was;
+    }
+    ds_moved[i].now[k] = now;
+}
+
+/* What the features' own records told since the last look (VillagerChangesLogged): each villager's move, and a
+   sickness a feature started or ended kept as the state from then on. */
+static void daily_poll(unsigned char *records) {
+    static struct vv_logged_change told[64];
+    const struct game_records *r = &REC[g_game];
+    int n, j;
+    if (!cod_log_ready() || changes_logged == NULL) {
+        return;
+    }
+    do {
+        n = changes_logged(g_game, ds_serial, told, (int)(sizeof told / sizeof told[0]));
+        for (j = 0; j < n; ++j) {
+            const struct vv_logged_change *c = &told[j];
+            unsigned int i = c->slot, k, who;
+            const unsigned char *record;
+            ds_serial = c->serial;
+            if (!ds_serial_known || i >= r->slots || i >= RECORDS_MAX) {
+                continue;             /* told before this village was looked at: not this village's */
+            }
+            record = records + (size_t)i * r->stride;
+            if (!roster_member(record)) {
+                continue;
+            }
+            who = cod_name_hash(record);
+            if (ds_moved[i].who != who) {
+                memset(&ds_moved[i], 0, sizeof ds_moved[i]);
+                ds_moved[i].who = who;
+            }
+            if (c->what & VV_LOGGED_SKILLS) {
+                for (k = 0; k < DAILY_AT[g_game].count && k < VV_LOGGED_SKILL_FIELDS; ++k) {
+                    daily_moved(i, k, daily_whole(c->skills_was[k]), daily_whole(c->skills_now[k]));
+                }
+            }
+            if (c->what & VV_LOGGED_HEALTH) {
+                daily_moved(i, DAILY_HEALTH, c->health_was, c->health_now);
+                if (c->sick_was != c->sick_now) {
+                    if (ds_who[i] != who) {
+                        if (ds_who[i] != 0) {
+                            daily_orphan((int)i);
+                        }
+                        ds_who[i] = who;
+                    }
+                    daily_add(&ds_count[i], &ds_more[i], ds_events[i], c->sick_now ? DAILY_SET_SICK : DAILY_SET_WELL,
+                              daily_now(), 0);
+                    ds_sick[i] = (signed char)(c->sick_now != 0);
+                }
+            }
+        }
+    } while (n == (int)(sizeof told / sizeof told[0]));
+    ds_serial_known = 1;
+}
+
 static void daily_tick(void) {
     unsigned char *records = cod_records();
     const struct game_records *r = &REC[g_game];
@@ -180,6 +289,7 @@ static void daily_tick(void) {
         daily_forget();               /* another village: nothing seen of the last one is this one's */
         ds_slot = cod_slot();
     }
+    daily_poll(records);              /* first: a feature's change is never the tick's */
     now = GetTickCount();
 #ifdef VVFP_TEST
     if (!daily_test_every_tick)
@@ -253,11 +363,12 @@ static int daily_validate(const unsigned char *data, DWORD length, void *context
     for (i = 0; i < count; ++i) {
         const struct daily_entry *e = (const struct daily_entry *)(data + DAILY_HEADER) + i;
         unsigned int k;
-        if (e->index >= REC[g_game].slots || e->count > DAILY_EVENTS || (e->flags & ~DAILY_ARRIVED) != 0) {
+        if (e->index >= REC[g_game].slots || e->count > DAILY_EVENTS || (e->flags & ~DAILY_ARRIVED) != 0
+            || (e->early & ~0x7Fu) != 0) {
             return 0;
         }
         for (k = 0; k < e->count; ++k) {
-            if (e->events[k].what != DAILY_SICK && e->events[k].what != DAILY_WELL) {
+            if (e->events[k].what < DAILY_SICK || e->events[k].what > DAILY_SET_WELL) {
                 return 0;
             }
         }
@@ -341,7 +452,7 @@ static void daily_merge(struct daily_entry *e, const struct daily_entry *seen, i
     unsigned __int64 last = saved;
     for (n = 0; n < seen->count; ++n) {
         const struct daily_event *ev = &seen->events[n];
-        int to = ev->what == DAILY_SICK;
+        int to = ev->what == DAILY_SICK || ev->what == DAILY_SET_SICK;
         if (to == state) {
             daily_add(&e->count, &e->more, e->events, to ? DAILY_WELL : DAILY_SICK, ev->when, last);
         }
@@ -358,8 +469,18 @@ static void daily_merge(struct daily_entry *e, const struct daily_entry *seen, i
 /* Anything to say about `e` against the villager now (or as last seen). */
 static int daily_changed(const struct daily_entry *e, const unsigned char *p, int kept) {
     unsigned int k;
-    if (e->count != 0 || e->more != 0 || e->health != id_int(p, kept, REC[g_game].health)) {
+    if (e->more != 0 || e->health != id_int(p, kept, REC[g_game].health)) {
         return 1;
+    }
+    for (k = 0; k < DAILY_FIELDS; ++k) {
+        if ((e->early & (1u << k)) && e->early_from[k] != e->early_to[k]) {
+            return 1;
+        }
+    }
+    for (k = 0; k < e->count; ++k) {
+        if (e->events[k].what == DAILY_SICK || e->events[k].what == DAILY_WELL) {
+            return 1;                 /* a feature's own (SET_) is not the day's */
+        }
     }
     for (k = 0; k < DAILY_AT[g_game].count; ++k) {
         if (e->skills[k] != daily_skill(p, kept, k)) {
@@ -401,7 +522,6 @@ static void daily_log(const struct daily_entry *e, const unsigned char *p, int k
                       int check, unsigned __int64 to, unsigned int days) {
     char before[192], after[1536], line[160], when[32], since[32];
     unsigned int k;
-    int skills = 0;
     daily_when(when, e->from);
     wsprintfA(before, "  From: %s%s\n", when, (e->flags & DAILY_ARRIVED) ? " (arrived)" : "");
     daily_when(when, to);
@@ -414,14 +534,18 @@ static void daily_log(const struct daily_entry *e, const unsigned char *p, int k
     after[0] = '\0';
     for (k = 0; k < DAILY_AT[g_game].count; ++k) {
         int now = daily_skill(p, kept, k);
+        if ((e->early & (1u << k)) && e->early_from[k] != e->early_to[k]) {
+            wsprintfA(line, "  Skill %u: %d -> %d\n", k, e->early_from[k], e->early_to[k]);   /* before a feature's */
+            cod_append(after, (int)sizeof after, line);
+        }
         if (now == e->skills[k]) {
             continue;
         }
-        if (!skills) {
-            cod_append(after, (int)sizeof after, "  Skill changes:\n");
-            skills = 1;
-        }
-        wsprintfA(line, "    Skill %u: %d -> %d\n", k, e->skills[k], now);
+        wsprintfA(line, "  Skill %u: %d -> %d\n", k, e->skills[k], now);
+        cod_append(after, (int)sizeof after, line);
+    }
+    if ((e->early & (1u << DAILY_HEALTH)) && e->early_from[DAILY_HEALTH] != e->early_to[DAILY_HEALTH]) {
+        wsprintfA(line, "  Health: %d -> %d\n", e->early_from[DAILY_HEALTH], e->early_to[DAILY_HEALTH]);
         cod_append(after, (int)sizeof after, line);
     }
     if (e->health != id_int(p, kept, REC[g_game].health)) {
@@ -430,6 +554,9 @@ static void daily_log(const struct daily_entry *e, const unsigned char *p, int k
     }
     for (k = 0; k < e->count; ++k) {
         const char *what = e->events[k].what == DAILY_SICK ? "Became sick" : "Recovered";
+        if (e->events[k].what != DAILY_SICK && e->events[k].what != DAILY_WELL) {
+            continue;                 /* a feature's: its own record says it */
+        }
         daily_when(when, e->events[k].when);
         if (e->events[k].since != 0) {
             daily_when(since, e->events[k].since);
@@ -444,6 +571,7 @@ static void daily_log(const struct daily_entry *e, const unsigned char *p, int k
         cod_append(after, (int)sizeof after, line);
     }
     if (after[0] != '\0') {
+        cod_append(after, (int)sizeof after, "  Changed by: Everyday life\n");
         (void)cod_write(LOG_DAILY, record, check, before, after, 1);
     }
 }
@@ -486,6 +614,7 @@ static void daily_saved(int slot, int have_previous, const unsigned char *const 
     if (result == VV_SIDECAR_LOAD_BLOCKED) {
         return;                       /* at a later save: the changes wait in the tick's tables */
     }
+    daily_poll(records);              /* a feature's change since the last frame: its own record's, not the day's */
     memcpy(&now, stamp, sizeof now);
     day_known = daily_day_now(records, &now_day);
     entries = (const struct daily_entry *)(daily_file + DAILY_HEADER);
@@ -518,6 +647,25 @@ static void daily_saved(int slot, int have_previous, const unsigned char *const 
             *e = entries[k];
         } else {
             daily_begin(e, kept[k], 1, index, saved, 0);      /* from the roster's own copy of them */
+        }
+        if (index < RECORDS_MAX && ds_moved[index].who != 0 && ds_moved[index].who == who) {
+            /* What a feature's own record told: the day so far ends where the feature found them, and goes on from
+               where it left them. */
+            unsigned int s;
+            for (s = 0; s < DAILY_FIELDS; ++s) {
+                int *value = s == DAILY_HEALTH ? &e->health : &e->skills[s];
+                if (!(ds_moved[index].mask & (1u << s)) || (s != DAILY_HEALTH && s >= DAILY_AT[g_game].count)) {
+                    continue;
+                }
+                if (e->early & (1u << s)) {
+                    *value += ds_moved[index].now[s] - ds_moved[index].was[s];   /* a second that day */
+                } else {
+                    e->early |= 1u << s;
+                    e->early_from[s] = *value;
+                    e->early_to[s] = ds_moved[index].was[s];
+                    *value = ds_moved[index].now[s];
+                }
+            }
         }
         {
             static struct daily_entry seen;
@@ -579,6 +727,7 @@ static void daily_saved(int slot, int have_previous, const unsigned char *const 
     memset(ds_count, 0, sizeof ds_count);
     memset(ds_more, 0, sizeof ds_more);
     memset(ds_orphans, 0, sizeof ds_orphans);
+    memset(ds_moved, 0, sizeof ds_moved);
     /* ...and the tick goes on from what this save holds, so the next change it sees is the next one. */
     for (i = 0; i < r->slots && i < RECORDS_MAX; ++i) {
         const unsigned char *record = records + (size_t)i * r->stride;

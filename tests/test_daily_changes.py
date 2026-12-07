@@ -50,7 +50,7 @@ class DailyChangesInEveryGame(unittest.TestCase):
                 self.assertEqual(run.returncode, 0, run.stdout[-6000:] + run.stderr[-2000:])
                 self.assertIn("== 0 failure(s) ==", run.stdout)
                 # Every scenario ran: none is skipped by an early return.
-                self.assertGreaterEqual(run.stdout.count("  ok   "), 25 if game == 5 else 24, run.stdout)
+                self.assertGreaterEqual(run.stdout.count("  ok   "), 29 if game == 5 else 28, run.stdout)
 
 
 if __name__ == "__main__":

@@ -93,7 +93,13 @@ CHANGE = re.compile(r"^\s*(.*?) -> (.*?)\s*$")
 RECORD_HEAD = re.compile(r"^(Birth(?: \d+)?|Conception \d+|Arrived \d+|Death \d+|Disappeared(?: \d+)?|"
                          r"Unaccounted \d+|Island event \d+|Repair \d+|Lost before birth|Left the tribe|"
                          r"Appearance changed|Name changed|Epitaph changed|Couple formed|Took the role|Retired to the encampment|"
-                         r"Mask changed|=== .* ===)\s*$")
+                         r"Mask changed|Couple ended|Title earned|Grave removed|Faith changed|Age changed|"
+                         r"Skills changed|Likes and dislikes changed|Health changed|Job changed|Village changed|"
+                         r"Time warp|=== .* ===)\s*$")
+# A villager's change recorded by a feature (the owner, 2026-12-06: everything is logged; parentage_export.c
+# kinds 15-23): each "  <What>: <old> -> <new>" line is a change the game made, as an island event's is.
+CHANGE_RECORD = re.compile(r"^(Age changed|Skills changed|Likes and dislikes changed|Health changed|Job changed|"
+                           r"Faith changed)\s*$")
 
 
 def _checker():
@@ -433,6 +439,12 @@ def read_logs(folder: Path, game: int, slot: int, villages: set[str] | None) -> 
                 out.names_changed.append(Record(head, Seen(b.value("Name") or "", b.int_value("Head"),
                                                            b.int_value("Body"), None, _int(b.value("Age"))),
                                                 path, {"old": b.value("Old name") or ""}))
+            elif CHANGE_RECORD.match(head):
+                name = b.value("Name") or ""
+                for line in b.lines[1:]:
+                    m = re.match(r"^  ([^:]+): (.*?) -> (.*?)\s*$", line)
+                    if m and name:
+                        out.event_changes.append((name, m.group(1), m.group(2), m.group(3)))
             elif EVENT.match(head):
                 name = b.value("Name") or ""
                 changed = CHANGE.match(name)

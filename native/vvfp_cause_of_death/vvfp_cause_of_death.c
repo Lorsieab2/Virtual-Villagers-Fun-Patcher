@@ -106,6 +106,7 @@
 #include "vv5_villager_table.h"
 #include "villager_lookalike.h"  /* statues, ghosts and stand-ins are no villagers */
 #include "install_sites.h"       /* every site written, or none */
+#include "village_changes_logged.h"  /* what a feature's own records told, left out of the Daily changes */
 
 /* ---- Counters the tests read (TEST build only) ---------------------------- */
 #ifdef VVFP_TEST
@@ -392,6 +393,8 @@ typedef int (__stdcall *look_at_save_fn)(int game, const void *record, const cha
 static look_at_save_fn look_at_save;     /* AppearanceChangedAtSave */
 typedef int (__stdcall *look_spent_fn)(int game);
 static look_spent_fn look_spent;         /* AppearanceNotesSpent */
+/* VillagerChangesLogged (cod_daily.inc): what a Skills or Health changed record told. */
+static vv_changes_logged_fn changes_logged;
 /* RecordGravesMissingFromLog (cod_backfill.inc). */
 static vv_record_graves_fn record_graves;
 /* RecordArrivalsMissingFromLog (cod_arrivals.inc). */
@@ -419,6 +422,7 @@ static int cod_log_ready(void) {
             record_arrivals = (vv_record_arrivals_fn)GetProcAddress(module,
                                                                     "RecordArrivalsMissingFromLog");
             record_births = (vv_record_births_fn)GetProcAddress(module, "RecordBirthsMissingFromLog");
+            changes_logged = (vv_changes_logged_fn)GetProcAddress(module, "VillagerChangesLogged");
             if (write_record != NULL) {
                 log_state = 1;
             }

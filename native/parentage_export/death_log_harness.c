@@ -48,6 +48,7 @@
 #include "save_reset.h"
 #include "../shared/harness_ldw_tree.h"
 #include "../shared/custom_titles.h"
+#include "../shared/village_changes_logged.h"   /* VillagerChangesLogged, for the Daily changes */
 
 /* Each game's likes, dislikes and preference slot count, as the export DLL's
    layout table has them: a custom title's identity hashes them. */
@@ -1009,16 +1010,16 @@ int main(int argc, char **argv) {
         CHECK(write_record(game, 9, rec(1), 1, "", NULL, 0) == 0, "...and refused with no lines");
         CHECK(read_deaths(game, 1) && strstr(text, "Lost before birth") == NULL, "...never in the Deaths log");
 
-        /* 3f: "Daily changes" (kind 20, "VVFP Cause of Death.dll"'s cod_daily.inc; the owner, 2026-12-06): the Births
+        /* 3f: "Daily changes" (kind 26, "VVFP Cause of Death.dll"'s cod_daily.inc; the owner, 2026-12-06): the Births
            and Conceptions log, unnumbered, written at once; the name and looks, the caller's period above the looks
            and its changes below, each "Skill <n>" in this game's own word, the same layout in every game. */
         {
             static const char *const FIRST[5] = { "Breeding", "Parenting", "Farming", "Farming", "Farming" };
             static const char *const FIFTH[5] = { "Research", "Research", "Building", "Building", "Building" };
             char want[512];
-            CHECK(write_record(game, 20, rec(0), 1, "  From: 2026-12-05 09:00:00\n  To: 2026-12-06 09:10:00\n",
-                               "  Skill changes:\n    Skill 0: 10 -> 12\n    Skill 4: 50 -> 51\n    Skill 7: 1 -> 2\n"
-                               "  Health: 80 -> 70\n  Became sick: 2026-12-05 14:00:00\n", 1) == 1,
+            CHECK(write_record(game, 26, rec(0), 1, "  From: 2026-12-05 09:00:00\n  To: 2026-12-06 09:10:00\n",
+                               "  Skill 0: 10 -> 12\n  Skill 4: 50 -> 51\n  Skill 7: 1 -> 2\n"
+                               "  Health: 80 -> 70\n  Became sick: 2026-12-05 14:00:00\n  Changed by: Everyday life\n", 1) == 1,
                   "a Daily changes record is written");
             _snprintf(want, sizeof want,
                       "\r\nDaily changes\r\n  Name: Ana\r\n  From: 2026-12-05 09:00:00\r\n  To: 2026-12-06 09:10:00\r\n"
@@ -1026,12 +1027,12 @@ int main(int argc, char **argv) {
             CHECK(read_log("Births and Conceptions", "Births and Conceptions Log", game, 1) && strstr(text, want) != NULL,
                   "Daily changes: in the Births and Conceptions log, unnumbered, the name, the period, the looks");
             _snprintf(want, sizeof want,
-                      "  Skill changes:\r\n    %s: 10 -> 12\r\n    %s: 50 -> 51\r\n    Skill 7: 1 -> 2\r\n"
-                      "  Health: 80 -> 70\r\n  Became sick: 2026-12-05 14:00:00\r\n\r\n", FIRST[game - 1],
+                      "  %s: 10 -> 12\r\n  %s: 50 -> 51\r\n  Skill 7: 1 -> 2\r\n"
+                      "  Health: 80 -> 70\r\n  Became sick: 2026-12-05 14:00:00\r\n  Changed by: Everyday life\r\n\r\n", FIRST[game - 1],
                       FIFTH[game - 1]);
             CHECK(strstr(text, want) != NULL, "...each skill in the game's own word (%s, %s), health, sickness",
                   FIRST[game - 1], FIFTH[game - 1]);
-            CHECK(write_record(game, 20, rec(0), 1, "  From: x\n", "", 1) == 0, "...and refused with no changes");
+            CHECK(write_record(game, 26, rec(0), 1, "  From: x\n", "", 1) == 0, "...and refused with no changes");
             CHECK(read_deaths(game, 1) && strstr(text, "Daily changes") == NULL, "...never in the Deaths log");
         }
 
@@ -1072,6 +1073,120 @@ int main(int argc, char **argv) {
               && strstr(text, "\r\nName changed\r\n  Name: ") != NULL
               && strstr(text, "  Old name: Iruwa Okelani\r\n  Age: 600\r\n  Head: ") != NULL,
               "Name changed: in the Births and Conceptions log at the save, unnumbered, the old name and the looks");
+
+        /* EVERYTHING IS LOGGED (the owner, 2026-12-06): the change kinds 15..23 through WriteVillageRecord and
+           VillagerChangesBegin / End, the village's own 24 and 25 through WriteVillageWideRecord -- one format
+           in all five games, held until the next save. */
+        {
+            /* Each game's health, sick (byte or i32) and preferred-job fields, as the export's CHANGE_FIELDS. */
+            static const struct { unsigned int health, sick; int sick_byte; unsigned int job; int farming_job; }
+                CF[5] = { { 0x344, 0x354, 0, 0x3D0, 1 }, { 0x52C, 0x53C, 0, 0x7F8, 1 }, { 0xE78, 0xE89, 1, 0xEC0, 0 },
+                          { 0x1C40, 0x1C48, 1, 0x1C70, 0 }, { 0x1C40, 0x1C48, 1, 0x1C74, 0 } };
+            /* The first skill each game lists (the export's SKILL_NAMES_VV<n>[0]). */
+            static const char *const FIRST_SKILL[5] = { "Breeding", "Parenting", "Farming", "Farming", "Farming" };
+            typedef int (__stdcall *wide_t)(int, int, const char *);
+            typedef int (__stdcall *begin_t)(int);
+            typedef int (__stdcall *end_t)(int, const char *);
+            wide_t wide = (wide_t)GetProcAddress(dll, "WriteVillageWideRecord");
+            begin_t begin = (begin_t)GetProcAddress(dll, "VillagerChangesBegin");
+            end_t end = (end_t)GetProcAddress(dll, "VillagerChangesEnd");
+            char want[512];
+            const char *at;
+            CHECK(wide != NULL && begin != NULL && end != NULL, "the change exports are there");
+            CHECK(write_record(game, 16, rec(1), 1, "  Title: Esteemed Elder\n  Changed by: Esteemed Elder\n",
+                               NULL, 1) == 1, "a Title earned record is accepted");
+            CHECK(write_record(game, 15, rec(1), 1, "  Partner: Ana\n  How: Ana died\n  Changed by: the game\n",
+                               NULL, 1) == 1, "a Couple ended record is accepted");
+            CHECK(write_record(game, 18, rec(1), 1, "  Faith: 10 -> 60\n  Changed by: Devotion Faith\n", NULL, 1) == 1,
+                  "a Faith changed record is accepted (any game)");
+            CHECK(write_record(game, 17, rec(1), 1, "  Grave: Master Builder\n  Changed by: Revive from Graves\n",
+                               NULL, 1) == 1, "a Grave removed record is accepted");
+            CHECK(write_record(game, 24, rec(1), 1, "  Food: 1 -> 2\n", NULL, 1) == 0
+                  && write_record(game, 27, rec(1), 1, "  Food: 1 -> 2\n", NULL, 1) == 0,
+                  "...a village's kind, or none, is refused for a villager");
+            CHECK(!read_log("Births and Conceptions", "Births and Conceptions Log", game, 1)
+                  || strstr(text, "\r\nTitle earned\r\n") == NULL, "Title earned: held until the save");
+            CHECK(ensure_village(game, VILLAGE, records) == 1, "...the save");
+            read_log("Births and Conceptions", "Births and Conceptions Log", game, 1);
+            _snprintf(want, sizeof want, "\r\nTitle earned\r\n  Name: Bonedry\r\n  Age: 1234\r\n  Sex: ");
+            at = strstr(text, want);
+            CHECK(at != NULL && in_record(at + 2, "  Title: Esteemed Elder\r\n  Changed by: Esteemed Elder\r\n  Head: 7\r\n"
+                                                  "  Body: 9\r\n"),
+                  "Title earned: the name, age and sex, the caller's lines, then the looks");
+            CHECK((at = strstr(text, "\r\nCouple ended\r\n  Name: Bonedry\r\n  Age: 1234\r\n")) != NULL
+                  && in_record(at + 2, "  Partner: Ana\r\n  How: Ana died\r\n  Changed by: the game\r\n  Head: 7\r\n"),
+                  "Couple ended: in the Births and Conceptions log");
+            CHECK((at = strstr(text, "\r\nFaith changed\r\n  Name: Bonedry\r\n")) != NULL
+                  && in_record(at + 2, "  Faith: 10 -> 60\r\n  Changed by: Devotion Faith\r\n"),
+                  "Faith changed: in the Births and Conceptions log");
+            CHECK(strstr(text, "Grave removed") == NULL, "Grave removed: never in the Births and Conceptions log");
+            CHECK(read_deaths(game, 1) && (at = strstr(text, "\r\nGrave removed\r\n  Name: Bonedry\r\n")) != NULL
+                  && in_record(at + 2, "  Grave: Master Builder\r\n  Changed by: Revive from Graves\r\n  Head: 7\r\n"),
+                  "Grave removed: in the Deaths log, unnumbered");
+
+            /* VillagerChangesBegin / End: what changed in each villager, the exporter's own lines. */
+            CHECK(end(game, "Grant Youth") == 0, "VillagerChangesEnd with nothing kept writes nothing");
+            *(int *)(rec(1) + CF[game - 1].health) = 40;
+            if (CF[game - 1].sick_byte) rec(1)[CF[game - 1].sick] = 1; else *(int *)(rec(1) + CF[game - 1].sick) = 1;
+            *(int *)(rec(1) + CF[game - 1].job) = CF[game - 1].farming_job ? 0 : -1;
+            CHECK(begin(game) == 1, "VillagerChangesBegin keeps the table");
+            *(int *)(rec(1) + g->age) = 648;
+            *(unsigned int *)(rec(1) + LOOKS[game - 1].skills) = skill_raw(game, 100);
+            *(int *)(rec(1) + CF[game - 1].health) = 100;
+            if (CF[game - 1].sick_byte) rec(1)[CF[game - 1].sick] = 0; else *(int *)(rec(1) + CF[game - 1].sick) = 0;
+            *(int *)(rec(1) + CF[game - 1].job) = CF[game - 1].farming_job;        /* Farming */
+            CHECK(end(game, "Grant Youth") == 4, "VillagerChangesEnd: four records (age, skills, health, job)");
+            CHECK(end(game, "Grant Youth") == 0, "...once: the copy is spent");
+            {
+                /* ...and what the Skills changed and Health changed records told, for the Daily changes
+                   ("VVFP Cause of Death.dll" cod_daily.inc), so they never tell it again. */
+                vv_changes_logged_fn logged = (vv_changes_logged_fn)GetProcAddress(dll, "VillagerChangesLogged");
+                struct vv_logged_change told[4];
+                int n = logged != NULL ? logged(game, 0u, told, 4) : -1;
+                CHECK(n == 1 && told[0].slot == 1u && told[0].what == (VV_LOGGED_SKILLS | VV_LOGGED_HEALTH)
+                      && told[0].skills_now[0] == skill_raw(game, 100) && told[0].health_was == 40
+                      && told[0].health_now == 100 && told[0].sick_was == 1 && told[0].sick_now == 0,
+                      "VillagerChangesLogged: the villager's skills and health before and after, once (%d)", n);
+                CHECK(logged != NULL && logged(game, told[0].serial, told, 4) == 0, "...and nothing after it");
+            }
+            CHECK(!read_log("Births and Conceptions", "Births and Conceptions Log", game, 1)
+                  || strstr(text, "\r\nAge changed\r\n") == NULL, "Age changed: held until the save");
+            CHECK(ensure_village(game, VILLAGE, records) == 1, "...the save");
+            read_log("Births and Conceptions", "Births and Conceptions Log", game, 1);
+            CHECK((at = strstr(text, "\r\nAge changed\r\n  Name: Bonedry\r\n  Sex: ")) != NULL
+                  && in_record(at + 2, "  Age: 1234 -> 648\r\n  Changed by: Grant Youth\r\n  Head: 7\r\n"),
+                  "Age changed: old -> new, no second Age line, Changed by");
+            _snprintf(want, sizeof want, "  %s: 0 -> 100\r\n  Changed by: Grant Youth\r\n", FIRST_SKILL[game - 1]);
+            CHECK((at = strstr(text, "\r\nSkills changed\r\n  Name: Bonedry\r\n  Age: 648\r\n")) != NULL
+                  && in_record(at + 2, want), "Skills changed: the skill by the game's own name, old -> new");
+            CHECK((at = strstr(text, "\r\nHealth changed\r\n  Name: Bonedry\r\n")) != NULL
+                  && in_record(at + 2, "  Health: 40 -> 100\r\n  Sick: Yes -> No\r\n  Changed by: Grant Youth\r\n"),
+                  "Health changed: health and sickness");
+            CHECK((at = strstr(text, "\r\nJob changed\r\n  Name: Bonedry\r\n")) != NULL
+                  && in_record(at + 2, "  Job: (none) -> Farming\r\n  Changed by: Grant Youth\r\n"),
+                  "Job changed: no preference -> Farming");
+            CHECK(strstr(text, "Likes and dislikes changed") == NULL && strstr(text, "  Name: Ana\r\n  Age: 600\r\n  Sex")
+                  == NULL, "...nothing for what did not change, nor for a villager who did not change");
+            /* A slot another villager took meanwhile is never one villager's record. */
+            CHECK(begin(game) == 1, "kept again");
+            villager(2, "Dov", 300, 1, 2);
+            CHECK(end(game, "Grant Youth") == 0, "a slot another villager took: no record");
+
+            /* WriteVillageWideRecord: the whole village, the caller's lines only. */
+            CHECK(wide(game, 24, "  Food: 100 -> 200\n  Changed by: Food Point Doubler\n") == 1,
+                  "a Village changed record is accepted");
+            CHECK(wide(game, 25, "  Time: 3 days\n  World clock: 100 -> 300\n  Changed by: Time Warp\n") == 1,
+                  "a Time warp record is accepted");
+            CHECK(wide(game, 16, "  Title: x\n") == 0 && wide(game, 24, "") == 0,
+                  "...a villager's kind, or no lines, is refused");
+            CHECK(ensure_village(game, VILLAGE, records) == 1, "...the save");
+            read_log("Births and Conceptions", "Births and Conceptions Log", game, 1);
+            CHECK(strstr(text, "\r\nVillage changed\r\n  Food: 100 -> 200\r\n  Changed by: Food Point Doubler\r\n\r\n")
+                  != NULL, "Village changed: the heading and the caller's lines");
+            CHECK(strstr(text, "\r\nTime warp\r\n  Time: 3 days\r\n  World clock: 100 -> 300\r\n"
+                               "  Changed by: Time Warp\r\n\r\n") != NULL, "Time warp: the heading and the caller's lines");
+            villager(2, "Cala", 300, 1, 2);
+        }
 
         /* 6: the roll (VV1 only; the code is shared). */
         if (game == 1) {

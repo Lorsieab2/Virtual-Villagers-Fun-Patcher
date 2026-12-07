@@ -14,6 +14,8 @@
      6. A Time Warp of five game days: one record per changed villager, "Game days: 5".
      7. Sickness the tick saw start and end (both times), and one it did not see ("between" the two saves).
      8. A villager who leaves gets their changes up to then; one who comes starts their day then ("(arrived)").
+    10. A change a feature's own record told (an Origins mastery, a cure: "Skills changed", "Health changed") is
+        never in the day's record too: the practice before and after it is, the jump and the cure are not.
      9. Without "VVFP Parentage Export.dll" nothing is written and nothing breaks; the day still ends.
 
    Usage:  daily_changes_harness.exe <docs folder> <game 1-5>
@@ -70,6 +72,21 @@ static int __stdcall harness_writer(int g, int kind, const void *record, int che
         ++got_n;
     }
     return 1;
+}
+
+/* "VVFP Parentage Export.dll"'s VillagerChangesLogged: what VillagerChangesEnd's records told. */
+static struct vv_logged_change told_ring[32];
+static unsigned int told_n;
+static struct vv_logged_change told_pending;
+
+static int __stdcall harness_logged(int g, unsigned int after, struct vv_logged_change *out, int max) {
+    int n = 0;
+    unsigned int s;
+    (void)g;
+    for (s = after; s < told_n && n < max; ++s) {
+        out[n++] = told_ring[s];
+    }
+    return n;
 }
 
 #define SLOTS 16
@@ -138,8 +155,34 @@ static void setup(void) {
     VvfpCauseTestSetup(game, &host, table);
     table += REC[game].record_base;
     write_record = harness_writer;
+    changes_logged = harness_logged;
     log_state = 1;
     daily_test_every_tick = 1;
+}
+
+/* A feature changes record `i` (VillagerChangesBegin ... the change ... VillagerChangesEnd). */
+static void feature_begin(int i) {
+    int k;
+    memset(&told_pending, 0, sizeof told_pending);
+    told_pending.slot = (unsigned int)i;
+    for (k = 0; k < 6; ++k) {
+        told_pending.skills_was[k] = *(const unsigned int *)(rec(i) + DAILY_AT[game].skills + 4u * (unsigned int)k);
+    }
+    told_pending.health_was = *(int *)(rec(i) + REC[game].health);
+    told_pending.sick_was = daily_sick(rec(i), 0);
+}
+
+static void feature_end(unsigned int what) {
+    unsigned char *r = rec((int)told_pending.slot);
+    int k;
+    for (k = 0; k < 6; ++k) {
+        told_pending.skills_now[k] = *(const unsigned int *)(r + DAILY_AT[game].skills + 4u * (unsigned int)k);
+    }
+    told_pending.health_now = *(int *)(r + REC[game].health);
+    told_pending.sick_now = daily_sick(r, 0);
+    told_pending.what = what;
+    told_pending.serial = told_n + 1u;
+    told_ring[told_n++] = told_pending;
 }
 
 /* The game saves slot 1: the hook after its save call. */
@@ -229,7 +272,7 @@ int main(int argc, char **argv) {
     CHECK(dailies() == (game == 5 ? 2 : 1), "the next game day: one record per villager who changed (%d)", dailies());
     at = daily_of("Ana");
     CHECK(at >= 0 && got[at].check == 1, "Ana's record, from her live record");
-    CHECK(has(at, "after", "  Skill changes:\n    Skill 0: 10 -> 12\n    Skill 3: 40 -> 37\n  Health: 80 -> 70\n"),
+    CHECK(has(at, "after", "  Skill 0: 10 -> 12\n  Skill 3: 40 -> 37\n  Health: 80 -> 70\n  Changed by: Everyday life\n"),
           "each changed skill old -> new (whole numbers), health old -> new");
     CHECK(has(at, "before", "  From: ") && has(at, "before", "\n  To: ") && !has(at, "before", "Game days"),
           "the day's from and to");
@@ -237,7 +280,7 @@ int main(int argc, char **argv) {
           game == 5 ? " (Bonedry's Devotion is faith: not here)" : "");
     if (game == 5) {
         at = daily_of("Dino");
-        CHECK(has(at, "after", "    Skill 1: 20 -> 25\n"), "New Believers' Heathen too");
+        CHECK(has(at, "after", "  Skill 1: 20 -> 25\n"), "New Believers' Heathen too");
     }
     CHECK(file_day() == 101u, "the file moves on to the new day");
 
@@ -263,7 +306,7 @@ int main(int argc, char **argv) {
     set_clock(START + 8u * DAY + 120u);
     save();
     CHECK(dailies() == 2, "a Time Warp writes one record per villager who changed, not one a day (%d)", dailies());
-    CHECK(has(daily_of("Ana"), "before", "  Game days: 5\n") && has(daily_of("Ana"), "after", "    Skill 1: 20 -> 33\n"),
+    CHECK(has(daily_of("Ana"), "before", "  Game days: 5\n") && has(daily_of("Ana"), "after", "  Skill 1: 20 -> 33\n"),
           "...covering the five game days");
     CHECK(has(daily_of("Bonedry"), "after", "  Health: 80 -> 95\n") && !has(daily_of("Bonedry"), "after", "Skill"),
           "...health alone");
@@ -302,28 +345,61 @@ int main(int argc, char **argv) {
     save();
     at = daily_of("Ana");
     CHECK(at >= 0 && got[at].check == 0 && has(at, "before", " (last seen)\n")
-          && has(at, "after", "    Skill 4: 50 -> 77\n"),
+          && has(at, "after", "  Skill 4: 50 -> 77\n"),
           "Ana left: her changes up to then, as last seen");
     CHECK(daily_of("Eru") < 0, "Eru came: nothing yet");
     set_skill(5, 0, 14);
     set_clock(START + 11u * DAY);
     save();
     at = daily_of("Eru");
-    CHECK(has(at, "before", " (arrived)\n") && has(at, "after", "    Skill 0: 10 -> 14\n"),
+    CHECK(has(at, "before", " (arrived)\n") && has(at, "after", "  Skill 0: 10 -> 14\n"),
           "Eru's first day began when he came");
     CHECK(daily_of("Ana") < 0, "Ana is never written again");
+
+    /* 10. A feature's own record. */
+    VvfpCauseTick(game);
+    set_skill(1, 2, 34);                   /* Bonedry practices ... */
+    feature_begin(1);                      /* ... an Origins mastery and a heal ... */
+    set_skill(1, 2, 100);
+    *(int *)(rec(1) + REC[game].health) = 100;
+    feature_end(VV_LOGGED_SKILLS | VV_LOGGED_HEALTH);
+    VvfpCauseTick(game);
+    set_skill(1, 2, 101);                  /* ... and practices on */
+    set_sick(2, 1);                        /* Cala falls sick ... */
+    VvfpCauseTick(game);
+    feature_begin(2);                      /* ... and a feature cures her: the save looks before any tick */
+    set_sick(2, 0);
+    feature_end(VV_LOGGED_HEALTH);
+    feature_begin(3);                      /* Dino: a mastery and nothing else */
+    set_skill(3, 0, 100);
+    feature_end(VV_LOGGED_SKILLS);
+    set_clock(START + 12u * DAY);
+    save();
+    at = daily_of("Bonedry");
+    CHECK(has(at, "after", "  Skill 2: 30 -> 34\n  Skill 2: 100 -> 101\n") && !has(at, "after", "Health")
+          && !has(at, "after", "34 -> 100"),
+          "the practice before and after a feature's change, never the change itself (nor its heal)");
+    at = daily_of("Cala");
+    CHECK(has(at, "after", "  Became sick: ") && !has(at, "after", "Recovered"),
+          "she fell sick that day; the cure is the feature's own record's");
+    CHECK(daily_of("Dino") < 0, "a day with only a feature's change writes nothing");
+    set_clock(START + 12u * DAY + 600u);
+    save();
+    set_clock(START + 13u * DAY);
+    save();
+    CHECK(dailies() == 0, "...and no later day repeats it");
 
     /* 9. Without the exporter. */
     write_record = NULL;
     log_state = -1;
     set_skill(2, 0, 44);
-    set_clock(START + 12u * DAY);
+    set_clock(START + 14u * DAY);
     save();
     CHECK(got_n == 0, "without \"VVFP Parentage Export.dll\" nothing is written");
-    CHECK(file_day() == 112u, "...and the day still ends (%u)", file_day());
+    CHECK(file_day() == 114u, "...and the day still ends (%u)", file_day());
     write_record = harness_writer;
     log_state = 1;
-    set_clock(START + 13u * DAY);
+    set_clock(START + 15u * DAY);
     save();
     CHECK(dailies() == 0, "with it back, the day it missed is not written later");
 
