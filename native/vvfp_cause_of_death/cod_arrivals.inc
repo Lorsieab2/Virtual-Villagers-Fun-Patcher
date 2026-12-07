@@ -898,12 +898,11 @@ __declspec(dllexport) void __stdcall VvfpCauseHeathenRole(int game, int index, i
 
 /* The owner (2026-11-26): "above elderly age, heathens will "retire" and go to the encampment where younger ones
    will take their place" -- "VVFP Heathen Aging.dll" has just retired the elder Heathen in record `index` from
-   `role` (never the Chief, 13): a "Retired to the encampment" record in the Births and Conceptions log, beside
-   the successor's Took the role record, the same lines ("Role: " what they gave up), marked a Heathen. */
+   `role` (the Chief, 13, only once his own puzzle is solved: the owner, 2026-12-06, "after the solve and the
+   chief's puzzle is done, they can be an ordinary heathen too"): a "Retired to the encampment" record in the
+   Births and Conceptions log, beside the successor's Took the role record, the same lines ("Role: " what they gave
+   up), marked a Heathen. */
 __declspec(dllexport) void __stdcall VvfpCauseHeathenRetired(int game, int index, int role) {
-    if (role == 13) {
-        return;
-    }
     cod_heathen_role_record(LOG_RETIRED, game, index, role);
 }
 

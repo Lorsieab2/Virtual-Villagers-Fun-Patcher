@@ -1,0 +1,65 @@
+{
+  "id": "vv5_shrine_grave_masks",
+  "enabled": true,
+  "catalog_enabled": true,
+  "catalog_hidden": false,
+  "game_id": "vv5",
+  "name": "Heathen Masks on the Shrine to the Ancestors",
+  "description": "On the Shrine to the Ancestors (the Heathens' graves, opened by clicking the mud hut or dropping a villager on it), each Heathen's portrait wears the mask they wore in life: the blue, orange, red or purple mask, or the Tribal Chief's. The masks are the game's own art, drawn on the portrait's head exactly as the village draws a Heathen's mask. **The mask is kept when a Heathen is buried**, so a grave keeps its mask even after a new villager takes the old one's place in the game. **Graves from before this patch wear a mask only when the Deaths log names it** (its \"Mask:\" line, from Log Every Death, Disappearance and Unaccounted Villager); a grave whose mask cannot be proven keeps the normal portrait, never a guessed one. **Needs the Shrine to the Ancestors**: Heathen Tribe Expansion and Evolution, or Former Villagers Among the Heathens Leave Skeletons. Masks on the Mausoleum's Graves does the same for the believers' own Mausoleum. **Works the same with every other patch and in every population mode.** **Not yet seen in a running game** (checked by emulation of the stock executable). The companion is \"VVFP Grave Masks.dll\"; it writes only its own Grave Masks file (the mask each grave's villager wore), never a save.",
+  "output_tag": "Shrine Grave Masks",
+  "dependencies": [],
+  "needs_on": [
+    {
+      "id": "vv5_heathen_tribe_evolution",
+      "or": [
+        "vv5_former_villager_heathens_leave_skeletons"
+      ],
+      "for": "the Shrine to the Ancestors itself, the Heathens' graves at the mud hut",
+      "without": "there is no Shrine to the Ancestors, so this patch has no graves to draw masks on"
+    },
+    {
+      "id": "vv5_cause_of_death",
+      "for": "the masks of graves dug before this patch, read from the Deaths log's \"Mask:\" lines"
+    }
+  ],
+  "behavior_changes": [
+    "With \"VVFP Shrine Grave Masks.txt\" beside it: the Heathens' graves at the Shrine to the Ancestors (VVFP Heathen Mausoleum.dll's table, shown by the game's own Mausoleum screen) are drawn with their proven masks.",
+    "THE MASK AT DEATH: at the Roster of the Dead writer's entry (0x464C70: every burial, the believers' at 0x473FA9 and the Heathens' the Heathen Mausoleum routes there, and every grave VVFP Cause of Death.dll lays) the record is still the one who died; the mask drawn on them (a Heathen's own: the game's choice at 0x4728C6 -- purple for the roles 12 and 14-16, the Chief's for 13, else orange +0x1CED, red +0x1CEE or blue -- or the one Heathens Keep Their Masks When Converted draws on one who went back; else the Origins companion's VvfpMaskOf, a mask chosen with Change Appearance or kept at a conversion) is written at once, with the grave's roster, name, age, head and body, to the save slot's own \"Virtual Villagers Fun Patcher\\Save <S>\\Data\\Grave Masks\\Grave Masks - Save <S>.dat\" (header 'VGM1', version 1, game 5, count, slot; 48-byte entries; the newest 4,096 kept; written through native/shared/sidecar_io.h: a file that is not exactly that is set aside, never overwritten, and a locked one is written once it opens). So a record slot reused after the death never changes a grave's mask.",
+    "PROOF, newest first: what was kept at the death (that file: the same roster, name, age, head and body); else the save's Deaths logs (\"...\\Save <S>\\Logs\\Deaths and Disappearances\\Virtual Villagers 5 Deaths Log <n>.txt\", and the older \"Virtual Villagers Fun Patcher Logs\\Save <S>\\Deaths and Disappearances\" and \"...\\Deaths\" folders): a \"Death\" record of the same \"Name\", \"Age at death\", \"Head\" and \"Body\" whose \"Grave:\" is that roster's (\"the Shrine to the Ancestors (...)\" the Heathens', any other grave the believers', \"no grave\" none) and its \"Mask:\" line -- every such record must name the same mask. Otherwise the grave is drawn unmasked.",
+    "THE DRAW: at the Mausoleum screen's head draw (0x43F910) the head is drawn first as in the stock game; then a proven mask is drawn with the game's own mask art (the head fetch 0x451DA0 with head 0x1E + the mask answers the mask sheet the village draws Heathens' masks from, vv5_heathenheads: 8 facings x 5 masks), the portrait's front facing (5), at the head's place and the head's scale, exactly as the village draws a Heathen's mask."
+  ],
+  "explicit_non_changes": [
+    "No executable byte is patched: the companion splices the two sites at run time, only after verifying their stock bytes, both or none; every register and flag is as the stock instructions leave them.",
+    "The graves themselves, the Roster of the Dead, the Heathens' table and its file, the screen's title, rows, text, epitaph editing and every other draw are the game's own (and the other patches' own). Nothing is written to a save, a villager record, a grave or a log; no text is shown, so no font is used.",
+    "A mask is never invented: a grave whose mask is not proven (dug before this patch with no Deaths log Mask line for it, or records that disagree) keeps the stock portrait."
+  ],
+  "companion_files": [
+    {
+      "source": "assets/grave_masks/VVFP Grave Masks.dll",
+      "destination": "VVFP Grave Masks.dll",
+      "sha256": "783DD2519168AB5F033448858103D2F75D265465C64A7E49BE603713DCDF09BF"
+    },
+    {
+      "source": "assets/grave_masks/VVFP Shrine Grave Masks.txt",
+      "destination": "VVFP Shrine Grave Masks.txt",
+      "sha256": "F76DFFFB6F271BC07460B4B39E528DC7120371F9EEEBCC82C54914A681ABC152"
+    }
+  ],
+  "patches": [],
+  "runtime_detours": [
+    {
+      "va": "0x43F910",
+      "stock_bytes": "E88BA3FCFF",
+      "written_bytes": "E8XXXXXXXX",
+      "routine": "the Mausoleum screen's row draw 0x43F749..0x43F93B (ebp the grave): its head draw `call 0x409CA0` (sheet, x, y, row = the grave's head, column 5 (+8 for a grave of 1100 or more), the integer scale, 0). The companion calls the game's own draw with the same arguments first, then -- for a grave of a ticked roster whose mask is proven -- the game's own head fetch 0x451DA0 (sprite manager 0x5258B8) for the head and for head 0x1E + the mask (0 Blue .. 4 the Tribal Chief's: the mask sheet), facing 5 and the row's own float scale ([esp+0x34] at the draw's entry, the head fetch's), and the draw 0x409CA0 on the same renderer at the head's place (its offset put back, the mask's taken off), row = the mask, column 5, the head's integer scale, as the village draws a Heathen's mask (0x472919..0x47298F); every register and flag as the stock call leaves them",
+      "installed_by": "VVFP Grave Masks.dll, VvfpStartup (started by VVFP More Companions.dll, third word)"
+    },
+    {
+      "va": "0x464C70",
+      "stock_bytes": "515556894C2408",
+      "written_bytes": "E9XXXXXXXX9090",
+      "routine": "the Roster of the Dead writer 0x464C70's entry `push ecx; push ebp; push esi; mov [esp+8], ecx` (thiscall (record, burier id); ecx the believers' roster 0x5481A8 or the Heathens' table of VVFP Heathen Mausoleum.dll): the mask drawn on the one who died (native/shared/mask_line.h vv_mask_value) is kept with the grave's roster, name +0x1B9C, age +0x1B8C, head +0x1BB8 and body +0x1BBC (what the writer copies into the grave), then the same four instructions and on at 0x464C77",
+      "installed_by": "VVFP Grave Masks.dll, VvfpStartup (started by VVFP More Companions.dll, third word)"
+    }
+  ]
+}

@@ -26,7 +26,7 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tests"))
 
 from test_vv5_heathen_aging import (  # noqa: E402
-    AGE, BODY, DLL, FACTION, FATHER_BODY, FATHER_HEAD, FATHER_NAME, HEAD, HEALTH, LITTER, MOTHER_BODY, MOTHER_HEAD,
+    AGE, BODY, DLL, FACTION, FATHER_BODY, FATHER_HEAD, FATHER_NAME, HEAD, HEALTH, LIKES, LITTER, MOTHER_BODY, MOTHER_HEAD,
     MOTHER_NAME, NAME, ORANGE, PREGNANT, PRESENT, PROCESSED, RED, ROLE, SAVE_MANAGER_WORD, SEX, SKILLS, SLOT_FIELD,
     STRIDE, TRIBE, TWINS, Village, _due_to_die, _identity, _skip,
 )
@@ -308,6 +308,13 @@ def _preset(v: Evo, pairs: list[tuple[int, int]]) -> None:
         struct.pack("<4I", _identity(v, v.record(a)), _identity(v, v.record(b)), 600, 0) for a, b in pairs)
 
 
+def _floors_met(v: Evo) -> None:
+    """One orange and one red Heathen child: a small tribe's floors met (the owner, 2026-12-06: always some orange
+    and red), so the mix alone decides a new mask."""
+    v.villager(40, heathen=True, age=100, orange=1, name="Orange")
+    v.villager(41, heathen=True, age=100, red=1, name="Red")
+
+
 def _force_arrival(v: Evo, *rolls, tenths: int = 100, clock: int = 0) -> list[int]:
     """One arrival roll that succeeds, then `rolls`: the records it made."""
     v.look(clock)                                       # the clock record is known from this look on
@@ -323,7 +330,7 @@ ONE = "group_max=1\n"
 SINGLE = ((3, lambda r: True), (2, lambda r: True), (6, lambda r: r != 0))
 
 # "heathen tribe growth off = no conceptions" (the owner, 2026-11-28): the conceptions' tests run with a tribe size
-# (50).  The births' timer (the owner, 2026-12-05: "heathens should have 1-2 babies every 6-20 hours") is set by the
+# (50).  The births' timer (the owner, 2026-12-06: "make it like 4-8 hours") is set by the
 # tribe file to run out on the next unit of the clock: that unit's arrival roll (a x c x F in 1,200,000), then how
 # many conceptions are due (1 + rand 2: 0 one, 1 two).
 GROW = "tribe_max=50\n"
@@ -394,8 +401,8 @@ class Installs(unittest.TestCase):
 @unittest.skipIf(_skip(), _skip() or "")
 class Embraces(unittest.TestCase):
     """The owner, 2026-11-27/28: Heathen couples (and a Heathen titled Parent with any eligible Heathen) walk together
-    and embrace as believers do, and conceive through the embrace.  The owner, 2026-12-05: "heathens should have 1-2
-    babies every 6-20 hours" -- the births' timer: a wait of 60-200 units (6-20 hours on Normal) at 1x, then 1 or 2
+    and embrace as believers do, and conceive through the embrace.  The owner, 2026-12-06: "make it like 4-8 hours.
+    something visibly obvious but not explosive" -- the births' timer: a wait of 40-80 units (4-8 hours on Normal) at 1x, then 1 or 2
     conceptions, then the next wait."""
 
     def _start(self, births: str | None, roll=None, **kw) -> tuple[Evo, int, int]:
@@ -412,16 +419,16 @@ class Embraces(unittest.TestCase):
         v.credit(man, 1)                                  # one unit on the clock (the man: record 1, the first)
         return v, man, woman
 
-    def test_the_wait_is_6_to_20_hours_scaled_by_the_births_slider(self):
-        # The wait is drawn when none is running: 60 + rand(141) units at 1x, x 10 / t (2x: half as long).
+    def test_the_wait_is_4_to_8_hours_scaled_by_the_births_slider(self):
+        # The wait is drawn when none is running: 40 + rand(41) units at 1x, x 10 / t (2x: half as long).
         for births, tenths in (("0.1", 1), ("1", 10), (None, 10), ("0.5", 5), ("2", 20), ("10", 100)):
-            for draw, base in ((0, 60), (140, 200)):
+            for draw, base in ((0, 40), (40, 80)):
                 with self.subTest(births=births, base=base):
                     v = Grow(births=births, birth_wait=0)
                     man = v.villager(1, heathen=True, sex=0, name="Kalo")
                     v.villager(2, heathen=True, sex=1, name="Mele")
                     _preset(v, [(1, 2)])
-                    v.seed(first_output((141, draw)))
+                    v.seed(first_output((41, draw)))
                     v.look(1)                             # the first wait is drawn
                     wait = (base * 100 + tenths * 5) // (tenths * 10)
                     v.seed(first_output((2, 0), (2, 1)))
@@ -571,11 +578,11 @@ class Embraces(unittest.TestCase):
         v = Grow()
         _tribe_file(v, caps=(2, 1), version=1)
         man = v.villager(1, heathen=True, sex=0, name="Kalo")
-        v.seed(first_output((141, 0)))
+        v.seed(first_output((41, 0)))
         for _ in range(3):
             v.look(1)
         words = _tribe_words(v)
-        self.assertEqual((len(words), words[:2], words[8]), (12, [2, 1], 60), "the caps kept; a wait of 60 drawn")
+        self.assertEqual((len(words), words[:2], words[8]), (12, [2, 1], 40), "the caps kept; a wait of 40 drawn")
 
     def test_an_embrace_shown_by_heathen_life_is_preferred_and_never_adds_a_conception(self):
         """The owner, 2026-12-05: "parent heathens can autonomously embrace ~20% of the time following the heathen
@@ -731,7 +738,7 @@ DAY = 24 * 10                                            # units: 10 an hour on 
 @unittest.skipIf(_skip(), _skip() or "")
 class CatchUpBirths(unittest.TestCase):
     """The owner, 2026-12-05: "Catch up is the most important thing".  A long time away runs every due wait in turn:
-    1, 3 and 10 days away bring what the same time played would (a wait of 6-20 hours, then 1 or 2 conceptions), each
+    1, 3 and 10 days away bring what the same time played would (a wait of 4-8 hours, then 1 or 2 conceptions), each
     woman once while she carries, never past the tribe size."""
 
     def _village(self, couples: int, tribe_max: int = 100) -> Evo:
@@ -887,6 +894,100 @@ class Couples(unittest.TestCase):
                 _clock(v)
                 pairs = case in ("unrelated", "same names, other parents")
                 self.assertEqual(v.couple_of(2), 1 if pairs else -1)
+
+    # KIN BEYOND THE RECORDS (the owner, 2026-12-06: Heathen kin from the logs too): (A) the parents file, (B) the
+    # slot's Births and Conceptions logs, a Birth's child tied to a living Heathen only when exactly one matches its
+    # name, sex, head, body, likes and dislikes; its parents kept as the log names them (name, head, body).
+    LOG = ("C:\\Docs\\LDW\\Game\\Virtual Villagers Fun Patcher Logs\\Save 1\\Births and Conceptions\\"
+           "Virtual Villagers 5 Births and Conceptions Log 1.txt")
+    PARENTS = ("C:\\Docs\\LDW\\Game\\Virtual Villagers Fun Patcher\\Save 1\\Data\\Heathen Parents\\"
+               "Heathen Parents - Save 1.dat")
+
+    def _words(self, v: Evo) -> None:
+        """Parentage Export's likes / dislikes words (VillagePreferenceListText) stood in for: "L<a>,<b>,<c>"."""
+        stub = v.alloc(0x10)
+
+        def words(p):
+            a, b, c = struct.unpack("<3I", p.read(p.arg(1) + LIKES + (12 if p.arg(2) else 0), 12))
+            p.write(p.arg(3), f"{'D' if p.arg(2) else 'L'}{a},{b},{c}\0".encode())
+            return 1, 20
+        v.stub(stub, words)
+        v.parentage_exports["VillagePreferenceListText"] = stub
+
+    def _birth(self, v: Evo, child: int, mother: tuple, father: tuple) -> str:
+        sex = "Female" if v.i32(child, SEX) == 1 else "Male"
+        a, b, c = struct.unpack("<3I", v.read(child + LIKES, 12))
+        d, e, f = struct.unpack("<3I", v.read(child + LIKES + 12, 12))
+        return (f"Birth 1\n  Child: {v.cstring(child + NAME)}\n    Sex: {sex}\n    Head: {v.i32(child, HEAD)}\n"
+                f"    Body: {v.i32(child, BODY)}\n    Likes: L{a},{b},{c}\n    Dislikes: D{d},{e},{f}\n"
+                f"  Mother: {mother[0]}\n    Head: {mother[1]}\n    Body: {mother[2]}\n"
+                f"  Father: {father[0]}\n    Head: {father[1]}\n    Body: {father[2]}\n  Born as: Single birth\n\n")
+
+    def _pair_with_log(self, records, text: str | bytes | None, words: bool = True) -> Evo:
+        v = Evo()
+        man = v.villager(1, heathen=True, sex=0, name="Kalo")
+        woman = v.villager(2, heathen=True, sex=1, name="Mele")
+        if words:
+            self._words(v)
+        if text is not None:
+            body = text(v, man, woman) if callable(text) else text
+            v.files[self.LOG] = (b"Village: Isola (Save 1)\n\n"
+                                 + (body.encode() if isinstance(body, str) else body))
+        for extra in records:
+            extra(v)
+        _clock(v)
+        return v
+
+    def test_a_log_only_parent_is_kin(self):
+        v = self._pair_with_log((), lambda v, man, woman: self._birth(
+            v, woman, ("Ana", 7, 8), ("Kalo", v.i32(man, HEAD), v.i32(man, BODY))))
+        self.assertEqual(v.couple_of(2), -1, "the log says Kalo is Mele's father")
+        self.assertEqual(v.read(v.record(2) + FATHER_NAME, 1), b"\x00", "no record changed")
+
+    def test_log_only_half_siblings_through_a_dead_parent_are_kin(self):
+        v = self._pair_with_log((), lambda v, man, woman: (
+            self._birth(v, man, ("Ana", 7, 8), ("Tane", 1, 2)) + self._birth(v, woman, ("Ana", 7, 8), ("Rua", 3, 4))))
+        self.assertEqual(v.couple_of(2), -1, "both Ana's: half siblings, Ana long dead")
+
+    def test_an_ambiguous_child_is_skipped(self):
+        def twin(v):
+            other = v.villager(3, heathen=True, sex=1, name="Mele", age=100)   # a child: she pairs with nobody
+            v.write(other + LIKES, v.read(v.record(2) + LIKES, 24))   # the same name, sex, look, likes, dislikes
+        v = self._pair_with_log((twin,), lambda v, man, woman: self._birth(
+            v, woman, ("Ana", 7, 8), ("Kalo", v.i32(man, HEAD), v.i32(man, BODY))))
+        self.assertNotEqual(v.couple_of(1), -1, "two living Meles match: the record ties to neither")
+
+    def test_a_same_name_unrelated_pair_is_not_kin(self):
+        # A Birth of another Kalo's daughter Mele (another look): neither matches, so nothing is tied.
+        v = self._pair_with_log((), lambda v, man, woman: self._birth(
+            v, woman, ("Ana", 7, 8), ("Kalo", v.i32(man, HEAD) + 1, v.i32(man, BODY))))
+        self.assertEqual(v.couple_of(2), 1, "a different Kalo: not her father")
+        v = self._pair_with_log((), lambda v, man, woman: self._birth(
+            v, man, ("Ana", 7, 8), ("Tane", 1, 2)).replace("Head: 5\n    Body", "Head: 6\n    Body", 1)
+            + self._birth(v, woman, ("Ana", 7, 8), ("Rua", 3, 4)))
+        self.assertEqual(v.couple_of(2), 1, "a Kalo of another look is not tied: no shared Ana")
+
+    def test_a_broken_or_missing_log_falls_back_to_the_records(self):
+        for case, text, words in (("garbage", bytes(range(256)) * 40, True), ("no log", None, True),
+                                  ("no Parentage Export", "Birth 1\n  Child: Mele\n\n", False)):
+            with self.subTest(case=case):
+                v = self._pair_with_log((), text, words)
+                self.assertEqual(v.couple_of(2), 1, "the records alone: unrelated, they pair")
+
+    def test_the_parents_file_is_kin_too(self):
+        for case in ("parent", "siblings through a dead parent"):
+            with self.subTest(case=case):
+                v = Evo()
+                man = v.villager(1, heathen=True, sex=0, name="Kalo")
+                woman = v.villager(2, heathen=True, sex=1, name="Mele")
+                if case == "parent":
+                    entries = [(_identity(v, woman), _identity(v, man), 0)]
+                else:
+                    entries = [(_identity(v, woman), 0xABCDEF, 0), (_identity(v, man), 0x123456, 0xABCDEF)]
+                v.files[self.PARENTS] = struct.pack("<5I", 0x31504856, 1, 5, len(entries), 1) + b"".join(
+                    struct.pack("<4I", *e, 0) for e in entries)
+                _clock(v)
+                self.assertEqual(v.couple_of(2), -1)
 
     def test_a_death_or_a_conversion_ends_the_couple_and_she_pairs_again(self):
         for how in ("death", "conversion"):
@@ -1050,12 +1151,14 @@ class Arrivals(unittest.TestCase):
             with self.subTest(roll=roll):
                 v = Evo(arrivals="10", options=ONE)
                 v.villager(0, heathen=True)
+                _floors_met(v)
                 _force_arrival(v, *SINGLE, (100, roll))
                 self.assertEqual(tuple(v.created[0][1][5:7]), mask)
 
     def test_the_mask_mix_option(self):
         v = Evo(arrivals="10", options=ONE + "mask_orange_percent=0\nmask_red_percent=0\n")
         v.villager(0, heathen=True)
+        _floors_met(v)
         _force_arrival(v, *SINGLE, (100, 0))
         self.assertEqual(tuple(v.created[0][1][5:7]), (0, 0), "everyone blue")
 
@@ -1397,6 +1500,59 @@ class Roles(unittest.TestCase):
         self.assertEqual(v.roles_logged, [(3, 13)])
         self.assertEqual(v.titles, [])
 
+    def _store(self, v: Evo) -> list:
+        """The Origins mask store stood in for ("VVFP Origins Icons.dll" with Heathens Keep Masks): what it keeps."""
+        kept: list = []
+        stub = v.alloc(0x10)
+        v.stub(stub, lambda p: (kept.append((p.arg(0), p.arg(1))), (1, 8))[1])
+        base, proc = v._module, v._proc
+
+        def module(p, base=base):
+            name = p.cstring(p.arg(0)) if p.arg(0) else ""
+            return (0x0B600000, 4) if name in ("VVFP Origins Icons.dll", "VVFP Heathens Keep Masks.dll") else base(p)
+
+        def find(p, proc=proc):
+            if p.arg(0) == 0x0B600000:
+                return (stub if p.cstring(p.arg(1)) == "VvfpMaskKeep" else 0), 8
+            return proc(p)
+        v.api_handlers["GetModuleHandleA"] = module
+        v.api_handlers["GetProcAddress"] = find
+        return kept
+
+    def test_a_masters_purple_goes_only_to_a_blue_heir(self):
+        """The owner, 2026-12-06: "only blue mastered heathens can change masks into purple, not orange or red
+        ones".  The eldest blue Heathen takes a Master's place (its purple), past an older orange or red one; with
+        nobody blue, the place stays empty.  The Chief's mask is not purple: an orange heir may take his."""
+        for mask in (ORANGE, RED):
+            with self.subTest(mask=mask):
+                v = Evo()
+                kept = self._store(v)
+                v.solve(13)
+                holder = self._camp(v, 14)
+                v.write(v.record(3) + mask, b"\x01")   # the eldest: orange or red
+                _due_to_die(v, holder)
+                v.life_tick()
+                self.assertEqual(kept, [(v.record(4), 4)], "the next eldest, blue, wears the purple")
+                self.assertEqual(v.roles_logged, [(4, 14)])
+                self.assertEqual(v.read(v.record(3) + mask, 1), b"\x01", "the elder's own mask kept")
+        v = Evo()
+        kept = self._store(v)
+        v.solve(13)
+        holder = self._camp(v, 14)
+        v.write(v.record(3) + ORANGE, b"\x01")
+        v.write(v.record(4) + RED, b"\x01")
+        _due_to_die(v, holder)
+        v.life_tick()
+        self.assertEqual((kept, v.roles_logged), ([], []), "nobody blue: the place stays empty")
+        v = Evo()
+        kept = self._store(v)
+        v.solve(16)
+        holder = self._camp(v, 13)
+        v.write(v.record(3) + ORANGE, b"\x01")
+        _due_to_die(v, holder)
+        v.life_tick()
+        self.assertEqual(v.roles_logged, [(3, 13)], "the Chief's place: any Heathen")
+
     def test_for_show_masks_through_the_origins_store(self):
         """The owner: "for show masters = purple masks (no puzzles)"; the Chief's own mask art for show.  The game
         draws those only from the puzzle roles, so they go in the Origins store "Heathens Keep Their Masks When
@@ -1579,12 +1735,14 @@ class LifeBridge(unittest.TestCase):
                 self.assertEqual(v.read(h + SICK, 1)[0], 0)
                 self.assertEqual(v.life_calls, [])
 
-    def test_only_the_chief_is_held_real_or_for_show(self):
-        """The owner, 2026-12-05 (final): after a solve the replacements live by "the same rules as the normal
-        heathens"; only "The Chief: never retires and dies only of old age".  HE_LIFE_HELD (0x200) goes with the
-        Chief's role, real or for show (pass_role), never with a Master's (14-16)."""
+    def test_nobody_is_held_once_the_roles_own_puzzle_is_solved(self):
+        """The owner, 2026-12-05: after a solve the replacements live by "the same rules as the normal heathens";
+        2026-12-06: "after the solve and the chief's puzzle is done, they can be an ordinary heathen too, of any
+        sex".  HE_LIFE_HELD (0x200) goes only with the Chief before his own puzzle (16) -- who is the stock game's
+        then and never reaches Heathen Life at all -- so once a role's own puzzle is solved its holder, real or for
+        show (pass_role), the Chief included, is never held."""
         for role, puzzle in ((13, 16), (14, 13), (15, 9), (16, 5)):
-            held = 0x200 if role == 13 else 0
+            held = 0
             with self.subTest(role=role, kind="real"):
                 v = Evo(life=True)
                 v.solve(puzzle)
@@ -1608,6 +1766,17 @@ class LifeBridge(unittest.TestCase):
                 v.put32(heir + AGE, v.i32(heir, PROCESSED) + 1)
                 v.life_tick()
                 self.assertIn((heir, 0x101 | held), v.life_calls, "the heir for show")
+        with self.subTest(role=13, kind="before his own puzzle"):
+            v = Evo(life=True)
+            for other in (1, 5, 9, 13, 17):                 # every other puzzle Heathen's puzzle solved
+                v.solve(other)
+            v.unsolve(16)
+            h = v.villager(1, heathen=True, role=13, age=1000)
+            v.look(1)
+            v.put32(h + AGE, 1001)
+            v.life_tick()
+            self.assertEqual([c for c in v.life_calls if c[0] == h and c[1] & 0xFF == 1], [],
+                             "immune: no Heathen Life unit at all (puzzle_guard.inc)")
 
 
 FOOD = 0x51D34C
@@ -1700,6 +1869,84 @@ class DeathByAnotherPath(unittest.TestCase):
         self.assertEqual(v.read(h + PRESENT, 1), b"\x01", "the body is the game's")
         v.look(9)
         self.assertEqual(len(v.created), 1, "once")
+
+
+class _Lost(Evo):
+    """Evo with Cause of Death's VvfpCauseHeathenBabyLost stood in: (game, index, babies, what, pregnant then)."""
+
+    def before_start(self):
+        super().before_start()
+        self.lost: list[tuple[int, int, int, str, int]] = []
+        at = self.alloc(0x10)
+        self.cod_exports["VvfpCauseHeathenBabyLost"] = at
+        self.stub(at, lambda p: (self.lost.append(
+            (p.arg(0), p.arg(1), p.arg(2), p.cstring(p.arg(3)), self.i32(self.record(p.arg(1)), PREGNANT))),
+            (0, 16))[1])
+
+
+DIED_WORDS = "the mother died while nursing; never born"
+TAKEN_WORDS = "the mother disappeared while nursing; never born"
+
+
+@unittest.skipIf(_skip(), _skip() or "")
+class HeathenMotherLost(unittest.TestCase):
+    """The owner, 2026-12-06: everything is logged; and (2026-10-09) "Nursing mothers who die will only produce a
+    grave for the mother (nursing child just disappears)".  A Heathen mother lost while she carries a baby this
+    companion conceived (and logged) gets the believers' own "Lost before birth" record, through Cause of Death's
+    VvfpCauseHeathenBabyLost, in the believer path's words (cod_lost.inc lost_record), called while the pregnancy is
+    still on her record.  A pregnancy this companion never conceived (never logged) gets none."""
+
+    def _expecting(self, litter: int = 2) -> tuple[_Lost, int]:
+        v = _Lost(extra=(EVENTS,))
+        v.villager(1, heathen=True, sex=0, name="Kalo")
+        woman = v.villager(4, heathen=True, sex=1, name="Mele")
+        v.villager(9, heathen=True, name="Other")
+        v.look(9)
+        self.assertEqual(v.export("VvfpHeathenAgingEventPregnancy", 5, 4, 1, litter, 0), litter)
+        self.assertNotEqual(v.i32(woman, PREGNANT), 0)
+        return v, woman
+
+    def test_an_island_events_death_or_disappearance_closes_her_conception(self):
+        # (how 2: an island event's death whose body is not recovered -- taken like a disappearance, but "died")
+        for how, words in ((0, DIED_WORDS), (1, TAKEN_WORDS), (2, DIED_WORDS)):
+            for litter in (1, 2, 3):
+                with self.subTest(how=how, litter=litter):
+                    v, woman = self._expecting(litter)
+                    pregnant = v.i32(woman, PREGNANT)
+                    self.assertGreater(v.export("VvfpHeathenAgingEventGone", 5, 4, how, 0), 0)
+                    self.assertEqual(v.lost, [(5, 4, litter, words, pregnant)])
+
+    def test_a_death_with_no_body_is_taken_as_a_disappearance_is(self):
+        """How 2 differs from 1 only in the words: no body, the record left for the event, the replacement owed."""
+        for how in (1, 2):
+            with self.subTest(how=how):
+                v, woman = self._expecting(1)
+                self.assertEqual(v.export("VvfpHeathenAgingEventGone", 5, 4, how, 0), 1, "taken: no body")
+                self.assertEqual(v.read(woman + PRESENT, 1), b"\x00")
+                self.assertEqual(v.created, [], "owed: never made in the record before the event logs it")
+
+    def test_a_death_by_another_path_closes_it_too(self):
+        v, woman = self._expecting(2)
+        v.look(9)
+        v.put32(woman + HEALTH, 0)                       # a stock event's damage: the body is the game's
+        v.look(9)
+        self.assertEqual([(i, b, w) for _g, i, b, w, _p in v.lost], [(4, 2, DIED_WORDS)])
+        v.look(9)
+        self.assertEqual(len(v.lost), 1, "once")
+
+    def test_after_the_birth_or_with_a_pregnancy_we_never_conceived_nothing(self):
+        v = _Lost(extra=(EVENTS,))
+        woman = v.villager(4, heathen=True, sex=1, name="Mele")
+        v.villager(9, heathen=True, name="Other")
+        v.look(9)
+        v.put32(woman + PREGNANT, 500)                   # never conceived here: no Conception was logged for it
+        v.put32(woman + LITTER, 1)
+        self.assertGreater(v.export("VvfpHeathenAgingEventGone", 5, 4, 0, 0), 0)
+        self.assertEqual(v.lost, [])
+        v, woman = self._expecting(1)
+        v.put32(woman + PREGNANT, 0)                     # born (or cleared) before she was lost
+        self.assertGreater(v.export("VvfpHeathenAgingEventGone", 5, 4, 0, 0), 0)
+        self.assertEqual(v.lost, [])
 
 
 class OfflineFiles(unittest.TestCase):
@@ -1943,13 +2190,29 @@ class Retirement(unittest.TestCase):
         self.assertEqual(v.i32(old, ROLE), 5)
         self.assertEqual((v.retired_logged, v.roles_logged), ([], []))
 
-    def test_the_chief_never_retires(self):
+    def test_the_chief_never_retires_before_his_own_puzzle(self):
         v = Evo()
+        for other in (1, 5, 9, 13, 17):                     # every other puzzle Heathen's own puzzle solved
+            v.solve(other)
+        v.unsolve(16)
         chief = _role_holder(v, 3, 13, age=1400)
         v.villager(4, heathen=True, age=500)
         v.look(4)
         self.assertEqual(v.i32(chief, ROLE), 13)
         self.assertEqual(v.retired_logged, [])
+
+    def test_once_his_own_puzzle_is_solved_the_chief_retires_like_any_elder(self):
+        """The owner, 2026-12-06: "after the solve and the chief's puzzle is done, they can be an ordinary heathen
+        too, of any sex": an elder Chief (his own puzzle, 16, solved) retires to the encampment, his place going on
+        in the camp (pass_role) to the eldest younger Heathen, logged as any retirement."""
+        v = Evo()
+        v.solve(16)
+        chief = _role_holder(v, 3, 13, age=1400)
+        heir = v.villager(4, heathen=True, age=500, name="Heir", sex=1)
+        v.look(4)
+        self.assertEqual(v.i32(chief, ROLE), 0, "retired to the encampment")
+        self.assertEqual(v.retired_logged, [(3, 13)])
+        self.assertIn(100.0, struct.unpack("<6f", v.read(heir + SKILLS, 24)), "the place goes on (pass_role)")
 
     def test_an_unsolved_puzzles_heathen_never_retires_and_stays_stock(self):
         """The owner, 2026-12-05: "puzzle heathens are immune to everything and behave as vanilla until their
@@ -2059,7 +2322,7 @@ class TopUpAndSmallTribes(unittest.TestCase):
         self.assertNotIn(TOP_UP, v.files, "read and used up even so: the offer is not repeated")
 
     def test_the_owners_timer_replaced_the_small_tribe_multiplier(self):
-        # The owner, 2026-12-05: "heathens should have 1-2 babies every 6-20 hours" -- one rate for every tribe size
+        # The owner, 2026-12-06: "make it like 4-8 hours" -- one rate for every tribe size
         # (the 2026-12-04 small-tribe multiplier of the old per-unit roll is gone with that roll).
         text = (ROOT / "native" / "vvfp_heathen_aging" / "heathen_tribe.inc").read_text(encoding="utf-8")
         self.assertNotIn("low_tribe_halves", text)
@@ -2189,6 +2452,41 @@ class PuzzleGuard(unittest.TestCase):
                 self.assertEqual((v.i32(h, PREGNANT), v.i32(h, LITTER)), (0, 0), "no pregnancy but the Mommy's")
                 self.assertEqual((v.i32(h, SEX), v.i32(h, 0x1CF0)), (1, -50), "the sex and the Faith never changed")
                 self.assertEqual(v.created, [])
+
+    def test_a_cleared_pregnancy_is_logged_lost_before_birth(self):
+        # The owner, 2026-12-06 (everything is logged): a real pregnancy the guard clears closes its Conception with
+        # Cause of Death's own "Lost before birth" record, called while the pregnancy is still on the record.
+        class Logged(Evo):
+            def before_start(self):
+                super().before_start()
+                self.lost: list[tuple[int, int, int, str, int]] = []
+                at = self.alloc(0x10)
+                self.cod_exports["VvfpCauseHeathenBabyLost"] = at
+                self.stub(at, lambda p: (self.lost.append(
+                    (p.arg(0), p.arg(1), p.arg(2), p.cstring(p.arg(3)), self.i32(self.record(p.arg(1)), PREGNANT))),
+                    (0, 16))[1])
+        for litter, babies in ((2, 2), (3, 3), (0, 1)):
+            with self.subTest(litter=litter):
+                v = Logged()
+                h = v.villager(1, heathen=True, role=14, age=540, sex=1)
+                v.put32(h + PREGNANT, 650)
+                v.put32(h + LITTER, litter)
+                v.look(1)
+                self.assertEqual(v.lost, [(5, 1, babies,
+                                           "the puzzle Heathen was put back to their stock state; never born", 650)])
+                self.assertEqual(v.i32(h, PREGNANT), 0)
+                v.look(1)
+                self.assertEqual(len(v.lost), 1, "once")
+        v = Logged()
+        h = v.villager(1, heathen=True, role=15, age=540, sex=1)
+        v.put32(h + LITTER, 2)                            # a stray babies count with no pregnancy: nothing was lost
+        v.look(1)
+        self.assertEqual((v.lost, v.i32(h, LITTER)), ([], 0))
+        v = Logged()
+        v.villager(2, heathen=True, role=17, age=400, sex=1, name="Ahi")
+        v.villager(3, heathen=True, name="Kalo", sex=0, age=600)
+        v.look(3)
+        self.assertEqual(v.lost, [], "the Mommy's puzzle infant set-up is never a loss")
 
     def test_the_chief_gets_all_six_skills_back_and_the_mommy_her_infant(self):
         v = Evo()
