@@ -173,6 +173,8 @@ class ReleasesLinkTests(unittest.TestCase):
                "vv_missing_deaths",
                # Changes between saves recovered from the Village History (the owner, 2026-12-06).
                "vv_skill_changes",
+               # Origins changes between saves recovered from the Village History (the owner, 2026-12-06).
+               "vv_origins_changes_backfill",
                # The mask a Former Heathen rejoined with, given back by Repair (v1.35.98).
                "vv5_rejoined_masks",
                # The parents by their sex, put right by Repair (the owner, 2026-11-27; v1.35.101).
@@ -344,6 +346,10 @@ class ReleasesLinkTests(unittest.TestCase):
             # Changes between saves (the owner, 2026-12-06): the logs, the per-save files' places, and
             # (function-level) the Village History snapshots and their matching (vv_missing_deaths).
             ("vv_skill_changes", {"vv_log_tools", "vv_save_layout", "vv_log_additions", "vv_missing_deaths"}),
+            # Origins changes between saves (the owner, 2026-12-06): the same, and (function-level) the skills as
+            # Changes between saves reads them (vv_skill_changes).
+            ("vv_origins_changes_backfill", {"vv_log_tools", "vv_save_layout", "vv_log_additions", "vv_missing_deaths",
+                                             "vv_skill_changes"}),
             # The player's "Retroactively edit records?" No answers (vv_log_decisions).
             # ...and the save slot's own log folders (vv_save_layout).
             # New Believers' log words in both wordings (Guardians of Isola, 2026-11-23): the generated role titles only.
@@ -368,7 +374,9 @@ class ReleasesLinkTests(unittest.TestCase):
                                   # records for villagers gone with none, a row of Repair's checklist (2026-12-06)
                                   "vv_missing_deaths",
                                   # skill changes between saves, a row of Repair's checklist (2026-12-06)
-                                  "vv_skill_changes"}),
+                                  "vv_skill_changes",
+                                  # Origins changes between saves, a row of Repair's checklist (2026-12-06)
+                                  "vv_origins_changes_backfill"}),
             # Records written into another save's log (2026-10-31): the logs and every slot's village as Repair
             # reads them (function-level imports).
             ("vv_misfiled_records", {"vv_log_additions", "vv_save_layout", "vv_reconcile",

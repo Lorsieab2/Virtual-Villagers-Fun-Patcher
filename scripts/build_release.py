@@ -872,6 +872,8 @@ FILES = [
     "src/vv_missing_deaths.py",
     # Changes between saves: the skill changes the Village History shows, for saves before the Daily changes records.
     "src/vv_skill_changes.py",
+    # The Origins changes the Village History shows (ages, full mastery, likes), for saves before their own records.
+    "src/vv_origins_changes_backfill.py",
     # New Believers: the mask a villager wore when they rejoined the tribe, which Repair Saves & Logs gives back.
     "src/vv5_rejoined_masks.py",
     # The parents by their sex (the owner, 2026-11-27): Repair Saves & Logs puts a child recorded with a man as its

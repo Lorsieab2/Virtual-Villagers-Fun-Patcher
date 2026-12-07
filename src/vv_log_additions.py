@@ -90,6 +90,10 @@ CHECKED = {
     "skill_changes": "each villager's skills in every Village History snapshot against the next one (under their "
                      "name and looks, renamed or with new looks), and the Daily changes and Changes between saves "
                      "records already written",
+    # src/vv_origins_changes_backfill.py CHECKED, word for word (the owner, 2026-12-06).
+    "origins_changes": ("each villager's age, skills, likes and dislikes in every Village History snapshot against the "
+                        "next one (the only one of their name and looks in both), and the Age changed, Skills changed "
+                        "and Likes and dislikes changed records already written"),
 }
 ADDED = {"sex": "Sex added", "special": "Special villager added", "custom": "Custom title added",
          "mask": "Mask added", "born_as": "Born as added", "golden": "Golden Child's Birth added",
@@ -107,6 +111,7 @@ ADDED = {"sex": "Sex added", "special": "Special villager added", "custom": "Cus
          "parents_sex": "Parents put by their sex",
          "missing_deaths": "Missing Death or Disappeared record added",
          "skill_changes": "Changes between saves record added",
+         "origins_changes": "Origins change record added",
          "reconcile": "Answered"}
 REMOVE_IT = "Remove"
 KEEP_IT = "Keep it"
@@ -2028,6 +2033,13 @@ def _plan_skill_changes(folder: Path, game: int, slot: int) -> Kind:
     return vv_skill_changes.plan_kind(folder, game, slot)
 
 
+def _plan_origins_changes(folder: Path, game: int, slot: int) -> Kind:
+    """The ages, full mastery and likes the Village History shows an Origins upgrade could have changed between two
+    saves made before the upgrades' own records (the owner, 2026-12-06; src/vv_origins_changes_backfill.py)."""
+    import vv_origins_changes_backfill
+    return vv_origins_changes_backfill.plan_kind(folder, game, slot)
+
+
 def plan(folder: Path, game: int, slot: int, game_folders: list[Path] | None = None, rec=None) -> list[Kind]:
     """Everything older records of this slot's village lack, kind by kind.  Reads only.  `game_folders`:
     where the game's exe may be (the repair window's), for what depends on its patches.  `rec`: a
@@ -2052,6 +2064,7 @@ def plan(folder: Path, game: int, slot: int, game_folders: list[Path] | None = N
         plan_left_tribe(folder, game, slot),
         _plan_missing_deaths(folder, game, slot),
         _plan_skill_changes(folder, game, slot),
+        _plan_origins_changes(folder, game, slot),
         plan_born_arrived(folder, game, slot),
         plan_birth_numbers(folder, game, slot),
         plan_apprentice(folder, game, slot, game_folders),
@@ -2392,18 +2405,22 @@ def apply(folder: Path, kinds: list[Kind], chosen: set[str],
     # Records MOVED to another save's log (src/vv_misfiled_records.py) each carry the separation and the
     # destination's village header: kept on the first record the player chose to move, taken off the rest
     # (Codex, #659: kept on the first one PLANNED, a declined first record left a new log with no header).
+    # One lead per file across every kind that appends there (the Changes between saves and the Origins changes
+    # backfills, 2026-12-06, both append to a slot's own Births and Conceptions log under one header).
+    leads: dict[tuple, set[str]] = {}
     for kind in kinds:
         if kind.id in chosen:
             for target, lead in (kind.context.get("leads") or {}).items():
-                if not lead or target not in docs:
-                    continue
-                first = True
-                for after in sorted(docs[target].inserts):
-                    for item in sorted(docs[target].inserts[after], key=lambda it: it[0]):
-                        if item[2] == kind.id and item[1].startswith(lead):
-                            if not first:
-                                item[1] = item[1][len(lead):]
-                            first = False
+                if lead and target in docs:
+                    leads.setdefault((target, lead), set()).add(kind.id)
+    for (target, lead), ids in leads.items():
+        first = True
+        for after in sorted(docs[target].inserts):
+            for item in sorted(docs[target].inserts[after], key=lambda it: it[0]):
+                if item[2] in ids and item[1].startswith(lead):
+                    if not first:
+                        item[1] = item[1][len(lead):]
+                    first = False
     # Records the player chose to take out (a backfilled Arrived record of a villager born here), then
     # every later "Arrived <n>" in the game's Births and Conceptions files renumbered, so the running
     # count the game continues from stays whole.
