@@ -178,6 +178,11 @@ FILES = [
     "assets/heathen_aging/VVFP Heathen Tribe Evolution.txt",
     "assets/heathen_life/VVFP Heathen Life.dll",
     "assets/heathen_mausoleum/VVFP Heathen Mausoleum.dll",
+    # Heathen Masks on the Shrine to the Ancestors and Masks on the Mausoleum's Graves (New Believers): the companion
+    # and each row's flag file.
+    "assets/grave_masks/VVFP Grave Masks.dll",
+    "assets/grave_masks/VVFP Shrine Grave Masks.txt",
+    "assets/grave_masks/VVFP Mausoleum Grave Masks.txt",
     # X Buttons to Remove Chosen Founders (The Tree of Life, New Believers): the companion.
     "assets/founder_x_buttons/VVFP Founder X Buttons.dll",
     # Max Divine Energy Continues to Increase (New Believers): the companion.
@@ -186,6 +191,10 @@ FILES = [
     "assets/sharp_picture/VVFP Sharp Picture.dll",
     # Big Game Window (A New Home .. The Tree of Life): the companion.
     "assets/big_window/VVFP Big Window.dll",
+    # No Racing or Jumping Contest (The Tree of Life, New Believers): the companion.
+    "assets/no_racing/VVFP No Racing.dll",
+    # All Children Collect a Dropped-On Item (all five games): the companion.
+    "assets/all_children_collect/VVFP All Children Collect.dll",
     # Fix Vanilla Bugs (all five games): no frozen picture after a maximized or full screen window comes back.
     "assets/window_restore/VVFP Window Restore.dll",
     # Fix Vanilla Bugs (all five games): the mouse in full screen and bigger windows (started by Window Restore).
@@ -406,6 +415,9 @@ FILES = [
     "data/vv5_devotion_builds_faith_feature.json",
     # Villagers Dropped on an Unfinished Statue May Honor (New Believers).
     "data/vv5_unfinished_statue_drops_honor_feature.json",
+    # Heathen Masks on the Shrine to the Ancestors and Masks on the Mausoleum's Graves (New Believers).
+    "data/vv5_shrine_grave_masks_feature.json",
+    "data/vv5_mausoleum_grave_masks_feature.json",
     # Recharge God Powers and Polish the Tribute Statue (New Believers).
     "data/vv5_recharge_god_powers_feature.json",
     "data/vv5_polish_finished_statue_feature.json",
@@ -434,6 +446,15 @@ FILES = [
     "data/vv2_big_window_feature.json",
     "data/vv3_big_window_feature.json",
     "data/vv4_big_window_feature.json",
+    # No Racing or Jumping Contest (The Tree of Life, New Believers).
+    "data/vv4_no_racing_or_jumping_contest_feature.json",
+    "data/vv5_no_racing_or_jumping_contest_feature.json",
+    # All Children Collect a Dropped-On Item (all five games).
+    "data/vv1_all_children_collect_feature.json",
+    "data/vv2_all_children_collect_feature.json",
+    "data/vv3_all_children_collect_feature.json",
+    "data/vv4_all_children_collect_feature.json",
+    "data/vv5_all_children_collect_feature.json",
     # 0.1-10x Tech Cost (all five games; scripts/build_tech_cost_multiplier_features.py).
     "data/vv1_tech_cost_multiplier_feature.json",
     "data/vv2_tech_cost_multiplier_feature.json",

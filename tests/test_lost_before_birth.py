@@ -218,6 +218,26 @@ class Repair(unittest.TestCase):
         again = self.kind(3)
         self.assertEqual((again.decided, again.asked), (0, 0), "nothing is added twice")
 
+    def test_a_heathen_mother_in_new_believers_is_proved_the_same_way(self):
+        """The owner, 2026-12-06: everything is logged, the Heathens too.  A Heathen mother's Conception and Death
+        record carry "Faction: Heathen" (Parentage Export, Cause of Death); the older logs prove her loss exactly as
+        a believer's, so Repair Saves & Logs adds the same two records -- and only where they prove it."""
+        heathen = lambda text: text.replace("\n  Mother: Ma\n", "\n  Faction: Heathen\n  Mother: Ma\n", 1) \
+            .replace("\n  Name: Ma\n", "\n  Name: Ma\n  Faction: Heathen\n", 1)
+        births = write(self.folder, BIRTHS.format(g=5), "Village: Tribe (Save 1)\n"
+                       + heathen(conception(1, "Ma", 7, 3, 600, 2)) + conception(2, "Late", 1, 1, 600, 1))
+        deaths = write(self.folder, DEATHS.format(g=5), "Village: Tribe (Save 1)\n"
+                       + heathen(death(1, "Ma", 7, 3, 620)) + heathen(death(2, "Late", 1, 1, 700)))
+        kind = self.kind(5)
+        self.assertEqual((kind.decided, kind.asked), (2, 1), "Ma proved; Late, past the delivery, is asked")
+        additions.apply(self.folder, [kind], {"lost"}, {})
+        btext = births.read_bytes().decode("latin-1")
+        self.assertIn("Lost before birth\r\n  Mother: Ma\r\n    Head: 7\r\n    Body: 3\r\n", btext)
+        self.assertIn("  What happened: the mother died while nursing; never born\r\n", btext)
+        self.assertIn("  Nursing: yes, 2 babies (never born: lost with their mother)\r\n",
+                      deaths.read_bytes().decode("latin-1"))
+        self.assertEqual(btext.count("Lost before birth"), 1, "nothing for the unproved one")
+
     def test_a_disappeared_mother_of_twins_in_the_lost_children(self):
         write(self.folder, BIRTHS.format(g=2), "Village: Tribe (Save 1)\n" + conception(1, "Ma", 4, 0, 600, 2))
         deaths = write(self.folder, DEATHS.format(g=2), "Village: Tribe (Save 1)\n" + disappeared("Ma", 4, 0, 600))

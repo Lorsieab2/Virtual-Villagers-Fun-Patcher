@@ -1199,7 +1199,7 @@ static FARPROC cg_heathen_aging_export(const char *name) {
     return dll != NULL ? GetProcAddress(dll, name) : NULL;
 }
 
-/* A Heathen's death (`how` 0, the effect's cause words) or disappearance (1) through "VVFP Heathen Aging.dll": 2 a
+/* A Heathen's death (`how` 0, the effect's cause words), disappearance (1) or death with no body (2) through "VVFP Heathen Aging.dll": 2 a
    body was made (the event tells its cause as for any villager), 1 taken with nothing left, 0 not made.  The Death
    record of a death with nothing left is the companion's: "Unknown causes" for the stock events' "unknown", else
    Cause of Death's custom-event cause (5): the author's own words, kept for the record first, else "Died in a
@@ -7763,7 +7763,9 @@ static void cg_effect_on(const ce_adapter *a, int game, const unsigned char *e, 
         /* 45: a Heathen's death or disappearance by the Heathens' own rules ("VVFP Heathen Aging.dll"): a body only
            with a skeleton row (then told as any villager's), else nothing left -- the companion's Death record for a
            death, the event's own for a disappearance or a body not recovered -- and the camp Heathen replaced. */
-        int got = cg_heathen_aging_gone(game, index, e[0] == CGE_KILL ? 0 : 1, cg_s(&cg_g, cg_u16(e + 12)));
+        /* (how 2: a death with no body recovered -- taken like a disappearance, but "died" in her babies' record) */
+        int got = cg_heathen_aging_gone(game, index, e[0] == CGE_KILL ? 0 : e[0] == CGE_VANISH ? 1 : 2,
+                                        cg_s(&cg_g, cg_u16(e + 12)));
         if (got == 0) {
             ce_refuse_as(r, CE_WHY_OTHER);
         } else if (e[0] == CGE_KILL) {

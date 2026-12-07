@@ -469,6 +469,15 @@
       ]
     },
     {
+      "ids": ["vv1_all_children_collect", "vv2_all_children_collect", "vv3_all_children_collect", "vv4_all_children_collect", "vv5_all_children_collect"],
+      "guide": [
+        "Off by default; Owner's Defaults ticks it. Nothing to set: pick up a child and drop it on a mushroom or collectible as usual.",
+        "At that moment every child gets one of the item, exactly once each, as the game's own pickup gives it, and only that item leaves the island.",
+        "The other children with empty hands then run over and carry it to the store. That run is only for show: if it is interrupted, they keep what they got.",
+        "Dropping an adult is the game's own pickup. Not yet seen in a running game."
+      ]
+    },
+    {
       "ids": ["vv5_heathen_mommy_puzzle"],
       "guide": [
         "New villages start with the Heathen Mommy: a Heathen mother with a nursing baby.",
@@ -1206,6 +1215,14 @@
       ]
     },
     {
+      "ids": ["vv4_no_racing_or_jumping_contest", "vv5_no_racing_or_jumping_contest"],
+      "guide": [
+        "The Tree of Life and New Believers only. Off by default and in Owner's Defaults. Nothing to set.",
+        "Drop a child on another child: they no longer start Racing! or Jumping Contest!, and both go on as before.",
+        "Children still race and hold jumping contests by themselves. Not yet seen in a running game."
+      ]
+    },
+    {
       "ids": ["vv5_unfinished_statue_drops_honor"],
       "guide": [
         "On by default, in Owner's Defaults and Select All. Nothing to set: drop a villager as usual.",
@@ -1285,6 +1302,26 @@
         "Only villagers who had left your tribe leave a skeleton when they die among the Heathens. Heathens bury it at the mud hut",
         "(believers do, once The Buried Mausoleum is solved, when no Heathen can): click the hut to see the Shrine to the Ancestors.",
         "Other Heathens leave nothing. With Heathen Tribe Expansion and Evolution ticked every Heathen leaves one anyway."
+      ]
+    },
+    {
+      "ids": ["vv5_shrine_grave_masks"],
+      "guide": [
+        "Off by default; Owner's Defaults ticks it. Select All does not tick it.",
+        "On the Shrine to the Ancestors, each Heathen's portrait wears the mask they wore in life: blue, orange, red, purple or the Chief's.",
+        "Needs the Shrine itself: Heathen Tribe Expansion and Evolution, or Former Villagers Among the Heathens Leave Skeletons.",
+        "The mask is kept when a Heathen is buried. Older graves wear one only when the Deaths log names it",
+        "(Log Every Death, Disappearance and Unaccounted Villager); a grave whose mask is unknown keeps the normal portrait."
+      ]
+    },
+    {
+      "ids": ["vv5_mausoleum_grave_masks"],
+      "guide": [
+        "Off by default; Owner's Defaults ticks it. Select All does not tick it.",
+        "In the believers' Mausoleum, a villager who wore a mask is shown wearing it, such as a former Heathen who kept their mask.",
+        "Untick it and they are shown without it, as in the normal game. Villagers who wore no mask are unchanged.",
+        "The mask is kept when a villager is buried. Older graves wear one only when the Deaths log names it",
+        "(Log Every Death, Disappearance and Unaccounted Villager); a grave whose mask is unknown keeps the normal portrait."
       ]
     },
     {
@@ -1671,6 +1708,7 @@
         "The Golden Child May Be Born Female (50:50), One-Time Collectibles Appear Again, Village Solidarity, Esteemed Elders in Every Game,",
         "Fog of Doom Lets Red and Orange Heathens Listen, No Restrictions on Fog of Doom Conversions, Former Villagers Keep Aging Among the Heathens,",
         "Heathen Tribe Expansion and Evolution, Former Villagers Among the Heathens Leave Skeletons, Max Divine Energy Continues to Increase, Skin Tones,",
+        "Heathen Masks on the Shrine to the Ancestors, Masks on the Mausoleum's Graves,",
         "the 0.1-10x sliders and the island event controls (Content Notes, every Content Filter, No Safeguards) are not ticked either."
       ]
     },
@@ -1685,8 +1723,10 @@
         "Up to 99 Cutting Tools/Soap/Cloth, The Golden Child May Be Born Female (50:50), Yellow Breadfruit Refills Partially Every Time, Picked Up Collectibles Stay Collected When Dropped,",
         "Scrolling Popups, More Island Events, Isola Grand Event Collection, Every Island Event Can Happen, both Island Events Scale patches, One-Time Collectibles Appear Again,",
         "the 0.1-10x sliders and the island event controls. Respecting the Legacy of Isola, Heathens Keep Their Masks When Converted, Memorial Actions Can Also Occur at the Heathen Hovel,",
-        "Shrine to the Ancestors, both Fog of Doom patches, Practicing Devotion Builds Faith and Divine Energy, Esteemed Elders in Every Game,",
-        "the three Heathen aging patches, Revive Buried/Disappeared Villagers, Max Divine Energy Continues to Increase, the 4K Filter, Skin Tones."
+        "Shrine to the Ancestors, Heathen Masks on the Shrine to the Ancestors, Masks on the Mausoleum's Graves, both Fog of Doom patches,",
+        "Practicing Devotion Builds Faith and Divine Energy, Esteemed Elders in Every Game, the three Heathen aging patches, Revive Buried/Disappeared Villagers,",
+        "Max Divine Energy Continues to Increase, the 4K Filter, Skin Tones, No Racing or Jumping Contest,",
+        "All Children Collect a Dropped-On Item."
       ]
     },
     "owners_defaults": {
@@ -1700,7 +1740,7 @@
         "and except All Fruit Trees Refill at the Same Time: Fruit Trees Take Turns Refilling is ticked instead.",
         "Use Unicode Font (overrides in-game fonts) is off too: Render Unicode with In-Game Fonts is ticked instead.",
         "Move the \"Playing in the dirt\" Spot is off too: Puddle Play Moves to the Lake Shore is ticked instead.",
-        "Yellow Breadfruit Refills Partially Every Time is off too.",
+        "Yellow Breadfruit Refills Partially Every Time is off too. So is No Racing or Jumping Contest.",
         "Heathen Tribe Expansion and Evolution is ticked, with New Heathen Arrivals at 1x.",
         "That includes Story / Cheat Upgrades, Respecting the Legacy of Isola and 256 Villagers (Experimental), which uses its own save folder.",
         "It ticks the harder-game patches too, Classic VV Difficulty and 0.1-10x Tech Cost included, and sets both sliders to 2.",

@@ -187,7 +187,7 @@ class Engine(unittest.TestCase):
         for fx, how, cause in (({"do": "kill", "role": "isolan", "cause": "unknown"}, 0, -1),
                                ({"do": "kill", "role": "isolan", "cause": "custom"}, 0, 5),
                                ({"do": "vanish", "role": "isolan"}, 1, 5),
-                               ({"do": "die_unrecovered", "role": "isolan"}, 1, None)):
+                               ({"do": "die_unrecovered", "role": "isolan"}, 2, None)):  # taken, "died"
             with self.subTest(fx=fx["do"], cause=fx.get("cause")):
                 r = self.run_with(self.ONE, heathens=(0,))
                 deaths = r.p.u32(0x51D3A0)

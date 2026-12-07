@@ -59,7 +59,7 @@ BUILDINGS = {"Hut 1": 12, "Hut 2": 4, "Hut 3": 1, "The Clothing Hut": 12, "The L
 BUILD_TOTAL = 2_000
 CLOTHES_PRICE = 5_000
 
-DEFAULT_OFF = frozenset({"vv4_learning_never_fails", "vv4_everyone_collects_like_vv1",
+DEFAULT_OFF = frozenset({"vv4_learning_never_fails", "vv4_everyone_collects_like_vv1", "vv4_all_children_collect",
                          "vv4_super_secret_golden_mushroom", "vv4_manual_drop_breeding_overrides_birth_control",
                          "vv4_population_256", "vv4_unicode_font", "vv4_tech_cost_multiplier",
                          "vv4_food_pays_like_earlier_games", "vv4_preferred_job_graves", "vv4_harder_fishing_unlock",
@@ -78,6 +78,7 @@ DEFAULT_OFF = frozenset({"vv4_learning_never_fails", "vv4_everyone_collects_like
                           "vv4_weather_frequency",    # 0.1-10x Weather Changes (2026-11-25): off by default
                           "vv4_skin_tones",           # Skin Tones (2026-11-28): off by default, on in Owner's Defaults
                           "vv4_sharp_picture",        # the 4K filter (2026-12-03): off by default, on in Owner's Defaults
+                          "vv4_no_racing_or_jumping_contest",  # (2026-12-07): off by default and in Owner's Defaults
                           "vv4_age_speed", "vv4_one_time_collectibles_again"}) | frozenset(  # the island events' content controls (the owner, 2026-11-15)
     {"vv4_island_event_content_notes", "vv4_island_events_any_time"}
     | {f"vv4_island_event_filter_f{n:02d}" for n in range(1, 29)})
