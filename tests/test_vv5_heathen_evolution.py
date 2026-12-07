@@ -1579,12 +1579,14 @@ class LifeBridge(unittest.TestCase):
                 self.assertEqual(v.read(h + SICK, 1)[0], 0)
                 self.assertEqual(v.life_calls, [])
 
-    def test_only_the_chief_is_held_real_or_for_show(self):
-        """The owner, 2026-12-05 (final): after a solve the replacements live by "the same rules as the normal
-        heathens"; only "The Chief: never retires and dies only of old age".  HE_LIFE_HELD (0x200) goes with the
-        Chief's role, real or for show (pass_role), never with a Master's (14-16)."""
+    def test_nobody_is_held_once_the_roles_own_puzzle_is_solved(self):
+        """The owner, 2026-12-05: after a solve the replacements live by "the same rules as the normal heathens";
+        2026-12-06: "after the solve and the chief's puzzle is done, they can be an ordinary heathen too, of any
+        sex".  HE_LIFE_HELD (0x200) goes only with the Chief before his own puzzle (16) -- who is the stock game's
+        then and never reaches Heathen Life at all -- so once a role's own puzzle is solved its holder, real or for
+        show (pass_role), the Chief included, is never held."""
         for role, puzzle in ((13, 16), (14, 13), (15, 9), (16, 5)):
-            held = 0x200 if role == 13 else 0
+            held = 0
             with self.subTest(role=role, kind="real"):
                 v = Evo(life=True)
                 v.solve(puzzle)
@@ -1608,6 +1610,17 @@ class LifeBridge(unittest.TestCase):
                 v.put32(heir + AGE, v.i32(heir, PROCESSED) + 1)
                 v.life_tick()
                 self.assertIn((heir, 0x101 | held), v.life_calls, "the heir for show")
+        with self.subTest(role=13, kind="before his own puzzle"):
+            v = Evo(life=True)
+            for other in (1, 5, 9, 13, 17):                 # every other puzzle Heathen's puzzle solved
+                v.solve(other)
+            v.unsolve(16)
+            h = v.villager(1, heathen=True, role=13, age=1000)
+            v.look(1)
+            v.put32(h + AGE, 1001)
+            v.life_tick()
+            self.assertEqual([c for c in v.life_calls if c[0] == h and c[1] & 0xFF == 1], [],
+                             "immune: no Heathen Life unit at all (puzzle_guard.inc)")
 
 
 FOOD = 0x51D34C
@@ -1943,13 +1956,29 @@ class Retirement(unittest.TestCase):
         self.assertEqual(v.i32(old, ROLE), 5)
         self.assertEqual((v.retired_logged, v.roles_logged), ([], []))
 
-    def test_the_chief_never_retires(self):
+    def test_the_chief_never_retires_before_his_own_puzzle(self):
         v = Evo()
+        for other in (1, 5, 9, 13, 17):                     # every other puzzle Heathen's own puzzle solved
+            v.solve(other)
+        v.unsolve(16)
         chief = _role_holder(v, 3, 13, age=1400)
         v.villager(4, heathen=True, age=500)
         v.look(4)
         self.assertEqual(v.i32(chief, ROLE), 13)
         self.assertEqual(v.retired_logged, [])
+
+    def test_once_his_own_puzzle_is_solved_the_chief_retires_like_any_elder(self):
+        """The owner, 2026-12-06: "after the solve and the chief's puzzle is done, they can be an ordinary heathen
+        too, of any sex": an elder Chief (his own puzzle, 16, solved) retires to the encampment, his place going on
+        in the camp (pass_role) to the eldest younger Heathen, logged as any retirement."""
+        v = Evo()
+        v.solve(16)
+        chief = _role_holder(v, 3, 13, age=1400)
+        heir = v.villager(4, heathen=True, age=500, name="Heir", sex=1)
+        v.look(4)
+        self.assertEqual(v.i32(chief, ROLE), 0, "retired to the encampment")
+        self.assertEqual(v.retired_logged, [(3, 13)])
+        self.assertIn(100.0, struct.unpack("<6f", v.read(heir + SKILLS, 24)), "the place goes on (pass_role)")
 
     def test_an_unsolved_puzzles_heathen_never_retires_and_stays_stock(self):
         """The owner, 2026-12-05: "puzzle heathens are immune to everything and behave as vanilla until their

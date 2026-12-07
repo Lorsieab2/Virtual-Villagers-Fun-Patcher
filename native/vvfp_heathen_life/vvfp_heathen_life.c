@@ -20,7 +20,7 @@
       believers' half of the unit (0x472EA0..0x472FC1), every chance drawn from this companion's own xorshift
       (native/shared/slider_scale.h's rule: the game's rand is never drawn more or less often):
         sickness damage   (0x472EA0..0x472ED1) on a roll of 60 or less in 100, when health is over 20 or a second
-                          roll is 30 or less: -1 health.  A protected Heathen (the Chief, real or for show:
+                          roll is 30 or less: -1 health.  A protected Heathen (one Heathen Aging holds:
                           held()) never goes below the floor (decision 8: 21, the options file's sick_floor; the
                           game's "low health" line is 20) and never dies of it; an ordinary one can, and starves as
                           believers do (DEATHS AND THE FOOD, at life_unit);
@@ -2597,22 +2597,18 @@ static int job_open(int job) {
     }
 }
 
-/* Protected: the Chief only -- the real one (13; here only once his puzzle is solved: ordinary()) or one for show
-   (HE_LIFE_HELD, which Heathen Aging sends for the Chief alone).  The owner, 2026-12-05: once solved, "new
-   replacements without the puzzles can take their place with the same rules as the normal heathens", and only "The
-   Chief: never retires and dies only of old age" -- so a Scientist, Builder or Farmer (14-16), real or for show,
-   lives by the ordinary rules, as the Doctor's and the Mommy's places (12, 17) do. */
+/* Protected: only a Heathen Aging sends HE_LIFE_HELD for -- the Chief while his own puzzle (16) is unsolved, who is
+   the stock game's and never reaches here (ordinary(); puzzle_guard.inc).  Each puzzle Heathen's own puzzle decides
+   (the owner, 2026-12-05: once solved, "new replacements without the puzzles can take their place with the same
+   rules as the normal heathens"; 2026-12-06: "after the solve and the chief's puzzle is done, they can be an
+   ordinary heathen too, of any sex"): a solved role 12-17, the Chief included, real or for show, lives, retires
+   and dies by the ordinary rules. */
 static int held(int index, const unsigned char *record) {
     int role = i32(record, R_ROLE);
-    if (role == 13) {
-        return 1;
-    }
-    return !(role >= 14 && role <= 16) && g_held_who[index] == identity(record) && g_held[index];
+    return !(role >= 13 && role <= 16) && g_held_who[index] == identity(record) && g_held[index];
 }
 
-/* An elder who has retired to the encampment: every elder but the Chief, real or for show (the owner, 2026-12-05:
-   "The Chief: never retires and dies only of old age"; the real one, 13, reaches here only once his puzzle is
-   solved). */
+/* An elder who has retired to the encampment: every elder but one who is held (above). */
 static int retired_elder(int index, const unsigned char *record) {
     return elder(record) && (index < 0 || !held(index, record));
 }

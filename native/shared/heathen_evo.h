@@ -97,9 +97,11 @@
        age already advanced, old age and births done; it did not die).  flags HE_LIFE_IDLE: no unit is due this
        pass -- only the sick-byte question below is asked (called every pass, so keep it cheap).
        HE_LIFE_ROW is or-ed in when the Heathen Tribe Expansion row is on; HE_LIFE_HELD with HE_LIFE_UNIT when the
-       Heathen holds the Chief's role, real or for show (held_role 13), so Heathen Life protects them and leaves
-       them out of the tribe's even share of jobs; a Master's (14-16), real or for show, is not held (the owner,
-       2026-12-05: after a solve, "the same rules as the normal heathens").
+       Heathen holds the Chief's role (held_role 13) while the Chief's own puzzle (16) is unsolved, so Heathen Life
+       protects them and leaves them out of the tribe's even share of jobs.  A Master's (14-16), and the Chief's once
+       puzzle 16 is solved, real or for show, is not held (the owner, 2026-12-05: after a solve, "the same rules as
+       the normal heathens"; 2026-12-06: "after the solve and the chief's puzzle is done, they can be an ordinary
+       heathen too, of any sex").
        Returns HE_LIFE_KEEP_SICK (bit 0): keep the record's sick byte this pass (Heathen Aging then skips the stock
        Heathen skip that clears it), and HE_LIFE_HANDLED (bit 1): Heathen Life did its part.  0: the stock rule.
        With HE_LIFE_UNIT also HE_LIFE_DIES (bit 2): the unit took the last of the health of an ordinary, unprotected
@@ -277,7 +279,7 @@ typedef int (__stdcall *he_couple_log_fn)(int game, const void *records, const v
 #define HE_ROLE_EXPORT "VvfpCauseHeathenRole"
 /* VvfpCauseHeathenRetired ("VVFP Cause of Death.dll", the owner 2026-11-26): void __stdcall (int game, int index,
    int role) -- a "Retired to the encampment" record for the elder Heathen in record `index` who has just given up
-   `role` (1-17, never 13) to a younger one, marked a Heathen.  VvfpCauseHeathenRole also takes roles 1-12 and 14-17
+   `role` (1-17; 13 only once the Chief's own puzzle, 16, is solved) to a younger one, marked a Heathen.  VvfpCauseHeathenRole also takes roles 1-12 and 14-17
    for the successor of a retirement. */
 #define HE_RETIRED_EXPORT "VvfpCauseHeathenRetired"
 /* VvfpCauseHeathenMask ("VVFP Cause of Death.dll", the owner 2026-11-28: mask changes are logged): void __stdcall

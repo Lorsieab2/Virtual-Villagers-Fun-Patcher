@@ -78,12 +78,12 @@
     {
       "source": "assets/heathen_aging/VVFP Heathen Aging.dll",
       "destination": "VVFP Heathen Aging.dll",
-      "sha256": "D839459359A5405AE0D1CFB13FEAEDE0C92D1539D6B21C9F72047F21C9ADEA17"
+      "sha256": "19A94DDC1C9A00603BDA280AEAB0D8AEF95AEA1BF9F3698772519DDDB1946C4A"
     },
     {
       "source": "assets/heathen_life/VVFP Heathen Life.dll",
       "destination": "VVFP Heathen Life.dll",
-      "sha256": "22286B7DDCA1B4FFC5489C48AE03BCA37E6AB3F4C9998A4C99EF86462B6FEF5F"
+      "sha256": "B5C758190F0C303F83726CD351D1205F0331B51D455BFB06A18761EC4D1D8290"
     },
     {
       "source": "assets/heathen_mausoleum/VVFP Heathen Mausoleum.dll",

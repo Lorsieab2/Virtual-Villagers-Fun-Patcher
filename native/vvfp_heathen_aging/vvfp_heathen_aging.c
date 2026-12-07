@@ -1635,7 +1635,7 @@ static int pass_role(int role, const unsigned char *dead) {
         unsigned char *r = rec_at((int)i);
         if (r != dead && r[R_FACTION] != 0 && living(r) && i32(r, R_AGE) >= ADULT && i32(r, R_ROLE) >= 0
             && i32(r, R_ROLE) <= 11 && held_role(r) == 0 && master_place(r) == 0
-            && (role == 13 || !elder(r))   /* a Master is never an elder */
+            && (!elder(r) || (role == 13 && !puzzle_done(puzzle_of_role(13))))   /* a holder who may retire: no elder */
             && (heir == NULL || i32(r, R_AGE) > i32(heir, R_AGE))) {
             heir = r;
         }
@@ -1954,10 +1954,12 @@ static unsigned char *younger_successor(const unsigned char *elder_one) {
 static int retire(unsigned char *old) {
     int role = i32(old, R_ROLE), show = held_role(old);
     unsigned char *heir;
-    if (role == 13 || show == 13) {
-        return 0;                                   /* the Chief never retires (the owner) */
+    if ((role == 13 || show == 13) && !puzzle_done(puzzle_of_role(13))) {
+        return 0;                                   /* the Chief before his own puzzle (16): the stock game's */
     }
-    if (show >= 14 && show <= 16 && (role < 13 || role > 16)) {           /* a Master for show */
+    /* Once his own puzzle is solved the Chief is an ordinary Heathen too (the owner, 2026-12-06: "after the solve
+       and the chief's puzzle is done, they can be an ordinary heathen too, of any sex"): he retires as a Master. */
+    if (show >= 13 && show <= 16 && (role < 13 || role > 16)) {           /* a Chief or Master for show */
         if (younger_successor(old) == NULL) {
             return 0;
         }
@@ -1967,7 +1969,7 @@ static int retire(unsigned char *old) {
         log_retired(rec_index(old), show);
         return pass_role(show, old);
     }
-    if (role >= 14 && role <= 16 && puzzle_done(puzzle_of_role(role))) {   /* a real Master after the puzzle */
+    if (role >= 13 && role <= 16 && puzzle_done(puzzle_of_role(role))) {   /* the real one after the puzzle */
         if (younger_successor(old) == NULL) {
             return 0;
         }
@@ -2627,10 +2629,12 @@ static int __cdecl unit(unsigned char *record) {
             }
         }
         if (g_life != NULL) {
-            /* (only the Chief, real or for show, is protected and stays out of the even share of jobs: the owner,
-               2026-12-05, after a solve the replacements live by "the same rules as the normal heathens", and
-               "The Chief: never retires and dies only of old age" -- a Master, real or for show, is not held) */
-            int life = g_life(record, HE_LIFE_UNIT | row | (row != 0 && held_role(record) == 13 ? HE_LIFE_HELD : 0));
+            /* (only the Chief while his own puzzle (16) is unsolved is held -- protected, out of the even share of
+               jobs; the owner, 2026-12-05: after a solve the replacements live by "the same rules as the normal
+               heathens", and 2026-12-06: "after the solve and the chief's puzzle is done, they can be an ordinary
+               heathen too, of any sex" -- so neither a Master nor, once puzzle 16 is solved, a Chief is held) */
+            int held = row != 0 && held_role(record) == 13 && !puzzle_done(puzzle_of_role(13));
+            int life = g_life(record, HE_LIFE_UNIT | row | (held ? HE_LIFE_HELD : 0));
             if (row != 0 && (life & HE_LIFE_DIES) != 0 && living(record)) {
                 /* an ordinary Heathen's last point, of disease or starvation (Heathen Life's DEATHS AND THE FOOD) */
                 (void)gone(record, HA_DIED, (life & HE_LIFE_STARVED) != 0 ? CAUSE_STARVATION : CAUSE_DISEASE);
