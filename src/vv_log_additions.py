@@ -86,6 +86,10 @@ CHECKED = {
     "missing_deaths": "the villagers each Village History snapshot holds against the next ones (under their name and "
                       "looks, renamed or with new looks), the Death and Disappeared records, the save's graves and "
                       "the Shrine to the Ancestors",
+    # src/vv_log_retro_records.py RENAME_CHECKED, word for word (the owner, 2026-12-06).
+    "logged_renames": "the villagers each Village History snapshot holds against the next one (the same sex, head, "
+                      "body, likes, dislikes and parents under a new name, one villager only) and the Name changed "
+                      "records already in the Births and Conceptions log",
 }
 ADDED = {"sex": "Sex added", "special": "Special villager added", "custom": "Custom title added",
          "mask": "Mask added", "born_as": "Born as added", "golden": "Golden Child's Birth added",
@@ -102,6 +106,7 @@ ADDED = {"sex": "Sex added", "special": "Special villager added", "custom": "Cus
          "esteemed": "Esteemed Elder title given",
          "parents_sex": "Parents put by their sex",
          "missing_deaths": "Missing Death or Disappeared record added",
+         "logged_renames": "Name changed record added",
          "reconcile": "Answered"}
 REMOVE_IT = "Remove"
 KEEP_IT = "Keep it"
@@ -2016,6 +2021,13 @@ def _plan_missing_deaths(folder: Path, game: int, slot: int) -> Kind:
     return vv_missing_deaths.plan_kind(folder, game, slot)
 
 
+def _plan_retro_records(folder: Path, game: int, slot: int) -> list[Kind]:
+    """The records the logs never had that the logs themselves prove (the owner, 2026-12-06: "retroactively fill old
+    logs when you can too"; src/vv_log_retro_records.py): renames."""
+    import vv_log_retro_records as retro
+    return [retro.plan_renames(folder, game, slot)]
+
+
 def plan(folder: Path, game: int, slot: int, game_folders: list[Path] | None = None, rec=None) -> list[Kind]:
     """Everything older records of this slot's village lack, kind by kind.  Reads only.  `game_folders`:
     where the game's exe may be (the repair window's), for what depends on its patches.  `rec`: a
@@ -2039,6 +2051,7 @@ def plan(folder: Path, game: int, slot: int, game_folders: list[Path] | None = N
         plan_lost(folder, game, slot),
         plan_left_tribe(folder, game, slot),
         _plan_missing_deaths(folder, game, slot),
+        *_plan_retro_records(folder, game, slot),
         plan_born_arrived(folder, game, slot),
         plan_birth_numbers(folder, game, slot),
         plan_apprentice(folder, game, slot, game_folders),

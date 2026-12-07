@@ -5313,6 +5313,15 @@ static int look_note_next;
 
 /* The save has caught up with every look noted for this game: start the next save's notes empty, so a
    look changed back and forth is seen again (VVFP Cause of Death, once its roster is written). */
+/* The "Name changed" records written since the process began, by the old name and the new one (the
+   record's own villager): VVFP Cause of Death's save-time roster asks (NameChangeAlreadyLogged) before
+   it logs a rename it found between two saves in The Lost Children to New Believers, so the records A
+   New Home's parentage companion, Last Names and the Custom Island Event write themselves are never
+   written twice.  Spent with the look notes (AppearanceNotesSpent). */
+#define NAME_NOTES 512
+static struct { int game; char was[MAX_NAME_BYTES]; char now[MAX_NAME_BYTES]; } name_notes[NAME_NOTES];
+static int name_note_next;
+
 __declspec(dllexport) int __stdcall AppearanceNotesSpent(int game_id) {
     int i;
     for (i = 0; i < LOOK_NOTES; ++i) {
@@ -5320,7 +5329,108 @@ __declspec(dllexport) int __stdcall AppearanceNotesSpent(int game_id) {
             look_notes[i].game = 0;
         }
     }
+    for (i = 0; i < NAME_NOTES; ++i) {
+        if (name_notes[i].game == game_id) {
+            name_notes[i].game = 0;
+        }
+    }
     return 1;
+}
+
+/* A "Name changed" record being written: its "  Old name: ..." line (`before`) and the villager's name
+   now, noted for NameChangeAlreadyLogged. */
+static void note_name_logged(const struct game_layout *g, const unsigned char *record, const char *before) {
+    const char *old = before != NULL ? strstr(before, "  Old name: ") : NULL;
+    size_t n = 0;
+    if (old == NULL) {
+        return;
+    }
+    old += 12;
+    while (old[n] != '\0' && old[n] != '\n' && n + 1 < MAX_NAME_BYTES) {
+        ++n;
+    }
+    name_notes[name_note_next].game = game_of_layout(g);
+    memcpy(name_notes[name_note_next].was, old, n);
+    name_notes[name_note_next].was[n] = '\0';
+    copy_villager_name(g, record, name_notes[name_note_next].now, sizeof name_notes[0].now);
+    name_note_next = (name_note_next + 1) % NAME_NOTES;
+}
+
+/* Follow the "Name changed" notes of `game_id` from `old_name` towards `name` (A -> B, B -> C): 1 when
+   they reach it.  `*at` ends at the last name the notes lead to (`old_name` with none). */
+static int name_chain(int game_id, const char *old_name, const char *name, char *at, size_t at_size) {
+    int i, step;
+    strncpy_s(at, at_size, old_name, _TRUNCATE);
+    for (step = 0; step < NAME_NOTES && strcmp(at, name) != 0; ++step) {
+        int next = -1;
+        for (i = 0; i < NAME_NOTES; ++i) {
+            if (name_notes[i].game == game_id && strcmp(name_notes[i].was, at) == 0
+                && strcmp(name_notes[i].now, at) != 0) {
+                if (strcmp(name_notes[i].now, name) == 0) {
+                    next = i;             /* a note straight to the name now */
+                    break;
+                }
+                if (next < 0) {
+                    next = i;
+                }
+            }
+        }
+        if (next < 0) {
+            return 0;
+        }
+        strncpy_s(at, at_size, name_notes[next].now, _TRUNCATE);
+    }
+    return strcmp(at, name) == 0 && step > 0;
+}
+
+/* 1 when "Name changed" records written since the last save lead from `old_name` to the villager's name
+   now, a rename or a chain of them (A -> B, B -> C). */
+__declspec(dllexport) int __stdcall NameChangeAlreadyLogged(int game_id, const void *record, const char *old_name) {
+    char name[MAX_NAME_BYTES], at[MAX_NAME_BYTES];
+    const struct game_layout *g = game_id >= GAME_VV1 && game_id <= GAME_VV5 ? layout_of(game_id) : NULL;
+    if (g == NULL || record == NULL || old_name == NULL || !layout_is_usable(g)) {
+        return 0;
+    }
+    copy_villager_name(g, (const unsigned char *)record, name, sizeof name);
+    return name_chain(game_id, old_name, name, at, sizeof at);
+}
+
+/* VVFP Cause of Death, right after a save: a "Name changed" record for a villager the save-time roster
+   found under a new name (`before`: "  Old name: ..\n  Age: ..\n", as A New Home's parentage companion
+   writes it).  The save holds the new name already, so it is written now.  When records written since
+   the last save lead part of the way (A -> B logged, B -> C not), the record starts where they end
+   (Old name: B), so a chain of records always leads to the name now. */
+__declspec(dllexport) int __stdcall WriteVillageRecord(int, int, const void *, int, const char *, const char *, int);
+
+__declspec(dllexport) int __stdcall NameChangedAtSave(int game_id, const void *record, const char *before) {
+    char old[MAX_NAME_BYTES], name[MAX_NAME_BYTES], at[MAX_NAME_BYTES], line[2 * MAX_NAME_BYTES + 64];
+    const struct game_layout *g = game_id >= GAME_VV1 && game_id <= GAME_VV5 ? layout_of(game_id) : NULL;
+    const char *p = before != NULL ? strstr(before, "  Old name: ") : NULL;
+    const char *rest;
+    size_t n = 0;
+    int written;
+    if (g == NULL || record == NULL || p == NULL || !layout_is_usable(g)) {
+        return 0;
+    }
+    p += 12;
+    while (p[n] != '\0' && p[n] != '\n' && n + 1 < sizeof old) {
+        ++n;
+    }
+    memcpy(old, p, n);
+    old[n] = '\0';
+    rest = p + n;
+    copy_villager_name(g, (const unsigned char *)record, name, sizeof name);
+    if (name_chain(game_id, old, name, at, sizeof at)) {
+        return 0;                         /* logged already */
+    }
+    if (strcmp(at, old) != 0) {
+        _snprintf_s(line, sizeof line, _TRUNCATE, "  Old name: %s%s", at, rest);
+        before = line;
+    }
+    look_at_save = 1;
+    written = WriteVillageRecord(game_id, KIND_NAME_CHANGE, record, 1, before, NULL, 1);
+    look_at_save = 0;
+    return written;
 }
 
 static void note_appearance_logged(const struct game_layout *g, const unsigned char *record, const char *before) {
@@ -6103,6 +6213,7 @@ __declspec(dllexport) int __stdcall WriteVillageRecord(
         note_appearance_logged(g, record, before);
     } else if (kind == KIND_NAME_CHANGE) {
         heading = "Name changed\n";
+        note_name_logged(g, record, before);
     } else if (kind == KIND_ROLE) {
         heading = "Took the role\n";
     } else if (kind == KIND_RETIRED) {

@@ -390,6 +390,9 @@ typedef int (__stdcall *look_at_save_fn)(int game, const void *record, const cha
 static look_at_save_fn look_at_save;     /* AppearanceChangedAtSave */
 typedef int (__stdcall *look_spent_fn)(int game);
 static look_spent_fn look_spent;         /* AppearanceNotesSpent */
+typedef int (__stdcall *name_logged_fn)(int game, const void *record, const char *old_name);
+static name_logged_fn name_logged;       /* NameChangeAlreadyLogged (cod_roster.inc) */
+static look_at_save_fn name_at_save;     /* NameChangedAtSave */
 /* RecordGravesMissingFromLog (cod_backfill.inc). */
 static vv_record_graves_fn record_graves;
 /* RecordArrivalsMissingFromLog (cod_arrivals.inc). */
@@ -413,6 +416,8 @@ static int cod_log_ready(void) {
             look_logged = (look_logged_fn)GetProcAddress(module, "AppearanceAlreadyLogged");
             look_at_save = (look_at_save_fn)GetProcAddress(module, "AppearanceChangedAtSave");
             look_spent = (look_spent_fn)GetProcAddress(module, "AppearanceNotesSpent");
+            name_logged = (name_logged_fn)GetProcAddress(module, "NameChangeAlreadyLogged");
+            name_at_save = (look_at_save_fn)GetProcAddress(module, "NameChangedAtSave");
             record_graves = (vv_record_graves_fn)GetProcAddress(module, "RecordGravesMissingFromLog");
             record_arrivals = (vv_record_arrivals_fn)GetProcAddress(module,
                                                                     "RecordArrivalsMissingFromLog");

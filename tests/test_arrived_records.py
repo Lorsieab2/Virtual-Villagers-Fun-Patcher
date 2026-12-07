@@ -132,6 +132,10 @@ CHECKS += 2
 # + 1 per game and 1 more in New Believers (the owner, 2026-11-23): Revive Buried/Disappeared Villagers' villager is
 # "How: Returned from the dead", and a revived Heathen's record is marked "Faction: Heathen".
 CHECKS += 5 + 1
+# + 5 per game (the owner, 2026-12-06: everything is logged in every game): a villager renamed between two saves gets a
+# "Name changed" record at the save, once; a rename already logged (an island event's) is never written twice; a chain
+# A -> B logged, B -> C not, logs B -> C (arrival_harness.c identity_cases b; cod_roster.inc, NameChangedAtSave)
+CHECKS += 5 * 5
 STOCK = ROOT / "research" / "stock-executables"
 TITLES = {1: "A New Home", 2: "The Lost Children", 3: "The Secret City", 4: "The Tree of Life",
           5: "New Believers"}

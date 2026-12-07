@@ -992,6 +992,39 @@ static void roster_reconcile(int slot) {
                 (void)look_at_save(g_game, now_record, look);
             }
         }
+        /* A villager kept at the last save who is in the village now under another name -- the same
+           sex, looks, likes and dislikes, aged on, exactly one on each side (roster_match's rename
+           rule) -- and no "Name changed" record of it yet (A New Home's parentage companion's, Last
+           Names', the Custom Island Event's): a "Name changed" record, as A New Home's parentage
+           companion writes one (the owner, 2026-12-06: everything is logged in every game; a rename in
+           The Lost Children to New Believers wrote nothing). */
+        if (cod_log_ready() && name_logged != NULL && name_at_save != NULL) {
+            for (i = 0; i < kept_count; ++i) {
+                const unsigned char *now_record;
+                const unsigned char *old_field;
+                char old_name[64];
+                char line[160];
+                unsigned int n;
+                if (kept_match[i] < 0 || live_reported[kept_match[i]]) {
+                    continue;
+                }
+                now_record = records + (size_t)live[kept_match[i]] * r->stride;
+                if (id_same_name(kept[i], 1, now_record, 0)) {
+                    continue;
+                }
+                old_field = id_field(kept[i], 1, r->name);
+                for (n = 0; n < r->name_capacity && n + 1 < sizeof old_name && old_field[n] != 0; ++n) {
+                    old_name[n] = (char)old_field[n];
+                }
+                old_name[n] = '\0';
+                if (old_name[0] == '\0' || name_logged(g_game, now_record, old_name)) {
+                    continue;
+                }
+                wsprintfA(line, "  Old name: %s\n  Age: %d\n", old_name, rec_age(now_record));
+                COD_COUNT(logged);
+                (void)name_at_save(g_game, now_record, line);
+            }
+        }
         /* A grave just recorded from (a burial no hook saw: the load-time catch-up; cod_backfill.inc):
            first by the name, head and body for everyone, then -- the looks changed since the save (the
            owner, v1.35.80 update) -- by the name alone, for a name no other kept villager still

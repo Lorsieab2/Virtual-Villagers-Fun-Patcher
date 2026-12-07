@@ -1572,6 +1572,43 @@ static void identity_cases(void) {
     save_done(1, buffer);
     CHECK(unacc_count("Unaccounted ") == 0,
           "identity: a renamed villager, and every villager in another record: nothing written");
+    {
+        /* ...and the rename is a "Name changed" record, once, as A New Home's parentage companion writes
+           one (the owner, 2026-12-06: everything is logged in every game). */
+        char births[MAX_PATH];
+        typedef int (__stdcall *write_fn)(int, int, const void *, int, const char *, const char *, int);
+        write_fn write_village = (write_fn)GetProcAddress(parentage, "WriteVillageRecord");
+        int dov = unacc_find("Dov Kalama"), eli;
+        births_path(1, births);
+        CHECK(read_into(births) >= 0 && count_of(text, "Name changed\r\n  Name: Dov Kalama\r\n  Old name: Dov\r\n  Age: ") == 1,
+              "rename: a villager renamed between two saves is logged once as Name changed (old name, age)");
+        unacc_age_all(1);
+        save_done(1, buffer);
+        CHECK(read_into(births) >= 0 && count_of(text, "Name changed\r\n  Name: Dov Kalama\r\n") == 1,
+              "rename: ...and the next save, the name unchanged since, writes no second");
+        /* A rename already logged in the session (the Custom Island Event's, Last Names'): never twice. */
+        CHECK(write_village != NULL && dov > 0, "rename: WriteVillageRecord is exported; Dov is here");
+        strcpy((char *)rec(dov) + g->name, "Dov Amani");
+        write_village(game, 10, rec(dov), 1, "  Old name: Dov Kalama\n  Age: 400\n  Changed by: Test (island event)\n",
+                      NULL, 1);
+        unacc_age_all(1);
+        save_done(1, buffer);
+        CHECK(read_into(births) >= 0 && count_of(text, "Name changed\r\n  Name: Dov Amani\r\n") == 1,
+              "rename: a rename already logged (an island event's record) is not logged again at the save");
+        /* A chain: logged A -> B, then B -> C unlogged before the same save: C is followed back to A. */
+        eli = unacc_find("Eli");
+        strcpy((char *)rec(eli) + g->name, "Eli Two");
+        write_village(game, 10, rec(eli), 1, "  Old name: Eli\n  Age: 400\n", NULL, 1);
+        strcpy((char *)rec(eli) + g->name, "Eli Three");
+        unacc_age_all(1);
+        save_done(1, buffer);
+        CHECK(read_into(births) >= 0 && count_of(text, "Name changed\r\n  Name: Eli Two\r\n  Old name: Eli\r\n") == 1
+                  && count_of(text, "Name changed\r\n  Name: Eli Three\r\n  Old name: Eli Two\r\n") == 1,
+              "rename: A -> B logged, B -> C unlogged: the save logs the rename it did not see (B -> C)");
+        strcpy((char *)rec(eli) + g->name, "Eli");
+        unacc_age_all(1);
+        save_done(1, buffer);
+    }
 
     /* c. */
     rec(4)[g->active] = 0;                    /* gone, with no Death or Disappeared record */
