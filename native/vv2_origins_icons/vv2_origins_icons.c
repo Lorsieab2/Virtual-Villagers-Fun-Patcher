@@ -56,6 +56,164 @@ void __stdcall ShowVV2UpgradeResult(
     unsigned int amount_c, unsigned int amount_d
 );
 
+/* ---- Everything an Origins purchase changes is logged (the owner, 2026-12-06: "everything is important and
+   must be logged for everything in all vv and vf games"), as A New Home's (vv1_origins_icons.c vv1_log_*).
+
+   The villagers: vv_change_log_begin when the player has confirmed a row that changes them (ConfirmVV2Upgrade,
+   before any of the executable's writes), and vv_change_log_end with the row's name once its result says it ran
+   (ShowVV2UpgradeResult for the Details rows, ShowVV2CureResult, and the companion's own ApplyVV2* rows); the
+   Parentage Export writes the Age, Skills, Likes and dislikes, Health and Job records itself.  The village: one
+   "Village changed" record per Island Event, Barrel of Babies, doubler bought or removed, and Complete / Reset
+   All Collections.  Time Warp and each step of Choose Time Skip Amount: one "Time warp" record.
+
+   The confirmed row is remembered until its own result arrives: a result for any other row, or a row whose
+   purchase ended without a result (not enough tech points, the Barrel already on its way), never ends it, and
+   the next confirmation replaces it.  Without the Parentage Export every call does nothing. */
+#include "../shared/village_change_log.h"
+#define VV2_LOG_GAME 2
+#define VV2_LOG_WORLD (*(unsigned char *volatile *)(UINT_PTR)0x004997BCu)   /* the village object */
+#define VV2_LOG_TECH 0x2EADC             /* tech points (the Tech menu's own afford checks) */
+#define VV2_LOG_DOUBLERS 0x2EAE8         /* bit 0 Tech Point Doubler, bit 1 Food Point Doubler */
+#define VV2_LOG_COLLECTIBLES 0x2E720     /* the 48 collectible found-flags (ApplyVV2Collections) */
+
+static int vv2_log_action = -1;          /* the confirmed action awaiting its result; -1 none */
+static int vv2_log_tech_before;          /* tech points when it was confirmed */
+static int vv2_log_flag_before;          /* the doubler's flag when it was confirmed */
+
+/* The rows' names as the player sees them (English); NULL for a row that logs elsewhere or not here (Time
+   Warp: its own box; Change Appearance and Change Appearance for All: their own records). */
+static const char *vv2_log_name(int action) {
+    switch (action) {
+    case VV2_ACT_ISLAND: return "Island Event";
+    case VV2_ACT_BARREL: return "Barrel of Babies";
+    case VV2_ACT_TECH_DOUBLER: return "Tech Point Doubler";
+    case VV2_ACT_FOOD_DOUBLER: return "Food Point Doubler";
+    case VV2_ACT_CURE: return "Full Heal / Cure All";
+    case VV2_ACT_RUNNING_ALL: return "Grant Running to All Villagers";
+    case VV2_ACT_MASTERY_ALL: return "Grant Full Mastery to All Villagers";
+    case VV2_ACT_AGE_ALL: return "All Villagers are Exactly 18";
+    case VV2_ACT_COLLECT_COMPLETE: return "Complete All Collections";
+    case VV2_ACT_COLLECT_RESET: return "Reset All Collections";
+    case VV2_ACT_DIVIDE_PARENTING: return "Equal Division of Labor (Includes Parenting)";
+    case VV2_ACT_DIVIDE_NO_PARENTING: return "Equal Division of Labor (No Parenting)";
+    case VV2_ACT_DETAIL_YOUTH: return "Grant Youth";
+    case VV2_ACT_DETAIL_MASTERY: return "Grant Full Mastery";
+    case VV2_ACT_DETAIL_RUNNING: return "Grant Running";
+    case VV2_ACT_DETAIL_AGE18: return "Set Age to 18";
+    default: return NULL;
+    }
+}
+
+static int vv2_log_doubler(int action) {
+    unsigned char *world = VV2_LOG_WORLD;
+    return world != NULL
+        && (*(int *)(world + VV2_LOG_DOUBLERS) & (action == VV2_ACT_TECH_DOUBLER ? 1 : 2)) != 0;
+}
+
+/* The player pressed OK on `action`: nothing has changed yet. */
+static void vv2_log_confirmed(int action) {
+    unsigned char *world = VV2_LOG_WORLD;
+    vv2_log_action = -1;
+    if (vv2_log_name(action) == NULL) {
+        return;
+    }
+    vv2_log_action = action;
+    vv2_log_tech_before = world != NULL ? *(int *)(world + VV2_LOG_TECH) : 0;
+    vv2_log_flag_before = 0;
+    if ((action >= VV2_ACT_ISLAND && action <= VV2_ACT_FOOD_DOUBLER)
+        || action == VV2_ACT_COLLECT_COMPLETE || action == VV2_ACT_COLLECT_RESET) {
+        if (action == VV2_ACT_TECH_DOUBLER || action == VV2_ACT_FOOD_DOUBLER) {
+            vv2_log_flag_before = vv2_log_doubler(action);
+        }
+        return;                          /* the village's own rows: no villager changes */
+    }
+    vv_change_log_begin(VV2_LOG_GAME);
+}
+
+/* 1 when `action` is the confirmed action awaiting its result; it is forgotten either way. */
+static int vv2_log_take(int action) {
+    int match = vv2_log_action >= 0 && vv2_log_action == action;
+    if (match) {
+        vv2_log_action = -1;
+    }
+    return match;
+}
+
+/* The confirmed action's result: it ran, so what it changed in the villagers is written. */
+static void vv2_log_villagers_changed(int action) {
+    if (vv2_log_take(action)) {
+        vv_change_log_end(VV2_LOG_GAME, vv2_log_name(action));
+    }
+}
+
+/* One "Village changed" record: `what` (lines), the tech points `tech_before` -> `tech_after` when they
+   differ, the row. */
+static void vv2_log_village(int action, const char *what, int tech_before, int tech_after) {
+    char lines[384];
+    char line[128];
+    lstrcpyA(lines, what);
+    if (tech_after != tech_before) {
+        wsprintfA(line, "  Tech points: %d -> %d\n", tech_before, tech_after);
+        lstrcatA(lines, line);
+    }
+    wsprintfA(line, "  Changed by: %s\n", vv2_log_name(action));
+    lstrcatA(lines, line);
+    vv_change_log_village(VV2_LOG_GAME, VV_KIND_VILLAGE, lines);
+}
+
+/* Island Event, Barrel of Babies or a doubler bought ("<row> completed."): the executable has charged. */
+static void vv2_log_village_bought(int action) {
+    char what[128];
+    unsigned char *world = VV2_LOG_WORLD;
+    if (!vv2_log_take(action)) {
+        return;
+    }
+    if (action == VV2_ACT_ISLAND || action == VV2_ACT_BARREL) {
+        wsprintfA(what, "  %s: on its way\n", vv2_log_name(action));
+    } else {
+        wsprintfA(what, "  %s: %s -> %s\n", vv2_log_name(action), vv2_log_flag_before ? "on" : "off",
+                  vv2_log_doubler(action) ? "on" : "off");
+    }
+    vv2_log_village(action, what, vv2_log_tech_before,
+                    world != NULL ? *(int *)(world + VV2_LOG_TECH) : vv2_log_tech_before);
+}
+
+/* A doubler removed ("<row> was removed."): the Tech menu cleared its flag (it is only reached for an owned
+   doubler, with no confirmation and no charge). */
+static void vv2_log_village_removed(int action) {
+    char what[128];
+    wsprintfA(what, "  %s: on -> off\n", vv2_log_name(action));
+    vv2_log_village(action, what, 0, 0);
+}
+
+/* How many of the 48 collectibles are found. */
+static int vv2_log_collectibles(const unsigned char *player) {
+    int i, found = 0;
+    for (i = 0; i < 48; ++i) {
+        found += player[VV2_LOG_COLLECTIBLES + i] != 0;
+    }
+    return found;
+}
+
+/* Complete / Reset All Collections changed the village (ApplyVV2Collections, about to return 1).  The Tech
+   menu charges the row's 1,000,000 (0 while Story / Cheat Upgrades makes the upgrades free) only after this
+   returns, so the tech points after are the ones it is about to charge to. */
+static void vv2_log_collections(int action, const unsigned char *player, int found_before, unsigned int goals) {
+    char what[160];
+    char line[96];
+    int tech;
+    if (!vv2_log_take(action)) {
+        return;
+    }
+    wsprintfA(what, "  Collectibles found: %d -> %d\n", found_before, vv2_log_collectibles(player));
+    if (goals > 0) {
+        wsprintfA(line, "  Collection goals triggered: %u\n", goals);
+        lstrcatA(what, line);
+    }
+    tech = *(const int *)(player + VV2_LOG_TECH);
+    vv2_log_village(action, what, tech, tech - vvfp_story_price(VV2_LOG_GAME, 1000000));
+}
+
 /* ---------- VV2 self-contained upgrade menus + Change Appearance ----------
    VV2 uses its own dialog resources (211 tech, 212 villager, 213 Change
    Appearance) and its own dialog procs/exports so nothing here touches the
@@ -321,6 +479,7 @@ int __stdcall ShowVV2UpgradeMenuState(
 void __stdcall ShowVV2CureResult(int sick, int health) {
     char message[256];
     if (sick == 0 && health == 0) {
+        vv2_log_take(VV2_ACT_CURE);      /* nothing changed: nothing to end */
         MessageBoxA(
             GetForegroundWindow(),
             "Everyone is at full health already. No villagers are sick. "
@@ -330,6 +489,7 @@ void __stdcall ShowVV2CureResult(int sick, int health) {
         );
         return;
     }
+    vv2_log_villagers_changed(VV2_ACT_CURE);   /* healed and cured (the Tech menu's cure, already run) */
     wsprintfA(
         message,
         "Cured sickness from %d %s.\r\n\r\n"
@@ -438,6 +598,7 @@ int __stdcall ApplyVV2RunningToAll(unsigned char *base) {
         ShowVV2UpgradeResult(VV2_ACT_RUNNING_ALL, VV2_RES_NO_CHANGE, 0, 0, 0, 0);
         return 0;
     }
+    vv2_log_villagers_changed(VV2_ACT_RUNNING_ALL);
     ShowVV2UpgradeResult(
         VV2_ACT_RUNNING_ALL, VV2_RES_SUCCESS,
         (unsigned int)granted, (unsigned int)removed_dislike,
@@ -475,6 +636,7 @@ int __stdcall ApplyVV2MasteryToAll(unsigned char *base) {
         ShowVV2UpgradeResult(VV2_ACT_MASTERY_ALL, VV2_RES_NO_CHANGE, 0, 0, 0, 0);
         return 0;
     }
+    vv2_log_villagers_changed(VV2_ACT_MASTERY_ALL);
     ShowVV2UpgradeResult(
         VV2_ACT_MASTERY_ALL, VV2_RES_SUCCESS,
         (unsigned int)granted, (unsigned int)already_mastered, 0, 0
@@ -523,6 +685,7 @@ int __stdcall ApplyVV2AgeToAll(unsigned char *base) {
         ShowVV2UpgradeResult(VV2_ACT_AGE_ALL, VV2_RES_NO_CHANGE, 0, 0, 0, 0);
         return 0;
     }
+    vv2_log_villagers_changed(VV2_ACT_AGE_ALL);
     ShowVV2UpgradeResult(VV2_ACT_AGE_ALL, VV2_RES_SUCCESS,
                          (unsigned int)changed, (unsigned int)already, 0, 0);
     return 1;
@@ -553,10 +716,12 @@ int __stdcall ApplyVV2Collections(
     int action = (mode == 9) ? VV2_ACT_COLLECT_COMPLETE : VV2_ACT_COLLECT_RESET;
     unsigned int goals = 0;
     int changed = 0;
+    int found_before;
     int i;
     if (player == 0) {
         return 0;
     }
+    found_before = vv2_log_collectibles(player);
     for (i = 0; i < 48; ++i) {
         if (player[0x2E720 + i] != want) {
             player[0x2E720 + i] = want;
@@ -587,6 +752,7 @@ int __stdcall ApplyVV2Collections(
         ShowVV2UpgradeResult(action, VV2_RES_NO_CHANGE, 0, 0, 0, 0);
         return 0;
     }
+    vv2_log_collections(action, player, found_before, goals);
     ShowVV2UpgradeResult(action, VV2_RES_SUCCESS, goals, 0, 0, 0);
     return 1;
 }
@@ -703,6 +869,7 @@ int __stdcall ApplyVV2EqualDivision(
         *(int *)(who[i] + VV2_PREFERENCE_OFFSET) = vv2_ed_code[seat];
     }
     if (total == 0) {
+        vv2_log_take(parenting ? VV2_ACT_DIVIDE_PARENTING : VV2_ACT_DIVIDE_NO_PARENTING);
         MessageBoxA(
             GetForegroundWindow(),
             "No villagers were eligible. No tech points have been deducted.",
@@ -711,6 +878,8 @@ int __stdcall ApplyVV2EqualDivision(
         );
         return 0;
     }
+    /* The seats by skill (and any skill resets) have been written. */
+    vv2_log_villagers_changed(parenting ? VV2_ACT_DIVIDE_PARENTING : VV2_ACT_DIVIDE_NO_PARENTING);
     wsprintfA(message, "Set %u %s Job Preferences.", (unsigned int)total,
               vv_villagers_possessive((int)total));
     for (p = 0; p < professions; ++p) {
@@ -805,10 +974,17 @@ int __stdcall ConfirmVV2Upgrade(int action) {
         vv2_action_name(action), vv2_action_cost(action),
         (action == VV2_ACT_BARREL) ? vvfp_tr("vvfp.origins/vv1_origins_icons.BARREL_CAPACITY_NOTE", BARREL_CAPACITY_NOTE, 500) : ""
     );
-    return MessageBoxA(
-        GetForegroundWindow(), message, vv2_result_title(action),
-        MB_OKCANCEL | MB_ICONQUESTION | MB_TOPMOST | MB_SETFOREGROUND
-    ) == IDOK;
+    if (MessageBoxA(
+            GetForegroundWindow(), message, vv2_result_title(action),
+            MB_OKCANCEL | MB_ICONQUESTION | MB_TOPMOST | MB_SETFOREGROUND
+        ) != IDOK) {
+        vv2_log_action = -1;             /* cancelled: nothing awaits a result */
+        return 0;
+    }
+    /* Before any of the executable's writes for this row: the villagers as
+       they are, and the tech points and doubler for the village's rows. */
+    vv2_log_confirmed(action);
+    return 1;
 }
 
 void __stdcall ShowVV2UpgradeResult(
@@ -822,6 +998,26 @@ void __stdcall ShowVV2UpgradeResult(
     char message[512];
     char line[160];
     const char *name = vv2_action_name(action);
+
+    /* What the row changed is logged (vv2_log_confirmed): a Details row that
+       ran -- a Running dislike cleared for free included -- and the Tech
+       screen's village rows bought, or a doubler removed.  The companion's own
+       rows (Running / Full Mastery / Age to All, Collections) have ended
+       theirs before they show this. */
+    if (action >= VV2_ACT_DETAIL_YOUTH && action <= VV2_ACT_DETAIL_AGE18) {
+        if (status == VV2_RES_SUCCESS
+            || (action == VV2_ACT_DETAIL_RUNNING && status == VV2_RES_DISLIKE_ONLY)) {
+            vv2_log_villagers_changed(action);
+        }
+    } else if (status == VV2_RES_SUCCESS && action >= VV2_ACT_ISLAND && action <= VV2_ACT_FOOD_DOUBLER) {
+        vv2_log_village_bought(action);
+    } else if (status == VV2_RES_REMOVED
+               && (action == VV2_ACT_TECH_DOUBLER || action == VV2_ACT_FOOD_DOUBLER)) {
+        vv2_log_village_removed(action);
+    }
+    /* Any other result for the confirmed row (nothing to change, refused)
+       ends it: a later result never ends it. */
+    vv2_log_take(action);
 
     if (status == VV2_RES_SUCCESS) {
         switch (action) {
@@ -1112,6 +1308,43 @@ static const char *vv2_speed_name(int speed) {
     }
 }
 
+/* The speed's English name for the "Time warp" record (vv2_speed_name above is the player's language). */
+static const char *vv2_log_speed(int speed) {
+    switch (speed) {
+    case VV2_TW_SPEED_SLOW:   return "slow";
+    case VV2_TW_SPEED_NORMAL: return "normal";
+    case VV2_TW_SPEED_FAST:   return "fast";
+    default:                  return "unknown";
+    }
+}
+
+/* The moment the game's world clock is read at, in the game's own time() count: seconds since
+   1970-01-01 UTC (the C library's time(), which this system time is). */
+static int vv2_log_now(void) {
+    FILETIME ft;
+    ULARGE_INTEGER t;
+    GetSystemTimeAsFileTime(&ft);
+    t.LowPart = ft.dwLowDateTime;
+    t.HighPart = ft.dwHighDateTime;
+    return (int)((t.QuadPart - 116444736000000000ULL) / 10000000ULL);
+}
+
+/* The world clock in seconds, as the game computes it: its clock routine sub_403200 calls time() (0x403206)
+   and returns difftime(now, [0x004950F0]) (0x40323D -> 0x46877E, a plain subtraction) truncated to an int
+   (0x403245 -> 0x468248) -- `now` less the epoch the Time Warp moves.  Read at one `now` before and after
+   the move, so the two differ by exactly what the warp moved the epoch. */
+static int vv2_log_world_clock(int now) {
+    return now - *(int *)(UINT_PTR)VV2_TW_TIME_EPOCH_VA;
+}
+
+/* One "Time warp" record: `years` at `speed`, the world clock `before` -> `after` seconds. */
+static void vv2_log_time_warp(int years, int speed, int before, int after, const char *changed_by) {
+    char lines[256];
+    wsprintfA(lines, "  Time: %d years (%s speed)\n  World clock: %d -> %d (seconds)\n  Changed by: %s\n",
+              years, vv2_log_speed(speed), before, after, changed_by);
+    vv_change_log_village(VV2_LOG_GAME, VV_KIND_TIME_WARP, lines);
+}
+
 /* Applies the warp.  Returns the number of villagers whose age was credited,
    which is 0 when the record pool is not up yet or the village holds nobody to
    age -- the caller treats that as "nothing happened" and does not charge. */
@@ -1187,6 +1420,7 @@ int __stdcall ShowVV2TimeWarp(int gamectx_ptr, int cost) {
     unsigned char *base;
     int *tech;
     int speed, years;
+    int now, clock_before;
 
     if (ctx == 0) {
         return VV2_TW_REFUSED;
@@ -1230,6 +1464,8 @@ int __stdcall ShowVV2TimeWarp(int gamectx_ptr, int cost) {
         return VV2_TW_REFUSED;
     }
     base = *(unsigned char **)(ctx + VV2_TW_RECORD_POOL_OFFSET);
+    now = vv2_log_now();
+    clock_before = vv2_log_world_clock(now);
     if (vv2_time_warp_apply(base, speed, years) <= 0) {
         MessageBoxA(
             owner,
@@ -1241,6 +1477,8 @@ int __stdcall ShowVV2TimeWarp(int gamectx_ptr, int cost) {
         return VV2_TW_REFUSED;
     }
     *tech -= cost;
+    /* One "Time warp" record; its aging is the warp itself, not a villager record. */
+    vv2_log_time_warp(years, speed, clock_before, vv2_log_world_clock(now), "Time Warp");
     wsprintfA(message, "Advanced %d years.", years);
     MessageBoxA(
         owner, message, title,
@@ -2617,6 +2855,7 @@ static int __stdcall vv2_story_time_skip_step(int years) {
     unsigned char *world = *(unsigned char **)(UINT_PTR)VV2_TS_WORLD_GLOBAL;
     unsigned char *base;
     int speed, step, i;
+    int now, clock_before;
     if (world == NULL || years <= 0) {
         return 0;
     }
@@ -2629,9 +2868,13 @@ static int __stdcall vv2_story_time_skip_step(int years) {
     if (step > years) {
         step = years;
     }
+    now = vv2_log_now();
+    clock_before = vv2_log_world_clock(now);
     if (vv2_time_warp_apply(base, speed, step) <= 0) {
         return 0;
     }
+    /* Each step is one Time Warp: one "Time warp" record. */
+    vv2_log_time_warp(step, speed, clock_before, vv2_log_world_clock(now), "Choose Time Skip Amount");
     vv2_skip_watch = -1;
     for (i = 0; i < VV2_RECORD_COUNT; ++i) {
         unsigned char *record = base + (size_t)i * VV2_RECORD_STRIDE;
