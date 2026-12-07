@@ -1274,6 +1274,26 @@
       ]
     },
     {
+      "ids": ["vv5_shrine_grave_masks"],
+      "guide": [
+        "Off by default; Owner's Defaults ticks it. Select All does not tick it.",
+        "On the Shrine to the Ancestors, each Heathen's portrait wears the mask they wore in life: blue, orange, red, purple or the Chief's.",
+        "Needs the Shrine itself: Heathen Tribe Expansion and Evolution, or Former Villagers Among the Heathens Leave Skeletons.",
+        "The mask is kept when a Heathen is buried. Older graves wear one only when the Deaths log names it",
+        "(Log Every Death, Disappearance and Unaccounted Villager); a grave whose mask is unknown keeps the normal portrait."
+      ]
+    },
+    {
+      "ids": ["vv5_mausoleum_grave_masks"],
+      "guide": [
+        "Off by default; Owner's Defaults ticks it. Select All does not tick it.",
+        "In the believers' Mausoleum, a villager who wore a mask is shown wearing it, such as a former Heathen who kept their mask.",
+        "Untick it and they are shown without it, as in the normal game. Villagers who wore no mask are unchanged.",
+        "The mask is kept when a villager is buried. Older graves wear one only when the Deaths log names it",
+        "(Log Every Death, Disappearance and Unaccounted Villager); a grave whose mask is unknown keeps the normal portrait."
+      ]
+    },
+    {
       "ids": ["vv5_puddles_by_the_lake"],
       "guide": [
         "After The Lake has water, children still go \"Playing in puddles\" when it rains, on the grass above the lake's north-west edge.",
@@ -1657,6 +1677,7 @@
         "The Golden Child May Be Born Female (50:50), One-Time Collectibles Appear Again, Village Solidarity, Esteemed Elders in Every Game,",
         "Fog of Doom Lets Red and Orange Heathens Listen, No Restrictions on Fog of Doom Conversions, Former Villagers Keep Aging Among the Heathens,",
         "Heathen Tribe Expansion and Evolution, Former Villagers Among the Heathens Leave Skeletons, Max Divine Energy Continues to Increase, Skin Tones,",
+        "Heathen Masks on the Shrine to the Ancestors, Masks on the Mausoleum's Graves,",
         "the 0.1-10x sliders and the island event controls (Content Notes, every Content Filter, No Safeguards) are not ticked either."
       ]
     },
@@ -1671,9 +1692,9 @@
         "Up to 99 Cutting Tools/Soap/Cloth, The Golden Child May Be Born Female (50:50), Yellow Breadfruit Refills Partially Every Time, Picked Up Collectibles Stay Collected When Dropped,",
         "Scrolling Popups, More Island Events, Isola Grand Event Collection, Every Island Event Can Happen, both Island Events Scale patches, One-Time Collectibles Appear Again,",
         "the 0.1-10x sliders and the island event controls. Respecting the Legacy of Isola, Heathens Keep Their Masks When Converted, Memorial Actions Can Also Occur at the Heathen Hovel,",
-        "Shrine to the Ancestors, both Fog of Doom patches, Practicing Devotion Builds Faith and Divine Energy, Esteemed Elders in Every Game,",
-        "the three Heathen aging patches, Revive Buried/Disappeared Villagers, Max Divine Energy Continues to Increase, the 4K Filter, Skin Tones,",
-        "No Racing or Jumping Contest."
+        "Shrine to the Ancestors, Heathen Masks on the Shrine to the Ancestors, Masks on the Mausoleum's Graves, both Fog of Doom patches,",
+        "Practicing Devotion Builds Faith and Divine Energy, Esteemed Elders in Every Game, the three Heathen aging patches, Revive Buried/Disappeared Villagers,",
+        "Max Divine Energy Continues to Increase, the 4K Filter, Skin Tones, No Racing or Jumping Contest."
       ]
     },
     "owners_defaults": {

@@ -219,6 +219,9 @@ class DefaultPatchSelectionTests(unittest.TestCase):
                   # Max Divine Energy Continues to Increase (New Believers, new 2026-11-25: on in Owner's Defaults
                   # only).
                   or p == "vv5_max_divine_energy_increases"
+                  # Heathen Masks on the Shrine to the Ancestors and Masks on the Mausoleum's Graves (New Believers,
+                  # new 2026-12-07: off by default and in Select All, on in Owner's Defaults).
+                  or p in ("vv5_shrine_grave_masks", "vv5_mausoleum_grave_masks")
                   # Sharp Full Screen Picture (4K Filter) (all five games; the owner, 2026-11-27: off by default).
                   or p.endswith("_sharp_picture")
                   # No Racing or Jumping Contest (The Tree of Life, New Believers; the owner, 2026-12-07: "default
@@ -517,6 +520,8 @@ class DefaultPatchSelectionTests(unittest.TestCase):
         held_back |= {f"vv{n}_island_events_any_time" for n in range(1, 6)}
         # ...and Village Solidarity (the owner, 2026-11-17: on in Owner's Defaults, off everywhere else).
         held_back |= {f"vv{n}_village_solidarity" for n in range(1, 6)}
+        # ...and the two grave mask rows (New Believers, 2026-12-07: on in Owner's Defaults, off everywhere else).
+        held_back |= {"vv5_shrine_grave_masks", "vv5_mausoleum_grave_masks"}
         # ...and Fog of Doom Lets Red and Orange Heathens Listen (new 2026-11-19: on in Owner's Defaults only) and its option No
         # Restrictions on Fog of Doom Conversions (the owner: default off; off in Owner's Defaults too).
         held_back |= {"vv5_fog_of_doom_every_heathen_listens", "vv5_fog_of_doom_no_restrictions"}
