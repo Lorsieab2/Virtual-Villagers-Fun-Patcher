@@ -2,9 +2,9 @@
 
 Run after scripts/build_vvfp_healer_walks.ps1 or scripts/build_vvfp_window_restore.ps1:
   * every <game>_fix_vanilla_bugs row's Window Restore entry gets the built DLL's SHA-256;
-  * The Tree of Life's and New Believers' rows ship "VVFP Healer Walks.dll" right after "VVFP Exact Pickups.dll"
-    (added when missing, re-pinned when present); the other three games never ship it (A New Home's and The Lost
-    Children's healers walk without the router; The Secret City's walk reaches such a point, native/vvfp_healer_walks).
+  * every row but The Secret City's ships "VVFP Healer Walks.dll" (added when missing, re-pinned when present):
+    right after "VVFP Exact Pickups.dll" where the row ships it, else right after "VVFP Window Restore.dll"; The
+    Secret City's never does (its walk reaches such a point, native/vvfp_healer_walks).
 data/builds.json is edited as text, so nothing else in it changes.
 """
 from __future__ import annotations
@@ -19,7 +19,7 @@ BUILDS = ROOT / "data" / "builds.json"
 RESTORE = "assets/window_restore/VVFP Window Restore.dll"
 HEALERS = "assets/healer_walks/VVFP Healer Walks.dll"
 PICKUPS = "assets/exact_pickups/VVFP Exact Pickups.dll"
-SHIPS_HEALERS = ("vv4", "vv5")
+SHIPS_HEALERS = ("vv1", "vv2", "vv4", "vv5")
 
 
 def digest(relative: str) -> str:
@@ -51,7 +51,8 @@ def main() -> None:
             if f'"source": "{HEALERS}"' in row:
                 row = pin(row, HEALERS)
             else:
-                at = row.index(f'"source": "{PICKUPS}"')
+                anchor = PICKUPS if f'"source": "{PICKUPS}"' in row else RESTORE
+                at = row.index(f'"source": "{anchor}"')
                 close = row.index("\n        }", at) + len("\n        }")
                 row = row[:close] + ",\n" + entry(HEALERS) + row[close:]
         else:

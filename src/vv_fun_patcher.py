@@ -13832,7 +13832,7 @@ STARTUP_LOADER_COMPANIONS_2 = (
 # Vanilla Bugs, all five games) is loaded and started by VVFP Window Restore.dll,
 # which the same rows ship with it; so is "VVFP Exact Pickups.dll" (Fix Vanilla
 # Bugs, The Secret City, The Tree of Life and New Believers), and so is "VVFP
-# Healer Walks.dll" (Fix Vanilla Bugs, The Tree of Life and New Believers).
+# Healer Walks.dll" (Fix Vanilla Bugs, every game but The Secret City).
 STARTUP_LOADER_ON_DEMAND = (
     "VVFP Number Names.dll",
     "VVFP VV1 Golden Child Safe.dll",

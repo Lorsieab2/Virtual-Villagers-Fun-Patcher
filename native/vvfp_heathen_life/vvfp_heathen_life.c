@@ -198,6 +198,7 @@
 #include "../shared/custom_titles.h"
 #include "../shared/heathen_evo.h"
 #include "../shared/vvfp_translate.h"
+#include "../shared/reachable_goal.h"
 #include "../shared/heathen_word.h"     /* vv5_guardians_of_isola: the rewrite's words in the running game */
 
 #define HL_GAME 5
@@ -1024,11 +1025,17 @@ static void look_waiting(unsigned char *record) {        /* 0x45CFD0's pose */
     start(record);
 }
 
+/* The doctor walks to the patient's spot +10 down, as the believers' healer does -- or, when the game's router cannot
+   reach that point (the patient just above a rock, a hut or the island's edge), to the nearest point beside it the
+   router can reach (native/shared/reachable_goal.h, as Fix Vanilla Bugs' "VVFP Healer Walks.dll" does for the
+   believers), so the walk is never given up while there is a way. */
 static void look_healing(unsigned char *doctor, const unsigned char *patient) {   /* 0x46CD86 + 0x45D060 */
     int spot[2];
     int *at = ((position_fn)(UINT_PTR)G_POSITION)((void *)patient, NULL, spot);
+    int x = at[0], y = at[1] + 10;
     begin(doctor, L_HEAL_GO_ANY);
-    walk_point(doctor, at[0], at[1] + 10, 0x96);
+    rg_reachable_goal(&RG_VV5, doctor, &x, &y);
+    walk_point(doctor, x, y, 0x96);
     animate(doctor, 0x11);
     wait_for(doctor, 3);
     gesture(doctor, 1, 1);
@@ -1970,7 +1977,9 @@ static void look_embrace(unsigned char *seeker, unsigned char *partner) {
     gesture(partner, 0x3C, 0);
     start(partner);
     begin_with(seeker, social_label(0x193, JOIN_NONE, partner));
-    walk_point(seeker, x, y + 10, 300);
+    y += 10;
+    rg_reachable_goal(&RG_VV5, seeker, &x, &y);         /* a blocked spot: the nearest reachable one beside it */
+    walk_point(seeker, x, y, 300);
     gesture(seeker, 1, 0);
     wait_for(seeker, 3);
     gesture(seeker, 1, 0);

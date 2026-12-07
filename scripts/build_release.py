@@ -189,8 +189,8 @@ FILES = [
     # Fix Vanilla Bugs (The Secret City, The Tree of Life, New Believers): with the Duplication Cheat each child takes
     # exactly the item it was dropped on (started by Window Restore).
     "assets/exact_pickups/VVFP Exact Pickups.dll",
-    # Fix Vanilla Bugs (The Tree of Life, New Believers): a healer who cannot reach the spot beside the patient walks
-    # to the nearest spot beside it the game can route to (started by Window Restore).
+    # Fix Vanilla Bugs (every game but The Secret City): a healer who cannot reach the spot below the patient walks to
+    # the nearest spot beside the patient it can reach (started by Window Restore).
     "assets/healer_walks/VVFP Healer Walks.dll",
     # Louder Wind Flutes (The Tree of Life): the wind flute sounds louder (the slider).
     "assets/vv4_louder_flutes/VVFP VV4 Louder Flutes.dll",

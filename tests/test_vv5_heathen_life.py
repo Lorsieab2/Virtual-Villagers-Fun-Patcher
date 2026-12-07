@@ -64,6 +64,7 @@ SPEED = 0x17D7C                                       # the game speed; 999 and 
 PICK_SITE, PICK_FRAME = 0x46F0BA, 0x10
 RAND, GAME, TEXTS, TEXT, STOP, START, POSITION, HEATHEN_AI = (
     0x403660, 0x425950, 0x450D40, 0x4506D0, 0x473440, 0x473590, 0x466350, 0x46E9E0)
+GETPTD = 0x4817B5
 TEACHER = 0x43A810
 CURE_BEGIN, CURE_COUNT = 0x468C3C, 0x468D4D
 STEP, STEPS = 0x58, 0x50
@@ -137,6 +138,10 @@ class Camp(Machine):
         self.stub(START, self._start)
         self.stub(POSITION, self._position)
         self.stub(HEATHEN_AI, self._stock_ai)
+        # The C runtime's per-thread data (_getptd; this emulator has no TLS): the reachable-goal check
+        # (native/shared/reachable_goal.h) saves and restores the rand seed at its +0x14.
+        self.ptd = self.alloc(0x220)
+        self.stub(GETPTD, lambda p: (self.ptd, 0))
         self.teacher = 0                                    # 0x43A810: someone teaching at the nursery school
         self.stub(TEACHER, lambda p: (self.teacher, 0))
         self.put32(MEDICINE, 1)
@@ -827,6 +832,20 @@ class Doctors(_Base):
         self.assertEqual(camp.u32(PEOPLE_CURED), 7, "Heathen cures never count in People Cured")
         self.assertEqual(camp.skill(doctor, HEALING), 100.0)
         self.assertEqual((camp.read(puzzle, STRIDE), camp.read(believer, STRIDE)), untouched)
+
+    def test_a_patient_above_blocked_ground_gets_the_nearest_reachable_spot(self):
+        """The believers' +10 walk with no check is the stock bug "VVFP Healer Walks.dll" fixes (the owner's New
+        Believers village, 2026-12-07: "cannot get from ... (isBlocking=true)" over and over).  A patient whose spot
+        +10 down is blocked on the real walk map: the doctor walks to the nearest point the game's router can reach
+        (native/shared/reachable_goal.h), as the believers' healer now does; the doctor's router object is put back."""
+        camp, patient, doctor, _, _ = self._camp()
+        camp.positions[patient] = (1472, 908)              # 1472, 918 is blocked (tests/test_healer_walks.py)
+        router = camp.read(doctor + 0x1F74, 0xFB0)
+        camp.unit(patient)
+        first = self.walks(camp.steps(doctor))[0]
+        self.assertNotEqual(first, (0x96, 1472, 918))
+        self.assertEqual(first, (0x96, 1480, 918), "8 pixels east: the first ring point the router reaches")
+        self.assertEqual(camp.read(doctor + 0x1F74, 0xFB0), router)
 
     def test_the_doctor_practises_healing(self):
         camp, patient, doctor, _, _ = self._camp(healing=50.0)

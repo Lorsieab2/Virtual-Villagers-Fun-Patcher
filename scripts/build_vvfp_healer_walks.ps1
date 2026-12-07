@@ -1,8 +1,8 @@
 $ErrorActionPreference = "Stop"
 
-# Builds "VVFP Healer Walks.dll" (native\vvfp_healer_walks), part of Fix Vanilla Bugs in The Tree of Life and
-# New Believers: a healer whose walk to the patient cannot be routed walks to the nearest point
-# beside the patient it can reach.  Started by "VVFP Window Restore.dll".  32-bit, static CRT, like every other
+# Builds "VVFP Healer Walks.dll" (native\vvfp_healer_walks), part of Fix Vanilla Bugs in every game but The
+# Secret City: a healer who cannot reach the spot below the patient walks to the nearest point beside the patient
+# it can reach.  Started by "VVFP Window Restore.dll".  32-bit, static CRT, like every other
 # companion.  The Fix Vanilla Bugs rows in data\builds.json pin the DLL by SHA-256: re-pin them after a rebuild
 # (scripts\pin_healer_walks.py).
 

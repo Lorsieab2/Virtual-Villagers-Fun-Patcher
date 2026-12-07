@@ -1,16 +1,19 @@
-"""The Tree of Life and New Believers, Fix Vanilla Bugs, "VVFP Healer Walks.dll": a healer sent to heal a patient
-whose spot plus 10 pixels down is blocked walks to the nearest point beside it the game's router can reach, and
-heals; a reachable spot is used exactly as before (native/vvfp_healer_walks/vvfp_healer_walks.c).
+"""A New Home, The Lost Children, The Tree of Life and New Believers, Fix Vanilla Bugs, "VVFP Healer Walks.dll": a
+healer sent to a patient whose spot just below is blocked walks to the nearest point beside the patient it can reach,
+and heals; a reachable spot is used exactly as before (native/vvfp_healer_walks/vvfp_healer_walks.c).
 
 Runs each stock exe in unicorn on the game's real map (research/, never committed: the tests skip without it) with
-the companion's TEST build mapped and its site written where VvfpStartup writes it.  The work dispatcher itself
-(VV4 0x4639B0, VV5 0x46C540) is called with the Healing job; the patient is the only sick villager.
+the companion's TEST build mapped and its site written where VvfpStartup writes it.  The Tree of Life and New
+Believers: the work dispatcher itself (0x4639B0, 0x46C540) is called with the Healing job.  A New Home and The Lost
+Children: the healer job's own code (0x44793C..0x447986, 0x4604E8..0x460532) runs with the healer at index 0 and the
+patient at index 2.  The patient is the only sick villager.
 
-  * stock: the walk is given up at once (VV5 logs "cannot get from", 0x469502), the queue is empty and the patient
-    stays sick -- the loop seen in the owner's New Believers village (2026-12-07, 996, 1334);
+  * stock: the walk is given up (VV5 logs "cannot get from", 0x469502; VV1 after fifteen sidesteps, 0x43DFEE; VV2
+    when its router refuses the goal, 0x45EA49 / 0x45EC22) and the patient stays sick -- the loop seen in the
+    owner's New Believers village (2026-12-07, 996, 1334);
   * with the companion: the healer walks beside the patient and heals;
-  * a reachable spot gives the same frames, position and outcome as stock: the router's rand draws are put back
-    (the harness's rand here steps the game's own C runtime seed, GameSeed).
+  * a reachable spot gives the same frames, position and outcome as stock (VV4/VV5: the router's rand draws are put
+    back; the harness's rand here steps the game's own C runtime seed, GameSeed).
 """
 import hashlib
 import math
@@ -32,8 +35,11 @@ ROOT = Path(__file__).resolve().parents[1]
 TEST_DLL = ROOT / "tests" / "test_dlls" / "VVFP Healer Walks.test.dll"
 SHIPPED = ROOT / "assets" / "healer_walks" / "VVFP Healer Walks.dll"
 STOCK = ROOT / "research" / "stock-executables"
-EXES = {4: STOCK / "Virtual Villagers - The Tree of Life.exe", 5: STOCK / "Virtual Villagers - New Believers.exe"}
-SITES = {4: (0x464289, bytes.fromhex("E8C24D0000")), 5: (0x46CDA1, bytes.fromhex("E8FA770000"))}
+EXES = {1: STOCK / "Virtual Villagers - A New Home.exe", 2: STOCK / "Virtual Villagers - The Lost Children.exe",
+        4: STOCK / "Virtual Villagers - The Tree of Life.exe", 5: STOCK / "Virtual Villagers - New Believers.exe"}
+SITES = {1: (0x447979, bytes.fromhex("E87220FFFF")), 2: (0x460525, bytes.fromhex("E84696FEFF")),
+         4: (0x464289, bytes.fromhex("E8C24D0000")), 5: (0x46CDA1, bytes.fromhex("E8FA770000"))}
+WALKS = {1: 0x4399F0, 2: 0x449B70, 4: 0x469050, 5: 0x4745A0}
 SCRATCH = 0x0D000000
 PTD = 0x0E000000
 FRAMES = 3000
@@ -137,51 +143,141 @@ def run_vv4(fixed, patient, start=(1300, 1300)):
                 stats=_stats(v, ex))
 
 
-# A patient just above blocked ground (the spot 10 pixels below is blocked), and one whose spot below is free.
-BLOCKED = {4: (1180, 1150), 5: (1472, 908)}
-FREE = {4: (1116, 1250), 5: (1380, 1165)}
-RUN = {4: run_vv4, 5: run_vv5}
+def _segments(uc, teb=0x0E100000, gdt=0x0E200000):
+    """A GDT with a flat data segment and one for fs (as farmers_emulation_vv5 sets up): the companion's exception
+    frames read fs:[0], and A New Home's and The Lost Children's harnesses set up none."""
+    from unicorn.x86_const import UC_X86_REG_DS, UC_X86_REG_ES, UC_X86_REG_FS, UC_X86_REG_GDTR, UC_X86_REG_SS
+
+    def entry(b, limit, access, flags):
+        return struct.pack("<Q", (limit & 0xFFFF) | ((b & 0xFFFFFF) << 16) | (access << 40)
+                           | (((limit >> 16) & 0xF) << 48) | (flags << 52) | (((b >> 24) & 0xFF) << 56))
+    uc.mem_map(teb, 0x1000)
+    uc.mem_map(gdt, 0x1000)
+    uc.mem_write(teb, struct.pack("<I", 0xFFFFFFFF))
+    uc.mem_write(teb + 0x18, struct.pack("<I", teb))
+    uc.mem_write(gdt + 8 * 3, entry(teb, 0xFFFF, 0xF3, 0x4))
+    uc.mem_write(gdt + 8 * 4, entry(0, 0xFFFFF, 0x93, 0xC))
+    uc.reg_write(UC_X86_REG_GDTR, (0, gdt, 0x100, 0))
+    uc.reg_write(UC_X86_REG_FS, (3 << 3) | 3)
+    for reg in (UC_X86_REG_SS, UC_X86_REG_DS, UC_X86_REG_ES):
+        uc.reg_write(reg, 4 << 3)
 
 
-@pytest.mark.parametrize("game", [4, 5])
+# A New Home / The Lost Children: the healer job's fragment (patient index in edi, healer index in ebp, the manager
+# in esi), the give-up sites, the healing step's patient search's return (eax: the patient found, or -1).
+CELL_GAMES = {1: dict(module="farmers_emulation_vv1", fragment=(0x44793C, 0x447986), give_up=(0x43DFEE,),
+                      found=0x43CEE5, stack=0x30080000),
+              2: dict(module="farmers_emulation_vv2", fragment=(0x4604E8, 0x460532), give_up=(0x45EA49, 0x45EC22),
+                      found=0x44DA15, stack=0x30180000)}
+
+
+def run_cells(game, fixed, patient, healer):
+    import importlib
+    from unicorn.x86_const import UC_X86_REG_EBP, UC_X86_REG_ECX, UC_X86_REG_EDI, UC_X86_REG_ESI
+    g = CELL_GAMES[game]
+    fe = importlib.import_module(g["module"])
+    if not fe.STOCK.is_file() or (game == 2 and not fe.GROWN.is_file()):
+        pytest.skip("needs the stock exe and its game data (research/, not committed)")
+    v = fe.Village(seed=1) if game == 1 else fe.Village(seed=1, state=fe.grown_state())
+    v.villager(feet=healer, skills={"healing": 50})
+    p = v.rec(2)
+    v.uc.mem_write(p, bytes(v.uc.mem_read(v.rec(0), fe.REC)))
+    v.w32(p + fe.X, patient[0] - 20)                    # feet: the record's +20, +65
+    v.w32(p + fe.Y, patient[1] - 65)
+    v.w32(p + fe.SICK, 1)
+    ex = None
+    if fixed:
+        _segments(v.uc)
+        ex = _install(v, game, 0x60000000)
+    seen = {"give_up": None, "found": None}
+
+    def mark(key, value):
+        if seen[key] is None:
+            seen[key] = value
+    for site in g["give_up"]:
+        v.uc.hook_add(UC_HOOK_CODE, lambda *a: mark("give_up", v.frame), begin=site, end=site)
+    v.uc.hook_add(UC_HOOK_CODE, lambda uc, *a: mark("found", uc.reg_read(UC_X86_REG_EAX)),
+                  begin=g["found"], end=g["found"])
+    uc = v.uc
+    uc.reg_write(UC_X86_REG_ESP, g["stack"])
+    for reg, value in ((UC_X86_REG_ESI, fe.MGR), (UC_X86_REG_ECX, fe.MGR), (UC_X86_REG_EDI, 2), (UC_X86_REG_EBP, 0)):
+        uc.reg_write(reg, value)
+    uc.emu_start(g["fragment"][0], g["fragment"][1], count=5_000_000)
+    for _ in range(FRAMES):
+        v.step_frame()
+        if seen["give_up"] is not None or seen["found"] is not None:
+            break
+    return dict(sick=v.r32(p + fe.SICK), frames=v.frame, gave_up=seen["give_up"] is not None, found=seen["found"],
+                at=v.feet(), stats=_stats(v, ex))
+
+
+def run_vv1(fixed, case):
+    return run_cells(1, fixed, *case)
+
+
+def run_vv2(fixed, case):
+    return run_cells(2, fixed, *case)
+
+
+def _vv4(fixed, patient):
+    return run_vv4(fixed, patient)
+
+
+def _vv5(fixed, patient):
+    return run_vv5(fixed, patient)
+
+
+# A patient just above blocked ground (the spot just below is blocked), and one whose spot below is free.  A New Home
+# and The Lost Children: (the patient's feet, the healer's feet); the healer comes from the side (from straight above
+# it would walk into the patient), from the patient's own row on the blocked spot (the row below is the rock).
+BLOCKED = {1: ((375, 539), (435, 539)), 2: ((245, 1239), (305, 1239)), 4: (1180, 1150), 5: (1472, 908)}
+FREE = {1: ((375, 511), (435, 516)), 2: ((245, 1211), (305, 1216)), 4: (1116, 1250), 5: (1380, 1165)}
+RUN = {1: run_vv1, 2: run_vv2, 4: _vv4, 5: _vv5}
+GAMES = [1, 2, 4, 5]
+
+
+@pytest.mark.parametrize("game", GAMES)
 def test_stock_healer_gives_up_and_the_patient_stays_sick(game):
     stock = RUN[game](False, BLOCKED[game])
     assert stock["sick"] == 1
-    assert stock["queue"] == 0
-    assert stock["frames"] < 20                       # given up when the walk starts, not on the way
-    if game == 5:
-        assert stock["gave_up"]                       # "cannot get from ... (isBlocking=true)"
+    if game in (4, 5):
+        assert stock["queue"] == 0
+        assert stock["frames"] < 20                   # given up when the walk starts, not on the way
+    if game != 4:
+        assert stock["gave_up"]                       # VV5 "cannot get from ... (isBlocking=true)"; VV1/VV2 the clear
 
 
-@pytest.mark.parametrize("game", [4, 5])
+@pytest.mark.parametrize("game", GAMES)
 def test_the_healer_walks_beside_the_patient_and_heals(game):
     fixed = RUN[game](True, BLOCKED[game])
+    patient = BLOCKED[game][0] if game in (1, 2) else BLOCKED[game]
     assert fixed["sick"] == 0
     assert fixed["stats"] == (1, 0, 1, 0)             # calls, stock, moved, unreachable
-    assert math.dist(fixed["at"], BLOCKED[game]) < 40
-    if game == 5:
+    assert math.dist(fixed["at"], patient) < 40
+    if game != 4:
         assert not fixed["gave_up"]
+    if game in (1, 2):
+        assert fixed["found"] == 2                    # the healing step found the patient in its box
 
 
-@pytest.mark.parametrize("game", [4, 5])
+@pytest.mark.parametrize("game", GAMES)
 def test_a_reachable_spot_is_used_exactly_as_before(game):
     stock = RUN[game](False, FREE[game])
     fixed = RUN[game](True, FREE[game])
     assert stock["sick"] == 0
     assert fixed["stats"] == (1, 1, 0, 0)
-    for key in ("sick", "frames", "queue", "at"):
+    for key in ("sick", "frames", "at") + (("queue",) if game in (4, 5) else ("found", "gave_up")):
         assert fixed[key] == stock[key], key
 
 
-@pytest.mark.parametrize("game", [4, 5])
+@pytest.mark.parametrize("game", GAMES)
 def test_the_site_is_the_stock_exes_call_of_the_walk(game):
     if not EXES[game].is_file():
         pytest.skip("needs the stock exe (research/, not committed)")
     pe = pefile.PE(str(EXES[game]), fast_load=True)
     va, stock = SITES[game]
     assert pe.get_data(va - pe.OPTIONAL_HEADER.ImageBase, 5) == stock
-    walk = {4: 0x469050, 5: 0x4745A0}[game]
-    assert va + 5 + struct.unpack("<i", stock[1:])[0] == walk
+    assert va + 5 + struct.unpack("<i", stock[1:])[0] == WALKS[game]
 
 
 def test_the_shipped_build_has_no_probe():
@@ -200,7 +296,7 @@ def test_rows_release_and_start():
         if not p.id.endswith("_fix_vanilla_bugs"):
             continue
         ours = [c for c in p.raw.get("companion_files", []) if c["destination"] == "VVFP Healer Walks.dll"]
-        if p.game_id in ("vv4", "vv5"):
+        if p.game_id in ("vv1", "vv2", "vv4", "vv5"):
             assert ours == [{"source": "assets/healer_walks/VVFP Healer Walks.dll",
                              "destination": "VVFP Healer Walks.dll", "sha256": digest}], p.id
             assert '("VVFP Healer Walks.dll")' in p.raw["description"]
@@ -213,5 +309,6 @@ def test_rows_release_and_start():
     assert "VVFP Healer Walks.dll" in vfp.STARTUP_LOADER_ON_DEMAND
     restore = (ROOT / "native" / "vvfp_window_restore" / "vvfp_window_restore.c").read_text(encoding="utf-8")
     assert 'vvfp_load_patcher_dll("VVFP Healer Walks.dll")' in restore
+    assert "if (game != 3) {\n        wr_start_healer_walks(game, shipped);" in restore
     for header in (ROOT / "native" / "shared").glob("startup_companions*.h"):
         assert "VVFP Healer Walks.dll" not in header.read_text(encoding="utf-8")
