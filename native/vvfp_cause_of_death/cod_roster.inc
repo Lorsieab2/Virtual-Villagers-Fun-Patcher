@@ -851,6 +851,13 @@ static int roster_sex_follow(unsigned int n, unsigned int size, unsigned char *r
     return taken;
 }
 
+/* cod_titles.inc */
+static void titles_at_save(int slot, const unsigned char *records, const unsigned char *const *kept,
+                           unsigned int kept_count, const int *kept_match, const int *live, int live_count,
+                           const int *live_match, unsigned char *scratch);
+/* cod_faith.inc */
+static void faith_at_save(const unsigned char *records, const int *live, int live_count);
+
 static void roster_reconcile(int slot) {
     unsigned char *records = cod_records();
     const struct game_records *r = &REC[g_game];
@@ -960,6 +967,11 @@ static void roster_reconcile(int slot) {
        empty roster at the creation save), and the founders' first save then
        found that roster and wrote none of them. */
     arrival_save(slot, have_previous && kept_count > 0);
+    /* An Esteemed Elder since this save, never before: a "Title earned" record (cod_titles.inc). */
+    titles_at_save(slot, records, kept, have_previous ? kept_count : 0u, kept_match, live, live_count, live_match,
+                   roster_scratch);
+    /* New Believers: the Faith Devotion gave each believer since the last save, one record each (cod_faith.inc). */
+    faith_at_save(records, live, live_count);
     if (have_previous) {
         signed char early_tag = REPORT_EARLY;
         /* More departures than could be kept: who left is not known for

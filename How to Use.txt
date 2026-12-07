@@ -2101,6 +2101,14 @@ Fun Patcher Data", one file per save slot:
                                                     and those villagers come back
                                                     from the logs only)
 
+    Titles Earned\                                 (Cause of Death: who has had
+        Virtual Villagers <N> Titles Earned         the Esteemed Elder title, so
+          - Save <slot>.dat                         the "Title earned" record is
+                                                    written once a villager; all
+                                                    five games. Written in the
+                                                    save's own folder. Deleted by
+                                                    Start Over)
+
     Village Statistics\, Stew Discoveries\, Village Elders\  (Village Statistics)
     Custom Titles\                                 (Story / Cheat Upgrades)
     Head Looks\                                    (Origins: Change Appearance's

@@ -136,6 +136,14 @@ CHECKS += 5 + 1
 # "Name changed" record at the save, once; a rename already logged (an island event's) is never written twice; a chain
 # A -> B logged, B -> C not, logs B -> C (arrival_harness.c identity_cases b; cod_roster.inc, NameChangedAtSave)
 CHECKS += 5 * 5
+# + 6 in The Lost Children, The Secret City and New Believers: an Esteemed Elder since the last save is one "Title
+# earned" record, written at the save; never a second (later saves, skills falling and rising, a rename, the file
+# gone with the title already held at the last save) (arrival_harness.c titles_cases; cod_titles.inc)
+CHECKS += 6 * 3
+# + 3 in New Believers: the Faith "Practicing Devotion Builds Faith and Divine Energy" gave since the last save is one
+# "Faith changed" record a believer at the save, none for one who left, none at a save with none since
+# (arrival_harness.c faith_cases; cod_faith.inc; the stand-in devotion_faith_stub.c)
+CHECKS += 3
 STOCK = ROOT / "research" / "stock-executables"
 TITLES = {1: "A New Home", 2: "The Lost Children", 3: "The Secret City", 4: "The Tree of Life",
           5: "New Believers"}

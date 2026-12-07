@@ -90,6 +90,11 @@ CHECKED = {
     "logged_renames": "the villagers each Village History snapshot holds against the next one (the same sex, head, "
                       "body, likes, dislikes and parents under a new name, one villager only) and the Name changed "
                       "records already in the Births and Conceptions log",
+    # src/vv_log_retro_records.py TITLE_CHECKED and GRAVE_CHECKED, word for word.
+    "logged_titles": "the \"Special villager: Esteemed Elder\" line of each villager in each Village History snapshot "
+                     "against the one before, and the Title earned records already in the Births and Conceptions log",
+    "logged_graves_removed": "each Arrived record that says \"How: Returned from the dead\" against the Death, "
+                             "Disappeared and Grave removed records of that name",
 }
 ADDED = {"sex": "Sex added", "special": "Special villager added", "custom": "Custom title added",
          "mask": "Mask added", "born_as": "Born as added", "golden": "Golden Child's Birth added",
@@ -107,6 +112,8 @@ ADDED = {"sex": "Sex added", "special": "Special villager added", "custom": "Cus
          "parents_sex": "Parents put by their sex",
          "missing_deaths": "Missing Death or Disappeared record added",
          "logged_renames": "Name changed record added",
+         "logged_titles": "Title earned record added",
+         "logged_graves_removed": "Grave removed record added",
          "reconcile": "Answered"}
 REMOVE_IT = "Remove"
 KEEP_IT = "Keep it"
@@ -2025,7 +2032,8 @@ def _plan_retro_records(folder: Path, game: int, slot: int) -> list[Kind]:
     """The records the logs never had that the logs themselves prove (the owner, 2026-12-06: "retroactively fill old
     logs when you can too"; src/vv_log_retro_records.py): renames."""
     import vv_log_retro_records as retro
-    return [retro.plan_renames(folder, game, slot)]
+    return [retro.plan_renames(folder, game, slot), retro.plan_titles(folder, game, slot),
+            retro.plan_graves_removed(folder, game, slot)]
 
 
 def plan(folder: Path, game: int, slot: int, game_folders: list[Path] | None = None, rec=None) -> list[Kind]:

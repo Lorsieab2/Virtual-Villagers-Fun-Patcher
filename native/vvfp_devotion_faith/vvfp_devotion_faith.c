@@ -43,7 +43,8 @@
    handling (a fault: nothing more happens; the stock check still runs).  It reads one executable byte at startup
    (above) and writes none.  Started by VVFP More Companions.dll (the
    third word, native/shared/startup_companions_3.h).  Nothing is written but the villager's Faith and the village's
-   Divine Energy; no file, no text.  No debug output. */
+   Divine Energy; no file, no text (the Faith it gave is kept in memory for the log, LOGGED below).  No debug
+   output. */
 #include <windows.h>
 #include "../shared/install_sites.h"
 
@@ -84,6 +85,40 @@ static unsigned int g_steps;            /* Devotion practice steps seen this ses
 static unsigned int g_faith;            /* Faith points given this session */
 static unsigned int g_energy;           /* Divine Energy rolls won this session (before the cap) */
 
+/* LOGGED (the owner, 2026-12-06: "everything is important and must be logged").  A +1 can come several times an
+   hour to each villager who honors the statue, so one record a practice would flood the log.  Instead each
+   villager's Devotion Faith since the last save is kept here -- the Faith before the first +1, after the last, and
+   how many -- and VVFP Cause of Death, at each save, takes it for every believer in the village
+   (VvfpDevotionFaithTake) and writes one "Faith changed" record each (native/vvfp_cause_of_death/cod_faith.inc),
+   then forgets the rest (VvfpDevotionFaithForget: one who died or left before the save).  Memory only. */
+#define DF_LOG_MAX 512
+
+static struct {
+    const unsigned char *record;
+    int before;
+    int after;
+    int times;
+} g_log[DF_LOG_MAX];
+static int g_log_count;
+
+static void df_note(const unsigned char *record, int before, int after) {
+    int i;
+    for (i = 0; i < g_log_count; ++i) {
+        if (g_log[i].record == record) {
+            g_log[i].after = after;
+            ++g_log[i].times;
+            return;
+        }
+    }
+    if (g_log_count < DF_LOG_MAX) {
+        g_log[g_log_count].record = record;
+        g_log[g_log_count].before = before;
+        g_log[g_log_count].after = after;
+        g_log[g_log_count].times = 1;
+        ++g_log_count;
+    }
+}
+
 static void df_practice(const unsigned char *villager) {
     unsigned char *record = *(unsigned char *const *)(villager + DF_RECORD);
     int role, *faith;
@@ -100,6 +135,7 @@ static void df_practice(const unsigned char *villager) {
         if (*faith < DF_FAITH_MAX) {
             *faith += 1;
             ++g_faith;
+            df_note(record, *faith - 1, *faith);
         }
     }
     if (((df_rand_fn)DF_RAND)(DF_ROLL) < 1) {
@@ -154,6 +190,32 @@ unsigned int __stdcall VvfpDevotionFaithGiven(void) {
 
 unsigned int __stdcall VvfpDevotionEnergyGiven(void) {
     return g_energy;
+}
+
+/* The Devotion Faith `record` (the villager's record in the game's table) gained since the last save: the Faith
+   before the first +1 and after the last into *before and *after, and how many +1s (0: none; nothing written).
+   Taken once: the entry is gone after. */
+int __stdcall VvfpDevotionFaithTake(const void *record, int *before, int *after) {
+    int i, times;
+    for (i = 0; i < g_log_count; ++i) {
+        if (g_log[i].record == (const unsigned char *)record) {
+            if (before != NULL) {
+                *before = g_log[i].before;
+            }
+            if (after != NULL) {
+                *after = g_log[i].after;
+            }
+            times = g_log[i].times;
+            g_log[i] = g_log[--g_log_count];
+            return times;
+        }
+    }
+    return 0;
+}
+
+/* After a save's records: forget the rest (one who died or left before the save; a Start Over). */
+void __stdcall VvfpDevotionFaithForget(void) {
+    g_log_count = 0;
 }
 
 /* 1 when the executable carries Faith Loss is Doubled/Gains Halved (its halved gain byte), else 0. */

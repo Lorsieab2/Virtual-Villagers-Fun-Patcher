@@ -6,3 +6,5 @@ EXPORTS
     VvfpDevotionFaithGiven=_VvfpDevotionFaithGiven@0
     VvfpDevotionEnergyGiven=_VvfpDevotionEnergyGiven@0
     VvfpDevotionFaithRoll=_VvfpDevotionFaithRoll@0
+    VvfpDevotionFaithTake=_VvfpDevotionFaithTake@12
+    VvfpDevotionFaithForget=_VvfpDevotionFaithForget@0

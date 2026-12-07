@@ -127,5 +127,155 @@ class Renames(unittest.TestCase):
                 self.assertEqual(self.kind(folder, g).decided, 0)
 
 
+def own_deaths(folder: Path, game: int) -> Path:
+    return (vv_save_layout.slot_log_folder(folder, "Deaths and Disappearances", 1)
+            / f"Virtual Villagers {game} Deaths Log 1.txt")
+
+
+class Titles(unittest.TestCase):
+    """An Esteemed Elder's title earned between two saves: one "Title earned" record, once a villager."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.folder = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def kind(self, folder: Path, game: int) -> additions.Kind:
+        return next(k for k in additions.plan(folder, game, 1) if k.id == retro.TITLE_ID)
+
+    def history(self, folder: Path, game: int, *snaps: list[str]) -> None:
+        write(folder, "Tribe History/Village History 1.txt",
+              "".join(snapshot(game, f"2026-01-01 1{n}:00:00", people) for n, people in enumerate(snaps)))
+
+    def test_a_title_earned_between_two_saves_is_recorded_once_in_every_game(self):
+        for game in range(1, 6):
+            with self.subTest(game=game):
+                folder = self.folder / str(game)
+                kai = lambda age, special=None: villager(game, 2, "Kai", age, 1, 2, special=special)
+                ana = lambda age, special=None: villager(game, 1, "Ana", age, 5, 6, "Female", special=special)
+                self.history(folder, game, [ana(400), kai(300, retro.ESTEEMED)],
+                             [ana(402, retro.ESTEEMED), kai(302, retro.ESTEEMED)])
+                kind = self.kind(folder, game)
+                self.assertEqual((kind.decided, kind.asked), (1, 0), "Kai had it at the first snapshot: not known when")
+                text = kind.inserts[0].line
+                self.assertIn("Title earned\n  Name: Ana\n  Special villager: Esteemed Elder\n  Age: (unknown)\n"
+                              "  Sex: Female\n  Title: (none) -> Esteemed Elder\n"
+                              f"  Changed by: {retro.TITLE_BY[game]}\n  Head: 5\n  Body: 6\n", text)
+                self.assertIn("Ana not an Esteemed Elder in the Village History snapshot of 2026-01-01 10:00:00, aged "
+                              "400; one in the next one, of 2026-01-01 11:00:00, aged 402", text)
+                result = tools.approve_repair(folder, game, 1, FakeProcesses(), NOW, chosen={retro.TITLE_ID},
+                                              answers={}, kinds=additions.plan(folder, game, 1), rearm=False)
+                self.assertEqual(result.added[retro.TITLE_ID][0].count, 1)
+                written = own_births(folder, game).read_bytes().decode("latin-1")
+                self.assertIn("Title earned\r\n  Name: Ana\r\n", written)
+                self.assertEqual(self.kind(folder, game).decided, 0, "running it again adds nothing")
+
+    def test_lost_and_earned_again_is_never_a_second_record(self):
+        g = 3
+        ana = lambda age, special=None: villager(g, 1, "Ana", age, 5, 6, "Female", special=special)
+        kai = lambda age: villager(g, 2, "Kai", age, 1, 2)
+        self.history(self.folder, g, [ana(400), kai(300)], [ana(402, retro.ESTEEMED), kai(302)],
+                     [ana(404), kai(304)], [ana(406, retro.ESTEEMED), kai(306)])
+        self.assertEqual(self.kind(self.folder, g).decided, 1)
+
+    def test_a_title_already_logged_is_not_added_again(self):
+        g = 5
+        ana = lambda age, special=None: villager(g, 1, "Ana", age, 5, 6, "Female", special=special)
+        kai = lambda age: villager(g, 2, "Kai", age, 1, 2)
+        self.history(self.folder, g, [ana(400), kai(300)], [ana(402, retro.ESTEEMED), kai(302)])
+        write(self.folder, f"Births and Conceptions/Virtual Villagers {g} Births and Conceptions Log 1.txt",
+              f"{VILLAGE}\nTitle earned\n  Name: Ana\n  Age: 401\n  Title: (none) -> Esteemed Elder\n  Head: 5\n"
+              "  Body: 6\n\n")
+        self.assertEqual(self.kind(self.folder, g).decided, 0)
+
+    def test_ambiguous_means_skip(self):
+        g = 2
+        twin = lambda n, age, special=None: villager(g, n, "Ana", age, 5, 6, "Female", special=special)
+        kai = lambda age: villager(g, 9, "Kai", age, 1, 2)
+        cases = {
+            # Two villagers alike in every way: which one earned it?
+            "two alike": ([twin(1, 400), twin(2, 400), kai(300)],
+                          [twin(1, 402, retro.ESTEEMED), twin(2, 402), kai(302)]),
+            # Someone new already an Esteemed Elder: when they earned it is not known.
+            "an arrival": ([kai(300)], [kai(302), twin(1, 900, retro.ESTEEMED)]),
+            # Nobody of one snapshot in the next: not the same village.
+            "another village": ([twin(1, 400)], [villager(g, 1, "Ema", 402, 7, 8, special=retro.ESTEEMED)]),
+        }
+        for label, (before, after) in cases.items():
+            with self.subTest(label):
+                folder = self.folder / label.replace(" ", "_")
+                self.history(folder, g, before, after)
+                self.assertEqual(self.kind(folder, g).decided, 0)
+
+
+def arrived(n: int, name: str, how: str, head: int = 5, body: int = 6, sex: str = "Female") -> str:
+    return (f"Arrived {n}\n  Name: {name}\n  Age at arrival: 5\n  Sex: {sex}\n  Head: {head}\n  Body: {body}\n"
+            f"  How: {how}\n\n")
+
+
+def death(n: int, name: str, age: int = 800, head: int = 5, body: int = 6, sex: str = "Female") -> str:
+    return (f"Death {n}\n  Name: {name}\n  Age at death: {age}\n  Sex: {sex}\n  Head: {head}\n  Body: {body}\n"
+            "  Cause of death: Old age\n\n")
+
+
+class GravesRemoved(unittest.TestCase):
+    """A villager Revive brought back: their grave's "Grave removed" record, in the Deaths log."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.folder = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def kind(self, folder: Path, game: int) -> additions.Kind:
+        return next(k for k in additions.plan(folder, game, 1) if k.id == retro.GRAVE_ID)
+
+    def logs(self, folder: Path, game: int, births: str, deaths: str) -> None:
+        write(folder, f"Births and Conceptions/Virtual Villagers {game} Births and Conceptions Log 1.txt",
+              f"{VILLAGE}\n{births}")
+        write(folder, f"Deaths and Disappearances/Virtual Villagers {game} Deaths Log 1.txt", f"{VILLAGE}\n{deaths}")
+
+    def test_a_revived_villagers_grave_is_recorded_once_in_every_game(self):
+        for game in range(1, 6):
+            with self.subTest(game=game):
+                folder = self.folder / str(game)
+                self.logs(folder, game, arrived(4, "Ana", retro.RETURNED) + arrived(5, "Kai", "Founder", 1, 2, "Male"),
+                          death(3, "Ana") + death(7, "Tamo", 900, 1, 2, "Male"))
+                kind = self.kind(folder, game)
+                self.assertEqual((kind.decided, kind.asked), (1, 0))
+                text = kind.inserts[0].line
+                self.assertIn("Grave removed\n  Name: Ana\n  Age: (unknown)\n  Sex: Female\n"
+                              "  Grave: Death 3, age at death 800 -> removed\n"
+                              "  Changed by: Revive Buried/Disappeared Villagers\n  Head: 5\n  Body: 6\n", text)
+                self.assertIn("Arrived 4 says Ana returned from the dead; Death 3 is their one Death record", text)
+                result = tools.approve_repair(folder, game, 1, FakeProcesses(), NOW, chosen={retro.GRAVE_ID},
+                                              answers={}, kinds=additions.plan(folder, game, 1), rearm=False)
+                self.assertEqual(result.added[retro.GRAVE_ID][0].count, 1)
+                written = own_deaths(folder, game).read_bytes().decode("latin-1")
+                self.assertIn("Grave removed\r\n  Name: Ana\r\n", written)
+                self.assertEqual(self.kind(folder, game).decided, 0, "running it again adds nothing")
+
+    def test_ambiguous_means_skip(self):
+        g = 4
+        back = arrived(4, "Ana", retro.RETURNED)
+        cases = {
+            "two deaths of that name": (back, death(3, "Ana") + death(8, "Ana", 700)),
+            "two returned of that name": (back + arrived(9, "Ana", retro.RETURNED), death(3, "Ana")),
+            "a disappeared namesake": (back, death(3, "Ana") + "Disappeared\n  Name: Ana\n  Age: 600\n\n"),
+            "another villager's death": (back, death(3, "Ana", head=9, body=9)),
+            "no death at all": (back, death(7, "Tamo", 900, 1, 2, "Male")),
+            "already recorded": (back, death(3, "Ana") + "Grave removed\n  Name: Ana\n  Age: 800\n"
+                                 "  Grave: Death 3, age at death 800 -> removed\n\n"),
+        }
+        for label, (births, deaths) in cases.items():
+            with self.subTest(label):
+                folder = self.folder / label.replace(" ", "_")
+                self.logs(folder, g, births, deaths)
+                self.assertEqual(self.kind(folder, g).decided, 0)
+
+
 if __name__ == "__main__":
     unittest.main()

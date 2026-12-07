@@ -696,13 +696,20 @@ static void quit_cases(void) {
         _snprintf(own_approval, MAX_PATH,
                   "%s\\Virtual Villagers Fun Patcher\\Save 1\\Data\\Log Checks\\Virtual Villagers %d Repair Approved - Save 1.dat",
                   root, game);
+        char titles[MAX_PATH];
+        /* ...and who has had the Esteemed Elder title (cod_titles.inc). */
+        _snprintf(titles, MAX_PATH,
+                  "%s\\Virtual Villagers Fun Patcher\\Save 1\\Data\\Titles Earned\\Virtual Villagers %d Titles Earned - Save 1.dat",
+                  root, game);
         write_text(approval, "VRA1");
         write_text(own_approval, "VRA1");
-        CHECK(file_exists(approval) && file_exists(own_approval), "quit: (an approval for the slot is there, in both places)");
+        write_text(titles, "VTE1");
+        CHECK(file_exists(approval) && file_exists(own_approval) && file_exists(titles),
+              "quit: (an approval for the slot is there, in both places; a Titles Earned file too)");
         reset(game, 1);
         vv_reset_slot_state(game, 1, "Village: Arrival Tribe (Save 1)\n");
-        CHECK(!file_exists(approval) && !file_exists(own_approval),
-              "quit: Start Over deletes the slot's Repair Saves & Logs approval");
+        CHECK(!file_exists(approval) && !file_exists(own_approval) && !file_exists(titles),
+              "quit: Start Over deletes the slot's Repair Saves & Logs approval and its Titles Earned file");
     }
     free(buffer);
 }
@@ -1526,6 +1533,105 @@ static int unacc_count(const char *what) {
 #define UNACC_LEFT "  What: Left the village with no Death or Disappeared record\r\n"
 #define UNACC_ARRIVED "  What: Arrived with no Birth record or known arrival\r\n"
 
+/* ESTEEMED ELDER EARNED (cod_titles.inc; the owner, 2026-12-06: everything is logged in every game).  The
+   stock titles: The Lost Children's elder flag, The Secret City's and New Believers' three skills at 88.  (A
+   New Home's and The Tree of Life's need "Esteemed Elders in Every Game", not loaded here.) */
+static void titles_set(unsigned char *r, int on) {
+    int i;
+    if (game == 2) {
+        r[0x7FC] = (unsigned char)on;
+    } else if (game == 3) {
+        for (i = 0; i < 3; ++i) *(int *)(r + 0xEAC + 4 * i) = on ? 90 : 40;
+    } else if (game == 5) {
+        for (i = 0; i < 3; ++i) *(float *)(r + 0x1C5C + 4 * i) = on ? 90.0f : 40.0f;
+    }
+}
+
+static void titles_cases(unsigned char *buffer) {
+    char births[MAX_PATH], dat[MAX_PATH];
+    const char *heading = "Title earned\r\n  Name: Cira\r\n";
+    int cira = unacc_find("Cira");
+    if (game != 2 && game != 3 && game != 5) {
+        return;
+    }
+    births_path(1, births);
+    _snprintf(dat, MAX_PATH,
+              "%s\\Virtual Villagers Fun Patcher\\Save 1\\Data\\Titles Earned\\Virtual Villagers %d Titles Earned - Save 1.dat",
+              root, game);
+    CHECK(cira > 0, "title: Cira is here");
+    titles_set(rec(cira), 1);
+    unacc_age_all(1);
+    save_done(1, buffer);
+    CHECK(read_into(births) >= 0 && count_of(text, heading) == 1
+              && count_of(text, "  Title: (none) -> Esteemed Elder\r\n  Changed by: the game (three skills mastered)\r\n") == 1
+              && file_exists(dat),
+          "title: an Esteemed Elder since the last save is one Title earned record, written at the save");
+    unacc_age_all(1);
+    save_done(1, buffer);
+    CHECK(read_into(births) >= 0 && count_of(text, heading) == 1, "title: ...the next save writes no second");
+    titles_set(rec(cira), 0);
+    unacc_age_all(1);
+    save_done(1, buffer);
+    titles_set(rec(cira), 1);
+    unacc_age_all(1);
+    save_done(1, buffer);
+    CHECK(read_into(births) >= 0 && count_of(text, heading) == 1,
+          "title: ...skills that fall and rise again earn it once only");
+    strcpy((char *)rec(cira) + g->name, "Cira Moana");
+    unacc_age_all(1);
+    save_done(1, buffer);
+    CHECK(read_into(births) >= 0 && count_of(text, "Title earned\r\n  Name: Cira Moana\r\n") == 0
+              && count_of(text, "Name changed\r\n  Name: Cira Moana\r\n") == 1,
+          "title: ...renamed, she is the same Esteemed Elder: no second record");
+    DeleteFileA(dat);
+    unacc_age_all(1);
+    save_done(1, buffer);
+    CHECK(read_into(births) >= 0 && count_of(text, "Title earned\r\n") == 1,
+          "title: one who was an Esteemed Elder at the last save already (file gone) is never logged as new");
+    titles_set(rec(cira), 0);
+    strcpy((char *)rec(cira) + g->name, "Cira");
+    unacc_age_all(1);
+    save_done(1, buffer);
+}
+
+/* NEW BELIEVERS' DEVOTION FAITH (cod_faith.inc): at a save, one "Faith changed" record for each believer the
+   Devotion Faith companion gave Faith since the last save (a stand-in here, devotion_faith_stub.c); the rest
+   forgotten. */
+static HMODULE devotion_stub;
+
+static void faith_cases(unsigned char *buffer) {
+    typedef void (__stdcall *set_fn)(const void *, int, int, int);
+    typedef int (__stdcall *forgotten_fn)(void);
+    set_fn set;
+    forgotten_fn forgotten;
+    char births[MAX_PATH];
+    int cira = unacc_find("Cira"), was;
+    static unsigned char elsewhere[16];
+    if (game != 5) {
+        return;
+    }
+    set = devotion_stub != NULL ? (set_fn)GetProcAddress(devotion_stub, "StubDevotionFaithSet") : NULL;
+    forgotten = devotion_stub != NULL ? (forgotten_fn)GetProcAddress(devotion_stub, "StubDevotionFaithForgotten") : NULL;
+    CHECK(set != NULL && forgotten != NULL && cira > 0, "faith: the stand-in Devotion Faith is loaded; Cira is here");
+    if (set == NULL || forgotten == NULL || cira <= 0) {
+        return;
+    }
+    births_path(1, births);
+    set(rec(cira), 40, 43, 3);
+    set(elsewhere, 10, 11, 1);                /* one who left before the save */
+    was = forgotten();
+    unacc_age_all(1);
+    save_done(1, buffer);
+    CHECK(read_into(births) >= 0 && count_of(text, "Faith changed\r\n  Name: Cira\r\n") == 1
+              && count_of(text, "  Faith: 40 -> 43\r\n  Changed by: Practicing Devotion Builds Faith and Divine Energy"
+                                " (3 Devotion practices)\r\n") == 1
+              && count_of(text, "  Faith: 10 -> 11\r\n") == 0 && forgotten() == was + 1,
+          "faith: Devotion's Faith since the last save is one Faith changed record a believer, written at the save");
+    unacc_age_all(1);
+    save_done(1, buffer);
+    CHECK(read_into(births) >= 0 && count_of(text, "Faith changed\r\n") == 1,
+          "faith: ...a save with no Devotion Faith since writes none");
+}
 static void identity_cases(void) {
     static const char *const NAMES[10] = { "Ana", "Bao", "Cira", "Dov", "Eli", "Fay", "Gus", "Hana", "Ivo", "Jun" };
     static const unsigned int STATUE[6] = { 0, 0, 0x558u, 0xE94u, 0x1CC7u, 0 };
@@ -1609,6 +1715,8 @@ static void identity_cases(void) {
         unacc_age_all(1);
         save_done(1, buffer);
     }
+    titles_cases(buffer);
+    faith_cases(buffer);
 
     /* c. */
     rec(4)[g->active] = 0;                    /* gone, with no Death or Disappeared record */
@@ -1931,6 +2039,7 @@ int main(int argc, char **argv) {
     _snprintf(path, MAX_PATH, "%s\\VVFP Save Reset.dll", files_dir);
     if (!CopyFileA(argv[3], path, FALSE)) { printf("cannot copy %s\n", argv[3]); return 2; }
     vv1_stub_path = argc > 4 ? argv[4] : NULL;   /* the stand-in Show Parents companion (parents_cases) */
+    devotion_stub = argc > 5 ? LoadLibraryA(argv[5]) : NULL;   /* the stand-in Devotion Faith (faith_cases) */
     stand_in("VVFP Statistics Export.dll", 0);
 
     for (game = 1; game <= 5; ++game) {

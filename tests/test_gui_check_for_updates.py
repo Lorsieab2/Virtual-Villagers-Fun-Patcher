@@ -343,7 +343,8 @@ class ReleasesLinkTests(unittest.TestCase):
                                    "vv_game_text", "vv_revive_backfill"}),
             # Records the logs never had that the logs prove (the owner, 2026-12-06): the per-save files' places,
             # and (function-level) the logs, the Village History snapshots and the Name changed chains.
-            ("vv_log_retro_records", {"vv_save_layout", "vv_log_additions", "vv_missing_deaths", "vv_last_names"}),
+            ("vv_log_retro_records", {"vv_save_layout", "vv_log_additions", "vv_missing_deaths", "vv_last_names",
+                                      "vv_log_tools"}),
             # The player's "Retroactively edit records?" No answers (vv_log_decisions).
             # ...and the save slot's own log folders (vv_save_layout).
             # New Believers' log words in both wordings (Guardians of Isola, 2026-11-23): the generated role titles only.

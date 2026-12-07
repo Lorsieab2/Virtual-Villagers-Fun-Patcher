@@ -5468,13 +5468,28 @@ __declspec(dllexport) int __stdcall NameChangeAlreadyLogged(int game_id, const v
     return name_chain(game_id, old_name, name, at, sizeof at);
 }
 
+__declspec(dllexport) int __stdcall WriteVillageRecord(int, int, const void *, int, const char *, const char *, int);
+
+/* VVFP Cause of Death, right after a save: a villager's change record (the kinds after MASK: "Title earned"...)
+   for what the save-time roster found changed since the last save.  The save holds it already, so it is written
+   now (never held for the next save: a game closed before that save would lose it while the save keeps the
+   change). */
+__declspec(dllexport) int __stdcall VillageRecordAtSave(int game_id, int kind, const void *record, const char *before) {
+    int written;
+    if (!kind_is_change(kind)) {
+        return 0;
+    }
+    look_at_save = 1;
+    written = WriteVillageRecord(game_id, kind, record, 1, before, NULL, 1);
+    look_at_save = 0;
+    return written;
+}
+
 /* VVFP Cause of Death, right after a save: a "Name changed" record for a villager the save-time roster
    found under a new name (`before`: "  Old name: ..\n  Age: ..\n", as A New Home's parentage companion
    writes it).  The save holds the new name already, so it is written now.  When records written since
    the last save lead part of the way (A -> B logged, B -> C not), the record starts where they end
    (Old name: B), so a chain of records always leads to the name now. */
-__declspec(dllexport) int __stdcall WriteVillageRecord(int, int, const void *, int, const char *, const char *, int);
-
 __declspec(dllexport) int __stdcall NameChangedAtSave(int game_id, const void *record, const char *before) {
     char old[MAX_NAME_BYTES], name[MAX_NAME_BYTES], at[MAX_NAME_BYTES], line[2 * MAX_NAME_BYTES + 64];
     const struct game_layout *g = game_id >= GAME_VV1 && game_id <= GAME_VV5 ? layout_of(game_id) : NULL;

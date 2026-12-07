@@ -393,6 +393,8 @@ static look_spent_fn look_spent;         /* AppearanceNotesSpent */
 typedef int (__stdcall *name_logged_fn)(int game, const void *record, const char *old_name);
 static name_logged_fn name_logged;       /* NameChangeAlreadyLogged (cod_roster.inc) */
 static look_at_save_fn name_at_save;     /* NameChangedAtSave */
+typedef int (__stdcall *record_at_save_fn)(int game, int kind, const void *record, const char *before);
+static record_at_save_fn record_at_save; /* VillageRecordAtSave (cod_titles.inc) */
 /* RecordGravesMissingFromLog (cod_backfill.inc). */
 static vv_record_graves_fn record_graves;
 /* RecordArrivalsMissingFromLog (cod_arrivals.inc). */
@@ -418,6 +420,7 @@ static int cod_log_ready(void) {
             look_spent = (look_spent_fn)GetProcAddress(module, "AppearanceNotesSpent");
             name_logged = (name_logged_fn)GetProcAddress(module, "NameChangeAlreadyLogged");
             name_at_save = (look_at_save_fn)GetProcAddress(module, "NameChangedAtSave");
+            record_at_save = (record_at_save_fn)GetProcAddress(module, "VillageRecordAtSave");
             record_graves = (vv_record_graves_fn)GetProcAddress(module, "RecordGravesMissingFromLog");
             record_arrivals = (vv_record_arrivals_fn)GetProcAddress(module,
                                                                     "RecordArrivalsMissingFromLog");
@@ -747,6 +750,7 @@ static int cie_taken(const unsigned char *record, int game_cause);
 static void cie_tick(void);
 static void cie_saved(int slot);
 static void cie_reset(int slot);
+static void titles_reset(int slot);
 /* cod_cie_words.inc: their words, at each save and at Start Over. */
 static void cw_saved(int slot);
 static void cw_reset(int slot);
@@ -766,6 +770,8 @@ static void revive_tick(void);
 #include "cod_vv345.inc"
 #include "cod_epitaph_edit.inc"
 #include "cod_backfill.inc"
+#include "cod_titles.inc"          /* Esteemed Elder earned: a Title earned record, once per villager */
+#include "cod_faith.inc"           /* New Believers' Devotion Faith: one Faith changed record a villager a save */
 #include "cod_cie.inc"             /* the Custom Island Event's "Dies" */
 #include "cod_cie_words.inc"       /* ...and its own cause words (VvfpCauseKilledBy) */
 #include "cod_revive.inc"          /* every villager's complete record at their departure, for Revive */
@@ -1011,6 +1017,7 @@ __declspec(dllexport) void __stdcall VvfpCauseVillageReset(int game, int slot) {
     }
     roster_reset(slot);
     backfill_reset(slot);
+    titles_reset(slot);
     arrival_reset(slot);
     memset(seen_alive, 0, sizeof seen_alive);
     lost_forget();

@@ -13,6 +13,20 @@ The owner (2026-12-06): "everything is important and must be logged for everythi
     already follows (src/vv_last_names.py logged_renames: a chain of records from the old name and looks), is
     never added.
 
+  * AN ESTEEMED ELDER'S TITLE (all five games; VVFP Cause of Death writes "Title earned" at the save since
+    v1.35.103, native/vvfp_cause_of_death/cod_titles.inc).  A villager the Village History shows without the
+    "Special villager: Esteemed Elder" line in one snapshot and with it in the next earned it between those saves:
+    a "Title earned" record is added, the age "(unknown)".  Once a villager: one who has had it before (a snapshot
+    with the line, the first one included -- when that was earned is not known) never gets one; nor one a "Title
+    earned" record already names; nor one two villagers of a snapshot could be.
+
+  * A GRAVE REVIVE TOOK AWAY ("Revive Buried/Disappeared Villagers"; the companion writes "Grave removed" since
+    v1.35.103, native/vvfp_story_upgrades/story_revive.inc).  A villager's "Arrived" record that says "How: Returned
+    from the dead" proves their grave went: the one "Death" record of that name (and sex, head and body where both
+    say) is it, and a "Grave removed" record naming it is added to the Deaths log.  Never when the name has more than
+    one such Arrived record or Death record, any Disappeared record (Revive brings those back too, with no grave), or
+    a "Grave removed" record already.
+
 NEVER: a save is only read; a log is appended to through Repair Saves & Logs' own writer (copied first, the slot's
 own log, never the shared one an older build wrote); running it again adds nothing (the records it added are the
 ones it looks for); a record already written always stands.
@@ -30,7 +44,19 @@ RENAME_CHECKED = ("the villagers each Village History snapshot holds against the
                   "likes, dislikes and parents under a new name, one villager only) and the Name changed records "
                   "already in the Births and Conceptions log")
 RENAME_ADDED = "Name changed record added"
+TITLE_ID = "logged_titles"
+TITLE_LABEL = "Title earned records for Esteemed Elders who earned the title with none written"
+TITLE_CHECKED = ("the \"Special villager: Esteemed Elder\" line of each villager in each Village History snapshot "
+                 "against the one before, and the Title earned records already in the Births and Conceptions log")
+TITLE_ADDED = "Title earned record added"
+GRAVE_ID = "logged_graves_removed"
+GRAVE_LABEL = "Grave removed records for villagers Revive brought back with none written"
+GRAVE_CHECKED = ("each Arrived record that says \"How: Returned from the dead\" against the Death, Disappeared and "
+                 "Grave removed records of that name")
+GRAVE_ADDED = "Grave removed record added"
 RANK = 1100                             # after the other kinds' records appended at the same place
+ESTEEMED = "Esteemed Elder"
+RETURNED = "Returned from the dead"
 
 
 # ---------------------------------------------------------------------------------------------------
@@ -167,6 +193,201 @@ def plan_renames(folder: Path, game: int, slot: int):
     anchor, lead = additions._append_point(target, slot, game, villages, header)
     for n, p in enumerate(found):
         kind.inserts.append(additions.Insert(target, anchor, RANK + n, line=lead + rename_record(p) + "\n"))
+    if lead:
+        kind.context["leads"] = {target: lead}
+    return kind
+
+
+# ---------------------------------------------------------------------------------------------------
+# Title earned
+# ---------------------------------------------------------------------------------------------------
+
+# Who gives the title, as the companion's record says it (cod_titles.inc): the stock game in The Secret City and
+# New Believers, "Esteemed Elders in Every Game" in A New Home and The Tree of Life, either in The Lost Children
+# (the game's own elder flag, or the row's rule) -- which one is not in the Village History.
+TITLE_BY = {1: "Esteemed Elders in Every Game (three skills mastered)",
+            2: "the game or Esteemed Elders in Every Game (three skills mastered)",
+            3: "the game (three skills mastered)",
+            4: "Esteemed Elders in Every Game (three skills mastered)",
+            5: "the game (three skills mastered)"}
+
+
+def _village_blocks(folder: Path, game: int, slot: int, headings) -> list:
+    """Every block of the slot's village in every log whose heading `headings` accepts."""
+    import vv_log_additions as additions
+    import vv_log_tools as tools
+    villages = additions.current_villages(folder, game, slot)
+    out = []
+    for path in tools.load_checker().log_files(Path(folder)):
+        for b in additions.blocks(path):
+            if b.of(slot, game, villages) and headings(b.heading):
+                out.append(b)
+    return out
+
+
+def _esteemed(s) -> bool:
+    return s.block.value("Special villager") == ESTEEMED
+
+
+def find_titles(folder: Path, game: int, slot: int) -> list[Pair]:
+    """Every villager the Village History shows earning the Esteemed Elder title that no "Title earned" record names
+    (reads only): the pair of snapshots it was earned between."""
+    import vv_missing_deaths as md
+    folder = Path(folder)
+    snaps = md.snapshots(folder, game, slot)
+    logged = {b.identity for b in _village_blocks(folder, game, slot, lambda h: h == "Title earned")}
+    had: set[tuple] = set()             # (name, sex, head, body) of everyone who has had the title
+    if snaps:
+        had |= {s.key(0)[:4] for s in snaps[0] if _esteemed(s)}
+    out = []
+    for i, snap_pairs in enumerate(pairs(folder, game, slot, snaps)):
+        before, after = snaps[i], snaps[i + 1]
+        once_before = {k for k in (s.key(0) for s in before) if sum(1 for o in before if o.key(0) == k) == 1}
+        once_after = {k for k in (s.key(0) for s in after) if sum(1 for o in after if o.key(0) == k) == 1}
+        paired = set()
+        for p in snap_pairs:
+            s, t = p.before, p.after
+            paired.add(id(t))
+            known = s.key(0)[:4] in had or _esteemed(s)
+            if known:
+                had.add(t.key(0)[:4])
+                continue
+            if not _esteemed(t):
+                continue
+            had.add(t.key(0)[:4])
+            if (s.key(0) not in once_before or t.key(0) not in once_after
+                    or (t.name, t.head, t.body) in logged):
+                continue                # two could be them, or already written: never a guess, never twice
+            out.append(p)
+        # Someone new in this snapshot already an Esteemed Elder (an arrival): when they earned it is not known.
+        had |= {t.key(0)[:4] for t in after if id(t) not in paired and _esteemed(t)}
+    return out
+
+
+def title_record(p: Pair, game: int) -> str:
+    import vv_missing_deaths as md
+    s, t = p.before, p.after
+    return "\n".join(["Title earned", f"  Name: {t.name}", *md._titles(t), "  Age: (unknown)",
+                      f"  Sex: {t.sex or '(unknown)'}", f"  Title: (none) -> {ESTEEMED}",
+                      f"  Changed by: {TITLE_BY.get(game, TITLE_BY[3])}", *md._looks(t),
+                      f"  Note: Recorded afterwards ({s.name} not an {ESTEEMED} in the Village History snapshot of "
+                      f"{s.date}, aged {s.age}; one in the next one, of {t.date}, aged {t.age})",
+                      "  Details: the title exact (the two snapshots); when it was earned unknown (between the two "
+                      "saves), so the age is unknown"])
+
+
+def plan_titles(folder: Path, game: int, slot: int):
+    """The Repair Saves & Logs checklist row: each title earned appended to the slot's own Births and Conceptions
+    log."""
+    import vv_log_additions as additions
+    kind = additions.Kind(TITLE_ID, TITLE_LABEL)
+    try:
+        found = find_titles(folder, game, slot)
+    except (OSError, ValueError, KeyError, IndexError) as exc:
+        kind.notes.append(f"the Village History could not be read for Esteemed Elders with no record ({exc})")
+        return kind
+    if not found:
+        return kind
+    folder = Path(folder)
+    header = found[0].after.block.village
+    if header is None:
+        return kind
+    villages = additions.current_villages(folder, game, slot)
+    target = layout.append_target(folder, "Births and Conceptions",
+                                  f"Virtual Villagers {game} Births and Conceptions Log", slot, "Conception ")
+    anchor, lead = additions._append_point(target, slot, game, villages, header)
+    for n, p in enumerate(found):
+        kind.inserts.append(additions.Insert(target, anchor, RANK + 200 + n, line=lead + title_record(p, game) + "\n"))
+    if lead:
+        kind.context["leads"] = {target: lead}
+    return kind
+
+
+# ---------------------------------------------------------------------------------------------------
+# Grave removed
+# ---------------------------------------------------------------------------------------------------
+
+@dataclass
+class Revived:
+    arrived: object                     # the "Arrived" block (How: Returned from the dead)
+    death: object                       # the one "Death" block of that villager
+
+
+def _same(a, b) -> bool:
+    """`b` (a Death record) can be the villager of `a` (an Arrived record): the name, and the sex, head and body
+    where both say."""
+    if a.value("Name") != b.value("Name"):
+        return False
+    for label in ("Sex", "Head", "Body"):
+        x, y = a.value(label), b.value(label)
+        if x is not None and y is not None and x != y and "(unknown)" not in (x, y):
+            return False
+    return True
+
+
+def find_graves_removed(folder: Path, game: int, slot: int) -> list[Revived]:
+    """Every villager an Arrived record says came back from the dead whose grave no "Grave removed" record names
+    (reads only)."""
+    import re
+    import vv_log_additions as additions
+    folder = Path(folder)
+    found = _village_blocks(folder, game, slot, lambda h: bool(re.fullmatch(r"Arrived \d+|Death \d+|Grave removed", h)
+                                                                    or additions.DISAPPEARED_HEADING.match(h)))
+    arrived = [b for b in found if b.heading.startswith("Arrived ") and b.value("How") == RETURNED]
+    deaths = [b for b in found if b.heading.startswith("Death ")]
+    gone = [b for b in found if additions.DISAPPEARED_HEADING.match(b.heading)]
+    removed = {b.value("Name") for b in found if b.heading == "Grave removed"}
+    out = []
+    for a in arrived:
+        name = a.value("Name")
+        if not name or name in removed:
+            continue
+        if sum(1 for o in arrived if o.value("Name") == name) != 1:
+            continue                    # brought back twice, or two of that name: which grave is whose is not known
+        if any(b.value("Name") == name for b in gone):
+            continue                    # Revive brings the disappeared back too (no grave)
+        graves = [b for b in deaths if _same(a, b)]
+        if len(graves) != 1 or sum(1 for b in deaths if b.value("Name") == name) != 1:
+            continue
+        out.append(Revived(a, graves[0]))
+    return out
+
+
+def grave_record(r: Revived) -> str:
+    a, d = r.arrived, r.death
+    grave = f"{d.heading}, age at death {d.value('Age at death') or '(unknown)'}"
+    lines = ["Grave removed", f"  Name: {d.value('Name')}"]
+    lines += [f"  {label}: {d.value(label)}" for label in ("Custom title", "Special villager", "Mask", "Faction")
+              if d.value(label)]
+    lines += ["  Age: (unknown)", f"  Sex: {d.value('Sex') or '(unknown)'}", f"  Grave: {grave} -> removed",
+              "  Changed by: Revive Buried/Disappeared Villagers"]
+    lines += [f"  {label}: {d.value(label)}" for label in ("Head", "Body", "Likes", "Dislikes") if d.value(label)]
+    lines += [f"  Note: Recorded afterwards ({a.heading} says {d.value('Name')} returned from the dead; {d.heading} "
+              "is their one Death record, so Revive took that grave away)",
+              "  Details: whose grave exact (the two records); when unknown (the revival), so the age is unknown"]
+    return "\n".join(lines)
+
+
+def plan_graves_removed(folder: Path, game: int, slot: int):
+    """The Repair Saves & Logs checklist row: each grave Revive took away appended to the slot's own Deaths log."""
+    import vv_log_additions as additions
+    kind = additions.Kind(GRAVE_ID, GRAVE_LABEL)
+    try:
+        found = find_graves_removed(folder, game, slot)
+    except (OSError, ValueError, KeyError, IndexError) as exc:
+        kind.notes.append(f"the logs could not be read for revived villagers' graves with no record ({exc})")
+        return kind
+    if not found:
+        return kind
+    folder = Path(folder)
+    header = found[0].death.village
+    if header is None:
+        return kind
+    villages = additions.current_villages(folder, game, slot)
+    target = layout.append_target(folder, layout.DEATHS_LOGS, f"Virtual Villagers {game} Deaths Log", slot, "Death ")
+    anchor, lead = additions._append_point(target, slot, game, villages, header)
+    for n, r in enumerate(found):
+        kind.inserts.append(additions.Insert(target, anchor, RANK + 400 + n, line=lead + grave_record(r) + "\n"))
     if lead:
         kind.context["leads"] = {target: lead}
     return kind

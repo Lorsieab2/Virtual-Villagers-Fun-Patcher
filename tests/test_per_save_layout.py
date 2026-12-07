@@ -47,6 +47,7 @@ def data_files(game: int, slot: int) -> list[str]:
         f"Village Statistics\\Villagers Counted - Save {s}.dat",
         f"Stew Discoveries\\Stew Discoveries - Save {s}.dat",
         f"Village Elders\\Village Elders - Save {s}.dat",
+        f"Titles Earned\\Virtual Villagers {g} Titles Earned - Save {s}.dat",
         f"{layout.TREE_EDITS}\\Virtual Villagers {g} Family Tree Edits - Save {s}.json",
     ]
     if g <= 2:
