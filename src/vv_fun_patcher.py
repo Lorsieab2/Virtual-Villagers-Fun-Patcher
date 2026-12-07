@@ -11753,9 +11753,9 @@ HEATHEN_SHOW_PERCENT_DEFAULT = 25
 # "heathen tribe growth off = no conceptions"; island events and arrivals may still bring Heathens) or the most living
 # Heathens, 10 up to the game's table less the room kept (the companion keeps it there; the 256
 # build's table is the largest); "Room kept for believers", 20 unless moved, 10 to 100; "How often the tribe
-# changes", 0.1x-10x, used while the tribe size is on.  Default Patches: Off, 20, 1x; Owner's Defaults: 50, 20, 1x.
+# changes", 0.1x-10x, used while the tribe size is on.  Default Patches: Off, 20, 1x; Owner's Defaults: 100, 20, 1x.
 HEATHEN_TRIBE_MAX_RANGE = range(10, 247)
-HEATHEN_TRIBE_MAX_OWNERS_DEFAULT = 50
+HEATHEN_TRIBE_MAX_OWNERS_DEFAULT = 100                # the owner, 2026-12-06: "make it a round 100!"
 HEATHEN_TRIBE_MAX_DEFAULT = 0                            # Off
 HEATHEN_ROOM_RANGE = range(10, 101)
 HEATHEN_ROOM_DEFAULT = 20
