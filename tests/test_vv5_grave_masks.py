@@ -422,6 +422,14 @@ class GraveMasks(unittest.TestCase):
         v.tick += 5000
         self.assertEqual(v.proven(grave), RED_MASK)
 
+    def test_a_full_roster_writes_no_grave_and_keeps_no_mask(self):
+        v = Village()
+        for n in range(500):
+            v.grave(shrine=False, name=f"Old{n}")
+        r = v.record(3, name="Kapono", heathen=True, red=True)
+        self.assertEqual(v.call(0x464C70, [r, 1001], ecx=ROSTER) & 0xFF, 0)
+        self.assertEqual(v.kept(), [])
+
     def test_the_file_is_read_again_in_the_next_session(self):
         v = Village()
         grave_names = []
@@ -524,6 +532,15 @@ class GraveMasksDocumented(unittest.TestCase):
                 self.assertIn(f"#### {name} (`{row_id}`)", log)
                 self.assertEqual(len([e for e in guide["patches"] if row_id in e.get("ids", [])]), 1)
         self.assertIn("assets/grave_masks/VVFP Grave Masks.dll", build_release.FILES)
+
+    def test_the_third_word_starts_it_at_bit_28(self):
+        sys.path.insert(0, str(ROOT / "src"))
+        import vv_fun_patcher as patcher
+        header = (ROOT / "native" / "shared" / "startup_companions_3.h").read_text(encoding="utf-8")
+        names = [line.strip().strip('",') for line in header.split("VVFP_STARTUP_COMPANIONS_3[] = {")[1]
+                 .split("};")[0].splitlines() if line.strip().startswith('"')]
+        self.assertEqual(names, list(patcher.STARTUP_LOADER_COMPANIONS_3))
+        self.assertEqual(names.index("VVFP Grave Masks.dll"), 28)
 
 
 if __name__ == "__main__":

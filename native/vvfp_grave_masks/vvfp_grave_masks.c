@@ -561,6 +561,7 @@ static int grave_mask(const unsigned char *grave) {
 static void __cdecl capture(unsigned int roster, const unsigned char *record) {
     __try {
         int count = 0, which, slot;
+        unsigned int i;
         const unsigned char *heathens;
         gm_entry e;
         if (record == NULL) {
@@ -571,6 +572,16 @@ static void __cdecl capture(unsigned int roster, const unsigned char *record) {
             : heathens != NULL && roster == (unsigned int)(UINT_PTR)heathens ? ROSTER_SHRINE : -1;
         slot = vv_game_save_slot(GM_GAME);
         if (which < 0 || slot < 1 || slot > 5 || *(const int *)(record + R_AGE) <= 0) {
+            return;
+        }
+        /* The writer's own test (0x464C77..0x464C98): a grave is written only into an entry whose age word (+0x1C) is
+           0, among its 500.  With every entry taken it writes nothing, so nothing is kept either. */
+        for (i = 0; i < G_GRAVES; ++i) {
+            if (*(const int *)((const unsigned char *)(UINT_PTR)roster + E_AGE + i * G_GRAVE) == 0) {
+                break;
+            }
+        }
+        if (i == G_GRAVES) {
             return;
         }
         memset(&e, 0, sizeof e);

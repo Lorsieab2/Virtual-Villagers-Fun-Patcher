@@ -20,7 +20,7 @@
       believers' half of the unit (0x472EA0..0x472FC1), every chance drawn from this companion's own xorshift
       (native/shared/slider_scale.h's rule: the game's rand is never drawn more or less often):
         sickness damage   (0x472EA0..0x472ED1) on a roll of 60 or less in 100, when health is over 20 or a second
-                          roll is 30 or less: -1 health.  A protected Heathen (the Chief, real or for show:
+                          roll is 30 or less: -1 health.  A protected Heathen (one Heathen Aging holds:
                           held()) never goes below the floor (decision 8: 21, the options file's sick_floor; the
                           game's "low health" line is 20) and never dies of it; an ordinary one can, and starves as
                           believers do (DEATHS AND THE FOOD, at life_unit);
@@ -177,13 +177,16 @@
         MASKS.  A chase (orange) or a fright (red) is the game's own encounter 0x46E2E0, started by nearness
         (0x471C50, 0x471F70) whatever a Heathen is doing: nothing here stops it, and a Heathen chasing (behaviour
         0x14) or a believer running (0x15, 0x16) is never stopped for a sick look, a doctor's visit or a chat.
+        Once The Last Heathen (25) is solved, every orange or red Heathen behaves as a blue one, its mask still worn
+        (MASKS AFTER THE LAST HEATHEN, below): no chase or fright, the blue rain shelter, bath and drop.
 
    NOT LOGGED.  The believers' logs have no sickness, recovery or skill records, so none are written for Heathens.
    Nothing depends on a Heathen's sex.
 
-   SAFETY.  Six splices (0x46F0BA, 8 bytes; the carry setter's two listener calls 0x466434 and 0x466464, 5 each,
+   SAFETY.  Eight splices (0x46F0BA, 8 bytes; the carry setter's two listener calls 0x466434 and 0x466464, 5 each,
    so a pretend find never reaches a pick-up or release listener; the drop cure's 0x443D1A, 9 (THE DROP CURE, by
-   SITE_DROP); 0x468C3C, 8; 0x468D4D, 7 -- the last two only when
+   SITE_DROP); the meeting's mask test 0x46E32C, 10, and the rain's 0x46EA31, 8 (MASKS AFTER THE LAST HEATHEN);
+   0x468C3C, 8; 0x468D4D, 7 -- the last two only when
    the Statistics row's are not there), stock bytes checked first, all or none (native/shared/install_sites.h).  Every step
    of ours runs under structured exception handling; a fault leaves the stock behaviour.  No debug output; the only
    file written is section 5's training file, and the only text shown is the Details text of section 4. */
@@ -325,6 +328,7 @@
 #define P_IDOL 14
 #define P_KNOWING 4                    /* The Knowing Totem: it opens the lab (the work dispatcher 0x46C75E) */
 #define P_RAINBOW 12                   /* The Rainbow Totem: the warm springs, the pools (the chooser 0x46AA5C) */
+#define P_LAST_HEATHEN 25              /* The Last Heathen (CConvertLastHeathenPuzzle): MASKS AFTER THE LAST HEATHEN */
 
 /* The believers' own water steps (the owner, 2026-12-04: "heathens can swim in bodies of water (lake waterfall springs
    etc)" and "when heathens do their jobs they should use the same animations as our villagers when doing them").
@@ -425,6 +429,7 @@
 #define DROP_DOCTOR 0x443D23u
 #define DROP_MASKS 0x443D4Du
 #define DROP_CURE 0x443DB6u
+#define DROP_TALK 0x443D65u            /* past the mask test: the blue talk pair (6 and 0x27) */
 #define R_ORANGE 0x1CEDu
 #define R_RED 0x1CEEu
 
@@ -566,6 +571,16 @@ static int puzzle_done(int puzzle) {
         >= *(const volatile int *)(UINT_PTR)(G_PUZZLE_NEEDED + (unsigned int)puzzle * 4u);
 }
 
+/* MASKS AFTER THE LAST HEATHEN (the owner, 2026-12-07: the replacements behave "like blue heathens", then "same for
+   any red and orange heathens. both these rules only take effect after The Last Heathen is complete").  Once puzzle
+   25 is solved every Heathen behaves as a blue one: an orange or red mask is still WORN (the bytes +0x1CED / +0x1CEE
+   are never written, so the tribe's mask floor still counts it) but read as blue -- no chase or scare at the
+   meeting 0x46E2E0 (the splice at 0x46E32C), the rain's shelter as blue (0x46EA31), the pools' blue bathing cells,
+   and a drop cures or talks as on a blue one (0x443D1A).  Before it, everything is as stock. */
+static int masks_blue(void) {
+    return puzzle_done(P_LAST_HEATHEN);
+}
+
 static int raining(void) {
     int weather = *(const volatile int *)(UINT_PTR)G_WEATHER;
     return weather == 2 || weather == 3 || weather == 5;
@@ -687,7 +702,7 @@ enum {
     L_MEDICINE_GO, L_MEDICINE_AT, L_EXERCISE_GO, L_EXERCISE_AT,
     /* the owner's rules of 2026-12-05 (Part 2 of the follow-up to PR #926) */
     L_HUT, L_MUD_HUT_FIX, L_TOTEM_FIX, L_CHALKBOARD, L_EMBRACE, L_WAIT_EMBRACE, L_STORY, L_LISTEN, L_CHANT,
-    L_GUARD_TOTEM, L_GUARD_LAB, L_GUARD_NONI, L_DEVOUR, L_HEATHEN_BATH, L_POOL_PARTY
+    L_DEVOUR, L_HEATHEN_BATH, L_POOL_PARTY
 };
 
 /* THE LABELS (the owner, 2026-12-04: "heathens doig jobs should preferably have the same labels as villagers doing
@@ -730,7 +745,6 @@ enum {
      0x193 Embracing, 0x192 Waiting     0x45D010 (behaviour 5) and 0x45CFD0 (behaviour 6)
      0x18E Telling a story              0x457190 (behaviour 0x3B); 0x18F Listening to a story, 0x4572E0 (0x3C)
      0x324 Health chanting              the Heathens' own 0x455580 (behaviour 0x67)
-     0x331 / 0x333 / 0x332 Guarding     a totem 0x462F40 / 0x463010, the lab 0x463140, the noni 0x4630E0
      0x327 Devouring noni               the Heathens' own 0x4579C0 (behaviour 0x97)
      0x18B Enjoying a pool party        0x45C070 (behaviour 3)
    (Every id above checked in the executable's own text table at 0x4D31F0, 16-byte records {id, name, English, 0}:
@@ -782,9 +796,6 @@ static int stock_id(int which) {
     case L_STORY: return 0x18E;                       /* "Telling a story", 0x457190 (behaviour 0x3B) */
     case L_LISTEN: return 0x18F;                      /* "Listening to a story", 0x4572E0 (behaviour 0x3C) */
     case L_CHANT: return 0x324;                       /* "Health chanting", 0x455580 (behaviour 0x67) */
-    case L_GUARD_TOTEM: return 0x331;                 /* "Guarding a totem", 0x462F40 / 0x463010 (0x92 / 0x93) */
-    case L_GUARD_LAB: return 0x333;                   /* "Guarding the lab", 0x463140 (behaviour 0x8B) */
-    case L_GUARD_NONI: return 0x332;                  /* "Guarding the noni", 0x4630E0 (behaviour 0x8A) */
     case L_DEVOUR: return 0x327;                      /* "Devouring noni", 0x4579C0 (behaviour 0x97) */
     case L_HEATHEN_BATH: return 0x20F;                /* "Bathing", the Heathens' 0x455960 (behaviour 0x98) */
     case L_POOL_PARTY: return 0x18B;                  /* "Enjoying a pool party", 0x45C070 (behaviour 3) */
@@ -1789,32 +1800,27 @@ static void look_build(unsigned char *record, int area, int kind) {
    stock game the Heathen AI 0x46E9E0 gives each totem's Heathens its action only while the totem stands, then
    reassigns them (0x469F20; the role chain 0x46EB03..0x46EEA2).  Once a totem is down, any ordinary adult Heathen
    (not retired) takes one of its actions on TOTEM_RATE percent (27) of the share of the tribe that did it in the
-   stock camp (the new game's 28 camp Heathens, 0x4249B0: role 4 x2, 5 x2, 1 x3, 8, 9, 10, 11 x1), each look-only,
-   the Heathens' own script without its payoff:
+   stock camp (the new game's 28 camp Heathens, 0x4249B0: role 4 x2, 5 x2, 1 x3), each look-only, the Heathens' own
+   script without its payoff -- the totems' activities only:
      the Pain Totem (11)     "Health chanting" (0x455580, behaviour 0x67, role 4): a walk to area 0x1F, 0x24 or
                              0x25 (the hospital's), hops, pose 4, gestures of animations 0xD, 0xA, 0xC and 0xB,
                              twice, hops;
      the Rainbow Totem (12)  "Bathing" (0x455960, behaviour 0x98, role 5): the bath above;
      the Hungry Totem (3)    "Devouring noni" (0x4579C0, behaviour 0x97, role 1) at the noni (area 0x1A): gestures of
                              animation 0xF, a wait of 3 and the eating sound 0x6F -- without its payoff 0x53, which
-                             takes noni from the village (0x46DA2D); "Guarding a totem" (0x462F40, behaviour 0x92,
-                             role 8: areas 0x4D, 0x4E, 0x4D, each gestures rand(10) + 5 of animation 0x10) and
-                             "Guarding the noni" (0x4630E0, behaviour 0x8A, role 11, area 0x1A);
-     the Knowing Totem (4)   "Guarding a totem" (0x463010, behaviour 0x93, role 9: areas 0x4F, 0x50, 0x4F) and
-                             "Guarding the lab" (0x463140, behaviour 0x8B, role 10, area 0x0D).
-   Never the Heathens' "Repairing a totem" job (0x91) or "Burying the mausoleum" (0x9A): their payoffs undo the
-   believers' puzzles. */
+                             takes noni from the village (0x46DA2D).
+   NO DUTIES (the owner, 2026-12-06: "after a totem's puzzle is solved, heathens no longer need to guard the place
+   associated with them or repair the totem or things like that"): never "Guarding a totem" (0x462F40 / 0x463010,
+   behaviours 0x92 / 0x93), "Guarding the noni" (0x4630E0, 0x8A) or "Guarding the lab" (0x463140, 0x8B) once the
+   Hungry (3) or Knowing (4) Totem is solved -- before it, the stock Heathen AI's guards are untouched -- and never
+   the Heathens' "Repairing a totem" job (0x91; BUILDING PRACTICE's look at a totem only while it stands) or
+   "Burying the mausoleum" (0x9A): their payoffs undo the believers' puzzles. */
 #define TOTEM_RATE 27
 #define TOTEM_TRIBE 28
-enum { TA_CHANT, TA_BATH, TA_DEVOUR, TA_GUARD_HUNGRY, TA_GUARD_NONI, TA_GUARD_KNOWING, TA_GUARD_LAB, TA_COUNT };
+enum { TA_CHANT, TA_BATH, TA_DEVOUR, TA_COUNT };
 static const struct { int puzzle, share; } TOTEM_ACTS[TA_COUNT] = {
-    { P_PAIN, 2 }, { P_RAINBOW, 2 }, { 3, 3 }, { 3, 1 }, { 3, 1 }, { P_KNOWING, 1 }, { P_KNOWING, 1 }
+    { P_PAIN, 2 }, { P_RAINBOW, 2 }, { 3, 3 }
 };
-
-static void guard_round(unsigned char *record, int area) {
-    walk_area(record, area, 0x64);
-    gesture(record, rnd(10) + 5, 0x10);
-}
 
 static void look_totem_act(unsigned char *record, int act) {
     static const int chant_areas[3] = { 0x1F, 0x24, A_HOSPITAL };
@@ -1839,12 +1845,12 @@ static void look_totem_act(unsigned char *record, int act) {
         break;
     case TA_BATH:
         begin(record, L_HEATHEN_BATH);
-        area = record[R_RED] ? A_BATH_RED : A_BATH;      /* 0x455986..0x45599D */
+        area = record[R_RED] && !masks_blue() ? A_BATH_RED : A_BATH;   /* 0x455986..0x45599D; MASKS AFTER... */
         walk_area(record, area, 0x64);
         then(record, L_HEATHEN_BATH);
         bath_steps(record, area);
         break;
-    case TA_DEVOUR:
+    default:                                              /* TA_DEVOUR */
         begin(record, L_DEVOUR);
         walk_area(record, A_NONI, 0x64);
         then(record, L_DEVOUR);
@@ -1853,19 +1859,6 @@ static void look_totem_act(unsigned char *record, int act) {
         sound(record, 0x6F, 1.0f);
         gesture(record, 1, 0xF);
         sound_end(record);
-        break;
-    case TA_GUARD_HUNGRY:
-    case TA_GUARD_KNOWING:
-        begin(record, L_GUARD_TOTEM);
-        guard_round(record, act == TA_GUARD_HUNGRY ? 0x4D : 0x4F);
-        then(record, L_GUARD_TOTEM);
-        guard_round(record, act == TA_GUARD_HUNGRY ? 0x4E : 0x50);
-        guard_round(record, act == TA_GUARD_HUNGRY ? 0x4D : 0x4F);
-        break;
-    default:
-        begin(record, act == TA_GUARD_LAB ? L_GUARD_LAB : L_GUARD_NONI);
-        guard_round(record, act == TA_GUARD_LAB ? A_TABLE : A_NONI);
-        then(record, act == TA_GUARD_LAB ? L_GUARD_LAB : L_GUARD_NONI);
         break;
     }
     then(record, L_BACK);
@@ -1981,7 +1974,16 @@ static void look_embrace(unsigned char *seeker, unsigned char *partner) {
    item): a mushroom or a collectible of any kind, carried to the encampment and set down there.
    FLAVOUR ONLY: nothing is taken off the map, nothing is counted or collected, nothing is made.  The carry step
    (0x474D80 -> 0x466420) would ask the pick-up listeners (0x413750 -> vf0 0x413DC0, which removes the nearest item of
-   that kind within 1,000 pixels); the guard at 0x466434 (pretend_pickup) answers "yes" for it without asking. */
+   that kind within 1,000 pixels); the guard at 0x466434 (pretend_pickup) answers "yes" for it without asking.
+   SOMETIMES NOTHING (the owner, 2026-12-06: "sometimes heathen children find mushrooms/collectibles, sometimes not
+   when they do their action. (cosmetic only)"): FIND_PERCENT of the trips find something; the rest walk there, search
+   (the search pose only: no pick-up animation, carry or sound) and walk back empty-handed, and return 0, so no
+   pretend find is queued (g_flavour_item stays 0: clear_flavour() and pretend_pickup() leave a 0 alone).  The
+   stock odds cannot be read from the game: the believer children's search (0x456C10, behaviour 0x4C) rolls nothing
+   for a find -- it only walks areas 0x4C / 0x51 with poses (0x474970) -- and a pick-up is a separate behaviour
+   (0x23 / 0x24: 0x45BAB0 / 0x45BBF0, registered at 0x4640E9 / 0x4640F5) started only when a real item lies there.
+   A pretend find has no real item, so it is 50%. */
+#define FIND_PERCENT 50
 #define ITEM_LAB_FIRST 0x50            /* 0x50..0x67 science items (0x45BC5D), 0x68..0x7F relics (0x45BC44) */
 #define ITEM_RELIC_FIRST 0x68
 #define ITEM_MUSHROOM 0x80             /* 0x80 a mushroom, 0x81 a rare one, 0x82 the golden mushroom (0x4136E6) */
@@ -1997,6 +1999,13 @@ static int look_find(unsigned char *record, int area) {
     going = kind <= 2 ? L_FIND_GO_MUSHROOMS : L_FIND_GO_COLLECTIBLES;
     begin(record, going);
     walk_area(record, area, 0x64);
+    if (rnd(100) >= FIND_PERCENT) {                       /* nothing found: the search, then back */
+        pose(record, G_POSE_4, rnd(3) + 1);
+        then(record, L_BACK);
+        walk_area(record, A_CAMP, 0x64);
+        start(record);
+        return 0;
+    }
     then(record, first);
     pose(record, G_POSE_4, rnd(3) + 1);                  /* (the believers' carry(-1) first is left out: it would
                                                              hand a real carried item to its drop handler) */
@@ -2597,22 +2606,18 @@ static int job_open(int job) {
     }
 }
 
-/* Protected: the Chief only -- the real one (13; here only once his puzzle is solved: ordinary()) or one for show
-   (HE_LIFE_HELD, which Heathen Aging sends for the Chief alone).  The owner, 2026-12-05: once solved, "new
-   replacements without the puzzles can take their place with the same rules as the normal heathens", and only "The
-   Chief: never retires and dies only of old age" -- so a Scientist, Builder or Farmer (14-16), real or for show,
-   lives by the ordinary rules, as the Doctor's and the Mommy's places (12, 17) do. */
+/* Protected: only a Heathen Aging sends HE_LIFE_HELD for -- the Chief while his own puzzle (16) is unsolved, who is
+   the stock game's and never reaches here (ordinary(); puzzle_guard.inc).  Each puzzle Heathen's own puzzle decides
+   (the owner, 2026-12-05: once solved, "new replacements without the puzzles can take their place with the same
+   rules as the normal heathens"; 2026-12-06: "after the solve and the chief's puzzle is done, they can be an
+   ordinary heathen too, of any sex"): a solved role 12-17, the Chief included, real or for show, lives, retires
+   and dies by the ordinary rules. */
 static int held(int index, const unsigned char *record) {
     int role = i32(record, R_ROLE);
-    if (role == 13) {
-        return 1;
-    }
-    return !(role >= 14 && role <= 16) && g_held_who[index] == identity(record) && g_held[index];
+    return !(role >= 13 && role <= 16) && g_held_who[index] == identity(record) && g_held[index];
 }
 
-/* An elder who has retired to the encampment: every elder but the Chief, real or for show (the owner, 2026-12-05:
-   "The Chief: never retires and dies only of old age"; the real one, 13, reaches here only once his puzzle is
-   solved). */
+/* An elder who has retired to the encampment: every elder but one who is held (above). */
 static int retired_elder(int index, const unsigned char *record) {
     return elder(record) && (index < 0 || !held(index, record));
 }
@@ -3477,11 +3482,15 @@ __declspec(naked) static void cure_count_stub(void) {
     }
 }
 
-/* 1 when a drop on `record` (a Heathen not the Doctor) is to cure it: ordinary, alive, sick, blue. */
+/* A drop on `record` (a Heathen not the Doctor): 1 to cure it (ordinary, alive, sick, blue), 2 the blue talk pair
+   (0x443D65: an orange or red mask read as blue once The Last Heathen is solved), 0 the stock mask test. */
 static int __cdecl drop_cures(const unsigned char *record) {
     __try {
-        return heathen(record) && ordinary(record) && record[R_SICK] != 0 && record[R_ORANGE] == 0
-            && record[R_RED] == 0;
+        int blue = (record[R_ORANGE] == 0 && record[R_RED] == 0) || (heathen(record) && masks_blue());
+        if (heathen(record) && ordinary(record) && record[R_SICK] != 0 && blue) {
+            return 1;
+        }
+        return blue && heathen(record) && masks_blue() ? 2 : 0;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return 0;
     }
@@ -3490,6 +3499,7 @@ static int __cdecl drop_cures(const unsigned char *record) {
 static const unsigned int g_drop_doctor = DROP_DOCTOR;
 static const unsigned int g_drop_masks = DROP_MASKS;
 static const unsigned int g_drop_cure = DROP_CURE;
+static const unsigned int g_drop_talk = DROP_TALK;
 static int g_drop_result;
 
 /* In place of 0x443D1A's `cmp dword [esi+0x1CFC], 0Ch; jne 0x443D4D` (esi the Heathen). */
@@ -3505,13 +3515,89 @@ __declspec(naked) static void drop_stub(void) {
         add esp, 4
         mov dword ptr [g_drop_result], eax
         popad
-        cmp dword ptr [g_drop_result], 0
-        jne cure
+        cmp dword ptr [g_drop_result], 1
+        je cure
+        cmp dword ptr [g_drop_result], 2
+        je talk
         jmp dword ptr [g_drop_masks]
     cure:
         jmp dword ptr [g_drop_cure]
+    talk:
+        jmp dword ptr [g_drop_talk]
     }
 }
+
+/* ---- MASKS AFTER THE LAST HEATHEN: the meeting and the rain ------------------------------------------------------
+   The meeting 0x46E2E0 (ecx the Heathen's record, esi the believer; reached through a pointer, no direct call): at
+   0x46E32C `mov al, [ecx+0x1CED]; test al, al; jne 0x46E346` -- orange chases (behaviour 0x14, the believer 0x15),
+   then 0x46E336 tests red (it scares, 0x16); both 0 go to 0x46E3E0, "no meeting".  The rain's shelter (ecx a
+   record, ebx 0) at 0x46EA31 `cmp [ecx+0x1CED], bl; je 0x46EA42`: blue shelters (0x46EA42), orange only in weather
+   5 (0x46EA39).  Once masks_blue(), both go the blue way; before it, the stock instructions run unchanged. */
+#define SITE_MEET 0x46E32Cu
+#define MEET_ORANGE 0x46E346u
+#define MEET_RED_TEST 0x46E336u
+#define MEET_NONE 0x46E3E0u
+#define SITE_RAIN 0x46EA31u
+#define RAIN_SHELTER 0x46EA42u
+#define RAIN_ORANGE 0x46EA39u
+static const unsigned int g_meet_orange = MEET_ORANGE;
+static const unsigned int g_meet_red_test = MEET_RED_TEST;
+static const unsigned int g_meet_none = MEET_NONE;
+static const unsigned int g_rain_shelter = RAIN_SHELTER;
+static const unsigned int g_rain_orange = RAIN_ORANGE;
+static int g_masks_result;
+
+static int __cdecl masks_read_blue(const unsigned char *record) {
+    __try {
+        return heathen(record) && masks_blue();
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 0;
+    }
+}
+
+/* In place of 0x46E32C's 10 bytes. */
+__declspec(naked) static void meet_stub(void) {
+    __asm {
+        pushad
+        push ecx
+        call masks_read_blue
+        add esp, 4
+        mov dword ptr [g_masks_result], eax
+        popad
+        cmp dword ptr [g_masks_result], 0
+        jne blue
+        mov al, byte ptr [ecx + 0x1CED]
+        test al, al
+        jne orange
+        jmp dword ptr [g_meet_red_test]
+    orange:
+        jmp dword ptr [g_meet_orange]
+    blue:
+        jmp dword ptr [g_meet_none]
+    }
+}
+
+/* In place of 0x46EA31's 8 bytes. */
+__declspec(naked) static void rain_stub(void) {
+    __asm {
+        cmp byte ptr [ecx + 0x1CED], bl
+        je shelter
+        pushad
+        push ecx
+        call masks_read_blue
+        add esp, 4
+        mov dword ptr [g_masks_result], eax
+        popad
+        cmp dword ptr [g_masks_result], 0
+        jne shelter
+        jmp dword ptr [g_rain_orange]
+    shelter:
+        jmp dword ptr [g_rain_shelter]
+    }
+}
+
+static const unsigned char MEET_STOCK[10] = { 0x8A, 0x81, 0xED, 0x1C, 0x00, 0x00, 0x84, 0xC0, 0x75, 0x10 };
+static const unsigned char RAIN_STOCK[8] = { 0x38, 0x99, 0xED, 0x1C, 0x00, 0x00, 0x74, 0x09 };
 
 static const unsigned char DROP_STOCK[9] = { 0x83, 0xBE, 0xFC, 0x1C, 0x00, 0x00, 0x0C, 0x75, 0x2A };
 
@@ -3547,7 +3633,7 @@ static int cure_guard(vvfp_site_write *sites) {
 
 /* Called once by the patcher's start-up chain before WinMain. */
 void __stdcall VvfpStartup(int game, unsigned int shipped) {
-    vvfp_site_write sites[6];
+    vvfp_site_write sites[8];
     unsigned int manager_rva;
     int guard;
     (void)shipped;
@@ -3573,7 +3659,7 @@ void __stdcall VvfpStartup(int game, unsigned int shipped) {
     if (g_seed == 0u) {
         g_seed = 0x9E3779B9u;
     }
-    guard = cure_guard(&sites[4]);
+    guard = cure_guard(&sites[6]);
     if (guard < 0) {
         return;                                           /* all or none: People Cured could not be guarded */
     }
@@ -3581,7 +3667,9 @@ void __stdcall VvfpStartup(int game, unsigned int shipped) {
     vvfp_site_branch(&sites[1], SITE_PICKUP, 5, PICKUP_STOCK, 0xE8, (const void *)pickup_stub);
     vvfp_site_branch(&sites[2], SITE_RELEASE, 5, RELEASE_STOCK, 0xE8, (const void *)release_stub);
     vvfp_site_branch(&sites[3], SITE_DROP, 9, DROP_STOCK, 0xE9, (const void *)drop_stub);
-    if (vvfp_install_sites(sites, 4 + guard)) {
+    vvfp_site_branch(&sites[4], SITE_MEET, 10, MEET_STOCK, 0xE9, (const void *)meet_stub);
+    vvfp_site_branch(&sites[5], SITE_RAIN, 8, RAIN_STOCK, 0xE9, (const void *)rain_stub);
+    if (vvfp_install_sites(sites, 6 + guard)) {
         g_installed = 1;
     }
 }

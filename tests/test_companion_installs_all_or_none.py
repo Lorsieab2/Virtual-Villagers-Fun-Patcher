@@ -481,6 +481,10 @@ CASES = [
     Case("Statue Honoring", "assets/statue_honoring/VVFP Statue Honoring.dll", (5,),
          lambda g: [f"vv{g}_unfinished_statue_drops_honor"],
          lambda m, g: (m.export("VvfpStartup", g, 0), m.export("VvfpStatueHonoringInstalled"))[1]),
+    # No Racing or Jumping Contest (The Tree of Life, New Believers): the child-on-child drop's contest block.
+    Case("No Racing", "assets/no_racing/VVFP No Racing.dll", (4, 5),
+         lambda g: [f"vv{g}_no_racing_or_jumping_contest"],
+         lambda m, g: (m.export("VvfpStartup", g, 0), m.export("VvfpNoRacingInstalled"))[1]),
     # X Buttons to Remove Chosen Founders (The Tree of Life, New Believers): the candidate generator's entry and the
     # "Select 5 villagers" screen's command handler and draw slots.
     Case("Founder X Buttons", "assets/founder_x_buttons/VVFP Founder X Buttons.dll", (4, 5),
