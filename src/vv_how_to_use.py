@@ -43,7 +43,9 @@ MAX_LINE_CHARS = 180
 # 1,500 since 2026-11-21, when Practicing Devotion Builds Faith and Divine Energy joined it (1,482).
 # 1,550 since 2026-11-22, when the four Heathen aging patches and Revive Buried/Disappeared Villagers joined it (1,514).
 # 1,600 since 2026-11-25, when Max Divine Energy Continues to Increase joined it (1,570).
-MAX_GUIDE_CHARS = 1600
+# 1,650 since 2026-12-07, when No Racing or Jumping Contest joined it (1,628).
+# 1,750 since 2026-12-07, when the two grave mask patches (New Believers) joined it too (1,706).
+MAX_GUIDE_CHARS = 1750
 
 
 # A guide line that starts with this is shown in red and bold (the owner, 2026-11-28: the Owner's Defaults warning

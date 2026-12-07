@@ -151,14 +151,16 @@ static int lost_vv1_father(int index, char *name, int capacity, int *head, int *
 
 /* "Lost before birth": her `babies`, never born, and `what` happened (one
    line, at most 160 characters).  Not for New Believers' Heathens, whose
-   pregnancies the Births and Conceptions log never opened. */
-static void lost_record_what(const unsigned char *record, int babies, const char *what) {
+   pregnancies the Births and Conceptions log never opened -- unless `heathen`:
+   a pregnancy "VVFP Heathen Aging.dll" conceived and logged (its own caller,
+   VvfpCauseHeathenBabyLost). */
+static void lost_record_any(const unsigned char *record, int babies, const char *what, int heathen) {
     const struct game_records *r = &REC[g_game];
     const struct lost_layout *l = &LOST[g_game];
     char before[640];
     char mother[64], father[64], fh[16], fb[16];
     int head = -1, body = -1, known = 0;
-    if (babies <= 0 || (r->heathen != 0u && record[r->heathen] != 0)) {
+    if (babies <= 0 || (!heathen && r->heathen != 0u && record[r->heathen] != 0)) {
         return;
     }
     cod_printable(mother, sizeof mother, (const char *)record + r->name, (int)r->name_capacity);
@@ -201,6 +203,10 @@ static void lost_record_what(const unsigned char *record, int babies, const char
               father, fh, fb, babies, what);
     COD_COUNT(lost);
     (void)cod_write(LOG_LOST_BIRTH, record, cod_index_of(record) >= 0, before, NULL, 0);
+}
+
+static void lost_record_what(const unsigned char *record, int babies, const char *what) {
+    lost_record_any(record, babies, what, 0);
 }
 
 /* ... `how` she was lost ("died", "disappeared"): "the mother <how> while

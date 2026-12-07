@@ -108,6 +108,21 @@ IMAGES = ROOT / "research" / "game-images"
 MARKS = ROOT / "assets" / "skin_tones" / "owner_edits"
 
 
+def owner_skin(game, stem, shape):
+    """The regions the owner named as skin that the broad eye-white rule calls white (VV2 man 5's white forehead
+    patch): the 'tone' boxes of the per-cell edits in scripts/skin_audit_fixes_2026_12_06.py."""
+    import skin_audit_fixes_2026_12_06 as F
+    out = np.zeros(shape, bool)
+    edits = F.CELL_EDITS.get((game, stem), {})
+    if edits:
+        (cw, ch), _ = F.G.cell_of(game, stem)
+        for (r, c), ops in edits.items():
+            for op, y0, y1, x0, x1 in ops:
+                if op == "tone":
+                    out[r * ch + y0:r * ch + y1 + 1, c * cw + x0:c * cw + x1 + 1] = True
+    return out
+
+
 @unittest.skipUnless(HAVE and IMAGES.is_dir(), "needs the games' art in research/game-images (it skips on CI)")
 class NoEyeWhiteIsToned(unittest.TestCase):
     """The owner: eye whites are never toned.  No committed head mark of VV1-VV3 has an eye-white pixel."""
@@ -124,6 +139,7 @@ class NoEyeWhiteIsToned(unittest.TestCase):
                         continue
                     a = S.stock(game, stem)
                     eyes = H.eye_whites(S.lab(a), a[..., 3] > 0)
+                    eyes &= ~owner_skin(game, stem, eyes.shape)
                     for leaf in ["mask.png"] + [f"skin_{t:02d}.png" for t in range(1, 11)]:
                         alpha = np.array(Image.open(folder / leaf).convert("RGBA"))[..., 3]
                         hit = eyes & (alpha > 0)

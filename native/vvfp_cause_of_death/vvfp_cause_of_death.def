@@ -26,6 +26,7 @@ EXPORTS
     VvfpCauseKilledBy=_VvfpCauseKilledBy@12
     VvfpCauseDiedUnrecovered=_VvfpCauseDiedUnrecovered@12
     VvfpCauseBabyLost=_VvfpCauseBabyLost@12
+    VvfpCauseHeathenBabyLost=_VvfpCauseHeathenBabyLost@16
     VvfpCauseDelivered=_VvfpCauseDelivered@8
     VvfpCauseFormerKind=_VvfpCauseFormerKind@4
     VvfpCauseDiedAmongHeathens=_VvfpCauseDiedAmongHeathens@12

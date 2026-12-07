@@ -51,7 +51,9 @@ def _owner_keeps_off(patch_id: str) -> bool:
             # ticked: the owner, 2026-11-25.)
             # The owner (2026-11-15): the island events' content filters and No Safeguards for Island Events are
             # off everywhere, Owner's Defaults too (Content Notes is ticked there).
-            or "_island_event_filter_f" in patch_id or patch_id.endswith("_island_events_any_time"))
+            or "_island_event_filter_f" in patch_id or patch_id.endswith("_island_events_any_time")
+            # The owner (2026-12-07): No Racing or Jumping Contest "is off in owners defaults".
+            or patch_id.endswith("_no_racing_or_jumping_contest"))
 
 
 class OwnersDefaultsTests(unittest.TestCase):

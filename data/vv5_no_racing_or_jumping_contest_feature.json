@@ -1,0 +1,37 @@
+{
+  "id": "vv5_no_racing_or_jumping_contest",
+  "enabled": true,
+  "catalog_enabled": true,
+  "catalog_hidden": false,
+  "game_id": "vv5",
+  "name": "No Racing or Jumping Contest",
+  "description": "Dropping a child (under 14) on another child normally starts Racing! or Jumping Contest!: the two race or jump, or the village's children start a jumping contest. With this patch, that drop never starts either: the child is dropped on that spot as if no one stood there, as when you drop a child on a 14-17 year old. Neither child is stopped or held, and both go on with what they were doing. **In The Tree of Life and New Believers only: A New Home, The Lost Children and The Secret City have no Racing! or Jumping Contest!.** **Only your drops change: children still race and hold jumping contests by themselves, as in the normal game.** A sick child you drop on is still sent for healing, and every other drop works as before. **Off by default and in Owner's Defaults.** **Needs no other patch; works the same with every other patch and in every population mode.** **Not yet seen in a running game** (checked by emulation of the stock executable). The companion is \"VVFP No Racing.dll\"; it never writes a save or a file.",
+  "output_tag": "No Racing",
+  "dependencies": [],
+  "behavior_changes": [
+    "A child (age below 280) dropped on a child: the stock block -- both villagers' steps cleared (0x473440), the game's rand(3) (0x403660): 0 -> both get Racing! (behaviour 0x83, 0x443E8F..0x443EB4), 1 -> both get Jumping contest! (0x49, 0x443E60..0x443E7F), 2 -> the village's children's Jumping contest! started (0x470C60 on 0x554148 with 0x49, 0x443E3E..0x443E50) -- is skipped; the drop goes to 0x444038, the routine's \"not handled\" exit (al = 0): the same exit a child dropped on a 14-17 year old takes (0x443EC4 -> 0x443F95 -> 0x444038); its caller then treats the drop as a drop on the ground there (0x44420A: the area dispatcher 0x4794A0 with 0), as for a drop on nobody. Neither villager's steps are cleared, no behaviour is set, no contest is started and the game's rand is not drawn."
+  ],
+  "explicit_non_changes": [
+    "No executable byte is patched: the companion writes the one site at run time, only after verifying its stock bytes; the jump enters the routine's own exit with the stack and saved registers as its other exits leave them.",
+    "Children starting Racing! or Jumping contest by themselves, and the Custom Island Event's actions, are the game's own: only the player's drop of a child on a child changes.",
+    "A sick villager dropped on (healing), and every other pair of ages (an adult or a 14-17 year old on anyone, a child on a 14-17 year old or an adult) keep their stock result.",
+    "Nothing is written to a save, a villager record or a file; no text is shown."
+  ],
+  "companion_files": [
+    {
+      "source": "assets/no_racing/VVFP No Racing.dll",
+      "destination": "VVFP No Racing.dll",
+      "sha256": "D351CDEFDAD557C84A69F3A960F0742234965A6B8A17A4BF295EACF45CB82F7C"
+    }
+  ],
+  "patches": [],
+  "runtime_detours": [
+    {
+      "va": "0x443E18",
+      "stock_bytes": "8BCFE821F60200",
+      "written_bytes": "E91B0200009090",
+      "routine": "the village input handler's villager drop 0x443BF0 (called from 0x444201), after both villagers are found under 14 (age below 280, 0x443DFD..0x443E12): `mov ecx, edi / call 0x473440`, the dropped child's step clear that begins the Racing! / Jumping contest! block. Written as `jmp 0x444038` (the routine's own \"not handled\" exit, al = 0, for a child dropped on a 14-17 year old) and two nops",
+      "installed_by": "VVFP No Racing.dll, VvfpStartup (started by VVFP More Companions.dll, third word)"
+    }
+  ]
+}

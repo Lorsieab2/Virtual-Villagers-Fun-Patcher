@@ -193,3 +193,5 @@ assets/gender_presentation/*.txt -text
 assets/heathen_aging/*.txt -text
 # Revive Buried/Disappeared Villagers' flag file: pinned by raw SHA-256.
 assets/story_upgrades/*.txt -text
+# Heathen Masks on the Shrine to the Ancestors' and Masks on the Mausoleum's Graves' flag files: pinned by raw SHA-256.
+assets/grave_masks/*.txt -text
