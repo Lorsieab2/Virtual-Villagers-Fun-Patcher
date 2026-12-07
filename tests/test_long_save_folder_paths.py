@@ -1,0 +1,234 @@
+"""Every companion that keeps a file per save writes it under a long save folder (the owner, 2026-12-07: "why is my
+shrine to the ancestors suddenly empty???").
+
+THE CAUSE.  The companions built "<Documents>\\LDW\\<exe base>\\Virtual Villagers Fun Patcher\\Save <S>\\Data\\<folder>\\
+<file>" after a guess at its length: `lstrlen(docs) + lstrlen(exe base) + 160 >= MAX_PATH - 27` refused it.  The owner's
+Documents is OneDrive's ("C:\\Users\\Owner\\OneDrive\\Documents", 33 characters) and the 256 Villagers build's executable
+is "Virtual Villagers - New Believers - Modded 256" (46): 33 + 46 + 160 = 239 >= 233, so New Believers' Shrine to the
+Ancestors ("VVFP Heathen Mausoleum.dll"), Heathen Aging and Heathen Life never wrote their files -- although the real
+path is about 175 characters.  Every Heathen grave was gone at the next load.  The path is now built and measured
+(native/shared/save_data_path.h).
+
+Each companion below is driven, emulated, through the scenario its own test file uses to write its file, with exactly
+the owner's Documents folder and the 256 build's executable under the owner's Downloads folder; the file must land at
+the real path.  The source check keeps the guess from coming back in any companion.
+"""
+from __future__ import annotations
+
+import re
+import struct
+import sys
+import unittest
+from contextlib import ExitStack
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "tests"))
+
+OWNER_DOCS = "C:\\Users\\Owner\\OneDrive\\Documents"
+DOWNLOADS = "C:\\Users\\Owner\\Downloads\\VV5 Preview 2026-12-06 Heathen Rules v3\\"
+BASES = {
+    3: "Virtual Villagers - The Secret City - Modded 256",
+    4: "Virtual Villagers - The Tree of Life - Modded 256",
+    5: "Virtual Villagers - New Believers - Modded 256",
+}
+
+try:
+    import story_emulator
+    import test_vv5_heathen_mausoleum as mausoleum
+    import test_vv5_heathen_aging as aging
+    import test_vv5_heathen_evolution as evolution
+    import test_vv5_heathen_life as life
+    import test_vv3_both_factions as both_factions
+    import test_vv3_fruit_tree_timing as fruit_timing
+    import test_vv4_yellow_fruit_trees_limited as yellow_fruit
+    HAVE = True
+except ImportError:  # pragma: no cover - environment dependent
+    HAVE = False
+
+
+def _skip(module_name: str) -> str | None:
+    if not HAVE:
+        return "the emulated companions' tests could not be imported"
+    module = globals()[module_name]
+    skip = getattr(module, "_skip", None)
+    reason = skip() if callable(skip) else None
+    if reason:
+        return reason
+    if module_name in ("fruit_timing", "yellow_fruit", "both_factions") and not getattr(module, "HAVE_EMULATOR",
+                                                                                         True):
+        return "unicorn/pefile not installed"
+    return None
+
+
+def exe_path(game: int) -> bytes:
+    base = BASES[game]
+    return (DOWNLOADS + base + "\\" + base + ".exe").encode("latin-1")
+
+
+def data_folder(game: int, slot: int, docs: str = OWNER_DOCS) -> str:
+    return f"{docs}\\LDW\\{BASES[game]}\\Virtual Villagers Fun Patcher\\Save {slot}\\Data\\"
+
+
+def owner_machine(game: int, docs: str = OWNER_DOCS) -> ExitStack:
+    """The owner's Documents and the 256 build's executable, for every emulated companion made inside."""
+    stack = ExitStack()
+
+    def module_name(p):
+        path = exe_path(game)
+        size = p.arg(2)
+        path = path[: size - 1]
+        p.write(p.arg(1), path + b"\0")
+        return len(path), 12
+
+    def documents(self, p):
+        p.write(p.arg(1), docs.encode("latin-1") + b"\0")
+        return 1, 16
+
+    stack.enter_context(mock.patch.object(story_emulator.Process, "_api_GetModuleFileNameA", module_name))
+    for module, cls, name in (("mausoleum", "Village", "_documents"), ("aging", "Village", "_documents"),
+                              ("life", "Camp", "_documents"), ("both_factions", "Files", "_SHGetSpecialFolderPathA")):
+        stack.enter_context(mock.patch.object(getattr(globals()[module], cls), name, documents))
+    return stack
+
+
+@unittest.skipIf(not HAVE, "the emulated companions' tests could not be imported")
+class TheOwnersPathFits(unittest.TestCase):
+    def test_the_old_guess_refused_it_and_the_real_path_is_far_shorter(self):
+        docs, base = len(OWNER_DOCS), len(BASES[5])
+        self.assertGreaterEqual(docs + base + 160, 260 - len(".unreadable-4294967295-999") - 1 + 1,
+                                "the guess that refused the owner's path")
+        real = data_folder(5, 1) + "Heathen Mausoleum\\Heathen Mausoleum - Save 1.dat"
+        self.assertLess(len(real) + len(".unreadable-4294967295-999") + 1, 260)
+
+
+@unittest.skipIf(_skip("mausoleum") if HAVE else True, (_skip("mausoleum") if HAVE else None) or "")
+class ShrineToTheAncestors(unittest.TestCase):
+    def test_the_graves_are_written_and_come_back_after_a_load(self):
+        with owner_machine(5):
+            v = mausoleum.Village()
+            burier = v.villager(0, heathen=False)
+            for i, name in ((1, "Palanke Salongo"), (2, "Yakani Peponi")):
+                v.dead(i, heathen=True, name=name, age=1299 + i)
+                v.bury(v.record(i), burier)
+            self.assertEqual(v.save(1), 1)
+            path = data_folder(5, 1) + "Heathen Mausoleum\\Heathen Mausoleum - Save 1.dat"
+            self.assertIn(path, v.files, list(v.files))
+            self.assertEqual(struct.unpack_from("<5I", v.files[path]), (0x314D4856, 1, 5, 2, 1))
+            v.new_village()
+            self.assertEqual(v.count(), 0)
+            v.load(1)
+            self.assertEqual(v.names(), ["Palanke Salongo", "Yakani Peponi"], "the graves after a reload")
+
+    def test_a_path_that_really_is_too_long_is_refused_never_cut(self):
+        docs = "C:\\" + "D" * 180
+        with owner_machine(5, docs):
+            v = mausoleum.Village()
+            burier = v.villager(0, heathen=False)
+            v.dead(1, heathen=True, name="Alpha")
+            v.bury(v.record(1), burier)
+            self.assertEqual(v.save(1), 1, "the game's own save goes on")
+            self.assertEqual(v.files, {}, "no file, and never one at a shortened path")
+
+
+@unittest.skipIf(_skip("evolution") if HAVE else True, (_skip("evolution") if HAVE else None) or "")
+class HeathenAging(unittest.TestCase):
+    def test_the_couples_and_the_tribe_files_are_written(self):
+        with owner_machine(5):
+            v = evolution.Evo256()
+            man, woman = evolution._couple(v)
+            self.assertEqual((v.couple_of(1), v.couple_of(2)), (2, 1))
+            v.look(1)
+            couples = data_folder(5, 1) + "Heathen Couples\\Heathen Couples - Save 1.dat"
+            self.assertIn(couples, v.files, list(v.files))
+            self.assertEqual(struct.unpack_from("<5I", v.files[couples]), (0x31434856, 1, 5, 1, 1))
+            tribe = data_folder(5, 1) + "Heathen Tribe\\Heathen Tribe - Save 1.dat"
+            self.assertIn(tribe, v.files, list(v.files))
+
+
+@unittest.skipIf(_skip("life") if HAVE else True, (_skip("life") if HAVE else None) or "")
+class HeathenLife(unittest.TestCase):
+    def test_the_training_file_is_written(self):
+        with owner_machine(5):
+            camp = life.Camp(options=life.FREE)
+            camp.save_slot(2)
+            records = [camp.villager(i, age=400 + i, role=0) for i in range(12)]
+            for r in records:
+                camp.clock += 2000
+                camp.unit(r)
+            camp.clock += 2000
+            camp.unit(records[0])
+            path = data_folder(5, 2) + "Heathen Training\\Heathen Training - Save 2.dat"
+            self.assertIn(path, camp.disk, list(camp.disk))
+            self.assertEqual(struct.unpack_from("<5I", camp.disk[path])[:3], (0x31534856, 1, 5))
+
+
+@unittest.skipIf(_skip("both_factions") if HAVE else True, (_skip("both_factions") if HAVE else None) or "")
+class SecretCityBothFactions(unittest.TestCase):
+    def test_the_second_faction_file_is_written(self):
+        with owner_machine(3):
+            g = both_factions.bought("immediate_fixed", first=both_factions.NATURE, first_levels=1,
+                                     second_levels=1, expanded=True)
+            game = g.new_game_object()
+            g.save(game, 2)
+            path = (data_folder(3, 2) + "Factions\\Virtual Villagers 3 Second Faction - Save 2.dat").lower()
+            self.assertIn(path, g.files.files, list(g.files.files))
+
+
+@unittest.skipIf(_skip("fruit_timing") if HAVE else True, (_skip("fruit_timing") if HAVE else None) or "")
+class SecretCityFruitTrees(unittest.TestCase):
+    def test_both_schedules_write_their_file(self):
+        for companion in fruit_timing.DLLS:
+            with self.subTest(companion=companion), owner_machine(3):
+                v = fruit_timing.Village(companion, "immediate_fixed", True)
+                for at, x in ((0, 0x500), (2500, 0x600)):
+                    v.now = at
+                    v.plant(x, kind=len(v.fruit()))
+                v.run(10000)
+                v.save()
+                path = (data_folder(3, 1) + "Fruit Trees\\Virtual Villagers 3 Fruit Tree Timers - Save 1.dat").lower()
+                self.assertIn(path, v.files.files, list(v.files.files))
+
+
+@unittest.skipIf(_skip("yellow_fruit") if HAVE else True, (_skip("yellow_fruit") if HAVE else None) or "")
+class TreeOfLifeYellowFruit(unittest.TestCase):
+    def test_the_yellow_fruit_file_is_written(self):
+        with owner_machine(4):
+            t = yellow_fruit.Tree()
+            t.villager()
+            t.v.run_trip(yellow_fruit.fe.FRUIT)
+            t.save()
+            path = (data_folder(4, 1) + "Fruit Trees\\Virtual Villagers 4 Yellow Fruit Tree - Save 1.dat").lower()
+            self.assertIn(path, t.files.files, list(t.files.files))
+
+
+class NoCompanionGuessesThePathLength(unittest.TestCase):
+    """The per-save file companions build their path through save_data_path.h, which measures it."""
+
+    GUESS = re.compile(r"lstrlenA\(docs\)\s*\+\s*lstrlenA\(base\)\s*\+\s*\d+")
+
+    def test_no_fixed_slack_guess_in_native(self):
+        found = []
+        for path in sorted((ROOT / "native").rglob("*")):
+            if path.suffix.lower() not in (".c", ".h", ".inc") or "harness" in path.name:
+                continue
+            for number, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+                if self.GUESS.search(line):
+                    found.append(f"{path.relative_to(ROOT)}:{number}: {line.strip()}")
+        self.assertEqual(found, [])
+
+    def test_the_heathen_companions_use_the_measured_path(self):
+        for rel, call in (("native/vvfp_heathen_mausoleum/vvfp_heathen_mausoleum.c", "vv_save_data_path("),
+                          ("native/vvfp_heathen_aging/vvfp_heathen_aging.c", "vv_save_data_path("),
+                          ("native/vvfp_heathen_life/vvfp_heathen_life.c", "vv_save_data_path("),
+                          ("native/vvfp_vv3_both_factions/vvfp_vv3_both_factions.c", "vv_save_data_path("),
+                          ("native/vvfp_vv4_fruit_supply/vvfp_vv4_fruit_supply.c", "vv_save_data_path("),
+                          ("native/shared/vv3_fruit_timers.h", "vv_save_data_path(")):
+            with self.subTest(rel):
+                self.assertIn(call, (ROOT / rel).read_text(encoding="utf-8"))
+
+
+if __name__ == "__main__":
+    unittest.main()

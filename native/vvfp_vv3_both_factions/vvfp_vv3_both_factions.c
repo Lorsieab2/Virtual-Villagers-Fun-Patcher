@@ -72,6 +72,7 @@
 #include <shlobj.h>
 #include <string.h>
 #include "../shared/sidecar_io.h"
+#include "../shared/save_data_path.h"
 #include "../shared/install_sites.h"    /* every site written, or none */
 
 #define VV3_GAME 3
@@ -211,48 +212,11 @@ static int both_factions(void) {
 
 /* "<Documents>\LDW\<executable's name>\Virtual Villagers Fun Patcher\Save <S>\Data\Factions\
    Virtual Villagers 3 Second Faction - Save <S>.dat"; `make` creates the folders. */
+/* Its real length measured (save_data_path.h: a fixed-slack guess refused long save folders, e.g. the 256 build's under
+   OneDrive Documents -- the owner, 2026-12-07). */
 static int faction_path(int slot, char *out, int make) {
-    char docs[MAX_PATH];
-    char exe[MAX_PATH];
-    char *base = exe, *p, *dot = NULL;
-    static const char *const LEVELS[4] = {
-        "\\Virtual Villagers Fun Patcher", "\\Save %d", "\\Data", "\\Factions"
-    };
-    char part[32];
-    int i;
-    DWORD n;
-    if (slot < 1 || slot > 5 || !SHGetSpecialFolderPathA(NULL, docs, CSIDL_PERSONAL, FALSE)) {
-        return 0;
-    }
-    n = GetModuleFileNameA(NULL, exe, MAX_PATH);
-    if (n == 0 || n >= MAX_PATH) {
-        return 0;
-    }
-    for (p = exe; *p != '\0'; ++p) {
-        if (*p == '\\') {
-            base = p + 1;
-            dot = NULL;
-        } else if (*p == '.') {
-            dot = p;
-        }
-    }
-    if (dot != NULL) {
-        *dot = '\0';
-    }
-    if (base[0] == '\0' || lstrlenA(docs) + lstrlenA(base) + 160 >= MAX_PATH) {
-        return 0;
-    }
-    wsprintfA(out, "%s\\LDW\\%s", docs, base);
-    for (i = 0; i < 4; ++i) {
-        wsprintfA(part, LEVELS[i], slot);
-        lstrcatA(out, part);
-        if (make) {
-            CreateDirectoryA(out, NULL);
-        }
-    }
-    wsprintfA(part, "\\Virtual Villagers 3 Second Faction - Save %d.dat", slot);
-    lstrcatA(out, part);
-    return 1;
+    return vv_save_data_path(slot, "Factions", "Virtual Villagers 3 Second Faction - Save %d.dat",
+                             VV_SAVE_DATA_RESERVE, make, out);
 }
 
 typedef struct {
