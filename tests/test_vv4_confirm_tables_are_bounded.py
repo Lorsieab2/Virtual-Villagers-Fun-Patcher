@@ -50,9 +50,10 @@ class VV4ConfirmTableBoundsTests(unittest.TestCase):
         and excluded by name so adding a second raw call site still fails.
         """
         src = _source()
-        # Drop the two accessor bodies; everything else must be subscript-free.
+        # Drop the accessor bodies (vv4_row_english: the English name the logs give, 2026-12-06); everything else
+        # must be subscript-free.
         without_accessors = re.sub(
-            r"static const char \*vv4_row_(?:name|cost)\(.*?\n\}\n",
+            r"static const char \*vv4_row_(?:name|cost|english)\(.*?\n\}\n",
             "", src, flags=re.S)
         for table in TABLES:
             with self.subTest(table=table):

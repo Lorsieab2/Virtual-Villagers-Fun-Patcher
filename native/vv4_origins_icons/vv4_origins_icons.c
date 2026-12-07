@@ -1860,6 +1860,17 @@ static const char *vv4_row_name(int villager_menu, int row) {
     }
 }
 
+/* The row's English name, as the logs give it (never translated); NULL past the end of the table or for an
+   empty row. */
+static const char *vv4_row_english(int villager_menu, int row) {
+    const char *name;
+    if (row < 0 || row >= (villager_menu ? VV4_ARRAY_LEN(g_villager_names) : VV4_ARRAY_LEN(g_tech_names))) {
+        return NULL;
+    }
+    name = villager_menu ? g_villager_names[row] : g_tech_names[row];
+    return name[0] != '\0' ? name : NULL;
+}
+
 #include "../shared/village_change_log.h" /* what each Origins purchase changed, in the Births and Conceptions log */
 
 /* ---- Everything an Origins purchase changes is logged (the owner, 2026-12-06: "everything is important and
@@ -1902,13 +1913,12 @@ static const char *vv4_log_name(int is_detail, int row) {
         "Grant Running to All Villagers", "Grant Full Mastery to All Villagers", "All Villagers are Exactly 18"
     };
     if (is_detail) {
-        return row >= 0 && row < 4 ? g_villager_names[row] : NULL;
+        return row < 4 ? vv4_row_english(1, row) : NULL;
     }
     if (row >= 6 && row <= 8) {
         return wide[row - 6];
     }
-    return row >= 0 && row < VV4_ARRAY_LEN(g_tech_names) && g_tech_names[row][0] != '\0' ? g_tech_names[row]
-                                                                                          : NULL;
+    return vv4_row_english(0, row);
 }
 
 /* The player confirmed (is_detail, row): nothing has changed yet. */
@@ -2012,7 +2022,7 @@ static void vv4_log_barrel_refunded(int price) {
 /* What a skill-preference row changed in the villagers, "Changed by: <the row's English name>". */
 static void vv4_log_prefs(int kind) {
     /* kind 0 / 1 / 2 (SP_CLEAR / SP_HIGHEST_P / SP_HIGHEST_NP below) is row 13 / 14 / 15 */
-    vv_change_log_end(VV4_LOG_GAME, g_tech_names[13 + (kind >= 0 && kind <= 2 ? kind : 2)]);
+    vv_change_log_end(VV4_LOG_GAME, vv4_row_english(0, 13 + (kind >= 0 && kind <= 2 ? kind : 2)));
 }
 
 /* A buy prompt for `name` (already its own row's translation) at `price` (shown as 0 while Story / Cheat Upgrades are free): the name and the
