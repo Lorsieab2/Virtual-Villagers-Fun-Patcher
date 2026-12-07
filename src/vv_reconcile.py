@@ -95,7 +95,7 @@ RECORD_HEAD = re.compile(r"^(Birth(?: \d+)?|Conception \d+|Arrived \d+|Death \d+
                          r"Appearance changed|Name changed|Epitaph changed|Couple formed|Took the role|Retired to the encampment|"
                          r"Mask changed|Couple ended|Title earned|Grave removed|Faith changed|Age changed|"
                          r"Skills changed|Likes and dislikes changed|Health changed|Job changed|Village changed|"
-                         r"Time warp|=== .* ===)\s*$")
+                         r"Time warp|Daily changes|Changes between saves|=== .* ===)\s*$")
 # A villager's change recorded by a feature (the owner, 2026-12-06: everything is logged; parentage_export.c
 # kinds 15-23): each "  <What>: <old> -> <new>" line is a change the game made, as an island event's is.
 CHANGE_RECORD = re.compile(r"^(Age changed|Skills changed|Likes and dislikes changed|Health changed|Job changed|"
