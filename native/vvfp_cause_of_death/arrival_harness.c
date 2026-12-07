@@ -1563,7 +1563,8 @@ static void titles_cases(unsigned char *buffer) {
     unacc_age_all(1);
     save_done(1, buffer);
     CHECK(read_into(births) >= 0 && count_of(text, heading) == 1
-              && count_of(text, "  Title: (none) -> Esteemed Elder\r\n  Changed by: the game (three skills mastered)\r\n") == 1
+              && count_of(text, game == 2 ? "  Title: (none) -> Esteemed Elder\r\n  Changed by: the game (three skills at 88 or more; an Elder Totem made)\r\n"
+                                          : "  Title: (none) -> Esteemed Elder\r\n  Changed by: the game (three skills mastered)\r\n") == 1
               && file_exists(dat),
           "title: an Esteemed Elder since the last save is one Title earned record, written at the save");
     unacc_age_all(1);

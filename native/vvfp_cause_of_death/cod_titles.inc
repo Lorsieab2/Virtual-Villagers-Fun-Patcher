@@ -116,7 +116,10 @@ static int cod_esteemed(const unsigned char *r, int *stock) {
             return 0;                     /* a totem statue */
         }
         if (r[0x7FC] != 0) {
-            *stock = 1;                   /* the game's own elder flag */
+            /* The game's own elder flag: set by its elder pass 0x44D4C0 (through 0x44D190, which makes the
+               Elder Totem) for a living villager, not a totem, with three of the five skills at 88 or more,
+               while the village has fewer than 50 elders. */
+            *stock = 2;
             return 1;
         }
         return vv_elder_rule(2, r) && vv_elders_row_on();
@@ -225,8 +228,9 @@ static void titles_at_save(int slot, const unsigned char *records, const unsigne
         if (!was) {
             char lines[160];
             wsprintfA(lines, "  Title: (none) -> Esteemed Elder\n  Changed by: %s\n",
-                      stock ? "the game (three skills mastered)"
-                            : "Esteemed Elders in Every Game (three skills mastered)");
+                      stock == 2 ? "the game (three skills at 88 or more; an Elder Totem made)"
+                      : stock    ? "the game (three skills mastered)"
+                                 : "Esteemed Elders in Every Game (three skills mastered)");
             COD_COUNT(logged);
             if (cod_log_ready() && record_at_save != NULL) {
                 (void)record_at_save(g_game, VV_KIND_TITLE, now, lines);

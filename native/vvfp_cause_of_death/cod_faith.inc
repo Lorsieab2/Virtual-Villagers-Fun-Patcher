@@ -4,16 +4,16 @@
 
    "Practicing Devotion Builds Faith and Divine Energy" (native/vvfp_devotion_faith) gives a believer Faith +1 on 1
    practice in 10, which can be several times an hour for each villager who honors the statue: one record a +1
-   would flood the log.  So that companion keeps, in memory, each villager's Faith before the first +1 since the
-   last save, after the last, and how many; here, at the save, each believer who had any gets ONE record, written
-   at once (VillageRecordAtSave -- the save already holds the new Faith):
+   would flood the log.  So that companion keeps, in memory and by who the villager is (their name, sex, head and
+   body, never their record's place), each villager's Faith before the first +1 since the last save and how many
+   +1s; here, at the save, each believer who had any gets ONE record, written at once (VillageRecordAtSave):
        Faith changed
          Name / Faction / Age / Sex
          Faith: 40 -> 43
          Changed by: Practicing Devotion Builds Faith and Divine Energy (3 Devotion practices)
          Head / Body / Likes / Dislikes
-   "Faith: a -> b" is the Devotion +1s alone, from before the first to after the last: the game's own Faith drift
-   between them is not this feature's and is not counted.  One who died or left before the save has no record
+   "Faith: a -> b" is the Faith before the first +1 and that plus every +1 Devotion gave: exactly what Devotion
+   added, never the game's own Faith drift in between.  One who died or left before the save has no record
    (VvfpDevotionFaithForget).  Divine Energy is the village's, not a villager's: it is not logged here.  Without
    the companion loaded (its row off) nothing is done. */
 

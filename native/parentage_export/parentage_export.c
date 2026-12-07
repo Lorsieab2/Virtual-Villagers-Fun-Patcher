@@ -5384,8 +5384,6 @@ static void relook_last_name(const struct game_layout *g, const unsigned char *r
 static struct { int game; char name[MAX_NAME_BYTES]; int sex, oh, ob, nh, nb; } look_notes[LOOK_NOTES];
 static int look_note_next;
 
-/* The save has caught up with every look noted for this game: start the next save's notes empty, so a
-   look changed back and forth is seen again (VVFP Cause of Death, once its roster is written). */
 /* The "Name changed" records written since the process began, by the old name and the new one (the
    record's own villager): VVFP Cause of Death's save-time roster asks (NameChangeAlreadyLogged) before
    it logs a rename it found between two saves in The Lost Children to New Believers, so the records A
@@ -5395,6 +5393,8 @@ static int look_note_next;
 static struct { int game; char was[MAX_NAME_BYTES]; char now[MAX_NAME_BYTES]; } name_notes[NAME_NOTES];
 static int name_note_next;
 
+/* The save has caught up with every look and name noted for this game: start the next save's notes empty,
+   so a look changed back and forth is seen again (VVFP Cause of Death, once its roster is written). */
 __declspec(dllexport) int __stdcall AppearanceNotesSpent(int game_id) {
     int i;
     for (i = 0; i < LOOK_NOTES; ++i) {

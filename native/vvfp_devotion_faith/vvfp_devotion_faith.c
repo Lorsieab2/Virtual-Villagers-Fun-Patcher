@@ -87,38 +87,59 @@ static unsigned int g_energy;           /* Divine Energy rolls won this session 
 
 /* LOGGED (the owner, 2026-12-06: "everything is important and must be logged").  A +1 can come several times an
    hour to each villager who honors the statue, so one record a practice would flood the log.  Instead each
-   villager's Devotion Faith since the last save is kept here -- the Faith before the first +1, after the last, and
-   how many -- and VVFP Cause of Death, at each save, takes it for every believer in the village
-   (VvfpDevotionFaithTake) and writes one "Faith changed" record each (native/vvfp_cause_of_death/cod_faith.inc),
-   then forgets the rest (VvfpDevotionFaithForget: one who died or left before the save).  Memory only. */
+   villager's Devotion Faith since the last save is kept here -- the Faith before their first +1 and how many +1s
+   Devotion gave -- and VVFP Cause of Death, at each save, takes it for every believer in the village
+   (VvfpDevotionFaithTake) and writes one "Faith changed" record each, "Faith: <before> -> <before + the +1s>"
+   (native/vvfp_cause_of_death/cod_faith.inc): exactly what Devotion added, never the game's own Faith drift in
+   between.  Kept by who the villager is (df_identity: the name, sex, head and body), never by where the record is,
+   so a villager who died and whose record a newcomer took before the save never hands the newcomer their +1s;
+   then the rest is forgotten (VvfpDevotionFaithForget: one who died or left before the save).  Memory only. */
 #define DF_LOG_MAX 512
+#define DF_NAME 0x1B9C                  /* the name, 25 bytes (the record table's, as Cause of Death reads it) */
+#define DF_NAME_BYTES 25
+#define DF_SEX 0x1B90
+#define DF_HEAD 0x1BB8
+#define DF_BODY 0x1BBC
 
 static struct {
-    const unsigned char *record;
+    unsigned int identity;
     int before;
-    int after;
     int times;
 } g_log[DF_LOG_MAX];
 static int g_log_count;
 
-static void df_note(const unsigned char *record, int before, int after) {
+/* FNV-1a over the name, sex, head and body.  Never 0. */
+static unsigned int df_identity(const unsigned char *record) {
+    unsigned int h = 2166136261u;
+    int i;
+    for (i = 0; i < DF_NAME_BYTES && record[DF_NAME + i] != 0; ++i) {
+        h = (h ^ record[DF_NAME + i]) * 16777619u;
+    }
+    for (i = 0; i < 4; ++i) {
+        h = (h ^ record[DF_SEX + i]) * 16777619u;
+    }
+    for (i = 0; i < 8; ++i) {
+        h = (h ^ record[DF_HEAD + i]) * 16777619u;    /* the head, then the body beside it */
+    }
+    return h != 0u ? h : 1u;
+}
+
+static void df_note(const unsigned char *record, int before) {
+    unsigned int identity = df_identity(record);
     int i;
     for (i = 0; i < g_log_count; ++i) {
-        if (g_log[i].record == record) {
-            g_log[i].after = after;
+        if (g_log[i].identity == identity) {
             ++g_log[i].times;
             return;
         }
     }
     if (g_log_count < DF_LOG_MAX) {
-        g_log[g_log_count].record = record;
+        g_log[g_log_count].identity = identity;
         g_log[g_log_count].before = before;
-        g_log[g_log_count].after = after;
         g_log[g_log_count].times = 1;
         ++g_log_count;
     }
 }
-
 static void df_practice(const unsigned char *villager) {
     unsigned char *record = *(unsigned char *const *)(villager + DF_RECORD);
     int role, *faith;
@@ -135,7 +156,7 @@ static void df_practice(const unsigned char *villager) {
         if (*faith < DF_FAITH_MAX) {
             *faith += 1;
             ++g_faith;
-            df_note(record, *faith - 1, *faith);
+            df_note(record, *faith - 1);
         }
     }
     if (((df_rand_fn)DF_RAND)(DF_ROLL) < 1) {
@@ -192,27 +213,31 @@ unsigned int __stdcall VvfpDevotionEnergyGiven(void) {
     return g_energy;
 }
 
-/* The Devotion Faith `record` (the villager's record in the game's table) gained since the last save: the Faith
-   before the first +1 and after the last into *before and *after, and how many +1s (0: none; nothing written).
-   Taken once: the entry is gone after. */
+/* The Devotion Faith the villager in `record` (their record in the game's table) was given since the last save,
+   found by who they are (df_identity): the Faith before the first +1 into *before, that plus every +1 Devotion gave
+   into *after, and how many +1s (0: none; nothing written).  Taken once: the entry is gone after. */
 int __stdcall VvfpDevotionFaithTake(const void *record, int *before, int *after) {
+    unsigned int identity;
     int i, times;
+    if (record == NULL) {
+        return 0;
+    }
+    identity = df_identity((const unsigned char *)record);
     for (i = 0; i < g_log_count; ++i) {
-        if (g_log[i].record == (const unsigned char *)record) {
+        if (g_log[i].identity == identity) {
+            times = g_log[i].times;
             if (before != NULL) {
                 *before = g_log[i].before;
             }
             if (after != NULL) {
-                *after = g_log[i].after;
+                *after = g_log[i].before + times;
             }
-            times = g_log[i].times;
             g_log[i] = g_log[--g_log_count];
             return times;
         }
     }
     return 0;
 }
-
 /* After a save's records: forget the rest (one who died or left before the save; a Start Over). */
 void __stdcall VvfpDevotionFaithForget(void) {
     g_log_count = 0;
