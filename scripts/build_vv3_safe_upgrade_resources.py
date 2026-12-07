@@ -138,7 +138,7 @@ FOUNDATION_OUTPUT = (
 # Origins row that changes villagers begins and ends the Parentage Export's change copy, the village's rows
 # write "Village changed" records, and Time Warp / Choose Time Skip Amount write "Time warp" records.
 # A Villager Details row writes only the villager it changed (VillagerChangesEndSlot; review of #961, 2026-12-07).
-SOURCE_SHA256 = "D8BE51CF64574B107DE6041DE2DBB4A6486964F2AA31062928C8486E1B22B6C5"
+SOURCE_SHA256 = "77C20DAA7C06D47981CCE13D9F63BA8B19B1E20FD0E93B54419F540746EA5B7C"
 SOURCE_SIZE = 2033152
 TARGET_COUNTS = {201: 26, 202: 2, 203: 31}
 PUBLIC_TARGET_COUNTS = {201: 46, 202: 26, 203: 31}

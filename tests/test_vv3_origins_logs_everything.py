@@ -295,6 +295,38 @@ class VillagerRowsBeginAndEnd(unittest.TestCase):
         self.assertEqual(g.calls[1:], [])
         self.assertEqual(g.forgot, 1, "the copy is forgotten")
 
+    def test_every_details_row_writes_its_record_however_small_the_change(self):
+        """The owner's 'everything must be logged' rule: the row knows how it changes its villager, so a change that
+        looks everyday (a year younger, one year to 18, one skill 97 to 100) is still written -- while Lani ages."""
+        lani = Game.record(1)
+        cases = (
+            (0, "Grant Youth", lambda g: g.p.put32(g.kai + AGE, 101), lambda g: g.p.put32(g.kai + AGE, 100)),
+            (1, "Grant Full Mastery", lambda g: g.p.write(g.kai + SKILLS, struct.pack("<5i", 100, 100, 97, 100, 100)),
+             lambda g: g.p.write(g.kai + SKILLS, struct.pack("<5i", *[100] * 5))),
+            (2, "Grant Running", lambda g: None, lambda g: g.p.write(g.kai + DISLIKES, struct.pack("<3i", 3, -1, -1))),
+            (3, "Set Age to 18", lambda g: g.p.put32(g.kai + AGE, 359), lambda g: g.p.put32(g.kai + AGE, 360)),
+        )
+        for row, name, before, change in cases:
+            for settle in ("timer", "reopen"):
+                with self.subTest(name=name, settle=settle):
+                    g = Game()
+                    before(g)
+                    self.confirm(g, 1, row, name)
+                    change(g)                               # the payload's write
+                    g.p.put32(lani + AGE, 801)              # everyday life before the settle
+                    g.fire_timer() if settle == "timer" else g.reopen()
+                    self.assertEqual(g.calls[1:], [("end", 3, name, True)])
+                    self.assertEqual(g.end_slots, [0], "Kai alone")
+
+    def test_full_heal_on_a_mildly_sick_villager_is_written(self):
+        g = Game()
+        g.p.put32(g.kai + HEALTH, 95)
+        self.confirm(g, 0, 5, "Full Heal / Cure All")
+        g.p.put32(g.kai + HEALTH, 100)                     # health up only
+        g.fire_timer()
+        self.assertEqual(g.calls[1:], [("end", 3, "Full Heal / Cure All", True)])
+        self.assertEqual(g.end_slots, [])
+
     def test_a_village_wide_row_is_never_settled_at_the_next_opening(self):
         """Full Heal's timer missed: by the next opening the game has gone on, so nothing is written."""
         g = Game()
