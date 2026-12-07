@@ -57,7 +57,7 @@ def head_sheets(marks):
                 yield game, d.name
 
 
-def sweep_cell(lc, op, m, pal, big):
+def sweep_cell(lc, op, m, pal, big, bald=False):
     """Grow one head frame's mark (in place) up to its hairline.  Returns pixels added."""
     lum = lc[..., 0]
     skin_all, mall, med = pal["all"], pal["med_all"], pal["med"]
@@ -77,8 +77,13 @@ def sweep_cell(lc, op, m, pal, big):
             hue = np.abs((G._hue(c) - float(np.degrees(np.arctan2(med[2], med[1]))) + 180) % 360 - 180)
             cc = np.hypot(c[:, 1], c[:, 2])
             brow[sel] = (ds > G.BROW_FAR) & ((hue > 20) | (cc > 1.5 * float(np.hypot(med[1], med[2]))))
-    # never the hair joined to the cap, however light (skin_anatomy, the audit of 2026-12-06)
-    rim = ndimage.binary_dilation(eyes, N8) | brow | SA.hair_region(lc, op, m, eyes)
+    # never the hair joined to the cap, however light (skin_anatomy, the audit of 2026-12-06), with
+    # skin_audit_fixes' guards: the eyes are the round-pupil ones or, in a frame with none, any white beside a pupil
+    # (skin_anatomy.eyeish), never grown into; and a head the owner calls bald has no hair, its scalp is skin
+    seen = eyes | SA.eyeish(lc, op, big)
+    rim = ndimage.binary_dilation(seen, N8) | brow
+    if not bald:
+        rim |= SA.hair_region(lc, op, m, seen)
     if eyes.any():
         # a face seen from the front or side: its hairline (forehead, temples, sideburns, ears) lies no lower
         # than just below the eyes; lower beside the cheeks hang hair rings, beads and locks, never a hairline
@@ -132,7 +137,7 @@ def sweep_sheet(game, stem, marks):
             cell = m[ys, xs] & op
             if not cell.any():
                 continue
-            n = sweep_cell(lc[ys, xs], op, cell, pal, big)
+            n = sweep_cell(lc[ys, xs], op, cell, pal, big, SA.fully_bald(game, stem, row, col))
             if n:
                 m[ys, xs] = cell | (m[ys, xs] & ~op)
                 report.append((row, col, n))

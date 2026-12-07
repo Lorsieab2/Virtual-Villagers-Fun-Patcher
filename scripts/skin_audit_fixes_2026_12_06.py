@@ -31,7 +31,11 @@ is fixed here by a rule over every frame, never by a list of pixels:
   T  VV1 man 3's fur trim (the owner, 2026-12-06: the light strip on top of the shoulder under the cape is fur
      trim).  In every frame of his row (male_bodies00, male_bodies10, male_actions00 row 3), a marked piece that
      ends above his belt and is short (TRIM_TALL) is the cape's trim: it comes out.  The arms run down to the belt or
-     past it and stay.  By position, never by color (the trim is near the arm's color).
+     past it and stay.  By position, never by color (the trim is near the arm's color).  An arm is never trim (the
+     owner, 2026-12-06: "the arms when walking back-first to the screen"): a short piece with a longer skin piece
+     straight below it, across an armband (ARM_GAP rows), is the upper arm or the bare back above it, and stays.
+     C runs on VV1's bodies too (not E: VV1's pale skin is the color of its yellow and cream cloth), but for man 3's
+     row, which the owner checked frame by frame.
 
     python scripts/skin_audit_fixes_2026_12_06.py --images <folder with "Virtual Villagers - <title>/Images"> [--write]
 
@@ -40,7 +44,6 @@ See docs/skin-tones/audit-fixes-2026-12-06.md.
 from __future__ import annotations
 
 import argparse
-import re
 import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -89,6 +92,7 @@ BELT_DARK, BELT_PX = 0.2, 4   # VV1 man 3's belt: the first row in the figure's 
 NECK_ROWS, NECK_MID = 2, 0.25   # man 3's neck: a piece reaching this near his top, this near his middle,
 NECK_SIZE = 8                   # and this compact (px); a long strip along the shawl's top is its fur edge
 TRIM_TALL = 0.5  # a trim piece is at most this share of the shoulder-to-belt height
+ARM_GAP = 4      # rows: an upper arm sits over its forearm across an armband this tall at most
 MAN3 = {"male_bodies00", "male_bodies10", "male_actions00"}   # VV1 sheets where man 3 (row 3) shows
 OLD_SAME = 0.5       # an old head is its young head's face where this share of the frame's art is the same
 FREE_ITEMS ={("vv4", "male_bodies02"): {8: {tuple(range(8, 16)): G.FR}},
@@ -99,7 +103,7 @@ OLD_PAIRS = {"vv2": [("male_heads", "male_heads_old"), ("female_heads", "female_
                      ("BigHeads00", "BigHeads10")],
              "vv5": [("male_heads00", "male_heads10"), ("female_heads00", "female_heads10"),
                      ("BigHeads00", "BigHeads10")]}
-DESC: dict = {}      # the owner's outfit and head descriptions, read once
+BROW_RED = 12        # degrees: a brow band's pixel is this much redder than the face's skin (CELL_EDITS "brow")
 FEAT_DARK = 0.25     # a head pixel this much darker than its row's skin is a brow, lash or outline: never newly toned
 BLEED_DARK, BLEED_NEAR, BLEED_FAR = 0.15, 0.6, 0.05   # a newly marked head pixel nearer the row's hair or cloth
                                                      # colors than its skin (as the audit's bleed test) is taken back
@@ -126,6 +130,10 @@ CELL_EDITS = {
     ("vv4", "BigHeads10"): {(22, 1): [("tone", 33, 33, 38, 38), ("tone", 33, 33, 43, 43)],
                             (23, 0): [("tone", 28, 28, 56, 56)]},
     ("vv4", "male_heads10"): {(23, 5): [("tone", 13, 13, 18, 18)]},
+    # VV5 woman 28 (portrait): the peach band under her bangs, over her eyes, is her eyebrows (the owner, 12-06:
+    # "yes eyebrows"; as VV4 woman 22's band).  The box is the rows from under the bangs down to the eyes' top row.
+    ("vv5", "BigHeads00"): {(28, 3): [("brow", 34, 39, 33, 58)], (28, 4): [("brow", 35, 40, 30, 56)],
+                            (28, 5): [("brow", 35, 41, 26, 53)]},
 }
 
 
@@ -146,6 +154,14 @@ def cell_edits(lc, op, m, cell, edits):
                 cm |= box & co & (cl[..., 0] >= medL - FEAT_DARK)
             elif kind == "untone":
                 cm &= ~box
+            elif kind == "brow":
+                # a brow band: in the box over the eyes, every marked pixel redder than the face below the box (its
+                # skin's hue) by BROW_RED comes out; the yellow forehead skin in the box stays
+                _, cc, hh = SA.oklch(cl)
+                face = cm & co
+                face[:y1 + 1] = False
+                fh = float(np.degrees(np.arctan2(np.median(cl[..., 2][face]), np.median(cl[..., 1][face]))))
+                cm &= ~(box & (((fh - hh + 180) % 360 - 180) >= BROW_RED) & (cc > GRAY))
             elif kind == "skirt":
                 above = np.zeros_like(co)
                 above[:y0] = True
@@ -197,14 +213,14 @@ def gray_cap(lc, op, m, face_c, eye_top):
     return np.isin(lab_, keep) if len(keep) else np.zeros_like(op)
 
 
-def head_cell(lc, op, m, big, face_c=None, bald=False):
+def head_cell(lc, op, m, big, face_c=None, bald=False, lit_scalp=False):
     """A, B and D on one head frame (m changed in place).  Returns {class: pixels changed}."""
     out = {"A": 0, "B": 0, "D": 0}
     if not (m & op).any():
         return out
     before = m.copy()
     try:
-        _head_cell(lc, op, m, big, face_c, out, bald)
+        _head_cell(lc, op, m, big, face_c, out, bald, lit_scalp)
     finally:
         # never a new mark on an eye's white by the broad rules the tests hold every head to (the round-pupil boxes
         # can miss a big white): B and D only ever tone skin
@@ -220,7 +236,7 @@ def head_cell(lc, op, m, big, face_c=None, bald=False):
     return out
 
 
-def _head_cell(lc, op, m, big, face_c, out, bald=False):
+def _head_cell(lc, op, m, big, face_c, out, bald=False, lit_scalp=False):
     lum, chroma, hue = SA.oklch(lc)
     eyes = SA.eye_whites(lc, op, big)
     # where the eyes are (the round-pupil eyes, or any white beside a pupil when those are missed): the hair cap
@@ -240,6 +256,10 @@ def _head_cell(lc, op, m, big, face_c, out, bald=False):
     # edge shows as dark patches when toned); the face's chroma is the row's front frame's (the same person)
     if face_c and not bald:
         cap = gray_cap(lc, op, m, *face_c)
+        if lit_scalp and (m & op).any():
+            # a balding head's lit scalp is skin, never gray hair: what is as light as the marked skin's middle or
+            # lighter (the scalp's highlight) stays
+            cap &= lum < float(np.median(lum[m & op]))
         gone = m & cap
         if gone.any():
             m &= ~gone
@@ -338,8 +358,10 @@ def _head_cell(lc, op, m, big, face_c, out, bald=False):
     return out
 
 
-def body_cell(lc, op, m):
-    """C and E on one body frame (m changed in place).  Returns {class: pixels changed}."""
+def body_cell(lc, op, m, cloth_rules=True):
+    """C and E on one body frame (m changed in place).  Returns {class: pixels changed}.  cloth_rules False: C only
+    (VV1, whose pale yellow skin is the color of its yellow and cream cloth: a hand in front of a tunic would read as
+    an island in the cloth, as the eye check of 2026-12-06 found on male_bodies11 row 9)."""
     out = {"C": 0, "E": 0}
     sk = m & op
     if sk.sum() < 6:
@@ -350,7 +372,7 @@ def body_cell(lc, op, m):
     skin_mid = np.median(lc[sk], 0)
     # E: a marked island in the cloth
     il, n = ndimage.label(sk, N8)
-    for i in range(1, n + 1):
+    for i in range(1, n + 1 if cloth_rules else 1):
         comp = il == i
         size = int(comp.sum())
         if size > ISLAND_MAX:
@@ -369,16 +391,19 @@ def body_cell(lc, op, m):
             out["E"] += size
     # E: a mark reaching into the cloth: a marked pixel with PEEL_AROUND or more of its 8 neighbors unmarked cloth
     # of its own lightness (no outline between) is cloth; peeled from the outside in, PEEL_ROUNDS times
-    for _ in range(PEEL_ROUNDS):
+    for _ in range(PEEL_ROUNDS if cloth_rules else 0):
         cloth = op & ~m
         same = np.zeros(m.shape, int)
+        # neighbors from a 1-px padded copy: past the cell's edge is never cloth (no wrap to the far side)
+        hh, ww = m.shape
+        cp = np.pad(cloth, 1, constant_values=False)
+        lp, hp = np.pad(lum, 1), np.pad(hue, 1)
         for dy in (-1, 0, 1):
             for dx in (-1, 0, 1):
                 if dy == 0 and dx == 0:
                     continue
-                c2 = np.roll(np.roll(cloth, dy, 0), dx, 1)
-                l2 = np.roll(np.roll(lum, dy, 0), dx, 1)
-                h2 = np.roll(np.roll(hue, dy, 0), dx, 1)
+                win = (slice(1 + dy, 1 + dy + hh), slice(1 + dx, 1 + dx + ww))
+                c2, l2, h2 = cp[win], lp[win], hp[win]
                 same += c2 & (np.abs(l2 - lum) <= PEEL_L) & (_hue_off(h2, hue) <= PEEL_HUE)
         peel = m & op & (same >= PEEL_AROUND) & (np.sqrt(((lc - skin_mid) ** 2).sum(-1)) > ISLAND_FAR)
         if not peel.any():
@@ -433,7 +458,7 @@ def fur_trim(lc, op, m):
     if belt is None:
         return 0
     lab_, n = ndimage.label(m & op, N8)
-    gone = np.zeros_like(op)
+    short = np.zeros_like(op)
     for i in range(1, n + 1):
         comp = lab_ == i
         rows = np.nonzero(comp.any(1))[0]
@@ -442,6 +467,19 @@ def fur_trim(lc, op, m):
                 and rows.max() - rows.min() + 1 <= NECK_SIZE
                 and abs(cols.mean() - (xs[0] + xs[-1]) / 2) <= NECK_MID * (xs[-1] - xs[0]))
         if not neck and rows.max() < belt and rows.max() - rows.min() + 1 <= TRIM_TALL * (belt - ys[0]):
+            short |= comp
+    # an arm is never trim (the owner, 12-06: "the arms when walking back-first to the screen"): a short piece with
+    # a longer skin piece straight below it, across no more than an armband (ARM_GAP rows), is the upper arm (or
+    # the bare back above the arm) and stays; the fur edge lies on the shawl, with no skin under it
+    long_ = m & op & ~short
+    below = np.zeros_like(op)
+    for d in range(1, ARM_GAP + 1):
+        below[:-d] |= long_[d:]
+    sl, k = ndimage.label(short, N8)
+    gone = np.zeros_like(op)
+    for i in range(1, k + 1):
+        comp = sl == i
+        if not (comp & below).any():
             gone |= comp
     m &= ~gone
     return int(gone.sum())
@@ -497,6 +535,13 @@ def feature_guard(lc, A, before, after, cw, ch, big):
             dr = S.dist_to(S.subsample(lc[ys][rest], 700, 2), px)
             keep = np.zeros_like(b)
             keep[lost] = (ds <= 0.10) & (ds < dr)
+            # past the one ring touching the skin the rules kept (the hairline's lit edge), only a pixel with the
+            # skin's own color strength (a lit forehead): a pale gray-blond or olive hair's colors can be in the
+            # starting marks' palette (they were toned), so nearness cannot decide there, and that hair stays out
+            # (the face's strength from the row's front frame, as the gray cap measures it: the starting marks can
+            # hold toned hair, which would pull the row's own middle down)
+            fc = row_face_chroma(lc, A, before, cw, ch, y, big)
+            keep &= ndimage.binary_dilation(after[ys] & op[ys], N8) | (C >= GRAY_CAP_SHARE * (fc[0] if fc else medC))
             restore[ys] = keep
     return (after & ~back) | restore, int(back.sum()) + int(restore.sum())
 
@@ -540,16 +585,7 @@ def load_mask(marks, game, stem):
     return np.array(Image.open(marks / game / stem / "mask.png").convert("RGBA"))[..., 3] > 0
 
 
-def fully_bald(game, stem, row):
-    """The owner's head description (docs/skin-tones/outfit-and-head-descriptions.md) calls this head bald, with no
-    hair left (not 'almost', 'mostly', 'except' or a buzz cut).  Old heads are their young head's number."""
-    sex = "female" if "female" in stem else "male" if "male" in stem else None
-    if sex is None:
-        return False
-    if not DESC:
-        DESC.update(S.read_descriptions(ROOT / "docs" / "skin-tones" / "outfit-and-head-descriptions.md"))
-    t = (DESC.get((game, "heads", sex, row)) or "").lower()
-    return "bald" in t and not re.search(r"except|almost|mostly|buzz|balding", t)
+fully_bald, balding = SA.fully_bald, SA.balding   # the owner's head descriptions (skin_anatomy)
 
 
 def do_sheet(job):
@@ -564,30 +600,34 @@ def do_sheet(job):
     if heads:
         for y in range(0, A.shape[0] - ch + 1, ch):
             face_c = row_face_chroma(lc, A, m, cw, ch, y, big)
-            bald = fully_bald(game, stem, y // ch)
             for x in range(0, A.shape[1] - cw + 1, cw):
                 ys, xs = slice(y, y + ch), slice(x, x + cw)
                 cell = m[ys, xs] & (A[ys, xs] > 0)
-                r = head_cell(lc[ys, xs], A[ys, xs] > 0, cell, big, face_c, bald)
+                r = head_cell(lc[ys, xs], A[ys, xs] > 0, cell, big, face_c, fully_bald(game, stem, y // ch, x // cw),
+                              balding(game, stem, y // ch, x // cw))
                 m[ys, xs] = cell
                 for k, v in r.items():
                     totals[k] = totals.get(k, 0) + v
-    elif game != "vv1":
+    else:
+        if game == "vv1" and stem in MAN3:   # VV1 man 3 is row 3 of these sheets (outfits 0-9); *01/*11: men 10-19
+            y = 3 * ch
+            for x in range(0, A.shape[1] - cw + 1, cw):
+                ys, xs = slice(y, y + ch), slice(x, x + cw)
+                cell = m[ys, xs] & (A[ys, xs] > 0)
+                totals["fur trim"] = totals.get("fur trim", 0) + fur_trim(lc[ys, xs], A[ys, xs] > 0, cell)
+                m[ys, xs] = cell
+        # C and E on every body; VV1's get C (the owner: every head and outfit in all the games), but for man 3's
+        # row, which the owner checked frame by frame (12-06: male_actions00 frame 6 "is correct")
         for y in range(0, A.shape[0] - ch + 1, ch):
+            if game == "vv1" and stem in MAN3 and y == 3 * ch:
+                continue
             for x in range(0, A.shape[1] - cw + 1, cw):
                 ys, xs = slice(y, y + ch), slice(x, x + cw)
                 cell = m[ys, xs] & (A[ys, xs] > 0)
-                r = body_cell(lc[ys, xs], A[ys, xs] > 0, cell)
+                r = body_cell(lc[ys, xs], A[ys, xs] > 0, cell, game != "vv1")
                 m[ys, xs] = cell
                 for k, v in r.items():
                     totals[k] = totals.get(k, 0) + v
-    elif stem in MAN3:   # VV1 man 3 is row 3 of these sheets (outfits 0-9); the *01/*11 sheets hold men 10-19
-        y = 3 * ch
-        for x in range(0, A.shape[1] - cw + 1, cw):
-            ys, xs = slice(y, y + ch), slice(x, x + cw)
-            cell = m[ys, xs] & (A[ys, xs] > 0)
-            totals["fur trim"] = totals.get("fur trim", 0) + fur_trim(lc[ys, xs], A[ys, xs] > 0, cell)
-            m[ys, xs] = cell
     return game, stem, m, totals
 
 
@@ -642,12 +682,11 @@ def main(argv=None):
     for (game, stem), m in masks.items():
         (cw, ch), heads = G.cell_of(game, stem)
         if not heads:
-            if game != "vv1":
-                a = G.stock(game, stem)
-                masks[(game, stem)], n = body_bleed_guard(S.lab(a), a[..., 3], load_mask(args.marks, game, stem), m,
-                                                          ch, FREE_ITEMS.get((game, stem), {}).keys())
-                if n:
-                    print(f"{game} {stem} body guard: {n} cloth-edge pixels kept untoned", flush=True)
+            a = G.stock(game, stem)
+            masks[(game, stem)], n = body_bleed_guard(S.lab(a), a[..., 3], load_mask(args.marks, game, stem), m,
+                                                      ch, FREE_ITEMS.get((game, stem), {}).keys())
+            if n:
+                print(f"{game} {stem} body guard: {n} cloth-edge pixels kept untoned", flush=True)
             continue
         a = G.stock(game, stem)
         masks[(game, stem)], n = feature_guard(S.lab(a), a[..., 3], load_mask(args.marks, game, stem), m, cw, ch,

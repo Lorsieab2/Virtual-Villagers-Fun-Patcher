@@ -226,9 +226,14 @@ def sweep_row(game, stem, row, new, skip=()):
             if (m == grown).all():
                 break
         # hair is never skin, however light: the region joined to the hair cap comes out but for the ring
-        # touching the face (skin_anatomy.hair_region, the audit of 2026-12-06)
-        cap_hair = SA.hair_region(lc, op, m, eyes_row[:, xs])
-        m &= ~(cap_hair & ~ndimage.binary_dilation(m & ~cap_hair, N8))
+        # touching the face (skin_anatomy.hair_region, the audit of 2026-12-06), with skin_audit_fixes' guards: a
+        # head the owner calls bald has no hair to take out; the eyes are the round-pupil ones or, in a frame with
+        # none, any white beside a pupil (skin_anatomy.eyeish); and the ring kept is the lit edge that script's
+        # guard puts back, so a rerun here never undoes its fixes
+        if not SA.fully_bald(game, stem, row, col):
+            seen = eyes_row[:, xs] | SA.eyeish(lc, op, stem.startswith("Big"))
+            cap_hair = SA.hair_region(lc, op, m, seen)
+            m &= ~(cap_hair & ~ndimage.binary_dilation(m & ~cap_hair, N8))
         m &= ~eyes_row[:, xs]
         added += int((m & ~before).sum())
     if removed:

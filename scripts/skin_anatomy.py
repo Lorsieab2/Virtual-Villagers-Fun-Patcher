@@ -9,9 +9,14 @@ color alone).
     of the mark when no eye shows).  A bald scalp is nearer the face than any hair, so it never joins.
   - holes: unmarked pixels the marked face closes all around (an eye, a mouth, a brow, a freckle, a blush dot).
 
-Used by skin_audit_fixes_2026_12_06.py and skin_hairline_sweep.py.  See docs/skin-tones/audit-fixes-2026-12-06.md.
+  - head_text, fully_bald, balding: the owner's head descriptions (a bald or balding scalp is skin).
+
+Used by skin_audit_fixes_2026_12_06.py, skin_head_sweep.py and skin_hairline_sweep.py.  See docs/skin-tones/audit-fixes-2026-12-06.md.
 """
 from __future__ import annotations
+
+import re
+from pathlib import Path
 
 import numpy as np
 from scipy import ndimage
@@ -41,6 +46,36 @@ CAP_ROWS, BIG_CAP_ROWS = 4, 8        # rows of head above the eyes a hair cap ne
 LIT_BELOW, LIT_CHROMA, LIT_HUE = 0.02, 0.6, 25   # lit skin: L, chroma share and hue (degrees) of the face's
 CAP_MIN = 2                          # rows of the head above the eyes before the top is a hair cap
 SEED_NEAR = 0.04                      # a marked face pixel this near the cap's colors is hair, not a face color
+BIG_WOMAN = 3                         # BigHeads: frames 0-2 are the row's man, 3-5 its woman
+DESC: dict = {}                       # the owner's outfit and head descriptions, read once
+
+
+def head_text(game, stem, row, col=0):
+    """The owner's description of this head (docs/skin-tones/outfit-and-head-descriptions.md), lower case.  Old heads
+    are their young head's number; a BigHeads row holds that number's man (frames 0-2) and woman (frames 3-5)."""
+    sex = "female" if "female" in stem else "male" if "male" in stem else None
+    if sex is None and stem.startswith("BigHeads"):
+        sex = "male" if col < BIG_WOMAN else "female"
+    if sex is None:
+        return ""
+    if not DESC:
+        import skin_masks_from_descriptions as D
+        DESC.update(D.read_descriptions(Path(__file__).resolve().parents[1] / "docs" / "skin-tones"
+                                        / "outfit-and-head-descriptions.md"))
+    return (DESC.get((game, "heads", sex, row)) or "").lower()
+
+
+def fully_bald(game, stem, row, col=0):
+    """The owner's head description calls this head bald, with no hair left (not 'almost', 'mostly', 'except' or a
+    buzz cut): it has no hair to take out."""
+    t = head_text(game, stem, row, col)
+    return "bald" in t and not re.search(r"except|almost|mostly|buzz|balding", t)
+
+
+def balding(game, stem, row, col=0):
+    """The owner's head description calls this head bald in any measure (balding, mostly or almost bald, bald
+    except ...): its scalp is skin, and the scalp's highlight is skin too."""
+    return "bald" in head_text(game, stem, row, col)
 
 
 def oklch(lc):
