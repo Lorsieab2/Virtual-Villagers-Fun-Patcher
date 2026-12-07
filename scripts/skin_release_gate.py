@@ -101,6 +101,7 @@ ITEMS: dict = {
     ("vv3", "female_heads"): {**{r: {(7,): FC} for r in (0, 3, 5, 7)}, 28: {(3, 7): FC}, 29: {(3, 7): FC}},
     ("vv3", "female_heads_old"): {r: {(7,): FC} for r in (3, 5, 7, 19, 24, 25, 28, 29)},
     ("vv3", "male_heads"): {r: {(7,): FC} for r in (15, 16, 18, 19)},
+    # row 8 is woman 18: the free fill reached her straw skirt; skin_audit_fixes_2026_12_06.py takes it back out
     ("vv3", "female_bodies01"): {2: {(2, 3, 8, 9): FR}, 8: {(0, 1, 8, 9, 12): FR}, 9: {(3, 8, 10): FR}},
     ("vv3", "female_bodies11"): {2: {(0, 8, 10): FR}, 8: {(0, 8): FR}, 9: {(0, 3): FR}},
     ("vv3", "female_bodies02"): {8: {(8, 10): FR}},
@@ -114,7 +115,8 @@ ITEMS: dict = {
     ("vv4", "male_heads00"): {11: {(1, 2, 4, 5, 6): F}},
     ("vv4", "male_heads10"): {0: {(0, 1, 2, 3, 4, 6): BA}, 2: {(0, 1, 2): BA}, 11: {(1, 4, 5, 6, 7): F},
                               16: {(2, 3, 6): FR}, 17: {(0, 1, 4, 6, 7): BA}, 21: {(0, 1, 2, 3, 6, 7): BA}},
-    ("vv4", "male_bodies02"): {8: {_all(8): FR}},
+    # frames 8-15 of the row were left out until the audit of 2026-12-06 (skin_audit_fixes_2026_12_06.py)
+    ("vv4", "male_bodies02"): {8: {_all(16): FR}},
     ("vv4", "male_actions02"): {9: {(0, 3, 4, 5, 6, 7, 14): FR}},
     ("vv4", "female_bodies12"): {7: {(6, 7): FR}},
     # ---- VV5
@@ -131,6 +133,7 @@ ITEMS: dict = {
     ("vv5", "female_bodies00"): {4: {(13,): FR}},
     ("vv5", "female_bodies10"): {4: {(13,): FR}},
     ("vv5", "male_bodies02"): {6: {(2, 3, 5, 7): FR}},
+    ("vv5", "female_bodies12"): {4: {(0, 1, 6): FR}},   # added by the audit of 2026-12-06
     ("vv5", "male_actions00"): {5: {(8, 16): FR}},
 }
 

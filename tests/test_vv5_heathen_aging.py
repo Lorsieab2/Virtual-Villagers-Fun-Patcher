@@ -625,6 +625,25 @@ class Tribe(unittest.TestCase):
         v, r, _ = self._puzzle_dies(13, 16, solved=True)
         self.assertEqual(v.created[0][1][7], 0, "an ordinary Heathen instead")
 
+    def test_each_solved_roles_replacement_is_an_ordinary_heathen_of_any_sex(self):
+        """The owner, 2026-12-06: "after the solve and the chief's puzzle is done, they can be an ordinary heathen
+        too, of any sex" -- each role's OWN puzzle decides (12 -> 1, 13 -> 16, 14 -> 13, 15 -> 9, 16 -> 5, 17 -> 17).
+        Once it is solved the lost one's replacement is a role-0 Heathen whose sex the game's creator 0x46FD20 rolls
+        (-1), as for every ordinary new Heathen -- never forced to the lost one's, whichever sex that was.  (Before
+        the solve the same sex and the stock role: test_each_puzzle_heathen_is_replaced_... above.)"""
+        for role, puzzle in PUZZLES.items():
+            for lost_sex in (0, 1):
+                with self.subTest(role=role, lost_sex=lost_sex, own="solved"):
+                    v = Village((TRIBE,))
+                    v.solve(puzzle)
+                    v.villager(1, heathen=True, sex=0, name="Kalo")
+                    r = v.villager(2, heathen=True, role=role, sex=lost_sex)
+                    _due_to_die(v, r)
+                    v.life_tick()
+                    self.assertEqual(len(v.created), 1)
+                    args = v.created[0][1]
+                    self.assertEqual((args[7], args[3]), (0, -1), "role 0, the creator's own sex roll")
+
     def test_every_solved_puzzles_heathen_is_replaced_by_an_ordinary_heathen(self):
         """The owner (2026-12-06): "Puzzle replacements get Heathen Life after their puzzle is solved" -- once a
         puzzle is solved its Heathen's replacement is an ordinary Heathen (role 0, either sex), never one made in
