@@ -19,10 +19,13 @@ So, for each frame of the bald and receding heads (CROWN, SHADE):
                 bottom row (the temples) SHADOW_EYES darker, joined to hair away from the eyes;
   scalp in      (CROWN only) an unmarked opaque piece of SCALP_MIN or more pixels, SCALP_ROOM or more rows above the
                 eyes, as light as SCALP_L, of SCALP_C chroma and a SCALP_HUE hue (the pale tan crown inside the hair
-                ring) goes in, with what was already marked of it, whole in every tone layer (the owner,
-                2026-12-04: a head's skin is whole skin in every tone).  The art draws the crown about 0.1 darker
-                than the lit face, so on Ebony it tones to Ebony's own swatch at its lit middle and darker to its
-                rim: dark-brown skin with its highlight, darker than the lit forehead.  Never a pixel the VV4/VV5
+                ring) goes in, with what was already marked of it.  The art draws the crown about 0.1 darker than
+                the lit face and every tone keeps the art's whole dark shading, so whole it went near black on
+                Ebony.  Tones 1-5 take it whole; tones 6-10 paint the crown (the topmost piece; any other piece, a pale
+                sliver of forehead between the bangs, is whole skin) at CROWN_SHARE (the soft-edged weight the
+                owner's "Paths" cuts use), so a little of its own light shows through and it reads as dark-brown
+                skin with a highlight.  The owner, 2026-12-08: "sure A" -- the only exception to the 12-04
+                whole-skin rule (tests/test_skin_vv45_heads_full.py lists these pixels).  Never a pixel the VV4/VV5
                 eye-white rule (skin_vv45_heads_full.eye_whites) sees: a near-white sliver of forehead between the
                 bangs stays as it was.
 
@@ -61,6 +64,7 @@ SCALP_ROOM = 4                  # rows between a scalp pixel and the eyes' top r
 SCALP_L = 0.70                  # the crown is pale
 SCALP_C = (0.04, 0.16)
 SCALP_HUE = (50.0, 100.0)
+CROWN_SHARE = {"skin_06.png": 235, "skin_07.png": 220, "skin_08.png": 205, "skin_09.png": 190, "skin_10.png": 180}
 # (game, sheet, row, frames); frames None means every frame of the row
 CROWN = [(4, "BigHeads10", 11, (0, 1, 2)), (4, "BigHeads10", 13, (0, 1, 2)),
          (4, "male_heads10", 13, None)]
@@ -85,11 +89,11 @@ def face(L, m, eyes):
 
 
 def changes(lc, op, m, big, crown):
-    """(take, put) for one head frame."""
+    """(take, put, crown) for one head frame: crown is the part of put toned at CROWN_SHARE on tones 6-10."""
     none = np.zeros_like(m)
     eyes = eyes_of(lc, op, m, big)
     if not eyes.any() or m.sum() < 15:
-        return none, none
+        return none, none, none
     L, C, H = SA.oklch(lc)
     mid, top = face(L, m, eyes)
     yy = np.mgrid[:m.shape[0], :m.shape[1]][0]
@@ -109,7 +113,12 @@ def changes(lc, op, m, big, crown):
         lab, n = ndimage.label(cand, N8)
         size = np.bincount(lab.ravel(), weights=(~m).ravel().astype(float), minlength=n + 1)
         put = (size[lab] >= SCALP_MIN) & (lab > 0)        # the crown: its unmarked part and what was marked of it
-    return take, put
+        if put.any():
+            # the crown itself is the topmost piece; a pale sliver of forehead between the bangs is whole skin
+            tops = {k: int(np.nonzero((lab == k).any(1))[0].min()) for k in np.unique(lab[put])}
+            soft = np.isin(lab, [k for k, t in tops.items() if t == min(tops.values())])
+            return take, put, soft
+    return take, put, none
 
 
 def sheet_changes(game, stem, marks):
@@ -119,19 +128,21 @@ def sheet_changes(game, stem, marks):
     op = a[..., 3] >= 200
     cw, ch = E.art.spec_named(game, f"{stem}.png")["cell"]
     lc = E.S.lab(a)
-    take, put = np.zeros_like(m), np.zeros_like(m)
+    take, put, soft = np.zeros_like(m), np.zeros_like(m), np.zeros_like(m)
     for g, s_, row, frames in SHADE:
         if (g, s_) != (game, stem):
             continue
         crown = any((g, s_, row) == c[:3] for c in CROWN)
         for c in (frames if frames is not None else range(a.shape[1] // cw)):
             s = (slice(row * ch, row * ch + ch), slice(c * cw, c * cw + cw))
-            t, p = changes(lc[s], op[s], m[s], cw >= 80, crown)
+            t, p, k = changes(lc[s], op[s], m[s], cw >= 80, crown)
             take[s] |= t
             put[s] |= p
+            soft[s] |= k
     # never an eye white as skin_vv45_heads_full sees one (a near-white sliver of forehead between the bangs)
     white = V.eye_whites(lc, a[..., 3] > 0, V.BIG_PUPIL_MAX if cw >= 80 else V.PUPIL_MAX)
-    return take & m, put & ~white & (a[..., 3] == 255)
+    put &= ~white & (a[..., 3] == 255)
+    return take & m, put, soft & put
 
 
 def main(argv=None):
@@ -142,17 +153,18 @@ def main(argv=None):
     args = p.parse_args(argv)
     E.S.IMAGES, E.S.MARKS = args.images, args.marks
     for game, stem in dict.fromkeys((g, s) for g, s, _r, _f in SHADE):
-        take, put = sheet_changes(game, stem, args.marks)
+        take, put, soft = sheet_changes(game, stem, args.marks)
         old = np.array(Image.open(args.marks / f"vv{game}" / stem / "mask.png").convert("RGBA"))[..., 3] > 0
         print(f"vv{game} {stem}: {int(take.sum())} hair-shadow pixels out, {int((put & ~old).sum())} scalp pixels in"
-              f" ({int(put.sum())} in the crowns)", flush=True)
+              f" ({int(soft.sum())} in the crowns)", flush=True)
         if args.write and (take.any() or put.any()):
             folder = args.marks / f"vv{game}" / stem
             for leaf in ["mask.png"] + [f"skin_{t:02d}.png" for t in range(1, E.TONES + 1)]:
                 path = folder / leaf
                 if path.is_file():
                     al = np.array(Image.open(path).convert("RGBA"))[..., 3]
-                    al = np.where(take, 0, np.where(put, 255, al)).astype(np.uint8)
+                    al = np.where(take, 0, np.where(soft, CROWN_SHARE.get(leaf, 255), np.where(put, 255, al)))
+                    al = al.astype(np.uint8)
                     Image.fromarray(E.S.white(al)).save(path)
     if args.write:
         E.S.skin_tone_sheets.write_manifest(args.marks)

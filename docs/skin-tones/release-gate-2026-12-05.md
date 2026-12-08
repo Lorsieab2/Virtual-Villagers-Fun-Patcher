@@ -236,12 +236,19 @@ in the mark and crushed to black. `scripts/skin_gate_scalp_2026_12_08.py`, on th
   middle lightness from the eyes down), joined to the hair directly or through other such pixels, comes out; down to
   the eyes' bottom row (the temples), `SHADOW_EYES` 0.30 darker, joined to hair away from the eyes.
 - **scalp in:** the pale tan crown inside the hair ring (unmarked opaque pieces of 6 or more pixels, 4 or more rows
-  above the eyes, OKLab L 0.70 or more, chroma 0.04-0.16, hue 50-100) goes in with what was marked of it, whole in
-  every tone layer (the owner's 12-04 rule: a head's skin is whole skin in every tone); never a pixel the VV4/VV5
-  eye-white rule sees (a near-white sliver of forehead between the bangs). The art draws the crown about 0.1 darker
-  than the lit forehead, and every tone keeps the art's whole dark shading, so on Ebony the crown is Ebony's own
-  swatch at its lit middle and darker toward its rim: one dark-brown scalp with its highlight, no longer a light tan
-  patch with a crushed black strip across it, but still darker than the lit forehead.
+  above the eyes, OKLab L 0.70 or more, chroma 0.04-0.16, hue 50-100) goes in with what was marked of it; never a
+  pixel the VV4/VV5 eye-white rule sees (a near-white sliver of forehead between the bangs). The art draws the crown
+  about 0.1 darker than the lit forehead, and every tone keeps the art's whole dark shading, so whole it still went
+  near black on Ebony. The crown (the topmost such piece in the frame) is whole on tones 1-5 and painted at
+  `CROWN_SHARE` on tones 6-10 (235, 220, 205, 190, 180 of 255: the soft-edged weight the owner's "Paths" cuts use),
+  so a little of its own light shows through. Other pieces (a pale sliver of forehead between the bangs) are whole
+  skin in every tone.
+
+  **Owner decision:** owner 2026-12-08: "sure A" — bald crowns on tones 6-10 may tone at partial strength so they
+  read as dark-brown skin with a highlight; the only exception to the whole-skin rule.
+  `tests/test_skin_vv45_heads_full.py` lists the excepted pixels by sheet, row, frame and pixel set (332 pixels:
+  BigHeads10 rows 11 and 13 frames 0-2, male_heads10 row 13 frames 0-4 and 6) and holds every other pixel of every
+  VV4/VV5 head to the whole-skin rule.
 
 Every bald or receding head of the five games was looked at. The crowns are VV4 BigHeads10 rows 11 and 13 (frames
 0-2) and male_heads10 row 13 (the same man, small; the pale streak on
