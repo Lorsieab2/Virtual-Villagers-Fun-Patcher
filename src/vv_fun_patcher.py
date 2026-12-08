@@ -556,6 +556,8 @@ MEAL_SCALE_CHOICE_FILE = "VVFP Meal Scale.txt"
 SKIN_TONES_CHOICE_FILE = "VVFP Skin Tones.txt"
 # ...and its Random inheritance chance beside it (src/vv_skin_tones.py RANDOM_FILE), owned the same way.
 SKIN_TONES_RANDOM_FILE = "VVFP Skin Tones Random Inheritance.txt"
+# ...and its Twins and triplets sliders beside it (src/vv_skin_tones.py TWINS_FILE), owned the same way.
+SKIN_TONES_TWINS_FILE = "VVFP Skin Tones Twins.txt"
 
 
 def meal_in_bytes(multiplier) -> bool:
@@ -11391,6 +11393,31 @@ def skin_tone_random_percent() -> int:
     return _skin_tone_random_percent
 
 
+# Skin Tones' Twins and triplets sliders (the row's Settings window; the owner, 2026-12-08): the weights of Same tone,
+# Each inherits from the parents and Each random, 0..100 in steps of 5; each multiple birth rolls one of them for all
+# its extra babies (src/vv_skin_tones.py twins_outcome).  Written beside "VVFP Skin Tones.dll" as
+# "VVFP Skin Tones Twins.txt".  Players' default: 100 0 0 (the rule before); Owner's Defaults: 100 100 100.
+SKIN_TONE_TWINS_DEFAULT = (100, 0, 0)
+_skin_tone_twins = SKIN_TONE_TWINS_DEFAULT
+
+
+def set_skin_tone_twins(weights) -> tuple[int, int, int]:
+    """Choose the Twins and triplets sliders for the next patch: (same, inherit, random), each 0 to 100 in steps
+    of 5."""
+    global _skin_tone_twins
+    import vv_skin_tones
+    if not vv_skin_tones.twins_weights_ok(weights):
+        raise PatcherError(f"Skin Tones: the Twins and triplets sliders must be three numbers from 0 to 100 in steps "
+                           f"of {vv_skin_tones.TWINS_STEP}, not {weights!r}. Nothing was written.")
+    _skin_tone_twins = tuple(weights)
+    return _skin_tone_twins
+
+
+def skin_tone_twins() -> tuple[int, int, int]:
+    """The Twins and triplets sliders the next patch writes (set_skin_tone_twins)."""
+    return _skin_tone_twins
+
+
 def skin_tone_preferred() -> int:
     """The preferred skin tone the next patch writes (set_skin_tone_preferred): 0 none, else 1 to 10."""
     return _skin_tone_preferred
@@ -11400,7 +11427,8 @@ def _skin_tone_preferred_in(fun_patches: list[FunPatch]) -> dict | None:
     """The preferred skin tone for the patch log, when a Skin Tones row is in the build."""
     if not any(patch.id.endswith("_skin_tones") for patch in fun_patches):
         return None
-    return {"skin_tone_preferred": _skin_tone_preferred, "skin_tone_random_percent": _skin_tone_random_percent}
+    return {"skin_tone_preferred": _skin_tone_preferred, "skin_tone_random_percent": _skin_tone_random_percent,
+            "skin_tone_twins": list(_skin_tone_twins)}
 
 
 def _write_skin_tone_choice(output_folder: Path, fun_patches: list[FunPatch]) -> None:
@@ -11418,6 +11446,8 @@ def _write_skin_tone_choice(output_folder: Path, fun_patches: list[FunPatch]) ->
                                                                  encoding="ascii", newline="\n")
             (dll.parent / vv_skin_tones.RANDOM_FILE).write_text(vv_skin_tones.random_text(_skin_tone_random_percent),
                                                                 encoding="ascii", newline="\n")
+            (dll.parent / vv_skin_tones.TWINS_FILE).write_text(vv_skin_tones.twins_text(_skin_tone_twins),
+                                                               encoding="ascii", newline="\n")
 
 
 def _write_skin_tone_sheets(output_folder: Path, fun_patches: list[FunPatch]) -> None:
@@ -12199,7 +12229,8 @@ def _patcher_owned_companion_keys(build: Build, output_folder: Path) -> set[str]
     # (an older patcher's layout) or in the patcher's folder, instead of carrying them over as the player's.
     for setting in (LOUDER_FLUTES_CHOICE_FILE, ISLAND_FREQUENCY_CHOICE_FILE, MEAL_SCALE_CHOICE_FILE,
                     UNICODE_FONT_CHOICE_FILE, MORE_COMPANIONS_CHOICE_FILE, vv_village_scores.SOLIDARITY_CHOICE_FILE,
-                    SKIN_TONES_CHOICE_FILE, SKIN_TONES_RANDOM_FILE, SHARP_PICTURE_FILE, HEATHEN_BIRTHS_FILE,
+                    SKIN_TONES_CHOICE_FILE, SKIN_TONES_RANDOM_FILE, SKIN_TONES_TWINS_FILE, SHARP_PICTURE_FILE,
+                    HEATHEN_BIRTHS_FILE,
                     HEATHEN_ARRIVALS_FILE, HEATHEN_OPTIONS_FILE, *(slider.choice_file for slider in RUNTIME_SLIDERS)):
         own(setting)
     for feature in _load_fun_patch_records():
@@ -14615,6 +14646,7 @@ def _game_opened_relatives(
             if str(item.get("destination", "")).casefold() == SKIN_TONES_DLL.casefold():
                 relatives.append(str(installed.parent / SKIN_TONES_CHOICE_FILE))
                 relatives.append(str(installed.parent / SKIN_TONES_RANDOM_FILE))
+                relatives.append(str(installed.parent / SKIN_TONES_TWINS_FILE))
             if str(item.get("destination", "")).casefold() == "vvfp translations.dll":
                 relatives.append(str(Path(patcher_files.PATCHER_FILES_FOLDER) / "Translation" / "Translation.txt"))
     if relatives:
@@ -15598,6 +15630,16 @@ def _add_fun_patch_args(parser: argparse.ArgumentParser) -> None:
               "off, every baby by the head rule)"),
     )
     parser.add_argument(
+        "--skin-tone-twins",
+        type=int,
+        nargs=3,
+        default=None,
+        metavar=("SAME", "INHERIT", "RANDOM"),
+        help=("Skin Tones: the Twins and triplets sliders, each 0 to 100 in steps of 5: how likely a multiple birth's "
+              "extra babies get the first baby's tone, each inherit from the parents, or each get a random tone "
+              f"(default {' '.join(str(w) for w in SKIN_TONE_TWINS_DEFAULT)})"),
+    )
+    parser.add_argument(
         "--heathen-tribe-max",
         type=int,
         default=None,
@@ -15818,6 +15860,8 @@ def main() -> int:
             set_skin_tone_preferred(args.skin_tone_preferred)
         if getattr(args, "skin_tone_random", None) is not None:
             set_skin_tone_random_percent(args.skin_tone_random)
+        if getattr(args, "skin_tone_twins", None) is not None:
+            set_skin_tone_twins(tuple(args.skin_tone_twins))
         if hasattr(args, "fun_patch"):
             args.fun_patch = migrated_fun_patch_ids(args.fun_patch)
         if args.command == "identify":

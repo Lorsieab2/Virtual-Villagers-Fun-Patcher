@@ -896,6 +896,24 @@ int main(int argc, char **argv) {
                 at = strstr(text, "  Child: KiwiOdd\r\n");
                 CHECK(in_record(at, "    Body: 5\r\n    Skin tone: Copper\r\n    Likes: "),
                       "a Birth with no count of babies, written as it happens: the child's tone all the same");
+                /* Twins and triplets (the owner, 2026-12-08; everything is logged): the outcome the delivery rolled,
+                   under the tone -- for a delivery's first baby only when it was twins or triplets (Kiwi above, a
+                   single birth and one not counted, names none), for a second or third baby always (Budi). */
+                birth_litter(game, "KiwiTwin", 4, 5, "Mama", 8, 8, "Papa", 1, 1, rec(8), 2);
+                read_log("Births and Conceptions", "Births and Conceptions Log", game, 1);
+                at = strstr(text, "  Child: KiwiTwin\r\n");
+                CHECK(in_record(at, "    Skin tone: Copper\r\n    Twins and triplets skin tone: Each random\r\n"
+                                    "    Likes: "),
+                      "a twin's Birth record: the delivery's Twins and triplets outcome under the tone");
+                birth_litter(game, "BudiTriplet", 6, 7, "Mama", 8, 8, "Papa", 1, 1, rec(9), 3);
+                read_log("Births and Conceptions", "Births and Conceptions Log", game, 1);
+                at = strstr(text, "  Child: BudiTriplet\r\n");
+                CHECK(in_record(at, "    Skin tone: Default/Base Game\r\n    Twins and triplets skin tone: Each "
+                                    "inherits from the parents\r\n    Likes: "),
+                      "a second baby's Birth record names the outcome its tone came from");
+                at = strstr(text, "  Child: Kiwi\r\n");
+                CHECK(at != NULL && !in_record(at, "Twins and triplets"),
+                      "a single birth's first baby names no Twins and triplets outcome");
             }
             {
                 typedef int (__stdcall *afterwards_t)(int, const char *, int, int, const char *, int, int,

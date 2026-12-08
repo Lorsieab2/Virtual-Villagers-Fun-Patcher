@@ -86,8 +86,8 @@ static __inline int vvfp_skin_tone_at(int game, int rank) {
    inheritance, villagers get randomly assigned a random skin tone when born, including games own" with "a
    slider attached to it: chance of random skin tone").  VVFP_SKIN_TONE_RANDOM_FILE holds the chance, "0".."100"
    percent; missing, unreadable or 0: off (every baby by the head rule).  A baby is rolled once, at the
-   conception: that share get any of the eleven, each as likely; the rest the head rule.  Twins and triplets
-   still copy the first. */
+   conception: that share get any of the eleven, each as likely; the rest the head rule.  Twins and triplets:
+   skin_tone_twins.h. */
 #define VVFP_SKIN_TONE_RANDOM_FILE "VVFP Skin Tones Random Inheritance.txt"
 
 /* A randomly made villager's tone in `game`.  `preferred`: 0 none, else a tone (1..COUNT or 15).  r100 and
