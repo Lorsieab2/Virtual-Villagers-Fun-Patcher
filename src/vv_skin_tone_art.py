@@ -1,4 +1,4 @@
-﻿"""Skin tones: making a tone's sheet from the player's own game art, with nothing but Pillow.
+"""Skin tones: making a tone's sheet from the player's own game art, with nothing but Pillow.
 
 This is the patcher's own copy of the method (scripts/skin_tone_preview.py is the development tool's, on
 numpy and scipy, which the patcher does not ship with; tests/test_skin_tone_art.py holds the two to the

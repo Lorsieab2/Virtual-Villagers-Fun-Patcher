@@ -1,4 +1,4 @@
-﻿"""src/vv_skin_tone_art.py: on every tone a face's features stay clear, and no pale patch is left at the hairline.
+"""src/vv_skin_tone_art.py: on every tone a face's features stay clear, and no pale patch is left at the hairline.
 
 The owner, 2026-12-07: "For porcelain + all tones make sure the facial features are apparent. The mouths and eyes
 disappear", and "beware of light patches in the hairline".  The mouth line, lip corners, lash line, eye outline, nose

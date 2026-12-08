@@ -1,4 +1,4 @@
-﻿"""Skin tones: the patcher's own way of making a tone's sheet (src/vv_skin_tone_art.py, Pillow only).
+"""Skin tones: the patcher's own way of making a tone's sheet (src/vv_skin_tone_art.py, Pillow only).
 
 On made-up sheets (no game's art is needed, and none is in the repository):
   * the mask takes the face, the neck's deeper shade and the bare arm, and leaves the hair, the eyes, the
