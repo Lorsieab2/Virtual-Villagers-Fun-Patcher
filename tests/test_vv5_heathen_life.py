@@ -64,6 +64,7 @@ SPEED = 0x17D7C                                       # the game speed; 999 and 
 PICK_SITE, PICK_FRAME = 0x46F0BA, 0x10
 RAND, GAME, TEXTS, TEXT, STOP, START, POSITION, HEATHEN_AI = (
     0x403660, 0x425950, 0x450D40, 0x4506D0, 0x473440, 0x473590, 0x466350, 0x46E9E0)
+GETPTD = 0x4817B5
 TEACHER = 0x43A810
 CURE_BEGIN, CURE_COUNT = 0x468C3C, 0x468D4D
 STEP, STEPS = 0x58, 0x50
@@ -137,6 +138,10 @@ class Camp(Machine):
         self.stub(START, self._start)
         self.stub(POSITION, self._position)
         self.stub(HEATHEN_AI, self._stock_ai)
+        # The C runtime's per-thread data (_getptd; this emulator has no TLS): the reachable-goal check
+        # (native/shared/reachable_goal.h) saves and restores the rand seed at its +0x14.
+        self.ptd = self.alloc(0x220)
+        self.stub(GETPTD, lambda p: (self.ptd, 0))
         self.teacher = 0                                    # 0x43A810: someone teaching at the nursery school
         self.stub(TEACHER, lambda p: (self.teacher, 0))
         self.put32(MEDICINE, 1)
@@ -342,11 +347,11 @@ class Camp(Machine):
     def snapshot(self, skip: list[tuple[int, int]]) -> bytes:
         """The believers' state: the executable's data from .data on (the villager table, food, statistics,
         projects, techs) and the village object, with `skip` ranges (the acting Heathens' records, the walk
-        map's own area-box cache) blanked."""
+        map's own area-box cache, the route search's scratch field) blanked."""
         start = 0x4C0000
         end = self.exe_base + self.exe_size
         data = bytearray(self.read(start, end - start))
-        for begin, length in skip + [(MAP + 0x64000, 2048 * 20)]:
+        for begin, length in skip + [(MAP + 0x64000, 2048 * 20), ROUTE_FIELD]:
             lo, hi = max(begin, start), min(begin + length, end)
             if lo < hi:
                 data[lo - start:hi - start] = bytes(hi - lo)
@@ -450,7 +455,12 @@ TEXT_STEP = 6
 # Every place open (the owner, 2026-12-04: a place only once the villagers restored it): the Fence, the Knowing
 # Totem (the lab), the Hydroponic Farm, The Lake, the Rainbow Totem (the pools) and the carved Idol.
 OPEN_ALL = (2, 4, 5, 10, 12, 14)
-PICK_GAP_MS = 20000                 # the real time between two picks of one Heathen in these tests
+# The route search's scratch field (0x47AFC0 on 0x77E0A8: the goal, then 320 x 320 two-byte distances).  Every
+# search rewrites all of it before it reads any (0x47B04C..0x47B108), and only the router 0x47B550 reads it, right
+# after its own search (0x77E0A8 appears only at 0x47B573, 0x47B5B4, 0x47B5EB), so what it holds between two searches
+# is never read: a reachable-goal question (native/shared/reachable_goal.h) leaves it as the walk's own search would.
+ROUTE_FIELD = (0x77E0A8, 8 + 320 * 320 * 2)
+PICK_GAP_MS = 20000                # the real time between two picks of one Heathen in these tests
 LONGEST_STOCK_DETAILS = 37          # "Talking "mommy to mommy" with heathen" (0x268), the game's longest
 
 
@@ -829,6 +839,20 @@ class Doctors(_Base):
         self.assertEqual(camp.u32(PEOPLE_CURED), 7, "Heathen cures never count in People Cured")
         self.assertEqual(camp.skill(doctor, HEALING), 100.0)
         self.assertEqual((camp.read(puzzle, STRIDE), camp.read(believer, STRIDE)), untouched)
+
+    def test_a_patient_above_blocked_ground_gets_the_nearest_reachable_spot(self):
+        """The believers' +10 walk with no check is the stock bug "VVFP Healer Walks.dll" fixes (the owner's New
+        Believers village, 2026-12-07: "cannot get from ... (isBlocking=true)" over and over).  A patient whose spot
+        +10 down is blocked on the real walk map: the doctor walks to the nearest point the game's router can reach
+        (native/shared/reachable_goal.h), as the believers' healer now does; the doctor's router object is put back."""
+        camp, patient, doctor, _, _ = self._camp()
+        camp.positions[patient] = (1472, 908)              # 1472, 918 is blocked (tests/test_healer_walks.py)
+        router = camp.read(doctor + 0x1F74, 0xFB0)
+        camp.unit(patient)
+        first = self.walks(camp.steps(doctor))[0]
+        self.assertNotEqual(first, (0x96, 1472, 918))
+        self.assertEqual(first, (0x96, 1480, 918), "8 pixels east: the first ring point the router reaches")
+        self.assertEqual(camp.read(doctor + 0x1F74, 0xFB0), router)
 
     def test_the_doctor_practises_healing(self):
         camp, patient, doctor, _, _ = self._camp(healing=50.0)

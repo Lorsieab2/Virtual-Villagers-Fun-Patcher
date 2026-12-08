@@ -289,14 +289,17 @@ static void spot_of(const unsigned char *record, int *x, int *y) {
     *y = p[1];
 }
 
-/* 0x45D010's look, without its embrace step: walk to the partner's spot, gesture. */
+/* 0x45D010's look, without its embrace step: walk to the partner's spot +10 down -- or, when the game's router cannot
+   reach that point, to the nearest point beside it it can reach (native/shared/reachable_goal.h) -- and gesture. */
 static void look_embrace_walk(unsigned char *seeker, const unsigned char *partner) {
     int x, y;
     spot_of(partner, &x, &y);
     ((tc0_fn)(UINT_PTR)G_STOP)(seeker, NULL);
     *(int *)(seeker + R_BEHAVIOUR) = CAMP_WANDER;
     say(seeker, T_EMBRACING);
-    ((tc4_fn)(UINT_PTR)G_WALK_POINT)(seeker, NULL, x, y + 10, 300, 0);
+    y += 10;
+    rg_reachable_goal(&RG_VV5, seeker, &x, &y);
+    ((tc4_fn)(UINT_PTR)G_WALK_POINT)(seeker, NULL, x, y, 300, 0);
     ((tc2_fn)(UINT_PTR)G_GESTURE)(seeker, NULL, 1, 0);
     ((tc0_fn)(UINT_PTR)G_START)(seeker, NULL);
 }

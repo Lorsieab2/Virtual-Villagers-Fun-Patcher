@@ -1,0 +1,6 @@
+LIBRARY "VVFP Healer Walks.test.dll"
+EXPORTS
+    VvfpStartup=_VvfpStartup@8
+    VvfpHealerWalksInstalled=_VvfpHealerWalksInstalled@0
+    VvfpHealerWalksProbeSite=_VvfpHealerWalksProbeSite@12
+    VvfpHealerWalksStats DATA
