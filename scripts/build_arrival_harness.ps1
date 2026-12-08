@@ -95,7 +95,34 @@ try {
     if ($LASTEXITCODE -ne 0) {
         throw "Stand-in VV1 Parentage compilation failed."
     }
-    & (Join-Path $OutDir "arrival_harness.exe") $dll $causeTest $saveReset (Join-Path $stubOut "vv1_parentage_stub.dll")
+    # A stand-in "VVFP Devotion Faith.dll" (native/vvfp_cause_of_death/devotion_faith_stub.c) for New Believers'
+    # "Faith changed" records at the save (cod_faith.inc); named as the real one, which the DLL finds loaded.
+    $devotionOut = Join-Path $OutDir "devotion_faith_stub"
+    New-Item -ItemType Directory -Path $devotionOut -Force | Out-Null
+    & (Join-Path $vsTools "bin\Hostx64\x86\cl.exe") `
+        /nologo `
+        ("/Fo" + $devotionOut + "\") `
+        /LD `
+        /O2 `
+        /MT `
+        /I (Join-Path $vsTools "include") `
+        /I (Join-Path $sdkRoot "Include\$sdkVersion\um") `
+        /I (Join-Path $sdkRoot "Include\$sdkVersion\shared") `
+        /I (Join-Path $sdkRoot "Include\$sdkVersion\ucrt") `
+        (Join-Path $nativeRoot "devotion_faith_stub.c") `
+        /link `
+        ("/DEF:" + (Join-Path $nativeRoot "devotion_faith_stub.def")) `
+        ("/LIBPATH:" + (Join-Path $vsTools "lib\x86")) `
+        ("/LIBPATH:" + (Join-Path $sdkRoot "Lib\$sdkVersion\um\x86")) `
+        ("/LIBPATH:" + (Join-Path $sdkRoot "Lib\$sdkVersion\ucrt\x86")) `
+        ("/IMPLIB:" + (Join-Path $devotionOut "devotion_faith_stub.lib")) `
+        ("/OUT:" + (Join-Path $devotionOut "VVFP Devotion Faith.dll")) `
+        kernel32.lib
+    if ($LASTEXITCODE -ne 0) {
+        throw "Stand-in Devotion Faith compilation failed."
+    }
+    & (Join-Path $OutDir "arrival_harness.exe") $dll $causeTest $saveReset (Join-Path $stubOut "vv1_parentage_stub.dll") `
+        (Join-Path $devotionOut "VVFP Devotion Faith.dll")
     if ($LASTEXITCODE -ne 0) {
         throw "Arrival harness reported failures."
     }

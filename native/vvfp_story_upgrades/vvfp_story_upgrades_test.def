@@ -212,6 +212,7 @@ EXPORTS
     VvfpStoryProbeReviveOffered=_VvfpStoryProbeReviveOffered@4
     VvfpStoryProbeReviveRefusal=_VvfpStoryProbeReviveRefusal@4
     VvfpStoryProbeReviveRemoveGrave=_VvfpStoryProbeReviveRemoveGrave@8
+    VvfpStoryProbeReviveGravesLogged=_VvfpStoryProbeReviveGravesLogged@8
     VvfpStoryProbeReviveCharges=_VvfpStoryProbeReviveCharges@8
     VvfpStoryProbeHeathenAging=_VvfpStoryProbeHeathenAging@12
     VvfpStoryProbeHeathenStock=_VvfpStoryProbeHeathenStock@0
@@ -430,6 +431,7 @@ EXPORTS
     VvfpStoryProbeReviveOffered=_VvfpStoryProbeReviveOffered@4
     VvfpStoryProbeReviveRefusal=_VvfpStoryProbeReviveRefusal@4
     VvfpStoryProbeReviveRemoveGrave=_VvfpStoryProbeReviveRemoveGrave@8
+    VvfpStoryProbeReviveGravesLogged=_VvfpStoryProbeReviveGravesLogged@8
     VvfpStoryProbeReviveCharges=_VvfpStoryProbeReviveCharges@8
     VvfpStoryProbeHeathenAging=_VvfpStoryProbeHeathenAging@12
     VvfpStoryProbeReviveLoadShared=_VvfpStoryProbeReviveLoadShared@20
