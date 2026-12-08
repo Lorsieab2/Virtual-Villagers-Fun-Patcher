@@ -347,11 +347,11 @@ class Camp(Machine):
     def snapshot(self, skip: list[tuple[int, int]]) -> bytes:
         """The believers' state: the executable's data from .data on (the villager table, food, statistics,
         projects, techs) and the village object, with `skip` ranges (the acting Heathens' records, the walk
-        map's own area-box cache) blanked."""
+        map's own area-box cache, the route search's scratch field) blanked."""
         start = 0x4C0000
         end = self.exe_base + self.exe_size
         data = bytearray(self.read(start, end - start))
-        for begin, length in skip + [(MAP + 0x64000, 2048 * 20)]:
+        for begin, length in skip + [(MAP + 0x64000, 2048 * 20), ROUTE_FIELD]:
             lo, hi = max(begin, start), min(begin + length, end)
             if lo < hi:
                 data[lo - start:hi - start] = bytes(hi - lo)
@@ -455,7 +455,12 @@ TEXT_STEP = 6
 # Every place open (the owner, 2026-12-04: a place only once the villagers restored it): the Fence, the Knowing
 # Totem (the lab), the Hydroponic Farm, The Lake, the Rainbow Totem (the pools) and the carved Idol.
 OPEN_ALL = (2, 4, 5, 10, 12, 14)
-PICK_GAP_MS = 20000                 # the real time between two picks of one Heathen in these tests
+# The route search's scratch field (0x47AFC0 on 0x77E0A8: the goal, then 320 x 320 two-byte distances).  Every
+# search rewrites all of it before it reads any (0x47B04C..0x47B108), and only the router 0x47B550 reads it, right
+# after its own search (0x77E0A8 appears only at 0x47B573, 0x47B5B4, 0x47B5EB), so what it holds between two searches
+# is never read: a reachable-goal question (native/shared/reachable_goal.h) leaves it as the walk's own search would.
+ROUTE_FIELD = (0x77E0A8, 8 + 320 * 320 * 2)
+PICK_GAP_MS = 20000                # the real time between two picks of one Heathen in these tests
 LONGEST_STOCK_DETAILS = 37          # "Talking "mommy to mommy" with heathen" (0x268), the game's longest
 
 

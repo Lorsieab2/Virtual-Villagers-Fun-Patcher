@@ -1764,10 +1764,73 @@ static void look_fix_totem(unsigned char *record, int area) {
     start(record);
 }
 
-/* A building place open to a builder now: a built hut, the mud hut or a standing totem, at random among those drawn
-   on the map.  0 none; else *kind 0 a hut, 1 the mud hut, 2 a totem. */
-static int build_place(int *kind) {
-    int areas[6 + 1 + 5], kinds[6 + 1 + 5], n = 0, site, k, a;
+/* POLISH THE TRIBUTE STATUE (the owner, 2026-12-07: "once the tribute statue is finished people with building skill
+   can polish the statue for practice"; with this row, Heathens get it too as a look-only show action).  Only while
+   "VVFP Statue Polishing.dll" (the "Polish the Tribute Statue" row) is installed, asked through its export.  The
+   believers' "Polishing the statue" (0x455020, behaviour 0x9D): three rounds of the walk to the statue (area 0x36,
+   distance 100), pose 0x2A (0x474BF0) for rand(3) + 3 and "Wiping" (0x4753C0, the animation the game finds by that
+   name, the string at 0x4996F0) rand(3) + 3 times; then two more walks with pose 0x2A, a walk and a wait of
+   rand(3) + 3 -- without its Building practice step 0x474780(4): the caller plans Building practice as for every
+   Heathen building visit.  Labeled "Practicing Building".  A Heathen who dislikes Rocks (0x0F) goes on a draw of 16
+   in 100, the believers' own rule. */
+#define A_POLISH 0x36
+#define G_POSE_2A 0x474BF0u            /* type 0x2A, (n): polishing's pose (0x455092) */
+#define G_ANIM_NAMED 0x4753C0u         /* (count, const char *name, flag byte, float); ret 0x10: 0x475350 by name */
+#define G_WIPING_NAME 0x4996F0u        /* "Wiping" */
+#define DISLIKE_ROCKS 0x0F
+
+typedef int (__stdcall *polishing_installed_fn)(void);
+typedef void (__fastcall *named_anim_fn)(void *self, void *unused_edx, int count, const char *name, int flag,
+                                         float speed);
+
+static int polishing_on(void) {
+    static polishing_installed_fn installed;
+    static int looked;
+    if (!looked) {
+        HMODULE polishing = GetModuleHandleA("VVFP Statue Polishing.dll");
+        if (polishing == NULL) {
+            return 0;                   /* not loaded (yet): asked again next time */
+        }
+        looked = 1;
+        installed = (polishing_installed_fn)(void *)GetProcAddress(polishing, "VvfpStatuePolishingInstalled");
+    }
+    return installed != NULL && installed() != 0;
+}
+
+static int polish_open(const unsigned char *record) {
+    if (!puzzle_done(P_IDOL) || !area_drawn(A_POLISH) || in_use(A_POLISH) || !polishing_on()) {
+        return 0;
+    }
+    return !prefers(record, R_DISLIKES, DISLIKE_ROCKS) || rnd(100) <= 15;
+}
+
+static void look_polish(unsigned char *record) {
+    int k;
+    begin(record, L_TRAIN_GO_BUILDING);
+    walk_area(record, A_POLISH, 0x64);
+    then(record, L_TRAIN_AT_BUILDING);
+    for (k = 0; k < 3; ++k) {
+        walk_area(record, A_POLISH, 0x64);
+        pose(record, G_POSE_2A, rnd(3) + 3);
+        ((named_anim_fn)(UINT_PTR)G_ANIM_NAMED)(record, NULL, rnd(3) + 3, (const char *)(UINT_PTR)G_WIPING_NAME, 0,
+                                                0.0f);
+    }
+    walk_area(record, A_POLISH, 0x64);
+    pose(record, G_POSE_2A, rnd(3) + 3);
+    walk_area(record, A_POLISH, 0x64);
+    pose(record, G_POSE_2A, rnd(3) + 3);
+    walk_area(record, A_POLISH, 0x64);
+    wait_for(record, rnd(3) + 3);
+    then(record, L_BACK);
+    walk_area(record, A_CAMP, 0x64);
+    start(record);
+}
+
+/* A building place open to a builder now: a built hut, the mud hut, a standing totem or (above) the finished statue to
+   polish, at random among those drawn on the map.  0 none; else *kind 0 a hut, 1 the mud hut, 2 a totem, 3 the
+   statue. */
+static int build_place(const unsigned char *record, int *kind) {
+    int areas[6 + 1 + 5 + 1], kinds[6 + 1 + 5 + 1], n = 0, site, k, a;
     for (site = 0; site < 6; ++site) {
         if ((a = building_area(site)) != 0) {
             areas[n] = a;
@@ -1784,6 +1847,10 @@ static int build_place(int *kind) {
             kinds[n++] = 2;
         }
     }
+    if (polish_open(record)) {
+        areas[n] = A_POLISH;
+        kinds[n++] = 3;
+    }
     if (n == 0) {
         return 0;
     }
@@ -1797,6 +1864,8 @@ static void look_build(unsigned char *record, int area, int kind) {
         look_hut(record, area);
     } else if (kind == 1) {
         look_fix_mud_hut(record);
+    } else if (kind == 3) {
+        look_polish(record);
     } else {
         look_fix_totem(record, area);
     }
@@ -2809,7 +2878,7 @@ static int show(unsigned char *record, int out) {
         } else if (trains == SKILL_HEALING && may_go_out && medicine_open() && rnd(2) == 0 && !full(ACT_MEDICINE)) {
             look_medicine(record);                        /* the believers' spot, or (below) the camp, half each */
             went_out(record, ACT_MEDICINE, 1);
-        } else if (trains == SKILL_BUILDING && may_go_out && rnd(2) == 0 && (area = build_place(&build_kind)) != 0
+        } else if (trains == SKILL_BUILDING && may_go_out && rnd(2) == 0 && (area = build_place(record, &build_kind)) != 0
                    && !full(ACT_BUILD)) {
             look_build(record, area, build_kind);
             went_out(record, ACT_BUILD, 1);
@@ -2842,7 +2911,7 @@ static int show(unsigned char *record, int out) {
         if (chalkboard_open()) OFFER(ACT_CHALKBOARD, A_PROOF_1);
         if (medicine_open()) OFFER(ACT_MEDICINE, A_MEDICINE);
         if (exercise_open()) OFFER(ACT_EXERCISE, 0x73);
-        if ((area = build_place(&build_kind)) != 0) OFFER(ACT_BUILD, area);
+        if ((area = build_place(record, &build_kind)) != 0) OFFER(ACT_BUILD, area);
         if (age >= LOVE_FIRST && age < LOVE_LAST && (area = building_area(SITE_LOVE)) != 0 && !in_use(area)) {
             OFFER(ACT_LOVE, area);                        /* Parenting practised (the owner, 2026-12-05) */
         }

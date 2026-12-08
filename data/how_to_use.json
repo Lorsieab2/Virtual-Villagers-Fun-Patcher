@@ -469,6 +469,15 @@
       ]
     },
     {
+      "ids": ["vv1_all_children_collect", "vv2_all_children_collect", "vv3_all_children_collect", "vv4_all_children_collect", "vv5_all_children_collect"],
+      "guide": [
+        "Off by default; Owner's Defaults ticks it. Nothing to set: pick up a child and drop it on a mushroom or collectible as usual.",
+        "At that moment every child gets one of the item, exactly once each, as the game's own pickup gives it, and only that item leaves the island.",
+        "The other children with empty hands then run over and carry it to the store. That run is only for show: if it is interrupted, they keep what they got.",
+        "Dropping an adult is the game's own pickup. Not yet seen in a running game."
+      ]
+    },
+    {
       "ids": ["vv5_heathen_mommy_puzzle"],
       "guide": [
         "New villages start with the Heathen Mommy: a Heathen mother with a nursing baby.",
@@ -1224,6 +1233,28 @@
       ]
     },
     {
+      "ids": ["vv5_recharge_god_powers"],
+      "guide": [
+        "On by default and in Owner's Defaults. Open the Tech screen and click \"Refill\" (bottom right, across from Back).",
+        "For 2,000 tech points Divine Energy fills right up to its maximum (also the higher maximum of Max Divine Energy",
+        "Continues to Increase). Buy it again whenever you have 2,000 tech points and Divine Energy is not full.",
+        "Already full, or fewer than 2,000 tech points: nothing is taken and the Tech screen says why.",
+        "Each purchase is logged when the Parentage Export has the village-wide record. Not yet seen in a running game."
+      ]
+    },
+    {
+      "ids": ["vv5_polish_finished_statue"],
+      "guide": [
+        "On by default and in Owner's Defaults. Nothing to set.",
+        "Once the Tribute Statue is finished, villagers practicing Building sometimes polish it on their own (the game's",
+        "own \"Polishing the statue\", with its Building practice): one more choice, never forced; less often for Rocks haters.",
+        "When there is nothing left to build, they may polish it instead of doing nothing.",
+        "With Fix Vanilla Bugs on, each polish also gives +1 Divine Energy.",
+        "With Heathen Tribe Expansion and Evolution on, Heathens practicing Building visit the finished statue too.",
+        "Not yet seen in a running game."
+      ]
+    },
+    {
       "ids": ["vv5_max_divine_energy_increases"],
       "guide": [
         "Off by default and in Select All (Select All does not tick it); on in Owner's Defaults only. Nothing to click: it works on its own.",
@@ -1694,7 +1725,8 @@
         "the 0.1-10x sliders and the island event controls. Respecting the Legacy of Isola, Heathens Keep Their Masks When Converted, Memorial Actions Can Also Occur at the Heathen Hovel,",
         "Shrine to the Ancestors, Heathen Masks on the Shrine to the Ancestors, Masks on the Mausoleum's Graves, both Fog of Doom patches,",
         "Practicing Devotion Builds Faith and Divine Energy, Esteemed Elders in Every Game, the three Heathen aging patches, Revive Buried/Disappeared Villagers,",
-        "Max Divine Energy Continues to Increase, the 4K Filter, Skin Tones, No Racing or Jumping Contest."
+        "Max Divine Energy Continues to Increase, the 4K Filter, Skin Tones, No Racing or Jumping Contest,",
+        "All Children Collect a Dropped-On Item."
       ]
     },
     "owners_defaults": {
