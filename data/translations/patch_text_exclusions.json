@@ -1,6 +1,11 @@
 {
  "about": "Strings in the patcher's companion DLLs and exe patches that scripts/scan_patch_text.py finds but that are deliberately NOT in the translation template, each rule with its reason. tests/test_translations_patch_coverage.py fails on any found string that is neither in data/translations/patcher_strings.json nor matched here. A rule: files (globs, repo-relative), optional functions (globs on the function or array a literal is in), optional match (a regular expression on the text); patch_files for exe-patch texts.",
  "rules": [
+  {
+   "reason": "Recharge God Powers (VVFP Recharge God Powers.dll, New Believers): the lines of its \"Village changed\" log record (\"Divine Energy\", \"Tech points\", \"Changed by: Recharge God Powers\"), handed to the Parentage Export's WriteVillageWideRecord for the Births and Conceptions log and never drawn in the game; logs are never translated. The button's label and the Tech screen messages are drawn and have their own key rows.",
+   "files": ["native/vvfp_recharge_god_powers/vvfp_recharge_god_powers.c"],
+   "functions": ["rg_log"]
+  },
   {"reason": "Skin Tones (VVFP Skin Tones.dll, all five games): its only words are the \"Appearance changed\" log lines' \"skin tone\" and tone names (\"Old skin tone\" / \"New skin tone\", the ten tones' names, \"Game's own\"), and its own per-save file's name; logs are never translated and the companion draws no text in the game. (Change Appearance's Skin tone choice, when it comes, is the Origins companions' own text and has its own rows.)", "files": ["native/vvfp_skin_tones/*"]},
   {
    "reason": "New Believers' encampment actions (story_graph.inc cg_encampment_kind): the words an event saved before 2026-12-05 holds, read as the encampment's keys and never shown (the player sees \"Honoring the dead\", \"Reflecting\" or \"Honoring the dead or reflecting\").",

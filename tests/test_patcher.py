@@ -1226,8 +1226,10 @@ class ManifestTests(unittest.TestCase):
         # Upgrades companion reads; 91 with Skin Tones (vv2_skin_tones), no executable byte -- its companion writes
         # the two engine draws' sites at run time; 92 with Sharp Full Screen Picture (4K Filter) (vv2_sharp_picture),
         # no executable byte -- its companion changes the game's SDL import entries at run time; 93 with Big Game Window
-        # (vv2_big_window), no executable byte -- its companion changes the game's SDL_CreateWindow import entry.
-        self.assertEqual(len(feature_ids), 93)
+        # (vv2_big_window), no executable byte -- its companion changes the game's SDL_CreateWindow import entry;
+        # 94 with All Children Collect a Dropped-On Item (vv2_all_children_collect), no executable byte -- its
+        # companion writes the drop's two job calls at run time.
+        self.assertEqual(len(feature_ids), 94)
         expected_safety_offsets = {
             # Unbounded slot-scan guards: trampoline + cave per site.
             0x4C82E, 0x73D30,   # scan at 0x44C823
@@ -2841,7 +2843,7 @@ class StockIntegrationTests(unittest.TestCase):
                 self.assertEqual(
                     bytes(rendered[0x94500:0x94518]),
                     bytes.fromhex(
-                        "81C6F1000000E8B5FFFFFF3BC60F8D3DE7FDFFE93EE7FDFF"
+                        "81C6F10000003BDE0F8D42E7FDFFE943E7FDFF9090909090"
                     ),
                 )
 
@@ -4257,6 +4259,8 @@ class StockIntegrationTests(unittest.TestCase):
             # entries at run time, no executable bytes.
             "vv2_sharp_picture",
             "vv2_big_window",
+            # All Children Collect a Dropped-On Item: companion only, the drop's job calls at run time.
+            "vv2_all_children_collect",
             }
             | {f"vv2_island_event_filter_f{n:02d}" for n in range(1, 29)},
         )

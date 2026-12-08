@@ -1,0 +1,5 @@
+LIBRARY "VVFP Statue Polishing"
+EXPORTS
+    VvfpStartup=_VvfpStartup@8
+    VvfpStatuePolishingInstalled=_VvfpStatuePolishingInstalled@0
+    VvfpStatuePolishingCount=_VvfpStatuePolishingCount@4

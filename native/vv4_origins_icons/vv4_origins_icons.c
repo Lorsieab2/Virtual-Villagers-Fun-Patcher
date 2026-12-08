@@ -3321,10 +3321,13 @@ int __stdcall ShowOriginsUpgradeMessage(
     const char *out = (text != NULL) ? text : "";
     /* The payload's Barrel capacity guard uses a short string to fit the full
        payload string table; render the OFFICIAL near-max wording here where DLL
-       string space is free. Row-independent, so it always translates. */
+       string space is free. Row-independent, so it always translates.  The key
+       is the payload's own string (scripts/build_vv4_origins_feature.py,
+       "capacity"); it read "already at maximum capacity" here, which the
+       payload never sends, so the full wording never showed. */
     if (text != NULL
         && lstrcmpA(text,
-               "The village population is already at maximum capacity.") == 0) {
+               "The village population is already close to its max.") == 0) {
         out = "Village population is close to its maximum. The Barrel of Babies "
               "needs room for 3 children. No tech points have been deducted.";
     } else if (text != NULL && lstrcmpA(text, "Mastery not verified.") == 0) {

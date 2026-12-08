@@ -59,7 +59,7 @@ BUILDINGS = {"Hut 1": 12, "Hut 2": 4, "Hut 3": 1, "The Clothing Hut": 12, "The L
 BUILD_TOTAL = 2_000
 CLOTHES_PRICE = 5_000
 
-DEFAULT_OFF = frozenset({"vv4_learning_never_fails", "vv4_everyone_collects_like_vv1",
+DEFAULT_OFF = frozenset({"vv4_learning_never_fails", "vv4_everyone_collects_like_vv1", "vv4_all_children_collect",
                          "vv4_super_secret_golden_mushroom", "vv4_manual_drop_breeding_overrides_birth_control",
                          "vv4_population_256", "vv4_unicode_font", "vv4_tech_cost_multiplier",
                          "vv4_food_pays_like_earlier_games", "vv4_preferred_job_graves", "vv4_harder_fishing_unlock",
