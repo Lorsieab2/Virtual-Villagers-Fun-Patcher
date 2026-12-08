@@ -5,7 +5,7 @@
      KEPT_GP     "VVFP Gender Presentation.dll"  VvfpBornFemale, VvfpGenderPresentationGet
      KEPT_HL     "VVFP Head Look.dll"            VvfpHeadLookGet
      KEPT_STORY  "VVFP Story Upgrades.dll"       VvfpStoryTraitsOf
-     KEPT_SKIN   "VVFP Skin Tones.dll"           VvfpSkinToneLogged, VvfpSkinToneName
+     KEPT_SKIN   "VVFP Skin Tones.dll"           VvfpSkinToneLogged, VvfpSkinToneName, VvfpSkinToneTwins
 
    Each answers by the villager's name (the harness's villagers): Kiwi was born female, is drawn with the other sex's
    look, has the Old head look and the story trait mute; Budi has the Young head look; everyone else nothing. */
@@ -56,6 +56,13 @@ int __stdcall VvfpSkinToneLogged(int game, const void *record) {
 
 void __stdcall VvfpSkinToneName(int tone, char *out) {
     lstrcpyA(out, tone == 5 ? "Copper" : tone == 15 ? "Default/Base Game" : "?");
+}
+
+/* Twins and triplets (death_log_harness.c 3d): Kiwi is a delivery's first baby, which rolled Each random (3, with
+   0x10 for the first); Budi a second baby, given by Each inherits from the parents (2); nobody else either. */
+#pragma comment(linker, "/EXPORT:VvfpSkinToneTwins=_VvfpSkinToneTwins@8")
+int __stdcall VvfpSkinToneTwins(int game, const void *record) {
+    return named(game, record, "Kiwi") ? 0x13 : named(game, record, "Budi") ? 2 : 0;
 }
 #endif
 

@@ -47,6 +47,11 @@
     17. The choose-your-founders screen (The Tree of Life, New Believers): a
         name that fits is the stock line; a wider one is drawn whole in
         centred lines broken at its spaces, one line height apart.
+    18. The Mausoleum (The Tree of Life, New Believers; the owner,
+        2026-12-08): a name with a last name in two centred lines, the first
+        name over the rest (a numeral, a hyphenated or many-word last name
+        kept with it); a name without one is the stock line; a typed line
+        wider than the grave broken again at its spaces; never cut.
 
    Exit code 0 when every check passes. */
 #define _CRT_SECURE_NO_WARNINGS
@@ -140,6 +145,34 @@ static int drawn_founder(const char *name, void *font) {
     g_draw_count = 0;
     memset(g_draws, 0, sizeof g_draws);
     founder_name((void *)0x1234, NULL, name, 398, 0x91, 0xFF112233u, font);
+    return g_draw_count;
+}
+
+/* 18: the Mausoleum's grave name, drawn as the stock call does it: no font of its own (0), so the renderer's
+   ([[holder] + 0x5C]) is measured; the light copy's colour and place (the first column, y 0x6C + 10). */
+static void *g_memorial_ctx_font = (void *)0x5678;
+static void *g_measured_font;
+static int __fastcall fake_memorial_width(void *font, void *edx, const char *text, float scale) {
+    g_measured_font = font;
+    return fake_width(font, edx, text, scale);
+}
+static int drawn_memorial(const char *name) {
+    static struct memorial_site fake;
+    static unsigned char ctx[0x60];
+    static void *holder[1];
+    fake.centred = (unsigned int)(uintptr_t)fake_centred;
+    fake.width = (unsigned int)(uintptr_t)fake_memorial_width;
+    fake.line_height = (unsigned int)(uintptr_t)fake_line_height;
+    *(void **)(ctx + 0x5C) = g_memorial_ctx_font;
+    holder[0] = ctx;
+    g_memorial = &fake;
+    g_draw_count = 0;
+    g_measured_font = NULL;
+    memset(g_draws, 0, sizeof g_draws);
+    memorial_name(holder, NULL, name, 185, 0x6C + 10, 0xFFF5E762u, NULL);
+    if (g_draw_count > 1 && g_measured_font != g_memorial_ctx_font) {
+        return -1;                       /* measured in some other font than the one drawn */
+    }
     return g_draw_count;
 }
 
@@ -826,6 +859,51 @@ int main(int argc, char **argv) {
               && strstr(g_draws[3].text, "Abcdefghijklmnop") != NULL, "at most four lines, the rest on the last");
         check(drawn_founder("Pangai Temitope", NULL) == 1 && strcmp(g_draws[0].text, "Pangai Temitope") == 0
               && g_draws[0].font == NULL, "no font of its own: the stock line");
+    }
+
+    printf("18. The Mausoleum (the owner, 2026-12-08): the last name on its own line under the first name\n");
+    {
+        /* Lines 16 apart less the 3 empty top rows: 13; two lines at y - 6 and y + 7, three at y - 13, y, y + 13. */
+        const int y = 0x6C + 10;
+        check(drawn_memorial("Kalani") == 1 && strcmp(g_draws[0].text, "Kalani") == 0 && g_draws[0].x == 185
+              && g_draws[0].y == y && g_draws[0].colour == 0xFFF5E762u && g_draws[0].font == NULL,
+              "one word (no last name): the stock line, same place, colour and font argument");
+        check(drawn_memorial("Kalani II") == 1 && strcmp(g_draws[0].text, "Kalani II") == 0 && g_draws[0].y == y,
+              "a first name and a numeral only (Number Duplicate Names): the stock line");
+        check(drawn_memorial("Soda Akikai") == 2 && strcmp(g_draws[0].text, "Soda") == 0
+              && strcmp(g_draws[1].text, "Akikai") == 0 && g_draws[0].x == 185 && g_draws[1].x == 185
+              && g_draws[0].y == y - 6 && g_draws[1].y == y + 7 && g_draws[1].colour == 0xFFF5E762u
+              && g_draws[0].font == NULL && g_draws[1].font == NULL,
+              "first and last name: two centred lines, 13 apart, about the stock line, measured in the "
+              "renderer's font, the font argument kept");
+        check(drawn_memorial("Soda Akikai II") == 2 && strcmp(g_draws[0].text, "Soda") == 0
+              && strcmp(g_draws[1].text, "Akikai II") == 0, "the numeral stays with the last name");
+        check(drawn_memorial("Mae Kala-Wiki") == 2 && strcmp(g_draws[0].text, "Mae") == 0
+              && strcmp(g_draws[1].text, "Kala-Wiki") == 0, "a hyphenated last name stays together on line 2");
+        check(drawn_memorial("Ana Bo Kala") == 2 && strcmp(g_draws[0].text, "Ana") == 0
+              && strcmp(g_draws[1].text, "Bo Kala") == 0, "a last name of more words stays together on line 2");
+        check(drawn_memorial("Bo Abcdefghijklmn") == 2 && strcmp(g_draws[1].text, "Abcdefghijklmn") == 0,
+              "line 2 exactly at the room (140 px): one line");
+        check(drawn_memorial("Bo Abcdefghij Klmnopq") == 3 && strcmp(g_draws[0].text, "Bo") == 0
+              && strcmp(g_draws[1].text, "Abcdefghij") == 0 && strcmp(g_draws[2].text, "Klmnopq") == 0
+              && g_draws[0].y == y - 13 && g_draws[1].y == y && g_draws[2].y == y + 13,
+              "a typed last name wider than the grave: broken at its space, three lines about the stock line");
+        check(drawn_memorial("Supercalifragilisti Wikimak") == 2
+              && strcmp(g_draws[0].text, "Supercalifragilisti") == 0 && strcmp(g_draws[1].text, "Wikimak") == 0,
+              "a first name wider than the grave: whole on line 1, never cut");
+        check(drawn_memorial("Al Abcdefghijklmnopqrstu") == 2
+              && strcmp(g_draws[1].text, "Abcdefghijklmnopqrstu") == 0,
+              "a one-word last name wider than the grave: whole on line 2, never cut");
+        check(drawn_memorial("Al Bo Cy Di Ed Fa Gi Ho Abcdefghijklmnop") == 3
+              && strcmp(g_draws[1].text, "Bo Cy Di Ed Fa") == 0
+              && strcmp(g_draws[2].text, "Gi Ho Abcdefghijklmnop") == 0, "at most three lines, the rest on the last");
+        check(drawn_memorial("Soda ") == 1 && strcmp(g_draws[0].text, "Soda ") == 0
+              && drawn_memorial(" Soda") == 1 && drawn_memorial("") == 1,
+              "trailing or leading spaces, or an empty name: the stock line");
+        g_memorial_ctx_font = NULL;
+        check(drawn_memorial("Soda Akikai") == 1 && strcmp(g_draws[0].text, "Soda Akikai") == 0,
+              "no font to measure with: the stock line");
+        g_memorial_ctx_font = (void *)0x5678;
     }
 
     printf("== %d check(s), %d failure(s) ==\n", checks, failures);

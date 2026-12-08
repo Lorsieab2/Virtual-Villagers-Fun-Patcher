@@ -87,6 +87,34 @@ static const char *vvfp_skin_log_line(int game, const void *record, const char *
     }
     return out;
 }
+
+#include "../vvfp_skin_tones/skin_tone_twins.h"
+/* The Birth record's twins line (the owner's rule that everything is logged; skin_tone_twins.h TWINS AND
+   TRIPLETS):"<indent>Twins and triplets skin tone: <outcome>\n" -- the one outcome the delivery rolled, "Same
+   tone", "Each inherits from the parents" or "Each random" -- for a second or third baby, and for the first baby
+   when `litter` says the delivery was two or three; "" otherwise (VvfpSkinToneTwins). */
+#define VVFP_SKIN_TWINS_LOG_LABEL "Twins and triplets skin tone: "
+static const char *vvfp_skin_twins_line(int game, const void *record, int litter, const char *indent, char *out,
+                                        int size) {
+    static const char *const names[3] = VVFP_SKIN_TONE_TWINS_NAMES;
+    vvfp_skin_get_fn f = (vvfp_skin_get_fn)(void *)vvfp_skin_export("VvfpSkinToneTwins");
+    int noted = f != NULL && record != NULL ? f(game, record) : 0, outcome = noted & 0x0F;
+    if (out == NULL || size <= 0) {
+        return "";
+    }
+    out[0] = '\0';
+    if (outcome < VVFP_SKIN_TONE_TWINS_SAME || outcome > VVFP_SKIN_TONE_TWINS_RANDOM
+        || ((noted & 0x10) != 0 && litter != 2 && litter != 3)) {
+        return out;
+    }
+    if (lstrlenA(indent) + lstrlenA(VVFP_SKIN_TWINS_LOG_LABEL) + lstrlenA(names[outcome - 1]) + 2 < size) {
+        lstrcpyA(out, indent);
+        lstrcatA(out, VVFP_SKIN_TWINS_LOG_LABEL);
+        lstrcatA(out, names[outcome - 1]);
+        lstrcatA(out, "\n");
+    }
+    return out;
+}
 #endif
 
 /* ---- the Change Appearance windows ---------------------------------------------------------------------- */

@@ -147,6 +147,25 @@ if step == "set":
             box.set(gui.skin_tone_choices()[gui.skin_tone_choice_values().index(5)])
             box.event_generate("<<ComboboxSelected>>")
             app.update()
+            # Twins and triplets (the owner, 2026-12-08): three sliders, the chances shown live, a note at 0 0 0.
+            def labels():
+                return {str(w.cget("text")): bool(w.winfo_manager()) for w in walk(window)
+                        if isinstance(w, ttk.Label)}
+            found[key]["twins_labels"] = [t for t in (gui.SKIN_TONE_TWINS_LABEL, *gui.SKIN_TONE_TWINS_SLIDER_LABELS)
+                                          if t in labels()]
+            found[key]["twins_start"] = [t for t in labels() if t.startswith("Chance of each")]
+            for variable in app.skin_tone_twins_vars:
+                variable.set(0)
+            app.update()
+            found[key]["twins_zero"] = [labels().get(gui.SKIN_TONE_TWINS_ALL_ZERO, False),
+                                        [t for t in labels() if t.startswith("Chance of each")]]
+            for variable, value in zip(app.skin_tone_twins_vars, (35, 65, 0)):
+                variable.set(value)
+            app.update()
+            found[key]["twins_set"] = [labels().get(gui.SKIN_TONE_TWINS_ALL_ZERO, False),
+                                       [t for t in labels() if t.startswith("Chance of each")]]
+            found[key]["size"] = [window.winfo_reqwidth(), window.winfo_reqheight()]
+            app._save_settings()                # what letting go of a slider does
         window.close()
         app.update()
         found[key]["closed"] = not window.winfo_exists()
@@ -185,13 +204,17 @@ else:
     import vv_fun_patcher
     out["heathen"] = vv_fun_patcher.heathen_evolution()
     out["skin"] = vv_fun_patcher.skin_tone_preferred()
+    out["twins"] = list(vv_fun_patcher.skin_tone_twins())
     out["replace_written"] = vv_fun_patcher.event_replace_percent()
     app._default_fun_patches()
     out["replace_defaults"] = [app._event_replace(), vv_fun_patcher.event_replace_percent()]
+    out["twins_defaults"] = [list(app._skin_tone_twins()), list(vv_fun_patcher.skin_tone_twins())]
     app._owners_default_fun_patches()
     out["replace_owners"] = [app._event_replace(), vv_fun_patcher.event_replace_percent()]
+    out["twins_owners"] = [list(app._skin_tone_twins()), list(vv_fun_patcher.skin_tone_twins())]
     app._select_all_fun_patches()
     out["replace_select_all"] = app._event_replace()
+    out["twins_select_all"] = list(app._skin_tone_twins())
 app.destroy()
 print(json.dumps(out))
 """
@@ -260,8 +283,9 @@ class PatchSettingsWindows(unittest.TestCase):
                     # the 4K filter: bars or stretch, a choice with no slider, number box or font box
                     self.assertEqual((window["scales"], window["spinboxes"], window["fonts"]), (0, 0, 0))
                 elif key.endswith("_skin_tones"):
-                    # the Preferred skin tone list, and Random inheritance's "Chance of random skin tone" slider
-                    self.assertEqual((window["scales"], window["spinboxes"], window["fonts"]), (1, 0, 1))
+                    # the Preferred skin tone list, Random inheritance's "Chance of random skin tone" slider and the
+                    # three Twins and triplets sliders (the owner, 2026-12-08)
+                    self.assertEqual((window["scales"], window["spinboxes"], window["fonts"]), (4, 0, 1))
                 else:
                     self.assertEqual((window["scales"], window["spinboxes"], window["fonts"]), (0, 0, 1))
         self.assertTrue(self.set["main_enabled"], "the main window is let go when the windows close")
@@ -306,6 +330,29 @@ class PatchSettingsWindows(unittest.TestCase):
         self.assertEqual(len(self.set["found"]["vv4_skin_tones"]["choices"]), 12)
         self.assertEqual(self.set["saved"]["skin_tone_preferred"], 5)
         self.assertEqual(self.read["skin"], 5, "read back and handed to the next patch")
+
+    def test_the_twins_and_triplets_sliders(self):
+        """The owner, 2026-12-08: three sliders 0-100 (Same tone, Each inherits from the parents, Each random), each
+        outcome's chance shown beside them, a note when all three are 0; saved, read back and handed to the next
+        patch; Default Patches 100 0 0, Owner's Defaults 100 100 100, Select All leaves them."""
+        found = self.set["found"]["vv4_skin_tones"]
+        self.assertEqual(found["twins_labels"], ["Twins and triplets", "Same tone", "Each inherits from the parents",
+                                                 "Each random"])
+        self.assertEqual(found["twins_start"], ["Chance of each: 100% / 0% / 0%"])
+        self.assertEqual(found["twins_zero"], [True, ["Chance of each: 100% / 0% / 0%"]],
+                         "all three at 0: the note shows, and Same tone is the only outcome")
+        self.assertEqual(found["twins_set"], [False, ["Chance of each: 35% / 65% / 0%"]])
+        width, height = found["size"]
+        self.assertLess(height, 32767)
+        self.assertLess(height, 900, "the Settings window fits a small screen")
+        self.assertLess(width, 1200)
+        saved = self.set["saved"]
+        self.assertEqual((saved["skin_tone_twins_same"], saved["skin_tone_twins_inherit"],
+                          saved["skin_tone_twins_random"]), (35, 65, 0))
+        self.assertEqual(self.read["twins"], [35, 65, 0], "read back and handed to the next patch")
+        self.assertEqual(self.read["twins_defaults"], [[100, 0, 0], [100, 0, 0]])
+        self.assertEqual(self.read["twins_owners"], [[100, 100, 100], [100, 100, 100]])
+        self.assertEqual(self.read["twins_select_all"], [100, 100, 100])
 
     def test_the_skin_tones_settings_need_the_row_ticked(self):
         self.assertEqual(self.set["skin_button"], [[False, True], [True, False], [False, True]],

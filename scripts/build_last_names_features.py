@@ -110,10 +110,44 @@ FOUNDERS_BEHAVIOR = (
 
 def founders_stock(image: bytes, game: str) -> bytes:
     call, target = FOUNDERS[game]
+    return call_stock(image, call, target, game)
+
+
+def call_stock(image: bytes, call: int, target: int, game: str) -> bytes:
     stock = image[call - 0x400000: call - 0x400000 + 5]
     rel = int.from_bytes(stock[1:], "little", signed=True)
-    assert stock[0] == 0xE8 and call + 5 + rel == target, (game, stock.hex())
+    assert stock[0] == 0xE8 and call + 5 + rel == target, (game, hex(call), stock.hex())
     return stock
+
+
+# The Mausoleum's grave name (the owner, 2026-12-08: "Tell vv to do the same in the mausoleum!!! (Not graves
+# popup)", "And vv4 t[oo]"): the grave draw's three calls of the centred draw (two dark teal copies, then the light
+# one), native/vvfp_last_names, THE MAUSOLEUM.
+MEMORIAL = {"vv4": ((0x43CE9F, 0x43CECA, 0x43CEF2), 0x409BE0), "vv5": ((0x43F76F, 0x43F79A, 0x43F7C2), 0x409EB0)}
+MEMORIAL_GRAVE = {"vv4": "0x43CDF0", "vv5": "0x43F6C0"}
+MEMORIAL_DESCRIPTION = (
+    " In the Mausoleum{shrine}, a grave's name with a last name is shown on two lines: the first name, and the last "
+    "name under it (a last name with a hyphen or of more than one word stays together, and a number such as II stays "
+    "with it); a name without a last name stays on one line. The whole name is always shown, never cut, in the "
+    "game's own font, centered under the grave as before. The graves popup is unchanged."
+)
+MEMORIAL_BEHAVIOR = (
+    "The Mausoleum screen's grave draw ({grave}){shrine} writes a name that has a last name -- a first word, then "
+    "at least one more word that is not only a Roman numeral -- in two lines: the first name, and under it the rest "
+    "(the last name, a hyphenated or many-word one whole, and any numeral), each centered on the stock x with the "
+    "game's own centered draw, color and font (the renderer's: Burweed), for all three copies (the two dark teal "
+    "shadows and the light name). The two lines are one line height less the font's three empty top rows apart (24 "
+    "pixels), centered as a block on the stock line, so they stay on the grave's plinth and under it, clear of the "
+    "dead villager above and the next row's stone below, and the last row still fits the list scrolled to its end. A "
+    "line wider than the grave (140 pixels; only a typed name can be) is broken again at its spaces, at most three "
+    "lines; one word stays whole. A name with no last name is drawn as before. The graves popup (a click on a "
+    "grave) is another screen and is unchanged."
+)
+
+
+def memorial_stock(image: bytes, game: str) -> list[bytes]:
+    calls, target = MEMORIAL[game]
+    return [call_stock(image, call, target, game) for call in calls]
 
 
 def row(game: str, sha: str) -> dict:
@@ -150,9 +184,12 @@ def row(game: str, sha: str) -> dict:
         + (" The Golden Child, whose family is not one of the 50, gets no last name of his family; one the Story / "
            "Cheat Upgrades bring arrives like any other villager." if game == "vv1" else "")
         + (HEATHENS_DESCRIPTION if game == "vv5" else "")
+        + (MEMORIAL_DESCRIPTION.format(
+            shrine=" (and the Heathens' Shrine to the Ancestors)" if game == "vv5" else "") if game in MEMORIAL else "")
         + " **Needs no other patch.**"
     )
     heathens = game == "vv5"
+    shrine = (", which VVFP Heathen Mausoleum.dll's Shrine to the Ancestors shares," if game == "vv5" else "")
     return {
         "id": f"{game}_last_names",
         "enabled": True,
@@ -193,12 +230,17 @@ def row(game: str, sha: str) -> dict:
             "characters.",
             *(HEATHENS_BEHAVIOR if heathens else []),
             *([FOUNDERS_BEHAVIOR] if game in FOUNDERS else []),
+            *([MEMORIAL_BEHAVIOR.format(grave=MEMORIAL_GRAVE[game], shrine=shrine)]
+              if game in MEMORIAL else []),
         ],
         "explicit_non_changes": [
             "No executable byte is patched: the companion detours the naming routine's first instruction at "
             "run time" + (" (and the villager table's load, 0x46FA20)" if heathens else "")
             + (f" and the founders screen's name call ({FOUNDERS[game][0]:#X}, on its own)".replace("0X", "0x")
-               if game in FOUNDERS else "") + ", after verifying "
+               if game in FOUNDERS else "")
+            + (" and the Mausoleum's three grave-name calls ("
+               + ", ".join(f"{c:#X}".replace("0X", "0x") for c in MEMORIAL[game][0]) + ", together, on their own)"
+               if game in MEMORIAL else "") + ", after verifying "
             "it, the routine's push of the list and the creators' calls to it, and changes nothing if any differs.",
             "Villagers who already have names keep them; " + (
                 "when a village is loaded, only a Heathen whose name carries no last name is given one."
@@ -234,6 +276,15 @@ def row(game: str, sha: str) -> dict:
                                "0X", "0x"),
                 "installed_by": "VVFP Last Names.dll, VvfpStartup",
             }] if game in FOUNDERS else []),
+            *([{
+                "va": f"{call:#X}".replace("0X", "0x"),
+                "stock_bytes": stock.hex().upper(),
+                "routine": f"the Mausoleum's grave name, {copy} (call of the centred draw "
+                           f"{MEMORIAL[game][1]:#X}): a name with a last name is drawn in two lines".replace("0X", "0x"),
+                "installed_by": "VVFP Last Names.dll, VvfpStartup",
+            } for call, stock, copy in zip(MEMORIAL[game][0], memorial_stock(image, game),
+                                           ("its first dark teal copy", "its second dark teal copy",
+                                            "the light name"))] if game in MEMORIAL else []),
         ],
         "patches": [],
     }

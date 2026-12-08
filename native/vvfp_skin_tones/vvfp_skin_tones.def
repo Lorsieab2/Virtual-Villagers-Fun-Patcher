@@ -19,6 +19,10 @@ EXPORTS
     VvfpSkinToneInherit=_VvfpSkinToneInherit@24
     VvfpSkinToneNewborn=_VvfpSkinToneNewborn@32
     VvfpSkinToneRandomPercent=_VvfpSkinToneRandomPercent@0
+    VvfpSkinToneTwins=_VvfpSkinToneTwins@8
+    VvfpSkinToneTwinsOutcome=_VvfpSkinToneTwinsOutcome@16
+    VvfpSkinToneExtraBaby=_VvfpSkinToneExtraBaby@40
+    VvfpSkinToneTwinsWeights=_VvfpSkinToneTwinsWeights@0
     VvfpSkinToneRandom=_VvfpSkinToneRandom@16
     VvfpSkinTonePreferred=_VvfpSkinTonePreferred@0
     VvfpSkinToneName=_VvfpSkinToneName@8
