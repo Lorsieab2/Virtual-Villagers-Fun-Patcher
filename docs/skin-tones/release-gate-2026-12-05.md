@@ -104,9 +104,18 @@ says. 7,862 pixels in all, most on the VV4/VV5 BigHeads.
 
     python scripts/skin_gate_lips_brows_2026_12_07.py --images <folder with "Virtual Villagers - <title>/Images"> [--write]
 
-Found by the same audit and left to the owner: untoned blush dots on VV5 female_heads00 row 9 frames 0-3 (a
-cheek is skin, but the dots are as pink as lips); VV3 male_heads row 6 frames 4-5, the white outline above the
-eyes under the headband, left untoned (it was so before these fixes).
+Found by the same audit, and ruled by the owner on 2026-12-07 ("Fix both"): the untoned pink dots on VV5
+female_heads00 row 9 frames 0-3 are blush (skin), and the white highlight under the headband and the white specks
+on the cheeks and chin of VV3 male_heads row 6 are highlights (skin). `scripts/skin_gate_cheeks_highlights_2026_12_07.py`
+puts them in the mark, on those two heads and the same heads grown old (female_heads10 row 9, male_heads_old row 6):
+the blush is a light pink dot low at the front edge of a side or three-quarter view (a pink dot with skin all round
+it is a mouth, and the girl's front frames and her look up keep their lips); a highlight is a near-white piece in
+the skin that touches no iris and no eye white (the eye whites, the red headband and the hair stay). 8 + 8 blush
+pixels and 35 + 21 highlight pixels. Its `--scan` lists what the same rules find on the other rows and the
+other-sex sheets; none was clearly the same thing (the VV5 side views' pink dot at the face's front edge is drawn
+on men too, where it is the mouth), so nothing else changed.
+
+    python scripts/skin_gate_cheeks_highlights_2026_12_07.py --images <folder with "Virtual Villagers - <title>/Images"> [--write]
 
 ## Left to the owner
 
