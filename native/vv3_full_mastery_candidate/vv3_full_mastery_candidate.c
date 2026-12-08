@@ -810,6 +810,321 @@ static int vv3_story_recharge_clicked(HWND dialog) {
 }
 
 
+#include "../shared/village_change_log.h" /* what each Origins purchase changed, in the Births and Conceptions log */
+
+/* ---- Everything an Origins purchase changes is logged (the owner, 2026-12-06: "everything is important and
+   must be logged for everything in all vv and vf games") ----
+
+   The villagers: vv_change_log_begin when the player has confirmed a row that changes them, and
+   vv_change_log_end with the row's name once it has run; the Parentage Export writes the Age, Skills, Likes
+   and dislikes, Health and Job records itself.  The village: one "Village changed" record per Island Event,
+   Barrel of Babies, doubler bought or removed, and Complete / Reset All Collections.  Time Warp and each step
+   of Choose Time Skip Amount: one "Time warp" record.
+
+   The executable does most rows: this menu's dialog confirms the row and returns it, and the payload then
+   makes the change.  So the begin is taken when the dialog has returned a confirmed purchase (before any of
+   the payload's writes).  Some rows end in a result export of this companion (ShowOriginsUpgradeResult,
+   ShowOriginsVillageWideResult); the others -- the Villager Details rows, Full Heal / Cure All and the two
+   Collections rows -- show the payload's own result box with no call back here.  For those, a thread timer
+   set at the confirmation fires in the first message loop after the payload's write (its result box, or the
+   game's own loop): it looks at what the row changes and ends it only when that changed.
+
+   ONLY WHOM THE ROW CHANGED.  The game goes on between the confirmation and the settle, so another villager's
+   everyday change (a year older, health going up or down) must never be written as the row's.  A Villager
+   Details row changes one villager, and the row itself says how (the payload's own writes): Grant Youth makes
+   them younger, Set Age to 18 makes their age exactly 360, Grant Full Mastery leaves every skill 100, Grant
+   Running changes their likes or dislikes -- by however little.  Each villager changed so is written, and no
+   one else (VillagerChangesEndSlots): several, when the player used the row on several before the settle;
+   none, nothing.  The menu's next opening (the Details loop reopens it at once) settles a Details or
+   Collections row the timer missed, the same way; a village-wide row it never settles: only its timer or
+   result, right after the change, can tell what that row changed in everyone.
+
+   The confirmed row is remembered until it is settled: a result for any other row never ends it, a refused
+   or no-change purchase ends nothing.
+   Without the Parentage Export every call does nothing. */
+#define VV3_LOG_GAME 3
+#define VV3_LOG_TECH 0x00582644u        /* the tech points the menus charge */
+#define VV3_LOG_DOUBLERS 0x005824D0u    /* bit 0 the Tech Point Doubler, bit 1 the Food Point Doubler */
+#define VV3_LOG_FOUND 0x0058F438u       /* collectible id's found count at +id*4 (the Collections rows, 52..99) */
+#define VV3_LOG_AGE 0xDC4
+#define VV3_LOG_HEALTH 0xE78
+#define VV3_LOG_SICK 0xE89              /* byte */
+#define VV3_LOG_SKILLS 0xEAC            /* 5 ints */
+#define VV3_LOG_PREF 0xEC0
+#define VV3_LOG_LIKES 0xFB4             /* 3 ints, then the 3 Dislikes at 0xFC0 */
+
+static int vv3_log_ok;                  /* the dialog's Buy was confirmed (not a doubler's Remove) */
+static int vv3_log_row = -1;            /* the confirmed row awaiting its result; -1 none */
+static int vv3_log_detail;              /* 1: a Villager Details row, 0: a Tech row */
+static int vv3_log_tech_before;         /* tech points when it was confirmed */
+static int vv3_log_flag_before;         /* the doubler's bit when it was confirmed */
+static int vv3_log_found_before;        /* collectibles found when it was confirmed */
+static unsigned int vv3_log_sig_before; /* the villagers' changeable fields when it was confirmed */
+static UINT_PTR vv3_log_timer;          /* the settle timer, 0 none */
+/* Each record's age, skills, likes and dislikes when a Villager Details row was confirmed (vv3_log_target). */
+static struct {
+    int active;
+    int age;
+    int skills[5];
+    int prefs[6];
+} vv3_log_before[256];
+static unsigned int vv3_log_before_bound;
+
+/* The rows' names as the player sees them on the buttons (English). */
+static const char *vv3_log_name(int is_detail, int row) {
+    if (is_detail) {
+        return row >= 0 && row < 4 ? detail_names[row] : NULL;
+    }
+    return row >= 0 && row < (int)(sizeof tech_names / sizeof tech_names[0]) ? tech_names[row] : NULL;
+}
+
+/* A fingerprint of every occupied record's fields the villager rows change (the Parentage Export's own:
+   age, health, sickness, skills, job, likes and dislikes), to tell whether a row the payload runs changed
+   anything. */
+static unsigned int vv3_log_villager_sig(void) {
+    unsigned int bound = *(volatile unsigned int *)(UINT_PTR)VV3_SLOT_BOUND_PTR;
+    const unsigned char *rec;
+    unsigned int h = 2166136261u, i;
+    int k;
+    if (vv3_population_manager() == 0u || bound == 0u || bound > 256u) {
+        return 0u;
+    }
+    rec = (const unsigned char *)(UINT_PTR)VV3_RECORD_BASE;
+    for (i = 0; i < bound; ++i, rec += VV3_RECORD_STRIDE) {
+        int fields[16];
+        const unsigned char *p = (const unsigned char *)fields;
+        if (rec[VV3_OFF_ACTIVE] == 0) {
+            continue;
+        }
+        fields[0] = (int)i;
+        fields[1] = *(const int *)(rec + VV3_LOG_AGE);
+        fields[2] = *(const int *)(rec + VV3_LOG_HEALTH);
+        fields[3] = rec[VV3_LOG_SICK];
+        fields[4] = *(const int *)(rec + VV3_LOG_PREF);
+        for (k = 0; k < 5; ++k) {
+            fields[5 + k] = *(const int *)(rec + VV3_LOG_SKILLS + 4 * k);
+        }
+        for (k = 0; k < 6; ++k) {
+            fields[10 + k] = *(const int *)(rec + VV3_LOG_LIKES + 4 * k);
+        }
+        for (k = 0; k < (int)sizeof fields; ++k) {
+            h = (h ^ p[k]) * 16777619u;
+        }
+    }
+    return h;
+}
+
+/* The fields a Villager Details row changes, of every record, as they are now. */
+static void vv3_log_keep_records(void) {
+    unsigned int bound = *(volatile unsigned int *)(UINT_PTR)VV3_SLOT_BOUND_PTR;
+    const unsigned char *rec = (const unsigned char *)(UINT_PTR)VV3_RECORD_BASE;
+    unsigned int i;
+    int k;
+    vv3_log_before_bound = 0u;
+    if (vv3_population_manager() == 0u || bound == 0u || bound > 256u) {
+        return;
+    }
+    for (i = 0; i < bound; ++i, rec += VV3_RECORD_STRIDE) {
+        vv3_log_before[i].active = rec[VV3_OFF_ACTIVE] != 0;
+        vv3_log_before[i].age = *(const int *)(rec + VV3_LOG_AGE);
+        for (k = 0; k < 5; ++k) {
+            vv3_log_before[i].skills[k] = *(const int *)(rec + VV3_LOG_SKILLS + 4 * k);
+        }
+        for (k = 0; k < 6; ++k) {
+            vv3_log_before[i].prefs[k] = *(const int *)(rec + VV3_LOG_LIKES + 4 * k);
+        }
+    }
+    vv3_log_before_bound = bound;
+}
+
+/* The records Villager Details row `row` changed, as the payload changes them (any amount), into `slots`:
+   Grant Youth (0) younger; Grant Full Mastery (1) every skill 100 and one of them changed; Grant Running (2)
+   its likes or dislikes changed; Set Age to 18 (3) its age now 360 and not before.  How many (0: none). */
+static int vv3_log_targets(int row, int *slots) {
+    unsigned int bound = *(volatile unsigned int *)(UINT_PTR)VV3_SLOT_BOUND_PTR;
+    const unsigned char *rec = (const unsigned char *)(UINT_PTR)VV3_RECORD_BASE;
+    unsigned int i;
+    int k, found = 0;
+    if (vv3_log_before_bound == 0u || bound != vv3_log_before_bound || vv3_population_manager() == 0u) {
+        return 0;
+    }
+    for (i = 0; i < bound; ++i, rec += VV3_RECORD_STRIDE) {
+        int age = *(const int *)(rec + VV3_LOG_AGE);
+        int grew = age - vv3_log_before[i].age;
+        int mastered = 1, raised = 0, prefs = 0;
+        if (!vv3_log_before[i].active || rec[VV3_OFF_ACTIVE] == 0) {
+            continue;
+        }
+        for (k = 0; k < 5; ++k) {
+            int skill = *(const int *)(rec + VV3_LOG_SKILLS + 4 * k);
+            mastered &= skill == 100;
+            raised |= skill != vv3_log_before[i].skills[k];
+        }
+        for (k = 0; k < 6; ++k) {
+            prefs |= *(const int *)(rec + VV3_LOG_LIKES + 4 * k) != vv3_log_before[i].prefs[k];
+        }
+        if (row == 0 ? grew < 0
+            : row == 1 ? mastered && raised
+            : row == 2 ? prefs
+            : row == 3 && age == 360 && vv3_log_before[i].age != 360) {
+            slots[found++] = (int)i;
+        }
+    }
+    return found;
+}
+
+/* End a confirmed row: a Villager Details row writes only the villagers it changed (nothing when none did);
+   a village-wide row, everyone. */
+static void vv3_log_end(int is_detail, int row) {
+    if (is_detail) {
+        static int slots[256];
+        int count = vv3_log_targets(row, slots);
+        vv_change_log_end_slots(VV3_LOG_GAME, vv3_log_name(is_detail, row), slots, count);  /* 0: forgets */
+        return;
+    }
+    vv_change_log_end(VV3_LOG_GAME, vv3_log_name(is_detail, row));
+}
+
+/* The collectibles found (ids 52..99, the ones the Collections rows set and clear). */
+static int vv3_log_found(void) {
+    int id, n = 0;
+    for (id = 52; id < 100; ++id) {
+        n += *(volatile int *)(UINT_PTR)(VV3_LOG_FOUND + 4u * (unsigned int)id) != 0;
+    }
+    return n;
+}
+
+/* 1 when (is_detail, row) is the confirmed row awaiting its result; it is forgotten either way. */
+static int vv3_log_take(int is_detail, int row) {
+    int match = vv3_log_row >= 0 && vv3_log_row == row && vv3_log_detail == is_detail;
+    if (match) {
+        vv3_log_row = -1;
+        if (vv3_log_timer != 0) {
+            KillTimer(NULL, vv3_log_timer);
+            vv3_log_timer = 0;
+        }
+    }
+    return match;
+}
+
+/* The confirmed row's result: it ran, so what it changed in the villagers is written. */
+static void vv3_log_villagers_changed(int is_detail, int row) {
+    if (vv3_log_take(is_detail, row)) {
+        vv3_log_end(is_detail, row);
+    }
+}
+
+/* One "Village changed" record: `what` (lines), the tech points spent when they changed, the row. */
+static void vv3_log_village(int row, const char *what, int tech_before, int with_tech) {
+    char lines[384];
+    char line[128];
+    int now = *(volatile int *)(UINT_PTR)VV3_LOG_TECH;
+    lstrcpyA(lines, what);
+    if (with_tech && now != tech_before) {
+        wsprintfA(line, "  Tech points: %d -> %d\n", tech_before, now);
+        lstrcatA(lines, line);
+    }
+    wsprintfA(line, "  Changed by: %s\n", vv3_log_name(0, row));
+    lstrcatA(lines, line);
+    vv_change_log_village(VV3_LOG_GAME, VV_KIND_VILLAGE, lines);
+}
+
+/* Island Event, Barrel of Babies or a doubler bought ("<row> completed."). */
+static void vv3_log_village_bought(int row) {
+    char what[128];
+    int now;
+    if (!vv3_log_take(0, row)) {
+        return;
+    }
+    if (row == 1 || row == 2) {
+        wsprintfA(what, "  %s: on its way\n", vv3_log_name(0, row));
+    } else {
+        now = (*(volatile int *)(UINT_PTR)VV3_LOG_DOUBLERS & (row == 3 ? 1 : 2)) != 0;
+        wsprintfA(what, "  %s: %s -> %s\n", vv3_log_name(0, row), vv3_log_flag_before ? "on" : "off",
+                  now ? "on" : "off");
+    }
+    vv3_log_village(row, what, vv3_log_tech_before, 1);
+}
+
+/* A doubler removed ("<row> was removed."): the payload cleared its bit (it is only reached for an owned
+   doubler, with no confirmation and no charge). */
+static void vv3_log_village_removed(int row) {
+    char what[128];
+    wsprintfA(what, "  %s: on -> off\n", vv3_log_name(0, row));
+    vv3_log_village(row, what, 0, 0);
+}
+
+/* The rows whose result the payload shows itself: settled by what they change.  `reopened`: the menu's next
+   opening, which never settles a village-wide row (see above). */
+static void vv3_log_settle(int reopened) {
+    int row = vv3_log_row;
+    int is_detail = vv3_log_detail;
+    if (vv3_log_timer != 0) {
+        KillTimer(NULL, vv3_log_timer);
+        vv3_log_timer = 0;
+    }
+    if (row < 0) {
+        return;
+    }
+    vv3_log_row = -1;
+    if (is_detail || (row >= 5 && row <= 8)) {
+        if (reopened && !is_detail) {
+            vv_change_log_end(VV3_LOG_GAME, NULL);          /* forgets the copy, writes nothing */
+        } else if (vv3_log_villager_sig() != vv3_log_sig_before) {
+            vv3_log_end(is_detail, row);
+        } else {
+            vv_change_log_end(VV3_LOG_GAME, NULL);
+        }
+    } else if (row == 9 || row == 10) {
+        int found = vv3_log_found();
+        if (found != vv3_log_found_before) {
+            char what[96];
+            wsprintfA(what, "  Collectibles found: %d -> %d\n", vv3_log_found_before, found);
+            vv3_log_village(row, what, vv3_log_tech_before, 1);
+        }
+    }
+    /* Island Event, Barrel of Babies and the doublers log only from their own result codes. */
+}
+
+static VOID CALLBACK vv3_log_timer_proc(HWND window, UINT message, UINT_PTR id, DWORD time) {
+    (void)window;
+    (void)message;
+    (void)time;
+    KillTimer(NULL, id);
+    if (id == vv3_log_timer) {
+        vv3_log_timer = 0;
+        vv3_log_settle(0);
+    }
+}
+
+/* The dialog returned a confirmed purchase of (is_detail, row): nothing has changed yet. */
+static void vv3_log_confirmed(int is_detail, int row) {
+    vv3_log_row = -1;
+    if (vv3_log_name(is_detail, row) == NULL) {
+        return;
+    }
+    if (!is_detail && (row == 0 || row > 10)) {
+        return;     /* Time Warp, the Equal Division / skill preference rows (their own begin), Change Appearance for All */
+    }
+    vv3_log_detail = is_detail;
+    vv3_log_row = row;
+    vv3_log_tech_before = *(volatile int *)(UINT_PTR)VV3_LOG_TECH;
+    vv3_log_flag_before = !is_detail && (row == 3 || row == 4)
+        && (*(volatile int *)(UINT_PTR)VV3_LOG_DOUBLERS & (row == 3 ? 1 : 2)) != 0;
+    vv3_log_found_before = !is_detail && (row == 9 || row == 10) ? vv3_log_found() : 0;
+    vv3_log_sig_before = 0u;
+    if (is_detail || (row >= 5 && row <= 8)) {
+        vv3_log_sig_before = vv3_log_villager_sig();
+        if (is_detail) {
+            vv3_log_keep_records();
+        }
+        vv_change_log_begin(VV3_LOG_GAME);
+    }
+    /* Every row: a refusal the payload shows itself ("Not enough tech points.") is settled there too. */
+    vv3_log_timer = SetTimer(NULL, 0, USER_TIMER_MINIMUM, vv3_log_timer_proc);
+}
+
+
 static INT_PTR CALLBACK upgrade_dialog(
     HWND window,
     UINT message,
@@ -824,6 +1139,7 @@ static INT_PTR CALLBACK upgrade_dialog(
         int villager_menu = (lparam & STATE_VILLAGER) != 0;
         s_villager_menu = villager_menu;
         s_dialog_state = (int)lparam;
+        vv3_log_ok = 0;
         int row_count = villager_menu
             ? 5
             : ((lparam & STATE_RUNNING_ONLY) != 0
@@ -968,6 +1284,7 @@ static INT_PTR CALLBACK upgrade_dialog(
                     prompt,
                     s_villager_menu ? "Villager Upgrades" : "Origins Upgrades",
                     MB_OKCANCEL | MB_ICONQUESTION | MB_TOPMOST) == IDOK) {
+                vv3_log_ok = 1;          /* a purchase, confirmed (show_upgrade_menu begins its log) */
                 EndDialog(window, (INT_PTR)row);
             }
             return TRUE;
@@ -990,6 +1307,9 @@ static int show_upgrade_menu(int villager_menu, int dialog_state) {
             ? IDD_ORIGINS_FULL_MASTERY
             : IDD_ORIGINS_TECH);
     int result;
+    /* A row confirmed at the last opening is settled before anything else
+       (the Villager Details menu reopens right after its row ran). */
+    vv3_log_settle(1);
     /* Story / Cheat Upgrades: this game has no per-frame companion tick, so
        the companion is installed here, before any price is shown or charged
        (every purchase and the Pick Island Event go through this menu). */
@@ -1009,6 +1329,12 @@ static int show_upgrade_menu(int villager_menu, int dialog_state) {
         upgrade_dialog,
         dialog_state
     );
+    /* Before any of the payload's writes for this row: the villagers as they
+       are, and the tech points, doubler and collectibles for the village's. */
+    if (result >= 0 && vv3_log_ok) {
+        vv3_log_confirmed(villager_menu, result);
+    }
+    vv3_log_ok = 0;
     /* Clear All Skill Preferences and Check Highest Skill: confirmed in the
        dialog, run here (the payload cannot route rows past 13), and the menu
        closes as it does after Equal Division of Labor. */
@@ -3012,6 +3338,23 @@ __declspec(dllexport) int __stdcall ShowOriginsUpgradeResult(int code) {
     default:
         return 0;
     }
+    /* What the row changed is logged (vv3_log_confirmed): the village's rows
+       bought, a doubler removed, and Grant Running's free Running dislike
+       clear.  A refusal or no-change result ends its row with nothing. */
+    switch (code) {
+    case 1: vv3_log_village_bought(1); break;              /* Island Event */
+    case 7: vv3_log_village_bought(2); break;              /* Barrel of Babies */
+    case 2: vv3_log_village_bought(3); break;              /* Tech Point Doubler */
+    case 3: vv3_log_village_bought(4); break;              /* Food Point Doubler */
+    case 4: vv3_log_village_removed(3); break;
+    case 5: vv3_log_village_removed(4); break;
+    case 6: vv3_log_take(0, 2); break;
+    case 8: vv3_log_take(0, 9); break;
+    case 9: vv3_log_take(0, 10); break;
+    case 10: vv3_log_take(0, 1); break;
+    case 21: vv3_log_villagers_changed(1, 2); break;      /* its Running dislike was removed */
+    default: vv3_log_take(1, 2); break;                    /* 20, 22: nothing changed */
+    }
     MessageBoxA(GetForegroundWindow(), message, title,
                 MB_OK | MB_ICONINFORMATION | MB_TOPMOST | MB_SETFOREGROUND);
     return 0;
@@ -3026,6 +3369,14 @@ static const char *villagers_word(unsigned int n) {
 __declspec(dllexport) int __stdcall ShowOriginsVillageWideResult(int command) {
     char message[512];
     char line[160];
+    /* The payload's village-wide walker has run when PrepareOriginsVillageWide
+       counted a change (else it refunded and skipped it). */
+    if (command == VW_RUNNING ? vw_granted + vw_removed != 0
+        : (command == VW_MASTERY || command == VW_AGE) && vw_granted != 0) {
+        vv3_log_villagers_changed(0, command);
+    } else {
+        vv3_log_take(0, command);
+    }
     if (command == VW_RUNNING) {
         if (vw_granted == 0 && vw_removed == 0) {
             lstrcpyA(message, "Everyone already likes running, or has full Likes slots. "
@@ -3129,6 +3480,9 @@ __declspec(dllexport) int __stdcall EqualDivisionOfLabor(int includeParenting) {
                     MB_OK | MB_ICONINFORMATION | MB_TOPMOST | MB_SETFOREGROUND);
         return 0;
     }
+    /* Confirmed and affordable: the villagers as they are now, for the
+       records of what this changes (its skill resets included). */
+    vv_change_log_begin(VV3_LOG_GAME);
     *tech -= vvfp_story_price(3, EDL_COST);
 
     /* Second pass: the seats per profession are the per-sex round-robin's
@@ -3165,6 +3519,7 @@ __declspec(dllexport) int __stdcall EqualDivisionOfLabor(int includeParenting) {
         *(int *)(ed_who[i] + VV3_PREF) = skill;
         if (ed_group[i]) per_f[skill]++; else per_m[skill]++;
     }
+    vv_change_log_end(VV3_LOG_GAME, vv3_log_name(0, includeParenting ? 11 : 12));
 
     /* Build the OFFICIAL-sheet success message.  Professions print in the sheet's
        order Farming, Building, Research, Healing[, Breeding]; their +0xEC0 indices
@@ -3244,6 +3599,9 @@ int __stdcall ClearAllSkillPreferences(void) {
                     MB_OK | MB_ICONINFORMATION | MB_TOPMOST | MB_SETFOREGROUND);
         return 0;
     }
+    /* Confirmed and affordable: the villagers as they are now, for the
+       records of what this changes (its skill resets included). */
+    vv_change_log_begin(VV3_LOG_GAME);
     for (i = 0, r = rec; i < slots; ++i, r += VV3_STRIDE) {
         if (r[VV3_ACTIVE] == 0) continue;
         if (r[VV3_CHIEF] != 0) continue;
@@ -3260,6 +3618,9 @@ int __stdcall ClearAllSkillPreferences(void) {
         return 0;
     }
     if (to_clear == 0) {
+        if (repaired > 0) {
+            vv_change_log_end(VV3_LOG_GAME, vv3_log_name(0, VV3_ROW_CLEAR_PREFS));   /* the skill resets stay */
+        }
         vv3_skill_rows_no_change(
             "Every villager's skill preference is already cleared. "
             "No tech points have been deducted.", repaired);
@@ -3275,6 +3636,7 @@ int __stdcall ClearAllSkillPreferences(void) {
             cleared++;
         }
     }
+    vv_change_log_end(VV3_LOG_GAME, vv3_log_name(0, VV3_ROW_CLEAR_PREFS));
 
     wsprintfA(message, "Cleared %u %s Skill Preferences.",
               cleared, villagers_possessive(cleared));
@@ -3344,6 +3706,8 @@ int __stdcall CheckHighestSkill(int includeParenting) {
                     MB_OK | MB_ICONINFORMATION | MB_TOPMOST | MB_SETFOREGROUND);
         return 0;
     }
+    /* Confirmed and affordable: the villagers as they are now (as above). */
+    vv_change_log_begin(VV3_LOG_GAME);
     for (i = 0, r = rec; i < slots; ++i, r += VV3_STRIDE) {
         int best;
         if (r[VV3_ACTIVE] == 0) continue;
@@ -3362,6 +3726,10 @@ int __stdcall CheckHighestSkill(int includeParenting) {
         return 0;
     }
     if (changes == 0) {
+        if (repaired > 0) {
+            vv_change_log_end(VV3_LOG_GAME, vv3_log_name(0, includeParenting ? VV3_ROW_HIGHEST_PARENTING
+                                                                             : VV3_ROW_HIGHEST_NO_PARENTING));
+        }
         vv3_skill_rows_no_change(
             "Every villager already has their highest skill checked. "
             "No tech points have been deducted.", repaired);
@@ -3383,6 +3751,8 @@ int __stdcall CheckHighestSkill(int includeParenting) {
         changed++;
     }
 #undef VV3_HIGHEST_SKILL
+    vv_change_log_end(VV3_LOG_GAME, vv3_log_name(0, includeParenting ? VV3_ROW_HIGHEST_PARENTING
+                                                                     : VV3_ROW_HIGHEST_NO_PARENTING));
 
     wsprintfA(message, "Set %u %s Job Preferences.",
               changed, villagers_possessive(changed));
@@ -3880,6 +4250,43 @@ static const char *vv3_speed_name(int speed) {
     }
 }
 
+/* The speed's English name for the "Time warp" record (vv3_speed_name above is the player's language). */
+static const char *vv3_log_speed(int speed) {
+    switch (speed) {
+    case VV3_TW_SPEED_SLOW:   return "slow";
+    case VV3_TW_SPEED_NORMAL: return "normal";
+    case VV3_TW_SPEED_FAST:   return "fast";
+    default:                  return "unknown";
+    }
+}
+
+/* The moment the game's world clock is read at, in the game's own time() count: seconds since
+   1970-01-01 UTC (the C library's time(), which this system time is). */
+static int vv3_log_now(void) {
+    FILETIME ft;
+    ULARGE_INTEGER t;
+    GetSystemTimeAsFileTime(&ft);
+    t.LowPart = ft.dwLowDateTime;
+    t.HighPart = ft.dwHighDateTime;
+    return (int)((t.QuadPart - 116444736000000000ULL) / 10000000ULL);
+}
+
+/* The world clock in seconds, as the game computes it: its clock routine 0x403330 calls time() (0x403336 ->
+   0x46ECAA) and returns difftime(now, [0x004A4210]) (0x40336D -> 0x46F48E, a plain subtraction) truncated
+   to an int (0x46EF58) -- `now` less the epoch the Time Warp moves.  Read at one `now` before and after the
+   move, so the two differ by exactly what the warp moved the epoch. */
+static int vv3_log_world_clock(int now) {
+    return now - *(int *)(UINT_PTR)VV3_TW_TIME_EPOCH_VA;
+}
+
+/* One "Time warp" record: `years` at `speed`, the world clock `before` -> `after` seconds. */
+static void vv3_log_time_warp(int years, int speed, int before, int after, const char *changed_by) {
+    char lines[256];
+    wsprintfA(lines, "  Time: %d years (%s speed)\n  World clock: %d -> %d (seconds)\n  Changed by: %s\n",
+              years, vv3_log_speed(speed), before, after, changed_by);
+    vv_change_log_village(VV3_LOG_GAME, VV_KIND_TIME_WARP, lines);
+}
+
 /* The manager, and the speed field on it.  Reads the singleton POINTER rather
    than calling the lazy getter at 0x428B60, for the same reason the pending-row
    probe above does: the getter constructs a manager when there is none, and a
@@ -3965,6 +4372,7 @@ static int __stdcall vv3_story_time_skip_step(int years) {
     unsigned int bound = *(volatile unsigned int *)(UINT_PTR)VV3_SLOT_BOUND_PTR;
     unsigned char *base = (unsigned char *)(UINT_PTR)VV3_RECORD_BASE;
     int speed, step;
+    int now, clock_before;
     unsigned int i;
     if (speed_field == 0 || years <= 0) {
         return 0;
@@ -3977,9 +4385,13 @@ static int __stdcall vv3_story_time_skip_step(int years) {
     if (step > years) {
         step = years;
     }
+    now = vv3_log_now();
+    clock_before = vv3_log_world_clock(now);
     if (vv3_time_warp_apply(speed, step) <= 0) {
         return 0;
     }
+    /* Each step is one Time Warp: one "Time warp" record. */
+    vv3_log_time_warp(step, speed, clock_before, vv3_log_world_clock(now), "Choose Time Skip Amount");
     vv3_skip_watch = -1;
     for (i = 0; i < bound; ++i) {      /* bound is 1-256: the apply refused any other */
         unsigned char *rec = base + i * VV3_RECORD_STRIDE;
@@ -4056,6 +4468,7 @@ int __stdcall ShowVV3TimeWarp(int cost) {
     int *tech = (int *)(UINT_PTR)VV3_TW_TECH_POINTS_VA;
     char cost_text[16];
     int speed, years;
+    int now, clock_before;
 
     if (speed_field == 0) {
         MessageBoxA(owner,
@@ -4092,6 +4505,8 @@ int __stdcall ShowVV3TimeWarp(int cost) {
                     MB_OK | MB_ICONINFORMATION | MB_TOPMOST | MB_SETFOREGROUND);
         return VV3_TW_REFUSED;
     }
+    now = vv3_log_now();
+    clock_before = vv3_log_world_clock(now);
     if (vv3_time_warp_apply(speed, years) <= 0) {
         MessageBoxA(owner,
                     "Time Warp could not reach the village records. No tech "
@@ -4100,6 +4515,8 @@ int __stdcall ShowVV3TimeWarp(int cost) {
         return VV3_TW_REFUSED;
     }
     *tech -= cost;
+    /* One "Time warp" record; its aging is the warp itself, not a villager record. */
+    vv3_log_time_warp(years, speed, clock_before, vv3_log_world_clock(now), "Time Warp");
     wsprintfA(message, "Advanced %d years.", years);
     MessageBoxA(owner, message, TITLE,
                 MB_OK | MB_ICONINFORMATION | MB_TOPMOST | MB_SETFOREGROUND);

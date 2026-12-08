@@ -1500,8 +1500,12 @@ static void vv4_br_cancel(void) {
 static int vv4_br_price(void) {
     return vvfp_story_price(4, VV4_BARREL_PRICE);
 }
+static void vv4_log_barrel_refunded(int price);   /* with the Origins records, below */
 static void vv4_br_withdrawn(void) {
+    int price = vv4_br_price();
     vv_paid_withdrawn(4, vv_captured_save_slot());
+    /* vv_br_due has just canceled the Barrel and given its price back: one "Village changed" record. */
+    vv4_log_barrel_refunded(price > 0 ? price : 0);
 }
 static const vv_barrel_refund_game VV4_BARREL_REFUND = {
     4, 0x467610u, 0x43FA4Au, (volatile int *)(UINT_PTR)0x004D6F88u,
@@ -1854,6 +1858,171 @@ static const char *vv4_row_name(int villager_menu, int row) {
         wsprintfA(stem, "vvfp.origins/vv4_origins_icons.g_tech_names.%d", row);
         return vvfp_tr(stem, g_tech_names[row], 0);
     }
+}
+
+/* The row's English name, as the logs give it (never translated); NULL past the end of the table or for an
+   empty row. */
+static const char *vv4_row_english(int villager_menu, int row) {
+    const char *name;
+    if (row < 0 || row >= (villager_menu ? VV4_ARRAY_LEN(g_villager_names) : VV4_ARRAY_LEN(g_tech_names))) {
+        return NULL;
+    }
+    name = villager_menu ? g_villager_names[row] : g_tech_names[row];
+    return name[0] != '\0' ? name : NULL;
+}
+
+#include "../shared/village_change_log.h" /* what each Origins purchase changed, in the Births and Conceptions log */
+
+/* ---- Everything an Origins purchase changes is logged (the owner, 2026-12-06: "everything is important and
+   must be logged for everything in all vv and vf games") ----
+
+   The villagers: vv_change_log_begin when the player has confirmed a row that changes them, and
+   vv_change_log_end with the row's name once its result says it ran; the Parentage Export writes the Age,
+   Skills, Likes and dislikes, Health and Job records itself.  The executable does most of these rows (its
+   menu code, build_vv4_origins_feature.py), so the begin is taken where this companion confirms the row --
+   the menu's standard prompt (upgrade_dialog) or the village-wide prompt (ConfirmOriginsVillageWide), before
+   any write -- and the end in the row's result: ShowOriginsUpgradeMessage ("Purchased."),
+   ShowOriginsCureResult, ShowOriginsVillageWideResult, the Equal Division apply.  The village: one "Village
+   changed" record per Island Event, Barrel of Babies, doubler bought or removed, Complete / Reset All
+   Collections and Barrel refunded.  Time Warp and each step of Choose Time Skip Amount: one "Time warp"
+   record.
+
+   The confirmed row is remembered until its own result arrives: a result for any other row, or one that
+   says nothing ran ("Not enough tech points.", nothing to change), never ends it, and the next confirmation
+   replaces it.  Without the Parentage Export every call does nothing. */
+#define VV4_LOG_GAME 4
+#define VV4_LOG_TECH_VA 0x4D6F88u        /* the village's tech points (the menus' own afford checks) */
+#define VV4_LOG_DOUBLERS_VA 0x4D6E10u    /* bit 0 Tech Point Doubler, bit 1 Food Point Doubler (the payload's) */
+
+static int vv4_log_row = -1;             /* the confirmed row awaiting its result; -1 none */
+static int vv4_log_detail;               /* 1: a Villager Details row, 0: a Tech row */
+static int vv4_log_tech_before;          /* tech points when it was confirmed */
+static int vv4_log_flag_before;          /* the doubler's flag when it was confirmed */
+
+static int vv4_log_tech(void) {
+    return *(volatile int *)(UINT_PTR)VV4_LOG_TECH_VA;
+}
+
+static int vv4_log_doubler(int row) {
+    return (*(volatile unsigned int *)(UINT_PTR)VV4_LOG_DOUBLERS_VA & (row == 3 ? 1u : 2u)) != 0;
+}
+
+/* The rows' names as the player sees them on the buttons (English). */
+static const char *vv4_log_name(int is_detail, int row) {
+    static const char *const wide[3] = {
+        "Grant Running to All Villagers", "Grant Full Mastery to All Villagers", "All Villagers are Exactly 18"
+    };
+    if (is_detail) {
+        return row < 4 ? vv4_row_english(1, row) : NULL;
+    }
+    if (row >= 6 && row <= 8) {
+        return wide[row - 6];
+    }
+    return vv4_row_english(0, row);
+}
+
+/* The player confirmed (is_detail, row): nothing has changed yet. */
+static void vv4_log_confirmed(int is_detail, int row) {
+    vv4_log_row = -1;
+    if (vv4_log_name(is_detail, row) == NULL
+        || (!is_detail && (row == 0 || row >= 13))) {
+        return;          /* Time Warp (its own record), the skill-preference rows (their own), Change Appearance */
+    }
+    vv4_log_detail = is_detail;
+    vv4_log_row = row;
+    vv4_log_tech_before = vv4_log_tech();
+    vv4_log_flag_before = !is_detail && (row == 3 || row == 4) ? vv4_log_doubler(row) : 0;
+    if (!is_detail && ((row >= 1 && row <= 4) || row == 9 || row == 10)) {
+        return;                          /* the village's own rows: no villager changes */
+    }
+    vv_change_log_begin(VV4_LOG_GAME);
+}
+
+/* 1 when (is_detail, row) is the confirmed row awaiting its result; it is forgotten either way. */
+static int vv4_log_take(int is_detail, int row) {
+    int match = vv4_log_row >= 0 && vv4_log_row == row && vv4_log_detail == is_detail;
+    if (match) {
+        vv4_log_row = -1;
+    }
+    return match;
+}
+
+/* The confirmed row's result: it ran, so what it changed in the villagers is written. */
+static void vv4_log_villagers_changed(int is_detail, int row) {
+    if (vv4_log_take(is_detail, row)) {
+        vv_change_log_end(VV4_LOG_GAME, vv4_log_name(is_detail, row));
+    }
+}
+
+/* A change made with no purchase (a corrupted skill reset, a Running dislike cleared, both free): the
+   villagers as they are now (vv4_log_free_begin), the change, then what it changed (vv4_log_free_end),
+   "Changed by: <the row's name>".  Nothing confirmed before it awaits a result any more. */
+static void vv4_log_free_begin(void) {
+    vv4_log_row = -1;
+    vv_change_log_begin(VV4_LOG_GAME);
+}
+
+static void vv4_log_free_end(int is_detail, int row) {
+    vv_change_log_end(VV4_LOG_GAME, vv4_log_name(is_detail, row));
+}
+
+/* One "Village changed" record: `what` (lines), the tech points when they changed, the row's name. */
+static void vv4_log_village(const char *name, const char *what, int tech_before, int with_tech) {
+    char lines[384];
+    char line[128];
+    lstrcpyA(lines, what);
+    if (with_tech && vv4_log_tech() != tech_before) {
+        wsprintfA(line, "  Tech points: %d -> %d\n", tech_before, vv4_log_tech());
+        lstrcatA(lines, line);
+    }
+    wsprintfA(line, "  Changed by: %s\n", name);
+    lstrcatA(lines, line);
+    vv_change_log_village(VV4_LOG_GAME, VV_KIND_VILLAGE, lines);
+}
+
+/* Island Event, Barrel of Babies or a doubler bought ("Purchased."). */
+static void vv4_log_village_bought(int row) {
+    char what[128];
+    if (!vv4_log_take(0, row)) {
+        return;
+    }
+    if (row == 1 || row == 2) {
+        wsprintfA(what, "  %s: on its way\n", vv4_log_name(0, row));
+    } else {
+        wsprintfA(what, "  %s: %s -> %s\n", vv4_log_name(0, row), vv4_log_flag_before ? "on" : "off",
+                  vv4_log_doubler(row) ? "on" : "off");
+    }
+    vv4_log_village(vv4_log_name(0, row), what, vv4_log_tech_before, 1);
+}
+
+/* A doubler removed ("Removed."): the payload cleared its bit (it is only reached for an owned doubler,
+   with no confirmation and no charge). */
+static void vv4_log_village_removed(int row) {
+    char what[128];
+    wsprintfA(what, "  %s: on -> off\n", vv4_log_name(0, row));
+    vv4_log_village(vv4_log_name(0, row), what, 0, 0);
+}
+
+/* Complete / Reset All Collections (rows 9 / 10) changed the collectibles found `before` -> `after`; the
+   payload charged before the apply, so the tech points are read against the confirmation's. */
+static void vv4_log_collections(int row, int before, int after) {
+    char what[96];
+    int confirmed = vv4_log_take(0, row);
+    wsprintfA(what, "  Collectibles found: %d -> %d\n", before, after);
+    vv4_log_village(vv4_log_name(0, row), what, vv4_log_tech_before, confirmed);
+}
+
+/* A Barrel of Babies that could never arrive was canceled and its `price` given back
+   (native/shared/barrel_refund.h: the tech points already hold the refund). */
+static void vv4_log_barrel_refunded(int price) {
+    vv4_log_village("Barrel of Babies", "  Barrel of Babies: on its way -> canceled (nobody left to receive it)\n",
+                    vv4_log_tech() - price, 1);
+}
+
+/* What a skill-preference row changed in the villagers, "Changed by: <the row's English name>". */
+static void vv4_log_prefs(int kind) {
+    /* kind 0 / 1 / 2 (SP_CLEAR / SP_HIGHEST_P / SP_HIGHEST_NP below) is row 13 / 14 / 15 */
+    vv_change_log_end(VV4_LOG_GAME, vv4_row_english(0, 13 + (kind >= 0 && kind <= 2 ? kind : 2)));
 }
 
 /* A buy prompt for `name` (already its own row's translation) at `price` (shown as 0 while Story / Cheat Upgrades are free): the name and the
@@ -2312,7 +2481,9 @@ static INT_PTR CALLBACK upgrade_dialog(
                         char *p = msg + wsprintfA(msg,
                             "This villager is already fully mastered. "
                             "No tech points have been deducted.");
+                        vv4_log_free_begin();          /* the reset is a change: logged */
                         vv4_reset_line(p, vv4_repair_skills(detail_rec, 1));
+                        vv4_log_free_end(1, 1);
                         g_villager_mask |= (1 << 1);
                         MessageBoxA(window, msg, "Villager Upgrades",
                                     MB_OK | MB_ICONINFORMATION | VV_MB_FRONT);
@@ -2333,7 +2504,9 @@ static INT_PTR CALLBACK upgrade_dialog(
                     if ((g_villager_mask & 0x2000) != 0) {
                         /* Likes are full but there is a Running dislike: clear
                            it (free) and report, matching Grant Running to All. */
+                        vv4_log_free_begin();
                         vv4_remove_detail_running_dislike();
+                        vv4_log_free_end(1, 2);
                         nochange = "This villager's Likes are full, so Running "
                                    "could not be added, but its Running dislike "
                                    "was removed. No tech points have been "
@@ -2357,6 +2530,7 @@ static INT_PTR CALLBACK upgrade_dialog(
                (tech 6/7/8) run their own OFFICIAL confirm from the payload
                after a dry run, so pass straight through for them -- but the
                Collections rows (9/10) take the standard confirm here. */
+            vv4_log_row = -1;   /* this click's own confirmation is the only one awaiting a result */
             if (lstrcmpA(label, "Buy") == 0
                 && !(!g_villager_menu && row >= 6 && row <= 8)) {
                 const char *name = vv4_row_name(g_villager_menu, row);
@@ -2370,8 +2544,13 @@ static INT_PTR CALLBACK upgrade_dialog(
                 if (MessageBoxA(window, msg,
                         g_villager_menu ? "Villager Upgrades" : "Origins Upgrades",
                         MB_OKCANCEL | MB_ICONQUESTION | VV_MB_FRONT) != IDOK) {
+                    vv4_log_row = -1;   /* canceled: nothing awaits a result */
                     return TRUE; /* Cancel: stay in the menu. */
                 }
+                /* Before any write for this row (the corrupted-skill repair
+                   below, the payload's): the villagers as they are, and the
+                   tech points and doubler for the village's rows. */
+                vv4_log_confirmed(g_villager_menu, row);
             }
             if (repair_rec != NULL && vv4_can_afford(vvfp_story_price(4, 100000))) {
                 /* Confirmed and affordable: repair, then the payload masters
@@ -3319,6 +3498,22 @@ int __stdcall ShowOriginsUpgradeMessage(
     char msg[192];
     char noted[384];
     const char *out = (text != NULL) ? text : "";
+    /* What the row the player just clicked changed is logged (vv4_log_confirmed): a Details row that ran
+       ("Mastery not verified." keeps the writes made before the check), and the Tech screen's village rows
+       bought, or a doubler removed.  Any other result ends nothing and forgets the row. */
+    if (text != NULL && g_last_row >= 0) {
+        int done = lstrcmpA(text, "Purchased.") == 0;
+        if (g_last_villager) {
+            if (done || lstrcmpA(text, "Mastery not verified.") == 0) {
+                vv4_log_villagers_changed(1, g_last_row);
+            }
+        } else if (done && g_last_row >= 1 && g_last_row <= 4) {
+            vv4_log_village_bought(g_last_row);
+        } else if (lstrcmpA(text, "Removed.") == 0 && (g_last_row == 3 || g_last_row == 4)) {
+            vv4_log_village_removed(g_last_row);
+        }
+        vv4_log_take(g_last_villager, g_last_row);
+    }
     /* The payload's Barrel capacity guard uses a short string to fit the full
        payload string table; render the OFFICIAL near-max wording here where DLL
        string space is free. Row-independent, so it always translates.  The key
@@ -3398,6 +3593,9 @@ int __stdcall ShowOriginsCureResult(
 ) {
     char text[256];
     if (sickness_cleared == 0 && health_restored == 0) {
+        /* The cure cave walked the village (counting only villagers it brought to full health): the
+           exporter writes what changed, which is nothing unless a health move fell short of 100. */
+        vv4_log_villagers_changed(0, 5);
         MessageBoxA(
             GetForegroundWindow(),
             "Everyone is at full health already. No villagers are sick. "
@@ -3407,6 +3605,7 @@ int __stdcall ShowOriginsCureResult(
         );
         return 0;
     }
+    vv4_log_villagers_changed(0, 5);     /* healed and cured (the cure cave has already run) */
     wsprintfA(
         text,
         "Cured sickness from %d %s.\r\n\r\n"
@@ -3483,11 +3682,22 @@ static void vv4_stat_add(int id, int amount) {
     }
 }
 
+/* How many of the 48 collectibles are found now (the found-flags above), for the records. */
+static int vv4_collectibles_found(void) {
+    const unsigned int *flags = (const unsigned int *)(UINT_PTR)VV4_COLL_FLAG_BASE;
+    int i, n = 0;
+    for (i = 0; i < VV4_COLL_FLAG_COUNT; ++i) {
+        n += flags[i] != 0;
+    }
+    return n;
+}
+
 /* Returns the number of collectibles newly marked found (0 => everything was
    already complete, so the caller can report no-change and refund the charge). */
 int __stdcall ApplyVV4CompleteCollections(void) {
     unsigned int *flags = (unsigned int *)(UINT_PTR)VV4_COLL_FLAG_BASE;
     int i, newly = 0;
+    int found = vv4_collectibles_found();
     for (i = 0; i < VV4_COLL_FLAG_COUNT; ++i) {
         if (flags[i] == 0) {
             flags[i] = 1;
@@ -3499,6 +3709,7 @@ int __stdcall ApplyVV4CompleteCollections(void) {
         }
     }
     if (newly == 0) {
+        vv4_log_take(0, 9);              /* nothing changed: nothing to log */
         /* Everything was already found: no-change, no charge (payload refunds
            on a 0 return). */
         MessageBoxA(GetForegroundWindow(),
@@ -3513,6 +3724,7 @@ int __stdcall ApplyVV4CompleteCollections(void) {
     for (i = 0; i < 5; ++i) {
         vv4_enqueue_goal(VV4_COLLECTION_GOALS[i]);
     }
+    vv4_log_collections(9, found, vv4_collectibles_found());
     {
         char msg[160];
         wsprintfA(msg,
@@ -3528,10 +3740,12 @@ int __stdcall ApplyVV4CompleteCollections(void) {
 int __stdcall ApplyVV4ResetCollections(void) {
     unsigned int *flags = (unsigned int *)(UINT_PTR)VV4_COLL_FLAG_BASE;
     int i, cleared = 0;
+    int found = vv4_collectibles_found();
     for (i = 0; i < VV4_COLL_FLAG_COUNT; ++i) {
         if (flags[i] != 0) { flags[i] = 0; ++cleared; }
     }
     if (cleared == 0) {
+        vv4_log_take(0, 10);             /* nothing changed: nothing to log */
         /* Nothing was collected: no-change, no charge (payload refunds on 0). */
         MessageBoxA(GetForegroundWindow(),
             "The collections are already cleared. No tech points have been "
@@ -3562,6 +3776,7 @@ int __stdcall ApplyVV4ResetCollections(void) {
         int j;
         for (j = 0; j < 12; ++j) { master[j] = 0; }
     }
+    vv4_log_collections(10, found, vv4_collectibles_found());
     {
         char msg[96];
         wsprintfA(msg, "Cleared all %d collectibles.", VV4_COLL_FLAG_COUNT);
@@ -3686,6 +3901,12 @@ static char *vv4_ed_line(char *p, const char *name, int v) {
 static int vv4_equal_division(int include_parenting) {
     int assigned = vv4_apply_equal_division(include_parenting);
     char msg[512], *p = msg;
+    if (assigned > 0) {
+        /* The jobs (and any corrupted skill reset before rating) are set. */
+        vv4_log_villagers_changed(0, include_parenting ? 11 : 12);
+    } else {
+        vv4_log_take(0, include_parenting ? 11 : 12);   /* nobody eligible: nothing changed */
+    }
     if (assigned == 0) {
         MessageBoxA(GetForegroundWindow(),
             "No villagers were eligible. No tech points have been deducted.",
@@ -3789,6 +4010,44 @@ static const char *vv4_speed_name(int speed) {
     }
 }
 
+/* The speed's English name for the "Time warp" record (vv4_speed_name above is the player's language). */
+static const char *vv4_log_speed(int speed) {
+    switch (speed) {
+    case VV4_TW_SPEED_SLOW:   return "slow";
+    case VV4_TW_SPEED_NORMAL: return "normal";
+    case VV4_TW_SPEED_FAST:   return "fast";
+    default:                  return "unknown";
+    }
+}
+
+/* The moment the game's world clock is read at, in the game's own _time64() count: seconds since
+   1970-01-01 UTC.  The CRT's _time64 (0x4715EB) is GetSystemTimeAsFileTime less the 1601->1970 offset,
+   divided by 10,000,000 -- this is the same reading. */
+static __int64 vv4_log_now(void) {
+    FILETIME ft;
+    ULARGE_INTEGER t;
+    GetSystemTimeAsFileTime(&ft);
+    t.LowPart = ft.dwLowDateTime;
+    t.HighPart = ft.dwHighDateTime;
+    return (__int64)((t.QuadPart - 116444736000000000ULL) / 10000000ULL);
+}
+
+/* The world clock in seconds, as the game computes it: its clock routine 0x403750 calls _time64()
+   (0x403758 -> 0x4715EB) and returns _difftime64(now, [0x004B8230], a 64-bit epoch) (0x403775 / 0x4037AD
+   -> 0x471CAA, a plain 64-bit subtraction) truncated to an int -- `now` less the epoch the Time Warp moves.
+   Read at one `now` before and after the move, so the two differ by exactly what the warp moved the epoch. */
+static int vv4_log_world_clock(__int64 now) {
+    return (int)(now - *(const __int64 *)(UINT_PTR)VV4_TW_TIME_EPOCH_VA);
+}
+
+/* One "Time warp" record: `years` at `speed`, the world clock `before` -> `after` seconds. */
+static void vv4_log_time_warp(int years, int speed, int before, int after, const char *changed_by) {
+    char lines[256];
+    wsprintfA(lines, "  Time: %d years (%s speed)\n  World clock: %d -> %d (seconds)\n  Changed by: %s\n",
+              years, vv4_log_speed(speed), before, after, changed_by);
+    vv_change_log_village(VV4_LOG_GAME, VV_KIND_TIME_WARP, lines);
+}
+
 /* Returns how many occupied records were carried, 0 when the village is
    empty -- the caller treats that as "nothing happened" and charges nothing. */
 static int vv4_time_warp_apply(int speed, int years) {
@@ -3856,6 +4115,8 @@ static int vv4_skip_mark;
 static int __stdcall vv4_story_time_skip_step(int years) {
     unsigned char *world = vv4_world();
     int speed, step, i, total;
+    __int64 now;
+    int clock_before;
     if (world == 0 || years <= 0) {
         return 0;
     }
@@ -3867,9 +4128,13 @@ static int __stdcall vv4_story_time_skip_step(int years) {
     if (step > years) {
         step = years;
     }
+    now = vv4_log_now();
+    clock_before = vv4_log_world_clock(now);
     if (vv4_time_warp_apply(speed, step) <= 0) {
         return 0;
     }
+    /* Each step is one Time Warp: one "Time warp" record. */
+    vv4_log_time_warp(step, speed, clock_before, vv4_log_world_clock(now), "Choose Time Skip Amount");
     vv4_skip_watch = -1;
     total = vv_record_total();
     for (i = 0; i < total; ++i) {
@@ -3945,6 +4210,8 @@ int __stdcall ShowVv4TimeWarp(int cost) {
     unsigned char *world = vv4_world();
     char cost_text[16];
     int speed, years;
+    __int64 now;
+    int clock_before;
 
     if (world == 0) {
         MessageBoxA(owner,
@@ -3976,6 +4243,8 @@ int __stdcall ShowVv4TimeWarp(int cost) {
         != IDOK) {
         return VV4_TW_CANCELLED;
     }
+    now = vv4_log_now();
+    clock_before = vv4_log_world_clock(now);
     if (vv4_time_warp_apply(speed, years) <= 0) {
         MessageBoxA(owner,
                     "Time Warp could not reach the village records. No tech "
@@ -3983,6 +4252,9 @@ int __stdcall ShowVv4TimeWarp(int cost) {
                     TITLE, MB_OK | MB_ICONINFORMATION | MB_TOPMOST | MB_SETFOREGROUND);
         return VV4_TW_REFUSED;
     }
+    /* One "Time warp" record; its aging is the warp itself, not a villager record.  The executable
+       charges for it after this returns (VV4_TW_APPLIED). */
+    vv4_log_time_warp(years, speed, clock_before, vv4_log_world_clock(now), "Time Warp");
     wsprintfA(message, "Advanced %d years.", years);
     MessageBoxA(owner, message, TITLE,
                 MB_OK | MB_ICONINFORMATION | MB_TOPMOST | MB_SETFOREGROUND);
@@ -4090,13 +4362,18 @@ static int vv4_skill_pref_buy(int kind) {
     /* The player has confirmed and can pay: repair the corrupted skills of the
        villagers this row acts on (vv_eligible) before anything reads them.
        A repair is not a purchase -- the charge rules below are unchanged --
-       and every result from here on reports it. */
+       and every result from here on reports it.  The villagers as they are
+       now, for the records of what this changes (its skill resets included). */
+    vv4_log_free_begin();
     total = vv_record_total();
     for (i = 0; i < total; ++i) {
         unsigned char *r = vv_record(i);
         if (vv_eligible(r)) repaired += vv4_repair_skills(r, 1);
     }
     changed = vv4_skill_pref_scan(kind, 0, &eligible, &skipped, &assigned);
+    if (repaired > 0 && (eligible == 0 || changed == 0)) {
+        vv4_log_prefs(kind);              /* nothing else changes, but the skill resets stay */
+    }
     if (eligible == 0) {
         MessageBoxA(owner,
             "No villagers were eligible. No tech points have been deducted.",
@@ -4116,6 +4393,7 @@ static int vv4_skill_pref_buy(int kind) {
         return 0;
     }
     vv4_skill_pref_scan(kind, 1, &eligible, &skipped, &assigned);
+    vv4_log_prefs(kind);
     if (price != 0) {
         int delta = -price;
         __asm {
@@ -4266,7 +4544,9 @@ int __stdcall ConfirmOriginsVillageWide(int command) {
                    have a Running Dislike -- clear those free (no charge) and
                    report, matching the detail path and the OFFICIAL edge case. */
                 char msg[256], line[128];
+                vv4_log_free_begin();          /* the dislikes cleared are a change: logged */
                 vv4_clear_full_slot_running_dislikes();
+                vv4_log_free_end(0, 6);
                 wsprintfA(msg, "Removed a Running dislike from %d %s.",
                           vw_removed, vv_villagers(vw_removed));
                 if (vw_full) {
@@ -4286,9 +4566,13 @@ int __stdcall ConfirmOriginsVillageWide(int command) {
                 "Origins Upgrades", MB_OK | MB_ICONWARNING | VV_MB_FRONT);
             return 0;
         }
-        return vv4_buy_prompt(GetForegroundWindow(),
-            vvfp_tr("vvfp.origins/vv4_origins_icons.ConfirmOriginsVillageWide.s10", "Grant Running to All Villagers", 0),
-            "1,000,000", "Origins Upgrades") == IDOK;
+        if (vv4_buy_prompt(GetForegroundWindow(),
+                vvfp_tr("vvfp.origins/vv4_origins_icons.ConfirmOriginsVillageWide.s10", "Grant Running to All Villagers", 0),
+                "1,000,000", "Origins Upgrades") != IDOK) {
+            return 0;
+        }
+        vv4_log_confirmed(0, 6);         /* before the payload's writes */
+        return 1;
     }
     if (command == 7) {
         vv_scan_mastery(0);
@@ -4298,7 +4582,13 @@ int __stdcall ConfirmOriginsVillageWide(int command) {
             char *p = msg + wsprintfA(msg,
                 "Everyone has already mastered their skills. "
                 "No tech points have been deducted.");
+            if (vw_repairs > 0) {
+                vv4_log_free_begin();      /* the resets are a change: logged */
+            }
             vv_scan_mastery(1);
+            if (vw_repairs > 0) {
+                vv4_log_free_end(0, 7);
+            }
             vv4_reset_line(p, vw_repairs);
             MessageBoxA(GetForegroundWindow(), msg,
                 "Origins Upgrades", MB_OK | MB_ICONWARNING | VV_MB_FRONT);
@@ -4309,6 +4599,7 @@ int __stdcall ConfirmOriginsVillageWide(int command) {
                 "1,000,000", "Origins Upgrades") != IDOK) {
             return 0;
         }
+        vv4_log_confirmed(0, 7);         /* before the repair and the payload's writes */
         /* Confirmed: repair before the payload's native writer masters (it
            cannot master a NaN) -- only when the payload will not refuse the
            purchase for want of tech points; a refused one changes nothing
@@ -4327,9 +4618,13 @@ int __stdcall ConfirmOriginsVillageWide(int command) {
                 "Origins Upgrades", MB_OK | MB_ICONWARNING | VV_MB_FRONT);
             return 0;
         }
-        return vv4_buy_prompt(GetForegroundWindow(),
-            vvfp_tr("vvfp.origins/vv4_origins_icons.ConfirmOriginsVillageWide.s12", "All Villagers are Exactly 18", 0),
-            "1,000,000", "Origins Upgrades") == IDOK;
+        if (vv4_buy_prompt(GetForegroundWindow(),
+                vvfp_tr("vvfp.origins/vv4_origins_icons.ConfirmOriginsVillageWide.s12", "All Villagers are Exactly 18", 0),
+                "1,000,000", "Origins Upgrades") != IDOK) {
+            return 0;
+        }
+        vv4_log_confirmed(0, 8);         /* before the payload's writes */
+        return 1;
     }
     return 1;
 }
@@ -4345,6 +4640,9 @@ int __stdcall ShowOriginsVillageWideResult(
     (void)granted;
     (void)already_running_skipped;
     (void)removed_running_dislike;
+    if (command >= 6 && command <= 8) {
+        vv4_log_villagers_changed(0, command);   /* the payload's village-wide walk has run */
+    }
     if (command == 6) {
         wsprintfA(msg, "Granted Running to %d %s.",
                   vw_granted, vv_villagers(vw_granted));

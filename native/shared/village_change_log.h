@@ -34,6 +34,7 @@
 #include <windows.h>
 
 #include "patcher_files.h"
+#include "village_changes_logged.h"   /* VV_KIND_DAILY 26, and what Skills/Health changed told the Daily changes */
 
 /* parentage_export.c's kinds */
 #define VV_KIND_COUPLE_ENDED 15
@@ -117,6 +118,35 @@ static int vv_change_log_end(int game, const char *changed_by) {
         end = (vv_change_end_fn)vv_change_log_proc("VillagerChangesEnd");
     }
     return end != NULL ? end(game, changed_by) : 0;
+}
+
+/* vv_change_log_end for the villager of table slot `slot` only (the one the feature changed): another villager's
+   everyday change since the begin is never written as the feature's.  Without that export nothing is written. */
+typedef int (__stdcall *vv_change_end_slot_fn)(int, const char *, int);
+static int vv_change_log_end_slot(int game, const char *changed_by, int slot) {
+    static vv_change_end_slot_fn end;
+    static int looked;
+    if (!looked) {
+        looked = 1;
+        end = (vv_change_end_slot_fn)vv_change_log_proc("VillagerChangesEndSlot");
+    }
+    return end != NULL ? end(game, changed_by, slot) : vv_change_log_end(game, NULL);
+}
+
+/* vv_change_log_end_slot for each of the `count` table slots in `slots` (the villagers the feature changed),
+   in one pass.  With an older export that lacks it, the first of them alone is written. */
+typedef int (__stdcall *vv_change_end_slots_fn)(int, const char *, const int *, int);
+static int vv_change_log_end_slots(int game, const char *changed_by, const int *slots, int count) {
+    static vv_change_end_slots_fn end;
+    static int looked;
+    if (!looked) {
+        looked = 1;
+        end = (vv_change_end_slots_fn)vv_change_log_proc("VillagerChangesEndSlots");
+    }
+    if (count <= 0) {
+        return vv_change_log_end(game, NULL);
+    }
+    return end != NULL ? end(game, changed_by, slots, count) : vv_change_log_end_slot(game, changed_by, slots[0]);
 }
 
 #endif

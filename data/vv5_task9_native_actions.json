@@ -14,8 +14,8 @@
     {
       "source": "data/candidates/VVFP VV5 Task9 Origins Icons.dll",
       "destination": "VVFP Origins Icons.dll",
-      "sha256": "72B036D0F11913C77799FB105054D5C56E8939E274916306722043A9BDFDE5D4",
-      "size": 1908224
+      "sha256": "A5D545C7FEDDAD85503C241321906A6EA7C2169AA29DC633A1F430EB44751183",
+      "size": 1910784
     },
     {
       "source": "assets/vv5_bighead_masks/bigheads_masks.png",
@@ -572,7 +572,7 @@
     },
     "companion_c": {
       "path": "native/vv5_task9_origins/vv5_task9_origins.c",
-      "source_text_sha256": "3EBE29024033D5D9F6412F6407C771F149A5DAAF6FA76FADEE5DB642E910B6D7"
+      "source_text_sha256": "50334A8C55B4E5D362E376A09A74AFF10A81C6A6A06D89B7376D988270A606AD"
     },
     "companion_def": {
       "path": "native/vv5_task9_origins/vv5_task9_origins.def",
@@ -852,5 +852,5 @@
       }
     ]
   },
-  "task9_map_canonical_sha256": "D2F5F84E877AAAC559FACE28C810B6467506B4C6768D2402A365D9B778A501F8"
+  "task9_map_canonical_sha256": "A76F80DA47E9AE0DC829391A4BCDBB9B62ED8A1E5CACE2F2CB7E2D2F141E484B"
 }

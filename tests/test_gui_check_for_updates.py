@@ -171,6 +171,10 @@ class ReleasesLinkTests(unittest.TestCase):
                "vv_revive_backfill",
                # Records for villagers gone from the Village History with none (the owner, 2026-12-06).
                "vv_missing_deaths",
+               # Changes between saves recovered from the Village History (the owner, 2026-12-06).
+               "vv_skill_changes",
+               # Origins changes between saves recovered from the Village History (the owner, 2026-12-06).
+               "vv_origins_changes_backfill",
                # Records the logs never had that the logs prove (the owner, 2026-12-06).
                "vv_log_retro_records",
                # The mask a Former Heathen rejoined with, given back by Repair (v1.35.98).
@@ -341,6 +345,13 @@ class ReleasesLinkTests(unittest.TestCase):
             # per-save files' places, and (function-level) the graves, the save and the revival backfill's dry run.
             ("vv_missing_deaths", {"vv_log_tools", "vv_save_layout", "vv_log_additions", "vv_graves", "vv_last_names",
                                    "vv_game_text", "vv_revive_backfill"}),
+            # Changes between saves (the owner, 2026-12-06): the logs, the per-save files' places, and
+            # (function-level) the Village History snapshots and their matching (vv_missing_deaths).
+            ("vv_skill_changes", {"vv_log_tools", "vv_save_layout", "vv_log_additions", "vv_missing_deaths"}),
+            # Origins changes between saves (the owner, 2026-12-06): the same, and (function-level) the skills as
+            # Changes between saves reads them (vv_skill_changes).
+            ("vv_origins_changes_backfill", {"vv_log_tools", "vv_save_layout", "vv_log_additions", "vv_missing_deaths",
+                                             "vv_skill_changes"}),
             # Records the logs never had that the logs prove (the owner, 2026-12-06): the per-save files' places,
             # and (function-level) the logs, the Village History snapshots and the Name changed chains.
             ("vv_log_retro_records", {"vv_save_layout", "vv_log_additions", "vv_missing_deaths", "vv_last_names",
@@ -368,6 +379,10 @@ class ReleasesLinkTests(unittest.TestCase):
                                   "vv_parents_follow_sex",
                                   # records for villagers gone with none, a row of Repair's checklist (2026-12-06)
                                   "vv_missing_deaths",
+                                  # skill changes between saves, a row of Repair's checklist (2026-12-06)
+                                  "vv_skill_changes",
+                                  # Origins changes between saves, a row of Repair's checklist (2026-12-06)
+                                  "vv_origins_changes_backfill",
                                   # records the logs never had that the logs prove (2026-12-06)
                                   "vv_log_retro_records"}),
             # Records written into another save's log (2026-10-31): the logs and every slot's village as Repair

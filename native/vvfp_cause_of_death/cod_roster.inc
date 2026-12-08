@@ -1157,6 +1157,9 @@ static void roster_reconcile(int slot) {
         parts[0] = head;
         sizes[0] = ROSTER_HEADER + count * roster_entry_size();
         if (vv_sidecar_publish(&roster.gate, roster.path, parts, sizes, 1)) {
+            /* The day's everyday changes, by the same matching, beside the roster just kept (cod_daily.inc). */
+            daily_saved(slot, have_previous, kept, have_previous ? kept_count : 0u, kept_match, live, live_count,
+                        records, stamp);
             if (look_spent != NULL) {
                 (void)look_spent(g_game);     /* the roster holds the looks now: the next save's notes start empty */
             }

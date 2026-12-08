@@ -2354,6 +2354,139 @@ static const char *block_reason_text(int reason, int row) {
            "screen and wait for it to arrive.";
 }
 
+#if VV_STORY_GAME == 1
+#include "../shared/village_change_log.h" /* what each Origins purchase changed, in the Births and Conceptions log */
+
+/* ---- Everything an Origins purchase changes is logged (the owner, 2026-12-06: "everything is important and
+   must be logged for everything in all vv and vf games") ----
+
+   The villagers: vv_change_log_begin when the player has confirmed a row that changes them, and
+   vv_change_log_end with the row's name once its result says it ran; the Parentage Export writes the Age,
+   Skills, Likes and dislikes, Health and Job records itself.  The executable does most of these rows, so the
+   begin is taken in ShowOriginsPermanentChangeConfirm (before any of its writes) and the end in the row's
+   result export.  The village: one "Village changed" record per Island Event, Barrel of Babies and doubler
+   bought or removed.  Time Warp and each step of Choose Time Skip Amount: one "Time warp" record.
+
+   The confirmed row is remembered until its own result arrives: a result for any other row, or a row whose
+   purchase ended without a result (not enough tech points, nothing to change), never ends it, and the next
+   confirmation replaces it.  Without the Parentage Export every call does nothing. */
+#define VV1_LOG_GAME 1
+#define VV1_LOG_WORLD (*(unsigned char *volatile *)(UINT_PTR)0x0048AEDCu)   /* the village object */
+#define VV1_LOG_TECH 0xA2FC              /* tech points (the menus' own afford checks) */
+#define VV1_LOG_TECH_DOUBLER 0x9E90      /* the Tech menu's do_tech_doubler / remove_doubler */
+#define VV1_LOG_FOOD_DOUBLER 0x9E94      /* do_food_doubler / remove_food_doubler */
+
+static int vv1_log_row = -1;             /* the confirmed row awaiting its result; -1 none */
+static int vv1_log_detail;               /* 1: a Villager Details row, 0: a Tech row */
+static int vv1_log_tech_before;          /* tech points when it was confirmed */
+static int vv1_log_flag_before;          /* the doubler's flag when it was confirmed */
+
+/* The rows' names as the player sees them on the buttons (English). */
+static const char *vv1_log_name(int is_detail, int row) {
+    static const char *const detail[4] = {
+        "Grant Youth", "Grant Full Mastery", "Grant Running", "Set Age to 18"
+    };
+    static const char *const tech[11] = {
+        "Time Warp", "Island Event", "Barrel of Babies", "Tech Point Doubler", "Food Point Doubler",
+        "Full Heal / Cure All", "Grant Running to All Villagers", "Grant Full Mastery to All Villagers",
+        "All Villagers are Exactly 18", "Equal Division of Labor (Includes Parenting)",
+        "Equal Division of Labor (No Parenting)"
+    };
+    if (is_detail) {
+        return row >= 0 && row < 4 ? detail[row] : NULL;
+    }
+    return row >= 0 && row < 11 ? tech[row] : NULL;
+}
+
+/* The player pressed OK on (is_detail, row): nothing has changed yet. */
+static void vv1_log_confirmed(int is_detail, int row) {
+    unsigned char *world = VV1_LOG_WORLD;
+    vv1_log_row = -1;
+    if (vv1_log_name(is_detail, row) == NULL || (!is_detail && row == 0)) {
+        return;                          /* Change Appearance (its own records), Time Warp (its own box) */
+    }
+    vv1_log_detail = is_detail;
+    vv1_log_row = row;
+    vv1_log_tech_before = world != NULL ? *(int *)(world + VV1_LOG_TECH) : 0;
+    vv1_log_flag_before = 0;
+    if (!is_detail && row >= 1 && row <= 4) {
+        if (world != NULL && row >= 3) {
+            vv1_log_flag_before = *(int *)(world + (row == 3 ? VV1_LOG_TECH_DOUBLER : VV1_LOG_FOOD_DOUBLER)) != 0;
+        }
+        return;                          /* the village's own rows: no villager changes */
+    }
+    vv_change_log_begin(VV1_LOG_GAME);
+}
+
+/* 1 when (is_detail, row) is the confirmed row awaiting its result; it is forgotten either way. */
+static int vv1_log_take(int is_detail, int row) {
+    int match = vv1_log_row >= 0 && vv1_log_row == row && vv1_log_detail == is_detail;
+    if (match) {
+        vv1_log_row = -1;
+    }
+    return match;
+}
+
+/* The confirmed row's result: it ran, so what it changed in the villagers is written. */
+static void vv1_log_villagers_changed(int is_detail, int row) {
+    if (vv1_log_take(is_detail, row)) {
+        vv_change_log_end(VV1_LOG_GAME, vv1_log_name(is_detail, row));
+    }
+}
+
+/* One "Village changed" record: `what` (lines), the tech points spent when they changed, the row. */
+static void vv1_log_village(int row, const char *what, int tech_before, int with_tech) {
+    char lines[384];
+    char line[128];
+    unsigned char *world = VV1_LOG_WORLD;
+    lstrcpyA(lines, what);
+    if (with_tech && world != NULL && *(int *)(world + VV1_LOG_TECH) != tech_before) {
+        wsprintfA(line, "  Tech points: %d -> %d\n", tech_before, *(int *)(world + VV1_LOG_TECH));
+        lstrcatA(lines, line);
+    }
+    wsprintfA(line, "  Changed by: %s\n", vv1_log_name(0, row));
+    lstrcatA(lines, line);
+    vv_change_log_village(VV1_LOG_GAME, VV_KIND_VILLAGE, lines);
+}
+
+/* Island Event, Barrel of Babies or a doubler bought ("<row> completed."). */
+static void vv1_log_village_bought(int row) {
+    char what[128];
+    unsigned char *world = VV1_LOG_WORLD;
+    int now;
+    if (!vv1_log_take(0, row)) {
+        return;
+    }
+    if (row == 1 || row == 2) {
+        wsprintfA(what, "  %s: on its way\n", vv1_log_name(0, row));
+    } else {
+        now = world != NULL && *(int *)(world + (row == 3 ? VV1_LOG_TECH_DOUBLER : VV1_LOG_FOOD_DOUBLER)) != 0;
+        wsprintfA(what, "  %s: %s -> %s\n", vv1_log_name(0, row), vv1_log_flag_before ? "on" : "off",
+                  now ? "on" : "off");
+    }
+    vv1_log_village(row, what, vv1_log_tech_before, 1);
+}
+
+/* A doubler removed ("<row> was removed."): the executable's remove_doubler cleared its flag (it is only
+   reached for an owned doubler, with no confirmation and no charge). */
+static void vv1_log_village_removed(int row) {
+    char what[128];
+    wsprintfA(what, "  %s: on -> off\n", vv1_log_name(0, row));
+    vv1_log_village(row, what, 0, 0);
+}
+
+/* The speed's English name for the "Time warp" record (vv1_speed_name below is the player's language). */
+static const char *vv1_log_speed(int speed);
+
+/* One "Time warp" record: `years` at `speed`, the world clock `before` -> `after` seconds. */
+static void vv1_log_time_warp(int years, int speed, int before, int after, const char *changed_by) {
+    char lines[256];
+    wsprintfA(lines, "  Time: %d years (%s speed)\n  World clock: %d -> %d (seconds)\n  Changed by: %s\n",
+              years, vv1_log_speed(speed), before, after, changed_by);
+    vv_change_log_village(VV1_LOG_GAME, VV_KIND_TIME_WARP, lines);
+}
+#endif
+
 /* ---- Skill-preference rows (A New Home and The Lost Children) -------------
    Three Tech-screen rows beside the two Equal Division of Labor rows.
 
@@ -2402,6 +2535,33 @@ static const char *block_reason_text(int reason, int row) {
 #define VV_HIGHEST_SKILL_COST 1000000
 
 static void vv1_format_cost(int value, char *out);
+
+#if VV_STORY_GAME == 1
+/* What the rows changed in the villagers, "Changed by: <the row's English name>". */
+static void vv1_prefs_logged(int kind) {
+    static const char *const name[3] = {
+        "Clear All Skill Preferences", "Check Highest Skill (Includes Parenting)",
+        "Check Highest Skill (No Parenting)"
+    };
+    vv_change_log_end(VV1_LOG_GAME, name[kind >= 0 && kind < 3 ? kind : 2]);
+}
+#define VV_PREFS_LOGGED(kind) vv1_prefs_logged(kind)
+#elif VV_STORY_GAME == 2
+#include "../shared/village_change_log.h" /* what each Origins purchase changed, in the Births and Conceptions log */
+/* The Lost Children: the same records, "Changed by: <the row's English name>"
+   (the owner, 2026-12-06: "everything is important and must be logged for
+   everything in all vv and vf games"). */
+static void vv2_log_prefs(int kind) {
+    static const char *const name[3] = {
+        "Clear All Skill Preferences", "Check Highest Skill (Includes Parenting)",
+        "Check Highest Skill (No Parenting)"
+    };
+    vv_change_log_end(2, name[kind >= 0 && kind < 3 ? kind : 2]);
+}
+#define VV_PREFS_LOGGED(kind) vv2_log_prefs(kind)
+#else
+#define VV_PREFS_LOGGED(kind) ((void)0)
+#endif
 
 static const char *vv_prefs_name(int kind) {
     switch (kind) {
@@ -2485,6 +2645,13 @@ static int vv_prefs_purchase(HWND owner, int kind) {
                     MB_OK | MB_ICONINFORMATION | MB_TOPMOST | MB_SETFOREGROUND);
         return 0;
     }
+#if VV_STORY_GAME == 1
+    /* Confirmed and affordable: the villagers as they are now, for the
+       records of what this changes (its skill resets included). */
+    vv_change_log_begin(VV1_LOG_GAME);
+#elif VV_STORY_GAME == 2
+    vv_change_log_begin(2);             /* the same, in The Lost Children */
+#endif
     /* Reset obviously corrupted skills (native/shared/skill_repair.h) of
        the villagers this purchase acts on, before anything reads them.  The
        player has confirmed; a reset stays even if nothing else changes. */
@@ -2547,12 +2714,18 @@ static int vv_prefs_purchase(HWND owner, int kind) {
         }
         if (pass == 0) {
             if (eligible == 0 && (kind == VV_PREFS_CLEAR || no_progress == 0)) {
+                if (repaired > 0) {
+                    VV_PREFS_LOGGED(kind);   /* the skill resets stay */
+                }
                 MessageBoxA(owner, "No villagers were eligible. No tech points have been deducted.",
                             "Origins Upgrades",
                             MB_OK | MB_ICONINFORMATION | MB_TOPMOST | MB_SETFOREGROUND);
                 return 0;
             }
             if (changed == 0) {
+                if (repaired > 0) {
+                    VV_PREFS_LOGGED(kind);   /* the skill resets stay */
+                }
                 if (kind == VV_PREFS_CLEAR) {
                     lstrcpyA(message, "Every villager's skill preference is already cleared. "
                                       "No tech points have been deducted.");
@@ -2573,6 +2746,7 @@ static int vv_prefs_purchase(HWND owner, int kind) {
         }
     }
     *(int *)(world + tech_offset) -= price;
+    VV_PREFS_LOGGED(kind);
     if (kind == VV_PREFS_CLEAR) {
         wsprintfA(message, "Cleared %d %s Skill Preferences.",
                   changed, changed == 1 ? "Villager's" : "Villagers'");
@@ -4010,12 +4184,19 @@ int __stdcall ShowOriginsPermanentChangeConfirm(
         cost_text,
         (!is_detail && row == BARREL_ROW) ? vvfp_tr("vvfp.origins/vv1_origins_icons.BARREL_CAPACITY_NOTE", BARREL_CAPACITY_NOTE, 500) : ""
     );
-    return vvfp_message_box(
-        GetForegroundWindow(),
-        message,
-        is_detail ? "Villager Upgrades" : "Origins Upgrades",
-        MB_OKCANCEL | MB_ICONQUESTION | MB_TOPMOST | MB_SETFOREGROUND
-    ) == IDOK;
+    if (vvfp_message_box(
+            GetForegroundWindow(),
+            message,
+            is_detail ? "Villager Upgrades" : "Origins Upgrades",
+            MB_OKCANCEL | MB_ICONQUESTION | MB_TOPMOST | MB_SETFOREGROUND
+        ) != IDOK) {
+        vv1_log_row = -1;                /* canceled: nothing awaits a result */
+        return 0;
+    }
+    /* Before any of the executable's writes for this row: the villagers as
+       they are, and the tech points and doubler for the village's rows. */
+    vv1_log_confirmed(is_detail, row);
+    return 1;
 }
 #endif
 
@@ -4041,6 +4222,7 @@ int __stdcall ShowOriginsCureResult(
     int healed_restored
 ) {
     char message[128];
+    vv1_log_villagers_changed(0, 5);     /* healed and cured (the executable's cure_all, already run) */
     wsprintfA(
         message,
         "Cured sickness from %d %s.\r\n\r\nRestored %d %s to full health.",
@@ -4089,6 +4271,7 @@ int __stdcall ShowOriginsVillageWideResult(
     if (command != 6) {
         return 0;
     }
+    vv1_log_villagers_changed(0, 6);     /* the executable's running_va has run */
     wsprintfA(
         message,
         "Granted Running to %d %s.",
@@ -4146,6 +4329,7 @@ int __stdcall ShowOriginsAgeResult(
 ) {
     char message[256];
     char line[128];
+    vv1_log_villagers_changed(0, 8);     /* the executable's age_va has run */
     wsprintfA(
         message,
         "Set %d %s to Age 18.",
@@ -4280,6 +4464,8 @@ int __stdcall ShowOriginsEqualDivisionResult(
     int repaired = 0;
 #if VV_STORY_GAME == 1
     repaired = vv1_equal_division_by_skill(records, include_parenting, male_counts, female_counts);
+    /* The core's round-robin and the re-seating by skill have both run. */
+    vv1_log_villagers_changed(0, include_parenting ? 9 : 10);
 #else
     (void)records;
 #endif
@@ -4326,6 +4512,7 @@ int __stdcall ShowOriginsMasteryResult(
 ) {
     char message[192];
     char line[128];
+    vv1_log_villagers_changed(0, 7);     /* the executable's mastery_va has run */
     wsprintfA(
         message,
         "Granted Full Mastery to %d %s.",
@@ -4478,6 +4665,36 @@ static const char *vv1_speed_name(int speed) {
     }
 }
 
+#if VV_STORY_GAME == 1
+static const char *vv1_log_speed(int speed) {
+    switch (speed) {
+    case VV1_TW_SPEED_SLOW:   return "slow";
+    case VV1_TW_SPEED_NORMAL: return "normal";
+    case VV1_TW_SPEED_FAST:   return "fast";
+    default:                  return "unknown";
+    }
+}
+
+/* The moment the game's world clock is read at, in the game's own time() count: seconds since
+   1970-01-01 UTC (the C library's time(), which this system time is). */
+static int vv1_log_now(void) {
+    FILETIME ft;
+    ULARGE_INTEGER t;
+    GetSystemTimeAsFileTime(&ft);
+    t.LowPart = ft.dwLowDateTime;
+    t.HighPart = ft.dwHighDateTime;
+    return (int)((t.QuadPart - 116444736000000000ULL) / 10000000ULL);
+}
+
+/* The world clock in seconds, as the game computes it: its clock routine 0x402F70 calls time() (0x402F76)
+   and returns difftime(now, [0x004860F0]) (0x402F87 -> 0x44B6FE, a plain subtraction) truncated to an int
+   -- `now` less the epoch the Time Warp moves.  Read at one `now` before and after the move, so the two
+   differ by exactly what the warp moved the epoch. */
+static int vv1_log_world_clock(int now) {
+    return now - *(int *)(UINT_PTR)VV1_TW_TIME_EPOCH_VA;
+}
+#endif
+
 /* Applies the warp.  Returns the number of villagers whose age was credited,
    which is 0 when the record pool is not up yet or the village holds nobody to
    age -- the caller treats that as "nothing happened" and does not charge. */
@@ -4568,6 +4785,7 @@ int __stdcall ShowOriginsTimeWarp(
     HWND owner = GetForegroundWindow();
     int *tech;
     int speed, years;
+    int now, clock_before;
 
     if (ctx == NULL) {
         return VV1_TW_REFUSED;
@@ -4616,6 +4834,8 @@ int __stdcall ShowOriginsTimeWarp(
         );
         return VV1_TW_REFUSED;
     }
+    now = vv1_log_now();
+    clock_before = vv1_log_world_clock(now);
     if (vv1_time_warp_apply(speed, years) <= 0) {
         MessageBoxA(
             owner,
@@ -4627,6 +4847,8 @@ int __stdcall ShowOriginsTimeWarp(
         return VV1_TW_REFUSED;
     }
     *tech -= cost;
+    /* One "Time warp" record; its aging is the warp itself, not a villager record. */
+    vv1_log_time_warp(years, speed, clock_before, vv1_log_world_clock(now), "Time Warp");
     wsprintfA(message, "Advanced %d years.", years);
     MessageBoxA(
         owner,
@@ -4652,6 +4874,7 @@ static int __stdcall vv1_story_time_skip_step(int years) {
     unsigned char *world = *(unsigned char **)(UINT_PTR)0x0048AEDCu;
     unsigned char *base = VV_MASK_MANAGER;
     int speed, step, i;
+    int now, clock_before;
     if (world == NULL || base == NULL || years <= 0) {
         return 0;
     }
@@ -4663,9 +4886,13 @@ static int __stdcall vv1_story_time_skip_step(int years) {
     if (step > years) {
         step = years;
     }
+    now = vv1_log_now();
+    clock_before = vv1_log_world_clock(now);
     if (vv1_time_warp_apply(speed, step) <= 0) {
         return 0;
     }
+    /* Each step is one Time Warp: one "Time warp" record. */
+    vv1_log_time_warp(step, speed, clock_before, vv1_log_world_clock(now), "Choose Time Skip Amount");
     vv1_skip_watch = -1;
     for (i = 0; i < VV_MASK_SLOTS; i++) {
         unsigned char *rec = base + (size_t)i * VV_RECORD_STRIDE;
@@ -4705,6 +4932,21 @@ int __stdcall ShowOriginsRowMessage(
 ) {
     char message[1100];
     const char *name = is_detail ? vv1_detail_row_name(row) : vv1_tech_row_name(row);
+    /* What the row changed is logged (vv1_log_confirmed): a Details row that
+       ran -- a Running dislike cleared for free included -- and the Tech
+       screen's village rows bought, or a doubler removed. */
+    if (is_detail) {
+        if (status == VV1_ROWMSG_SUCCESS || status == VV1_ROWMSG_NO_SLOT_DISLIKE_REMOVED) {
+            vv1_log_villagers_changed(1, row);
+        }
+    } else if (status == VV1_ROWMSG_SUCCESS && row >= 1 && row <= 4) {
+        vv1_log_village_bought(row);
+    } else if (status == VV1_ROWMSG_REMOVED && (row == 3 || row == 4)) {
+        vv1_log_village_removed(row);
+    }
+    /* Any other result for the confirmed row (nothing to change, refused)
+       ends it: a later result never ends it. */
+    vv1_log_take(is_detail, row);
     switch (status) {
     case VV1_ROWMSG_NO_CHANGE:
         lstrcpyA(
