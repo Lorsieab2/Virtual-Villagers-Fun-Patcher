@@ -39,7 +39,8 @@
        game's own router is asked, from the healer's spot with the walk step's own arguments, whether it can reach
        the point.  When it can -- every ordinary case -- nothing changes.  When it cannot, the nearest point within
        128 pixels the router can reach becomes the goal (the healing step that follows does not measure the distance
-       to the patient).  The router's rand draws and its route object are put back, so a reachable spot runs frame
+       to the patient); blocked cells are skipped by the map's own cell test and the router is asked about at most
+       four open points, so a fenced-in patient costs at most five route searches.  The router's rand draws and its route object are put back, so a reachable spot runs frame
        for frame as before.
      A New Home and The Lost Children: these walks have no router to ask before they start, and the healing step
        (0x439350 / 0x449160) heals only a patient whose box holds the healer.  So the goal stays where it is when every
@@ -73,6 +74,7 @@ typedef struct hw_cells {
     unsigned int read;                      /* thiscall(x, y) on the map -> the cell's value, ret 8 */
     int blocked_max;                        /* 1..blocked_max are closed */
     int off_map;                            /* the read's answer off the map */
+    int map_px;                             /* the map's width and height in pixels (its read takes cells 0..0xA8) */
 } hw_cells;
 
 typedef struct hw_game {
@@ -83,8 +85,8 @@ typedef struct hw_game {
     const hw_cells *cells;                  /* VV1/VV2: the walk map's open test */
 } hw_game;
 
-static const hw_cells HW_CELLS_VV1 = { 0x3E014, 0x414200u, 14, 0x2A };
-static const hw_cells HW_CELLS_VV2 = { 0xE574D8, 0x4181D0u, 0x18, 0x4B };
+static const hw_cells HW_CELLS_VV1 = { 0x3E014, 0x414200u, 14, 0x2A, 0xA9 * 10 };
+static const hw_cells HW_CELLS_VV2 = { 0xE574D8, 0x4181D0u, 0x18, 0x4B, 0xA9 * 10 };
 
 static const hw_game HW_VV1 = { 0x447979u, { 0xE8, 0x72, 0x20, 0xFF, 0xFF }, 0x4399F0u, NULL, &HW_CELLS_VV1 };
 static const hw_game HW_VV2 = { 0x460525u, { 0xE8, 0x46, 0x96, 0xFE, 0xFF }, 0x449B70u, NULL, &HW_CELLS_VV2 };
@@ -124,7 +126,9 @@ static void __stdcall hw_entry_router(unsigned char *record, int *args) {
     hw_count(rg_reachable_goal(g_game->router, record, &args[0], &args[1]));
 }
 
-/* Entered from the site's `call`: ecx the healer's record, [esp] the return, [esp+4] x, y, speed, flag. */
+/* Entered from the site's `call`: ecx what the Healing case loaded with `mov ecx, [esi+0x1B88]` (VV4 0x464283,
+   VV5 0x46CD9B; esi the healer's record, +0x1B88 the record's pointer to itself, so ecx is that record -- the walk
+   adder's own `this`), [esp] the return, [esp+4] x, y, speed, flag. */
 static __declspec(naked) void hw_stub_router(void) {
     __asm {
         push ecx
@@ -152,8 +156,8 @@ static int hw_open(const hw_cells *c, void *map, int x, int y) {
 #define HW_REACH 10
 static int hw_open_window(const hw_cells *c, void *map, int x, int y) {
     int i, j;
-    if (x < HW_REACH || y < HW_REACH) {
-        return 0;
+    if (x < HW_REACH || y < HW_REACH || x + HW_REACH >= c->map_px || y + HW_REACH >= c->map_px) {
+        return 0;                           /* at or off the map's edge: never read */
     }
     for (i = -HW_REACH; i <= HW_REACH; i += HW_REACH) {
         for (j = -HW_REACH; j <= HW_REACH; j += HW_REACH) {

@@ -42,6 +42,9 @@ SITES = {1: (0x447979, bytes.fromhex("E87220FFFF")), 2: (0x460525, bytes.fromhex
 WALKS = {1: 0x4399F0, 2: 0x449B70, 4: 0x469050, 5: 0x4745A0}
 SCRATCH = 0x0D000000
 PTD = 0x0E000000
+ROUTER_SIZE = 0xFB0            # the router object reachable_goal.h copies and puts back
+MAX_ASKS = 4                   # RG_MAX_ASKS: router questions about open ring points
+
 FRAMES = 3000
 
 if not TEST_DLL.is_file():
@@ -95,7 +98,43 @@ def _stats(v, ex):
     return struct.unpack("<4i", bytes(v.uc.mem_read(ex["VvfpHealerWalksStats"], 16))) if ex else None
 
 
-def run_vv5(fixed, patient, start=(1411, 1175)):
+class Dispatch:
+    """What the dispatch itself does, up to the game's own walk adder: the router calls the companion makes, and
+    whether the healer's router object reaches the walk adder as it was before the dispatch."""
+
+    def __init__(self, v, record, router, router_off, walk):
+        self.calls = 0
+        self.router_kept = None
+        self.before = bytes(v.uc.mem_read(record + router_off, ROUTER_SIZE))
+        self.done = False
+
+        def on_router(*_):
+            if not self.done:
+                self.calls += 1
+
+        def on_walk(uc, *_):
+            if not self.done:
+                self.done = True
+                self.router_kept = bytes(uc.mem_read(record + router_off, ROUTER_SIZE)) == self.before
+        self.hooks = [v.uc.hook_add(UC_HOOK_CODE, on_router, begin=router, end=router),
+                      v.uc.hook_add(UC_HOOK_CODE, on_walk, begin=walk, end=walk)]
+
+
+def _wall_vv5(v, centre, radius):
+    """A two-cell wall of blocked walk map cells (bit 0 of the cell, 0x718EE8, 320 x 320 cells of 8 pixels: the test
+    0x4781E0 reads [map + (y * 320 + x) * 4] & 1) on a square `radius` pixels round `centre`: the ground inside stays
+    open, but nobody outside can reach any point in it (a patient fenced in; a solid block would only make the game
+    put the patient's spot outside it)."""
+    cx, cy = centre[0] // 8, centre[1] // 8
+    r = radius // 8 + 1
+    for y in range(cy - r, cy + r + 1):
+        for x in range(cx - r, cx + r + 1):
+            if max(abs(x - cx), abs(y - cy)) >= r - 1:
+                at = 0x718EE8 + (y * 320 + x) * 4
+                v.w32(at, v.r32(at) | 1)
+
+
+def run_vv5(fixed, patient, start=(1411, 1175), wall=False):
     import farmers_emulation_vv5 as fe
     if not fe.available():
         pytest.skip("needs New Believers' stock exe and map data (research/, not committed)")
@@ -111,9 +150,12 @@ def run_vv5(fixed, patient, start=(1411, 1175)):
     v.w8(p + fe.SICK, 1)
     v.w32(p + fe.HEALTH, 90)
     v.call(fe.CLEAR_QUEUE, p)
+    if wall:
+        _wall_vv5(v, (patient[0], patient[1] + 10), 150)
     ex = _install(v, 5, 0x60000000) if fixed else None
     gave_up = []
     v.uc.hook_add(UC_HOOK_CODE, lambda *a: gave_up.append(v.frame), begin=0x469502, end=0x469502)
+    dispatch = Dispatch(v, healer, 0x47B640, 0x1F74, 0x4745A0)
     assert v.call(fe.DISPATCH, healer, 2) & 0xFF
     for _ in range(FRAMES):
         v.step_frame()
@@ -121,7 +163,8 @@ def run_vv5(fixed, patient, start=(1411, 1175)):
             break
     feet = v.feet()
     return dict(sick=v.r8(p + fe.SICK), frames=v.frame, gave_up=bool(gave_up), queue=v.step_type(),
-                at=(feet[0] + 20, feet[1] + 55), stats=_stats(v, ex))
+                at=(feet[0] + 20, feet[1] + 55), stats=_stats(v, ex), router_calls=dispatch.calls,
+                router_kept=dispatch.router_kept)
 
 
 def run_vv4(fixed, patient, start=(1300, 1300)):
@@ -134,13 +177,14 @@ def run_vv4(fixed, patient, start=(1300, 1300)):
     p = v.villager(at=patient, index=1)
     v.uc.mem_write(p + f4.SICK, b"\x01")
     ex = _install(v, 4, 0x20000000) if fixed else None
+    dispatch = Dispatch(v, healer, 0x4706B0, 0x1E78, 0x469050)
     assert v.call(0x4639B0, healer, 2) & 0xFF
     for _ in range(FRAMES):
         v.step_frame()
         if v.uc.mem_read(p + f4.SICK, 1)[0] == 0 or v.queue_type() == 0:
             break
     return dict(sick=v.uc.mem_read(p + f4.SICK, 1)[0], frames=v.frame, queue=v.queue_type(), at=v.pos(),
-                stats=_stats(v, ex))
+                stats=_stats(v, ex), router_calls=dispatch.calls, router_kept=dispatch.router_kept)
 
 
 def _segments(uc, teb=0x0E100000, gdt=0x0E200000):
@@ -312,3 +356,30 @@ def test_rows_release_and_start():
     assert "if (game != 3) {\n        wr_start_healer_walks(game, shipped);" in restore
     for header in (ROOT / "native" / "shared").glob("startup_companions*.h"):
         assert "VVFP Healer Walks.dll" not in header.read_text(encoding="utf-8")
+
+
+def test_walled_in_gives_up_as_before_at_a_bounded_cost():
+    """No point within reach: New Believers with the patient fenced in by blocked cells and the healer outside, The Tree
+    of Life with the healer standing on blocked ground.  Ring points on blocked cells are skipped by the map's own
+    cell test; the router is asked about the stock point and at most MAX_ASKS open ring points (each "no" for open
+    ground is a full search of the island), finds none, keeps the stock point, and the walk gives up exactly as the
+    game's own does; the router object it wrote is put back before the walk adder runs."""
+    cases = {5: (dict(patient=(1380, 1165), start=(1700, 1175), wall=True), run_vv5),
+             4: (dict(patient=(1116, 1250), start=(1180, 1160)), run_vv4)}
+    for game, (kw, run) in cases.items():
+        stock = run(False, **kw)
+        fixed = run(True, **kw)
+        assert stock["sick"] == 1, game
+        assert fixed["stats"] == (1, 0, 0, 1), game
+        assert stock["router_calls"] == 0, game          # stock asks only when the walk starts
+        assert fixed["router_calls"] == 1 + MAX_ASKS, game
+        assert fixed["router_kept"] is True, game
+        for key in ("sick", "frames", "queue", "at") + (("gave_up",) if game == 5 else ()):
+            assert fixed[key] == stock[key], (game, key)
+
+
+@pytest.mark.parametrize("game", [4, 5])
+def test_a_routable_spot_asks_the_router_once_and_puts_its_object_back(game):
+    fixed = RUN[game](True, FREE[game])
+    assert fixed["router_calls"] == 1
+    assert fixed["router_kept"] is True
