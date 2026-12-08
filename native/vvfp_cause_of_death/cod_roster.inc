@@ -851,6 +851,13 @@ static int roster_sex_follow(unsigned int n, unsigned int size, unsigned char *r
     return taken;
 }
 
+/* cod_titles.inc */
+static void titles_at_save(int slot, const unsigned char *records, const unsigned char *const *kept,
+                           unsigned int kept_count, const int *kept_match, const int *live, int live_count,
+                           const int *live_match, unsigned char *scratch);
+/* cod_faith.inc */
+static void faith_at_save(const unsigned char *records, const int *live, int live_count);
+
 static void roster_reconcile(int slot) {
     unsigned char *records = cod_records();
     const struct game_records *r = &REC[g_game];
@@ -960,6 +967,11 @@ static void roster_reconcile(int slot) {
        empty roster at the creation save), and the founders' first save then
        found that roster and wrote none of them. */
     arrival_save(slot, have_previous && kept_count > 0);
+    /* An Esteemed Elder since this save, never before: a "Title earned" record (cod_titles.inc). */
+    titles_at_save(slot, records, kept, have_previous ? kept_count : 0u, kept_match, live, live_count, live_match,
+                   roster_scratch);
+    /* New Believers: the Faith Devotion gave each believer since the last save, one record each (cod_faith.inc). */
+    faith_at_save(records, live, live_count);
     if (have_previous) {
         signed char early_tag = REPORT_EARLY;
         /* More departures than could be kept: who left is not known for
@@ -990,6 +1002,39 @@ static void roster_reconcile(int slot) {
                           "  Changed by: the game\n", oh, ob, nh, nb);
                 COD_COUNT(logged);
                 (void)look_at_save(g_game, now_record, look);
+            }
+        }
+        /* A villager kept at the last save who is in the village now under another name -- the same
+           sex, looks, likes and dislikes, aged on, exactly one on each side (roster_match's rename
+           rule) -- and no "Name changed" record of it yet (A New Home's parentage companion's, Last
+           Names', the Custom Island Event's): a "Name changed" record, as A New Home's parentage
+           companion writes one (the owner, 2026-12-06: everything is logged in every game; a rename in
+           The Lost Children to New Believers wrote nothing). */
+        if (cod_log_ready() && name_logged != NULL && name_at_save != NULL) {
+            for (i = 0; i < kept_count; ++i) {
+                const unsigned char *now_record;
+                const unsigned char *old_field;
+                char old_name[64];
+                char line[160];
+                unsigned int n;
+                if (kept_match[i] < 0 || live_reported[kept_match[i]]) {
+                    continue;
+                }
+                now_record = records + (size_t)live[kept_match[i]] * r->stride;
+                if (id_same_name(kept[i], 1, now_record, 0)) {
+                    continue;
+                }
+                old_field = id_field(kept[i], 1, r->name);
+                for (n = 0; n < r->name_capacity && n + 1 < sizeof old_name && old_field[n] != 0; ++n) {
+                    old_name[n] = (char)old_field[n];
+                }
+                old_name[n] = '\0';
+                if (old_name[0] == '\0' || name_logged(g_game, now_record, old_name)) {
+                    continue;
+                }
+                wsprintfA(line, "  Old name: %s\n  Age: %d\n", old_name, rec_age(now_record));
+                COD_COUNT(logged);
+                (void)name_at_save(g_game, now_record, line);
             }
         }
         /* A grave just recorded from (a burial no hook saw: the load-time catch-up; cod_backfill.inc):
@@ -1112,6 +1157,9 @@ static void roster_reconcile(int slot) {
         parts[0] = head;
         sizes[0] = ROSTER_HEADER + count * roster_entry_size();
         if (vv_sidecar_publish(&roster.gate, roster.path, parts, sizes, 1)) {
+            /* The day's everyday changes, by the same matching, beside the roster just kept (cod_daily.inc). */
+            daily_saved(slot, have_previous, kept, have_previous ? kept_count : 0u, kept_match, live, live_count,
+                        records, stamp);
             if (look_spent != NULL) {
                 (void)look_spent(g_game);     /* the roster holds the looks now: the next save's notes start empty */
             }

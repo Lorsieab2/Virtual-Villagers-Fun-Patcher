@@ -36,8 +36,8 @@
     {
       "source": "data/candidates/VVFP VV5 Task9 Origins Icons.dll",
       "destination": "VVFP Origins Icons.dll",
-      "sha256": "7FCCF0A9F3C6F0540BE05155033B210E7B02E7AED82B96536C109DECEA780042",
-      "size": 1908224
+      "sha256": "A5D545C7FEDDAD85503C241321906A6EA7C2169AA29DC633A1F430EB44751183",
+      "size": 1910784
     }
   ],
   "patch_mode_overrides": {
@@ -87,15 +87,15 @@
   "source_bindings": {
     "builder": {
       "path": "scripts/build_expanded_time_warp.py",
-      "source_text_sha256": "C61CFB161E50EF177F4DA5B7DF54889347F5BB2A20E47EB058ECD83E03DBC563"
+      "source_text_sha256": "BFE67A6835DC4B4C2763974C1019EB28424AA9E0EFBCB25E05471B6A144EB5C6"
     },
     "task9_builder": {
       "path": "scripts/build_vv5_task9_native_actions.py",
-      "source_text_sha256": "4EB7468C4C6F28921F03C056DAF9AFD33A659F357AA198B0EBBABE0D3C4BE427"
+      "source_text_sha256": "FB142694B8B4DAA3BADEB1AF67EE5FC3ED06FC3CF315D439DA9F6969D1EFAB15"
     },
     "task9_companion_c": {
       "path": "native/vv5_task9_origins/vv5_task9_origins.c",
-      "source_text_sha256": "AB68A79764235751F130F3623B24BACB77BA1482AEC5729598BF2C93BFEC78F5"
+      "source_text_sha256": "50334A8C55B4E5D362E376A09A74AFF10A81C6A6A06D89B7376D988270A606AD"
     },
     "task9_companion_def": {
       "path": "native/vv5_task9_origins/vv5_task9_origins.def",

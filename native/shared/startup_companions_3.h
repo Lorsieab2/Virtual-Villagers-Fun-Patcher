@@ -97,6 +97,12 @@ static const char *const VVFP_STARTUP_COMPANIONS_3[] = {
     /* All Children Collect a Dropped-On Item (all five games): dropping one child on a mushroom or collectible
        credits every child once and sends the others to run over for show (the owner, 2026-12-07).  Bit 29. */
     "VVFP All Children Collect.dll",
+    /* Recharge God Powers (New Believers): a Recharge button on the Tech screen fills Divine Energy to its cap for
+       2,000 tech points (the owner, 2026-12-07).  Bit 30. */
+    "VVFP Recharge God Powers.dll",
+    /* Polish the Tribute Statue (New Believers): once the statue is finished, believers who practice Building may
+       polish it for practice (the owner, 2026-12-07).  Bit 31. */
+    "VVFP Statue Polishing.dll",
     /* APPEND ONLY (see above). */
 };
 #define VVFP_STARTUP_COMPANION_COUNT_3 \

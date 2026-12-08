@@ -41,7 +41,9 @@ cannot grow where it is.  This feature MOVES it:
     150..255 after it (see SAVE FORMAT);
   * the population modes reach 256 (Collection Progression: base 241 + 0..15
     collection bonus; Immediate Fixed: 256 at once; stock mode keeps the
-    stock cap of 105) and the automatic slot-safety rows guard 256 slots.
+    stock cap of 105), the cap counting the believers and the babies they
+    carry as the stock game does (Heathens never take a believer's place),
+    and the automatic slot-safety rows guard 256 slots.
 
 Every byte this writes is guarded by the stock bytes it replaces; the patcher
 applies the whole feature after every other patch, and rewrites the manager
@@ -756,20 +758,38 @@ def build() -> dict:
         assert a + n <= b, (hex(a), hex(b))
 
     # 8. population modes and the slot-safety layer
+    #
+    # The cap compares the BELIEVERS (and the babies they carry) with the cap, as the stock game does at
+    # 0x472C4C (`cmp ebx, esi`): ebx is the room predicate's count (0x472BD7 -> the record guards' wrapper,
+    # 0x4713F0's believers, or 0x7FFF while no record is left of the 256).  Heathens and Reanimate stand-ins
+    # never take a believer's place under the cap; the physical 256 records stay guarded by that wrapper and
+    # the safety rows below.  (The 150-slot modes of data/builds.json compare the total slot demand, which
+    # is the same thing there because their cap is the table's own 150.)
     (vv5,) = [g for g in manifest["games"] if g["id"] == "vv5"]
     mode_rows = {"stock": []}
+
+    def believer_cap(base: int) -> str:
+        """0x494500: add esi, base; cmp ebx, esi; jge 0x472C50 (no room); jmp 0x472C56 (the housing checks)."""
+        code = b"\x81\xC6" + struct.pack("<I", base) + b"\x3B\xDE"
+        code += b"\x0F\x8D" + struct.pack("<i", 0x472C50 - 0x49450E)      # the jge at 0x494508, 6 bytes
+        code += b"\xE9" + rel32(0x49450E, 0x472C56)
+        assert len(code) == 19
+        return (code + b"\x90" * 5).hex().upper()
+
     for mode, edits, purposes in (
         ("collection_progression",
-         {"0x94500": ("81C687000000", "81C6F1000000")},
-         {"0x72C49": "route the cap comparison through the base-241 calculation that counts every occupied "
-                     "or reserved slot",
+         {"0x94500": ("81C687000000E8B5FFFFFF3BC60F8D3DE7FDFFE93EE7FDFF", believer_cap(241))},
+         {"0x72C49": "route the cap comparison through the base-241 calculation",
           "0x94500": "add base 241 with a 32-bit immediate, keep the 0-15 collection bonus (256 at most), "
-                     "compare total slot demand"}),
+                     "compare the believers and the babies they carry, as the stock game does (Heathens "
+                     "never take a believer's place)"}),
         ("immediate_fixed",
-         {"0x72C04": ("BE3C000000", "BEA6000000")},
+         {"0x72C04": ("BE3C000000", "BEA6000000"),
+          "0x94500": ("81C65A000000E8B5FFFFFF3BC60F8D3DE7FDFFE93EE7FDFF", believer_cap(0x5A))},
          {"0x72C04": "Immediate Fixed: 166 + 90 = 256 at every collection state",
-          "0x72C49": "route the fixed cap comparison through the total occupied-or-reserved slot counter",
-          "0x94500": "complete the fixed 256 calculation, compare total slot demand, and resume the stock "
+          "0x72C49": "route the fixed cap comparison through the 256 calculation",
+          "0x94500": "complete the fixed 256 calculation, compare the believers and the babies they carry, "
+                     "as the stock game does (Heathens never take a believer's place), and resume the stock "
                      "housing checks"}),
     ):
         out = []

@@ -58,7 +58,9 @@
    See the parts for the sites: cod_vv12.inc (A New Home, The Lost
    Children), cod_vv345.inc (the later three), cod_epitaph_edit.inc (the
    epitaph's editing, every game), cod_gone.inc (disappearances),
-   cod_roster.inc (the save-time reconciliation and arrivals).
+   cod_roster.inc (the save-time reconciliation and arrivals), cod_daily.inc
+   (each villager's everyday skill, health and sickness changes, one "Daily
+   changes" record a game day).
 
    THE LOG.  The records are filed by "VVFP Parentage Export.dll"
    (WriteVillageRecord) -- the same village header, held records, numbered
@@ -104,6 +106,7 @@
 #include "vv5_villager_table.h"
 #include "villager_lookalike.h"  /* statues, ghosts and stand-ins are no villagers */
 #include "install_sites.h"       /* every site written, or none */
+#include "village_changes_logged.h"  /* what a feature's own records told, left out of the Daily changes */
 
 /* ---- Counters the tests read (TEST build only) ---------------------------- */
 #ifdef VVFP_TEST
@@ -390,6 +393,13 @@ typedef int (__stdcall *look_at_save_fn)(int game, const void *record, const cha
 static look_at_save_fn look_at_save;     /* AppearanceChangedAtSave */
 typedef int (__stdcall *look_spent_fn)(int game);
 static look_spent_fn look_spent;         /* AppearanceNotesSpent */
+/* VillagerChangesLogged (cod_daily.inc): what a Skills or Health changed record told. */
+static vv_changes_logged_fn changes_logged;
+typedef int (__stdcall *name_logged_fn)(int game, const void *record, const char *old_name);
+static name_logged_fn name_logged;       /* NameChangeAlreadyLogged (cod_roster.inc) */
+static look_at_save_fn name_at_save;     /* NameChangedAtSave */
+typedef int (__stdcall *record_at_save_fn)(int game, int kind, const void *record, const char *before);
+static record_at_save_fn record_at_save; /* VillageRecordAtSave (cod_titles.inc) */
 /* RecordGravesMissingFromLog (cod_backfill.inc). */
 static vv_record_graves_fn record_graves;
 /* RecordArrivalsMissingFromLog (cod_arrivals.inc). */
@@ -413,10 +423,14 @@ static int cod_log_ready(void) {
             look_logged = (look_logged_fn)GetProcAddress(module, "AppearanceAlreadyLogged");
             look_at_save = (look_at_save_fn)GetProcAddress(module, "AppearanceChangedAtSave");
             look_spent = (look_spent_fn)GetProcAddress(module, "AppearanceNotesSpent");
+            name_logged = (name_logged_fn)GetProcAddress(module, "NameChangeAlreadyLogged");
+            name_at_save = (look_at_save_fn)GetProcAddress(module, "NameChangedAtSave");
+            record_at_save = (record_at_save_fn)GetProcAddress(module, "VillageRecordAtSave");
             record_graves = (vv_record_graves_fn)GetProcAddress(module, "RecordGravesMissingFromLog");
             record_arrivals = (vv_record_arrivals_fn)GetProcAddress(module,
                                                                     "RecordArrivalsMissingFromLog");
             record_births = (vv_record_births_fn)GetProcAddress(module, "RecordBirthsMissingFromLog");
+            changes_logged = (vv_changes_logged_fn)GetProcAddress(module, "VillagerChangesLogged");
             if (write_record != NULL) {
                 log_state = 1;
             }
@@ -742,6 +756,7 @@ static int cie_taken(const unsigned char *record, int game_cause);
 static void cie_tick(void);
 static void cie_saved(int slot);
 static void cie_reset(int slot);
+static void titles_reset(int slot);
 /* cod_cie_words.inc: their words, at each save and at Start Over. */
 static void cw_saved(int slot);
 static void cw_reset(int slot);
@@ -753,14 +768,21 @@ static void revive_note_unaccounted(int slot, int index, const unsigned char *re
 static void revive_saved(int slot);
 static void revive_reset(int slot);
 static void revive_tick(void);
+/* cod_daily.inc: the everyday changes, a record per villager per game day, at each save. */
+static void daily_saved(int slot, int have_previous, const unsigned char *const *kept, unsigned int kept_count,
+                        const int *kept_match, const int *live, int live_count, unsigned char *records,
+                        const unsigned char *stamp);
 
 #include "cod_roster.inc"
+#include "cod_daily.inc"           /* skills, health and sickness: a record per villager per game day */
 #include "cod_gone.inc"
 #include "cod_lost.inc"
 #include "cod_vv12.inc"
 #include "cod_vv345.inc"
 #include "cod_epitaph_edit.inc"
 #include "cod_backfill.inc"
+#include "cod_titles.inc"          /* Esteemed Elder earned: a Title earned record, once per villager */
+#include "cod_faith.inc"           /* New Believers' Devotion Faith: one Faith changed record a villager a save */
 #include "cod_cie.inc"             /* the Custom Island Event's "Dies" */
 #include "cod_cie_words.inc"       /* ...and its own cause words (VvfpCauseKilledBy) */
 #include "cod_revive.inc"          /* every villager's complete record at their departure, for Revive */
@@ -931,6 +953,7 @@ __declspec(dllexport) void __stdcall VvfpCauseTick(int game) {
     }
     seen_tick();
     lost_tick();
+    daily_tick();
     arrival_tick();
     (void)creation_save_tick();
 }
@@ -1005,7 +1028,9 @@ __declspec(dllexport) void __stdcall VvfpCauseVillageReset(int game, int slot) {
         saved_slot = 0;
     }
     roster_reset(slot);
+    daily_reset(slot);
     backfill_reset(slot);
+    titles_reset(slot);
     arrival_reset(slot);
     memset(seen_alive, 0, sizeof seen_alive);
     lost_forget();

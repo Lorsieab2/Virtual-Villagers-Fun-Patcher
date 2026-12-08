@@ -1,6 +1,7 @@
 """The VV5 God powers group (src/vv_game_mechanics_powers_vv5.py): its table matches the stock exe, and it shows."""
 from __future__ import annotations
 
+import json
 import struct
 import sys
 import unittest
@@ -102,6 +103,13 @@ class GodPowers(unittest.TestCase):
             # its words name the Divine Energy that Honoring earns, but no power's cost, range or effect changes
             # (Tribute Statue entry: vv_game_mechanics_items_vv5)
             "vv5_unfinished_statue_drops_honor",
+            # a Tech screen button refills Divine Energy to its cap for 2,000 tech points (the owner, 2026-12-07); no
+            # power's cost, range or effect changes (its own God powers line: powers.recharge_line, tested below)
+            powers.RECHARGE,
+            # builders may polish the finished statue (the owner, 2026-12-07); its words name the +1 Divine Energy
+            # that Fix Vanilla Bugs already gives each polish (work event 40), but no power's cost, range or effect
+            # changes (Tribute Statue entry: vv_game_mechanics_items_vv5)
+            "vv5_polish_finished_statue",
         }
         data = ROOT / "data"
         catalog = [(row.get("id"), row) for row in json.loads((data / "builds.json").read_text(encoding="utf-8"))
@@ -117,6 +125,23 @@ class GodPowers(unittest.TestCase):
                         continue
                     self.assertIn("Reanimate", row, f"{patch_id}: {word}: {row[:160]}")
         self.assertIn("no patch changes a power's cost, range, duration, odds or targets", powers.PATCHED)
+
+    def test_recharge_god_powers_is_on_the_page(self) -> None:
+        """Recharge God Powers refills the Divine Energy the powers spend: its own line, where the powers are."""
+        name = gm.feature_name(powers.RECHARGE)
+        self.assertEqual(name, "Recharge God Powers")
+        mine = [f for f in gm.general(5) if f.group == powers.POWERS]
+        line = next(f for f in mine if name in f.text)
+        self.assertEqual(line.verified, gm.CODE)
+        for words in ("2,000 tech points", "fills Divine Energy right up to the cap", "nothing is taken",
+                      "The powers' costs, ranges and effects stay the same"):
+            self.assertIn(words, powers.recharge_line(True))
+        self.assertIn("(in this game)", powers.recharge_line(True))
+        self.assertIn(gm.UNTOLD, powers.recharge_line(None))
+        self.assertIn("not in this game", powers.recharge_line(False))
+        self.assertNotIn("2,000", powers.recharge_line(False))
+        row = json.loads((ROOT / "data" / f"{powers.RECHARGE}_feature.json").read_text(encoding="utf-8"))
+        self.assertIn(f"{powers.RECHARGE_PRICE:,} tech points", row["description"])
 
     def test_table_matches_the_stock_exe(self) -> None:
         img = _image()

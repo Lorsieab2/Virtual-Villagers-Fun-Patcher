@@ -41,8 +41,9 @@
 
    It also starts "VVFP Fullscreen Mouse.dll" (the full screen mouse fix, a companion of its own shipped by the same
    Fix Vanilla Bugs rows), whatever SDL2.dll is: that companion makes its own checks; and, in The Secret City, The
-   Tree of Life and New Believers, "VVFP Exact Pickups.dll" (each child takes the item it was dropped on), which
-   makes its own checks too. */
+   Tree of Life and New Believers, "VVFP Exact Pickups.dll" (each child takes the item it was dropped on), and, in
+   every game but The Secret City, "VVFP Healer Walks.dll" (a healer who cannot reach the spot below the patient
+   walks to the nearest spot beside it the game can reach), which make their own checks too. */
 #include <windows.h>
 
 #include "../shared/patcher_files.h"
@@ -212,6 +213,19 @@ static void wr_start_exact_pickups(int game, unsigned int shipped) {
     }
 }
 
+/* The healer walk fix ("VVFP Healer Walks.dll", its own companion in the Fix Vanilla Bugs rows of every game but The
+   Secret City, whose walk already reaches such a spot): started the same way. */
+static void wr_start_healer_walks(int game, unsigned int shipped) {
+    HMODULE healers = vvfp_load_patcher_dll("VVFP Healer Walks.dll");
+    wr_startup_fn startup = healers != NULL ? (wr_startup_fn)GetProcAddress(healers, "VvfpStartup") : NULL;
+    if (startup != NULL) {
+        __try {
+            startup(game, shipped);
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+        }
+    }
+}
+
 /* Called once by VVFP More Companions.dll before WinMain, on the game's own thread. */
 void __stdcall VvfpStartup(int game, unsigned int shipped) {
     if (g_installed || game < 1 || game > 5) {
@@ -220,6 +234,9 @@ void __stdcall VvfpStartup(int game, unsigned int shipped) {
     wr_start_fullscreen_mouse(game, shipped);
     if (game >= 3) {
         wr_start_exact_pickups(game, shipped);
+    }
+    if (game != 3) {
+        wr_start_healer_walks(game, shipped);
     }
     if (!wr_sdl_is_stock()) {
         return;

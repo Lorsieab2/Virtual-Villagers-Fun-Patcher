@@ -344,6 +344,13 @@ class PurchaseTests(unittest.TestCase):
                 else:
                     self.assertEqual((r.grave_name(0), r.grave_age(0)), ("Other Grave", 900))
                     self.assertEqual((r.grave_name(1), r.grave_age(1)), ("", 0))
+                # ...and logged: a "Grave removed" record naming whose grave it was (the owner, 2026-12-06)
+                self.assertEqual(r.p.export("VvfpStoryProbeReviveGravesLogged", LINE_BUF, 4096), 1)
+                # (the epitaph is the grave's own: each game's graveyard keeps its own)
+                self.assertRegex(r.p.cstring(LINE_BUF),
+                                 r"^  Grave: Death 1, age at death 1300, Master Farmer(, \"[^\"\n]+\")? -> removed\n"
+                                 r"  Where: the graveyard -> \(none\)\n"
+                                 r"  Changed by: Revive Buried/Disappeared Villagers\n$")
                 if game == "vv3":
                     self.assertEqual(r.p.u32(VV3_DEAD), 0)                       # stone 0: entry 0 ...
                     self.assertEqual(r.p.cstring(VV3_DEAD + 8), "Stone of Other Gr")   # ... with its own stone

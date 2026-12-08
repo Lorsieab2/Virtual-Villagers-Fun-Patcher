@@ -191,9 +191,12 @@ def _function_body(source: str, function_name: str) -> str:
 def _named_body(source: str, function_name: str) -> str:
     """Return a non-callback function body for the public menu entry."""
 
-    marker = source.find(function_name)
-    if marker < 0:
+    # The first place it is called or defined (name and its parenthesis), not a comment that names it (the
+    # Origins change-log notes, 2026-12-06).
+    found = re.search(rf"\b{re.escape(function_name)}\s*\(", source)
+    if found is None:
         raise AssertionError(f"{function_name} entry is missing")
+    marker = found.start()
     opening = source.find("{", marker)
     if opening < 0:
         raise AssertionError(f"{function_name} body is missing")

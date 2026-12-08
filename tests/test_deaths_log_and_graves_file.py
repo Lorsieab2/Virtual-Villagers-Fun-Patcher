@@ -143,8 +143,16 @@ class Harnesses(unittest.TestCase):
         # then 8 in each game (Copper and Default/Base Game named, no tone no line, a copy never named, a Birth's
         # child, a Conception's mother and father); and 17 more from the self-review of #916: 3 in each game (a
         # Birth with no count of babies still names the tone, WriteParentageBirthAfterwards exported, a Birth
-        # recorded afterwards names none) and 2 in New Believers (a Couple formed record, each Heathen's tone).
-        self.assertEqual(len(re.findall(r"^  ok ", result.stdout, re.M)), 429, result.stdout)
+        # recorded afterwards names none) and 2 in New Believers (a Couple formed record, each Heathen's tone);
+        # and 32 in each game for the change records (the owner, 2026-12-06: "everything is important and must be
+        # logged"): Title earned, Couple ended, Faith changed, Grave removed (the Deaths log), VillagerChangesBegin
+        # / End's Age, Skills, Health and Job changed records, and WriteVillageWideRecord's Village changed and
+        # Time warp, each held until the save; and 7 in each game for the Daily changes (kind 26, the owner,
+        # 2026-12-06): written, the period and looks, each skill in the game's own word, refused with no changes,
+        # never in the Deaths log, and VillagerChangesLogged's villager once and nothing after.
+        self.assertEqual(len(re.findall(r"^  ok ", result.stdout, re.M)), 429 + 5 * 32 + 5 * 7, result.stdout)
+        self.assertEqual(result.stdout.count("  ok   VillagerChangesEnd: four records (age, skills, health, job)"), 5)
+        self.assertEqual(result.stdout.count("  ok   Grave removed: in the Deaths log, unnumbered"), 5)
         self.assertEqual(result.stdout.count("  ok   a male carrier: Born as: Twin"), 4)
         self.assertEqual(result.stdout.count("  ok   ...with the parents the game kept on the record, their heads "
                                              "and bodies"), 4)

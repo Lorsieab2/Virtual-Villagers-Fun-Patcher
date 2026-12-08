@@ -2843,7 +2843,7 @@ class StockIntegrationTests(unittest.TestCase):
                 self.assertEqual(
                     bytes(rendered[0x94500:0x94518]),
                     bytes.fromhex(
-                        "81C6F1000000E8B5FFFFFF3BC60F8D3DE7FDFFE93EE7FDFF"
+                        "81C6F10000003BDE0F8D42E7FDFFE943E7FDFF9090909090"
                     ),
                 )
 

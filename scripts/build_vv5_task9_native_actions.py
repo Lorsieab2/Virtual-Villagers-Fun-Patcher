@@ -46,8 +46,8 @@ ATOMIC_SOURCE_TEXT_SHA256 = {
 }
 
 STOCK_SHA256 = "92946781980220E9D1A2E6C573925519934608F5215F4A0F8CE3B90088C5C65D"
-ACTIVE_SHA256 = "DFBF99D130B57F558F1005BC9EF431FAB1674BD9EB9F4AADE8C640F8BB2F77C5"
-ACTIVE_SOURCE_TEXT_SHA256 = "DFBF99D130B57F558F1005BC9EF431FAB1674BD9EB9F4AADE8C640F8BB2F77C5"
+ACTIVE_SHA256 = "B9B16FCD34A305408B8F06A17581809F0EA097A213D7795BA7BC757EA0CC1C22"
+ACTIVE_SOURCE_TEXT_SHA256 = "B9B16FCD34A305408B8F06A17581809F0EA097A213D7795BA7BC757EA0CC1C22"
 C342_COUNT = 0          # the expanded-256 ledger is removed; assert it stays gone
 C342_ROWS_SHA256 = "4F53CDA18C2BAA0C0354BB5F9A3ECBE5ED12AB4D8E11BA873C2F11161202B945"
 TASK8_SOURCE_TEXT_SHA256 = "090ED9CA074F02F9321B2F8E0C470FD0AF18B235231DA94B6D38293360BC9510"
@@ -2674,11 +2674,13 @@ def build_barrel(page: bytearray, page_va: int, s: dict[str, int]) -> bytes:
     # Collection Progression 135 + 15 = 150, Immediate Fixed 60 + 90 = 150 --
     # which is what the tests assert, against the real patch bytes.
     #
-    # The current occupancy is the patcher's own slot counter at 0x4944C0 --
-    # the very counter the installed helper compares against -- which takes no
-    # arguments, sets up its own record pointer, preserves ECX/EDX and returns
-    # the count in EAX. Using it keeps this check and the engine's own gate
-    # counting the same thing.
+    # The current occupancy is what the installed gate counts: a 150-slot
+    # population mode's helper (`call 0x4944C0` at 0x494506) compares the
+    # patcher's slot counter 0x4944C0 (every occupied record plus carried
+    # babies); stock and the 256 build compare the believers and the babies
+    # they carry (0x4713F0), so there the three children must also fit in the
+    # physical records (0x4944C0 against the slot count at 0x41F1E6).  Heathens
+    # never take a believer's place under the cap.
     #
     # Fails CLOSED: an unrecognised form leaves the base at zero, which refuses
     # the purchase with no charge rather than overfilling the village.
@@ -2710,18 +2712,45 @@ def build_barrel(page: bytearray, page_va: int, s: dict[str, int]) -> bytes:
         jne room_base
         mov esi, 0xF
     room_base:
+        # The slot counter 0x4944C0 is the automatic slot-safety row every
+        # render installs; without its first bytes (push ecx / push edx /
+        # xor eax, eax) there is nothing to count with: no room.
+        cmp dword ptr [0x4944C0], 0xC0335251
+        jne room_none
         cmp byte ptr [0x472C49], 0x83
         jne room_helper_base
         movzx eax, byte ptr [0x472C4B]
         add esi, eax
-        jmp room_current
+        jmp room_believers
     room_helper_base:
         add esi, dword ptr [0x494502]
-    room_current:
+        # A 150-slot population mode's helper compares the total slot demand
+        # (`call 0x4944C0` at 0x494506); the 256 build's compares the believers.
+        cmp byte ptr [0x494506], 0xE8
+        jne room_believers
         call 0x4944C0
         add eax, 3
         cmp eax, esi
         jg room_none
+        jmp room_ok
+    room_believers:
+        # The believers and the babies they carry against the cap, as the gate
+        # counts them (0x4713F0 on the manager the game's own `mov ecx` at
+        # 0x4426F6 loads; Heathens never take a believer's place) ...
+        # Not that `mov ecx, imm32` (0xB9): no manager to ask, no room.
+        cmp byte ptr [0x4426F6], 0xB9
+        jne room_none
+        mov ecx, dword ptr [0x4426F7]
+        call 0x4713F0
+        add eax, 3
+        cmp eax, esi
+        jg room_none
+        # ... and three of the physical records (0x41F1E6: 150, or 256) free.
+        call 0x4944C0
+        add eax, 3
+        cmp eax, dword ptr [0x41F1E6]
+        jg room_none
+    room_ok:
         mov eax, 1
         jmp room_exit
     room_none:

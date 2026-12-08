@@ -164,6 +164,10 @@ FILES = [
     "assets/devotion_faith/VVFP Devotion Faith.dll",
     # Villagers Dropped on an Unfinished Statue May Honor (New Believers): the companion.
     "assets/statue_honoring/VVFP Statue Honoring.dll",
+    # Recharge God Powers (New Believers): the companion.
+    "assets/recharge_god_powers/VVFP Recharge God Powers.dll",
+    # Polish the Tribute Statue (New Believers): the companion.
+    "assets/statue_polishing/VVFP Statue Polishing.dll",
     # Esteemed Elders in Every Game (A New Home, The Lost Children, The Tree of Life): the companion.
     "assets/esteemed_elders/VVFP Esteemed Elders.dll",
     # The Heathen aging rows and Heathen Tribe Expansion and Evolution (New Believers): the companions and each row's
@@ -198,6 +202,9 @@ FILES = [
     # Fix Vanilla Bugs (The Secret City, The Tree of Life, New Believers): with the Duplication Cheat each child takes
     # exactly the item it was dropped on (started by Window Restore).
     "assets/exact_pickups/VVFP Exact Pickups.dll",
+    # Fix Vanilla Bugs (every game but The Secret City): a healer who cannot reach the spot below the patient walks to
+    # the nearest spot beside the patient it can reach (started by Window Restore).
+    "assets/healer_walks/VVFP Healer Walks.dll",
     # Louder Wind Flutes (The Tree of Life): the wind flute sounds louder (the slider).
     "assets/vv4_louder_flutes/VVFP VV4 Louder Flutes.dll",
     # More Children Behaviors (all five games): tag and sandcastles as normal play choices.
@@ -414,6 +421,9 @@ FILES = [
     # Heathen Masks on the Shrine to the Ancestors and Masks on the Mausoleum's Graves (New Believers).
     "data/vv5_shrine_grave_masks_feature.json",
     "data/vv5_mausoleum_grave_masks_feature.json",
+    # Recharge God Powers and Polish the Tribute Statue (New Believers).
+    "data/vv5_recharge_god_powers_feature.json",
+    "data/vv5_polish_finished_statue_feature.json",
     # Esteemed Elders in Every Game (A New Home, The Lost Children, The Tree of Life).
     "data/vv1_esteemed_elders_feature.json",
     "data/vv2_esteemed_elders_feature.json",
@@ -891,6 +901,12 @@ FILES = [
     "src/vv_revive_backfill.py",
     # Death and Disappeared records for villagers gone from the Village History with none (the owner, 2026-12-06).
     "src/vv_missing_deaths.py",
+    # Changes between saves: the skill changes the Village History shows, for saves before the Daily changes records.
+    "src/vv_skill_changes.py",
+    # The Origins changes the Village History shows (ages, full mastery, likes), for saves before their own records.
+    "src/vv_origins_changes_backfill.py",
+    # Records the logs never had that the logs prove (renames and more; the owner, 2026-12-06).
+    "src/vv_log_retro_records.py",
     # New Believers: the mask a villager wore when they rejoined the tribe, which Repair Saves & Logs gives back.
     "src/vv5_rejoined_masks.py",
     # The parents by their sex (the owner, 2026-11-27): Repair Saves & Logs puts a child recorded with a man as its
