@@ -117,10 +117,23 @@ class ShippedMarks(unittest.TestCase):
         self.assertTrue(all(mark(3, "male_heads")[p] for p in self.HIGH))
         self.assertTrue(all(mark(3, "male_heads_old")[p] for p in self.HIGH_OLD))
 
+    # the pale warm specks below his eyes (lower lids, cheeks, chin), 2026-12-07 after the owner's second look in Ebony
+    LOW = [(413, 182), (413, 220), (413, 221), (413, 226), (413, 261), (413, 263), (415, 186), (416, 135), (416, 187),
+           (417, 226), (418, 62), (418, 63)]
+    # the old man's highlight under the headband, frame 1 (eye_whites took it for an eye; it touches no iris)
+    FOREHEAD_OLD = [(406, 63), (406, 64), (407, 60), (407, 61), (407, 62), (408, 60)]
+
+    def test_the_specks_below_his_eyes_are_marked(self):
+        self.assertTrue(all(mark(3, "male_heads")[p] for p in self.LOW))
+        old = mark(3, "male_heads_old")
+        self.assertTrue(all(old[p] for p in self.FOREHEAD_OLD + [(416, 135), (416, 187), (418, 63)]))
+
     def test_his_eye_white_and_headband_are_not(self):
         m = mark(3, "male_heads")
         self.assertFalse(m[410:413, 180:183].any(), "frame 4's eye white")
         self.assertFalse(m[405, 218:226].any(), "frame 5's headband")
+        for p in [(411, 219), (412, 219), (411, 224), (411, 260), (416, 186)]:   # eye whites; the lips' pink
+            self.assertFalse(m[p], p)
 
 
 if __name__ == "__main__":

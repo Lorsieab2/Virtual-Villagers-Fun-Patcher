@@ -64,6 +64,14 @@ SHEEN_MAX, SHEEN_POWER, SHEEN_CHROMA = 0.15, 0.9, 0.15
 LIT_KEEP = {"Ebony": 0.85}
 LIT_CAP = {"Ebony": 0.12}                  # and its rise above the tone is softly capped: CAP * tanh(rise / CAP)
 SHADOW_TINT = {"Porcelain": "#f2cfcf"}     # src/vv_skin_tone_art.py: the shadows lean to this pink
+# FACIAL FEATURES STAY CLEAR ON EVERY TONE (the owner, 2026-12-07: "For porcelain + all tones make sure the facial
+# features are apparent"): below the middle skin every tone keeps the art's whole shading (SHADOW_SHADING) down to
+# SHADOW_FLOOR; the middle and the lit side as before (src/vv_skin_tone_art.py, the same rule and numbers).
+SHADOW_SHADING, SHADOW_FLOOR = 1.0, 0.06
+# A light tone whose lit skin the ceiling (L_CEIL) stops (Porcelain, a little Fair) cannot lift a cheek above its mouth as
+# the art does, so its shadows go deeper by FEATURE_GIVE of what the lit side lost (the owner, 2026-12-07: a mouth as
+# visible against the cheek as in the art).
+FEATURE_GIVE = 0.6
 
 
 def sheen_gain(L):
@@ -346,16 +354,19 @@ def grow_alike(a, m, never=None):
 
 # ---- replace the skin's colour with the tone; the art's shading moves only its lightness -------------
 
-def tone_scales(L, down, up):
+def tone_scales(L, down, up, floor=None, give=None):
     """(scale_down, scale_up) for a tone of lightness L over a row whose skin goes `down` below and `up`
     above its own middle.  1 keeps the art's own shading; a side with no room (a dark tone's shadows over
     the floor, a pale tone's highlights under the ceiling) is squeezed to fit, and the other side is
-    stretched by GIVE of that, so the shading stays readable at both ends of the scale."""
-    s_down = min(1.0, (L - L_FLOOR) / max(down, 1e-6))
+    stretched by GIVE of that, so the shading stays readable at both ends of the scale.  `floor`: L_FLOOR unless
+    given."""
+    floor = L_FLOOR if floor is None else floor
+    give = GIVE if give is None else give
+    s_down = min(1.0, (L - floor) / max(down, 1e-6))
     s_up = min(1.0, (L_CEIL - L) / max(up, 1e-6))
     s_down, s_up = max(s_down, 0.0), max(s_up, 0.0)
-    more_up = min(1 + GIVE * (1 - s_down), (L_CEIL - L) / max(up, 1e-6))
-    more_down = min(1 + GIVE * (1 - s_up), (L - L_FLOOR) / max(down, 1e-6))
+    more_up = min(1 + give * (1 - s_down), (L_CEIL - L) / max(up, 1e-6))
+    more_down = min(1 + give * (1 - s_up), (L - floor) / max(down, 1e-6))
     return (more_down if s_up < 1 else s_down), (more_up if s_down < 1 else s_up)
 
 
@@ -364,10 +375,14 @@ def shade(offset, tone, down, up):
     always.  Chroma is the tone's own and grows a little into the shadows; it never shrinks, except where
     sRGB itself cannot hold it (oklch_to_rgb)."""
     _, L, chroma, hue = tone[:4]
-    lit = np.clip(np.asarray(offset, float) / max(up, 1e-6), 0, 1) ** SHEEN_POWER     # 0 at the middle, 1 at the top
-    offset, down, up = offset * SHADING, down * SHADING, up * SHADING
-    s_down, s_up = tone_scales(L, down, up)
-    out_L = np.clip(L + np.where(offset < 0, offset * s_down, offset * s_up) + lit * sheen_gain(L), L_FLOOR, L_CEIL)
+    offset = np.asarray(offset, float)
+    lit = np.clip(offset / max(up, 1e-6), 0, 1) ** SHEEN_POWER     # 0 at the middle, 1 at the top
+    _s, s_up = tone_scales(L, down * SHADING, up * SHADING)          # the lit side exactly as before
+    offset = np.where(offset < 0, offset * SHADOW_SHADING, offset * SHADING)
+    down, up = down * SHADOW_SHADING, up * SHADING
+    s_down, _s = tone_scales(L, down, up + sheen_gain(L), SHADOW_FLOOR, FEATURE_GIVE)
+    out_L = np.clip(L + np.where(offset < 0, offset * s_down, offset * s_up) + lit * sheen_gain(L), SHADOW_FLOOR,
+                    L_CEIL)
     out_L = np.where(out_L > L, L + LIT_KEEP.get(tone[4], 1.0) * (out_L - L), out_L)
     if tone[4] in LIT_CAP:
         out_L = np.where(out_L > L, L + LIT_CAP[tone[4]] * np.tanh((out_L - L) / LIT_CAP[tone[4]]), out_L)
@@ -377,7 +392,7 @@ def shade(offset, tone, down, up):
         chroma = chroma + (tint_c - chroma) * depth
         hue = hue + ((tint_h - hue + 180) % 360 - 180) * depth
     return oklch_to_rgb(out_L, chroma * (1 + SHADOW_CHROMA * depth) * (1 + SHEEN_CHROMA * lit), hue,
-                        CHROMA_FLOOR * chroma, L)
+                        CHROMA_FLOOR * chroma * np.minimum(1.0, out_L / L), L)
 
 
 def recolour(a, mask, tone, cell_h=CELL_H):

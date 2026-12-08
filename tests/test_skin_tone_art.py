@@ -312,7 +312,8 @@ class TheSameAsTheTool(unittest.TestCase):
             self.skipTest("numpy or scipy is missing (the development tool's own needs)")
         for name in ("CORE", "SHADOW", "HIGHLIGHT", "CAP_MARGIN", "CAP_MIN", "CAP_MAX", "MIN_BLOB", "GROW", "MAX_SHEEN",
                      "EDGE_REACH", "CLOTH_REACH", "BODY_FLOOR", "BLUSH_FLOOR", "ALIKE_STEPS", "ALIKE_HUE", "ALIKE_SAT", "ALIKE_DARKER",
-                     "ALIKE_LIGHTER", "L_FLOOR", "L_CEIL", "GIVE", "SHADING", "CHROMA_FLOOR", "SHADOW_CHROMA"):
+                     "ALIKE_LIGHTER", "L_FLOOR", "L_CEIL", "GIVE", "SHADING", "CHROMA_FLOOR", "SHADOW_CHROMA",
+                     "SHADOW_SHADING", "SHADOW_FLOOR", "FEATURE_GIVE"):
             with self.subTest(number=name):
                 self.assertEqual(getattr(art, name), getattr(core, name))
 

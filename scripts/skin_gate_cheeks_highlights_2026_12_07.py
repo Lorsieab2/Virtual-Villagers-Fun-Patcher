@@ -1,4 +1,4 @@
-﻿"""The v1.35.103 release gate's cheeks and highlights fix (2026-12-07): blush dots and white highlights on the face are
+"""The v1.35.103 release gate's cheeks and highlights fix (2026-12-07): blush dots and white highlights on the face are
 skin, and go into the head mark.
 
 The owner, 2026-12-04: only eyes, brows, lips and hair stay untoned; cheeks and highlights are skin.  On 2026-12-07 the
@@ -17,7 +17,9 @@ Per head frame, against the frame's own mark:
              mouth: the same girl's front frames and her look up keep their lips;
   highlight  an unmarked near-white piece (L at least HIGH_L, chroma under HIGH_C) of at most HIGH_MAX pixels with
              marked skin round at least HIGH_SKIN of it, that is no eye: it touches no iris (blue, green or purple)
-             and no eye white (skin_anatomy.eye_whites).  The red headband and the hair are never near-white.
+             and no eye white (skin_anatomy.eye_whites that touches an iris).  The red headband and the hair are never
+             near-white.  Below the irises a pale warm speck (LOW_L, LOW_C_MIN..LOW_C, LOW_HUE: lower lid, cheek,
+             chin) is a highlight too; a hueless or blue white (an eye's) and the lips' pink are not.
 Only the heads the owner showed, and the same heads grown old, are fixed (SHEETS); `--scan` lists what the same rules
 find on every row of those sheets and the other-sex sheets (SCAN).  The owner's hand-ruled cells (as
 skin_gate_eyes_2026_12_07.SKIP) are skipped.
@@ -50,6 +52,8 @@ BLUSH_SKIN, BLUSH_ENCLOSED = 0.5, 0.95
 BLUSH_LOW, BLUSH_EDGE = 0.55, 2   # its top this far down the marked face, and this near the clear round the head
 BLUSH_FRAMES = (0, 1, 2, 3)    # the side and three-quarter views, where the girl's blush sits at the cheek's edge
 HIGH_L, HIGH_C, HIGH_MAX, HIGH_SKIN = 0.85, 0.06, 10, 0.35
+LOW_L, LOW_C_MIN, LOW_C, LOW_HUE = 0.72, 0.01, 0.07, (40, 110)  # a pale warm speck below the irises (lower lid,
+# cheek, chin): never an eye white (hueless or blue) nor the lips' pink
 # (game, sheet): (what is fixed, the head rows it is fixed on).  The owner showed VV5 female_heads00 row 9 (blush) and
 # VV3 male_heads row 6 (highlights); the same heads grown old (female_heads10 row 9, male_heads_old row 6) are the same
 # drawing.  The scan of every other row and the other-sex sheets (--scan) found nothing that is clearly the same
@@ -108,12 +112,22 @@ def highlights(lc, op, m, big):
     """The white highlights of one head frame (pixels not in m)."""
     L, C, H = SA.oklch(lc)
     cand = op & ~m & (L >= HIGH_L) & (C < HIGH_C)
-    # an eye white touches its iris: the man's blue (any blue, green or purple iris, as skin_anatomy's)
+    # an eye white touches its iris: the man's blue (any blue, green or purple iris, as skin_anatomy's); a white that
+    # eye_whites takes for an eye but that touches no iris (the highlight under the headband) is no eye
     iris = op & (C >= SA.EYE_IRIS_C) & ((H <= -40) | (H >= 110)) & (L < SA.EYE_L)
-    eyes = ndimage.binary_dilation(iris, N8) | SA.eye_whites(lc, op, big)
+    near_iris = ndimage.binary_dilation(iris, N8)
+    whites, _n = ndimage.label(SA.eye_whites(lc, op, big), N8)
+    eyes = near_iris | np.isin(whites, np.unique(whites[near_iris & (whites > 0)]))
     out = np.zeros_like(m)
     for piece, _share in _pieces(cand, m, op, HIGH_MAX, HIGH_SKIN):
         if not (piece & eyes).any():
+            out |= piece
+    # below the eyes: the pale warm specks on the cheeks and chin (a highlight drawn a little darker or warmer)
+    if iris.any():
+        below = np.zeros_like(m)
+        below[np.nonzero(iris.any(1))[0].max() + 1:] = True
+        low = op & ~m & ~out & below & (L >= LOW_L) & (C >= LOW_C_MIN) & (C <= LOW_C) & (H >= LOW_HUE[0]) & (H <= LOW_HUE[1])
+        for piece, _share in _pieces(low, m, op, HIGH_MAX, HIGH_SKIN):
             out |= piece
     return out
 

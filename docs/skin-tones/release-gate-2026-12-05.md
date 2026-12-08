@@ -111,7 +111,12 @@ puts them in the mark, on those two heads and the same heads grown old (female_h
 the blush is a light pink dot low at the front edge of a side or three-quarter view (a pink dot with skin all round
 it is a mouth, and the girl's front frames and her look up keep their lips); a highlight is a near-white piece in
 the skin that touches no iris and no eye white (the eye whites, the red headband and the hair stay). 8 + 8 blush
-pixels and 35 + 21 highlight pixels. Its `--scan` lists what the same rules find on the other rows and the
+pixels and 35 + 21 highlight pixels. After a second look in Ebony (a pink-white speck on frame 5's lower right
+cheek, a light pixel or two near the chin on frames 1, 4 and 6), a pale warm speck below the irises (lower lid,
+cheek, chin; never a hueless or blue eye white, never the lips' pink) is a highlight too, and a white that
+`eye_whites` takes for an eye but that touches no iris is no eye (the old man's frame 1 highlight under the
+headband): 12 + 17 more pixels (male_heads frames 1: 2, 3: 1, 4: 3, 5: 4, 6: 2; male_heads_old frames 1: 7, 3: 1,
+4: 3, 5: 3, 6: 2, 7: 1). Its `--scan` lists what the same rules find on the other rows and the
 other-sex sheets; none was clearly the same thing (the VV5 side views' pink dot at the face's front edge is drawn
 on men too, where it is the mouth), so nothing else changed.
 
