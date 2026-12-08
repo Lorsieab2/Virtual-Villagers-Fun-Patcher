@@ -40,6 +40,7 @@ FEATURE = ROOT / "data" / f"{ROW}_feature.json"
 MODES = ("stock", "collection_progression", "immediate_fixed")
 
 STRIDE, RECORD, FACTION, FAITH, ROLE, SKILLS = 0x2F44, 0x1B88, 0x1CEC, 0x1CF0, 0x1CFC, 0x1C5C
+NAME_AT = 0x1B9C                                            # the name (the companion keeps the log by who it is)
 DEVOTION = 5
 STOCK_RECORDS, BIG_RECORDS = 0x554148 + 0x48, 0x800000 + 0x48
 CHECK, STEPS = 0x46B270, 0x473B30
@@ -208,8 +209,9 @@ class TheRow(unittest.TestCase):
             self.skipTest("pefile is not installed")
         pe = pefile.PE(str(DLL))
         names = sorted(e.name.decode() for e in pe.DIRECTORY_ENTRY_EXPORT.symbols if e.name)
-        self.assertEqual(names, ["VvfpDevotionEnergyGiven", "VvfpDevotionFaithGiven", "VvfpDevotionFaithInstalled",
-                                 "VvfpDevotionFaithRoll", "VvfpDevotionFaithSteps", "VvfpStartup"])
+        self.assertEqual(names, ["VvfpDevotionEnergyGiven", "VvfpDevotionFaithForget", "VvfpDevotionFaithGiven",
+                                 "VvfpDevotionFaithInstalled", "VvfpDevotionFaithRoll", "VvfpDevotionFaithSteps",
+                                 "VvfpDevotionFaithTake", "VvfpStartup"])
         imports = {i.name.decode() for e in pe.DIRECTORY_ENTRY_IMPORT for i in e.imports if i.name}
         self.assertEqual(imports & {"LoadLibraryA", "LoadLibraryW", "OutputDebugStringA", "OutputDebugStringW",
                                     "MessageBoxA", "MessageBoxW", "CreateFileA", "DeleteFileW", "MoveFileW", "RegSetValueExW", "Sleep", "CreateThread"}, set())
@@ -348,6 +350,39 @@ class Practising(unittest.TestCase):
         v.queue = [0, 0]
         v.step(villager)
         self.assertEqual((v.faith(record), v.energy()), (21, 1))
+
+    def test_the_faith_given_is_kept_for_the_log_one_entry_a_villager(self):
+        """The owner (2026-12-06): everything is logged.  Each villager's Devotion Faith since the last save is kept
+        -- before the first +1 and how many +1s -- for VVFP Cause of Death's one "Faith changed" record a villager a
+        save (native/vvfp_cause_of_death/cod_faith.inc), by who the villager is; taken once; forgotten after the
+        save."""
+        v = self.island()
+        ana, ana_record = v.villager(1, faith=50)
+        bo, bo_record = v.villager(2, faith=70)
+        v.write(ana_record + NAME_AT, b"Ana\0")
+        v.write(bo_record + NAME_AT, b"Bo\0")
+        out = v.alloc(8)
+        for faith_roll in (0, 5, 0):                       # +1, nothing, +1
+            v.queue = [faith_roll, 9]
+            v.check(ana)
+            v.put32(ana_record + FAITH, v.faith(ana_record) - 3)   # the game's own drift in between
+        v.queue = [0, 9]
+        v.check(bo)
+        self.assertEqual(v.export("VvfpDevotionFaithTake", ana_record, out, out + 4), 2)
+        self.assertEqual(struct.unpack("<ii", v.read(out, 8)), (50, 52),
+                         "before the first +1, then exactly the +1s Devotion gave (never the drift)")
+        self.assertEqual(v.export("VvfpDevotionFaithTake", ana_record, out, out + 4), 0, "taken once")
+        v.export("VvfpDevotionFaithForget")
+        self.assertEqual(v.export("VvfpDevotionFaithTake", bo_record, out, out + 4), 0, "forgotten after the save")
+        v.queue = [5, 9]
+        v.check(bo)
+        self.assertEqual(v.export("VvfpDevotionFaithTake", bo_record, out, out + 4), 0, "no +1, nothing kept")
+        # Bo dies with a +1 waiting and a newcomer takes his record before the save: never handed Bo's +1.
+        v.queue = [0, 9]
+        v.check(bo)
+        v.write(bo_record + NAME_AT, b"Kiri\0")
+        self.assertEqual(v.export("VvfpDevotionFaithTake", bo_record, out, out + 4), 0,
+                         "kept by who the villager is, not by the record")
 
     def test_faith_never_above_100(self):
         for faith, after in ((99, 100), (100, 100)):

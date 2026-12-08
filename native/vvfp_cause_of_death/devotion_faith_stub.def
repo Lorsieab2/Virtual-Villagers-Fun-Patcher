@@ -1,0 +1,6 @@
+LIBRARY "VVFP Devotion Faith"
+EXPORTS
+    StubDevotionFaithSet=_StubDevotionFaithSet@16
+    StubDevotionFaithForgotten=_StubDevotionFaithForgotten@0
+    VvfpDevotionFaithTake=_VvfpDevotionFaithTake@12
+    VvfpDevotionFaithForget=_VvfpDevotionFaithForget@0

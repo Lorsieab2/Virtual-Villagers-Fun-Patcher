@@ -167,6 +167,7 @@
 #include "../shared/isolan_log_words.h"   /* "Replaced an Isolan ..." with Guardians of Isola (the owner, 2026-11-23) */
 #include "../shared/multiplier_choice.h"
 #include "../shared/heathen_evo.h"
+#include "../shared/village_change_log.h"   /* "Couple ended" (the owner, 2026-12-06: everything is logged) */
 
 #define HA_GAME 5
 #define HA_FLAG_FORMER "VVFP Heathen Aging Former.txt"
@@ -1761,6 +1762,120 @@ static int pairable(const unsigned char *r) {
     return r[R_FACTION] != 0 && living(r) && ages(r) && i32(r, R_AGE) >= ADULT && !mommy_waits(r);
 }
 
+/* COUPLE ENDED (the owner, 2026-12-06: "everything is important and must be logged"): when a couple ends, a "Couple
+   ended" record (WriteVillageRecord, village_change_log.h's VV_KIND_COUPLE_ENDED) on the partner still a living
+   Heathen -- or, when neither is, on a partner whose record is still in the table -- names the other and why:
+       Partner: Bo -> none (Bo died)
+       Changed by: Heathen Tribe Expansion and Evolution
+   The couples file keeps identities only, so each partner's name is kept here while the couple is found (g_names);
+   a partner gone since the game started, whose name was never seen, is "their partner".  A couple with neither
+   partner's record in the table gets no record: there is nobody to write it on, and nothing is invented. */
+static struct { unsigned int who; char name[R_NAME_CAP + 1]; } g_names[2 * HE_COUPLES_MAX];
+
+static void name_keep(const unsigned char *record) {
+    unsigned int who = identity(record);
+    int i, free_at = -1;
+    for (i = 0; i < 2 * HE_COUPLES_MAX; ++i) {
+        if (g_names[i].who == who) {
+            free_at = i;
+            break;
+        }
+        if (free_at < 0 && g_names[i].who == 0u) {
+            free_at = i;
+        }
+    }
+    if (free_at < 0) {
+        free_at = (int)(who % (2u * HE_COUPLES_MAX));
+    }
+    g_names[free_at].who = who;
+    memcpy(g_names[free_at].name, record + R_NAME, R_NAME_CAP);
+    g_names[free_at].name[R_NAME_CAP] = '\0';
+}
+
+static const char *name_of(unsigned int who) {
+    int i;
+    for (i = 0; i < 2 * HE_COUPLES_MAX; ++i) {
+        if (g_names[i].who == who && who != 0u && g_names[i].name[0] != '\0') {
+            return g_names[i].name;
+        }
+    }
+    return NULL;
+}
+
+static void name_forget(unsigned int who) {
+    int i;
+    for (i = 0; i < 2 * HE_COUPLES_MAX; ++i) {
+        if (g_names[i].who == who) {
+            g_names[i].who = 0u;
+        }
+    }
+}
+
+/* The record of `who` still in the table (present, not a look-alike), living or not, or -1. */
+static int record_of(unsigned int who) {
+    unsigned int i;
+    for (i = 0; i < g_slots && i < 256u; ++i) {
+        const unsigned char *r = rec_at((int)i);
+        if (r[R_PRESENT] != 0 && r[R_LOOKALIKE] == 0 && identity(r) == who) {
+            return (int)i;
+        }
+    }
+    return -1;
+}
+
+/* Why `who` is no longer a living Heathen partner. */
+static const char *why_gone(int at) {
+    const unsigned char *r;
+    if (at < 0) {
+        return "is no longer in the village";
+    }
+    r = rec_at(at);
+    if (i32(r, R_HEALTH) <= 0) {
+        return "died";
+    }
+    if (r[R_FACTION] == 0) {
+        return "became a believer";
+    }
+    return "took a puzzle Heathen's role";   /* puzzle_guarded: a guarded puzzle Heathen pairs with nobody */
+}
+
+static void log_couple_ended(unsigned int first, unsigned int second, int a, int b) {
+    unsigned int pair[2];
+    int found[2], living_side[2], k, written = 0;
+    HMODULE module = parentage_module();         /* the Parentage Export row's own module, as "Couple formed" */
+    vv_change_record_fn write = module != NULL
+        ? (vv_change_record_fn)(void *)GetProcAddress(module, "WriteVillageRecord") : NULL;
+    if (write == NULL) {
+        name_forget(first);
+        name_forget(second);
+        return;
+    }
+    pair[0] = first;
+    pair[1] = second;
+    found[0] = a >= 0 ? a : record_of(first);
+    found[1] = b >= 0 ? b : record_of(second);
+    living_side[0] = a >= 0;
+    living_side[1] = b >= 0;
+    for (k = 0; k < 2; ++k) {
+        int other = 1 - k;
+        if (found[k] >= 0 && (living_side[k] || (!living_side[other] && !written))) {
+            char lines[2 * R_NAME_CAP + 160];
+            const char *name = name_of(pair[other]);
+            if (found[other] >= 0 && name == NULL) {
+                name_keep(rec_at(found[other]));
+                name = name_of(pair[other]);
+            }
+            wsprintfA(lines, "  Partner: %s -> none (%s %s)\n  Changed by: Heathen Tribe Expansion and Evolution\n",
+                      name != NULL ? name : "their partner", name != NULL ? name : "their partner",
+                      why_gone(found[other]));
+            (void)write(HA_GAME, VV_KIND_COUPLE_ENDED, rec_at(found[k]), 1, lines, NULL, 1);
+            written = 1;
+        }
+    }
+    name_forget(first);
+    name_forget(second);
+}
+
 /* The couples' records found again; a couple one of whom is no longer a living Heathen here ends. */
 static void couples_refresh(void) {
     static unsigned int who[256];
@@ -1786,9 +1901,12 @@ static void couples_refresh(void) {
             }
         }
         if (a < 0 || b < 0) {
+            log_couple_ended(g_couples[c].first, g_couples[c].second, a, b);
             couple_drop(c);                /* a death, a conversion or leaving: the couple ends */
             continue;
         }
+        name_keep(rec_at(a));
+        name_keep(rec_at(b));
         g_partner[a] = b;
         g_partner[b] = a;
     }
