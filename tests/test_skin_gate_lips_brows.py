@@ -27,6 +27,7 @@ WHITE = (250, 250, 250)
 BROW = (90, 60, 30)
 LIP = (190, 90, 110)        # a pink mouth, darker than the skin
 BLUSH = (245, 170, 160)     # a cheek's blush: pinker, but not darker
+PAINT = (60, 170, 60)       # green face paint keeps its color
 
 
 @unittest.skipUnless(HAVE, "numpy, scipy or Pillow is missing")
@@ -41,6 +42,7 @@ class LipsAndBrows(unittest.TestCase):
         a[18:20, 23:28] = BROW
         a[33:35, 16:24] = LIP
         a[28:31, 7:10] = BLUSH                   # the cheek, outside the eyes
+        a[28:30, 27:32] = PAINT                  # a stripe of paint on the other cheek
         op = np.zeros((65, 40), bool)
         op[10:45, 6:34] = True
         return a, op
@@ -58,6 +60,10 @@ class LipsAndBrows(unittest.TestCase):
         self.assertTrue(t[18:20, 12:17].all())
         self.assertTrue(t[18:20, 23:28].all())
 
+    def test_face_paint_comes_out(self):
+        t, _ = self.take()
+        self.assertTrue(t[28:30, 27:32].all())
+
     def test_the_blush_and_the_face_stay_skin(self):
         t, op = self.take()
         self.assertFalse(t[28:31, 7:10].any(), "the blush is skin")
@@ -65,6 +71,7 @@ class LipsAndBrows(unittest.TestCase):
         face[33:35, 16:24] = False
         face[18:20, 12:17] = False
         face[18:20, 23:28] = False
+        face[28:30, 27:32] = False
         self.assertFalse((t & face).any())
 
 

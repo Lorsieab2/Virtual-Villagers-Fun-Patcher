@@ -11,7 +11,9 @@ Per head frame, against the frame's own skin middle (the median OKLab color of i
          (one round, darker by LIP_DARK_JOIN).  A frame with no eye white found is left alone;
   brows  a marked pixel inside the mark, darker than the skin by BROW_DARK, in the band above the eye whites
          (BROW_BAND rows, as wide as the eyes and 3 pixels more); then the brow's dark pixels joined to it (one
-         round, darker by BROW_DARK_JOIN).
+         round, darker by BROW_DARK_JOIN);
+  paint  a marked pixel of a hue no skin has (green, blue or purple face paint: "Face paint, beads, headbands,
+         eyes keep their colour", outfit-and-head-descriptions.md).
 A cheek's blush is lighter than LIP_DARK and stays skin; a highlight is never dark and stays skin.  The owner's
 hand-ruled cells (as skin_gate_eyes_2026_12_07.SKIP) are skipped.
 
@@ -45,6 +47,7 @@ LIP_DARK, LIP_DARK_JOIN = 0.10, 0.05
 LIP_SIDE = 2            # the mouth lies between the eyes' outer edges (and this many pixels more); a blush outside
 BROW_DARK, BROW_DARK_JOIN = 0.25, 0.15
 BROW_BAND, BROW_BAND_BIG = 6, 14
+PAINT_C, PAINT_HUE = 0.05, (-40, 110)   # a hue no skin has (as the head sweep's "odd hue")
 
 
 def lips_and_brows(lc, op, big, m, solid):
@@ -54,7 +57,7 @@ def lips_and_brows(lc, op, big, m, solid):
     pick = inner if inner.sum() >= 15 else face
     out = np.zeros_like(m)
     if pick.sum() < 8:
-        return out
+        return paint(lc, m)
     med = np.median(lc[pick], 0)
     L = lc[..., 0]
     C = np.hypot(lc[..., 1], lc[..., 2])
@@ -66,7 +69,7 @@ def lips_and_brows(lc, op, big, m, solid):
     if not ew.any():                       # a brown iris between the pupil and the white: the eye fix's own eyes
         ew = E.eye_zone(lc, op, big, m)
     if not ew.any():                       # no eyes found: nothing to measure the face by
-        return out
+        return paint(lc, m)
     ey, ex = np.nonzero(ew)
     below = np.zeros_like(m)               # the mouth: under the eyes, between their outer edges
     below[ey.max() + 2:, max(0, ex.min() - LIP_SIDE):ex.max() + LIP_SIDE + 1] = True
@@ -79,7 +82,14 @@ def lips_and_brows(lc, op, big, m, solid):
     brows = m & band & ndimage.binary_erosion(m, N8) & (L < med[0] - BROW_DARK)
     if brows.any():
         brows |= ndimage.binary_dilation(brows, N8) & m & band & (L < med[0] - BROW_DARK_JOIN)
-    return out | brows
+    return out | brows | paint(lc, m)
+
+
+def paint(lc, m):
+    """Face paint (and anything else) of a hue no skin has, toned as skin: green, blue or purple."""
+    C = np.hypot(lc[..., 1], lc[..., 2])
+    H = np.degrees(np.arctan2(lc[..., 2], lc[..., 1]))
+    return m & (C >= PAINT_C) & ((H <= PAINT_HUE[0]) | (H >= PAINT_HUE[1]))
 
 
 def fix_sheet(game, stem, marks):
