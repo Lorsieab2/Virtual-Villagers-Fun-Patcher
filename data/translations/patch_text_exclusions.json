@@ -20,6 +20,11 @@
    "match": "\\(at the encampment\\)$"
   },
   {
+   "reason": "Revive's Grave removed record (story_revive.inc rv_log_grave_removed): the Grave and Where lines written into the Deaths log when Revive brings back a buried villager; logs are never translated.",
+   "files": ["native/vvfp_story_upgrades/story_revive.inc"],
+   "functions": ["rv_log_grave_removed"]
+  },
+  {
    "reason": "Revive's Unaccounted record key (story_revive.inc RV_LOST_WHAT): the \"What:\" line Cause of Death writes in the Unaccounted Villagers log (cod_roster.inc), read to tell a departure from an arrival and never shown as the patcher's own text; logs are never translated.",
    "files": ["native/vvfp_story_upgrades/story_revive.inc"],
    "functions": ["RV_LOST_WHAT"],

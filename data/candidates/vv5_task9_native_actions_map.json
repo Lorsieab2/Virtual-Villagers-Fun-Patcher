@@ -6,8 +6,8 @@
   },
   "active_base": {
     "size": 25678,
-    "file_sha256": "87B73F110EFA07371AB36885EF28EE20768BFE4891A9B01930B0D1C7F1C62736",
-    "source_text_sha256": "87B73F110EFA07371AB36885EF28EE20768BFE4891A9B01930B0D1C7F1C62736"
+    "file_sha256": "3DEBD8A9EF7C261668A4C31AF688FE6439D74E1B100F9A13CB2F10185B9CA49B",
+    "source_text_sha256": "3DEBD8A9EF7C261668A4C31AF688FE6439D74E1B100F9A13CB2F10185B9CA49B"
   },
   "task8_overlay_source_text_sha256": "090ED9CA074F02F9321B2F8E0C470FD0AF18B235231DA94B6D38293360BC9510",
   "atomic_core": {
@@ -18,7 +18,7 @@
   "source_bindings": {
     "task9_builder": {
       "path": "scripts/build_vv5_task9_native_actions.py",
-      "source_text_sha256": "88EA7DB4403B20FD49E4DE83479C0CF063F9BDE2E7A7559AF5E4246858239790"
+      "source_text_sha256": "A0BF23CB1A604271A714229900EFD18E11FDE328C7C3256AE89380F45D3193D3"
     },
     "companion_c": {
       "path": "native/vv5_task9_origins/vv5_task9_origins.c",
@@ -46,7 +46,7 @@
     },
     "active_base": {
       "path": "data/vv5_origins_feature.json",
-      "source_text_sha256": "87B73F110EFA07371AB36885EF28EE20768BFE4891A9B01930B0D1C7F1C62736"
+      "source_text_sha256": "3DEBD8A9EF7C261668A4C31AF688FE6439D74E1B100F9A13CB2F10185B9CA49B"
     },
     "task8_overlay": {
       "path": "data/candidates/vv5_post_prototype_overlay.json",

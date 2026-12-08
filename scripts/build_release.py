@@ -898,6 +898,8 @@ FILES = [
     "src/vv_revive_backfill.py",
     # Death and Disappeared records for villagers gone from the Village History with none (the owner, 2026-12-06).
     "src/vv_missing_deaths.py",
+    # Records the logs never had that the logs prove (renames and more; the owner, 2026-12-06).
+    "src/vv_log_retro_records.py",
     # New Believers: the mask a villager wore when they rejoined the tribe, which Repair Saves & Logs gives back.
     "src/vv5_rejoined_masks.py",
     # The parents by their sex (the owner, 2026-11-27): Repair Saves & Logs puts a child recorded with a man as its

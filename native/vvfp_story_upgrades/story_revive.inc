@@ -97,6 +97,7 @@
 #include "../shared/log_slot.h"      /* the logs' folders, in their reading order */
 #include "../shared/revive_snapshot.h"   /* the complete records kept at each departure */
 #include "../shared/heathen_mausoleum.h" /* New Believers' mud-hut graves (VVFP Heathen Mausoleum.dll) */
+#include "../shared/village_change_log.h"   /* the "Grave removed" record (rv_log_grave_removed) */
 
 #define RV_PRICE 100000               /* with Story / Cheat Upgrades cost Tech Points ticked; else 0 (rv_price) */
 /* The age a revived villager comes back at, in years (the owner, 2026-11-22 "reset them to age.... 5? same
@@ -1694,6 +1695,49 @@ static int rs_keep_traits(int game, int index, unsigned int traits);   /* story_
 #define RV_MISSED_SKIN 0x20
 static int rv_last_missed;
 static int rv_last_role;              /* the last revival's puzzle role (New Believers), 0 none */
+
+/* THE GRAVE TAKEN AWAY IS LOGGED (the owner, 2026-12-06: everything is logged in every game).  Beside the revived
+   villager's "Arrived" record ("How: Returned from the dead"), a "Grave removed" record in the Deaths log (native/
+   shared/village_change_log.h, held until the next save like every record, so the log never runs ahead of the
+   save) names whose grave it was -- the villager, their Death record and age at death, the grave and epitaph:
+       Grave removed
+         Name / titles / Age / Sex                 (the villager back now)
+         Grave: Death 12, age at death 640, Master Farmer, "Rest in peace" -> removed
+         Where: the graveyard -> (none)             ("the Shrine to the Ancestors" for New Believers' mud hut)
+         Changed by: Revive Buried/Disappeared Villagers
+         Head / Body / Likes / Dislikes
+   Nothing when the Births and Conceptions row is off (no Parentage Export). */
+#ifdef VVFP_TEST
+static int rv_test_graves_logged;     /* the records handed over (the harness counts them) */
+static char rv_test_grave_lines[400]; /* ...and the last one's lines */
+#endif
+
+static void rv_log_grave_removed(int game, const unsigned char *r, const rv_person *p, int hut) {
+    char lines[400], death[32], age[32], grave[80], epitaph[120];
+    death[0] = age[0] = grave[0] = epitaph[0] = '\0';
+    if (p->kind == RV_DEATH && p->number > 0) {
+        wsprintfA(death, "Death %d, ", p->number);
+    }
+    if (p->age > 0) {
+        wsprintfA(age, "age at death %d", p->age);
+    } else {
+        lstrcpyA(age, "age at death unknown");
+    }
+    if (p->grave_line[0] != '\0') {
+        wsprintfA(grave, ", %s", p->grave_line);
+    }
+    if (p->epitaph[0] != '\0') {
+        wsprintfA(epitaph, ", \"%s\"", p->epitaph);
+    }
+    wsprintfA(lines, "  Grave: %s%s%s%s -> removed\n  Where: %s -> (none)\n"
+                     "  Changed by: Revive Buried/Disappeared Villagers\n",
+              death, age, grave, epitaph, hut ? "the Shrine to the Ancestors" : "the graveyard");
+#ifdef VVFP_TEST
+    ++rv_test_graves_logged;
+    lstrcpynA(rv_test_grave_lines, lines, (int)sizeof rv_test_grave_lines);
+#endif
+    (void)vv_change_log_villager(game, VV_KIND_GRAVE_REMOVED, r, 1, lines);
+}
 static unsigned char rv_backup[0xF000];   /* a record as the creator made it (the largest: The Lost Children's 0xE48C) */
 
 /* Person `which` brought back.  RV_DONE, or why not (nothing changed, nothing charged). */
@@ -1886,11 +1930,11 @@ static int rv_buy(int game, int which, int *made) {
             }
         }
     }
-    if (p->grave >= 0) {
-        (void)rv_grave_remove(game, p->grave);
+    if (p->grave >= 0 && rv_grave_remove(game, p->grave)) {
+        rv_log_grave_removed(game, r, p, 0);
     }
-    if (p->grave_hut >= 0) {
-        (void)rv_hut_remove(p->grave_hut);
+    if (p->grave_hut >= 0 && rv_hut_remove(p->grave_hut)) {
+        rv_log_grave_removed(game, r, p, 1);
     }
     if (rv_price(game) > 0) {
         a->change_tech(CE_AMOUNT_SUBTRACT, rv_price(game));
@@ -2468,6 +2512,14 @@ __declspec(dllexport) void __stdcall VvfpStoryProbeReviveOffered(int offered) {
 /* The refusal the village gives now (0 none). */
 __declspec(dllexport) int __stdcall VvfpStoryProbeReviveRefusal(int game) {
     return rv_village_refusal(game, ce_adapter_for(game));
+}
+
+/* The "Grave removed" records the purchases handed over; the last one's lines into `out` (`size` bytes). */
+__declspec(dllexport) int __stdcall VvfpStoryProbeReviveGravesLogged(char *out, int size) {
+    if (out != NULL && size > 0) {
+        lstrcpynA(out, rv_test_grave_lines, size);
+    }
+    return rv_test_graves_logged;
 }
 
 /* Grave `place` removed as the purchase removes it. */
