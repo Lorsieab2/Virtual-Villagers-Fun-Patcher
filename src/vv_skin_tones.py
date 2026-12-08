@@ -18,7 +18,8 @@ inherit() is that rule on the tone number, held to 1..TONE_COUNT.  A New Home's 
 nothing (its creator 0x43C350 rolls head and body at random), so its tones use the same rule.  A parent
 whose tone is not known counts as the other parent's (a head is always known to the game; a tone is not),
 and with neither known the tone is random, as the head is.  Founders and arrivals are random.  Twins and
-triplets copy the first baby, as their heads do.
+triplets copy the first baby, as their heads do, unless the Twins and triplets sliders say otherwise (TWINS AND
+TRIPLETS below).
 
 THE FILE.  "Virtual Villagers Fun Patcher\\Save <S>\\Data\\Skin Tones\\Skin Tones - Save <S>.dat", in the
 shape of the Head Looks' file (native/vvfp_head_look/head_look_store.inc) with its own magic 'VST2':
@@ -164,6 +165,69 @@ def random_text(percent: int) -> str:
     if isinstance(percent, bool) or not isinstance(percent, int) or not 0 <= percent <= 100:
         raise ValueError(f"the chance of a random skin tone is 0 to 100, not {percent!r}")
     return f"{percent}\n"
+
+
+# TWINS AND TRIPLETS (the owner, 2026-12-08: "twins and triplets can get either the same skin tone, inherit from
+# parents or random skin tone!!! (PUT A SETTING IN SKIN TONE SETTINGS!!!!!!!!) FOR OWNERS DEFAULTS  EQUAL CHANCE OF ALL
+# 3 OUTCOMES", then "OH AND PUT A SLIDER SO WE CAN ADJUST THE CHANCE OF EACH OUTCOME!!!!! 0-100").  Three sliders,
+# 0..100 in steps of TWINS_STEP; each multiple birth rolls ONE outcome for all its extra babies, each outcome's chance
+# its slider over the sum of the three; all three 0: Same tone (skin_tone_twins.h).  TWINS_FILE
+# holds "<same> <inherit> <random>".
+TWINS_FILE = "VVFP Skin Tones Twins.txt"
+TWINS_SAME, TWINS_INHERIT, TWINS_RANDOM = 1, 2, 3
+TWINS_NAMES = ("Same tone", "Each inherits from the parents", "Each random")
+TWINS_LOG_LABEL = "Twins and triplets skin tone"    # "Twins and triplets skin tone: ..." in a Birth record
+TWINS_MAX = 100
+TWINS_STEP = 5
+TWINS_DEFAULT = (100, 0, 0)             # players' default: the rule before, nothing changes
+TWINS_OWNERS_DEFAULT = (100, 100, 100)  # Owner's Defaults: each outcome equally likely
+
+
+def twins_weights_ok(weights) -> bool:
+    """Three whole numbers 0..100 in steps of TWINS_STEP."""
+    return (isinstance(weights, (tuple, list)) and len(weights) == 3
+            and all(not isinstance(w, bool) and isinstance(w, int) and 0 <= w <= TWINS_MAX and w % TWINS_STEP == 0
+                    for w in weights))
+
+
+def twins_outcome(same: int, inherit: int, random: int, roll: int) -> int:
+    """The birth's one outcome (skin_tone_twins.h vvfp_skin_tone_twins_outcome): the weights (each held to 0..100) and
+    the roll, any whole number.  TWINS_SAME, TWINS_INHERIT or TWINS_RANDOM."""
+    same, inherit, random = (min(max(w, 0), TWINS_MAX) for w in (same, inherit, random))
+    total = same + inherit + random
+    if total == 0:
+        return TWINS_SAME
+    roll %= total
+    if roll < same:
+        return TWINS_SAME
+    return TWINS_INHERIT if roll < same + inherit else TWINS_RANDOM
+
+
+def twins_percentages(same: int, inherit: int, random: int) -> tuple[int, int, int]:
+    """Each outcome's chance in whole percent, as the Settings window shows it: slider / sum of the three, rounded;
+    all three 0: Same tone always (100, 0, 0)."""
+    total = same + inherit + random
+    if total <= 0:
+        return 100, 0, 0
+    return tuple(int(100 * w / total + 0.5) for w in (same, inherit, random))
+
+
+def extra_baby(game: int, outcome: int, first: int, father: int, mother: int, random_percent: int, rr: int, r100: int,
+               r3: int, rn: int) -> int:
+    """A second or third baby's tone by the birth's outcome (skin_tone_twins.h vvfp_skin_tone_extra_baby)."""
+    if outcome == TWINS_INHERIT:
+        return newborn(game, father, mother, random_percent, rr, r100, r3, rn)
+    if outcome == TWINS_RANDOM:
+        return tone_at(game, rn % SCALE + 1)
+    return first
+
+
+def twins_text(weights) -> str:
+    """TWINS_FILE's text: "<same> <inherit> <random>\\n"."""
+    if not twins_weights_ok(weights):
+        raise ValueError(f"the twins and triplets sliders are three numbers 0 to 100 in steps of {TWINS_STEP}, "
+                         f"not {weights!r}")
+    return " ".join(str(w) for w in weights) + "\n"
 
 
 # THE PREFERRED SKIN TONE (the owner, 2026-11-28): the row's Settings window holds "No preference" or one of the

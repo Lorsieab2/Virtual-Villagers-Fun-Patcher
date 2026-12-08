@@ -129,6 +129,153 @@ class RandomInheritance(unittest.TestCase):
         self.assertIn(f'#define HL_KIND "{tones.FOLDER}"', store)
 
 
+class TwinsAndTriplets(unittest.TestCase):
+    """The owner, 2026-12-08: "twins and triplets can get either the same skin tone, inherit from parents or random
+    skin tone!!! (PUT A SETTING IN SKIN TONE SETTINGS!!!!!!!!) FOR OWNERS DEFAULTS  EQUAL CHANCE OF ALL 3 OUTCOMES",
+    then "OH AND PUT A SLIDER SO WE CAN ADJUST THE CHANCE OF EACH OUTCOME!!!!! 0-100".  Each multiple birth rolls ONE
+    outcome, slider / sum of the three; all three 0 falls back to Same tone."""
+
+    TWINS_H = ROOT / "native" / "vvfp_skin_tones" / "skin_tone_twins.h"
+
+    def counts(self, same, inherit, random, rolls):
+        got = [tones.twins_outcome(same, inherit, random, roll) for roll in range(rolls)]
+        return [got.count(o) for o in (tones.TWINS_SAME, tones.TWINS_INHERIT, tones.TWINS_RANDOM)]
+
+    def test_each_outcome_is_its_slider_over_the_sum(self):
+        for weights in ((100, 0, 0), (0, 100, 0), (0, 0, 100), (100, 100, 100), (35, 65, 0), (5, 0, 95),
+                        (30, 30, 40), (100, 50, 25), (5, 5, 5)):
+            total = sum(weights)
+            with self.subTest(weights=weights):
+                # Every roll over whole cycles of the sum: each outcome exactly its slider's share.
+                self.assertEqual(self.counts(*weights, total * 7), [w * 7 for w in weights])
+
+    def test_all_three_zero_is_same_tone(self):
+        self.assertEqual(self.counts(0, 0, 0, 500), [500, 0, 0])
+        self.assertEqual(tones.twins_percentages(0, 0, 0), (100, 0, 0))
+
+    def test_numbers_out_of_range_are_held(self):
+        self.assertEqual(self.counts(250, 0, -5, 100), [100, 0, 0])
+        self.assertEqual(self.counts(0, 400, 100, 200), [0, 100, 100])
+
+    def test_the_percentages_shown(self):
+        self.assertEqual(tones.twins_percentages(100, 100, 100), (33, 33, 33))
+        self.assertEqual(tones.twins_percentages(100, 0, 0), (100, 0, 0))
+        self.assertEqual(tones.twins_percentages(35, 65, 0), (35, 65, 0))
+        self.assertEqual(tones.twins_percentages(50, 25, 25), (50, 25, 25))
+        self.assertEqual(tones.twins_percentages(5, 0, 10), (33, 0, 67))
+        import vv_fun_patcher_gui as gui
+        self.assertEqual(gui.skin_tone_twins_chances_text((100, 100, 100)), "Chance of each: 33% / 33% / 33%")
+
+    def test_one_outcome_for_the_whole_birth(self):
+        """The extra babies' tones follow from the one outcome: Same tone gives the first baby's tone to every one,
+        Each random any of the eleven, Each inherits the newborn rule (Random inheritance included)."""
+        for game in (1, 5):
+            for rn in range(11):
+                for rr in (0, 19, 20, 99):
+                    self.assertEqual(tones.extra_baby(game, tones.TWINS_SAME, 7, 2, 8, 20, rr, 50, 1, rn), 7)
+                    self.assertEqual(tones.extra_baby(game, tones.TWINS_RANDOM, 7, 2, 8, 20, rr, 50, 1, rn),
+                                     tones.tone_at(game, rn + 1))
+                    self.assertEqual(tones.extra_baby(game, tones.TWINS_INHERIT, 7, 2, 8, 20, rr, 50, 1, rn),
+                                     tones.newborn(game, 2, 8, 20, rr, 50, 1, rn))
+            got = {tones.extra_baby(game, tones.TWINS_RANDOM, 7, 2, 8, 0, 0, 50, 1, rn) for rn in range(11)}
+            self.assertEqual(got, set(range(1, 11)) | {15}, "Each random: all eleven, Default/Base Game included")
+
+    def test_the_file(self):
+        self.assertEqual(tones.twins_text((100, 0, 0)), "100 0 0\n")
+        self.assertEqual(tones.twins_text((100, 100, 100)), "100 100 100\n")
+        self.assertEqual(tones.twins_text([0, 35, 65]), "0 35 65\n")
+        for bad in ((101, 0, 0), (3, 0, 0), (-5, 0, 0), (100, 0), (True, 0, 0), ("5", 0, 0), 5):
+            with self.assertRaises(ValueError):
+                tones.twins_text(bad)
+        text = self.TWINS_H.read_text(encoding="utf-8")
+        self.assertIn(f'#define VVFP_SKIN_TONE_TWINS_FILE "{tones.TWINS_FILE}"', text)
+        self.assertIn(f"#define VVFP_SKIN_TONE_TWINS_SAME {tones.TWINS_SAME}\n", text)
+        self.assertIn(f"#define VVFP_SKIN_TONE_TWINS_INHERIT {tones.TWINS_INHERIT}\n", text)
+        self.assertIn(f"#define VVFP_SKIN_TONE_TWINS_RANDOM {tones.TWINS_RANDOM}\n", text)
+        names = text.split("#define VVFP_SKIN_TONE_TWINS_NAMES {", 1)[1].split("}", 1)[0]
+        self.assertEqual(tuple(n.strip().strip('"') for n in names.split(",")), tones.TWINS_NAMES)
+        log = (ROOT / "native" / "shared" / "skin_tone.h").read_text(encoding="utf-8")
+        self.assertIn(f'#define VVFP_SKIN_TWINS_LOG_LABEL "{tones.TWINS_LOG_LABEL}: "', log)
+
+    def test_the_labels_are_the_agreed_ones(self):
+        """The VF patchers copy this shape: the labels, steps and defaults must not drift."""
+        import vv_fun_patcher_gui as gui
+        self.assertEqual(gui.SKIN_TONE_TWINS_LABEL, "Twins and triplets")
+        self.assertEqual(gui.SKIN_TONE_TWINS_SLIDER_LABELS, tones.TWINS_NAMES)
+        self.assertEqual(tones.TWINS_NAMES, ("Same tone", "Each inherits from the parents", "Each random"))
+        self.assertEqual((gui.SKIN_TONE_TWINS_STEP, tones.TWINS_STEP), (5, 5))
+
+    def test_defaults_and_owners_defaults(self):
+        import vv_fun_patcher as vfp
+        import vv_fun_patcher_gui as gui
+        self.assertEqual(tones.TWINS_DEFAULT, (100, 0, 0))
+        self.assertEqual(vfp.SKIN_TONE_TWINS_DEFAULT, (100, 0, 0), "plain defaults: nothing changes")
+        self.assertEqual(tones.TWINS_OWNERS_DEFAULT, (100, 100, 100))
+        self.assertEqual(gui.SKIN_TONE_TWINS_OWNERS_DEFAULT, (100, 100, 100), "Owner's Defaults: an equal chance")
+        source = (ROOT / "src" / "vv_fun_patcher_gui.py").read_text(encoding="utf-8")
+        owners = source[source.index("    def _owners_default_fun_patches("):]
+        owners = owners[:owners.index("\n    def ", 10)]
+        self.assertIn("App._set_skin_tone_twins(self, SKIN_TONE_TWINS_OWNERS_DEFAULT)", owners)
+        defaults = source[source.index("    def _default_fun_patches("):]
+        defaults = defaults[:defaults.index("\n    def ", 10)]
+        self.assertIn("App._set_skin_tone_twins(self, SKIN_TONE_TWINS_DEFAULT)", defaults)
+        select_all = source[source.index("    def _select_all_fun_patches("):]
+        select_all = select_all[:select_all.index("\n    def ", 10)]
+        self.assertNotIn("twins", select_all, "Select All leaves the sliders where they are")
+
+    def test_the_settings_round_trip(self):
+        import vv_fun_patcher_gui as gui
+        self.assertEqual(gui.saved_skin_tone_twins({}), (100, 0, 0))
+        saved = dict(zip(gui.SKIN_TONE_TWINS_KEYS, (35, 65, 0)))
+        self.assertEqual(gui.saved_skin_tone_twins(json_round_trip(saved)), (35, 65, 0))
+        self.assertEqual(gui.saved_skin_tone_twins({"skin_tone_twins_same": 7, "skin_tone_twins_inherit": True,
+                                                    "skin_tone_twins_random": 140}), (100, 0, 0),
+                         "a value that is no slider's place is that slider's default")
+        self.assertEqual(gui.saved_skin_tone_twins({"skin_tone_twins_same": 0, "skin_tone_twins_inherit": 0,
+                                                    "skin_tone_twins_random": 0}), (0, 0, 0))
+        for raw, snapped in ((0, 0), (2.4, 0), (2.5, 5), (47, 45), (48, 50), (99, 100), (130, 100), (-4, 0),
+                             ("x", 0)):
+            self.assertEqual(gui.snap_skin_tone_twins(raw), snapped, raw)
+
+    def test_the_patch_writes_the_sliders_beside_the_companion(self):
+        import tempfile
+        import vv_fun_patcher as vfp
+        rows = [p for p in vfp.load_fun_patches() if p.id == "vv4_skin_tones"]
+        self.assertEqual(len(rows), 1)
+        was = vfp.skin_tone_twins()
+        try:
+            vfp.set_skin_tone_twins((35, 65, 0))
+            with tempfile.TemporaryDirectory() as folder:
+                vfp._write_skin_tone_choice(Path(folder), rows)
+                written = [p for p in Path(folder).rglob(tones.TWINS_FILE)]
+                self.assertEqual(len(written), 1)
+                self.assertEqual(written[0].read_text(encoding="ascii"), "35 65 0\n")
+                self.assertEqual(written[0].parent, next(Path(folder).rglob(tones.RANDOM_FILE)).parent,
+                                 "beside the companion, with the other skin tone settings")
+            self.assertEqual(vfp._skin_tone_preferred_in(rows)["skin_tone_twins"], [35, 65, 0], "in the patch log")
+            for bad in ((101, 0, 0), (3, 0, 0), (100, 0)):
+                with self.assertRaises(vfp.PatcherError):
+                    vfp.set_skin_tone_twins(bad)
+            self.assertEqual(vfp.skin_tone_twins(), (35, 65, 0), "a refused value changes nothing")
+        finally:
+            vfp.set_skin_tone_twins(was)
+        import patcher_files
+        self.assertIn(tones.TWINS_FILE, patcher_files.PATCHER_SETTINGS)
+        self.assertEqual(vfp.SKIN_TONES_TWINS_FILE, tones.TWINS_FILE)
+
+    def test_the_command_line(self):
+        import vv_fun_patcher as vfp
+        source = (ROOT / "src" / "vv_fun_patcher.py").read_text(encoding="utf-8")
+        self.assertIn('"--skin-tone-twins"', source)
+        self.assertIn("set_skin_tone_twins(tuple(args.skin_tone_twins))", source)
+        self.assertTrue(callable(vfp.set_skin_tone_twins))
+
+
+def json_round_trip(data):
+    import json
+    return json.loads(json.dumps(data))
+
+
 class SexChange(unittest.TestCase):
     """Codex on #900: the tone file's identity holds the sex, so a sex change must be told to this DLL, or the
     villager would be given a new random tone.  The harness proves the DLL carries it (Harness, "A sex change")."""
@@ -456,6 +603,24 @@ class Harness(unittest.TestCase):
                 newborns += 1
         self.assertEqual(randoms, 2 * 16 * 34 * 12)
         self.assertEqual(newborns, 2 * 3 * 12 * 12)
+        # Twins and triplets (the owner, 2026-12-08): the DLL's outcome selection and extra baby's tone, printed for
+        # every case (TWINS and EXTRA lines), are the Python rule's; the harness itself proves one outcome per birth
+        # on both birth paths ("Twins and triplets" checks above).
+        twins = extras = 0
+        for line in text.splitlines():
+            if line.startswith("TWINS "):
+                same, inherit, random, roll, got = (int(v) for v in line.split()[1:])
+                self.assertEqual(got, tones.twins_outcome(same, inherit, random, roll), line)
+                twins += 1
+            if line.startswith("EXTRA "):
+                outcome, first, r100, rn, got = (int(v) for v in line.split()[1:])
+                self.assertEqual(got, tones.extra_baby(5, outcome, first, 2, 8, 20, r100, 50, 1, rn), line)
+                extras += 1
+        self.assertEqual(twins, 7 * 43)
+        self.assertEqual(extras, 3 * 2 * 3 * 12)
+        for what in ("0 100 0: each extra baby rolls on its own", "0 0 0: Same tone",
+                     "100 100 100: one outcome per birth", "births told at once"):
+            self.assertIn(f"[PASS] {what}", text)
 
 
 # The Change Appearance windows that offer the Skin tone row (native/shared/skin_tone.h), game by game.

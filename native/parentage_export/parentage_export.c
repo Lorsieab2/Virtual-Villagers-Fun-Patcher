@@ -5042,7 +5042,8 @@ static int compose_birth(
     char mh[32], mb[32], fh[32], fb[32];
     char child_likes[PREFERENCE_TEXT_MAX], child_dislikes[PREFERENCE_TEXT_MAX];
     char skills[512];
-    char child_skin[64];
+    char child_skin[64 + 96];          /* the "Skin tone:" line, then any twins line */
+    char child_twins[96];
     const unsigned char *rec = (const unsigned char *)child_record;
     /* A birth recorded afterwards: the backfills' note (arrival_backfill.inc BIRTH_BACKFILL_NOTE and
        WriteParentageBirthAfterwards).  Not `litter < 0`: a birth written as it happens may not know its count
@@ -5171,7 +5172,13 @@ static int compose_birth(
        now (a tone may have been changed since). */
     child_skin[0] = '\0';
     if (rec != NULL && !afterwards) {
-        (void)vvfp_skin_log_line(game_id, rec, "    ", child_skin, (int)sizeof child_skin);
+        (void)vvfp_skin_log_line(game_id, rec, "    ", child_skin, 64);
+        /* ...and, for a baby of twins or triplets, the one Twins and triplets outcome its delivery rolled (the
+           owner's rule that everything is logged; native/shared/skin_tone.h vvfp_skin_twins_line). */
+        if (child_skin[0] != '\0'
+            && vvfp_skin_twins_line(game_id, rec, litter, "    ", child_twins, (int)sizeof child_twins)[0] != '\0') {
+            lstrcatA(child_skin, child_twins);
+        }
     }
 
     written = _snprintf(

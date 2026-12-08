@@ -27,7 +27,9 @@
        counts, and the held baby and the newborn are the same tone).  With none kept (a pregnancy from
        before the patch, a conception nobody told this DLL of): the head rule now, on the mother's tone
        and that of the villager with the father's name.  A second or third baby of the same pregnancy
-       (same parents, same age, given in the same pass) copies the first, as its head does;
+       (same parents, same age, given in the same pass) gets its tone by the delivery's twins outcome
+       (skin_tone_twins.h): the first baby's, as its head does, unless the Settings window's
+       Twins and triplets sliders say otherwise;
      * anyone else -- a founder, an arrival, a villager whose parents are nobody in the village: any tone,
        each as likely; or, with a preferred skin tone chosen in the patcher ("VVFP Skin Tones.txt" beside the
        companions, read at start), that tone for 4 in 5 of them and one of the others for the rest.
@@ -68,6 +70,7 @@
 #include "../shared/revive_snapshot.h"
 #endif
 #include "skin_tone_rules.h"
+#include "skin_tone_twins.h"
 
 #define HL_MAX 256
 
@@ -269,6 +272,68 @@ static int st_newborn(int father, int mother) {
     return vvfp_skin_tone_newborn(g_game, father, mother, g_random_percent, rr, r100, r3, st_roll());
 }
 
+/* ---- twins and triplets (skin_tone_twins.h) ---------------------------------------------
+
+   Each multiple birth rolls one outcome for all its extra babies (st_twins_roll), with the three weights the
+   patcher wrote (VVFP_SKIN_TONE_TWINS_FILE, read at start; 100 0 0 without it).  The births told at once
+   (VvfpSkinToneBorn) roll it with the first baby and keep it for the second and third; the babies this DLL finds
+   for itself (st_give) roll it when the second baby of a delivery is found.  Each baby of a multiple birth, the
+   first included, is noted with the outcome (st_twin_note) for the Birth record's line (VvfpSkinToneTwins). */
+static unsigned int g_twins[3] = { VVFP_SKIN_TONE_TWINS_MAX, 0u, 0u };     /* same, inherit, random */
+
+static int st_twins_roll(void) {
+    return vvfp_skin_tone_twins_outcome(g_twins[0], g_twins[1], g_twins[2], st_roll());
+}
+
+/* An extra baby's tone by the birth's `outcome`; `first` the first baby's tone, `father` and `mother` the
+   parents' tones (0: not known). */
+static int st_extra_baby(int outcome, int first, int father, int mother) {
+    unsigned int rr = st_roll() % 100u, r100 = st_roll() % 100u, r3 = st_roll() % 3u;
+    return vvfp_skin_tone_extra_baby(g_game, outcome, first, father, mother, g_random_percent, rr, r100, r3,
+                                     st_roll());
+}
+
+/* The babies of the latest multiple births and the outcome each was given by (ST_TWIN_FIRST: the first baby,
+   whose own tone the outcome did not touch), by identity; the oldest note is the one written over. */
+#define ST_TWIN_NOTES 16
+#define ST_TWIN_FIRST 0x10
+static unsigned int g_twin_id[ST_TWIN_NOTES];
+static unsigned char g_twin_outcome[ST_TWIN_NOTES];
+static int g_twin_next;
+
+static void st_twin_note(const unsigned char *record, int outcome) {
+    unsigned int id;
+    int k;
+    if (record == NULL) {
+        return;
+    }
+    id = hl_identity(record);
+    for (k = 0; k < ST_TWIN_NOTES; ++k) {
+        if (g_twin_id[k] == id) {
+            g_twin_outcome[k] = (unsigned char)outcome;
+            return;
+        }
+    }
+    g_twin_id[g_twin_next] = id;
+    g_twin_outcome[g_twin_next] = (unsigned char)outcome;
+    g_twin_next = (g_twin_next + 1) % ST_TWIN_NOTES;
+}
+
+static int st_twin_noted(const unsigned char *record) {
+    unsigned int id;
+    int k;
+    if (record == NULL) {
+        return 0;
+    }
+    id = hl_identity(record);
+    for (k = 0; k < ST_TWIN_NOTES; ++k) {
+        if (g_twin_id[k] == id) {
+            return g_twin_outcome[k];
+        }
+    }
+    return 0;
+}
+
 /* ---- who gets which tone -------------------------------------------------------------------------- */
 
 static int st_drawn_tone(unsigned char value) {
@@ -320,6 +385,7 @@ static int st_give(void) {
     static unsigned char was[HL_MAX], was_second[HL_MAX];
     static unsigned int was_id[HL_MAX];
     static int order[HL_MAX], given[HL_MAX], spent[HL_MAX];
+    static unsigned char twins[HL_MAX];     /* per given baby: its delivery's twins outcome once rolled, else 0 */
     const st_layout *l = &LAYOUT[g_game];
     DWORD now = GetTickCount();
     int i, j, n = 0, ngiven = 0, nspent = 0, slots;
@@ -361,9 +427,17 @@ static int st_give(void) {
             int mother_tone = mother >= 0 ? st_known_tone(g_look[mother]) : 0;
             int father_tone = father >= 0 ? st_known_tone(g_look[father]) : 0;
             int promised = mother >= 0 ? ST_BABY(g_look[mother]) : 0;
-            for (j = 0; j < ngiven && tone == 0; ++j) {         /* a twin or triplet copies the first */
+            /* A twin or triplet: a baby given earlier in this pass with the same parents and age is the first of
+               the delivery (the earliest such), and the delivery's one twins outcome -- rolled when its second
+               baby is found -- gives this one its tone. */
+            for (j = 0; j < ngiven && tone == 0; ++j) {
                 if (st_same_parents(r, hl_record(given[j]))) {
-                    tone = ST_TONE(g_look[given[j]]);
+                    if (twins[j] == 0) {
+                        twins[j] = (unsigned char)st_twins_roll();
+                        st_twin_note(hl_record(given[j]), twins[j] | ST_TWIN_FIRST);
+                    }
+                    tone = st_extra_baby(twins[j], ST_TONE(g_look[given[j]]), father_tone, mother_tone);
+                    st_twin_note(r, twins[j]);
                 }
             }
             /* The tone rolled at the conception.  (Everyone already in the village has a tone before any
@@ -384,6 +458,7 @@ static int st_give(void) {
         g_look[order[i]] = (unsigned char)((g_look[order[i]] & 0xF0u) | (unsigned int)tone);
         g_look_id[order[i]] = g_roster[order[i]];
         g_second[order[i]] = (unsigned char)tone;           /* the tone they were born with or first given */
+        twins[ngiven] = 0;
         given[ngiven++] = order[i];
     }
     for (i = 0; i < nspent; ++i) {
@@ -1576,6 +1651,29 @@ static int g_drawn;
 
 /* ---- exports ---------------------------------------------------------------------------------------- */
 
+#ifndef VVFP_SKIN_TONE_HARNESS
+/* The Twins and triplets sliders the patcher wrote (VVFP_SKIN_TONE_TWINS_FILE beside the companions); missing or
+   unreadable: 100 0 0, every extra baby the first baby's tone.  Only the first 31 bytes are read. */
+static void st_read_twins(void) {
+    wchar_t path[VVFP_PATCHER_FILES_PATH_CAP];
+    char text[32];
+    DWORD got = 0;
+    HANDLE file;
+    if (vvfp_patcher_file_path_w(path, VVFP_PATCHER_FILES_PATH_CAP, VVFP_SKIN_TONE_TWINS_FILE) == 0) {
+        return;
+    }
+    file = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (file == INVALID_HANDLE_VALUE) {
+        return;
+    }
+    if (!ReadFile(file, text, (DWORD)(sizeof text - 1), &got, NULL)) {
+        got = 0;
+    }
+    CloseHandle(file);
+    (void)vvfp_skin_tone_twins_parse(text, got, g_twins);
+}
+#endif
+
 /* Called once at game start by "VVFP Startup.dll", outside DllMain. */
 void __stdcall VvfpStartup(int game, unsigned int shipped) {
     (void)shipped;
@@ -1591,6 +1689,7 @@ void __stdcall VvfpStartup(int game, unsigned int shipped) {
     }
     /* "0".."100" percent; missing or anything else: 0, off. */
     g_random_percent = vvfp_read_tenths(VVFP_SKIN_TONE_RANDOM_FILE, 0u, 0u, 1000u) / 10u;
+    st_read_twins();
     if (game == 1) {
         st_install_old(&VV1_DRAWS, &VV1_OLD);
     } else if (game == 2) {
@@ -1875,18 +1974,56 @@ int __stdcall VvfpSkinToneHeld(int game, const void *carrier) {
     return st_held((const unsigned char *)carrier);
 }
 
+/* The tone of the living villager the record `r` names at `at` (a parent's name field), or 0. */
+static int st_named_tone(const unsigned char *r, unsigned int at) {
+    int i = st_names_parent(r, at) ? st_find_named(r + at) : -1;
+    return i >= 0 ? st_known_tone(g_look[i]) : 0;
+}
+
+/* The tones an extra baby in `child` inherits from (0: not known): the parents its record names (the later four
+   games), or, where no record names them (A New Home) or neither is in the village, the carrier's tone for both,
+   as a newborn's with no promise kept. */
+static void st_birth_parents(const unsigned char *child, const unsigned char *carrier, int *father, int *mother) {
+    const st_layout *l = &LAYOUT[g_game];
+    int i;
+    *father = st_named_tone(child, l->father);
+    *mother = st_named_tone(child, l->mother);
+    if (*father == 0 && *mother == 0 && carrier != NULL) {
+        i = hl_index(carrier);
+        if (i >= 0 && g_roster[i] != 0 && g_roster[i] == hl_identity(carrier)) {
+            *mother = st_known_tone(g_look[i]);
+        }
+    }
+}
+
+/* The births told at once (VvfpSkinToneBorn): the first baby of the latest delivery, by identity, and the twins
+   outcome rolled with it for its second and third babies. */
+static unsigned int g_born_first;
+static int g_born_twins;
+
 /* A BIRTH, told at once (A New Home's records name no parents, so there this is the only way a newborn
    inherits): the child gets the tone kept on `mother` at the conception; with none kept, the head rule on
-   her tone alone.  `first` not NULL: a second or third baby, which copies `first`.  `last` not 0: the
-   pregnancy is over and what was kept on the mother is cleared.  The tone given, or 0. */
+   her tone alone.  `first` not NULL: a second or third baby, whose tone is the delivery's twins outcome's (rolled
+   with the first baby, one for the whole delivery): the first baby's, its own by the newborn rule, or any tone.
+   `last` not 0: the pregnancy is over and what was kept on the mother is cleared.  The tone given, or 0. */
 int __stdcall VvfpSkinToneBorn(int game, const void *child, const void *mother, const void *first, int last) {
     unsigned char mine;
-    int tone = 0, i;
+    int tone = 0, i, twins = 0;
     if (game != g_game || g_game == 0 || child == NULL || !hl_sync()) {
         return 0;
     }
     if (first != NULL) {
+        int father_tone, mother_tone;
         tone = st_known_tone((unsigned char)(VvfpSkinToneOf(game, first) & 0xFF));
+        if (g_born_first == 0 || g_born_first != hl_identity((const unsigned char *)first)) {
+            g_born_first = hl_identity((const unsigned char *)first);    /* a first baby this DLL was not told of */
+            g_born_twins = st_twins_roll();
+        }
+        if (tone != 0) {
+            twins = g_born_twins;
+            st_birth_parents((const unsigned char *)child, (const unsigned char *)mother, &father_tone, &mother_tone);
+            tone = st_extra_baby(twins, tone, father_tone, mother_tone);
+        }
     }
     if (tone == 0) {
         tone = st_promised(mother);
@@ -1912,6 +2049,16 @@ int __stdcall VvfpSkinToneBorn(int game, const void *child, const void *mother, 
     if (!hl_set((const unsigned char *)child, (int)((mine & 0xF0u) | (unsigned int)tone))) {
         g_second[i] = 0;
         return 0;
+    }
+    if (first == NULL) {
+        /* A first baby: the delivery's twins outcome is rolled now, one for all the babies that may follow, so the
+           first baby's Birth record can name it too when the delivery is a multiple one. */
+        g_born_first = hl_identity((const unsigned char *)child);
+        g_born_twins = st_twins_roll();
+        st_twin_note((const unsigned char *)child, g_born_twins | ST_TWIN_FIRST);
+    } else if (twins != 0) {
+        st_twin_note((const unsigned char *)first, twins | ST_TWIN_FIRST);
+        st_twin_note((const unsigned char *)child, twins);
     }
     if (last && mother != NULL) {
         i = hl_index((const unsigned char *)mother);
@@ -1947,6 +2094,34 @@ int __stdcall VvfpSkinToneNewborn(int game, int father, int mother, unsigned int
 /* Random Inheritance's chance this DLL read at start: 0 (off) to 100. */
 int __stdcall VvfpSkinToneRandomPercent(void) {
     return (int)g_random_percent;
+}
+
+/* THE LOGS' TWINS LINE (the owner's rule that everything is logged): the twins outcome the baby in `record` was
+   given by -- VVFP_SKIN_TONE_TWINS_SAME, _INHERIT or _RANDOM, with 0x10 added for a delivery's first baby, whose own
+   tone it did not touch (the Birth record names it there only for a delivery of two or three) -- or 0: not a
+   baby of a multiple birth seen just now, or the row is off. */
+int __stdcall VvfpSkinToneTwins(int game, const void *record) {
+    if (game != g_game || g_game == 0 || !g_drawn || record == NULL) {
+        return 0;
+    }
+    return st_twin_noted((const unsigned char *)record);
+}
+
+/* The Twins and triplets rule itself (skin_tone_twins.h), for the tests. */
+int __stdcall VvfpSkinToneTwinsOutcome(unsigned int same, unsigned int inherit, unsigned int random,
+                                       unsigned int roll) {
+    return vvfp_skin_tone_twins_outcome(same, inherit, random, roll);
+}
+
+int __stdcall VvfpSkinToneExtraBaby(int game, int outcome, int first, int father, int mother,
+                                    unsigned int random_percent, unsigned int rr, unsigned int r100, unsigned int r3,
+                                    unsigned int rn) {
+    return vvfp_skin_tone_extra_baby(game, outcome, first, father, mother, random_percent, rr, r100, r3, rn);
+}
+
+/* The Twins and triplets sliders this DLL read at start, packed: same | inherit << 8 | random << 16. */
+int __stdcall VvfpSkinToneTwinsWeights(void) {
+    return (int)(g_twins[0] | (g_twins[1] << 8) | (g_twins[2] << 16));
 }
 
 /* A tone's name into `out` (at least 40 characters): "Copper", or "Default/Base Game" for the game's own art. */
