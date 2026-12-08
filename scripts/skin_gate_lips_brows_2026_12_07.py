@@ -63,6 +63,8 @@ def lips_and_brows(lc, op, big, m, solid):
     db = med[2] - lc[..., 2]
     pinker = (da >= LIP_A) & ((db >= LIP_B) | (da >= 2 * LIP_A)) & (H > LIP_HUE[0]) & (H < LIP_HUE[1])
     ew = SA.eye_whites(lc, op, big)
+    if not ew.any():                       # a brown iris between the pupil and the white: the eye fix's own eyes
+        ew = E.eye_zone(lc, op, big, m)
     if not ew.any():                       # no eyes found: nothing to measure the face by
         return out
     ey, ex = np.nonzero(ew)

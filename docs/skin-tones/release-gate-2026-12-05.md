@@ -96,8 +96,9 @@ The same audit found lips and brows toned as skin (a BigHeads man's pink mouth w
 BigHeads rows 3, 16 and 24 had their brows toned). `scripts/skin_gate_lips_brows_2026_12_07.py` takes them out,
 measured against each frame's own skin: lips are pinker, red to pink and darker than the skin, under the eyes and
 between their outer edges (a cheek's blush, outside them and not darker, stays skin); brows are the dark pixels
-inside the mark in the band above the eye whites (hair over the forehead there comes out too, as hair). 4,461
-pixels in 740 frames, most on the VV4/VV5 BigHeads.
+inside the mark in the band above the eye whites (hair over the forehead there comes out too, as hair). Where
+`skin_anatomy.eye_whites` finds no eye (a brown iris again), the eye fix's own eyes are used. 4,681 pixels,
+most on the VV4/VV5 BigHeads.
 
     python scripts/skin_gate_lips_brows_2026_12_07.py --images <folder with "Virtual Villagers - <title>/Images"> [--write]
 
