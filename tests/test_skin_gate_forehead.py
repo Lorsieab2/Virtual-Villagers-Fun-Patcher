@@ -47,12 +47,14 @@ class Shipped(unittest.TestCase):
                 m = mark(game, stem) & op
                 cw, ch = F.E.art.spec_named(game, f"{stem}.png")["cell"]
                 lc = F.E.S.lab(a)
+                # an eye's white (what the release tests take for one) is never put in: the script's own guard
+                whites = F.release_eye_whites(game, stem, a)
                 left = 0
                 for x in range(0, a.shape[1] - cw + 1, cw):
                     if (game, stem, row, x // cw) in F.E.SKIP:
                         continue
                     s = (slice(row * ch, row * ch + ch), slice(x, x + cw))
-                    left += int(F.forehead(lc[s], op[s], m[s], cw >= 80).sum())
+                    left += int((F.forehead(lc[s], op[s], m[s], cw >= 80) & ~whites[s]).sum())
                 self.assertEqual(left, 0)
 
     def test_the_owners_band_is_marked(self):

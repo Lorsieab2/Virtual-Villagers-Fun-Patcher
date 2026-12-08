@@ -96,6 +96,8 @@ LIP_WARM, LIP_WARM_C, LIP_STAND_L, LIP_STAND_C, LIP_PULL, LIP_EYE_TALL = 45.0, 0
 LIP_EYE_GAP, LIP_REACH = 1, 0.5
 # A mouth's step must take it LIP_MARGIN past the art's distance (8-bit rounding and the cheek's own pixels move it).
 LIP_MARGIN = 0.03
+# Lips in groups more than LIP_NEAR pixels apart are not one mouth: the biggest group is.
+LIP_NEAR = 3
 
 
 # Porcelain's lightness is shaded like every other tone's (the owner tried Ebony's shading on 2026-12-04, then: "I
@@ -636,7 +638,10 @@ def lip_pixels(px, w, head, marked):
             for piece in _pieces(inside | edge, w):
                 if not piece.isdisjoint(out):
                     out = set(out) | (piece & edge)
-            found = set(out)
+            # one mouth: where the lips found lie in groups more than LIP_NEAR apart (an eye's outline, a collar), the
+            # group with the most pixels (then the lowest, then the first) is the mouth
+            groups = _groups(set(out), w, LIP_NEAR)
+            found = max(groups, key=lambda g: (len(g), max(i // w for i in g), -min(g)))
             break
     # a small mouth drawn inside the mark: below the eyes, between their outer whites, in the lower face
     if eyes:
@@ -654,6 +659,23 @@ def lip_pixels(px, w, head, marked):
             mid = (ex0 + ex1) / 2
             found = set(min(pieces, key=lambda p: (min(abs(i % w - mid) for i in p), -max(i // w for i in p))))
     return sorted(found)
+
+
+def _groups(pixels: set, w, near):
+    """pixels split into groups: two pixels at most 
+ear apart across and down are in the same group."""
+    pool, out = set(pixels), []
+    while pool:
+        group, todo = set(), [pool.pop()]
+        while todo:
+            i = todo.pop()
+            group.add(i)
+            y, x = divmod(i, w)
+            for j in [j for j in pool if abs(j // w - y) <= near and abs(j % w - x) <= near]:
+                pool.discard(j)
+                todo.append(j)
+        out.append(group)
+    return out
 
 
 def _pieces(pixels: set, w):

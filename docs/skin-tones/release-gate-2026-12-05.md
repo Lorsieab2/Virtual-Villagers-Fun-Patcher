@@ -160,6 +160,69 @@ pixels. `tests/test_skin_gate_hair_named.py` pins hair and face pixels of each n
 layer.
 
     python scripts/skin_gate_hair_named_2026_12_08.py --images <folder with "Virtual Villagers - <title>/Images"> [--write]
+
+## The brows pass (2026-12-08)
+
+Brows are never skin (the face mask keeps only eyes, brows, lips and hair untoned), and the marks had gray, brown and
+olive brows in them over the eyes. `scripts/skin_gate_brows_2026_12_08.py` finds them from the eye whites
+(`skin_anatomy.eye_whites`), not by color alone, frame by frame:
+
+- **the band:** the marked pixels `BROW_TOP` 6 to `BROW_BOTTOM` 2 rows over an eye white's top row, over its columns
+  and `BROW_SIDE` 2 more on either side;
+- **brow-colored:** a pixel there `BROW_DARK` 0.15 or more darker (OKLab L) than the frame's middle skin (median of the
+  mark), or at least `BROW_SOFT` 0.05 darker and either grayer (chroma under `BROW_GRAY` 0.5 of the skin's) or
+  `BROW_HUE` 25 degrees or more off the skin's hue (hair-colored);
+- **the lash line stays:** an 8-connected piece of those that touches the eye white (no skin row between; the white
+  grown through the light, hueless unmarked pixels joined to it, L >= `BROW_WHITE_L` 0.75 and chroma <
+  `BROW_WHITE_C` 0.06) is the lash line, an eye feature the 12-07 contrast rule keeps toned.
+
+Every other brow-colored piece in the band comes out, in the mask and every tone layer. The owner's hand-ruled cells
+(`skin_gate_eyes_2026_12_07.SKIP`) are left alone. One pass from the marks of `0f0404088`: VV1 450 pixels in 156
+frames, VV2 860 in 344, VV3 1,548 in 440, VV4 3,863 in 793, VV5 3,924 in 719. The forehead wins: a half-light pixel at the top of the forehead can be `BROW_DARK` under the frame's middle skin and still light enough for the forehead rule (`skin_gate_forehead_2026_12_08.forehead`); every pixel taken that the forehead rule puts back (not a release-test eye white) went back, 351 over the five games (18 of them, VV1 men's temple hair and VV5 BigHeads hair strands, came out again with the fixes below). `tests/test_skin_gate_brows.py` pins
+VV5 BigHeads10 row 3 frame 2, VV4 BigHeads10 row 11 frame 1 and VV5 BigHeads00 row 0 frame 0 (brow pixels out of the
+mask and every layer, face pixels in) and a drawn eye whose lash line stays.
+
+    python scripts/skin_gate_brows_2026_12_08.py --images <folder with "Virtual Villagers - <title>/Images"> [--write]
+
+## The eye-white sweep (2026-12-08)
+
+An eye white is never skin. The release tests hold every head mark to the whites their detectors find
+(`skin_head_sweep.eye_whites` for VV1-VV3, less the owner's "tone" boxes; `skin_vv45_heads_full.eye_whites` for VV4
+and VV5), and 643 such pixels were still in the masks (VV1 47, VV2 91, VV3 189, VV4 183, VV5 133; mostly eye corners).
+`scripts/skin_gate_eye_whites_2026_12_08.py` takes every one out of the mask and every tone layer; nothing is added. The owner's own answers stay skin: the "tone" boxes, and the VV3 headband man's pale specks and highlights (`OWNER_SPECKS`, pinned in `tests/test_skin_gate_cheeks_highlights.py`; 49 of them went back), which `tests/test_skin_head_sweep.py` now leaves out as it does the boxes.
+`tests/test_skin_head_sweep.py` and `tests/test_skin_vv45_heads_full.py` pass with the game art present.
+
+## VV1 men's heads row 0: the temple hair (2026-12-08)
+
+The temple hair and the hair over the forehead of VV1 male_heads row 0 were marked as skin. That hair is the skin's
+own hue, only darker, so `scripts/skin_gate_temple_hair_2026_12_08.py` takes it by the eyes (the unmarked near-white
+pixels inside the head) and by lightness against the face from the eyes' top row down: over the eyes (not the lash row
+just over them), a marked pixel `TEMPLE_SOFT` 0.04 or more darker than the face is hair; down to the eyes' bottom row,
+one `TEMPLE_DARK` 0.12 darker, or `TEMPLE_SOFT` darker and `TEMPLE_HUE` 12 degrees off the face's hue (the temples).
+264 pixels out, row 0 only. `tests/test_skin_gate_hair_named.py` pins frame 5.
+
+## The gate triage (2026-12-08)
+
+Run again (dry), `scripts/skin_release_gate.py` lists its 284 items; 190 would still change something, because each
+fill and cut grows from the mark it is given (it was written to run once). Each was looked at beside the art, and the
+real ones were fixed in the marks by `scripts/skin_gate_triage_2026_12_08.py` (fixed pixel lists, not a re-run):
+
+- **real:** brow ends and hair strands over the BigHeads' foreheads and cheeks (VV5 BigHeads00 rows 8, 17, 18, 24, 28;
+  BigHeads10 rows 5, 8, 10, 18, 23, 24) and two eye-white pixels (VV2 male_heads row 7): the gate's own 181 pixels
+  come out. VV2 male_heads_old row 12: the gate saw a few pixels of a bigger fault, a gray-brown hair patch on the
+  side of the head toned as skin; the patch comes out whole (every marked piece of 5 or more pixels under 0.06
+  chroma; the face there is 0.07-0.11): 214 pixels. VV2 female_heads_old row 26 frames 2 and 3: the named hair fix
+  had taken the cheek and jaw with the hair; the 45 face pixels go back.
+- **false:** every other fill, free and chin item. The pixels they would add are brows, lips, the lash line, the
+  hairline and skin-colored hair (VV2 female_heads row 26, VV3 female_heads rows 28-29, female_heads_old rows 24, 25,
+  29, VV4 BigHeads10 rows 0, 4, 5, male_heads10, VV5 BigHeads10 row 11), the neck under blond curls, straw skirts
+  (VV3 female_bodies01/11, female_actions01) and fur (VV5 female_bodies12 row 4). The 12-07 feature rules and the
+  12-08 brows and hair passes took those out on purpose. The body cloth items (VV1 female_bodies01/11 and
+  female_actions01, VV2 female_bodies00/10, female_actions00, male_bodies01, male_actions01) would take the skin's own
+  shaded edge beside a strap, a necklace or a sleeve.
+
+`tests/test_skin_gate_triage.py` pins the real ones.
+
 ## Left to the owner
 
 These were found but not changed: either the rule cannot tell them apart from cloth or hair, or they may be

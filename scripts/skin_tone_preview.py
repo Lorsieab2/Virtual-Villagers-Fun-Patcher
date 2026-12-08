@@ -84,6 +84,7 @@ LIP_LIGHT_FIRST, LIP_LIFT = 0.6, 0.05
 LIP_WARM, LIP_WARM_C, LIP_STAND_L, LIP_STAND_C, LIP_PULL, LIP_EYE_TALL = 45.0, 0.1, 0.05, 0.03, 3, 3
 LIP_EYE_GAP, LIP_REACH = 1, 0.5
 LIP_MARGIN = 0.03
+LIP_NEAR = 3
 
 
 def sheen_gain(L):
@@ -508,6 +509,18 @@ def lip_pixels(a, head, marked):
             both, m = ndimage.label(inside | edge, eight)
             ids = np.unique(both[out])
             out |= np.isin(both, ids[ids > 0]) & edge
+            # one mouth: the group (LIP_NEAR) with the most pixels, then the lowest, then the first
+            groups, gn = ndimage.label(ndimage.binary_dilation(out, np.ones((LIP_NEAR, LIP_NEAR), bool)), eight)
+            best = None
+            for k in range(1, gn + 1):
+                g = out & (groups == k)
+                if not g.any():
+                    continue
+                ys_, xs_ = np.nonzero(g)
+                key = (int(g.sum()), int(ys_.max()), -int((ys_ * head.shape[1] + xs_).min()))
+                if best is None or key > best[0]:
+                    best = (key, g)
+            out = best[1]
             break
     # a small mouth drawn inside the mark: below the eyes, between their outer whites, in the lower face
     if eyes.any():

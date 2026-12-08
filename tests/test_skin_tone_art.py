@@ -368,7 +368,7 @@ class TheSameAsTheTool(unittest.TestCase):
                      "SHADOW_SHADING", "SHADOW_FLOOR", "FEATURE_GIVE", "HEAD_GAP", "HEAD_JOIN", "HEAD_MIN",
                      "LIP_HUES", "LIP_C", "LIP_LOW", "LIP_STEPS", "LIP_EDGE", "LIP_HIGH", "LIP_SHARE", "LIP_EYE_L",
                      "LIP_EYE_C", "LIP_EYE_ROWS", "LIP_LIGHT_FIRST", "LIP_LIFT",
-                     "LIP_WARM", "LIP_WARM_C", "LIP_STAND_L", "LIP_STAND_C", "LIP_PULL", "LIP_EYE_TALL", "LIP_EYE_GAP", "LIP_REACH", "LIP_MARGIN"):
+                     "LIP_WARM", "LIP_WARM_C", "LIP_STAND_L", "LIP_STAND_C", "LIP_PULL", "LIP_EYE_TALL", "LIP_EYE_GAP", "LIP_REACH", "LIP_MARGIN", "LIP_NEAR"):
             with self.subTest(number=name):
                 self.assertEqual(getattr(art, name), getattr(core, name))
 
