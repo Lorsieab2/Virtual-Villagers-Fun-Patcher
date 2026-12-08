@@ -92,10 +92,18 @@ follows `mask.png` whole, and the manifest is pinned again.
 
     python scripts/skin_gate_eyes_2026_12_07.py --images <folder with "Virtual Villagers - <title>/Images"> [--write]
 
-Found by the same audit and left to the owner (below): toned mauve lips on VV5 BigHeads10 row 3 and BigHeads00
-row 13; toned brows on VV5 BigHeads00 row 16 (woman) and VV4 BigHeads10 row 20 (gray brows); untoned blush dots
-on VV5 female_heads00 row 9 frames 0-3; VV3 male_heads row 6 frames 4-5, the white outline above the eyes under
-the headband left untoned.
+The same audit found lips and brows toned as skin (a BigHeads man's pink mouth went dark brown in Ebony; VV5
+BigHeads rows 3, 16 and 24 had their brows toned). `scripts/skin_gate_lips_brows_2026_12_07.py` takes them out,
+measured against each frame's own skin: lips are pinker, red to pink and darker than the skin, under the eyes and
+between their outer edges (a cheek's blush, outside them and not darker, stays skin); brows are the dark pixels
+inside the mark in the band above the eye whites (hair over the forehead there comes out too, as hair). 4,461
+pixels in 740 frames, most on the VV4/VV5 BigHeads.
+
+    python scripts/skin_gate_lips_brows_2026_12_07.py --images <folder with "Virtual Villagers - <title>/Images"> [--write]
+
+Found by the same audit and left to the owner: untoned blush dots on VV5 female_heads00 row 9 frames 0-3 (a
+cheek is skin, but the dots are as pink as lips); VV3 male_heads row 6 frames 4-5, the white outline above the
+eyes under the headband, left untoned (it was so before these fixes).
 
 ## Left to the owner
 
