@@ -117,6 +117,8 @@ from vv_fun_patcher import (
     SKIN_TONE_RANDOM_DEFAULT,
     set_skin_tone_preferred,
     set_skin_tone_random_percent,
+    SKIN_TONE_TWINS_DEFAULT,
+    set_skin_tone_twins,
     conflict_ids,
     multiplier_text,
     parse_multiplier,
@@ -255,7 +257,7 @@ PATCH_SETTINGS_ROWS = {
     # Sharp Full Screen Picture (4K Filter): black bars or stretch (the owner, 2026-11-27).
     "sharp_picture": ("_fill_sharp_picture_settings", ("sharp_picture_fit",)),
     # Skin Tones (The Secret City, The Tree of Life, New Believers): the preferred skin tone.
-    "skin_tones": ("_fill_skin_tones_settings", ("skin_tone_preferred", "skin_tone_random")),
+    "skin_tones": ("_fill_skin_tones_settings", ("skin_tone_preferred", "skin_tone_random", "skin_tone_twins")),
 }
 # Sharp Full Screen Picture (4K Filter)'s Settings window (_fill_sharp_picture_settings): its words.
 SHARP_PICTURE_SETTINGS_INTRO = "How the sharp picture fills a screen wider than the game. Patch again after a change."
@@ -277,6 +279,17 @@ SKIN_TONE_RANDOM_CHANCE_LABEL = "Chance of random skin tone:"
 SKIN_TONE_RANDOM_SLIDER_DEFAULT = 20      # the slider's place when the toggle is first turned on
 SKIN_TONE_RANDOM_OWNERS_DEFAULT = 50      # The owner, 2026-12-04: "maybe for owners defaults there should be a 50:50 random:head inheritance chance." (every game, VV and VF)
 SKIN_TONE_PREFERRED_OWNERS_DEFAULT = 0    # No preference: every tone about equally often (the owner, 2026-12-04: "roughly be equal across all skin tones including default")
+# Twins and triplets (the same window; the owner, 2026-12-08: "twins and triplets can get either the same skin tone,
+# inherit from parents or random skin tone!!! (PUT A SETTING IN SKIN TONE SETTINGS!!!!!!!!) FOR OWNERS DEFAULTS  EQUAL
+# CHANCE OF ALL 3 OUTCOMES", then "OH AND PUT A SLIDER SO WE CAN ADJUST THE CHANCE OF EACH OUTCOME!!!!! 0-100"): three
+# sliders, 0-100 in steps of 5; each multiple birth rolls one outcome for all its extra babies, slider / sum of the three.
+SKIN_TONE_TWINS_LABEL = "Twins and triplets"
+SKIN_TONE_TWINS_SLIDER_LABELS = ("Same tone", "Each inherits from the parents", "Each random")
+SKIN_TONE_TWINS_KEYS = ("skin_tone_twins_same", "skin_tone_twins_inherit", "skin_tone_twins_random")
+SKIN_TONE_TWINS_CHANCES = "Chance of each: {0}% / {1}% / {2}%"
+SKIN_TONE_TWINS_ALL_ZERO = "All three are at 0, so every extra baby gets the first baby's tone (Same tone)."
+SKIN_TONE_TWINS_STEP = 5
+SKIN_TONE_TWINS_OWNERS_DEFAULT = (100, 100, 100)   # equal chance of all three (the owner, 2026-12-08)
 
 
 SKIN_TONE_PREVIEW_MAKING = "Making the picture of the ten tones from your own game's pictures..."
@@ -325,6 +338,34 @@ def saved_skin_tone_random(settings: dict) -> tuple[bool, int]:
     if isinstance(chance, bool) or not isinstance(chance, int) or not 1 <= chance <= 100:
         chance = SKIN_TONE_RANDOM_SLIDER_DEFAULT
     return on, chance
+
+
+def snap_skin_tone_twins(value) -> int:
+    """A Twins and triplets slider's place: the nearest step of 5 within 0..100."""
+    try:
+        value = float(value)
+    except (TypeError, ValueError):
+        return 0
+    step = SKIN_TONE_TWINS_STEP
+    return int(min(max(int(value / step + 0.5) * step, 0), 100))
+
+
+def saved_skin_tone_twins(settings: dict) -> tuple[int, int, int]:
+    """The Twins and triplets sliders as a settings file holds them: (same, inherit, random), each 0..100 in steps of
+    5; a value missing or not one of those is that slider's default."""
+    out = []
+    for key, default in zip(SKIN_TONE_TWINS_KEYS, SKIN_TONE_TWINS_DEFAULT):
+        value = settings.get(key, default) if isinstance(settings, dict) else default
+        ok = not isinstance(value, bool) and isinstance(value, int) and 0 <= value <= 100 \
+            and value % SKIN_TONE_TWINS_STEP == 0
+        out.append(value if ok else default)
+    return tuple(out)
+
+
+def skin_tone_twins_chances_text(weights) -> str:
+    """The line beside the Twins and triplets sliders: each outcome's chance, slider / sum of the three."""
+    import vv_skin_tones
+    return SKIN_TONE_TWINS_CHANCES.format(*vv_skin_tones.twins_percentages(*weights))
 # Heathen Tribe Expansion and Evolution's Settings window (_fill_heathen_evolution_settings): its words, shown in the
 # player's language (the template rows vvfp.gui/heathen_evolution.*, scripts/build_patch_text_inventory.py).
 HEATHEN_SETTINGS_INTRO = (
@@ -2080,6 +2121,8 @@ class App(tk.Tk):
             # Random Inheritance (the same window): on or off, and its chance in percent.
             self.skin_tone_random_var = tk.BooleanVar(value=False)
             self.skin_tone_random_percent_var = tk.IntVar(value=SKIN_TONE_RANDOM_SLIDER_DEFAULT)
+            # Twins and triplets (the same window): Same tone, Each inherits from the parents, Each random.
+            self.skin_tone_twins_vars = tuple(tk.IntVar(value=value) for value in SKIN_TONE_TWINS_DEFAULT)
             self.pair_rules: dict = {}  # Village Matchmaker's ticks, remembered
             self.tree_window: dict = {}  # the Family Tree Maker window's size and panes
             self.tree_style: dict = {}   # the Family Tree Maker's look, for the next new tree
@@ -2413,6 +2456,9 @@ class App(tk.Tk):
         for variable in (self.skin_tone_random_var, self.skin_tone_random_percent_var):
             variable.trace_add("write", lambda *_args: self._skin_tone_random_changed())
         self._skin_tone_random_changed()
+        for variable in self.skin_tone_twins_vars:
+            variable.trace_add("write", lambda *_args: self._skin_tone_twins_changed())
+        self._skin_tone_twins_changed()
         # Each setting stays whole (its label, box or slider and "?" together) and goes to the next line
         # when it no longer fits; the row asks only for its widest setting, so it never widens the page.
         vv_genealogy_window.flow_row(fun_settings, natural=False)
@@ -3582,6 +3628,7 @@ class App(tk.Tk):
         if hasattr(self, "skin_tone_random_var"):
             self.skin_tone_random_var.set(False)                                # babies by the head rule
             self.skin_tone_random_percent_var.set(SKIN_TONE_RANDOM_SLIDER_DEFAULT)
+        App._set_skin_tone_twins(self, SKIN_TONE_TWINS_DEFAULT)                 # twins and triplets alike
         self._last_fun_selection = set()
         self._fun_patch_changed()
 
@@ -3621,6 +3668,9 @@ class App(tk.Tk):
             # Random inheritance on at 50: half the babies a random tone, half by the head rule (the owner, 2026-12-04: "maybe for owners defaults there should be a 50:50 random:head inheritance chance.").
             self.skin_tone_random_var.set(True)
             self.skin_tone_random_percent_var.set(SKIN_TONE_RANDOM_OWNERS_DEFAULT)
+        # Twins and triplets: an equal chance of all three outcomes (the owner, 2026-12-08: "FOR OWNERS DEFAULTS  EQUAL
+        # CHANCE OF ALL 3 OUTCOMES").
+        App._set_skin_tone_twins(self, SKIN_TONE_TWINS_OWNERS_DEFAULT)
         # Prerequisites yes, co-ticks no: Story / Cheat Upgrades must not tick its cost row back on (the owner,
         # 2026-11-07: cost row off in Owner's Defaults).
         self._last_fun_selection = set()
@@ -3882,6 +3932,7 @@ class App(tk.Tk):
             on, chance = saved_skin_tone_random(data)
             self.skin_tone_random_var.set(on)
             self.skin_tone_random_percent_var.set(chance)
+        App._set_skin_tone_twins(self, saved_skin_tone_twins(data))
         if hasattr(self, "solidarity_var"):
             self.solidarity_var.set(float(set_village_solidarity_strength(saved_solidarity_strength(data))))
         saved_all = data.get("all_game_folders", data.get("all_game_exes", {}))
@@ -3957,6 +4008,7 @@ class App(tk.Tk):
             "skin_tone_preferred": App._skin_tone_preferred(self),
             "skin_tone_random_inheritance": App._skin_tone_random_on(self),
             "skin_tone_random_percent": App._skin_tone_random_chance(self),
+            **dict(zip(SKIN_TONE_TWINS_KEYS, App._skin_tone_twins(self))),
             "village_solidarity_strength": village_solidarity_strength(),
             "fun_patches": self._selected_fun_patch_ids(),
             "pair_rules": self.pair_rules,
@@ -4330,6 +4382,31 @@ class App(tk.Tk):
         set_skin_tone_random_percent(App._skin_tone_random_chance(self) if App._skin_tone_random_on(self)
                                      else SKIN_TONE_RANDOM_DEFAULT)
 
+    def _skin_tone_twins(self) -> tuple[int, int, int]:
+        """The Twins and triplets sliders: (same, inherit, random), each 0..100 in steps of 5."""
+        variables = getattr(self, "skin_tone_twins_vars", None)
+        if not variables:
+            return tuple(SKIN_TONE_TWINS_DEFAULT)
+        out = []
+        for variable, default in zip(variables, SKIN_TONE_TWINS_DEFAULT):
+            try:
+                value = int(variable.get())
+            except (tk.TclError, ValueError, AttributeError):
+                value = default
+            out.append(value if 0 <= value <= 100 and value % SKIN_TONE_TWINS_STEP == 0 else default)
+        return tuple(out)
+
+    def _set_skin_tone_twins(self, weights) -> None:
+        """Put the Twins and triplets sliders at `weights` (when the window has them)."""
+        variables = getattr(self, "skin_tone_twins_vars", None)
+        if variables:
+            for variable, value in zip(variables, weights):
+                variable.set(value)
+
+    def _skin_tone_twins_changed(self) -> None:
+        """The Twins and triplets sliders changed: the next patch writes them beside the companion."""
+        set_skin_tone_twins(App._skin_tone_twins(self))
+
     def _fill_skin_tones_settings(self, frame) -> None:
         """Skin Tones' settings: the Preferred skin tone (no preference, or a tone 4 in 5 randomly made villagers
         get), saved at once and written beside the companion at the next patch."""
@@ -4382,6 +4459,54 @@ class App(tk.Tk):
         show_percent()
         for variable, act in ((self.skin_tone_random_var, follow), (self.skin_tone_random_percent_var, show_percent)):
             trace = variable.trace_add("write", act)
+            frame.bind("<Destroy>", lambda event, v=variable, t=trace: (event.widget is frame)
+                       and self._forget_trace(v, t), add="+")
+        App._fill_skin_tone_twins(self, frame)
+
+    def _fill_skin_tone_twins(self, frame) -> None:
+        """Twins and triplets (the owner, 2026-12-08): three sliders, 0-100 in steps of 5, each outcome's chance shown
+        live beside them (slider / sum of the three), and a note when all three are 0 (then Same tone)."""
+        heading = ttk.Frame(frame)
+        heading.pack(fill="x", anchor="w", pady=(10, 2))
+        ttk.Label(heading, text=SKIN_TONE_TWINS_LABEL).pack(side="left")
+        self._help_button(heading, "skin_tone_twins").pack(side="left", padx=(4, 0))
+        width = max(len(label) for label in SKIN_TONE_TWINS_SLIDER_LABELS) + 1
+        shown = []
+        for label, variable in zip(SKIN_TONE_TWINS_SLIDER_LABELS, self.skin_tone_twins_vars):
+            line = ttk.Frame(frame)
+            line.pack(fill="x", anchor="w", pady=1)
+            ttk.Label(line, text=label, width=width).pack(side="left", padx=(18, 4))
+            value = ttk.Label(line, width=4)
+
+            def moved(raw, v=variable) -> None:
+                snapped = snap_skin_tone_twins(raw)
+                if v.get() != snapped:
+                    v.set(snapped)
+
+            scale = ttk.Scale(line, from_=0, to=100, orient="horizontal", length=220, command=moved)
+            scale.set(variable.get())
+            scale.pack(side="left")
+            value.pack(side="left", padx=(6, 0))
+            scale.bind("<ButtonRelease-1>", lambda _e, s=scale, v=variable: (s.set(v.get()), self._save_settings()),
+                       add="+")
+            shown.append((variable, value))
+        chances = ttk.Label(frame)
+        chances.pack(anchor="w", padx=(18, 0), pady=(2, 0))
+        note = ttk.Label(frame, text=SKIN_TONE_TWINS_ALL_ZERO, wraplength=520, justify="left")
+
+        def show(*_args) -> None:
+            weights = App._skin_tone_twins(self)
+            for (_variable, value), weight in zip(shown, weights):
+                value.configure(text=str(weight))
+            chances.configure(text=skin_tone_twins_chances_text(weights))
+            if sum(weights) == 0:
+                note.pack(anchor="w", padx=(18, 0), pady=(2, 0))
+            else:
+                note.pack_forget()
+
+        show()
+        for variable in self.skin_tone_twins_vars:
+            trace = variable.trace_add("write", show)
             frame.bind("<Destroy>", lambda event, v=variable, t=trace: (event.widget is frame)
                        and self._forget_trace(v, t), add="+")
 

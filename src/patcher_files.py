@@ -248,6 +248,9 @@ PATCHER_SETTINGS: frozenset[str] = frozenset({
     # ...and its Random inheritance chance ("0".."100"), beside it too (native/vvfp_skin_tones/skin_tone_rules.h
     # VVFP_SKIN_TONE_RANDOM_FILE).
     "VVFP Skin Tones Random Inheritance.txt",
+    # ...and its Twins and triplets sliders ("<same> <inherit> <random>"), beside it too
+    # (native/vvfp_skin_tones/skin_tone_rules.h VVFP_SKIN_TONE_TWINS_FILE).
+    "VVFP Skin Tones Twins.txt",
 })
 
 # Files the patcher MAKES at patch time from the player's own game art, so no manifest names them one by one:

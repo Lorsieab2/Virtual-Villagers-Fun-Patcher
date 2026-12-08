@@ -660,6 +660,174 @@ int main(void) {
 #undef HEATHEN_ORANGE
     }
 
+    printf("Twins and triplets (the owner, 2026-12-08)\n");
+    {
+        static const unsigned int W[7][3] = { { 100, 0, 0 }, { 0, 0, 0 }, { 100, 100, 100 }, { 5, 0, 95 },
+                                              { 0, 50, 50 }, { 35, 65, 0 }, { 30, 30, 40 } };
+        const st_layout *l = &LAYOUT[GAME];
+        unsigned int w[3], roll;
+        int out, count[4], ok_notes, differ, close_by, extras;
+        char fa[32], mo[32];
+        /* The file: three whole numbers; anything less is the rule before (100 0 0). */
+        check(vvfp_skin_tone_twins_parse("100 0 0\n", 8, w) == 1 && w[0] == 100 && w[1] == 0 && w[2] == 0,
+              "the file \"100 0 0\" is read");
+        check(vvfp_skin_tone_twins_parse("35\t100,5\r\n", 11, w) == 1 && w[0] == 35 && w[1] == 100 && w[2] == 5,
+              "spaces, tabs and commas part the numbers");
+        check(vvfp_skin_tone_twins_parse("250 7 0", 7, w) == 1 && w[0] == 100 && w[1] == 7 && w[2] == 0,
+              "a number over 100 is held to 100");
+        check(vvfp_skin_tone_twins_parse("50 50", 5, w) == 0 && w[0] == 100 && w[1] == 0 && w[2] == 0,
+              "two numbers: the rule before, every extra baby the first baby's tone");
+        check(vvfp_skin_tone_twins_parse("", 0, w) == 0 && w[0] == 100 && w[1] == 0 && w[2] == 0,
+              "an empty file: the rule before");
+        check(VvfpSkinToneTwinsWeights() == 100, "no file: 100 0 0");
+        /* The rule, printed (TWINS and EXTRA lines) for the test to compare with src/vv_skin_tones.py. */
+        for (k = 0; k < 7; ++k) {
+            for (roll = 0; roll < 300; roll += 7) {
+                printf("TWINS %u %u %u %u %d\n", W[k][0], W[k][1], W[k][2], roll,
+                       VvfpSkinToneTwinsOutcome(W[k][0], W[k][1], W[k][2], roll));
+            }
+        }
+        for (out = 1; out <= 3; ++out) {
+            for (f = 3; f <= 15; f += 12) {
+                for (r100 = 0; r100 < 100; r100 += 49) {
+                    for (rn = 0; rn < 12; ++rn) {
+                        printf("EXTRA %d %u %u %u %d\n", out, f, r100, rn * 5u,
+                               VvfpSkinToneExtraBaby(GAME, out, (int)f, 2, 8, 20u, r100, 50u, 1u, rn * 5u));
+                    }
+                }
+            }
+        }
+
+        /* Babies the DLL finds for itself (st_give): triplets of a couple of tones 2 and 8 in one pass. */
+        fresh_village(5, "Tw", 2468u);
+        (void)tone(0);
+        check(VvfpSkinToneSet(GAME, rec(0), 2) == 1 && VvfpSkinToneSet(GAME, rec(1), 8) == 1, "(the couple's tones)");
+        lstrcpyA(fa, (const char *)rec(0) + l->name);
+        lstrcpyA(mo, (const char *)rec(1) + l->name);
+#define TRIPLETS(stem, n) do { \
+            wsprintfA(name, "%s%dA", (stem), (n)); villager(20, name, 0, fa, mo); \
+            wsprintfA(name, "%s%dB", (stem), (n)); villager(21, name, 0, fa, mo); \
+            wsprintfA(name, "%s%dC", (stem), (n)); villager(22, name, 0, fa, mo); \
+            a = tone(20); b = kept(21); t = kept(22); \
+        } while (0)
+#define CLEAR_TRIPLETS() do { gone(20); gone(21); gone(22); later(); (void)tone(0); } while (0)
+        /* The default, 100 0 0: every extra baby is the first baby's tone, as before. */
+        ok_notes = 1;
+        for (k = 0; k < 40; ++k) {
+            TRIPLETS("Same", k);
+            a = VvfpSkinToneOf(GAME, rec(20)) & 0xFF;
+            ok_notes = ok_notes && b == a && t == a && st_twin_noted(rec(20)) == (VVFP_SKIN_TONE_TWINS_SAME | ST_TWIN_FIRST)
+                       && st_twin_noted(rec(21)) == VVFP_SKIN_TONE_TWINS_SAME
+                       && st_twin_noted(rec(22)) == VVFP_SKIN_TONE_TWINS_SAME;
+            CLEAR_TRIPLETS();
+        }
+        check(ok_notes, "100 0 0 (the default): the second and third babies copy the first, and each is noted Same tone");
+        /* Each random, alone: any of the eleven, so most extra babies differ from the first. */
+        g_twins[0] = 0; g_twins[1] = 0; g_twins[2] = 100;
+        ok_notes = 1;
+        differ = extras = 0;
+        for (k = 0; k < 100; ++k) {
+            TRIPLETS("Rand", k);
+            a = VvfpSkinToneOf(GAME, rec(20)) & 0xFF;
+            differ += (b != a) + (t != a);
+            extras += 2;
+            ok_notes = ok_notes && vvfp_skin_tone_is(b) && vvfp_skin_tone_is(t)
+                       && st_twin_noted(rec(21)) == VVFP_SKIN_TONE_TWINS_RANDOM
+                       && st_twin_noted(rec(22)) == VVFP_SKIN_TONE_TWINS_RANDOM;
+            CLEAR_TRIPLETS();
+        }
+        check(ok_notes && differ >= 160 && differ < extras,
+              "0 0 100: each extra baby any tone (most differ from the first), noted Each random");
+        /* Each inherits, alone: the head rule on the parents' tones, their average +-1 on about 95%. */
+        g_twins[0] = 0; g_twins[1] = 100; g_twins[2] = 0;
+        ok_notes = 1;
+        close_by = 0;
+        for (k = 0; k < 100; ++k) {
+            TRIPLETS("Inh", k);
+            close_by += (b >= 4 && b <= 6) + (t >= 4 && t <= 6);
+            ok_notes = ok_notes && st_twin_noted(rec(21)) == VVFP_SKIN_TONE_TWINS_INHERIT
+                       && st_twin_noted(rec(22)) == VVFP_SKIN_TONE_TWINS_INHERIT;
+            CLEAR_TRIPLETS();
+        }
+        check(ok_notes && close_by >= 175 && close_by < 200,
+              "0 100 0: each extra baby rolls on its own by the head rule, noted Each inherits from the parents");
+        /* All three 0: the rule before. */
+        g_twins[0] = 0; g_twins[1] = 0; g_twins[2] = 0;
+        ok_notes = 1;
+        for (k = 0; k < 30; ++k) {
+            TRIPLETS("Zero", k);
+            a = VvfpSkinToneOf(GAME, rec(20)) & 0xFF;
+            ok_notes = ok_notes && b == a && t == a && st_twin_noted(rec(22)) == VVFP_SKIN_TONE_TWINS_SAME;
+            CLEAR_TRIPLETS();
+        }
+        check(ok_notes, "0 0 0: Same tone");
+        /* Equal chances: ONE outcome per birth -- the second and third babies always by the same one -- and each
+           of the three about a third of the births. */
+        g_twins[0] = 100; g_twins[1] = 100; g_twins[2] = 100;
+        ok_notes = 1;
+        count[0] = count[1] = count[2] = count[3] = 0;
+        for (k = 0; k < 300; ++k) {
+            int n21, n22;
+            TRIPLETS("Eq", k);
+            n21 = st_twin_noted(rec(21));
+            n22 = st_twin_noted(rec(22));
+            a = VvfpSkinToneOf(GAME, rec(20)) & 0xFF;
+            ok_notes = ok_notes && n21 >= 1 && n21 <= 3 && n22 == n21
+                       && st_twin_noted(rec(20)) == (n21 | ST_TWIN_FIRST)
+                       && (n21 != VVFP_SKIN_TONE_TWINS_SAME || (b == a && t == a));
+            ++count[n21 >= 1 && n21 <= 3 ? n21 : 0];
+            CLEAR_TRIPLETS();
+        }
+        check(ok_notes && count[0] == 0 && count[1] >= 70 && count[2] >= 70 && count[3] >= 70,
+              "100 100 100: one outcome per birth for all its extra babies, each about a third of the births");
+
+        /* Births told at once (VvfpSkinToneBorn: Parentage Export, every game; A New Home's only way): the outcome is
+           rolled with the first baby and the same for the second and third. */
+        ok_notes = 1;
+        count[0] = count[1] = count[2] = count[3] = 0;
+        for (k = 0; k < 300; ++k) {
+            int n24, n25;
+            t = VvfpSkinToneConceived(GAME, rec(1), rec(0));
+            wsprintfA(name, "Told%dA", k);
+            villager(23, name, 0, fa, mo);
+            a = VvfpSkinToneBorn(GAME, rec(23), rec(1), NULL, 0);
+            wsprintfA(name, "Told%dB", k);
+            villager(24, name, 0, fa, mo);
+            b = VvfpSkinToneBorn(GAME, rec(24), rec(1), rec(23), 0);
+            wsprintfA(name, "Told%dC", k);
+            villager(25, name, 0, fa, mo);
+            i = VvfpSkinToneBorn(GAME, rec(25), rec(1), rec(23), 1);
+            n24 = st_twin_noted(rec(24));
+            n25 = st_twin_noted(rec(25));
+            ok_notes = ok_notes && a == t && vvfp_skin_tone_is(b) && vvfp_skin_tone_is(i) && n24 >= 1 && n24 <= 3
+                       && n25 == n24 && st_twin_noted(rec(23)) == (n24 | ST_TWIN_FIRST)
+                       && (n24 != VVFP_SKIN_TONE_TWINS_SAME || (b == a && i == a))
+                       && VvfpSkinTonePending(GAME, rec(1)) == 0;
+            ++count[n24 >= 1 && n24 <= 3 ? n24 : 0];
+            gone(23);
+            gone(24);
+            gone(25);
+            later();
+            (void)tone(0);
+        }
+        check(ok_notes && count[0] == 0 && count[1] >= 70 && count[2] >= 70 && count[3] >= 70,
+              "births told at once: the first baby keeps the conception's tone; one outcome for the second and third");
+        /* A single birth told at once: its first baby is noted (the Birth record names it only for two or three). */
+        t = VvfpSkinToneConceived(GAME, rec(1), rec(0));
+        villager(23, "Single", 0, fa, mo);
+        check(VvfpSkinToneBorn(GAME, rec(23), rec(1), NULL, 1) == t
+              && (st_twin_noted(rec(23)) & ST_TWIN_FIRST) != 0, "a single birth's baby is the conception's tone");
+        check(VvfpSkinToneTwins(GAME, rec(23)) == 0, "the logs' read names nothing while the draws are not in");
+        g_drawn = 1;
+        check(VvfpSkinToneTwins(GAME, rec(23)) == st_twin_noted(rec(23)) && VvfpSkinToneTwins(4, rec(23)) == 0,
+              "and the outcome noted once they are; another game's number answers nothing");
+        g_drawn = 0;
+        gone(23);
+        g_twins[0] = VVFP_SKIN_TONE_TWINS_MAX; g_twins[1] = 0; g_twins[2] = 0;
+#undef TRIPLETS
+#undef CLEAR_TRIPLETS
+    }
+
     printf("The logs' read\n");
     {
         /* VvfpSkinToneLogged: the tone a log record names (the owner, 2026-12-03: "record skin tone in all
