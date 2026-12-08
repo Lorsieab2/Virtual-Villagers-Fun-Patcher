@@ -16,6 +16,11 @@
 /* Room every caller keeps after the path, with the NUL: sidecar_io.h's ".unreadable-<ticks>-<n>". */
 #define VV_PS_RESERVE ((int)sizeof(".unreadable-4294967295-999"))
 
+/* The room the Village Statistics companion's set-aside name needs past a .dat's path, with the NUL, measured at its
+   longest: statistics_export.c move_aside's ".previous-village-<%llu ticks>-<n < 1000>.dat" (village_elders.c's
+   ".unreadable-<ticks>-<n>.dat" and statistics_store.c's ".unreadable-<n>" and ".tmp" are shorter). */
+#define VV_PS_STATS_ASIDE_RESERVE ((int)(sizeof(L".previous-village-18446744073709551615-999.dat") / sizeof(wchar_t)))
+
 /* `out` (MAX_PATH characters) = the place to read and write `name` of `kind` ("Graves", "Custom
    Titles"...).  `reserve` is what the caller still appends (with the NUL; at least 1).  1 on success;
    on failure `out` must not be used. */

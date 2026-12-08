@@ -67,7 +67,7 @@ class HistoryTests(unittest.TestCase):
         # History", the slot taken from the village header; the shared folder only for a migration.
         path = function(self.pop, "static int build_history_path(")
         self.assertIn('vv_log_rel_w(sub, MAX_PATH, slot, L"Tribe History")', path)
-        self.assertIn("vv_save_subfolder_w(folder, sub, 64)", path)
+        self.assertIn('vv_save_subfolder_w(folder, sub, (int)(sizeof(L"\\\\Village History 99999.txt")', path)
         self.assertIn('L"%ls\\\\Village History %d.txt", folder, number', path)
         self.assertIn("build_history_path(vv_log_header_slot(village), path)", self.pop)
 
@@ -170,13 +170,13 @@ class LogFolderTests(unittest.TestCase):
 
     def test_the_roster_moved(self):
         paths = function(self.pop, "static int build_log_paths(")
-        self.assertIn("vv_save_subfolder_w(module_path, sub, 64)", paths)
+        self.assertIn('(int)(sizeof(L"\\\\Village Population 9.tmp") / sizeof(wchar_t)) - 1)', paths)
         self.assertIn('vv_log_rel_w(sub, MAX_PATH, slot, L"Tribe Population")', paths)
         self.assertNotIn("vv_save_folder_w(", paths, "the roster no longer writes to the save root")
 
     def test_the_parentage_log_moved(self):
         path = function(self.par, "static int build_log_path(")
-        self.assertIn("vv_save_subfolder_w(folder, sub, 64)", path)
+        self.assertIn("vv_save_subfolder_w(folder, sub, log_file_tail(g->log_name))", path)
         self.assertIn("vv_log_rel_w(sub, MAX_PATH, slot, BIRTHS_SUB)", path)
         self.assertIn('#define BIRTHS_SUB L"Births and Conceptions"', self.par)
         # The retired folders migrate into the SHARED folder, never a slot's.
@@ -318,7 +318,7 @@ class LogFolderTests(unittest.TestCase):
         folder under Virtual Villagers Fun Patcher Logs, statistics included, rather than loose in the
         save folder beside the .ldw files."""
         paths = function(self.stat, "static int build_output_paths(")
-        self.assertIn("vv_save_subfolder_w(module_path, sub, 64)", paths)
+        self.assertIn('(int)(sizeof(L"\\\\Village Statistics v2 - Save 5.tmp") / sizeof(wchar_t)) - 1)', paths)
         self.assertIn('L"Village Statistics")', paths)
         self.assertIn("vv_log_rel_w(sub, MAX_PATH, save_id >= 1 && save_id <= VV_LOG_SLOTS ? save_id : 0", paths)
 

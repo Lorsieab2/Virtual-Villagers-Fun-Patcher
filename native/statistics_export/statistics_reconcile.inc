@@ -257,7 +257,9 @@ static int rc_each_slot_log(const wchar_t *sub_name, const wchar_t *old_name, co
     wchar_t root[MAX_PATH], folders[VV_LOG_READ_MAX][MAX_PATH];
     int n, i;
     int valid = slot >= 1 && slot <= VV_LOG_SLOTS;
-    if (!vv_save_folder_w(root, 64)) {
+    /* No reserve: vv_log_read_folders_w and rc_each_log length-check every path built from `root`,
+       and a folder too long to name holds no log any build wrote. */
+    if (!vv_save_folder_w(root, 0)) {
         return 0;
     }
     n = vv_log_read_folders_w(root, sub_name, old_name, valid ? slot : 1, folders, VV_LOG_READ_MAX);
@@ -661,7 +663,7 @@ static void rc_visit_history(char *text, void *context) {
 static int rc_elders_path(int slot, wchar_t *path) {
     wchar_t name[64];
     return _snwprintf_s(name, 64, _TRUNCATE, L"Village Elders - Save %d.dat", slot) > 0
-        && vv_ps_data_file_w(path, L"Village Elders", name, 64);
+        && vv_ps_data_file_w(path, L"Village Elders", name, VV_PS_STATS_ASIDE_RESERVE);
 }
 
 /* Every line of the elders list -- its name, parents and whether it is still open -- into `known`;

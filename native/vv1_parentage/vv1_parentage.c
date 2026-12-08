@@ -160,6 +160,7 @@
 #include "../shared/game_save_slot.h" /* the slot the game itself saves to */
 #include "../shared/vv1_grey_hair.h"  /* the sheet Grey Hair at 55 draws a head from */
 #include "../shared/per_save.h"       /* the save's own folder (vv1_sex_log) */
+#include "../shared/save_data_path.h" /* paths measured, never guessed (vv1_sex_log) */
 #include "../shared/sex_change.h"     /* a sex change keeps a villager's parents (VvfpVillagerSexChanged) */
 #include "../vvfp_skin_tones/skin_tone_rules.h"   /* VVFP_SKIN_TONES_DLL: the figures in each villager's tone */
 
@@ -1312,10 +1313,11 @@ static int vv1_sex_log(int slot, char *log, DWORD cap) {
     if (slot < 1 || slot > 5 || cap < 2 || !vv1_save_folder(docs, exe)) {
         return 0;
     }
-    if ((size_t)lstrlenA(docs) + (size_t)lstrlenA(exe) + 96 > MAX_PATH - VV_DATA_RESERVE) {
+    /* Measured (save_data_path.h), not guessed from the folder's length. */
+    if (!vv_path_format_a(path, VV_DATA_RESERVE, "%s\\LDW\\%s\\" VV_DATA_FOLDER "\\Sex Changes\\Sex Changes - Save %d.txt",
+                          docs, exe, slot)) {
         return 0;
     }
-    wsprintfA(path, "%s\\LDW\\%s\\" VV_DATA_FOLDER "\\Sex Changes\\Sex Changes - Save %d.txt", docs, exe, slot);
     (void)vv_ps_route_a(path, MAX_PATH - VV_DATA_RESERVE + 1, 0);
     h = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING,
                     FILE_ATTRIBUTE_NORMAL, NULL);

@@ -14,12 +14,12 @@
     {
       "source": "data/candidates/VVFP VV3 Safe Upgrades.dll",
       "destination": "VVFP Origins Icons.dll",
-      "sha256": "0E585751467B8210822AF871611FE247BC8CC58DE4DA0732E42FB5FEE0AFB18E"
+      "sha256": "096E0E82C2935DC1E3307999924149C3457665DFC4D673EA25441B4572547ECA"
     },
     {
       "source": "assets/save_reset/VVFP Save Reset.dll",
       "destination": "VVFP Save Reset.dll",
-      "sha256": "AD6BBDA28FE4E3C78E0EE818510C621FCC17865FC2834313C36DF07A2D9C3DDA"
+      "sha256": "2E18BC326CF7C2C8D11DE8AE8339D63B3E8A69377D6BC1D74169F02642BC6173"
     },
     {
       "source": "assets/head_look/VVFP Head Look.dll",
