@@ -1233,6 +1233,28 @@
       ]
     },
     {
+      "ids": ["vv5_recharge_god_powers"],
+      "guide": [
+        "On by default and in Owner's Defaults. Open the Tech screen and click \"Refill\" (bottom right, across from Back).",
+        "For 2,000 tech points Divine Energy fills right up to its maximum (also the higher maximum of Max Divine Energy",
+        "Continues to Increase). Buy it again whenever you have 2,000 tech points and Divine Energy is not full.",
+        "Already full, or fewer than 2,000 tech points: nothing is taken and the Tech screen says why.",
+        "Each purchase is logged when the Parentage Export has the village-wide record. Not yet seen in a running game."
+      ]
+    },
+    {
+      "ids": ["vv5_polish_finished_statue"],
+      "guide": [
+        "On by default and in Owner's Defaults. Nothing to set.",
+        "Once the Tribute Statue is finished, villagers practicing Building sometimes polish it on their own (the game's",
+        "own \"Polishing the statue\", with its Building practice): one more choice, never forced; less often for Rocks haters.",
+        "When there is nothing left to build, they may polish it instead of doing nothing.",
+        "With Fix Vanilla Bugs on, each polish also gives +1 Divine Energy.",
+        "With Heathen Tribe Expansion and Evolution on, Heathens practicing Building visit the finished statue too.",
+        "Not yet seen in a running game."
+      ]
+    },
+    {
       "ids": ["vv5_max_divine_energy_increases"],
       "guide": [
         "Off by default and in Select All (Select All does not tick it); on in Owner's Defaults only. Nothing to click: it works on its own.",

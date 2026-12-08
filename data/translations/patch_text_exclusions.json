@@ -1,6 +1,11 @@
 {
  "about": "Strings in the patcher's companion DLLs and exe patches that scripts/scan_patch_text.py finds but that are deliberately NOT in the translation template, each rule with its reason. tests/test_translations_patch_coverage.py fails on any found string that is neither in data/translations/patcher_strings.json nor matched here. A rule: files (globs, repo-relative), optional functions (globs on the function or array a literal is in), optional match (a regular expression on the text); patch_files for exe-patch texts.",
  "rules": [
+  {
+   "reason": "Recharge God Powers (VVFP Recharge God Powers.dll, New Believers): the lines of its \"Village changed\" log record (\"Divine Energy\", \"Tech points\", \"Changed by: Recharge God Powers\"), handed to the Parentage Export's WriteVillageWideRecord for the Births and Conceptions log and never drawn in the game; logs are never translated. The button's label and the Tech screen messages are drawn and have their own key rows.",
+   "files": ["native/vvfp_recharge_god_powers/vvfp_recharge_god_powers.c"],
+   "functions": ["rg_log"]
+  },
   {"reason": "Skin Tones (VVFP Skin Tones.dll, all five games): its only words are the \"Appearance changed\" log lines' \"skin tone\" and tone names (\"Old skin tone\" / \"New skin tone\", the ten tones' names, \"Game's own\"), and its own per-save file's name; logs are never translated and the companion draws no text in the game. (Change Appearance's Skin tone choice, when it comes, is the Origins companions' own text and has its own rows.)", "files": ["native/vvfp_skin_tones/*"]},
   {"reason": "Origins change-log records (the owner, 2026-12-06: \"everything is important and must be logged\"): the Village changed and Time warp lines each game's Origins companion (and The Secret City's Both Factions) writes into the logs through its vvN_log_* functions; logs are never translated.", "files": ["native/vv1_origins_icons/vv1_origins_icons.c", "native/vv2_origins_icons/vv2_origins_icons.c", "native/vv3_full_mastery_candidate/vv3_full_mastery_candidate.c", "native/vvfp_vv3_both_factions/vvfp_vv3_both_factions.c", "native/vv4_origins_icons/vv4_origins_icons.c", "native/vv5_task9_origins/vv5_task9_origins.c"], "functions": ["vv1_log_*", "vv2_log_*", "vv3_log_*", "vv4_log_*", "vv5_log_*"]},
   {
