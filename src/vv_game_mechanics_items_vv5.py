@@ -132,9 +132,12 @@ PATCHES = (ORIGINS, STORY, STORY_COST, "vv5_learning_never_fails", "vv5_heathen_
            "vv5_statue_polishing_or_honoring", "vv5_easier_devotee_training", "vv5_vv4_nursery_divisor_parity",
            "vv5_builders_fix_huts", "vv5_builders_and_healers_work_first", "vv5_super_secret_golden_mushroom",
            "vv5_everyone_collects_like_vv1", "vv5_collectibles_stay_collected", "vv5_adult_confused",
-           "vv5_science_collectibles_complete", "vv5_divine_energy_gain", "vv5_unfinished_statue_drops_honor")
+           "vv5_science_collectibles_complete", "vv5_divine_energy_gain", "vv5_unfinished_statue_drops_honor",
+           "vv5_polish_finished_statue")
 # Villagers Dropped on an Unfinished Statue May Honor (the owner, 2026-11-27; on by default).
 STATUE_HONORING = "vv5_unfinished_statue_drops_honor"
+# Polish the Tribute Statue (the owner, 2026-12-07; on by default).
+STATUE_POLISHING = "vv5_polish_finished_statue"
 
 
 # ---------------------------------------------------------------------------
@@ -443,7 +446,19 @@ def _puzzle_entries() -> list[Entry]:
                # native/vvfp_statue_honoring: 0x479726's push 0x1F, the stage +8 of 0x51D950 at 1 or 2 (0x46CDC6).
                (f"{_feature(STATUE_HONORING)}: in that in-between case a believer Honors instead 1 time in 2 (the "
                 "patcher's own roll, never the game's), the game's own Honoring with its Devotion practice and Divine "
-                "Energy; otherwise Confused as before.", VERIFIED_C))),
+                "Energy; otherwise Confused as before.", VERIFIED_C),
+               # native/vvfp_statue_polishing: the job dispatcher 0x46C540's Building list (0x46CAE2), option 13 ->
+               # behaviour 0x9D at 0x46CAF2; finished = 0x43AE80(14); Rocks 0x0F kept on 16 in 100.
+               ("In the normal game nobody polishes the finished statue unless you drop them on it. "
+                f"{_feature(STATUE_POLISHING)}: once it is finished, an adult believer going to practice Building "
+                "may choose \"Polishing the statue\" on their own, as one more choice beside the huts and projects "
+                "there are to build (the game picks among them evenly), or instead of doing nothing when there is "
+                "nothing left to build. It is the game's own polishing with its Building practice. A villager who "
+                "dislikes Rocks keeps the choice only 16 times in 100. With "
+                f"{_feature('vv5_fix_vanilla_bugs')}, each polish also gives +1 Divine Energy (the game's work event "
+                "40, as its tip says; in the normal game it gives none). With "
+                f"{_feature('vv5_heathen_tribe_evolution')}, Heathens practicing Building may visit the finished "
+                "statue too (look only, shown as \"Practicing Building\").", VERIFIED_C))),
         Entry(PUZZLE, "The Blind Totem", "villagers make and install a golden eye (panning, smelting, installing)", (
             "until it is solved no God power can be cast on the island's north-east corner (world x past 1,815 and y "
             "above 445): the game says \"Your vision and power are blocked here!\""), VERIFIED_E,  # 0x4234C8

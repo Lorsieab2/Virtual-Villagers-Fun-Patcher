@@ -1745,6 +1745,30 @@ the screen shows the energy as a share of the cap, so a full bar is still
 full. The cap still falls when believers die or leave. Below 1,000 nothing
 changes. Not yet seen in a running game.
 
+RECHARGE GOD POWERS (NEW BELIEVERS)
+
+On by default and in Owner's Defaults. Open the Tech screen: a "Refill"
+button sits at the bottom right, across from Back. Click it to pay 2,000 tech
+points and fill Divine Energy right up to its maximum (also the higher maximum
+of Max Divine Energy Continues to Increase). Buy it again whenever you have
+2,000 tech points and Divine Energy is not full. When Divine Energy is
+already full, or you have fewer than 2,000 tech points, nothing is taken and
+the message line at the bottom of the Tech screen says why. Each purchase is
+logged as a "Village changed" record when the Parentage Export has the
+village-wide record. Not yet seen in a running game.
+
+POLISH THE TRIBUTE STATUE (NEW BELIEVERS)
+
+On by default and in Owner's Defaults. Nothing to set. Once the Tribute
+Statue is finished, villagers practicing Building sometimes choose to polish
+it ("Polishing the statue", the game's own, with its Building practice) as
+one more choice beside the huts and projects, or instead of doing nothing
+when there is nothing left to build. It never forces anyone and takes no job;
+villagers who dislike Rocks choose it far less often. Children never do it.
+With Fix Vanilla Bugs on, each polish also gives +1 Divine Energy. With Heathen Tribe Expansion and Evolution on, Heathens
+practicing Building visit the finished statue too ("Practicing Building").
+Not yet seen in a running game.
+
 FORMER VILLAGERS KEEP AGING AMONG THE HEATHENS (NEW BELIEVERS)
 
 Off by default and in Select All; on in Owner's Defaults only. A villager who leaves

@@ -4045,13 +4045,13 @@
      "offset": "0x72C49",
      "before": "83C65A3BDE7C06",
      "after": "E9B21802009090",
-     "purpose": "route the cap comparison through the base-241 calculation that counts every occupied or reserved slot"
+     "purpose": "route the cap comparison through the base-241 calculation"
     },
     {
      "offset": "0x94500",
      "before": "000000000000000000000000000000000000000000000000",
-     "after": "81C6F1000000E8B5FFFFFF3BC60F8D3DE7FDFFE93EE7FDFF",
-     "purpose": "add base 241 with a 32-bit immediate, keep the 0-15 collection bonus (256 at most), compare total slot demand"
+     "after": "81C6F10000003BDE0F8D42E7FDFFE943E7FDFF9090909090",
+     "purpose": "add base 241 with a 32-bit immediate, keep the 0-15 collection bonus (256 at most), compare the believers and the babies they carry, as the stock game does (Heathens never take a believer's place)"
     }
    ],
    "immediate_fixed": [
@@ -4065,13 +4065,13 @@
      "offset": "0x72C49",
      "before": "83C65A3BDE7C06",
      "after": "E9B21802009090",
-     "purpose": "route the fixed cap comparison through the total occupied-or-reserved slot counter"
+     "purpose": "route the fixed cap comparison through the 256 calculation"
     },
     {
      "offset": "0x94500",
      "before": "000000000000000000000000000000000000000000000000",
-     "after": "81C65A000000E8B5FFFFFF3BC60F8D3DE7FDFFE93EE7FDFF",
-     "purpose": "complete the fixed 256 calculation, compare total slot demand, and resume the stock housing checks"
+     "after": "81C65A0000003BDE0F8D42E7FDFFE943E7FDFF9090909090",
+     "purpose": "complete the fixed 256 calculation, compare the believers and the babies they carry, as the stock game does (Heathens never take a believer's place), and resume the stock housing checks"
     }
    ]
   },

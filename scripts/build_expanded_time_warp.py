@@ -23,7 +23,7 @@ VV4_MAP_OUT = ROOT / "data/candidates/vv4_expanded_time_warp_map.json"
 VV5_OUT = ROOT / "data/vv5_expanded_time_warp.json"
 VV5_MAP_OUT = ROOT / "data/candidates/vv5_expanded_time_warp_map.json"
 
-COMPANION_SHA256 = "65A60ECEBF378A619867403B9D200F13A2813D23167E5335561C92D07C6A96C5"
+COMPANION_SHA256 = "ABFB25B44418E0485145297C81227895CE2D0CEDD9FD3AAF58D86E45FB0176F9"
 COMPANION_SIZE = 1908224
 EXPANDED_MODES = (
     "experimental_expanded_256",
@@ -482,7 +482,7 @@ def build_vv5_overlay() -> tuple[list[dict[str, object]], dict[str, object]]:
     if sha(base_page) != "D6881CFDBC4F96AB063A7A17D3D1B9AFE5B26590931738058373D2E5523C9282":
         raise RuntimeError("Task9 Expanded baseline page drift")
     stock_page, stock_map = task9.build_page(0x7C9000)
-    if sha(stock_page) != "EE281205DC4D6B50E1FE567DD9817EF9CA503610861335F3E7F4A4A2B31DBDCA":
+    if sha(stock_page) != "DC2B5E3FD34BA347D30FF6E6613CBDB87A0633EECF60D54B4AD5324620909B15":
         raise RuntimeError("Task9 stock page drift")
 
     strings_start = task9.OFF["strings"]

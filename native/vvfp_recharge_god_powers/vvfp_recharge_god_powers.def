@@ -1,0 +1,5 @@
+LIBRARY "VVFP Recharge God Powers"
+EXPORTS
+    VvfpStartup=_VvfpStartup@8
+    VvfpRechargeGodPowersInstalled=_VvfpRechargeGodPowersInstalled@0
+    VvfpRechargeGodPowersState=_VvfpRechargeGodPowersState@4
