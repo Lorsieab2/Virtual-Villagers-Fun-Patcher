@@ -133,4 +133,20 @@ static int vv_change_log_end_slot(int game, const char *changed_by, int slot) {
     return end != NULL ? end(game, changed_by, slot) : vv_change_log_end(game, NULL);
 }
 
+/* vv_change_log_end_slot for each of the `count` table slots in `slots` (the villagers the feature changed),
+   in one pass.  With an older export that lacks it, the first of them alone is written. */
+typedef int (__stdcall *vv_change_end_slots_fn)(int, const char *, const int *, int);
+static int vv_change_log_end_slots(int game, const char *changed_by, const int *slots, int count) {
+    static vv_change_end_slots_fn end;
+    static int looked;
+    if (!looked) {
+        looked = 1;
+        end = (vv_change_end_slots_fn)vv_change_log_proc("VillagerChangesEndSlots");
+    }
+    if (count <= 0) {
+        return vv_change_log_end(game, NULL);
+    }
+    return end != NULL ? end(game, changed_by, slots, count) : vv_change_log_end_slot(game, changed_by, slots[0]);
+}
+
 #endif

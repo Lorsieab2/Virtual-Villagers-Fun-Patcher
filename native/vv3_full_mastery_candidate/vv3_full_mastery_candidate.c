@@ -833,8 +833,9 @@ static int vv3_story_recharge_clicked(HWND dialog) {
    everyday change (a year older, health going up or down) must never be written as the row's.  A Villager
    Details row changes one villager, and the row itself says how (the payload's own writes): Grant Youth makes
    them younger, Set Age to 18 makes their age exactly 360, Grant Full Mastery leaves every skill 100, Grant
-   Running changes their likes or dislikes -- by however little.  The one villager changed so is written alone
-   (VillagerChangesEndSlot); when none, or several, were, nothing is.  The menu's next opening (the Details loop reopens it at once) settles a Details or
+   Running changes their likes or dislikes -- by however little.  Each villager changed so is written, and no
+   one else (VillagerChangesEndSlots): several, when the player used the row on several before the settle;
+   none, nothing.  The menu's next opening (the Details loop reopens it at once) settles a Details or
    Collections row the timer missed, the same way; a village-wide row it never settles: only its timer or
    result, right after the change, can tell what that row changed in everyone.
 
@@ -936,17 +937,16 @@ static void vv3_log_keep_records(void) {
     vv3_log_before_bound = bound;
 }
 
-/* The one record Villager Details row `row` changed, as the payload changes it (any amount): Grant Youth
-   (0) younger; Grant Full Mastery (1) every skill 100 and one of them changed; Grant Running (2) its likes or
-   dislikes changed; Set Age to 18 (3) its age now 360 and not before.  -1 when no record, or more than one,
-   changed so. */
-static int vv3_log_target(int row) {
+/* The records Villager Details row `row` changed, as the payload changes them (any amount), into `slots`:
+   Grant Youth (0) younger; Grant Full Mastery (1) every skill 100 and one of them changed; Grant Running (2)
+   its likes or dislikes changed; Set Age to 18 (3) its age now 360 and not before.  How many (0: none). */
+static int vv3_log_targets(int row, int *slots) {
     unsigned int bound = *(volatile unsigned int *)(UINT_PTR)VV3_SLOT_BOUND_PTR;
     const unsigned char *rec = (const unsigned char *)(UINT_PTR)VV3_RECORD_BASE;
     unsigned int i;
-    int k, found = -1;
+    int k, found = 0;
     if (vv3_log_before_bound == 0u || bound != vv3_log_before_bound || vv3_population_manager() == 0u) {
-        return -1;
+        return 0;
     }
     for (i = 0; i < bound; ++i, rec += VV3_RECORD_STRIDE) {
         int age = *(const int *)(rec + VV3_LOG_AGE);
@@ -967,25 +967,19 @@ static int vv3_log_target(int row) {
             : row == 1 ? mastered && raised
             : row == 2 ? prefs
             : row == 3 && age == 360 && vv3_log_before[i].age != 360) {
-            if (found >= 0) {
-                return -1;                  /* two villagers: not one row's */
-            }
-            found = (int)i;
+            slots[found++] = (int)i;
         }
     }
     return found;
 }
 
-/* End a confirmed row: a Villager Details row writes only the villager it changed (nothing when none is
-   certain); a village-wide row, everyone. */
+/* End a confirmed row: a Villager Details row writes only the villagers it changed (nothing when none did);
+   a village-wide row, everyone. */
 static void vv3_log_end(int is_detail, int row) {
     if (is_detail) {
-        int target = vv3_log_target(row);
-        if (target >= 0) {
-            vv_change_log_end_slot(VV3_LOG_GAME, vv3_log_name(is_detail, row), target);
-        } else {
-            vv_change_log_end(VV3_LOG_GAME, NULL);          /* forgets the copy, writes nothing */
-        }
+        static int slots[256];
+        int count = vv3_log_targets(row, slots);
+        vv_change_log_end_slots(VV3_LOG_GAME, vv3_log_name(is_detail, row), slots, count);  /* 0: forgets */
         return;
     }
     vv_change_log_end(VV3_LOG_GAME, vv3_log_name(is_detail, row));

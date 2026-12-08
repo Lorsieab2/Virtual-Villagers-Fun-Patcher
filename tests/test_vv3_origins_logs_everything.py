@@ -15,7 +15,7 @@ Buy click and the OK), the menu export returns the confirmed row, and the test s
 Rows whose result the payload shows itself (the Villager Details rows, Full Heal / Cure All, the Collections
 rows) are settled by the companion's thread timer -- fired here by hand -- or, for a Villager Details or
 Collections row, at the menu's next opening.  A Villager Details row writes only the villager it changed
-(VillagerChangesEndSlot): another villager's everyday change before the settle is never the row's.
+(VillagerChangesEndSlots): another villager's everyday change before the settle is never the row's.
 
 What is proved:
 
@@ -84,7 +84,7 @@ class Game:
         self.kept: bytes | None = None
         self.timers: list[tuple[int, int]] = []           # (id, procedure) set
         self.ended: int | None = None
-        self.end_slots: list[int] = []                    # the slot each VillagerChangesEndSlot named
+        self.end_slots: list[int] = []                    # the slots each VillagerChangesEndSlot(s) named
         self.forgot = 0                                   # ends with no name: the copy forgotten, nothing written
         h = p.api_handlers
         for name, pop in QUIET.items():
@@ -97,6 +97,7 @@ class Game:
         if parentage:
             WriteVillageRecord(p, {"VillagerChangesBegin": self._begin, "VillagerChangesEnd": self._end,
                                    "VillagerChangesEndSlot": self._end_slot,
+                                   "VillagerChangesEndSlots": self._end_slots,
                                    "WriteVillageWideRecord": self._wide})
         p.mu.mem_map(0x6E0000, 0x1000)                     # the patch's own .vv3md page (pending flags, slot)
         p.put32(BOUND, 8)                                  # two villagers, room for a barrel
@@ -150,6 +151,13 @@ class Game:
         self.end_slots.append(q.arg(2))
         self.kept = None
         return 1, 12
+
+    def _end_slots(self, q):
+        now = self.p.read(self.kai, STRIDE)
+        self.calls.append(("end", q.arg(0), q.cstring(q.arg(1)), self.kept is not None and self.kept != now))
+        self.end_slots.extend(struct.unpack(f"<{q.arg(3)}i", self.p.read(q.arg(2), 4 * q.arg(3))))
+        self.kept = None
+        return 1, 16
 
     def _wide(self, q):
         self.calls.append(("wide", q.arg(0), q.arg(1), q.cstring(q.arg(2))))
@@ -317,6 +325,21 @@ class VillagerRowsBeginAndEnd(unittest.TestCase):
                     g.fire_timer() if settle == "timer" else g.reopen()
                     self.assertEqual(g.calls[1:], [("end", 3, name, True)])
                     self.assertEqual(g.end_slots, [0], "Kai alone")
+
+    def test_a_details_row_used_on_two_villagers_writes_both(self):
+        """The owner's rule, 2026-12-07: when two villagers both changed as the row changes them before the
+        settle, the player used it on both, and each is written -- never neither."""
+        lani = Game.record(1)
+        for settle in ("timer", "reopen"):
+            with self.subTest(settle):
+                g = Game()
+                g.p.put32(lani + AGE, 359)
+                self.confirm(g, 1, 3, "Set Age to 18")
+                g.p.put32(g.kai + AGE, 360)                # Set Age to 18 on Kai...
+                g.p.put32(lani + AGE, 360)                 # ...and on Lani, within one window
+                g.fire_timer() if settle == "timer" else g.reopen()
+                self.assertEqual(g.calls[1:], [("end", 3, "Set Age to 18", True)], "one pass")
+                self.assertEqual(g.end_slots, [0, 1], "Kai and Lani")
 
     def test_full_heal_on_a_mildly_sick_villager_is_written(self):
         g = Game()

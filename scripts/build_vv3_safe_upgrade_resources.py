@@ -137,8 +137,9 @@ FOUNDATION_OUTPUT = (
 # Recertified for "everything is logged" (native/shared/village_change_log.h, the owner, 2026-12-06): every
 # Origins row that changes villagers begins and ends the Parentage Export's change copy, the village's rows
 # write "Village changed" records, and Time Warp / Choose Time Skip Amount write "Time warp" records.
-# A Villager Details row writes only the villager it changed (VillagerChangesEndSlot; review of #961, 2026-12-07).
-SOURCE_SHA256 = "77C20DAA7C06D47981CCE13D9F63BA8B19B1E20FD0E93B54419F540746EA5B7C"
+# A Villager Details row writes only the villagers it changed, each of them (VillagerChangesEndSlots; review of
+# #961, 2026-12-07).
+SOURCE_SHA256 = "0E585751467B8210822AF871611FE247BC8CC58DE4DA0732E42FB5FEE0AFB18E"
 SOURCE_SIZE = 2033152
 TARGET_COUNTS = {201: 26, 202: 2, 203: 31}
 PUBLIC_TARGET_COUNTS = {201: 46, 202: 26, 203: 31}

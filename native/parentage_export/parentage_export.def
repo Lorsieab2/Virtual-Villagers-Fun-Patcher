@@ -29,4 +29,5 @@ EXPORTS
     VillagerChangesBegin=_VillagerChangesBegin@4
     VillagerChangesEnd=_VillagerChangesEnd@8
     VillagerChangesEndSlot=_VillagerChangesEndSlot@12
+    VillagerChangesEndSlots=_VillagerChangesEndSlots@16
     VillagerChangesLogged=_VillagerChangesLogged@16

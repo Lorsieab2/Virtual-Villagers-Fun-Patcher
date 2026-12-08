@@ -134,7 +134,7 @@
     },
     {
       "path": "data/vv5_task9_native_actions.json",
-      "sha256": "0DBEFB38B7FC77082B627E75FD1801357CB15952F23B331653BE66C875FACC4F"
+      "sha256": "ED6E85855843F72563D16E47470DD2F7E3D16F61A59923532A3D922F20D2B3AA"
     },
     {
       "path": "assets/unicode_fonts/SOURCES.json",
@@ -142,15 +142,15 @@
     },
     {
       "path": "data/candidates/vv5_expanded_time_warp_map.json",
-      "sha256": "08CB901FC0D057CBBBA887EFE4C785D9E560D87411E1335086D089C2F9F70FF8"
+      "sha256": "CF1C72C6CEB9A4CAB00D8A4E273B8FFDE0993C4C728191FE459B5591CC292FFE"
     },
     {
       "path": "data/candidates/vv5_task9_native_actions_map.json",
-      "sha256": "12B2EE8F709BDC33F32B3C7C43AD1C9889B5DEC8AECE7FE947EE75511F77021B"
+      "sha256": "F217961B8AD151FD2F6CFB823EF8114DB6BEDE60259DCF4D5E9A6BEA58EE44BC"
     },
     {
       "path": "data/vv5_expanded_time_warp.json",
-      "sha256": "844A772AC76C3DD44620AC24DF08650AB152CF36DA83CA03A452F632DEBEB1AA"
+      "sha256": "C2D596AF4EA9B1F3579199762974F9013CA31D7A715A2231838CED0A2C5BFF50"
     },
     {
       "path": "data/vv5_origins_feature.json",

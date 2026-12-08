@@ -33,7 +33,7 @@
     {
       "source": "assets/both_factions/VVFP VV3 Both Factions.dll",
       "destination": "VVFP VV3 Both Factions.dll",
-      "sha256": "422979777B5B2764E44F821371128025F956A720D9BF4F5A2289C2BA61AA2506"
+      "sha256": "63FE900FDA687CA2E61A61E271CEEA8BD3686C88C973242727EDF67A71FC8051"
     }
   ],
   "patches": [],
