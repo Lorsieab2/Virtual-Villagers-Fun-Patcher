@@ -43,6 +43,7 @@
 #include <shlobj.h>
 #include <string.h>
 #include "per_save.h"
+#include "save_data_path.h"
 
 #define VV_PAID_MAGIC    0x31505056u          /* 'V' 'P' 'P' '1' */
 #define VV_PAID_VERSION  1u
@@ -117,7 +118,10 @@ static int vv_paid_save_folder(char *out) {
     if (dot != NULL) {
         *dot = '\0';
     }
-    if (base[0] == '\0' || lstrlenA(docs) + 5 + lstrlenA(base) + 160 >= MAX_PATH) {
+    /* Only the folder itself must fit here: each file's whole path is measured where it is built
+       (save_data_path.h).  A fixed 160 characters of slack refused a long OneDrive Documents folder with a
+       long executable name although every real path fit. */
+    if (base[0] == '\0' || lstrlenA(docs) + 5 + lstrlenA(base) >= MAX_PATH) {
         return 0;
     }
     wsprintfA(out, "%s\\LDW\\%s", docs, base);
@@ -131,15 +135,17 @@ static int vv_paid_save_folder(char *out) {
    "Story Purchases" (the Story / Cheat Upgrades' queued purchases). */
 static int vv_paid_named_path(int game, int slot, const char *what, char *out, int make) {
     char folder[MAX_PATH];
-    if (game < 1 || game > 5 || slot < 1 || slot > 5 || what == NULL || !VV_PAID_SAVE_FOLDER(folder)
-        || lstrlenA(folder) + lstrlenA(what) + 140 >= MAX_PATH) {
+    if (game < 1 || game > 5 || slot < 1 || slot > 5 || what == NULL || !VV_PAID_SAVE_FOLDER(folder)) {
         return 0;
     }
     /* ONE FOLDER PER SAVE (per_save.h): the save's own "Virtual Villagers Fun Patcher\Save <S>\Data\
-       Paid Purchases\..." unless the file is still in the older layout's folder. */
-    wsprintfA(out, "%s\\" VV_PAID_FOLDER "\\" VV_PAID_SUB "\\Virtual Villagers %d %s - Save %d.dat",
-              folder, game, what, slot);
-    if (vv_ps_route_a(out, MAX_PATH - 32, make)) {
+       Paid Purchases\..." unless the file is still in the older layout's folder.  Measured: the path and its
+       ".tmp" must fit (save_data_path.h). */
+    if (!vv_path_format_a(out, VV_TMP_RESERVE, "%s\\" VV_PAID_FOLDER "\\" VV_PAID_SUB
+                          "\\Virtual Villagers %d %s - Save %d.dat", folder, game, what, slot)) {
+        return 0;
+    }
+    if (vv_ps_route_a(out, MAX_PATH - VV_TMP_RESERVE, make)) {
         return 1;
     }
     if (make) {
@@ -164,7 +170,7 @@ static int vv_paid_stem_time(const char *stem, int slot, FILETIME *out) {
     char folder[MAX_PATH];
     char path[MAX_PATH];
     WIN32_FILE_ATTRIBUTE_DATA data;
-    if (!VV_PAID_SAVE_FOLDER(folder) || lstrlenA(folder) + lstrlenA(stem) + 16 >= MAX_PATH) {
+    if (!VV_PAID_SAVE_FOLDER(folder) || lstrlenA(folder) + lstrlenA(stem) + (int)sizeof("\\5.ldw") - 1 >= MAX_PATH) {
         return 0;
     }
     wsprintfA(path, "%s\\%s%d.ldw", folder, stem, slot);

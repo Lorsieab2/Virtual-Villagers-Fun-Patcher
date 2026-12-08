@@ -726,8 +726,13 @@ static int build_log_paths(
     /* ...in the slot's own folder, "...Logs\Save <slot>\Tribe Population" (native/shared/log_slot.h:
        the slot the village header names; none named, the shared folder as before).  A shared
        roster an older build left is never touched again. */
+    /* The reserve is the exact longest name put in the folder, measured (never a guessed slack):
+       "\Village Population <n>.tmp" and its ".txt" twin.  A village holds at most 256 villagers, so
+       <n> (the stale sweep's slots / 256 + 2 included) is one digit; a longer one is still
+       length-checked below. */
     if (!vv_log_rel_w(sub, MAX_PATH, slot, L"Tribe Population")
-        || !vv_save_subfolder_w(module_path, sub, 64)) {
+        || !vv_save_subfolder_w(module_path, sub,
+                                (int)(sizeof(L"\\Village Population 9.tmp") / sizeof(wchar_t)) - 1)) {
         return 0;
     }
     if (_snwprintf_s(
@@ -1454,14 +1459,19 @@ static int build_history_path(int slot, wchar_t *destination) {
     /* ONE FOLDER PER SAVE SLOT (native/shared/log_slot.h): this save's snapshot goes into
        "...Logs\Save <slot>\Tribe History" (the slot the village header names; none named, the
        shared folder as before).  The shared Tribe History older builds wrote stays as it is. */
-    if (!vv_log_rel_w(sub, MAX_PATH, slot, L"Tribe History") || !vv_save_subfolder_w(folder, sub, 64)) {
+    /* The reserve is the exact longest name put in the folder, measured (never a guessed slack):
+       the walk below stops before 100000.  The history is appended in place: no ".tmp". */
+    if (!vv_log_rel_w(sub, MAX_PATH, slot, L"Tribe History")
+        || !vv_save_subfolder_w(folder, sub, (int)(sizeof(L"\\Village History 99999.txt") / sizeof(wchar_t)) - 1)) {
         return 0;
     }
     /* `module_path` is the shared folder, for the migration below only -- made only when an older
        build's file is there to move into it. */
     {
         static wchar_t root[MAX_LONG_PATH];
-        if (!vv_save_folder_w(root, 96)
+        /* No reserve: every path built from `root` is length-checked, and the shared folder is never
+           longer than `folder`, which already left room for the longest name. */
+        if (!vv_save_folder_w(root, 0)
             || _snwprintf_s(module_path, MAX_LONG_PATH, _TRUNCATE,
                             L"%ls\\" VV_LOGS_DIR L"\\Tribe History", root) < 0) {
             return 0;
@@ -1522,13 +1532,15 @@ static int build_history_path(int slot, wchar_t *destination) {
                     }
                 }
                 if (!have_legacy
-                    && vv_save_folder_w(root, 96)
+                    && vv_save_folder_w(root, 0)       /* the name below is length-checked */
                     && _snwprintf_s(legacy, MAX_LONG_PATH, _TRUNCATE,
                                     L"%ls\\VVFP Logs\\Tribe History\\Village History.txt",
                                     root) >= 0
                     && GetFileAttributesW(legacy) != INVALID_FILE_ATTRIBUTES) {
                     static wchar_t made[MAX_LONG_PATH];
-                    if (!vv_save_subfolder_w(made, VV_LOGS_DIR L"\\Tribe History", 64)
+                    /* Exactly the room `first` needs in it, measured. */
+                    if (!vv_save_subfolder_w(made, VV_LOGS_DIR L"\\Tribe History",
+                                             (int)(sizeof(L"\\Village History 1.txt") / sizeof(wchar_t)) - 1)
                         || !MoveFileW(legacy, first)) {
                         stranded = 1;
                     }

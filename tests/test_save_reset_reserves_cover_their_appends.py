@@ -18,7 +18,8 @@ How the reserve composes:
     must cover everything the caller appends after the save folder.
   * `vv_save_subfolder_w(out, sub, reserve)` adds `wcslen(sub) + 1` itself,
     so its `reserve` covers only the caller's own append -- not `sub`.
-  * `legacy_subfolder_w(out, sub)` does the same with a fixed 64.
+  * `legacy_subfolder_w(out, sub)` keeps room for the folder only: every name its callers add is measured
+    where it is added (vv_path_format_w, native/shared/save_data_path.h).
 """
 from __future__ import annotations
 
@@ -111,76 +112,46 @@ class SaveResetReservesCoverTheirAppendsTests(unittest.TestCase):
         tail = len(longest.replace("%s", "").replace("%d", "5")) + 1   # + NUL
         self.assertEqual(len(longest) - 2, tail, longest)
 
-    def test_every_subfolder_reserve_covers_its_own_append(self) -> None:
-        """`reserve` here covers only what the CALLER appends after `sub`.
+    def test_every_name_added_to_a_probed_folder_is_measured(self) -> None:
+        """A probed folder is resolved with room for itself only, and every name added to it is MEASURED.
 
-        Pairing a call with its format by position was tried twice and failed
-        twice: forwards, a comment pushed the format out of a fixed window;
-        backwards, an unrelated call between the two was picked up instead.
-        The second version still PASSED a mutation that shrank a real reserve,
-        which is the failure mode that matters -- a guard that reads the wrong
-        number is worse than no guard.
+        The folders used to be resolved with a fixed 64 characters of slack for whatever the caller appended, and the
+        callers appended with wsprintfW, which takes no bound: the slack was both the overrun guard and a guess that
+        refused real paths (a long OneDrive Documents folder with a long executable name, the owner's 2026-12-07
+        Shrine to the Ancestors).  Now each name goes through vv_path_format_w (native/shared/save_data_path.h),
+        which formats into a buffer far larger than any path and is used only when the whole path fits MAX_PATH.
 
-        So the smallest reserve in the file must cover the largest append in
-        the file. That is conservative by construction: it cannot pair the
-        wrong two, and it can only ever be stricter than the truth.
-        """
+        So no wsprintfW may format onto a folder here unless the line just before it measured that very path."""
         text = source()
-        stems = re.findall(r'L"(Virtual Villagers \d [^"]*?)"', text)
-        widest_stem = max((len(x) for x in stems), default=0)
-        self.assertGreater(widest_stem, 0, "no log stems found -- pattern moved")
+        self.assertIn('#include "save_data_path.h"', text)
+        self.assertGreaterEqual(text.count("vv_path_format_w(path_w, 0, L\"%ls"), 9, "the measured appends moved")
+        self.assertIn('vv_path_format_w(filter, 0, L"%ls\\\\%ls *.txt", sub_w, stem)', text)
+        # The wsprintfW calls left are each measured right before them.
+        measured_before = {
+            'wsprintfW(out, L"%ls\\\\%ls", root, sub);': "if (!vv_save_folder_w(root, (int)wcslen(sub) + 1)) {",
+            'wsprintfW(filter, L"%ls\\\\Village Population *.txt", dir);':
+                "if (dir_len + 1 + stem_len + 5 + 1 >= MAX_PATH) {",
+            'wsprintfW(path, L"%ls\\\\%ls", dir, found.cFileName);':
+                "|| dir_len + 1 + lstrlenW(found.cFileName) >= MAX_PATH) {",
+        }
+        calls = re.findall(r"wsprintfW\([^;]*;", text)
+        self.assertEqual(sorted(calls), sorted(measured_before), "a wsprintfW formats onto a folder unmeasured")
+        for call, check in measured_before.items():
+            with self.subTest(call=call):
+                at = text.index(call)
+                self.assertIn(check, text[max(0, at - 400):at])
 
-        # Every log folder is now probed, never made (legacy_subfolder_w; with one folder of logs per
-        # save slot no shared folder is made just to look in it), so its reserve is the one
-        # legacy_subfolder_w passes for the caller's append.
-        reserves = [
-            int(m) for m in re.findall(r"vv_save_subfolder_w\([^)]*?,\s*(\d+)\s*\)", text)
-        ] + [
-            int(m) for m in re.findall(r"vv_save_folder_w\(root, \(int\)wcslen\(sub\) \+ 1 \+ (\d+)\)", text)
-        ]
-        self.assertGreaterEqual(
-            len(reserves), 1, f"only {len(reserves)} subfolder calls found"
-        )
-        self.assertGreaterEqual(text.count("legacy_subfolder_w(sub_w, "), 6, "the log folders are probed")
-
-        appends = re.findall(r'wsprintfW\(\s*\w+\s*,\s*L"%ls(.*?)"', text)
-        self.assertGreaterEqual(
-            len(appends), 5, f"only {len(appends)} appends found -- pattern moved"
-        )
-        sizes = []
-        for tail in appends:
-            tail = tail.replace("\\\\", "\\")
-            sizes.append(
-                len(re.sub(r"%d|%ls", "", tail))
-                + tail.count("%d") * WIDEST_LOG_NUMBER
-                + tail.count("%ls") * widest_stem
-                + 1  # NUL
-            )
-        smallest_reserve = min(reserves)
-        largest_append = max(sizes)
-        self.assertGreaterEqual(
-            smallest_reserve,
-            largest_append,
-            f"the smallest reserve in the file is {smallest_reserve} but the "
-            f"largest append is {largest_append} (widest stem {widest_stem}); "
-            "one of these paths overruns its MAX_PATH buffer",
-        )
-
-    def test_the_legacy_helper_reserves_for_its_callers(self) -> None:
+    def test_the_probed_folders_need_no_slack(self) -> None:
         text = source()
-        self.assertIn(
-            "vv_save_folder_w(root, (int)wcslen(sub) + 1 + 64)",
-            text,
-            "legacy_subfolder_w no longer reserves for its caller's append",
-        )
-        # Its callers append the same tails the current-folder calls do.
-        for tail in (
-            "\\Village Statistics - Save %d.txt",
-            "\\Village Population %d.txt",
-        ):
-            size = len(tail.replace("%d", "5")) + 1
-            with self.subTest(tail=tail):
-                self.assertGreaterEqual(64, size, f"{tail!r} needs {size}")
+        self.assertIn("vv_save_folder_w(root, (int)wcslen(sub) + 1)) {", text)
+        self.assertIn("!vv_save_folder_w(root, (int)wcslen(slot_sub) + 1)) {", text)
+        self.assertNotIn("+ 1 + 64", text)
+        self.assertNotIn("vv_save_folder_w(root, 96)", text)
+        self.assertNotIn("vv_save_folder_w(folder_w, 64)", text)
+        # The save's own slot folder ("...Fun Patcher\Save <S>\Logs\<sub>") is exactly as long as the older layout's
+        # ("...Fun Patcher Logs\Save <S>\<sub>"), so own_subfolder_w needs no more room than legacy_subfolder_w.
+        self.assertEqual(len("Virtual Villagers Fun Patcher\\Save 5\\Logs\\"),
+                         len("Virtual Villagers Fun Patcher Logs\\Save 5\\"))
 
 
 if __name__ == "__main__":

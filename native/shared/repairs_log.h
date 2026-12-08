@@ -99,7 +99,7 @@ static long vv_repairs_highest(int game) {
     char pattern[MAX_PATH], path[MAX_PATH];
     long highest = 0;
     int n, f;
-    if (!vv_save_folder(root, 64)) {
+    if (!vv_save_folder(root, 0)) {          /* every path below is bounded; no slack is guessed */
         return -1;
     }
     n = vv_log_read_folders_a(root, "Repairs Made", "Repairs", 0, folders, VV_LOG_READ_MAX);
@@ -158,7 +158,7 @@ static int vv_repairs_note(int game, const char *header, const char *checked, co
             || !vv_save_subfolder(folder, sub, (int)sizeof("\\Virtual Villagers 1 Repairs Log 99999.txt"))) {
             return 0;
         }
-    } else if (!vv_save_folder(folder, 64)
+    } else if (!vv_save_folder(folder, 0)    /* the subfolder's call measures the file's room */
         || !vv_save_subfolder(folder, vv_layout_dir_rel_a(folder, VV_REPAIRS_OLD_A, VV_REPAIRS_DIR_A),
                               (int)sizeof("\\Virtual Villagers 1 Repairs Log 99999.txt"))) {
         return 0;

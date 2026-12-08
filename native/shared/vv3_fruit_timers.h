@@ -65,6 +65,7 @@
 #include <shlobj.h>
 #include <string.h>
 #include "sidecar_io.h"
+#include "save_data_path.h"
 #include "game_save_slot.h"
 #include "install_sites.h"     /* every site written, or none */
 
@@ -288,48 +289,11 @@ typedef struct {
 
 /* "<Documents>\LDW\<executable's name>\Virtual Villagers Fun Patcher\Save <S>\Data\Fruit Trees\
    Virtual Villagers 3 Fruit Tree Timers - Save <S>.dat"; `make` creates the folders. */
+/* Its real length measured (save_data_path.h: a fixed-slack guess refused long save folders, e.g. the 256 build's under
+   OneDrive Documents -- the owner, 2026-12-07). */
 static int timer_path(int slot, char *out, int make) {
-    char docs[MAX_PATH];
-    char exe[MAX_PATH];
-    char *base = exe, *p, *dot = NULL;
-    static const char *const LEVELS[4] = {
-        "\\Virtual Villagers Fun Patcher", "\\Save %d", "\\Data", "\\Fruit Trees"
-    };
-    char part[64];
-    int i;
-    DWORD n;
-    if (slot < 1 || slot > 5 || !SHGetSpecialFolderPathA(NULL, docs, CSIDL_PERSONAL, FALSE)) {
-        return 0;
-    }
-    n = GetModuleFileNameA(NULL, exe, MAX_PATH);
-    if (n == 0 || n >= MAX_PATH) {
-        return 0;
-    }
-    for (p = exe; *p != '\0'; ++p) {
-        if (*p == '\\') {
-            base = p + 1;
-            dot = NULL;
-        } else if (*p == '.') {
-            dot = p;
-        }
-    }
-    if (dot != NULL) {
-        *dot = '\0';
-    }
-    if (base[0] == '\0' || lstrlenA(docs) + lstrlenA(base) + 170 >= MAX_PATH) {
-        return 0;
-    }
-    wsprintfA(out, "%s\\LDW\\%s", docs, base);
-    for (i = 0; i < 4; ++i) {
-        wsprintfA(part, LEVELS[i], slot);
-        lstrcatA(out, part);
-        if (make) {
-            CreateDirectoryA(out, NULL);
-        }
-    }
-    wsprintfA(part, "\\Virtual Villagers 3 Fruit Tree Timers - Save %d.dat", slot);
-    lstrcatA(out, part);
-    return 1;
+    return vv_save_data_path(slot, "Fruit Trees", "Virtual Villagers 3 Fruit Tree Timers - Save %d.dat",
+                             VV_SAVE_DATA_RESERVE, make, out);
 }
 
 static int valid_file(const unsigned char *data, DWORD len, void *ctx) {

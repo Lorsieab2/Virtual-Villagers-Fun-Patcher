@@ -17,12 +17,12 @@
     {
       "source": "assets/origins/VVFP VV2 Origins Icons.dll",
       "destination": "VVFP VV2 Origins Icons.dll",
-      "sha256": "01F020AE3FE70ADC5AC65A8D0ABC944E55EF8D43FE3EC1A55455AAC849704B27"
+      "sha256": "8D8AA19279FBC63CE481656144ADB8DCD4685A835D43BB1A838062F3D77F7A76"
     },
     {
       "source": "assets/save_reset/VVFP Save Reset.dll",
       "destination": "VVFP Save Reset.dll",
-      "sha256": "AD6BBDA28FE4E3C78E0EE818510C621FCC17865FC2834313C36DF07A2D9C3DDA"
+      "sha256": "2E18BC326CF7C2C8D11DE8AE8339D63B3E8A69377D6BC1D74169F02642BC6173"
     },
     {
       "source": "assets/head_look/VVFP Head Look.dll",

@@ -27,7 +27,7 @@
     {
       "source": "assets/vv2_totems/VVFP VV2 Totems.dll",
       "destination": "VVFP VV2 Totems.dll",
-      "sha256": "A3945316B3B956E1FFDFC33615A3846B51F079FE49F9151F5D0CF7DE2358AB79"
+      "sha256": "9ED4E9B57C29EDB4B15C1E8ED952702AD25B347329B6E8FE9D710160FD1975AD"
     }
   ],
   "runtime_detours": [
