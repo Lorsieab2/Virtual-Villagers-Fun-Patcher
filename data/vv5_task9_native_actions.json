@@ -26,8 +26,8 @@
     {
       "source": "assets/save_reset/VVFP Save Reset.dll",
       "destination": "VVFP Save Reset.dll",
-      "sha256": "4BF6C0334A8BDF2BEF263B5BA452C6B31DD03B6B43802E1543BC115170F3BBAA",
-      "size": 162304
+      "sha256": "AD6BBDA28FE4E3C78E0EE818510C621FCC17865FC2834313C36DF07A2D9C3DDA",
+      "size": 162816
     },
     {
       "source": "assets/head_look/VVFP Head Look.dll",
@@ -557,8 +557,8 @@
     "experimental_expanded_256_progression"
   ],
   "runtime_player_status": "pending",
-  "base_source_text_sha256": "DFBF99D130B57F558F1005BC9EF431FAB1674BD9EB9F4AADE8C640F8BB2F77C5",
-  "base_file_sha256": "DFBF99D130B57F558F1005BC9EF431FAB1674BD9EB9F4AADE8C640F8BB2F77C5",
+  "base_source_text_sha256": "B9B16FCD34A305408B8F06A17581809F0EA097A213D7795BA7BC757EA0CC1C22",
+  "base_file_sha256": "B9B16FCD34A305408B8F06A17581809F0EA097A213D7795BA7BC757EA0CC1C22",
   "task8_overlay_source_text_sha256": "090ED9CA074F02F9321B2F8E0C470FD0AF18B235231DA94B6D38293360BC9510",
   "atomic_core": {
     "commit": "c4e5fe76d1de258d5d4baeac77cbea842b206cd7",
@@ -568,7 +568,7 @@
   "source_bindings": {
     "task9_builder": {
       "path": "scripts/build_vv5_task9_native_actions.py",
-      "source_text_sha256": "2067DEE74A8AA52AB70E2EA62FD1797A810D61CA291BC907214FE67B8883BA14"
+      "source_text_sha256": "FB142694B8B4DAA3BADEB1AF67EE5FC3ED06FC3CF315D439DA9F6969D1EFAB15"
     },
     "companion_c": {
       "path": "native/vv5_task9_origins/vv5_task9_origins.c",
@@ -596,7 +596,7 @@
     },
     "active_base": {
       "path": "data/vv5_origins_feature.json",
-      "source_text_sha256": "DFBF99D130B57F558F1005BC9EF431FAB1674BD9EB9F4AADE8C640F8BB2F77C5"
+      "source_text_sha256": "B9B16FCD34A305408B8F06A17581809F0EA097A213D7795BA7BC757EA0CC1C22"
     },
     "task8_overlay": {
       "path": "data/candidates/vv5_post_prototype_overlay.json",
@@ -852,5 +852,5 @@
       }
     ]
   },
-  "task9_map_canonical_sha256": "645FBA1A27C24CE17ED46F775974963C7B9E5C92B36C1D6C34241378C2C13DDD"
+  "task9_map_canonical_sha256": "A76F80DA47E9AE0DC829391A4BCDBB9B62ED8A1E5CACE2F2CB7E2D2F141E484B"
 }

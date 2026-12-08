@@ -41,6 +41,7 @@ adding to it there until the player moves it.
 | Village Masks, Graves, Parents (A New Home), Villagers at Last Save | `...Data\<kind>` | per save | native/shared/data_subfolder.h vv_data_file_path |
 | Arrivals / Births Recorded | `...Data\Arrivals`, `...Data\Births` | per save | native/shared/arrival_backfill.h |
 | Graves Logged, Custom Island Event Deaths, Former Heathens | `...Data\Deaths`, `...\Custom Island Event Deaths`, `...\Former Heathens` | per save | native/vvfp_cause_of_death/cod_backfill.inc cod_data_path |
+| Titles Earned (who has had the Esteemed Elder title: one "Title earned" record a villager) | `...Data\Titles Earned` | per save | native/vvfp_cause_of_death/cod_titles.inc cod_data_path |
 | Custom Titles | `...Data\Custom Titles` | per save | native/vvfp_story_upgrades/story_titles.inc; readers in parentage/population exporters |
 | Head Looks (Change Appearance's Auto / Young / Old) | `...Data\Head Looks` | per save; new in this layout only (never in the older layout) | native/vvfp_head_look/head_look_store.inc |
 | Original Looks (Change Appearance's Reset to original) | `...Data\Original Looks` | per save; new in this layout only (never in the older layout) | native/vvfp_original_look/original_look_store.inc; src/vv_original_look.py (Repair Saves & Logs adds the logs' originals) |

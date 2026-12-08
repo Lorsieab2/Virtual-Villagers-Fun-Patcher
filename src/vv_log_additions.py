@@ -94,6 +94,17 @@ CHECKED = {
     "origins_changes": ("each villager's age, skills, likes and dislikes in every Village History snapshot against the "
                         "next one (the only one of their name and looks in both), and the Age changed, Skills changed "
                         "and Likes and dislikes changed records already written"),
+    # src/vv_log_retro_records.py RENAME_CHECKED, word for word (the owner, 2026-12-06).
+    "logged_renames": "the villagers each Village History snapshot holds against the next one (the same sex, head, "
+                      "body, likes, dislikes and parents under a new name, one villager only) and the Name changed "
+                      "records already in the Births and Conceptions log",
+    # src/vv_log_retro_records.py TITLE_CHECKED, GRAVE_CHECKED and COUPLE_CHECKED, word for word.
+    "logged_titles": "the \"Special villager: Esteemed Elder\" line of each villager in each Village History snapshot "
+                     "against the one before, and the Title earned records already in the Births and Conceptions log",
+    "logged_graves_removed": "each Arrived record that says \"How: Returned from the dead\" against the Death, "
+                             "Disappeared and Grave removed records of that name",
+    "logged_couples_ended": ("each Couple formed record against the Death, Arrived (converted), Disappeared and "
+                             "Couple ended records of its two Heathens"),
 }
 ADDED = {"sex": "Sex added", "special": "Special villager added", "custom": "Custom title added",
          "mask": "Mask added", "born_as": "Born as added", "golden": "Golden Child's Birth added",
@@ -112,6 +123,10 @@ ADDED = {"sex": "Sex added", "special": "Special villager added", "custom": "Cus
          "missing_deaths": "Missing Death or Disappeared record added",
          "skill_changes": "Changes between saves record added",
          "origins_changes": "Origins change record added",
+         "logged_renames": "Name changed record added",
+         "logged_titles": "Title earned record added",
+         "logged_graves_removed": "Grave removed record added",
+         "logged_couples_ended": "Couple ended record added",
          "reconcile": "Answered"}
 REMOVE_IT = "Remove"
 KEEP_IT = "Keep it"
@@ -2038,6 +2053,12 @@ def _plan_origins_changes(folder: Path, game: int, slot: int) -> Kind:
     saves made before the upgrades' own records (the owner, 2026-12-06; src/vv_origins_changes_backfill.py)."""
     import vv_origins_changes_backfill
     return vv_origins_changes_backfill.plan_kind(folder, game, slot)
+def _plan_retro_records(folder: Path, game: int, slot: int) -> list[Kind]:
+    """The records the logs never had that the logs themselves prove (the owner, 2026-12-06: "retroactively fill old
+    logs when you can too"; src/vv_log_retro_records.py): renames."""
+    import vv_log_retro_records as retro
+    return [retro.plan_renames(folder, game, slot), retro.plan_titles(folder, game, slot),
+            retro.plan_graves_removed(folder, game, slot), retro.plan_couples_ended(folder, game, slot)]
 
 
 def plan(folder: Path, game: int, slot: int, game_folders: list[Path] | None = None, rec=None) -> list[Kind]:
@@ -2065,6 +2086,7 @@ def plan(folder: Path, game: int, slot: int, game_folders: list[Path] | None = N
         _plan_missing_deaths(folder, game, slot),
         _plan_skill_changes(folder, game, slot),
         _plan_origins_changes(folder, game, slot),
+        *_plan_retro_records(folder, game, slot),
         plan_born_arrived(folder, game, slot),
         plan_birth_numbers(folder, game, slot),
         plan_apprentice(folder, game, slot, game_folders),
