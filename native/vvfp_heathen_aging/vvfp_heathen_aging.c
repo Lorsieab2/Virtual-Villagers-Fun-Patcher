@@ -167,6 +167,7 @@
 #include "../shared/isolan_log_words.h"   /* "Replaced an Isolan ..." with Guardians of Isola (the owner, 2026-11-23) */
 #include "../shared/multiplier_choice.h"
 #include "../shared/heathen_evo.h"
+#include "../shared/reachable_goal.h"
 #include "../shared/village_change_log.h"   /* "Couple ended" (the owner, 2026-12-06: everything is logged) */
 
 #define HA_GAME 5
