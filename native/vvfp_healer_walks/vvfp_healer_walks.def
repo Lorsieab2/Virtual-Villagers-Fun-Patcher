@@ -1,0 +1,4 @@
+LIBRARY "VVFP Healer Walks"
+EXPORTS
+    VvfpStartup=_VvfpStartup@8
+    VvfpHealerWalksInstalled=_VvfpHealerWalksInstalled@0
