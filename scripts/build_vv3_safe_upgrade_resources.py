@@ -134,8 +134,15 @@ FOUNDATION_OUTPUT = (
     # Change sex warning no longer says a born-male villager won't conceive (merged with main, 2026-11-26).
 # Recertified for Skin Tones (native/shared/sex_change.h, 2026-11-28): "VVFP Skin Tones.dll" is told of a sex change
 # too, so a villager keeps their tone and birth tone; nothing else changed.
-SOURCE_SHA256 = "24A00FB9B1F8F73922D7966FC03190F756836D2B82222336766C3A4C7E82BD78"
-SOURCE_SIZE = 2028032
+# Recertified for "everything is logged" (native/shared/village_change_log.h, the owner, 2026-12-06): every
+# Origins row that changes villagers begins and ends the Parentage Export's change copy, the village's rows
+# write "Village changed" records, and Time Warp / Choose Time Skip Amount write "Time warp" records.
+# A Villager Details row writes only the villagers it changed, each of them (VillagerChangesEndSlots; review of
+# #961, 2026-12-07).
+# Recertified for the per-save data paths (native/shared/per_save_data.h, save_data_path.h; #956, 2026-12-07),
+# merged with the logging above.
+SOURCE_SHA256 = "096E0E82C2935DC1E3307999924149C3457665DFC4D673EA25441B4572547ECA"
+SOURCE_SIZE = 2033664
 TARGET_COUNTS = {201: 26, 202: 2, 203: 31}
 PUBLIC_TARGET_COUNTS = {201: 46, 202: 26, 203: 31}
 

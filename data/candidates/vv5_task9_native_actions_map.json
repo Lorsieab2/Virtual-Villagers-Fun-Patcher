@@ -22,7 +22,7 @@
     },
     "companion_c": {
       "path": "native/vv5_task9_origins/vv5_task9_origins.c",
-      "source_text_sha256": "3EBE29024033D5D9F6412F6407C771F149A5DAAF6FA76FADEE5DB642E910B6D7"
+      "source_text_sha256": "50334A8C55B4E5D362E376A09A74AFF10A81C6A6A06D89B7376D988270A606AD"
     },
     "companion_def": {
       "path": "native/vv5_task9_origins/vv5_task9_origins.def",
@@ -67,8 +67,8 @@
     "unchanged": true
   },
   "companion": {
-    "size": 1908224,
-    "sha256": "ABFB25B44418E0485145297C81227895CE2D0CEDD9FD3AAF58D86E45FB0176F9"
+    "size": 1910784,
+    "sha256": "F911450906217E969D88E59F7B639259191E0EBDDC2E633E797B4364028296B0"
   },
   "payload": {
     "sha256": "E230F9E80492EAF6C9994D73C09408D11D7F6952F2028B351DF0C21C55FC5C0F",

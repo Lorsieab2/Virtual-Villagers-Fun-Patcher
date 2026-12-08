@@ -428,10 +428,10 @@ class UpgradeMenuArtifactParityTests(unittest.TestCase):
         # Buried/Disappeared Villagers button (native/shared/story_bridge.h).
         # Re-pinned for the Tech menu's Revive Buried/Disappeared Villagers button (native/shared/story_bridge.h).
         # Larger again: the Time Warp credits the Heathens the Heathen aging rows age (VvfpHeathenAgingAges, #850 live check).
-        self.assertEqual(vv5_companion["size"], 1908224)
+        self.assertEqual(vv5_companion["size"], 1910784)
         self.assertEqual(
             vv5_companion["sha256"],
-            "ABFB25B44418E0485145297C81227895CE2D0CEDD9FD3AAF58D86E45FB0176F9",
+            "F911450906217E969D88E59F7B639259191E0EBDDC2E633E797B4364028296B0",
         )
 
     def test_vv3_archival_builder_binding_tamper_fails_closed(self) -> None:
