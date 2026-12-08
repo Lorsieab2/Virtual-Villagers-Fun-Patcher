@@ -1,0 +1,162 @@
+"""The v1.35.103 release gate's bald-crown fix (2026-12-08): scalp is skin, hair shadow is hair.
+
+Review, 2026-12-08 (Ebony, 8x): VV4's balding man (BigHeads10 row 11, the brown-haired man with the bald crown) showed
+a solid black bar where the pale scalp inside the hair ring should be, and dark slivers between the bangs on the
+forehead.  Two things were wrong in the mark:
+
+  the scalp     most of the pale crown was unmarked, so it kept its light art color, while a strip of it was marked
+                and the hair shadow under it crushed to black;
+  hair shadow   marked pixels over the eyes far darker than the face, touching the hair, are the hair's own shadow
+                (or the gaps between strands), never skin.  Toned, they go to the floor and read as black.
+
+So, for each frame of the bald and receding heads (CROWN, SHADE):
+
+  the eyes      the eye whites (skin_anatomy.eye_whites; the unmarked near-white pixels inside the head if it finds
+                none), whose top row is the top of the face;
+  the face      the middle lightness of the mark from the eyes' top row to 8 rows under their bottom row;
+  shadow out    a marked pixel above the eyes' top row, SHADOW or more darker than the face, joined to the hair
+                (the unmarked opaque pixels) directly or through other such pixels, comes out; down to the eyes'
+                bottom row (the temples) SHADOW_EYES darker, joined to hair away from the eyes;
+  scalp in      (CROWN only) an unmarked opaque piece of SCALP_MIN or more pixels, SCALP_ROOM or more rows above the
+                eyes, as light as SCALP_L, of SCALP_C chroma and a SCALP_HUE hue (the pale tan crown inside the hair
+                ring) goes in, with what was already marked of it, whole in every tone layer (the owner,
+                2026-12-04: a head's skin is whole skin in every tone).  The art draws the crown about 0.1 darker
+                than the lit face, so on Ebony it tones to Ebony's own swatch at its lit middle and darker to its
+                rim: dark-brown skin with its highlight, darker than the lit forehead.  Never a pixel the VV4/VV5
+                eye-white rule (skin_vv45_heads_full.eye_whites) sees: a near-white sliver of forehead between the
+                bangs stays as it was.
+
+Every bald or receding head of the five games was looked at, 2026-12-08: the scalp crowns are VV4's BigHeads10 rows
+11 and 13 (frames 0-2) and male_heads10 row 13 (the same man, small; the pale streak on
+male_heads10 row 11 is a red-haired man's hair shine, not a crown); hair shadow in the mark showed on those
+and on VV5's BigHeads10 row 11 and BigHeads00 row 28.  VV5's bald man (BigHeads10 row 13) and the other games' bald
+heads were already right.  The manifest is pinned again.  One-shot: run it on the marks it was written for.
+
+    python scripts/skin_gate_scalp_2026_12_08.py --images <folder with "Virtual Villagers - <title>/Images"> [--write]
+
+See docs/skin-tones/release-gate-2026-12-05.md.
+"""
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+from scipy import ndimage
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "scripts"))
+import skin_anatomy as SA  # noqa: E402
+import skin_gate_eyes_2026_12_07 as E  # noqa: E402
+import skin_vv45_heads_full as V  # noqa: E402
+
+N8 = np.ones((3, 3), bool)
+SHADOW = 0.20                   # this much darker than the face, above the eyes and joined to the hair: hair shadow
+SHADOW_EYES = 0.30              # down to the eyes' bottom row (the temples), joined to hair away from the eyes
+SCALP_MIN = 6                  # pixels in a scalp piece
+SCALP_ROOM = 4                  # rows between a scalp pixel and the eyes' top row
+SCALP_L = 0.70                  # the crown is pale
+SCALP_C = (0.04, 0.16)
+SCALP_HUE = (50.0, 100.0)
+# (game, sheet, row, frames); frames None means every frame of the row
+CROWN = [(4, "BigHeads10", 11, (0, 1, 2)), (4, "BigHeads10", 13, (0, 1, 2)),
+         (4, "male_heads10", 13, None)]
+SHADE = CROWN + [(5, "BigHeads10", 11, None), (5, "BigHeads00", 28, None)]
+
+
+def eyes_of(lc, op, m, big):
+    eyes = SA.eye_whites(lc, op, big)
+    if not eyes.any():
+        inner = ndimage.binary_erosion(op, N8)
+        eyes = inner & ~m & (lc[..., 0] >= 0.8) & (np.hypot(lc[..., 1], lc[..., 2]) < 0.05)
+    return eyes
+
+
+def face(L, m, eyes):
+    """(middle lightness of the face, the eyes' top row)."""
+    rows = np.nonzero(eyes.any(1))[0]
+    band = np.zeros_like(m)
+    band[rows.min():rows.max() + 8] = True
+    v = L[m & band & ~eyes]
+    return (float(np.median(v)) if v.size else float(np.median(L[m]))), int(rows.min())
+
+
+def changes(lc, op, m, big, crown):
+    """(take, put) for one head frame."""
+    none = np.zeros_like(m)
+    eyes = eyes_of(lc, op, m, big)
+    if not eyes.any() or m.sum() < 15:
+        return none, none
+    L, C, H = SA.oklch(lc)
+    mid, top = face(L, m, eyes)
+    yy = np.mgrid[:m.shape[0], :m.shape[1]][0]
+    bottom = int(np.nonzero(eyes.any(1))[0].max())
+    dark = m & (((L <= mid - SHADOW) & (yy < top)) | ((L <= mid - SHADOW_EYES) & (yy <= bottom)))
+    hair = op & ~m & ~ndimage.binary_dilation(eyes, N8, iterations=3)
+    take = none.copy()
+    while True:
+        new = dark & ~take & ndimage.binary_dilation(hair | take, N8)
+        if not new.any():
+            break
+        take |= new
+    put = none.copy()
+    if crown:
+        cand = op & ~take & (yy < top - SCALP_ROOM) & (L >= SCALP_L) & (C >= SCALP_C[0]) & (C <= SCALP_C[1]) \
+            & (H >= SCALP_HUE[0]) & (H <= SCALP_HUE[1])
+        lab, n = ndimage.label(cand, N8)
+        size = np.bincount(lab.ravel(), weights=(~m).ravel().astype(float), minlength=n + 1)
+        put = (size[lab] >= SCALP_MIN) & (lab > 0)        # the crown: its unmarked part and what was marked of it
+    return take, put
+
+
+def sheet_changes(game, stem, marks):
+    a = E.stock(game, stem)
+    folder = marks / f"vv{game}" / stem
+    m = (np.array(Image.open(folder / "mask.png").convert("RGBA"))[..., 3] > 0) & (a[..., 3] > 0)
+    op = a[..., 3] >= 200
+    cw, ch = E.art.spec_named(game, f"{stem}.png")["cell"]
+    lc = E.S.lab(a)
+    take, put = np.zeros_like(m), np.zeros_like(m)
+    for g, s_, row, frames in SHADE:
+        if (g, s_) != (game, stem):
+            continue
+        crown = any((g, s_, row) == c[:3] for c in CROWN)
+        for c in (frames if frames is not None else range(a.shape[1] // cw)):
+            s = (slice(row * ch, row * ch + ch), slice(c * cw, c * cw + cw))
+            t, p = changes(lc[s], op[s], m[s], cw >= 80, crown)
+            take[s] |= t
+            put[s] |= p
+    # never an eye white as skin_vv45_heads_full sees one (a near-white sliver of forehead between the bangs)
+    white = V.eye_whites(lc, a[..., 3] > 0, V.BIG_PUPIL_MAX if cw >= 80 else V.PUPIL_MAX)
+    return take & m, put & ~white & (a[..., 3] == 255)
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p.add_argument("--images", type=Path, required=True)
+    p.add_argument("--marks", type=Path, default=ROOT / "assets" / "skin_tones" / "owner_edits")
+    p.add_argument("--write", action="store_true", help="write the marks and pin them")
+    args = p.parse_args(argv)
+    E.S.IMAGES, E.S.MARKS = args.images, args.marks
+    for game, stem in dict.fromkeys((g, s) for g, s, _r, _f in SHADE):
+        take, put = sheet_changes(game, stem, args.marks)
+        old = np.array(Image.open(args.marks / f"vv{game}" / stem / "mask.png").convert("RGBA"))[..., 3] > 0
+        print(f"vv{game} {stem}: {int(take.sum())} hair-shadow pixels out, {int((put & ~old).sum())} scalp pixels in"
+              f" ({int(put.sum())} in the crowns)", flush=True)
+        if args.write and (take.any() or put.any()):
+            folder = args.marks / f"vv{game}" / stem
+            for leaf in ["mask.png"] + [f"skin_{t:02d}.png" for t in range(1, E.TONES + 1)]:
+                path = folder / leaf
+                if path.is_file():
+                    al = np.array(Image.open(path).convert("RGBA"))[..., 3]
+                    al = np.where(take, 0, np.where(put, 255, al)).astype(np.uint8)
+                    Image.fromarray(E.S.white(al)).save(path)
+    if args.write:
+        E.S.skin_tone_sheets.write_manifest(args.marks)
+
+
+if __name__ == "__main__":
+    main()

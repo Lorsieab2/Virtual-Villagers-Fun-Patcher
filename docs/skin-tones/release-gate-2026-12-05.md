@@ -223,6 +223,42 @@ real ones were fixed in the marks by `scripts/skin_gate_triage_2026_12_08.py` (f
 
 `tests/test_skin_gate_triage.py` pins the real ones.
 
+## The Ebony review: bald crowns and face lines (2026-12-08)
+
+Two faults showed at 8x on Ebony after the brows pass.
+
+**Bald crowns.** VV4's balding man (BigHeads10 row 11, the brown-haired man with the bald crown) had a solid black
+bar where the pale scalp inside the hair ring is, and dark slivers between the bangs. Most of the crown was unmarked
+(so it kept its light art color), a strip of it was marked, and the hair's shadow under it and between the strands was
+in the mark and crushed to black. `scripts/skin_gate_scalp_2026_12_08.py`, on the bald and receding heads only:
+
+- **hair shadow out:** a marked pixel above the eyes' top row, `SHADOW` 0.20 or more darker than the face (the mark's
+  middle lightness from the eyes down), joined to the hair directly or through other such pixels, comes out; down to
+  the eyes' bottom row (the temples), `SHADOW_EYES` 0.30 darker, joined to hair away from the eyes.
+- **scalp in:** the pale tan crown inside the hair ring (unmarked opaque pieces of 6 or more pixels, 4 or more rows
+  above the eyes, OKLab L 0.70 or more, chroma 0.04-0.16, hue 50-100) goes in with what was marked of it, whole in
+  every tone layer (the owner's 12-04 rule: a head's skin is whole skin in every tone); never a pixel the VV4/VV5
+  eye-white rule sees (a near-white sliver of forehead between the bangs). The art draws the crown about 0.1 darker
+  than the lit forehead, and every tone keeps the art's whole dark shading, so on Ebony the crown is Ebony's own
+  swatch at its lit middle and darker toward its rim: one dark-brown scalp with its highlight, no longer a light tan
+  patch with a crushed black strip across it, but still darker than the lit forehead.
+
+Every bald or receding head of the five games was looked at. The crowns are VV4 BigHeads10 rows 11 and 13 (frames
+0-2) and male_heads10 row 13 (the same man, small; the pale streak on
+male_heads10 row 11 is a red-haired man's hair shine, not a crown): 319 scalp pixels in. Hair shadow in the mark showed on
+those and on VV5 BigHeads10 row 11 and BigHeads00 row 28 (black chunks at the hairline): 399 pixels out. VV5's bald
+man (BigHeads10 row 13) and the other games' bald heads were already right.
+
+**Face lines.** VV5's gray-haired man (BigHeads10 row 3) kept the yellow-green crow's-feet and cheek lines beside his
+eyes in their light art color: bright yellow flecks on Ebony. They are wrinkle lines on the skin, so
+`scripts/skin_gate_face_lines_2026_12_08.py` marks them: unmarked opaque yellow-green pieces (hue 95-140, chroma 0.09
+or more, L 0.65-0.93, at most 4 pixels) from the eyes' top row to 4 rows under them, with nothing round them but the
+mark, the eye whites and the head's see-through edge. Toned, they come out as a darker line like the other face lines.
+20 pixels in 13 head frames (VV1 male_heads; VV4 male_heads00/10, female_heads10, BigHeads00/10; VV5 male_heads00/10,
+female_heads00, BigHeads10); nothing comes out.
+
+`tests/test_skin_gate_scalp_and_face_lines.py` pins both heads.
+
 ## Left to the owner
 
 These were found but not changed: either the rule cannot tell them apart from cloth or hair, or they may be
