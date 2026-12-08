@@ -309,11 +309,12 @@ def _golden_record_site(game: int) -> list[tuple[int, int]]:
 
 
 def _founders_names_site(game: int) -> list[tuple[int, int]]:
-    """Last Names' choose-your-founders name call (The Tree of Life, New Believers), written on its own after the
-    naming detour: the row's founders runtime detour (scripts/build_last_names_features.py)."""
+    """Last Names' choose-your-founders name call and the Mausoleum's three grave-name calls (The Tree of Life, New
+    Believers), each group written on its own after the naming detour: the row's founders and Mausoleum runtime
+    detours (scripts/build_last_names_features.py)."""
     row = next(p for p in patcher.load_fun_patches() if p.id == f"vv{game}_last_names")
     return [(int(d["va"], 16), len(d["stock_bytes"]) // 2) for d in row.raw["runtime_detours"]
-            if "founders" in d["routine"]]
+            if "founders" in d["routine"] or "Mausoleum" in d["routine"]]
 
 
 def _serve_pier_holes(m: Machine) -> None:
