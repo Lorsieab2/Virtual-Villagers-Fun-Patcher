@@ -2596,6 +2596,205 @@ static void install_founders(int game) {
     }
 }
 
+/* THE MAUSOLEUM (The Tree of Life and New Believers; the owner, 2026-12-08: "put the last names on a new
+   line ... in the mausoleum!!! (Not graves popup)", "And vv4 t[oo]").  The Mausoleum screen's grave draw --
+   The Tree of Life 0x43CDF0, New Believers 0x43F6C0 (thiscall(list; index, centre x, y) ret 0xC, one grave
+   of five to a row, the columns 144 apart, the rows 157) -- writes the dead one's name under the stone with
+   the game's centred draw three times: two dark teal copies at (x - 1, y + 9) and (x + 2, y + 12), then the
+   light one at (x, y + 10), each `push 0` for the font (the renderer's own, [[holder] + 0x5C]: Burweed, 27
+   pixels a line) -- The Tree of Life 0x43CE9F 0x43CECA 0x43CEF2 `call 0x409BE0`, New Believers 0x43F76F
+   0x43F79A 0x43F7C2 `call 0x409EB0`.  New Believers' Shrine to the Ancestors (VVFP Heathen Mausoleum.dll)
+   is the same screen and draw.  The graves popup (a click on a grave) is another screen, left as it is.
+
+   Those three calls come here instead.  A name with a last name -- a first word, then at least one more
+   word that is not only a Roman numeral (Number Duplicate Names' "II") -- is drawn as two lines: the first
+   name, and under it everything after it (the last name, a hyphenated or many-word one whole, and its
+   numeral).  A name with no last name ("Kalani", "Kalani II") is the stock line.  The lines are centred
+   on the stock x and, as a block, on the stock line, one line height less the font's three empty top rows
+   apart (24 for Burweed: one line's lowest ink never meets the next's highest), so both stay on the
+   grave's plinth and under it, above the next row's stone, and the last row still fits the list when it
+   is scrolled to its end.  A line wider than the grave (MEMORIAL_ROOM) that has spaces -- only a typed
+   name can be -- is broken again at its spaces, so it does not run into the next grave; a single word
+   stays whole.  The whole name is always drawn, never cut.  Written on its own after the naming detour,
+   all three sites or none (a site that is not stock leaves the screen as it was). */
+struct memorial_site {
+    unsigned int calls[3], centred, width, line_height;
+};
+static const struct memorial_site MEMORIAL[GAMES + 1] = {
+    { { 0 } }, { { 0 } }, { { 0 } }, { { 0 } },
+    { { 0x43CE9Fu, 0x43CECAu, 0x43CEF2u }, 0x409BE0u, 0x402430u, 0x402500u },  /* The Tree of Life */
+    { { 0x43F76Fu, 0x43F79Au, 0x43F7C2u }, 0x409EB0u, 0x4023E0u, 0x4024B0u },  /* New Believers */
+};
+#define MEMORIAL_ROOM 140          /* the graves are 144 pixels wide and side by side: a few pixels between */
+#define MEMORIAL_LINES 3
+#define MEMORIAL_LINE_MAX 64
+#define MEMORIAL_TOP_ROWS 3        /* the empty rows above every glyph of the games' two fonts */
+static const struct memorial_site *g_memorial;
+
+/* A word of Roman numeral letters only (I V X L C D M): Number Duplicate Names' numeral. */
+static int memorial_numeral(const char *p, size_t n) {
+    size_t i;
+    if (n == 0) {
+        return 0;
+    }
+    for (i = 0; i < n; ++i) {
+        if (strchr("IVXLCDM", p[i]) == NULL) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+/* The two lines of a grave's name: 1 with `first` (the first word) and `rest` (everything after it, its
+   spaces between words kept), or 0 -- no last name, or no name to split -- for the stock line. */
+static int memorial_split(const char *name, char *first, char *rest, size_t cap) {
+    const char *p, *end, *w;
+    size_t n, len;
+    int has_last = 0;
+    if (name == NULL || cap == 0) {
+        return 0;
+    }
+    len = strlen(name);
+    if (len >= cap) {
+        return 0;
+    }
+    while (len > 0 && name[len - 1] == ' ') {
+        --len;
+    }
+    for (n = 0; n < len && name[n] != ' '; ++n) {
+    }
+    if (n == 0 || n >= len) {
+        return 0;
+    }
+    p = name + n;
+    while (*p == ' ') {
+        ++p;
+    }
+    end = name + len;
+    for (w = p; w < end;) {
+        size_t k = 0;
+        while (w + k < end && w[k] != ' ') {
+            ++k;
+        }
+        if (k > 0 && !memorial_numeral(w, k)) {
+            has_last = 1;
+        }
+        w += k;
+        while (w < end && *w == ' ') {
+            ++w;
+        }
+    }
+    if (!has_last) {
+        return 0;
+    }
+    memcpy(first, name, n);
+    first[n] = '\0';
+    memcpy(rest, p, (size_t)(end - p));
+    rest[end - p] = '\0';
+    return 1;
+}
+
+/* The lines a grave's name is drawn in (1 = the stock line): the first name, then the rest -- broken
+   again at its spaces only where it is wider than the room, words never cut. */
+static int memorial_lines(const char *name, void *font, founder_width_fn width,
+                          char lines[MEMORIAL_LINES][MEMORIAL_LINE_MAX]) {
+    char rest[MEMORIAL_LINE_MAX], trial[MEMORIAL_LINE_MAX];
+    const char *p;
+    int count;
+    if (!memorial_split(name, lines[0], rest, MEMORIAL_LINE_MAX)) {
+        return 1;
+    }
+    count = 2;
+    if (width(font, NULL, rest, 1.0f) <= MEMORIAL_ROOM) {
+        memcpy(lines[1], rest, sizeof rest);
+        return count;
+    }
+    lines[1][0] = '\0';
+    for (p = rest; *p != '\0';) {
+        size_t n = 0;
+        while (*p == ' ') {
+            ++p;
+        }
+        while (p[n] != '\0' && p[n] != ' ') {
+            ++n;
+        }
+        if (n == 0) {
+            break;
+        }
+        if (lines[count - 1][0] == '\0') {
+            memcpy(lines[count - 1], p, n);
+            lines[count - 1][n] = '\0';
+        } else {
+            _snprintf(trial, sizeof trial, "%s %.*s", lines[count - 1], (int)n, p);
+            trial[sizeof trial - 1] = '\0';
+            if (width(font, NULL, trial, 1.0f) <= MEMORIAL_ROOM || count == MEMORIAL_LINES) {
+                memcpy(lines[count - 1], trial, sizeof trial);
+            } else {
+                memcpy(lines[count], p, n);
+                lines[count][n] = '\0';
+                ++count;
+            }
+        }
+        p += n;
+    }
+    return count;
+}
+
+static void __fastcall memorial_name(void *holder, void *edx, const char *text, int x, int y, unsigned int colour,
+                                     void *font) {
+    const struct memorial_site *m = g_memorial;
+    founder_centred_fn centred = (founder_centred_fn)(uintptr_t)m->centred;
+    char lines[MEMORIAL_LINES][MEMORIAL_LINE_MAX];
+    void *f = font;
+    int count, i, height, top;
+    (void)edx;
+    /* The font the centred draw itself would use: its own, else the renderer's ([[holder] + 0x5C]). */
+    if (f == NULL && holder != NULL && *(void **)holder != NULL) {
+        f = *(void **)((unsigned char *)*(void **)holder + 0x5C);
+    }
+    if (f == NULL || text == NULL) {
+        centred(holder, NULL, text, x, y, colour, font);
+        return;
+    }
+    count = memorial_lines(text, f, (founder_width_fn)(uintptr_t)m->width, lines);
+    height = count > 1 ? ((founder_line_height_fn)(uintptr_t)m->line_height)(f, NULL, 0) - MEMORIAL_TOP_ROWS : 0;
+    if (count < 2 || height <= 0 || height > 64) {
+        centred(holder, NULL, text, x, y, colour, font);
+        return;
+    }
+    top = y - (count - 1) * height / 2;
+    for (i = 0; i < count; ++i) {
+        centred(holder, NULL, lines[i], x, top + i * height, colour, font);
+    }
+}
+
+/* The Mausoleum's three name calls, written on their own: all three, or none. */
+static void install_memorial(int game) {
+    const struct memorial_site *m;
+    unsigned char stock[3][5];
+    vvfp_site_write w[3];
+    int i;
+    if (game < 1 || game > GAMES || MEMORIAL[game].centred == 0) {
+        return;
+    }
+    m = &MEMORIAL[game];
+    for (i = 0; i < 3; ++i) {
+        unsigned int rel = m->centred - (m->calls[i] + 5u);
+        stock[i][0] = 0xE8;
+        memcpy(stock[i] + 1, &rel, 4);
+        if (!vvfp_site_holds(m->calls[i], stock[i], sizeof stock[i])) {
+            return;
+        }
+    }
+    g_memorial = m;
+    for (i = 0; i < 3; ++i) {
+        vvfp_site_branch(&w[i], m->calls[i], sizeof stock[i], stock[i], 0xE8, (const void *)memorial_name);
+    }
+    if (!vvfp_install_sites(w, 3)) {
+        g_memorial = NULL;
+    }
+}
+
 static int install(int game) {
     const struct game_site *s;
     unsigned char bytes[6], load_bytes[6];
@@ -2655,6 +2854,7 @@ static int install(int game) {
     }
     install_state = 1;
     install_founders(game);
+    install_memorial(game);
     return 1;
 }
 

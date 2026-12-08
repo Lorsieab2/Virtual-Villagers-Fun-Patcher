@@ -656,6 +656,7 @@
         "Without a rule, its family's name, from a list of 50 the game has always had but never used.",
         "Villagers who arrive with no last name (an event's newcomer, a barrel's babies) get a random one from the list; one who has a last name keeps it.",
         "New Believers: the Heathens share four family names no villager has, roughly evenly, the same after a reload; at the next load for those with none; a convert keeps it.",
+        "The Tree of Life and New Believers: in the Mausoleum, a grave's last name shows on its own line under the first name. The graves popup is unchanged.",
         "Villagers who already have names keep them. Nothing to click: tick it, patch, and play."
       ]
     },
