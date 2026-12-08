@@ -139,8 +139,10 @@ FOUNDATION_OUTPUT = (
 # write "Village changed" records, and Time Warp / Choose Time Skip Amount write "Time warp" records.
 # A Villager Details row writes only the villagers it changed, each of them (VillagerChangesEndSlots; review of
 # #961, 2026-12-07).
-SOURCE_SHA256 = "0E585751467B8210822AF871611FE247BC8CC58DE4DA0732E42FB5FEE0AFB18E"
-SOURCE_SIZE = 2033152
+# Recertified for the per-save data paths (native/shared/per_save_data.h, save_data_path.h; #956, 2026-12-07),
+# merged with the logging above.
+SOURCE_SHA256 = "096E0E82C2935DC1E3307999924149C3457665DFC4D673EA25441B4572547ECA"
+SOURCE_SIZE = 2033664
 TARGET_COUNTS = {201: 26, 202: 2, 203: 31}
 PUBLIC_TARGET_COUNTS = {201: 46, 202: 26, 203: 31}
 

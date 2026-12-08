@@ -82,6 +82,7 @@
 #include "../shared/install_sites.h"
 #include "../shared/patcher_files.h"
 #include "../shared/sidecar_io.h"
+#include "../shared/save_data_path.h"
 #include "../shared/game_save_slot.h"
 #include "../shared/vv5_villager_table.h"
 #include "../shared/heathen_evo.h"
@@ -201,46 +202,10 @@ static int g_table_slot;          /* the village whose graves are in the table (
 static int g_table_partial;       /* its file could not be read at the load: merge it before the next write */
 static unsigned int g_buffer[(HE_MAUSOLEUM_HEADER + HE_ROSTER_MAX * HE_ROSTER_ENTRY) / 4u + 1u];
 
+/* Its real length measured (save_data_path.h: a fixed-slack guess refused long save folders, e.g. the 256 build's under
+   OneDrive Documents -- the owner, 2026-12-07). */
 static int file_path(int slot, char *out, int make) {
-    static const char *const LEVELS[4] = {
-        "\\Virtual Villagers Fun Patcher", "\\Save %d", "\\Data", "\\" HE_MAUSOLEUM_FOLDER
-    };
-    char docs[MAX_PATH], exe[MAX_PATH], part[64];
-    char *base = exe, *p, *dot = NULL;
-    DWORD n;
-    int i;
-    if (slot < 1 || slot > 5 || !SHGetSpecialFolderPathA(NULL, docs, CSIDL_PERSONAL, FALSE)) {
-        return 0;
-    }
-    n = GetModuleFileNameA(NULL, exe, MAX_PATH);
-    if (n == 0 || n >= MAX_PATH) {
-        return 0;
-    }
-    for (p = exe; *p != '\0'; ++p) {
-        if (*p == '\\') {
-            base = p + 1;
-            dot = NULL;
-        } else if (*p == '.') {
-            dot = p;
-        }
-    }
-    if (dot != NULL) {
-        *dot = '\0';
-    }
-    if (base[0] == '\0' || lstrlenA(docs) + lstrlenA(base) + 160 >= MAX_PATH - HM_RESERVE) {
-        return 0;
-    }
-    wsprintfA(out, "%s\\LDW\\%s", docs, base);
-    for (i = 0; i < 4; ++i) {
-        wsprintfA(part, LEVELS[i], slot);
-        lstrcatA(out, part);
-        if (make) {
-            CreateDirectoryA(out, NULL);
-        }
-    }
-    wsprintfA(part, "\\" HE_MAUSOLEUM_FILE, slot);
-    lstrcatA(out, part);
-    return 1;
+    return vv_save_data_path(slot, HE_MAUSOLEUM_FOLDER, HE_MAUSOLEUM_FILE, HM_RESERVE, make, out);
 }
 
 static int valid_file(const unsigned char *data, DWORD len, void *ctx) {

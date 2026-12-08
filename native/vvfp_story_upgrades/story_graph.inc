@@ -11778,7 +11778,9 @@ static int cg_read_grow(const char *path, unsigned char **buf, unsigned int *cap
 
 /* "<save folder>\Virtual Villagers Fun Patcher\Custom Island Events" (src/vv_cie_graph.py LIBRARY_FOLDER). */
 static int cg_library_folder(char *out) {
-    if (!vv_save_folder(out, 160)) {
+    /* The room measured: this folder and its search pattern (each file found is measured where it is used).  A
+       fixed 160 characters refused the library under a long Documents folder. */
+    if (!vv_save_folder(out, (int)sizeof("\\Virtual Villagers Fun Patcher\\Custom Island Events\\*.cieg") - 1)) {
         return 0;
     }
     lstrcatA(out, "\\Virtual Villagers Fun Patcher\\Custom Island Events");
@@ -11819,7 +11821,7 @@ static void cg_library_scan(int game) {
         if (found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
             continue;
         }
-        if (lstrlenA(folder) + lstrlenA(found.cFileName) + 8 >= MAX_PATH) {
+        if (lstrlenA(folder) + 1 + lstrlenA(found.cFileName) >= MAX_PATH) {   /* "\<name>"; its .json is as long */
             continue;
         }
         wsprintfA(path, "%s\\%s", folder, found.cFileName);

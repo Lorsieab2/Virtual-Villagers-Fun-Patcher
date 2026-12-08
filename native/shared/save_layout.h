@@ -177,7 +177,7 @@ static int vv_layout_older_repairs(const char *folder, int game, int number) {
     int count = 0;
     DWORD i;
     if (len <= made_len || lstrcmpiA(folder + len - made_len, made) != 0
-        || len - made_len + 64 >= MAX_PATH) {
+        || len - made_len + (int)sizeof("\\Repairs\\Virtual Villagers 9 Repairs Log 99999.txt") - 1 >= MAX_PATH) {
         return 0;
     }
     if (game < 1 || game > 9 || number < 1 || number > 99999) {

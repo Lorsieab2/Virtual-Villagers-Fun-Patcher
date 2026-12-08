@@ -14,7 +14,7 @@
     {
       "source": "data/candidates/VVFP VV5 Task9 Origins Icons.dll",
       "destination": "VVFP Origins Icons.dll",
-      "sha256": "A5D545C7FEDDAD85503C241321906A6EA7C2169AA29DC633A1F430EB44751183",
+      "sha256": "F911450906217E969D88E59F7B639259191E0EBDDC2E633E797B4364028296B0",
       "size": 1910784
     },
     {
@@ -26,8 +26,8 @@
     {
       "source": "assets/save_reset/VVFP Save Reset.dll",
       "destination": "VVFP Save Reset.dll",
-      "sha256": "AD6BBDA28FE4E3C78E0EE818510C621FCC17865FC2834313C36DF07A2D9C3DDA",
-      "size": 162816
+      "sha256": "2E18BC326CF7C2C8D11DE8AE8339D63B3E8A69377D6BC1D74169F02642BC6173",
+      "size": 163328
     },
     {
       "source": "assets/head_look/VVFP Head Look.dll",
@@ -557,8 +557,8 @@
     "experimental_expanded_256_progression"
   ],
   "runtime_player_status": "pending",
-  "base_source_text_sha256": "B9B16FCD34A305408B8F06A17581809F0EA097A213D7795BA7BC757EA0CC1C22",
-  "base_file_sha256": "B9B16FCD34A305408B8F06A17581809F0EA097A213D7795BA7BC757EA0CC1C22",
+  "base_source_text_sha256": "3DEBD8A9EF7C261668A4C31AF688FE6439D74E1B100F9A13CB2F10185B9CA49B",
+  "base_file_sha256": "3DEBD8A9EF7C261668A4C31AF688FE6439D74E1B100F9A13CB2F10185B9CA49B",
   "task8_overlay_source_text_sha256": "090ED9CA074F02F9321B2F8E0C470FD0AF18B235231DA94B6D38293360BC9510",
   "atomic_core": {
     "commit": "c4e5fe76d1de258d5d4baeac77cbea842b206cd7",
@@ -568,7 +568,7 @@
   "source_bindings": {
     "task9_builder": {
       "path": "scripts/build_vv5_task9_native_actions.py",
-      "source_text_sha256": "FB142694B8B4DAA3BADEB1AF67EE5FC3ED06FC3CF315D439DA9F6969D1EFAB15"
+      "source_text_sha256": "A0BF23CB1A604271A714229900EFD18E11FDE328C7C3256AE89380F45D3193D3"
     },
     "companion_c": {
       "path": "native/vv5_task9_origins/vv5_task9_origins.c",
@@ -596,7 +596,7 @@
     },
     "active_base": {
       "path": "data/vv5_origins_feature.json",
-      "source_text_sha256": "B9B16FCD34A305408B8F06A17581809F0EA097A213D7795BA7BC757EA0CC1C22"
+      "source_text_sha256": "3DEBD8A9EF7C261668A4C31AF688FE6439D74E1B100F9A13CB2F10185B9CA49B"
     },
     "task8_overlay": {
       "path": "data/candidates/vv5_post_prototype_overlay.json",
@@ -852,5 +852,5 @@
       }
     ]
   },
-  "task9_map_canonical_sha256": "A76F80DA47E9AE0DC829391A4BCDBB9B62ED8A1E5CACE2F2CB7E2D2F141E484B"
+  "task9_map_canonical_sha256": "C03F2DAEC700D9BAF7B8E4DD62F5ED0EF14C9B1F9396F313C38E2F39A5F2501F"
 }

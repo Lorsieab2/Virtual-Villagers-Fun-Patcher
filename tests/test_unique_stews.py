@@ -886,9 +886,9 @@ class StoreSourceTests(unittest.TestCase):
                        # One folder per save (native/shared/per_save_data.h): each file's name, routed
                        # to the save's own "...\Save <S>\Data\<kind>\" or the older layout's folder.
                        'L"Stew Discoveries - Save %d.dat"',
-                       'vv_ps_data_file_w(stews, L"Stew Discoveries", name, 32)',
+                       'vv_ps_data_file_w(stews, L"Stew Discoveries", name, VV_PS_STATS_ASIDE_RESERVE)',
                        'L"Village Statistics - Save %d.dat"',
-                       'vv_ps_data_file_w(counters, L"Village Statistics", name, 32)',
+                       'vv_ps_data_file_w(counters, L"Village Statistics", name, VV_PS_STATS_ASIDE_RESERVE)',
                        "MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH"):
             with self.subTest(needle=needle):
                 self.assertIn(needle, text)

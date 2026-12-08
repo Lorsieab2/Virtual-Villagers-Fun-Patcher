@@ -229,7 +229,9 @@ static int read_village_deaths(const struct game_layout *g, int game_id, const c
     {
         wchar_t root[MAX_PATH], old_path[MAX_PATH];
         int state;
-        if (!vv_save_folder_w(root, 64)
+        /* No reserve: every path built from `root` below is length-checked, and a log too long
+           to name is one no build could have written. */
+        if (!vv_save_folder_w(root, 0)
             || _snwprintf_s(old_path, MAX_PATH, _TRUNCATE, L"%ls\\%ls", root, VV_DEATHS_LOGS_OLD) < 0
             || _snwprintf_s(folder, MAX_PATH, _TRUNCATE, L"%ls\\%ls", root, VV_DEATHS_LOGS_DIR) < 0) {
             return 0;
@@ -478,7 +480,8 @@ static void history_villager_done(struct history_villager *v, struct backfill_ta
 static int history_path(const wchar_t *folder, int number, wchar_t *out) {
     if (number == -1) {
         wchar_t root[MAX_LOG_PATH];
-        return vv_save_folder_w(root, 96)
+        /* No reserve: the name below is length-checked, and one too long to open was never written. */
+        return vv_save_folder_w(root, 0)
             && _snwprintf_s(out, MAX_LOG_PATH, _TRUNCATE,
                             L"%ls\\VVFP Logs\\Tribe History\\Village History.txt", root) >= 0;
     }

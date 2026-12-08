@@ -146,7 +146,7 @@ static int path_for(int save_id, wchar_t *path, const wchar_t *suffix) {
     wchar_t name[64];
     size_t length;
     if (_snwprintf_s(name, 64, _TRUNCATE, L"Village Elders - Save %d.dat", save_id) <= 0
-        || !vv_ps_data_file_w(path, L"Village Elders", name, 64)) {
+        || !vv_ps_data_file_w(path, L"Village Elders", name, VV_PS_STATS_ASIDE_RESERVE)) {   /* measured, not 64 */
         return 0;
     }
     length = wcslen(path);

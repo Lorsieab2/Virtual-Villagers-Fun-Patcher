@@ -196,6 +196,7 @@
 #include "../shared/install_sites.h"
 #include "../shared/patcher_files.h"
 #include "../shared/sidecar_io.h"
+#include "../shared/save_data_path.h"
 #include "../shared/game_save_slot.h"
 #include "../shared/vv5_villager_table.h"
 #include "../shared/custom_titles.h"
@@ -2126,45 +2127,10 @@ static unsigned int g_train_buffer[(TR_HEADER + TR_MAX * 8u) / 4u + 1u];
 
 /* <Documents>\LDW\<exe>\Virtual Villagers Fun Patcher\Save <S>\Data\Heathen Training\Heathen Training - Save <S>.dat
    (the layout "VVFP Heathen Aging.dll" uses for its files). */
+/* Its real length measured (save_data_path.h: a fixed-slack guess refused long save folders, e.g. the 256 build's under
+   OneDrive Documents -- the owner, 2026-12-07). */
 static int train_path(int slot, char *out, int make) {
-    char docs[MAX_PATH], exe[MAX_PATH], part[64];
-    static const char *const levels[5] = { "\\Virtual Villagers Fun Patcher", "\\Save %d", "\\Data",
-                                           "\\Heathen Training", NULL };
-    char *base = exe, *p, *dot = NULL;
-    DWORD n;
-    int i;
-    if (slot < 1 || slot > 5 || !SHGetSpecialFolderPathA(NULL, docs, CSIDL_PERSONAL, FALSE)) {
-        return 0;
-    }
-    n = GetModuleFileNameA(NULL, exe, MAX_PATH);
-    if (n == 0 || n >= MAX_PATH) {
-        return 0;
-    }
-    for (p = exe; *p != '\0'; ++p) {
-        if (*p == '\\') {
-            base = p + 1;
-            dot = NULL;
-        } else if (*p == '.') {
-            dot = p;
-        }
-    }
-    if (dot != NULL) {
-        *dot = '\0';
-    }
-    if (base[0] == '\0' || lstrlenA(docs) + lstrlenA(base) + 160 >= MAX_PATH - TR_RESERVE) {
-        return 0;
-    }
-    wsprintfA(out, "%s\\LDW\\%s", docs, base);
-    for (i = 0; levels[i] != NULL; ++i) {
-        wsprintfA(part, levels[i], slot);
-        lstrcatA(out, part);
-        if (make) {
-            CreateDirectoryA(out, NULL);
-        }
-    }
-    wsprintfA(part, "\\Heathen Training - Save %d.dat", slot);
-    lstrcatA(out, part);
-    return 1;
+    return vv_save_data_path(slot, "Heathen Training", "Heathen Training - Save %d.dat", TR_RESERVE, make, out);
 }
 
 static int valid_training(const unsigned char *data, DWORD len, void *ctx) {

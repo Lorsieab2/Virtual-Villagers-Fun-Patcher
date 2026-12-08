@@ -64,6 +64,7 @@
 #include "../shared/install_sites.h"
 #include "../shared/patcher_files.h"
 #include "../shared/sidecar_io.h"
+#include "../shared/save_data_path.h"   /* paths measured, never guessed */
 #include "../shared/game_save_slot.h"
 #include "../shared/heathen_mausoleum.h"
 #include "../shared/mask_line.h"
@@ -169,7 +170,7 @@ static int base_path(char *out, int room) {
     if (dot != NULL) {
         *dot = '\0';
     }
-    if (base[0] == '\0' || lstrlenA(docs) + lstrlenA(base) + 8 + room >= MAX_PATH) {
+    if (base[0] == '\0' || lstrlenA(docs) + (int)sizeof("\\LDW\\") - 1 + lstrlenA(base) + room >= MAX_PATH) {
         return 0;
     }
     wsprintfA(out, "%s\\LDW\\%s", docs, base);
@@ -178,24 +179,9 @@ static int base_path(char *out, int room) {
 
 /* This companion's file for `slot` (its folders made when `make`). */
 static int data_path(int slot, char *out, int make) {
-    static const char *const LEVELS[4] = {
-        "\\Virtual Villagers Fun Patcher", "\\Save %d", "\\Data", "\\Grave Masks"
-    };
-    char part[64];
-    int i;
-    if (slot < 1 || slot > 5 || !base_path(out, 120 + GM_RESERVE)) {
-        return 0;
-    }
-    for (i = 0; i < 4; ++i) {
-        wsprintfA(part, LEVELS[i], slot);
-        lstrcatA(out, part);
-        if (make) {
-            CreateDirectoryA(out, NULL);
-        }
-    }
-    wsprintfA(part, "\\Grave Masks - Save %d.dat", slot);
-    lstrcatA(out, part);
-    return 1;
+    /* Built and MEASURED (native/shared/save_data_path.h), never a guessed slack: "120 characters more" refused a
+       legal path under a long Documents folder, as the Shrine's own file was (the owner, 2026-12-07). */
+    return vv_save_data_path(slot, "Grave Masks", "Grave Masks - Save %d.dat", GM_RESERVE, make, out);
 }
 
 /* ---- the file ------------------------------------------------------------------------------------------------- */
@@ -456,17 +442,18 @@ static void log_read(int slot) {
     char base[MAX_PATH], path[MAX_PATH], part[160];
     int f, n;
     g_logged_count = 0;
-    if (slot < 1 || slot > 5 || !base_path(base, 160)) {
+    if (slot < 1 || slot > 5 || !base_path(base, 0)) {     /* each log's whole path is measured below */
         return;
     }
     for (f = 0; f < 3; ++f) {
         for (n = 1; n <= LOG_FILES; ++n) {
             DWORD attrs;
-            lstrcpyA(path, base);
             wsprintfA(part, FOLDERS[f], slot);
-            lstrcatA(path, part);
-            wsprintfA(part, "\\Virtual Villagers 5 Deaths Log %d.txt", n);
-            lstrcatA(path, part);
+            if (lstrlenA(base) + lstrlenA(part) + (int)sizeof("\\Virtual Villagers 5 Deaths Log 4294967295.txt") - 1
+                    >= MAX_PATH) {
+                break;                     /* a path too long to name: no build could have written it */
+            }
+            wsprintfA(path, "%s%s\\Virtual Villagers 5 Deaths Log %d.txt", base, part, n);
             attrs = GetFileAttributesA(path);
             if (attrs == INVALID_FILE_ATTRIBUTES || (attrs & FILE_ATTRIBUTE_DIRECTORY) != 0) {
                 break;

@@ -160,6 +160,7 @@
 #include "../shared/install_sites.h"
 #include "../shared/patcher_files.h"
 #include "../shared/sidecar_io.h"
+#include "../shared/save_data_path.h"
 #include "../shared/game_save_slot.h"
 #include "../shared/custom_titles.h"
 #include "../shared/vv5_villager_table.h"
@@ -414,54 +415,11 @@ static int g_dirty;
 static DWORD g_synced_at;
 static unsigned int g_buffer[(HA_HEADER + HA_MAX * 8u) / 4u + 1u];
 
-/* <Documents>\LDW\<exe>\Virtual Villagers Fun Patcher\Save <S>\Data\<folder>\<file with %d the slot>. */
+/* <Documents>\LDW\<exe>\Virtual Villagers Fun Patcher\Save <S>\Data\<folder>\<file with %d the slot>.
+   Its real length measured (save_data_path.h: a fixed-slack guess refused the 256 build's save folder under OneDrive
+   Documents, so none of these files was ever written there -- the owner, 2026-12-07). */
 static int data_path(int slot, char *out, int make, const char *folder, const char *file) {
-    const char *levels[4];
-    char docs[MAX_PATH], exe[MAX_PATH], part[64];
-    char *base = exe, *p, *dot = NULL;
-    DWORD n;
-    int i;
-    if (slot < 1 || slot > 5 || !SHGetSpecialFolderPathA(NULL, docs, CSIDL_PERSONAL, FALSE)) {
-        return 0;
-    }
-    n = GetModuleFileNameA(NULL, exe, MAX_PATH);
-    if (n == 0 || n >= MAX_PATH) {
-        return 0;
-    }
-    for (p = exe; *p != '\0'; ++p) {
-        if (*p == '\\') {
-            base = p + 1;
-            dot = NULL;
-        } else if (*p == '.') {
-            dot = p;
-        }
-    }
-    if (dot != NULL) {
-        *dot = '\0';
-    }
-    if (base[0] == '\0' || lstrlenA(docs) + lstrlenA(base) + 160 >= MAX_PATH - HA_RESERVE) {
-        return 0;
-    }
-    wsprintfA(out, "%s\\LDW\\%s", docs, base);
-    levels[0] = "\\Virtual Villagers Fun Patcher";
-    levels[1] = "\\Save %d";
-    levels[2] = "\\Data";
-    levels[3] = NULL;
-    for (i = 0; i < 4; ++i) {
-        if (levels[i] != NULL) {
-            wsprintfA(part, levels[i], slot);
-        } else {
-            wsprintfA(part, "\\%s", folder);
-        }
-        lstrcatA(out, part);
-        if (make) {
-            CreateDirectoryA(out, NULL);
-        }
-    }
-    lstrcatA(out, "\\");
-    wsprintfA(part, file, slot);
-    lstrcatA(out, part);
-    return 1;
+    return vv_save_data_path(slot, folder, file, HA_RESERVE, make, out);
 }
 
 static int known_path(int slot, char *out, int make) {

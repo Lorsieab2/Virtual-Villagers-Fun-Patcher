@@ -128,7 +128,7 @@
 #define STRIDE 0xE48Cu
 #define ENTRY 0x2E0u
 #define MAX_TOTEMS 100000
-#define VV_PS_RESERVE_TOTEMS 40      /* ".another-village-<ticks>-<n>" and the NUL */
+#define VV_PS_RESERVE_TOTEMS ((int)sizeof(".another-village-4294967295-999"))   /* the longest set-aside name and the NUL, measured */
 
 /* Globals of the game. */
 #define WORLD_GLOBAL 0x499F24u

@@ -182,7 +182,7 @@ SAVE_FOLDER_BASENAME_FUNCTIONS = {
     "native/vv3_full_mastery_candidate/vv3_full_mastery_candidate.c": 1,
     "native/vv4_origins_icons/vv4_origins_icons.c": 1,
     "native/vv5_task9_origins/vv5_task9_origins.c": 1,
-    "native/shared/vv3_fruit_timers.h": 1,  # the fruit-tree schedule's per-save file
+    "native/shared/save_data_path.h": 1,    # every per-save file's measured path (the fruit-tree schedule's too)
 }
 
 
