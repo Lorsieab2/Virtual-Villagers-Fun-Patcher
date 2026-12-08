@@ -120,7 +120,9 @@ def owner_skin(game, stem, shape):
             for op, y0, y1, x0, x1 in ops:
                 if op == "tone":
                     out[r * ch + y0:r * ch + y1 + 1, c * cw + x0:c * cw + x1 + 1] = True
-    return out
+    # the headband man's pale specks and highlights (VV3), the owner's answer 2026-12-07
+    import skin_gate_eye_whites_2026_12_08 as W
+    return out | W.owner_specks(game, stem, shape)
 
 
 @unittest.skipUnless(HAVE and IMAGES.is_dir(), "needs the games' art in research/game-images (it skips on CI)")

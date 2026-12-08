@@ -413,7 +413,7 @@ class TabTests(unittest.TestCase):
         self.assertIn("self._saved()", flip, "one step to undo")
 
     def test_every_part_has_a_scheme_box(self):
-        self.assertIn("Rainbow and alternating colours", self.SOURCE)
+        self.assertIn("Rainbow and alternating colors", self.SOURCE)
         # A choice for every part (they wrap, two to a line when there is room: #605).
         self.assertIn("for part, words in ft.SCHEME_PARTS.items():", self.SOURCE)
         self.assertIn("self.scheme_vars[part] = var", self.SOURCE)
