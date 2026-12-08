@@ -138,6 +138,28 @@ pixels, and pins white and blond hair over the forehead as hair.
 
     python scripts/skin_gate_forehead_2026_12_08.py --images <folder with "Virtual Villagers - <title>/Images"> [--write]
 
+Then (the owner's coordinator, of a yellow-green speck left in VV4 female_heads00 row 12 frame 4, y 16 x 25: "take
+it"): after the band, a lone light speck touching the mark or the band just put in -- every unmarked pixel round it at
+least `FORE_SPECK` 0.15 darker -- goes in when it is at most `FORE_TOUCH_L` 0.18 under the middle skin (the band's
+own cutoff is 0.10). Nothing the release tests take for an eye's white (`skin_head_sweep.eye_whites` for VV1-VV3,
+`skin_vv45_heads_full.eye_whites` for VV4 and VV5) is ever put in: a lone light dot with dark all round it can be a
+tiny eye. Run again once from the marks as they were before the forehead fix, this adds 148 such specks to the 3,262
+and takes nothing out.
+
+## The named hair fix (2026-12-08)
+
+The owner found pale hair toned as skin in VV2 female_heads_old rows 23-27 (a dark block in the hair of a back view,
+the top of a head), VV3 female_heads_old row 26 frame 1, VV4 BigHeads10 row 28 frame 5 and VV5 BigHeads10 row 24
+frame 3. That hair is the color of the skin, so `scripts/skin_gate_hair_named_2026_12_08.py` takes it out of those
+cells only, by anatomy from the eyes: the forehead reaches at most half the eye-to-chin height over the eyes and a
+quarter of the eyes' span past them; the face at most 0.7 of the eye-to-chin height past the eyes on either side, and
+at the eyes' rows no farther out than the face below them; the hair joined to the cap (`skin_anatomy.hair_region`)
+and any piece of the mark not touching the eyes come out; a frame with no eye (a back view) keeps only the cheek on
+the head's edge. 1,220 pixels out in one pass (VV2 883, VV3 143, VV4 10, VV5 184); every tone layer loses the same
+pixels. `tests/test_skin_gate_hair_named.py` pins hair and face pixels of each named cell, in the mask and every tone
+layer.
+
+    python scripts/skin_gate_hair_named_2026_12_08.py --images <folder with "Virtual Villagers - <title>/Images"> [--write]
 ## Left to the owner
 
 These were found but not changed: either the rule cannot tell them apart from cloth or hair, or they may be

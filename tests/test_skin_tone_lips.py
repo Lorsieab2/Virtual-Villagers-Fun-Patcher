@@ -42,7 +42,7 @@ def _band(game, stem, row):
 
 
 def _distance(px, lips, cheek):
-    middle = [sorted(art._oklab(px[i][:3])[k] for i in cheek)[len(cheek) // 2] for k in range(3)]
+    middle = [art._median([art._oklab(px[i][:3])[k] for i in cheek]) for k in range(3)]   # as recolour measures it
     return sum(math.dist(art._oklab(px[i][:3]), middle) for i in lips) / len(lips), middle[0]
 
 
@@ -55,11 +55,12 @@ class PinnedLips(unittest.TestCase):
             heads = [h for h in art._heads(sorted(mask), w) if len(h) >= art.HEAD_MIN]
             found = []
             for head in heads:
-                lips = art.lip_pixels(own, w, head, mask)
-                cheek = {j for i in lips for dy in range(-2, 3) for dx in range(-2, 3)
-                         for j in [i + dy * w + dx] if j in mask}
-                if len(lips) >= 2 and len(cheek) >= 3:
-                    found.append((lips, cheek))
+                for piece in art._pieces(set(art.lip_pixels(own, w, head, mask)), w):
+                    lips = sorted(piece)
+                    cheek = {j for i in lips for dy in range(-2, 3) for dx in range(-2, 3)
+                             for j in [i + dy * w + dx] if j in mask and j not in piece}
+                    if len(lips) >= 2 and len(cheek) >= 3:
+                        found.append((lips, cheek))
             if (game, stem, row) in DRAWN_IN_SKIN:
                 self.assertEqual(found, [], (game, stem, row))
                 continue
@@ -72,9 +73,11 @@ class PinnedLips(unittest.TestCase):
                         before, _ = _distance(own, lips, cheek)
                         after, cheek_L = _distance(made, lips, cheek)
                         self.assertGreaterEqual(after, (KEEP if L >= 0.35 else KEEP_DARK) * before)
+                        lip_L = sum(art.lightness(*made[i][:3]) for i in lips) / len(lips)
                         if L >= 0.8:
-                            lip_L = sum(art.lightness(*made[i][:3]) for i in lips) / len(lips)
-                            self.assertLess(lip_L, cheek_L)
+                            self.assertLess(lip_L, cheek_L)          # Porcelain, Fair: darker, as on the art
+                        if L < 0.45:
+                            self.assertGreater(lip_L, cheek_L)       # Deep brown to Ebony: a lighter red
                         seen += 1
         self.assertGreater(seen, 0)
 

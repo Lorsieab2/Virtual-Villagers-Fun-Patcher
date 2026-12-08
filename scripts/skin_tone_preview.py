@@ -75,10 +75,15 @@ FEATURE_GIVE = 0.6
 # A head whose own middle skin lies HEAD_GAP or more above its row's is shaded from its own middle (src/vv_skin_tone_art.py,
 # the same rule and numbers).
 HEAD_GAP, HEAD_JOIN, HEAD_MIN = 0.06, 3, 15
-# The lips on every tone (src/vv_skin_tone_art.py lip_pixels and lip_colour, the same rule and numbers): a head sheet's
-# unmarked red-to-pink lips keep their own hue and chroma and are shaded onto the tone like the features, lifted (dark
-# tones) until they stand off the skin at least as far as on the art.
-LIP_HUES, LIP_C, LIP_LOW, LIP_STEPS = (330.0, 45.0), 0.06, 0.55, 8
+# The lips on every tone (src/vv_skin_tone_art.py lip_pixels and lip_piece, the same rule and numbers): a head sheet's
+# unmarked red-to-pink lips keep their own hue and chroma and are shaded onto the tone like the features, darker first on
+# a light tone and lighter first on a darker one, until they stand off the skin at least as far as on the art.
+LIP_HUES, LIP_C, LIP_LOW, LIP_STEPS = (330.0, 49.0), 0.06, 0.55, 16
+LIP_EDGE, LIP_HIGH, LIP_SHARE, LIP_EYE_L, LIP_EYE_C, LIP_EYE_ROWS = 2, 0.3, 0.15, 0.75, 0.05, 4
+LIP_LIGHT_FIRST, LIP_LIFT = 0.6, 0.05
+LIP_WARM, LIP_WARM_C, LIP_STAND_L, LIP_STAND_C, LIP_PULL, LIP_EYE_TALL = 45.0, 0.1, 0.05, 0.03, 3, 3
+LIP_EYE_GAP, LIP_REACH = 1, 0.5
+LIP_MARGIN = 0.03
 
 
 def sheen_gain(L):
@@ -402,53 +407,164 @@ def shade(offset, tone, down, up):
                         CHROMA_FLOOR * chroma * np.minimum(1.0, out_L / L), L)
 
 
-def lip_pixels(a, head):
-    """The lips of one head (`head`: its marked pixels, a mask of `a`'s shape): unmarked, opaque, red to pink, at
-    least LIP_C colorful, below LIP_LOW of the head's height, with the mark left and right in their row and below in
-    their column."""
+def lip_pixels(a, head, marked):
+    """The lips of one head (`head`: its marked pixels, `marked`: the slab's whole mark, masks of `a`'s shape), as
+    src/vv_skin_tone_art.py lip_pixels: unmarked, opaque, red to pink, at least LIP_C colorful, over the chin; inside
+    the face (the mark left and right in their row) or, failing any lips there, on the face's edge (LIP_EDGE); a piece
+    (8-connected) not over an eye's white, not running on into a wide red (LIP_SHARE of the head), and reaching below
+    LIP_LOW of the head (inside) or the lowest piece reaching below LIP_HIGH; with the edge pixels joined to it."""
     lab = to_oklab(a[..., :3])
+    L = lab[..., 0]
     C = np.hypot(lab[..., 1], lab[..., 2])
     H = np.degrees(np.arctan2(lab[..., 2], lab[..., 1])) % 360
+    opaque = a[..., 3] > 0
+    red_any = opaque & (C >= LIP_C) & ((H >= LIP_HUES[0]) | (H <= LIP_HUES[1]))
+    red = red_any & ~marked
+    white = opaque & ~marked & (L >= LIP_EYE_L) & (C < LIP_EYE_C)
     ys = np.nonzero(head.any(1))[0]
     top, bottom = ys.min(), ys.max()
-    cs = np.cumsum(head, 1)
-    inside = (cs > 0) & (cs < head.sum(1, keepdims=True))
     rows = np.arange(head.shape[0])[:, None]
+    cols = np.arange(head.shape[1])[None, :]
+    has = head.any(1)[:, None]
+    lo = np.where(has, np.argmax(head, 1)[:, None], 0)
+    hi = np.where(has, head.shape[1] - 1 - np.argmax(head[:, ::-1], 1)[:, None], -1)
     lowest = np.where(head.any(0), head.shape[0] - 1 - np.argmax(head[::-1], 0), -1)[None, :]
-    return (inside & ~head & (a[..., 3] > 0) & (rows >= top + LIP_LOW * (bottom - top)) & (lowest > rows)
-            & (C >= LIP_C) & ((H >= LIP_HUES[0]) | (H <= LIP_HUES[1])))
+    white &= lowest > rows            # inside the face: the mark under it
+
+    def stands_off(y, x, both=False):
+        # against the cheek next to it (the head's mark within two pixels): darker or more colorful (both: and)
+        y0, x0 = max(0, y - 2), max(0, x - 2)
+        ring = head[y0:y + 3, x0:x + 3].copy()
+        ring[y - y0, x - x0] = False
+        if not ring.any():
+            return False
+        dark = L[y, x] <= np.median(L[y0:y + 3, x0:x + 3][ring]) - LIP_STAND_L
+        more = C[y, x] >= np.median(C[y0:y + 3, x0:x + 3][ring]) + LIP_STAND_C
+        return (dark and more) if both else (dark or more)
+
+    near = has & (cols >= lo - LIP_EDGE) & (cols <= hi + LIP_EDGE) & (lowest > rows) & red
+    for y, x in zip(*np.nonzero(near & (H > LIP_WARM) & (H < LIP_HUES[0]))):
+        near[y, x] = C[y, x] >= LIP_WARM_C and stands_off(y, x)          # a warm lip stands off its cheek
+    inside = near & (cols > lo) & (cols < hi)
+    edge = near & ~inside
+    eight = np.ones((3, 3), bool)
+    # the eyes: unmarked whites inside the face; one LIP_EYE_TALL rows tall or more (not teeth) with a piece beside it
+    # (within LIP_EDGE columns) not reaching below it: the eye's outline
+    eyes = white & (cols > lo) & (cols < hi)
+    ep, en = ndimage.label(eyes, eight)
+    tall, tall_white = [], np.zeros_like(head)
+    for k in range(1, en + 1):
+        ys_, xs_ = np.nonzero(ep == k)
+        if ys_.max() - ys_.min() + 1 >= LIP_EYE_TALL:
+            tall.append((ys_.min(), ys_.max(), xs_.min(), xs_.max()))
+    for t0, t1, x0, x1 in tall:
+        tall_white[t0:t1 + 1, x0:x1 + 1] |= eyes[t0:t1 + 1, x0:x1 + 1]
+    reach = LIP_REACH * (hi - lo + 1)[has[:, 0]].max()
+    # a glasses rim or lower lid: within LIP_EYE_GAP rows under a tall eye's white, a column either side
+    rim = np.zeros_like(head)
+    for k in range(1, LIP_EYE_GAP + 1):
+        down = np.zeros_like(head)
+        down[k:] = tall_white[:-k]
+        rim |= ndimage.binary_dilation(down, np.ones((1, 3), bool))
+
+    def by_an_eye(piece, low, xs):
+        if not tall:
+            return False
+        if any(low <= ey1 and ((xs >= x0 - LIP_EDGE) & (xs <= x1 + LIP_EDGE)).any() for _t, ey1, x0, x1 in tall):
+            return True
+        if (piece & rim).any():
+            return True
+        ex0, ex1 = min(t[2] for t in tall), max(t[3] for t in tall)
+        return low <= min(t[0] for t in tall) or not ((xs >= ex0 - reach) & (xs <= ex1 + reach)).any()
+    reds, _n = ndimage.label(red, eight)
+    sizes = np.bincount(reds.ravel())
+    out = np.zeros_like(head)
+    for pool, is_inside in ((inside, True), (edge, False)):
+        high = np.zeros_like(head)
+        lab_, n = ndimage.label(pool, eight)
+        if not n:
+            continue
+        lows = [int(np.nonzero((lab_ == k).any(1))[0].max()) for k in range(1, n + 1)]
+        for k in range(1, n + 1):
+            piece = lab_ == k
+            py, px_ = np.nonzero(piece)
+            over = False
+            for dk in range(1, LIP_EYE_ROWS + 1):
+                for d in (-1, 0, 1):
+                    yy, xx = py + dk, px_ + d
+                    ok = (yy < white.shape[0]) & (xx >= 0) & (xx < white.shape[1])
+                    if white[yy[ok], xx[ok]].any():
+                        over = True
+            region = np.unique(reds[piece])
+            if over or sizes[region[region > 0]].sum() > LIP_SHARE * head.sum() or by_an_eye(piece, lows[k - 1], px_):
+                continue
+            low = lows[k - 1]
+            if is_inside and low >= top + LIP_LOW * (bottom - top):
+                out |= piece
+            elif (is_inside or low == max(lows)) and low >= top + LIP_HIGH * (bottom - top):
+                high |= piece
+        out |= high             # high in the face: a face looking up
+        if out.any():
+            both, m = ndimage.label(inside | edge, eight)
+            ids = np.unique(both[out])
+            out |= np.isin(both, ids[ids > 0]) & edge
+            break
+    # a small mouth drawn inside the mark: below the eyes, between their outer whites, in the lower face
+    if eyes.any():
+        eys, exs = np.nonzero(eyes)
+        cand = head & red_any & (H <= LIP_WARM) | head & red_any & (H >= LIP_HUES[0])
+        cand &= (rows > eys.max()) & (cols >= exs.min()) & (cols <= exs.max()) & (lowest > rows) \
+            & (rows >= top + LIP_LOW * (bottom - top))
+        for y, x in zip(*np.nonzero(cand)):
+            cand[y, x] = stands_off(y, x, both=True)
+        parts, n = ndimage.label(cand, eight)
+        pieces = [parts == k for k in range(1, n + 1) if (parts == k).sum() <= LIP_PULL]
+        if out.any():
+            touch = ndimage.binary_dilation(out, eight)
+            for piece in pieces:
+                if (piece & touch).any():
+                    out |= piece
+        elif pieces:
+            middle = (exs.min() + exs.max()) / 2
+            out |= min(pieces, key=lambda p: (np.abs(np.nonzero(p)[1] - middle).min(), -np.nonzero(p)[0].max()))
+    return out
 
 
-def lip_colour(rgb, centre, cheek, toned, tone, down, up):
-    """The colours of lip pixels `rgb` (n, 3) on `tone`: `centre` the art's middle skin lightness of their head,
-    `cheek` and `toned` the cheek round the lips (OKLab) on the art and on the tone."""
-    lab = to_oklab(rgb)
-    chroma = np.hypot(lab[:, 1], lab[:, 2])
+def lip_piece(rgb, centre, cheek, toned, tone, down, up):
+    """One piece of lips (n, 3) as one (src/vv_skin_tone_art.py lip_piece): its middle pixel's steps, every pixel its
+    own hue, chroma and lightness offset; the first step whose mean distance from the toned cheek reaches the art's."""
+    lab = to_oklab(rgb.astype(float))
     hue = np.degrees(np.arctan2(lab[:, 2], lab[:, 1])) % 360
-    shaded = to_oklab(shade(lab[:, 0] - centre, tone, down, up).round())[:, 0]
-    base = np.asarray(toned)
-    target = np.linalg.norm(lab - np.asarray(cheek), axis=-1)
-    best, best_d = None, np.full(len(lab), -1.0)
-    done = np.zeros(len(lab), bool)
-    top = np.minimum(base[0] + np.abs(lab[:, 0] - cheek[0]), L_CEIL)
-    # src/vv_skin_tone_art.py _lip_steps: the shaded lightness, darker down to SHADOW_FLOOR, then lighter up to top
-    steps = [np.where(shaded > SHADOW_FLOOR, shaded + (SHADOW_FLOOR - shaded) * k / LIP_STEPS, shaded)
-             for k in range(LIP_STEPS + 1)]
-    steps += [np.where(top > shaded, shaded + (top - shaded) * k / (2 * LIP_STEPS), shaded)
-              for k in range(1, 2 * LIP_STEPS + 1)]
+    chroma = np.hypot(lab[:, 1], lab[:, 2])
+    cheek, base = np.asarray(cheek), np.asarray(toned)
+    ref_L = np.sort(lab[:, 0])[len(lab) // 2]
+    target = np.linalg.norm(lab - cheek, axis=-1).mean()
+    gap = abs(ref_L - cheek[0])
+    shaded = float(to_oklab(shade(np.array([ref_L - centre]), tone, down, up).round())[0, 0])
+    top = min(base[0] + max(gap, target * (1 + LIP_MARGIN)) + ref_L - lab[:, 0].min(), L_CEIL)
+    darker = [shaded + (SHADOW_FLOOR - shaded) * k / LIP_STEPS for k in range(LIP_STEPS + 1)] \
+        if shaded > SHADOW_FLOOR else [shaded]
+    if base[0] >= LIP_LIGHT_FIRST:
+        steps = darker + ([shaded + (top - shaded) * k / (2 * LIP_STEPS) for k in range(1, 2 * LIP_STEPS + 1)]
+                          if top > shaded else [])
+    else:
+        start = min(max(shaded, base[0] + max(LIP_LIFT, gap)), top)
+        steps = [start + (top - start) * k / (2 * LIP_STEPS) for k in range(2 * LIP_STEPS + 1)] + darker
+    best, best_d = None, -1.0
     for out_L in steps:
-        made = oklch_to_rgb(out_L, chroma, hue, 0.0, out_L).round()
-        d = np.linalg.norm(to_oklab(made) - base, axis=-1)
-        take = ~done & ((d >= target - 1e-3) | (d > best_d))
-        best = made if best is None else np.where(take[:, None], made, best)
-        best_d = np.where(take, d, best_d)
-        done |= d >= target - 1e-3
-    return best
+        Ls = np.clip(out_L + lab[:, 0] - ref_L, 0.0, L_CEIL)
+        made = oklch_to_rgb(Ls, chroma, hue, 0.0, Ls).round()
+        d = np.linalg.norm(to_oklab(made) - base, axis=-1).mean()
+        if d >= target * (1 + LIP_MARGIN):
+            return made.astype(np.uint8)
+        if d > best_d:
+            best, best_d = made, d
+    return best.astype(np.uint8)
 
 
 def recolour(a, mask, tone, cell_h=CELL_H, lips=False):
     """Sheet `a` with every skin (mask) pixel's colour replaced by the tone; nothing else is written -- but with
-    `lips` (a head sheet) each head's lips (lip_pixels) are shaded onto the tone in their own color (lip_colour)."""
+    `lips` (a head sheet) each head's lips (lip_pixels) are shaded onto the tone in their own color (lip_piece)."""
     L = to_oklab(a[..., :3])[..., 0]
     out = a.copy()
     for r in range(a.shape[0] // cell_h):
@@ -469,18 +585,20 @@ def recolour(a, mask, tone, cell_h=CELL_H, lips=False):
             own = np.percentile(L[sl][head], 50)
             if own - mid >= HEAD_GAP:
                 centre[head] = own
-            mouth = lip_pixels(a[sl], head) if lips else None
+            mouth = lip_pixels(a[sl], head, sel) if lips else None
             if mouth is not None and mouth.any():
                 mouths.append((mouth, centre[head][0]))
         block[sel, :3] = shade(L[sl][sel] - centre[sel], tone, mid - lo, hi - mid).round().astype(np.uint8)
-        for mouth, middle in mouths:
-            ring = ndimage.binary_dilation(mouth, np.ones((5, 5), bool)) & sel      # the cheek round the lips
-            if not ring.any():
-                continue
-            cheek = np.median(to_oklab(a[sl][ring][:, :3]), 0)
-            toned = np.median(to_oklab(block[ring][:, :3]), 0)
-            block[mouth, :3] = lip_colour(a[sl][mouth][:, :3], middle, cheek, toned, tone, mid - lo, hi - mid) \
-                .round().astype(np.uint8)
+        for lips_, middle in mouths:
+            parts, n = ndimage.label(lips_, np.ones((3, 3), bool))
+            for k in range(1, n + 1):
+                mouth = parts == k
+                ring = ndimage.binary_dilation(mouth, np.ones((5, 5), bool)) & sel & ~lips_   # the cheek round it
+                if not ring.any():
+                    continue
+                cheek = np.median(to_oklab(a[sl][ring][:, :3]), 0)
+                toned = np.median(to_oklab(block[ring][:, :3]), 0)
+                block[mouth, :3] = lip_piece(a[sl][mouth][:, :3], middle, cheek, toned, tone, mid - lo, hi - mid)
         out[sl] = block
     return out
 

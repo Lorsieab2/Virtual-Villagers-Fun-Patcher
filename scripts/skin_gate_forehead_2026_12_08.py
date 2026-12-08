@@ -54,6 +54,8 @@ FORE_BROW = 3          # a piece with marked skin this near above most of it is 
 FORE_WHITE_C = 0.06  # or lighter than FORE_L under the middle skin and at most this colorful (a highlight)
 FORE_GRAY = 0.012      # and at least this colorful: a neutral gray is white or gray hair
 FORE_MORE_C = 0.025    # and at most this much more colorful than the frame's middle skin (more: blond hair)
+FORE_TOUCH_L = 0.18    # a lone speck touching the mark: at most this much darker than the middle skin
+FORE_SPECK = 0.15      # a speck: every unmarked pixel round it at least this much darker
 BROW_HUES = (-90, 15)  # OKLCh hues of the pink and purple brow marks (and the lips' pink): never forehead
 BROW_C = 0.05
 
@@ -115,8 +117,16 @@ def forehead(lc, op, m, big):
         if (ndimage.binary_dilation(piece, N8) & ~op).any():     # at the head's outline: the hair's edge, stays
             continue
         out |= piece
-    return out
-
+    # then a lone light speck touching the mark or the band just put in (a highlight dot left in the hairline, every
+    # unmarked pixel round it FORE_SPECK darker) may be a little darker still (FORE_TOUCH_L)
+    have = m | out
+    ring = np.where(have | ~op, -1.0, L)
+    brightest = ndimage.maximum_filter(ring, footprint=np.array([[1, 1, 1], [1, 0, 1], [1, 1, 1]], bool),
+                                       mode="constant", cval=-1.0)
+    speck = ndimage.binary_dilation(have, N4) & ~have & band & (L >= mid - FORE_TOUCH_L) & (brightest <= L - FORE_SPECK) \
+        & (C >= FORE_GRAY) & (C <= np.median(C[m]) + FORE_MORE_C)
+    speck &= op & above & ~eyes & ~by_eye & ~pink & (C <= FORE_C) & ~SA.hair_region(lc, op, m, eyes)
+    return out | speck
 
 def fix_sheet(game, stem, marks):
     """The sheet's new mark and the pixels put in."""
@@ -132,7 +142,18 @@ def fix_sheet(game, stem, marks):
                 continue
             s = (slice(y, y + ch), slice(x, x + cw))
             add[s] |= forehead(lc[s], op[s], m[s], cw >= 80)
+    add &= ~release_eye_whites(game, stem, a)
     return m | add, a[..., 3], add
+
+
+def release_eye_whites(game, stem, a):
+    """The eye whites the release tests hold the marks to (skin_head_sweep for VV1-VV3, skin_vv45_heads_full for VV4
+    and VV5): a light speck those take for a tiny eye's white is never put in."""
+    if game <= 3:
+        import skin_head_sweep as H
+        return H.eye_whites(E.S.lab(a), a[..., 3] > 0)
+    import skin_vv45_heads_full as F
+    return F.eye_whites(F.S.lab(a), a[..., 3] > 0, F.BIG_PUPIL_MAX if stem.startswith("BigHeads") else F.PUPIL_MAX)
 
 
 def cells(add, game, stem):

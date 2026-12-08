@@ -63,7 +63,9 @@ class Shipped(unittest.TestCase):
         # y 15 x 24), lighter than the frame's middle skin
         m = mark(4, "female_heads00")
         self.assertTrue(all(m[y, x] for y, x in [(12 * 65 + 17, 4 * 40 + 23), (12 * 65 + 15, 5 * 40 + 24)]))
-
+        # and the yellow-green speck of frame 4 (y 16 x 25), a little darker than the forehead rule takes but lighter
+        # than every unmarked pixel round it (the owner's coordinator, 2026-12-08: "take it")
+        self.assertTrue(m[12 * 65 + 16, 4 * 40 + 25])
     def test_white_and_blond_hair_stay_out(self):
         # VV4 old men's heads10 row 25 (white hair) and VV3 women's heads row 28 (blond bangs): the hair over the
         # forehead is not marked
