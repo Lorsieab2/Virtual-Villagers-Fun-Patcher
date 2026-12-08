@@ -72,6 +72,13 @@ SHADOW_SHADING, SHADOW_FLOOR = 1.0, 0.06
 # the art does, so its shadows go deeper by FEATURE_GIVE of what the lit side lost (the owner, 2026-12-07: a mouth as
 # visible against the cheek as in the art).
 FEATURE_GIVE = 0.6
+# A head whose own middle skin lies HEAD_GAP or more above its row's is shaded from its own middle (src/vv_skin_tone_art.py,
+# the same rule and numbers).
+HEAD_GAP, HEAD_JOIN, HEAD_MIN = 0.06, 3, 15
+# The lips on every tone (src/vv_skin_tone_art.py lip_pixels and lip_colour, the same rule and numbers): a head sheet's
+# unmarked red-to-pink lips keep their own hue and chroma and are shaded onto the tone like the features, lifted (dark
+# tones) until they stand off the skin at least as far as on the art.
+LIP_HUES, LIP_C, LIP_LOW, LIP_STEPS = (330.0, 45.0), 0.06, 0.55, 8
 
 
 def sheen_gain(L):
@@ -395,8 +402,53 @@ def shade(offset, tone, down, up):
                         CHROMA_FLOOR * chroma * np.minimum(1.0, out_L / L), L)
 
 
-def recolour(a, mask, tone, cell_h=CELL_H):
-    """Sheet `a` with every skin (mask) pixel's colour replaced by the tone; nothing else is written."""
+def lip_pixels(a, head):
+    """The lips of one head (`head`: its marked pixels, a mask of `a`'s shape): unmarked, opaque, red to pink, at
+    least LIP_C colorful, below LIP_LOW of the head's height, with the mark left and right in their row and below in
+    their column."""
+    lab = to_oklab(a[..., :3])
+    C = np.hypot(lab[..., 1], lab[..., 2])
+    H = np.degrees(np.arctan2(lab[..., 2], lab[..., 1])) % 360
+    ys = np.nonzero(head.any(1))[0]
+    top, bottom = ys.min(), ys.max()
+    cs = np.cumsum(head, 1)
+    inside = (cs > 0) & (cs < head.sum(1, keepdims=True))
+    rows = np.arange(head.shape[0])[:, None]
+    lowest = np.where(head.any(0), head.shape[0] - 1 - np.argmax(head[::-1], 0), -1)[None, :]
+    return (inside & ~head & (a[..., 3] > 0) & (rows >= top + LIP_LOW * (bottom - top)) & (lowest > rows)
+            & (C >= LIP_C) & ((H >= LIP_HUES[0]) | (H <= LIP_HUES[1])))
+
+
+def lip_colour(rgb, centre, cheek, toned, tone, down, up):
+    """The colours of lip pixels `rgb` (n, 3) on `tone`: `centre` the art's middle skin lightness of their head,
+    `cheek` and `toned` the cheek round the lips (OKLab) on the art and on the tone."""
+    lab = to_oklab(rgb)
+    chroma = np.hypot(lab[:, 1], lab[:, 2])
+    hue = np.degrees(np.arctan2(lab[:, 2], lab[:, 1])) % 360
+    shaded = to_oklab(shade(lab[:, 0] - centre, tone, down, up).round())[:, 0]
+    base = np.asarray(toned)
+    target = np.linalg.norm(lab - np.asarray(cheek), axis=-1)
+    best, best_d = None, np.full(len(lab), -1.0)
+    done = np.zeros(len(lab), bool)
+    top = np.minimum(base[0] + np.abs(lab[:, 0] - cheek[0]), L_CEIL)
+    # src/vv_skin_tone_art.py _lip_steps: the shaded lightness, darker down to SHADOW_FLOOR, then lighter up to top
+    steps = [np.where(shaded > SHADOW_FLOOR, shaded + (SHADOW_FLOOR - shaded) * k / LIP_STEPS, shaded)
+             for k in range(LIP_STEPS + 1)]
+    steps += [np.where(top > shaded, shaded + (top - shaded) * k / (2 * LIP_STEPS), shaded)
+              for k in range(1, 2 * LIP_STEPS + 1)]
+    for out_L in steps:
+        made = oklch_to_rgb(out_L, chroma, hue, 0.0, out_L).round()
+        d = np.linalg.norm(to_oklab(made) - base, axis=-1)
+        take = ~done & ((d >= target - 1e-3) | (d > best_d))
+        best = made if best is None else np.where(take[:, None], made, best)
+        best_d = np.where(take, d, best_d)
+        done |= d >= target - 1e-3
+    return best
+
+
+def recolour(a, mask, tone, cell_h=CELL_H, lips=False):
+    """Sheet `a` with every skin (mask) pixel's colour replaced by the tone; nothing else is written -- but with
+    `lips` (a head sheet) each head's lips (lip_pixels) are shaded onto the tone in their own color (lip_colour)."""
     L = to_oklab(a[..., :3])[..., 0]
     out = a.copy()
     for r in range(a.shape[0] // cell_h):
@@ -405,8 +457,30 @@ def recolour(a, mask, tone, cell_h=CELL_H):
         if not sel.any():
             continue
         lo, mid, hi = np.percentile(L[sl][sel], (2, 50, 98))
+        centre = np.full(sel.shape, mid)
+        cols = np.nonzero(sel.any(0))[0]
         block = out[sl]
-        block[sel, :3] = shade(L[sl][sel] - mid, tone, mid - lo, hi - mid).round().astype(np.uint8)
+        mouths = []
+        for run in np.split(cols, np.nonzero(np.diff(cols) > HEAD_JOIN)[0] + 1):
+            head = np.zeros_like(sel)
+            head[:, run[0]:run[-1] + 1] = sel[:, run[0]:run[-1] + 1]
+            if head.sum() < HEAD_MIN:
+                continue
+            own = np.percentile(L[sl][head], 50)
+            if own - mid >= HEAD_GAP:
+                centre[head] = own
+            mouth = lip_pixels(a[sl], head) if lips else None
+            if mouth is not None and mouth.any():
+                mouths.append((mouth, centre[head][0]))
+        block[sel, :3] = shade(L[sl][sel] - centre[sel], tone, mid - lo, hi - mid).round().astype(np.uint8)
+        for mouth, middle in mouths:
+            ring = ndimage.binary_dilation(mouth, np.ones((5, 5), bool)) & sel      # the cheek round the lips
+            if not ring.any():
+                continue
+            cheek = np.median(to_oklab(a[sl][ring][:, :3]), 0)
+            toned = np.median(to_oklab(block[ring][:, :3]), 0)
+            block[mouth, :3] = lip_colour(a[sl][mouth][:, :3], middle, cheek, toned, tone, mid - lo, hi - mid) \
+                .round().astype(np.uint8)
         out[sl] = block
     return out
 

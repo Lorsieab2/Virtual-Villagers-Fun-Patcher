@@ -122,6 +122,22 @@ on men too, where it is the mouth), so nothing else changed.
 
     python scripts/skin_gate_cheeks_highlights_2026_12_07.py --images <folder with "Virtual Villagers - <title>/Images"> [--write]
 
+## The forehead fix (2026-12-08)
+
+The owner, of the Ebony and Porcelain renders of VV1 male_heads row 5 and VV4 female_heads00 row 12: "Theres still
+light pixels in the hairline", with the earlier rule "its better to go up to the hairline and paint instead of trying
+to avoid it". The art draws a light highlight band or light specks on the forehead just under the hair (cream or
+yellow, often lighter than any other skin of the head); the marks left them out, so on a dark tone they stayed pale.
+`scripts/skin_gate_forehead_2026_12_08.py` puts every such pixel between the hair's edge and the eyes in the mark, by
+position: skin-colored and light, in the band just above the face or in the rows over the eyes. Hair stays out: a
+neutral gray (white and gray hair), anything more colorful than the skin (blond hair), the hair joined to the cap,
+a light strand that runs on up into the hair, the hair's edge at the outline; and the eyes and the pink and purple
+brow marks. 3,262 pixels in one pass from the marks as they were (VV1 141, VV2 587, VV3 852, VV4 975, VV5 707).
+`tests/test_skin_gate_forehead.py` holds the owner's two rows and a head row of every game to it, pins the owner's
+pixels, and pins white and blond hair over the forehead as hair.
+
+    python scripts/skin_gate_forehead_2026_12_08.py --images <folder with "Virtual Villagers - <title>/Images"> [--write]
+
 ## Left to the owner
 
 These were found but not changed: either the rule cannot tell them apart from cloth or hair, or they may be

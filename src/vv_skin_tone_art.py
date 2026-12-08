@@ -1,4 +1,4 @@
-"""Skin tones: making a tone's sheet from the player's own game art, with nothing but Pillow.
+﻿"""Skin tones: making a tone's sheet from the player's own game art, with nothing but Pillow.
 
 This is the patcher's own copy of the method (scripts/skin_tone_preview.py is the development tool's, on
 numpy and scipy, which the patcher does not ship with; tests/test_skin_tone_art.py holds the two to the
@@ -67,6 +67,22 @@ SHADOW_SHADING, SHADOW_FLOOR = 1.0, 0.06
 # the art does, so its shadows go deeper by FEATURE_GIVE of what the lit side lost (the owner, 2026-12-07: a mouth as
 # visible against the cheek as in the art).
 FEATURE_GIVE = 0.6
+# A head whose own middle skin lies HEAD_GAP or more above its row's (the row's other frames are mostly shaded neck,
+# back of the head or a darker drawing) is shaded from its own middle, so its cheek is not pushed into the ceiling
+# above its mouth (the owner, 2026-12-08: no head under the art's mouth contrast on Porcelain).  A head is a run of
+# marked columns (HEAD_JOIN) with at least HEAD_MIN wholly marked pixels; every other head is made as before.
+HEAD_GAP, HEAD_JOIN, HEAD_MIN = 0.06, 3, 15
+
+# The lips on every tone (the owner, 2026-12-08: "Make sure the lips in porcelain are visible like the base skin
+# tone!!! Across all skin tones!!!").  The lips stay out of the mark, but a head sheet's lips (lip_pixels: unmarked,
+# red to pink, LIP_HUES in OKLCh degrees, at least LIP_C colorful, below LIP_LOW of the head's height, inside the
+# face) keep their own hue and chroma (the same red or pink on every tone) and take the lightness a skin pixel that far
+# below the middle skin takes on the tone (lip_colour: the features' whole shading).  So on every tone the lips stand
+# off the cheek round them (the mark within two pixels) at least as far as on the art (OKLab distance); where sRGB has
+# no room for the lip's color at that lightness the lip goes darker (LIP_STEPS down to SHADOW_FLOOR), and where even
+# that is not enough (the darkest tones) lighter, at most as far above the toned cheek as it lies below the art's (a
+# red lip lighter than Ebony's skin, as a pale cheek's is darker).  Alpha is kept.
+LIP_HUES, LIP_C, LIP_LOW, LIP_STEPS = (330.0, 45.0), 0.06, 0.55, 8
 
 
 # Porcelain's lightness is shaded like every other tone's (the owner tried Ebony's shading on 2026-12-04, then: "I
@@ -460,9 +476,93 @@ def shade(offset, tone, down, up):
                         CHROMA_FLOOR * c * min(1.0, out_L / L), L)
 
 
-def recolour(sheet, mask: set, tone, cell_h=65, weights=None):
+def _heads(members, w):
+    """The marked pixels of one sheet row split into its heads: runs of marked columns with at most HEAD_JOIN - 1
+    unmarked columns between them (a frame's head is apart from the next one's)."""
+    by_x: dict[int, list[int]] = {}
+    for i in members:
+        by_x.setdefault(i % w, []).append(i)
+    heads, run, last = [], [], None
+    for x in sorted(by_x):
+        if last is not None and x - last > HEAD_JOIN:
+            heads.append(run)
+            run = []
+        run += by_x[x]
+        last = x
+    if run:
+        heads.append(run)
+    return heads
+
+
+def _oklab(rgb):
+    """OKLab (L, a, b) of an 8-bit colour."""
+    hue, c = hue_and_chroma(*rgb)
+    return lightness(*rgb), c * math.cos(math.radians(hue)), c * math.sin(math.radians(hue))
+
+
+def lip_pixels(px, w, head, marked):
+    """The lips of one head (`head`: its marked pixel numbers; `marked`: the sheet's): unmarked, opaque, red to pink
+    (LIP_HUES) and colorful (LIP_C), below LIP_LOW of the head's height, with the mark left and right of them in their
+    row and below them in their column (inside the face, over the chin)."""
+    rows: dict[int, list[int]] = {}
+    lowest: dict[int, int] = {}
+    for i in head:
+        y, x = divmod(i, w)
+        rows.setdefault(y, []).append(x)
+        lowest[x] = max(lowest.get(x, y), y)
+    top, bottom = min(rows), max(rows)
+    out = []
+    for y, xs in rows.items():
+        if y < top + LIP_LOW * (bottom - top):
+            continue
+        for x in range(min(xs) + 1, max(xs)):
+            i = y * w + x
+            if i in marked or px[i][3] == 0 or lowest.get(x, -1) <= y:
+                continue
+            hue, c = hue_and_chroma(*px[i][:3])
+            if c >= LIP_C and (hue >= LIP_HUES[0] or hue <= LIP_HUES[1]):
+                out.append(i)
+    return out
+
+
+def _lip_steps(shaded, top):
+    """The lightnesses a lip tries, in order: its shaded one, then darker in LIP_STEPS down to SHADOW_FLOOR, then
+    lighter in 2 x LIP_STEPS up to `top`."""
+    out = [shaded + (SHADOW_FLOOR - shaded) * k / LIP_STEPS for k in range(LIP_STEPS + 1)] if shaded > SHADOW_FLOOR \
+        else [shaded]
+    if top > shaded:
+        out += [shaded + (top - shaded) * k / (2 * LIP_STEPS) for k in range(1, 2 * LIP_STEPS + 1)]
+    return out
+
+
+def lip_colour(rgb, centre, cheek, toned, tone, down, up):
+    """The 8-bit colour of lip pixel `rgb` on tone `tone`: `centre` the art's middle skin lightness of its head;
+    `cheek` and `toned` the cheek round the lips (OKLab) on the art and on the tone; `down`, `up` as shade()'s.  Its
+    hue and chroma are the lip's own (the same red or pink on every tone); its lightness a skin pixel's that far below
+    the middle (the features' whole shading).  It must stand off the toned cheek at least as far as the lip stands
+    off the art's (OKLab distance): where sRGB has no room for the lip's color at that lightness, it goes darker, down
+    to SHADOW_FLOOR, and where even that is not enough (the darkest tones) lighter, up to as far above the toned cheek
+    as the lip lies below the art's, to the first lightness that does (_lip_steps; or the one that gets farthest)."""
+    L, a, b = _oklab(rgb)
+    hue, c = hue_and_chroma(*rgb)
+    shaded = lightness(*shade(L - centre, tone, down, up))
+    target = math.dist((L, a, b), cheek)
+    top = min(toned[0] + abs(L - cheek[0]), L_CEIL)
+    best, best_d = None, -1.0
+    for out_L in _lip_steps(shaded, top):
+        made = oklch_to_rgb(out_L, c, hue, 0.0, out_L)
+        d = math.dist(_oklab(made), toned)
+        if d >= target - 1e-3:
+            return made
+        if d > best_d:
+            best, best_d = made, d
+    return best
+
+
+def recolour(sheet, mask: set, tone, cell_h=65, weights=None, lips=False):
     """The sheet's pixels with every skin pixel's colour replaced by the tone; alpha and every other pixel
-    exactly as they were.  Returns a new list of (r, g, b, a).
+    exactly as they were -- but with `lips` (a head sheet) each head's lips (lip_pixels) are shaded onto the tone in
+    their own color (lip_colour).  Returns a new list of (r, g, b, a).
 
     `weights` ({pixel: 1..254}, the owner's soft-edged "Paths" cuts, 2026-11-30): a pixel listed there gets only
     that share of the tone over the game's own colour (weight/255), as the GIMP workbench shows a part-painted
@@ -484,12 +584,45 @@ def recolour(sheet, mask: set, tone, cell_h=65, weights=None):
         ordered = sorted(light[px[i][:3]] for i in solid)
         lo, mid, hi = (_percentile(ordered, q) for q in (2, 50, 98))
         made = {rgb: shade(L - mid, tone, mid - lo, hi - mid) for rgb, L in light.items()}
+        lifted = {}
+        mouths = []
+        solid_set = set(solid)
+        for head in _heads(members, w):
+            mine = [light[px[i][:3]] for i in head if i in solid_set]
+            if len(mine) < HEAD_MIN:
+                continue
+            own = _percentile(sorted(mine), 50)
+            centre = mid
+            if own - mid >= HEAD_GAP:
+                centre = own
+                cache = {}
+                for i in head:
+                    rgb = px[i][:3]
+                    if rgb not in cache:
+                        cache[rgb] = shade(light[rgb] - own, tone, mid - lo, hi - mid)
+                    lifted[i] = cache[rgb]
+            if lips:
+                mouth = lip_pixels(px, w, head, mask)
+                if mouth:
+                    mouths.append((mouth, centre))
         for i in members:
-            toned = made[px[i][:3]]
+            toned = lifted.get(i) or made[px[i][:3]]
             share = weights.get(i, 255)
             if share < 255:
                 toned = tuple(int(round((t * share + o * (255 - share)) / 255)) for t, o in zip(toned, px[i][:3]))
             out[i] = toned + (px[i][3],)
+        for mouth, centre in mouths:
+            # the cheek round the lips: the mark within two pixels of them
+            ring = {j for i in mouth for dy in range(-2, 3) for dx in range(-2, 3) for j in [i + dy * w + dx]
+                    if j in mask}
+            if not ring:
+                continue
+            cheek = [_oklab(px[j][:3]) for j in ring]
+            toned = [_oklab(out[j][:3]) for j in ring]
+            cheek = tuple(_median([v[k] for v in cheek]) for k in range(3))
+            toned = tuple(_median([v[k] for v in toned]) for k in range(3))
+            for i in mouth:
+                out[i] = lip_colour(px[i][:3], centre, cheek, toned, tone, mid - lo, hi - mid) + (px[i][3],)
     return out
 
 
@@ -550,7 +683,8 @@ def tone_sheet(game: int, spec: dict, sheet, tone: int, mask: set | None = None)
     """The pixels of tone `tone`'s (1..TONE_COUNT) copy of a sheet."""
     if mask is None:
         mask = mask_for(game, spec, sheet)
-    return recolour(sheet, mask, vv_skin_tones.TONE_TABLE[tone - 1], spec["cell"][1])
+    return recolour(sheet, mask, vv_skin_tones.TONE_TABLE[tone - 1], spec["cell"][1],
+                    lips=spec["kind"] == "heads")
 
 
 def spec_named(game: int, name: str) -> dict | None:
@@ -660,7 +794,8 @@ def write_tone_sheets(game: int, images: Path, out: Path, edits=None, tones=None
                 if mask is None:
                     mask = mask_for(game, spec, sheet)
                 skin = mask
-            pixels = recolour(sheet, skin, vv_skin_tones.TONE_TABLE[tone - 1], spec["cell"][1], soft)
+            pixels = recolour(sheet, skin, vv_skin_tones.TONE_TABLE[tone - 1], spec["cell"][1], soft,
+                              lips=spec["kind"] == "heads")
             name = installed_name(tone, spec["name"])
             write_rgba(out / name, sheet[0], sheet[1], pixels)
             written.append(name)
@@ -671,10 +806,11 @@ def write_tone_sheets(game: int, images: Path, out: Path, edits=None, tones=None
 
 # ---- at patch time (vv_fun_patcher._write_skin_tone_sheets) --------------------------------------------------
 STAMP = "vvfp-skin-tones.json"      # in Images: what the sheets there were made from, so a second patch is quick
-MAKER = 7                           # raised whenever the sheets this file makes change (3: soft-edged cuts;
+MAKER = 8                           # raised whenever the sheets this file makes change (3: soft-edged cuts;
                                     # 4: Porcelain shaded like Ebony; 5: Porcelain #fbe3d7 with pink shadows,
                                     # its own shading again, 2026-12-04; 6: Ebony's lit skin softly capped;
-                                    # 7: every tone keeps the art's whole dark shading, 2026-12-07)
+                                    # 7: every tone keeps the art's whole dark shading, 2026-12-07;
+                                    # 8: a head shaded from its own middle, the lips follow the tone, 2026-12-08)
 PREFIX = "vvfp_skin_"               # every file this makes (installed_name); no game has a file named so
 
 

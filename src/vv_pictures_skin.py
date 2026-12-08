@@ -191,5 +191,6 @@ class Toner:
                                                                     _pixels(image, 0, image.height)))
                 first, last = top * w, bottom * w
                 skin = {i - first for i in self._rule[key] if first <= i < last}
-        made = art.recolour((w, bottom - top, own), skin, tones.TONE_TABLE[tone - 1], ch, soft)
+        made = art.recolour((w, bottom - top, own), skin, tones.TONE_TABLE[tone - 1], ch, soft,
+                            lips=spec["kind"] == "heads")
         copy.data[top * w * 4:bottom * w * 4] = bytes(v for px in made for v in px)

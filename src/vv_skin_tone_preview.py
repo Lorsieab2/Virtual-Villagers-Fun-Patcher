@@ -110,7 +110,8 @@ def _cells(game: int, images: Path, name: str, col: int, row: int, edits) -> lis
         skin = mask if skin is None else skin
         here = {i - first for i in skin if first <= i < last}
         weights = {i - first: share for i, share in soft.items() if first <= i < last}
-        made = vv_skin_tone_art.recolour(sheet, here, vv_skin_tones.TONE_TABLE[tone - 1], h, weights)
+        made = vv_skin_tone_art.recolour(sheet, here, vv_skin_tones.TONE_TABLE[tone - 1], h, weights,
+                                         lips=_spec(game, name)["kind"] == "heads")
         out.append(_image(width, h, made).sub(col * w, 0, w, h))
     return out
 

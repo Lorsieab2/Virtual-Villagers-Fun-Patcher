@@ -1,4 +1,4 @@
-"""Skin tones: the patcher's own way of making a tone's sheet (src/vv_skin_tone_art.py, Pillow only).
+﻿"""Skin tones: the patcher's own way of making a tone's sheet (src/vv_skin_tone_art.py, Pillow only).
 
 On made-up sheets (no game's art is needed, and none is in the repository):
   * the mask takes the face, the neck's deeper shade and the bare arm, and leaves the hair, the eyes, the
@@ -13,6 +13,7 @@ On made-up sheets (no game's art is needed, and none is in the repository):
 """
 from __future__ import annotations
 
+import math
 import sys
 import tempfile
 import unittest
@@ -152,6 +153,57 @@ class Tones(unittest.TestCase):
         self.assertEqual(seen, sorted(seen, reverse=True))
 
 
+class Lips(unittest.TestCase):
+    """The owner, 2026-12-08: "Make sure the lips in porcelain are visible like the base skin tone!!! Across all skin
+    tones!!!"  On a head sheet the lips stay out of the mark but follow the tone: they stand off the cheek at least
+    as far as on the art (OKLab distance), keep their own red, and on the light tones are darker than the cheek as on
+    the art (a dark tone with no room below lifts them); nothing else unmarked changes, and a body sheet is made as
+    before."""
+
+    def setUp(self):
+        self.sheet = head_sheet()
+        self.mask = art.skin_mask(self.sheet, True)
+        w = self.sheet[0]
+        self.lips = {y * w + x for y in range(25, 27) for x in range(17, 22)}
+        self.cheek = 22 * w + 15
+
+    def test_the_lips_are_found(self):
+        self.assertTrue(self.lips <= {i for i in range(len(self.sheet[2])) if self.sheet[2][i][:3] == LIPS})
+        w = self.sheet[0]
+        head = [i for i in self.mask if i // w < 65 and i % w < 40]
+        self.assertEqual(set(art.lip_pixels(self.sheet[2], w, head, self.mask)), self.lips)
+
+    def test_on_every_tone_the_lips_stand_off_the_cheek_as_on_the_art(self):
+        _, _, px = self.sheet
+        lip = next(iter(sorted(self.lips)))
+        before = math.dist(art._oklab(px[lip][:3]), art._oklab(px[self.cheek][:3]))
+        for tone in tones.TONE_TABLE:
+            with self.subTest(tone=tone[0]):
+                made = art.recolour(self.sheet, self.mask, tone, lips=True)
+                after = math.dist(art._oklab(made[lip][:3]), art._oklab(made[self.cheek][:3]))
+                # (this made-up lip is far darker and redder than the games' own: within LIP_STEPS' reach of it)
+                self.assertGreaterEqual(after, 0.9 * before)
+                if tone[2] >= 0.7:
+                    self.assertLess(art.lightness(*made[lip][:3]), art.lightness(*made[self.cheek][:3]))
+                hue, _c = art.hue_and_chroma(*made[lip][:3])
+                self.assertAlmostEqual(hue, art.hue_and_chroma(*px[lip][:3])[0], delta=3)
+
+    def test_only_the_skin_and_the_lips_change(self):
+        _, _, px = self.sheet
+        w = self.sheet[0]
+        lips = {i + row * 65 * w + col * 40 for i in self.lips for row in range(2) for col in range(7)}
+        for tone in tones.TONE_TABLE:
+            made = art.recolour(self.sheet, self.mask, tone, lips=True)
+            self.assertEqual({i for i, (a, b) in enumerate(zip(px, made)) if a != b} - self.mask, lips, tone[0])
+            self.assertTrue(all(a[3] == b[3] for a, b in zip(px, made)))
+
+    def test_a_body_sheet_has_no_lips(self):
+        sheet = body_sheet()
+        mask = art.skin_mask(sheet, False)
+        self.assertEqual(art.recolour(sheet, mask, tones.TONE_TABLE[9]),
+                         art.recolour(sheet, mask, tones.TONE_TABLE[9], lips=False))
+
+
 @unittest.skipUnless(HAVE_PIL, "Pillow is missing")
 class Files(unittest.TestCase):
     def game(self):
@@ -175,7 +227,7 @@ class Files(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in images.iterdir()), ["male_heads.png"])
         with Image.open(root / "out" / "vvfp_skin_05_male_heads.png") as made:
             got = list(made.convert("RGBA").getdata())
-        self.assertEqual(got, art.recolour(sheet, art.skin_mask(sheet, True), tones.TONE_TABLE[4]))
+        self.assertEqual(got, art.recolour(sheet, art.skin_mask(sheet, True), tones.TONE_TABLE[4], lips=True))
 
     def test_at_patch_time_the_sheets_are_made_once_and_taken_out_with_the_row(self):
         """vv_fun_patcher._write_skin_tone_sheets: made in the patched game's own Images folder from the pictures
@@ -300,8 +352,8 @@ class TheSameAsTheTool(unittest.TestCase):
             mine = art.skin_mask(sheet, heads)
             self.assertEqual(mine, set(np.flatnonzero(theirs.ravel()).tolist()))
             for n, tone in enumerate(core.TONES):
-                ref = core.recolour(a, theirs, tone)
-                got = np.array(art.recolour(sheet, mine, tones.TONE_TABLE[n]), np.uint8).reshape(h, w, 4)
+                ref = core.recolour(a, theirs, tone, lips=heads)
+                got = np.array(art.recolour(sheet, mine, tones.TONE_TABLE[n], lips=heads), np.uint8).reshape(h, w, 4)
                 self.assertLessEqual(int(np.abs(got.astype(int) - ref.astype(int)).max()), 1, tone[4])
 
     def test_the_numbers_are_the_tools(self):
@@ -313,7 +365,8 @@ class TheSameAsTheTool(unittest.TestCase):
         for name in ("CORE", "SHADOW", "HIGHLIGHT", "CAP_MARGIN", "CAP_MIN", "CAP_MAX", "MIN_BLOB", "GROW", "MAX_SHEEN",
                      "EDGE_REACH", "CLOTH_REACH", "BODY_FLOOR", "BLUSH_FLOOR", "ALIKE_STEPS", "ALIKE_HUE", "ALIKE_SAT", "ALIKE_DARKER",
                      "ALIKE_LIGHTER", "L_FLOOR", "L_CEIL", "GIVE", "SHADING", "CHROMA_FLOOR", "SHADOW_CHROMA",
-                     "SHADOW_SHADING", "SHADOW_FLOOR", "FEATURE_GIVE"):
+                     "SHADOW_SHADING", "SHADOW_FLOOR", "FEATURE_GIVE", "HEAD_GAP", "HEAD_JOIN", "HEAD_MIN",
+                     "LIP_HUES", "LIP_C", "LIP_LOW", "LIP_STEPS"):
             with self.subTest(number=name):
                 self.assertEqual(getattr(art, name), getattr(core, name))
 
