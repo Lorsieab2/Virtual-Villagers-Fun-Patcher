@@ -75,6 +75,28 @@ Every tone layer follows `mask.png` whole, and the manifest is pinned again.
 
     python scripts/skin_release_gate.py --images <folder with "Virtual Villagers - <title>/Images"> [--write]
 
+## The eye fix (2026-12-07)
+
+The numeric audit of every head sheet (untoned light pixels in skin, toned eye whites, brows or lips, toned hair
+or cloth, part shares) found whole eyes toned as skin: a brown iris and the gray shading of an eye white were
+marked, so in Ebony an eye read as a white ring or crescent round a dark blob. It was worst on the VV4 and VV5
+BigHeads (about 2,000 to 2,400 pixels a sheet) and touched every head sheet of VV1-VV5 (45 to 270 pixels a sheet),
+1,866 frames in all. `skin_anatomy.eye_whites` needs the white to touch the pupil itself, and a brown iris often
+lies between them.
+
+`scripts/skin_gate_eyes_2026_12_07.py` takes each frame's whole eye out of the mark: the pupil, its iris, its
+white (touching the iris on the pupil's rows, near it) and, on BigHeads, one round of the white's gray shading.
+A pupil with no white beside it, or not sitting in the face, is no eye. Lit cream skin beside an eye stays skin.
+VV2 man 5's white forehead patch (owner-ruled skin) is skipped. Only mark pixels come out, every tone layer
+follows `mask.png` whole, and the manifest is pinned again.
+
+    python scripts/skin_gate_eyes_2026_12_07.py --images <folder with "Virtual Villagers - <title>/Images"> [--write]
+
+Found by the same audit and left to the owner (below): toned mauve lips on VV5 BigHeads10 row 3 and BigHeads00
+row 13; toned brows on VV5 BigHeads00 row 16 (woman) and VV4 BigHeads10 row 20 (gray brows); untoned blush dots
+on VV5 female_heads00 row 9 frames 0-3; VV3 male_heads row 6 frames 4-5, the white outline above the eyes under
+the headband left untoned.
+
 ## Left to the owner
 
 These were found but not changed: either the rule cannot tell them apart from cloth or hair, or they may be
