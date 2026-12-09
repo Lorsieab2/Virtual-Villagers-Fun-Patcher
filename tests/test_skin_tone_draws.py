@@ -652,7 +652,13 @@ class _Base:
 
 VV3 = dict(alloc=0x46EC93, grid=0x40AF90, one=0x40AF10, sheets=0x4AAE60, slots=0x59E110 + 0x127C20,
            slot_at=(0x10, 0x18, 0x00, 0x08, 0x14, 0x1C, 0x04, 0x0C), village=0x42E5E0, thunk=0x409FB0,
-           entry=0x4093A0, renderer=0x58F6F8)
+           entry=0x4093A0, renderer=0x58F6F8,
+           # the held baby: carrying.png (id 0x71, 13 x 4) kept at manager + 0x127C44; the carried-item draw (the
+           # record's item +0xF20, the litter +0xE90) through the world draw; the Details portrait's three draws of
+           # cell 3 (ESI the record, gated by the expecting field +0xE8C).
+           manager=0x59E110, carry_slot=0x59E110 + 0x127C44, carry_desc=0x4A95A0 + 0x71 * 0x30, carry_entry=0x45F7E0,
+           carry_item=0xF20, litter=0xE90, carrying=0xE8C, world_draw=0x42E510, detail_draw=0x409FC0,
+           detail_sites=(0x456B56, 0x456B80, 0x456BAB))
 SHEETS3 = ("female_heads.png", "female_heads_old.png", "female_bodies", "female_actions", "male_heads.png",
            "male_heads_old.png", "male_bodies", "male_actions")
 GRIDS3 = ((0, 0, 8, 30), (0, 0, 8, 30), (2, 3, 32, 30), (1, 3, 17, 30)) * 2
@@ -672,11 +678,85 @@ class Draws3:
             p.put32(VV3["slots"] + VV3["slot_at"][k], sheet)
             self.own.append(sheet)
         self.built, self.fail_load = [], False
+        self.own_carrying = p.alloc(0x40)       # carrying.png, as the manager keeps it
+        p.put32(VV3["carry_slot"], self.own_carrying)
+        self.drawn = []
         p.stub(VV3["alloc"], lambda p: (p.alloc(0x34), 0))
         p.stub(VV3["grid"], lambda p: self._construct(p, 6))
         p.stub(VV3["one"], lambda p: self._construct(p, 3))
+        p.stub(VV3["world_draw"], self._world_draw)
+        p.stub(VV3["detail_draw"], self._detail_draw)
         p.export("VvfpStartup", start_as, 0)
         self.images = p.exe_path.decode().rsplit("\\", 1)[0] + "\\Images\\"
+
+    def _world_draw(self, p):
+        """The world draw the carried item calls: thiscall(sheet, x, y, cell, scale)."""
+        self.drawn.append((p.arg(0), p.arg(3), p.u32(VV3["carry_slot"]), p.reg("ecx")))
+        return 0, 0x14
+
+    def _detail_draw(self, p):
+        """The Details portrait's draw: thiscall(sheet, x, y, cell, scale, 1)."""
+        self.drawn.append((p.arg(0), p.arg(3), [p.arg(i) for i in range(1, 6)], p.reg("ecx")))
+        return 0, 0x18
+
+    def carrying_picture(self, tone: int) -> None:
+        self.g.disk.files[(self.images + f"vvfp_skin_{tone:02d}_carrying.png").lower()] = b"png"
+
+    def carrier(self, tone: int, i: int = 3, conceived: bool = True, carrying: int = 1, litter: int = 1):
+        record = self.villager(tone, i)
+        p = self.p
+        p.put32(record + VV3["carrying"], carrying)
+        p.put32(record + VV3["litter"], litter)
+        p.put32(record + VV3["carry_item"], BABY)
+        held = 0
+        if conceived:
+            self.g.later()
+            held = p.export("VvfpSkinToneConceived", 3, record, 0)
+            assert 1 <= held <= 10 or held == GAMES_OWN, held
+        return record, held
+
+    def carry(self, record: int, item: int | None = None) -> list:
+        """The village's carried-item draw entered for `record`; (sheet, cell) of each of its draws."""
+        p = self.p
+        if item is not None:
+            p.put32(record + VV3["carry_item"], item)
+        esp = STACK_TOP - 0x4000
+        stop = VV3["carry_entry"] + 0xAA        # the nops after its `ret 0xC`: a return address that is no code
+        for i, value in enumerate((stop, record, 120, 212)):
+            p.put32(esp + 4 * i, value)
+        self.drawn.clear()
+        self.g.later()
+        for name, value in (("esp", esp), ("ecx", VV3["manager"]), ("esi", 0x11111111), ("ebx", 0x22222222),
+                            ("edi", 0x33333333), ("ebp", 0x44444444)):
+            p.set_reg(name, value)
+        p.run(VV3["carry_entry"], stop)
+        assert p.reg("esp") == esp + 0x10, "the draw's arguments were not popped once"
+        assert (p.reg("esi"), p.reg("ebx"), p.reg("edi"), p.reg("ebp")) == (0x11111111, 0x22222222, 0x33333333,
+                                                                          0x44444444)
+        assert p.u32(VV3["carry_slot"]) == self.own_carrying, "the manager's carrying sheet was not put back"
+        for sheet, _, then, ecx in self.drawn:
+            assert ecx == VV3["renderer"] and then == sheet
+        return [(sheet, cell) for sheet, cell, _, _ in self.drawn]
+
+    def detail(self, site: int, record: int, sheet: int, cell: int = BABY) -> int:
+        """A Details portrait's `call` of the draw as the game reaches it; the sheet the draw then got."""
+        p = self.p
+        esp = STACK_TOP - 0x4000
+        args = [sheet, 0x78, 0xFD, cell, 0xC8, 1]
+        for i, value in enumerate(args):
+            p.put32(esp + 4 * i, value)
+        self.drawn.clear()
+        self.g.later()
+        for name, value in (("esp", esp), ("esi", record), ("ecx", 0x0C0C0C0C), ("ebx", 0x11111111),
+                            ("edi", 0x22222222), ("ebp", 0x33333333)):
+            p.set_reg(name, value)
+        p.run(site, site + 5)
+        assert p.reg("esp") == esp + 0x18, "the draw's arguments were not popped once"
+        assert (p.reg("esi"), p.reg("ebx"), p.reg("edi"), p.reg("ebp")) == (record, 0x11111111, 0x22222222, 0x33333333)
+        assert len(self.drawn) == 1
+        got, got_cell, rest, ecx = self.drawn[0]
+        assert ecx == 0x0C0C0C0C and got_cell == cell and rest == args[1:], "the draw's own arguments changed"
+        return got
 
     def _construct(self, p, count: int):
         obj = p.reg("ecx")
@@ -860,12 +940,130 @@ class TheSecretCity(unittest.TestCase):
                 self.assertNotIn(t.village(record, t.own[0]), t.own)
                 self.assertNotIn(t.thunk(record, t.own[0]), t.own)
                 self.assertEqual(t.village(record, t.own[2]), t.own[2])
+                for tone in range(1, 11):
+                    t.carrying_picture(tone)
+                mother, held = t.carrier(6, i=5)
+                drawn = t.carry(mother)
+                self.assertEqual(drawn[0][0] == t.own_carrying, held == GAMES_OWN)
+                self.assertEqual(t.detail(VV3["detail_sites"][0], mother, t.own_carrying), drawn[0][0])
+
+    # ---- the held baby (the owner, 2026-12-08: "make sure all the babies have the appropriate skin color too") ----
+
+    def test_the_held_babys_draws_are_the_games_own(self):
+        """0x45F7E0 begins `mov eax, [esp+4]; push esi`, reads the item at +0xF20 and draws an item below 0x34 from
+        the manager's +0x127C44 with the item as the cell, twins and triplets again by the litter; the Details
+        portrait's three calls draw cell 3 from the same sheet after testing the expecting field; carrying.png's
+        description is one file, 13 x 4."""
+        pe = pefile.PE(data=stock_exe(3))
+        image, base = pe.get_memory_mapped_image(), pe.OPTIONAL_HEADER.ImageBase
+        entry = image[VV3["carry_entry"] - base:VV3["carry_entry"] - base + 0xA8]
+        self.assertEqual(entry[:11], bytes.fromhex("8b44240456") + b"\x8b\xb0" + struct.pack("<I", VV3["carry_item"]))
+        self.assertEqual(entry.count(struct.pack("<I", 0x127C44)), 3, "three reads of the manager's carrying sheet")
+        self.assertEqual(entry.count(struct.pack("<I", VV3["litter"])), 2)
+        self.assertEqual(entry.count(b"\xe8" + struct.pack("<i", VV3["world_draw"] - (VV3["carry_entry"] + 0x49 + 5))),
+                         1, "the first world draw")
+        for site in VV3["detail_sites"]:
+            with self.subTest(site=hex(site)):
+                self.assertEqual(image[site - base:site - base + 5],
+                                 b"\xE8" + struct.pack("<i", VV3["detail_draw"] - (site + 5)))
+                block = image[site - base - 0x1D:site - base]
+                self.assertIn(b"\x6a\x03", block, "cell 3")
+                self.assertIn(struct.pack("<I", VV3["carry_slot"]), block, "the manager's carrying sheet")
+        gate = image[VV3["detail_sites"][0] - base - 0x30:VV3["detail_sites"][0] - base]
+        self.assertIn(b"\x8b\x86" + struct.pack("<I", VV3["carrying"]), gate, "mov eax, [esi + 0xE8C]")
+        fields = struct.unpack_from("<12I", image, VV3["carry_desc"] - base)
+        name = image[fields[1] - base:fields[1] - base + 16].split(b"\0")[0]
+        self.assertEqual((fields[0], name, fields[2], fields[3], fields[5]), (0x71, b"carrying.png", 13, 4, 0))
+        loader = image[0x45C7F9 - base:0x45C7F9 - base + 6]
+        self.assertEqual(loader, b"\x89\x86" + struct.pack("<I", 0x127C44), "the loader keeps it there")
+
+    def test_installs_the_held_babys_sites(self):
+        t = Draws3()
+        self.assertEqual(t.p.export("VvfpSkinToneDrawn", 3), 1)
+        self.assertEqual(t.p.read(VV3["carry_entry"], 1), b"\xE9")
+        for site in VV3["detail_sites"]:
+            self.assertEqual(t.p.read(site, 1), b"\xE8")
+            self.assertNotEqual(t.p.read(site, 5), b"\xE8" + struct.pack("<i", VV3["detail_draw"] - (site + 5)))
+
+    def test_the_held_babys_sites_all_or_nothing(self):
+        sites = [(VV3["carry_entry"], bytes.fromhex("8b44240456"))] + [
+            (va, b"\xE8" + struct.pack("<i", VV3["detail_draw"] - (va + 5))) for va in VV3["detail_sites"]]
+        for va, _ in sites:
+            exe = bytearray(stock_exe(3))
+            pe = pefile.PE(data=bytes(exe))
+            exe[pe.get_offset_from_rva(va + 4 - 0x400000)] ^= 0xFF
+            t = Draws3(bytes(exe))
+            with self.subTest(site=hex(va)):
+                self.assertEqual(t.p.export("VvfpSkinToneDrawn", 3), 0)
+                self.assertEqual(t.p.read(VV3["village"], 5), VILLAGE_STOCK)
+                for other, stock in sites:
+                    if other != va:
+                        self.assertEqual(t.p.read(other, 5), stock)
+
+    def test_the_held_baby_is_drawn_in_its_own_tone(self):
+        t = Draws3()
+        for tone in range(1, 11):
+            t.carrying_picture(tone)
+        record, held = t.carrier(2, litter=3)
+        drawn = t.carry(record)
+        self.assertEqual(len(drawn), 3, "the baby and two more of the litter")
+        self.assertEqual([cell for _, cell in drawn], [BABY] * 3)
+        sheets = {sheet for sheet, _ in drawn}
+        self.assertEqual(len(sheets), 1, "triplets are alike")
+        if held == GAMES_OWN:
+            self.assertEqual(sheets, {t.own_carrying}, "a baby of Default/Base Game: the game's own art")
+            return
+        self.assertNotIn(t.own_carrying, sheets)
+        self.assertEqual(t.built, [(f"vvfp_skin_{held:02d}_carrying.png", 13, 4)],
+                         "the baby's own tone (not the carrier's), built once by the game's own description")
+        seen = {t.detail(site, record, t.own_carrying) for site in VV3["detail_sites"]}
+        self.assertEqual(seen, sheets, "the Details portrait: the same baby")
+        self.assertEqual(t.carry(record), drawn, "the same sheet every time")
+        self.assertEqual(len(t.built), 1)
+
+    def test_the_held_baby_is_chosen_on_first_sight(self):
+        t = Draws3()
+        for tone in range(1, 11):
+            t.carrying_picture(tone)
+        record, _ = t.carrier(6, conceived=False, litter=2)
+        self.assertEqual(t.p.export("VvfpSkinTonePending", 3, record), 0)
+        drawn = t.carry(record)
+        held = t.p.export("VvfpSkinTonePending", 3, record)
+        self.assertTrue(1 <= held <= 10, "chosen and kept")
+        self.assertEqual(len({sheet for sheet, _ in drawn}), 1, "twins are alike")
+        self.assertEqual(t.built, [(f"vvfp_skin_{held:02d}_carrying.png", 13, 4)])
+        self.assertEqual(t.p.export("VvfpSkinToneGet", 3, record), 6, "the carrier's own tone is untouched")
+        self.assertEqual(t.carry(record), drawn)
+
+    def test_the_games_own_carrying_otherwise(self):
+        t = Draws3()
+        record, _ = t.carrier(4)
+        self.assertEqual(t.carry(record), [(t.own_carrying, BABY)], "no picture of the baby's tone")
+        self.assertEqual(t.detail(VV3["detail_sites"][0], record, t.own_carrying), t.own_carrying)
+        t = Draws3()
+        for tone in range(1, 11):
+            t.carrying_picture(tone)
+        fruit, _ = t.carrier(5, i=4, conceived=False, carrying=0)
+        self.assertEqual(t.carry(fruit, item=7), [(t.own_carrying, 7)], "a carried item that is no baby")
+        self.assertEqual(t.carry(fruit, item=BABY), [(t.own_carrying, BABY)],
+                         "item 3 with no baby's tone kept and nobody expecting: nothing is chosen")
+        self.assertEqual(t.p.export("VvfpSkinTonePending", 3, fruit), 0)
+        other = t.p.alloc(0x40)
+        mother, held = t.carrier(8, i=6)
+        self.assertEqual(t.detail(VV3["detail_sites"][1], mother, other), other, "a sheet that is not carrying.png")
+        self.assertEqual(t.detail(VV3["detail_sites"][1], mother, t.own_carrying, cell=4), t.own_carrying)
+        nobody = t.g.record(40)
+        t.p.put32(nobody + VV3["carry_item"], BABY)
+        t.p.put32(nobody + VV3["carrying"], 1)
+        self.assertEqual(t.carry(nobody), [(t.own_carrying, BABY)], "a record nobody holds")
+        self.assertEqual(t.built, [])
 
 
 # ---- A New Home and The Lost Children -------------------------------------------------------------
 
 ENGINE_STOCK = bytes.fromhex("33c056578b7c241c")    # +7 of each engine draw: xor eax,eax; push esi; push edi; mov edi,[esp+0x1c]
 GREY_HAIR_ENTRY = bytes.fromhex("83ec108b542424")   # its first two instructions: "VVFP VV1 Grey Hair.dll"'s splice
+CELL_STOCK = bytes.fromhex("83ec1033c0")            # each cell draw's entry: sub esp, 0x10; xor eax, eax
 OLD = {
     1: dict(pool=0x48B614, size=0x3E034, order=0x3DBDC, stride=0x3D8, alloc=0x44AF03, grid=0x40A0F0, one=0x40A070,
             engines=(0x408AF0, 0x408740), thunks=(0x409410, 0x4093C0), text_end=0x456580,
@@ -873,14 +1071,21 @@ OLD = {
             sheets=((0x3DFF4, "female_heads.png", 0, 0, 7, 20), (0x3DFE4, "female_bodies", 2, 2, 32, 20),
                     (0x3DFEC, "female_actions", 1, 2, 9, 20), (0x3DFF8, "male_heads.png", 0, 0, 7, 20),
                     (0x3DFE8, "male_bodies", 2, 2, 32, 20), (0x3DFF0, "male_actions", 1, 2, 9, 20)),
-            details=0x43741B + 5, village=0x437AA8 + 5, map=(0x438A0E + 5, "pointer"), outside=0x4249A0),
+            details=0x43741B + 5, village=0x437AA8 + 5, map=(0x438A0E + 5, "pointer"), outside=0x4249A0,
+            # the held baby: carrying.png (15 x 1) at gameobj + 0x3E000; the cell draws 0x4087B0 (thunk 0x4093D0,
+            # "VVFP Golden Mushroom.dll"'s) and 0x408BA0 (thunk 0x409420); the expecting field +0x358; the returns
+            # of a baby's draw in the Details portrait, of a carried item in the village and of one on the map.
+            carry_slot=0x3E000, carry_grid=(15, 1), cells=(0x4087B0, 0x408BA0), cell_thunks=(0x4093D0, 0x409420),
+            carrying=0x358, baby_details=0x437582 + 5, baby_village=0x437BFA + 5, baby_map=0x438FA6 + 5),
     2: dict(pool=0x499F24, size=0xE57600, order=0xE57090, stride=0xE48C, alloc=0x467F83, grid=0x40A2F0, one=0x40A270,
             engines=(0x408CF0, 0x408940), thunks=(0x409600, 0x4095B0), text_end=0x473C40,
             sheets=((0xE574A8, "female_heads.png", 0, 0, 7, 30), (0xE574B0, "female_heads_old.png", 0, 0, 7, 30),
                     (0xE57498, "female_bodies", 2, 3, 32, 30), (0xE574A0, "female_actions", 1, 3, 9, 30),
                     (0xE574AC, "male_heads.png", 0, 0, 7, 30), (0xE574B4, "male_heads_old.png", 0, 0, 7, 30),
                     (0xE5749C, "male_bodies", 2, 3, 32, 30), (0xE574A4, "male_actions", 1, 3, 9, 30)),
-            details=0x4455CD + 5, village=0x445FB7 + 5, map=(0x447A37 + 5, "index"), outside=0x4249A0),
+            details=0x4455CD + 5, village=0x445FB7 + 5, map=(0x447A37 + 5, "index"), outside=0x4249A0,
+            carry_slot=0xE574BC, carry_grid=(13, 2), cells=(0x4089B0, 0x408DA0), cell_thunks=(0x4095C0, 0x409610),
+            carrying=0x540, baby_details=0x4457E5 + 5, baby_village=0x446AB8 + 5, baby_map=0x4485FC + 5),
 }
 GREY = ("vvfp_grey_female_heads.png", "vvfp_grey_male_heads.png")
 
@@ -903,6 +1108,8 @@ class DrawsOld:
             sheet = p.alloc(0x40)
             p.put32(self.game_object + slot, sheet)
             self.own.append(sheet)
+        self.own_carrying = p.alloc(0x40)                # carrying.png, as the game object keeps it
+        p.put32(self.game_object + self.o["carry_slot"], self.own_carrying)
         self.built, self.fail_load = [], False
         self.grey = [p.alloc(0x40), p.alloc(0x40)]       # Grey Hair's two grey sheets
         self.grey_records: set[int] = set()
@@ -992,6 +1199,45 @@ class DrawsOld:
             assert p.reg(name) == regs[name], name
         assert [p.u32(esp + 0x10 + 4 * i) for i in range(1 + len(args))][2:] == args[1:], "the other arguments"
         return drawn
+
+    def carrying_picture(self, tone: int) -> None:
+        self.g.disk.files[(self.images + f"vvfp_skin_{tone:02d}_carrying.png").lower()] = b"png"
+
+    def carrier(self, tone: int, i: int = 3, conceived: bool = True, carrying: int = 1) -> tuple[int, int]:
+        """A villager of `tone` expecting (the game's own field: the baby is held, carried item 3); (record, the
+        baby's tone kept at a conception, or 0 when `conceived` is False)."""
+        record = self.villager(tone, i)
+        self.p.put32(record + self.o["carrying"], carrying)
+        held = 0
+        if conceived:
+            self.g.later()
+            held = self.p.export("VvfpSkinToneConceived", self.game, record, 0)
+            assert 1 <= held <= 10 or held == GAMES_OWN, held
+        return record, held
+
+    def cell(self, k: int, sprite: int, cell: int = BABY, *, ret: int, esi: int | None = None,
+             edi: int = 0x22222222, ebp: int = 0x33333333) -> int:
+        """The engine's cell draw `k` (0 the village's, 1 the scaled) entered from `ret` with these registers, as
+        its thunk reaches it: the sprite it then draws."""
+        p = self.p
+        entry = self.o["cells"][k]
+        esp = STACK_TOP - 0x4000
+        args = [sprite, 120, 212, cell, 0xC8, 1]
+        for i, value in enumerate([ret] + args + [0x0E0E0E0E] * 20):
+            p.put32(esp + 4 * i, value)
+        esi = self.game_object if esi is None else esi
+        regs = dict(esi=esi, edi=edi, ebp=ebp, eax=0x0A0A0A0A, ecx=0x0C0C0C0C, edx=0x0D0D0D0D, ebx=0x11111111)
+        for name, value in regs.items():
+            p.set_reg(name, value)
+        p.set_reg("esp", esp)
+        self.g.later()
+        p.run(entry, entry + 5)
+        assert p.reg("esp") == esp - 0x10, "the entry's own `sub esp, 0x10` was not run once"
+        assert p.reg("eax") == 0, "xor eax, eax"
+        for name in ("esi", "edi", "ebp", "ecx", "edx", "ebx"):
+            assert p.reg(name) == regs[name], name
+        assert p.u32(esp) == ret and [p.u32(esp + 8 + 4 * i) for i in range(5)] == args[1:], "the other arguments"
+        return p.u32(esp + 4)
 
 
 class _Old:
@@ -1155,6 +1401,175 @@ class _Old:
                 self.assertNotIn(t.draw(0, t.own[0], ret=o["details"], edi=record), t.own)
                 t.p.put32(t.game_object + o["order"] + 4 * 11, t.index_of(record))
                 self.assertNotIn(t.draw(1, t.own[-1], ret=o["village"], edi=11), t.own)
+
+
+    # ---- the held baby (the owner, 2026-12-08: "make sure all the babies have the appropriate skin color too (in
+    # vv1 all of them are default)") ------------------------------------------------------------------------------
+
+    def test_the_cell_draws_and_the_babys_draws_are_the_games_own(self):
+        """Both cell draws begin `sub esp, 0x10; xor eax, eax` and are their thunks' targets; the Details portrait
+        draws the carried item (the baby while expecting) through the scaled one, the village its carried items
+        through the other, the map through the scaled one, each from the game object's carrying.png."""
+        o = OLD[self.GAME]
+        pe = pefile.PE(data=stock_exe(self.GAME))
+        image, base = pe.get_memory_mapped_image(), pe.OPTIONAL_HEADER.ImageBase
+        for entry, thunk in zip(o["cells"], o["cell_thunks"]):
+            with self.subTest(entry=hex(entry)):
+                self.assertEqual(image[entry - base:entry - base + 5], CELL_STOCK)
+                self.assertEqual(image[thunk - base:thunk - base + 3], b"\x8b\x09\xe9")
+                self.assertEqual(thunk + 7 + struct.unpack_from("<i", image, thunk - base + 3)[0], entry)
+        slot = b"\x8b" + struct.pack("<I", o["carry_slot"])
+        for ret, thunk in ((o["baby_details"], 1), (o["baby_village"], 0), (o["baby_map"], 1)):
+            with self.subTest(ret=hex(ret)):
+                call = ret - 5
+                self.assertEqual(image[call - base:call - base + 5],
+                                 b"\xE8" + struct.pack("<i", o["cell_thunks"][thunk] - ret))
+                self.assertIn(slot[1:], image[call - base - 0x40:call - base], "the game object's carrying.png")
+        gate = image[o["baby_details"] - base - 0x40:o["baby_details"] - base]
+        self.assertIn(struct.pack("<I", o["carrying"]), gate, "the Details baby is gated by the expecting field")
+        # carrying.png is one file of that grid, built by the game's single-sheet constructor.
+        at = image.index(b"\0carrying.png\0") + 1 + base
+        self.assertIn(b"\x68" + struct.pack("<I", at), image)
+
+    def test_installs_the_cell_draws(self):
+        t = DrawsOld(self.GAME)
+        self.assertEqual(t.p.export("VvfpSkinToneDrawn", self.GAME), 1)
+        for entry in OLD[self.GAME]["cells"]:
+            self.assertEqual(t.p.read(entry, 1), b"\xE9")
+            self.assertNotEqual(t.p.read(entry, 5), CELL_STOCK)
+
+    def test_the_cell_draws_all_or_nothing(self):
+        for va in OLD[self.GAME]["cells"]:
+            for k in (0, 4):
+                exe = bytearray(stock_exe(self.GAME))
+                pe = pefile.PE(data=bytes(exe))
+                exe[pe.get_offset_from_rva(va + k - 0x400000)] ^= 0xFF
+                t = DrawsOld(self.GAME, bytes(exe))
+                with self.subTest(site=hex(va), byte=k):
+                    self.assertEqual(t.p.export("VvfpSkinToneDrawn", self.GAME), 0)
+                    for other in self.sites():
+                        self.assertEqual(t.p.read(other, 8), ENGINE_STOCK)
+                    for other in OLD[self.GAME]["cells"]:
+                        if other != va:
+                            self.assertEqual(t.p.read(other, 5), CELL_STOCK)
+
+    def baby_everywhere(self, t, record: int) -> dict:
+        """The held baby drawn in the Details portrait, the village and on the map: the sheet each drew."""
+        o = OLD[self.GAME]
+        order_at = 21
+        t.p.put32(t.game_object + o["order"] + 4 * order_at, t.index_of(record))
+        map_ebp = t.game_object + o["order"] + 4 * order_at if o["map"][1] == "pointer" else order_at
+        return {"details": t.cell(1, t.own_carrying, ret=o["baby_details"], edi=record),
+                "village": t.cell(0, t.own_carrying, ret=o["baby_village"], edi=order_at),
+                "map": t.cell(1, t.own_carrying, ret=o["baby_map"], ebp=map_ebp, edi=0x445)}
+
+    def test_the_held_baby_is_drawn_in_its_own_tone_everywhere(self):
+        o = OLD[self.GAME]
+        t = DrawsOld(self.GAME)
+        for tone in range(1, 11):
+            t.carrying_picture(tone)
+        record, held = t.carrier(2)
+        if held == GAMES_OWN:
+            self.assertEqual(set(self.baby_everywhere(t, record).values()), {t.own_carrying})
+            return
+        drawn = self.baby_everywhere(t, record)
+        sheets = set(drawn.values())
+        self.assertEqual(len(sheets), 1, drawn)
+        self.assertNotIn(t.own_carrying, sheets)
+        self.assertEqual(t.built, [(f"vvfp_skin_{held:02d}_carrying.png",) + o["carry_grid"]],
+                         "the baby's own tone (not the carrier's), built once by the game's own constructor")
+        self.assertEqual(self.baby_everywhere(t, record), drawn, "the same sheet every time")
+        self.assertEqual(len(t.built), 1)
+
+    def test_the_held_baby_through_the_thunk(self):
+        """Reached through the village's thunk (in A New Home "VVFP Golden Mushroom.dll"'s site, which goes on to
+        the entry with the caller's return and registers): the same baby."""
+        o = OLD[self.GAME]
+        t = DrawsOld(self.GAME)
+        for tone in range(1, 11):
+            t.carrying_picture(tone)
+        record, held = t.carrier(7)
+        p = t.p
+        holder = p.alloc(8)
+        p.put32(holder, 0x00ABCDEF)
+        esp = STACK_TOP - 0x4000
+        for i, value in enumerate([o["baby_details"], t.own_carrying, 30, 40, BABY]):
+            p.put32(esp + 4 * i, value)
+        for name, value in dict(esp=esp, esi=t.game_object, edi=record, ecx=holder).items():
+            p.set_reg(name, value)
+        t.g.later()
+        p.run(o["cell_thunks"][0], o["cells"][0] + 5)
+        self.assertEqual(p.reg("ecx"), 0x00ABCDEF)
+        got = p.u32(esp + 4)
+        if held == GAMES_OWN:
+            self.assertEqual(got, t.own_carrying)
+        else:
+            self.assertNotEqual(got, t.own_carrying)
+            self.assertEqual(t.built[-1][0], f"vvfp_skin_{held:02d}_carrying.png")
+
+    def test_the_held_baby_is_chosen_on_first_sight_and_the_newborn_is_born_with_it(self):
+        o = OLD[self.GAME]
+        t = DrawsOld(self.GAME)
+        for tone in range(1, 11):
+            t.carrying_picture(tone)
+        record, _ = t.carrier(6, conceived=False)
+        self.assertEqual(t.p.export("VvfpSkinTonePending", self.GAME, record), 0)
+        drawn = self.baby_everywhere(t, record)
+        held = t.p.export("VvfpSkinTonePending", self.GAME, record)
+        self.assertTrue(1 <= held <= 10, "chosen and kept")
+        self.assertEqual(len(set(drawn.values())), 1)
+        self.assertNotIn(t.own_carrying, drawn.values())
+        self.assertEqual(t.built, [(f"vvfp_skin_{held:02d}_carrying.png",) + o["carry_grid"]])
+        self.assertEqual(t.p.export("VvfpSkinToneGet", self.GAME, record), 6, "the carrier's own tone is untouched")
+        self.assertEqual(self.baby_everywhere(t, record), drawn)
+        self.assertEqual(t.p.export("VvfpSkinTonePending", self.GAME, record), held, "chosen once")
+        # The birth (Write Births and Conceptions Log tells it): the newborn is the baby that was held.
+        child = t.g.villager(9, "Baby9", age=0)
+        t.g.later()
+        self.assertEqual(t.p.export("VvfpSkinToneBorn", self.GAME, child, record, 0, 1), held)
+        self.assertEqual(t.p.export("VvfpSkinToneOf", self.GAME, child) & 0xFF, held)
+        self.assertEqual(t.p.export("VvfpSkinTonePending", self.GAME, record), 0, "the promise is spent")
+
+    def test_the_games_own_carrying_otherwise(self):
+        o = OLD[self.GAME]
+        t = DrawsOld(self.GAME)
+        record, held = t.carrier(4)
+        self.assertEqual(t.cell(1, t.own_carrying, ret=o["baby_details"], edi=record), t.own_carrying,
+                         "no picture of the baby's tone")
+        t = DrawsOld(self.GAME)
+        for tone in range(1, 11):
+            t.carrying_picture(tone)
+        record, held = t.carrier(4)
+        other = t.p.alloc(0x40)
+        d = o["baby_details"]
+        self.assertEqual(t.cell(1, t.own_carrying, cell=4, ret=d, edi=record), t.own_carrying, "a cell that is no baby")
+        self.assertEqual(t.cell(1, other, ret=d, edi=record), other, "a sheet that is not carrying.png")
+        self.assertEqual(t.cell(1, t.own[0], ret=d, edi=record), t.own[0], "a villager sheet: never here")
+        self.assertEqual(t.cell(1, t.own_carrying, ret=d, edi=record, esi=0x5A5A5A5A), t.own_carrying,
+                         "ESI is not the game")
+        self.assertEqual(t.cell(1, t.own_carrying, ret=o["outside"], edi=record), t.own_carrying,
+                         "the game's own code outside the draw routines")
+        self.assertEqual(t.cell(1, t.own_carrying, ret=0x10001234, edi=record), t.own_carrying, "another module")
+        fruit, _ = t.carrier(5, i=4, conceived=False, carrying=0)
+        self.assertEqual(t.cell(1, t.own_carrying, ret=d, edi=fruit), t.own_carrying,
+                         "cell 3 with no baby's tone kept and nobody expecting: nothing is chosen")
+        self.assertEqual(t.p.export("VvfpSkinTonePending", self.GAME, fruit), 0)
+        self.assertEqual(t.cell(1, t.own_carrying, ret=d, edi=t.g.record(40)), t.own_carrying, "a record nobody holds")
+        self.assertEqual(t.built, [], "nothing built for any of them")
+        if held != GAMES_OWN:
+            self.assertNotEqual(t.cell(1, t.own_carrying, ret=d, edi=record), t.own_carrying, "and the baby is toned")
+
+    def test_the_held_baby_in_every_mode_with_every_patch(self):
+        o = OLD[self.GAME]
+        for mode in MODES:
+            with self.subTest(mode=mode):
+                t = DrawsOld(self.GAME, rendered(self.GAME, mode))
+                self.assertEqual(t.p.export("VvfpSkinToneDrawn", self.GAME), 1)
+                for tone in range(1, 11):
+                    t.carrying_picture(tone)
+                record, held = t.carrier(8)
+                got = t.cell(1, t.own_carrying, ret=o["baby_details"], edi=record)
+                self.assertEqual(got == t.own_carrying, held == GAMES_OWN)
 
 
 @unittest.skipUnless(HAVE_EMULATOR and have(1), "unicorn/pefile, the stock VV1 or the DLL is missing")

@@ -33,9 +33,14 @@
    makes at its own meeting point (10..13 s), so the children gather there; then six runs at speed 150 among the
    beach places, a random point of each, in one order shared by every player of that game (never the meeting place
    first); then the game's own end, and the child goes back to normal life.  Pathfinding is the game's own walk.
-   The beach places are the ones the sandcastles use (below; The Tree of Life has one, so its first three "Relaxing
-   at the beach" places on the same east beach are added, 0x452430).  The Lost Children's stock tag slot (the 5%
-   roll, at the village centre) is left as it is.
+   The beach places are the ones the sandcastles use (below).  The Lost Children's stock tag slot (the 5% roll, at
+   the village centre) is left as it is.
+   THE TREE OF LIFE PLAYS TAG AT ITS JUMPING CONTEST SPOT (the owner, 2026-12-08: "For vv4 i would prefer children
+   go to the spot where they do "jumping contest" when playing tag."): the meeting, the wait and the six runs are
+   random points of the place the stock Jumping contest walks its children to (VV4_JUMPING below), with the same
+   walk, so every point is one the game itself sends children to.  It is only a place: "No Racing or Jumping
+   Contest" changes nothing here.  While a Jumping contest is under way there, no tag is started: that pick is the
+   stock pick (skip, not wait).
      - A New Home: stop 0x439470; queue 0x4399F0 step 3 (run) and step 5 (wait).  No hop: A New Home has no picture
        of a child in the air.
      - The Lost Children: stop 0x4492A0; queue 0x449B70 step 3 (run), step 5 (wait) and step 0xA (the hop of its own
@@ -156,19 +161,29 @@ static const place VV3_BEACH[3] = {
     { 0x4FD, 0x4A, 1, 0x24A, 0x2E, 1 },  /* 1277..1350 by 586..631 */
     { 0x58F, 0x50, 1, 0x2C5, 0x2A, 1 },  /* 1423..1502 by 709..750 */
 };
-/* The Tree of Life: its own "Making sandcastles" place at the water (0x4576F0) and the first three places of its
-   "Relaxing at the beach" walk (0x452430), the east beach. */
-static const place VV4_BEACH[4] = {
-    { 0x6F9, 0x4C, 1, 0x2E4, 0x3E, 1 },  /* 1785..1860 by 740..801 (0x45774C) */
-    { 0x657, 0x18, 1, 0x373, 0x14, 1 },  /* 1623..1646 by 883..902 (0x452481) */
-    { 0x61E, 0x14, 1, 0x3D2, 0x16, 1 },  /* 1566..1585 by 978..999 (0x4524FF) */
-    { 0x608, 0x26, 1, 0x46B, 0x26, 1 },  /* 1544..1581 by 1131..1168 (0x45252A) */
+
+/* The Tree of Life's tag is played where its children hold their own Jumping contest (the owner, 2026-12-08: "For
+   vv4 i would prefer children go to the spot where they do "jumping contest" when playing tag."): the place every
+   walk of the stock Jumping contest goes to, behaviour 0x43's own routine 0x45B030 (registered at 0x45CD7D), x =
+   0x5BF + rand(0x74) (0x45B064..0x45B073) and y = 0x51F + rand(0x74) (0x45B053..0x45B05E), y rolled first, walked
+   with the game's own walk 0x469050 as the contest walks.  So every point of tag there is one the stock game itself
+   sends its children to.  One place: the meeting, the wait and all six runs are random points of it. */
+static const place VV4_JUMPING[1] = {
+    { 0x5BF, 0x74, 1, 0x51F, 0x74, 1 },  /* 1471..1586 by 1311..1426 (0x45B030) */
 };
+#define VV4_JUMPING_CONTEST 0x43         /* behaviour 0x43, the stock Jumping contest */
 
 /* The places of one game of tag after the meeting, shared by every player: the beach places in a random order,
-   never the meeting place first, again from the start when there are fewer than CP_TAG_RUNS. */
+   never the meeting place first, again from the start when there are fewer than CP_TAG_RUNS.  One place (The Tree
+   of Life's Jumping contest spot): every run is to it. */
 static void tag_order(int count, int *order) {
     int deck[4], i;
+    if (count < 2) {
+        for (i = 0; i < CP_TAG_RUNS; ++i) {
+            order[i] = 0;
+        }
+        return;
+    }
     for (i = 0; i < count; ++i) {
         deck[i] = i;
     }
@@ -315,7 +330,7 @@ static const new_game VV3 = { 0x593A74u, 0x42F190u, 0x46F780u, 0x460F70u, 0x4555
 static const new_game VV4 = { 0x4DFF28u, 0x44D3D0u, 0x4724E0u, 0x468C60u, 0x45DEC0u, 0x469050u, 0x4691D0u, 0x469EC0u,
                               0x46A030u, 0x46, 0x1EB, 0x1EC,
                               0x1CE4u, 0x1CC4u, 0x1C40u, 0x1B8Cu, 0x1C48u, 0x1CDCu, 0x1E6Cu, 0u, 0x1CC7u,
-                              0x2E3Cu, 0x44u, VV4_BEACH, 4 };
+                              0x2E3Cu, 0x44u, VV4_JUMPING, 1 };
 
 static void new_table(const new_game *g, unsigned char **records, int *count) {
     unsigned int rva, slots;
@@ -378,6 +393,19 @@ static int new_tag(const new_game *g, unsigned char *starter) {
     unsigned char *records;
     int count, i, players = 0, order[CP_TAG_RUNS];
     new_table(g, &records, &count);
+    if (g == &VV4) {
+        /* A Jumping contest under way at the same spot: no tag now (the stock pick runs).  Under way = a villager in
+           use, not a body, alive, whose behaviour (+0x1CE0, set by the do-action 0x45DEC0) is the contest and who
+           still has a step queued (+0, the queue's first step; 0x468C10 pops it, 0x468C60 clears it) -- the same
+           test of +0x1CE0 the game's own "stop everyone doing this" makes (0x46788F). */
+        for (i = 0; i < count; ++i) {
+            const unsigned char *r = records + (size_t)i * g->stride;
+            if (r[g->in_use] != 0 && r[g->corpse] == 0 && *(const int *)(r + g->health) > 0
+                && *(const int *)(r + 0x1CE0) == VV4_JUMPING_CONTEST && *(const int *)r != 0) {
+                return 0;
+            }
+        }
+    }
     for (i = 0; i < count; ++i) {
         players += new_tag_player(g, records + (size_t)i * g->stride);
     }

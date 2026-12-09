@@ -252,4 +252,4 @@ tests/test_pictures_carried.py.
 Every villager picture, on From my save and Make your own, can be drawn in the game's own art or any of the Skin
 Tones patch's ten tones, from the player's own sheets exactly as the patch makes them
 ([picture-studio.md](picture-studio.md#skin-tones-srcvv_pictures_skinpy)). From my save starts at the villager's
-own tone; the held baby starts in the game's own art (the patch leaves The Lost Children's held baby alone).
+own tone; the held baby starts in the tone the Skin Tones file keeps for it, as the patch draws it in every game.
