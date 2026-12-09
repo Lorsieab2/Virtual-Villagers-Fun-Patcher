@@ -53,7 +53,10 @@ def _owner_keeps_off(patch_id: str) -> bool:
             # off everywhere, Owner's Defaults too (Content Notes is ticked there).
             or "_island_event_filter_f" in patch_id or patch_id.endswith("_island_events_any_time")
             # The owner (2026-12-07): No Racing or Jumping Contest "is off in owners defaults".
-            or patch_id.endswith("_no_racing_or_jumping_contest"))
+            or patch_id.endswith("_no_racing_or_jumping_contest")
+            # The owner (2026-12-08): "Turn the 4k filter off in defaults and in owners defaults for all games
+            # please. But keep the big windows patch".
+            or patch_id.endswith("_sharp_picture"))
 
 
 class OwnersDefaultsTests(unittest.TestCase):

@@ -261,6 +261,9 @@ MADE_IN_PLACE: dict[str, str] = {
     "Images/vvfp_skin_": _GAME_IMAGE,
     # ...and its stamp: what those sheets were made from, kept beside them so a second patch is quick.
     "Images/vvfp-skin-tones.json": "describes the Skin Tones sheets beside it in Images; made and replaced with them",
+    # A New Home's window icon (src/vv_window_icon.py): the game ships The Lost Children's picture as icon.bmp, which
+    # it opens from its own folder for its title bar; made from the player's own A New Home EXE icon.
+    "icon.bmp": "replaces the stock window icon, which the game opens from its own folder",
 }
 
 _IN_PLACE = {key.casefold() for key in GAME_READS_IN_PLACE}
