@@ -35,6 +35,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 try:
     from test_companion_installs_all_or_none import HAVE_EMULATOR, Machine, stock_path
     from story_emulator import STACK_TOP
+    from unicorn import UC_HOOK_MEM_WRITE
 except ImportError:  # pragma: no cover - environment dependent
     HAVE_EMULATOR = False
 
@@ -125,6 +126,15 @@ class Village(Machine):
         self.stub(0x425950, lambda p: (GAME_OBJECT, 0))  # the age credit's game object (speed)
         self.mu.mem_map(GAME_OBJECT, 0x20000)
         self.put32(GAME_OBJECT + 0x17D7C, 6)
+        # The C runtime's per-thread data (_getptd 0x4817B5; this emulator has no TLS, the game's thread has it):
+        # the reachable-goal check (native/shared/reachable_goal.h) saves the rand seed at its +0x14 before it asks
+        # the router and puts it back after: between the two, the router's rand draws are undone ones.
+        self.ptd = self.alloc(0x220)
+        self.routing = False
+        self.router_rand_calls: list[int] = []
+        self.stub(0x4817B5, lambda p: (setattr(self, "routing", True), (self.ptd, 0))[1])
+        self.mu.hook_add(UC_HOOK_MEM_WRITE, lambda *_: setattr(self, "routing", False),
+                         begin=self.ptd + 0x14, end=self.ptd + 0x17)
         self.put32(MEDICINE, 1)
         for puzzle in range(32):                         # every puzzle unsolved unless a test solves it
             self.put32(PUZZLE_NEEDED + 4 * puzzle, 1)
@@ -218,6 +228,11 @@ class Village(Machine):
 
     def _rand(self, p):
         n = p.arg(0)
+        if self.routing:
+            # The router's own jitter inside the reachable-goal check: the check puts the seed back after it, so
+            # the game's next roll is the one it would have been -- not a roll of the game's, no answer used.
+            self.router_rand_calls.append(n)
+            return 0, 0
         self.rand_calls.append(n)
         value = self.rand_answers.popleft() if self.rand_answers else n - 1
         return value % n, 0
