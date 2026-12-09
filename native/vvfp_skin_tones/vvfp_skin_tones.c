@@ -1918,6 +1918,11 @@ static void st_install_old(const st_draws *draws, const st_old_draws *old) {
 }
 #else
 static int g_drawn;
+/* The harness keeps no Revive snapshots: no last known tone (VvfpSkinToneGive then asks the departed file only). */
+static int st_gone_tone(const char *name, int age, int head, int body) {
+    (void)name; (void)age; (void)head; (void)body;
+    return 0;
+}
 #endif
 
 /* ---- exports ---------------------------------------------------------------------------------------- */
@@ -2129,15 +2134,18 @@ static int st_keep(const unsigned char *record, int tone, int birth) {
    tone (1..COUNT or 15) in the low byte, the birth tone (0: not known) in the next -- for the villager
    in `record`, with no log record (nothing was changed by the player).  1 when the file says so.
    Revive brings a villager back through here: when the departed file gives the record's name, head and body a
-   tone, that tone is kept instead (the birth tone given stays; with none, the departed entry's). */
+   tone, that tone is kept instead (the birth tone given stays; with none, the departed entry's).
+   A tone of 0 (a snapshot that kept none: the owner, "everyone gets whatever skin tone they're set to") is
+   never left untoned: the departed file's tone, else the last tone a Revive snapshot of that name and looks
+   kept, else one rolled as a randomly made villager's. */
 int __stdcall VvfpSkinToneGive(int game, const void *record, int kept) {
     int tone = kept & 0xFF, birth = (kept >> 8) & 0xFF;
     const st_departed *chosen;
     char name[ST_DEPARTED_NAME];
     const unsigned char *r = (const unsigned char *)record;
     unsigned int k, bytes;
-    if (game != g_game || g_game == 0 || record == NULL || !st_tone_ok(tone) || (birth != 0 && !vvfp_skin_tone_is(birth))
-        || (kept & ~0xFFFF) != 0) {
+    if (game != g_game || g_game == 0 || record == NULL || (tone != 0 && !st_tone_ok(tone))
+        || (birth != 0 && !vvfp_skin_tone_is(birth)) || (kept & ~0xFFFF) != 0 || (tone == 0 && birth != 0)) {
         return 0;
     }
     bytes = LAYOUT[g_game].name_bytes < (unsigned int)ST_DEPARTED_NAME ? LAYOUT[g_game].name_bytes
@@ -2153,6 +2161,13 @@ int __stdcall VvfpSkinToneGive(int game, const void *record, int kept) {
         if (birth == 0 && chosen->birth >= 1 && chosen->birth <= VVFP_SKIN_TONE_COUNT) {
             birth = chosen->birth;
         }
+    }
+    if (tone == 0) {
+        tone = st_gone_tone(name, -1, *(const int *)(r + VV_SEX_LAYOUT[g_game].head),
+                            *(const int *)(r + VV_SEX_LAYOUT[g_game].body));
+    }
+    if (tone == 0) {
+        tone = st_random_tone();
     }
     return st_keep(r, tone, birth);
 }

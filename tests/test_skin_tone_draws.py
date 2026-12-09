@@ -189,6 +189,30 @@ def revive_check(case, t, game: int) -> None:
     case.assertEqual(p.export("VvfpSkinToneGive", game, other, 3 | (3 << 8)), 1)
     t.g.later()
     case.assertEqual(p.export("VvfpSkinToneOf", game, other), 3 | (3 << 8), "other looks: the snapshot's tone")
+    # A snapshot that kept no tone (Revive hands over 0) never comes back untoned (the owner: "everyone gets
+    # whatever skin tone they're set to"): the departed file's tone (Default/Base Game too), else the last tone a
+    # Revive snapshot of that name and looks kept, else one rolled as a random villager's.
+    kept = t.g.villager(7, "Lani7", age=900)
+    rolled = t.g.villager(8, "Lani8", age=900)
+    default = t.g.villager(9, "Lani9", age=900)
+    for record, looks in ((kept, (6, 10)), (rolled, (6, 11)), (default, (6, 12))):
+        p.put32(record + head_at, looks[0])
+        p.put32(record + body_at, looks[1])
+    path, data = departed_file(game, 1, [("Lani5", -1, 6, 9, 6, 2), ("Lani6", -1, 6, 8, 7, 0),
+                                         ("Lani9", -1, 6, 12, 15, 0)])
+    put_departed(t, path, data)
+    snap_path, snap_data = snapshot_file(game, 1, [("Lani7", 1300, 6, 10, 4)])
+    t.g.disk.files[snap_path] = snap_data
+    t.g.later()
+    for record, want, why in ((back, 6, "no tone kept: the departed file's"),
+                              (kept, 4, "no tone kept, none in the departed file: the last snapshot's"),
+                              (default, 15, "the departed file's Default/Base Game is kept as set")):
+        case.assertEqual(p.export("VvfpSkinToneGive", game, record, 0), 1, why)
+        t.g.later()
+        case.assertEqual(p.export("VvfpSkinToneOf", game, record) & 0xFF, want, why)
+    case.assertEqual(p.export("VvfpSkinToneGive", game, rolled, 0), 1)
+    t.g.later()
+    case.assertIn(p.export("VvfpSkinToneOf", game, rolled) & 0xFF, range(1, 11), "nothing known: a rolled tone")
 
 
 class Draws:

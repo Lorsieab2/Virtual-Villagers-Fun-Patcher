@@ -1704,8 +1704,20 @@ as is, Random, Reset to birth tone, Game's own or one of the ten tones); a
 skin tone change alone costs nothing there too (the owner: "Skin tones and
 gender should be free"), and together with any other change the window's
 full price. In A New Home with Grey Hair at 55, the
-grey heads are drawn in the villager's tone too. Not yet seen in a running
-game.
+grey heads are drawn in the villager's tone too.
+Skin Tones for Everyone (the Tools tab, or the button in this row's Settings
+window; the owner: "everyone gets whatever skin tone they're set to") gives a
+tone to everyone who ever lived in a village: the living, the Heathens, the
+dead, the departed and the disappeared, and everyone the logs name. Pick a
+generation, then set each person's tone, or one tone or Random for the whole
+generation; a tone you chose for one person is kept when you set the whole
+generation. Anyone who can't be matched safely is grayed out with the reason.
+Nothing is saved until Apply: the game must be closed, the save folder is
+backed up first, and each change goes in the Births and Conceptions log. The
+dead are drawn in the tone it gives them (graves, and parents on Villager
+Details), and Revive brings them back in it. Revive always brings a villager
+back in a tone: the one they had, else the one this window gave them, else
+their last known tone, else a random one. Not yet seen in a running game.
 
 FOG OF DOOM LETS RED AND ORANGE HEATHENS LISTEN (NEW BELIEVERS)
 
