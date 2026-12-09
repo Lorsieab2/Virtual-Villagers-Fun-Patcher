@@ -2071,6 +2071,17 @@
         "It reads nothing from your saves and changes nothing. A line in red marked UNCONFIRMED is one the game's code does not settle."
       ]
     },
+    "skin_tones_everyone": {
+      "title": "Skin Tones for Everyone",
+      "guide": [
+        "Gives a skin tone to everyone who ever lived in a village, in all five games: the living, the Heathens, the dead, the departed and the disappeared, and everyone the logs name.",
+        "Choose the game, its save folder and the tribe. The people are listed a generation at a time (1 is the founders).",
+        "Select people and press Set or Random, or set one tone or Random for the whole generation. A tone you chose for one person is kept when you set the whole generation.",
+        "The game draws them in it (graves and parents too), Revive brings them back in it, and the Family Tree shows it. It needs the Skin Tones patch in the game.",
+        "Someone who can't be matched safely is grayed out, with the reason: for example two people with the same name and looks, or a save the Skin Tones patch has not seen yet.",
+        "Changes show in red. Nothing is saved until Apply: the game must be closed, the save folder is backed up first, and each change is written to the Births and Conceptions log."
+      ]
+    },
     "custom_island_event_library": {
       "title": "Custom Island Event Library",
       "guide": [

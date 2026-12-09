@@ -53,6 +53,7 @@ import vv_genealogy_window
 import vv_tree_editor_tools
 import vv_game_mechanics_window
 import vv_stew_recipes_window
+import vv_skin_tones_window
 import vv_cie_library_window
 import vv_player_events_ui
 import vv_picture_studio
@@ -257,7 +258,8 @@ PATCH_SETTINGS_ROWS = {
     # Sharp Full Screen Picture (4K Filter): black bars or stretch (the owner, 2026-11-27).
     "sharp_picture": ("_fill_sharp_picture_settings", ("sharp_picture_fit",)),
     # Skin Tones (The Secret City, The Tree of Life, New Believers): the preferred skin tone.
-    "skin_tones": ("_fill_skin_tones_settings", ("skin_tone_preferred", "skin_tone_random", "skin_tone_twins")),
+    "skin_tones": ("_fill_skin_tones_settings", ("skin_tone_preferred", "skin_tone_random", "skin_tone_twins",
+                                                "skin_tones_everyone")),
 }
 # Sharp Full Screen Picture (4K Filter)'s Settings window (_fill_sharp_picture_settings): its words.
 SHARP_PICTURE_SETTINGS_INTRO = "How the sharp picture fills a screen wider than the game. Patch again after a change."
@@ -3353,6 +3355,13 @@ class App(tk.Tk):
             command=lambda: vv_stew_recipes_window.open_stew_recipes(self, None),
         ).pack(side="left")
         self._help_button(stew_tools, "stew_recipes").pack(side="left", padx=(2, 0))
+        # Skin Tones for Everyone (the owner, 2026-12-08): a skin tone for everyone who ever lived in a village.
+        ttk.Button(
+            stew_tools,
+            text="Skin Tones for Everyone...",
+            command=lambda: vv_skin_tones_window.open_skin_tones(self, None),
+        ).pack(side="left", padx=(8, 0))
+        self._help_button(stew_tools, "skin_tones_everyone").pack(side="left", padx=(2, 0))
         # The Custom Island Event Library sits under each game's "More Island Events and Creator" row (the owner,
         # 2026-11-16).
         slot_tools = ttk.Frame(box)
@@ -4462,6 +4471,12 @@ class App(tk.Tk):
             frame.bind("<Destroy>", lambda event, v=variable, t=trace: (event.widget is frame)
                        and self._forget_trace(v, t), add="+")
         App._fill_skin_tone_twins(self, frame)
+        # Skin Tones for Everyone (the owner, 2026-12-08): the same window as the Tools tab's.
+        everyone_line = ttk.Frame(frame)
+        everyone_line.pack(fill="x", anchor="w", pady=(10, 2))
+        ttk.Button(everyone_line, text="Skin Tones for Everyone...",
+                   command=lambda: vv_skin_tones_window.open_skin_tones(self, None)).pack(side="left")
+        self._help_button(everyone_line, "skin_tones_everyone").pack(side="left", padx=(4, 0))
 
     def _fill_skin_tone_twins(self, frame) -> None:
         """Twins and triplets (the owner, 2026-12-08): three sliders, 0-100 in steps of 5, each outcome's chance shown

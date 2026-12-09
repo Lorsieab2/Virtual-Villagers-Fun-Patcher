@@ -1,4 +1,4 @@
-﻿"""The Skin Tones window's people and rules (src/vv_skin_tones_everyone.py): everyone who ever lived in the village, each
+"""The Skin Tones window's people and rules (src/vv_skin_tones_everyone.py): everyone who ever lived in the village, each
 found where "VVFP Skin Tones.dll" finds them, the whole-generation Set and Random, and Apply.
 
 The owner, 2026-12-08: "Are there settings to give everyone who ever existed in the village skin tones?" -- yes, like
