@@ -450,6 +450,8 @@ __declspec(dllexport) int Run(int price, int free_now, char *out, int cap) {
     }
     vvfp_story_relabel(5, dialog);
     vvfp_story_add_pick_button(5, dialog);
+    /* each companion's last call: lays out the story buttons, sized to their labels (story_layout.h) */
+    vvfp_story_add_revive_button(5, dialog);
     for (i = 0; i < (int)(sizeof ids / sizeof ids[0]); ++i) {
         HWND child = GetDlgItem(dialog, ids[i]);
         WCHAR wide[512];
