@@ -15127,6 +15127,7 @@ def apply_patch(
         _write_more_companions_choice(staging_folder, fun_patches)
         _write_installed_patches(staging_folder, build, fun_patches, playtest_disabled_feature_ids,
                                  partner_carry_percent)
+        _write_window_icon(staging_folder, build, source)
         converted: list[dict[str, str]] = []
         for item in companions:
             relative, _ = _companion_relative_destination(Path(item["path"]), staging_folder)
@@ -15321,6 +15322,17 @@ SHCNE_ASSOCCHANGED = 0x08000000
 SHCNF_IDLIST = 0x0000
 SHCNF_PATHW = 0x0005
 SHCNF_FLUSHNOWAIT = 0x3000
+
+
+def _write_window_icon(game_folder: Path, build: "Build", source: Path) -> None:
+    """A New Home's window icon (src/vv_window_icon.py): the game ships The Lost Children's picture as its icon.bmp,
+    so the patched game gets one made from the player's own A New Home EXE.  Every build and mode; the other four
+    games ship their own and are left alone.  A failure keeps the stock file and is reported; it never fails a patch."""
+    import vv_window_icon
+    try:
+        vv_window_icon.write_window_icon(patcher_files.long_path(game_folder), build.id, source)
+    except (OSError, ValueError, struct.error) as exc:
+        PATCH_WARNINGS.append(f"The game window's icon could not be made ({exc}); it keeps the game's own icon.bmp.")
 
 
 def refresh_shell_icons(exe: Path) -> None:

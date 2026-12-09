@@ -109,19 +109,25 @@ class TheRow(unittest.TestCase):
                  for game in GAMES}
         for game in GAMES:
             self.assertEqual(lines[game], lines[5])
-        self.assertIn("Off by default; on in Owner's Defaults.", " ".join(lines[5]))
+        self.assertIn("Off by default and in Owner's Defaults.", " ".join(lines[5]))
 
-    def test_off_by_default_and_on_in_owners_defaults_in_every_game(self) -> None:
-        """The owner (2026-11-27: "off by default"; 2026-12-03: Owner's Defaults turns the 4K filter on in all games):
-        every game's row as VV5's -- off by default, ticked by Owner's Defaults and by Select All."""
+    def test_off_by_default_and_in_owners_defaults_in_every_game(self) -> None:
+        """The owner (2026-11-27: "off by default"; 2026-12-08: "Turn the 4k filter off in defaults and in owners
+        defaults for all games please. But keep the big windows patch"): every game's row off in Default Patches and
+        in Owner's Defaults; Select All is unchanged (it still ticks it); Big Game Window stays on in both."""
         import vv_fun_patcher_gui as gui
         for game in GAMES:
             patch_id = f"vv{game}_sharp_picture"
             with self.subTest(patch_id):
                 self.assertIn(patch_id, gui.SHARP_PICTURE_IDS)
                 self.assertFalse(gui.default_fun_patch_selection(patch_id))
-                self.assertTrue(gui.owners_default_fun_patch_selection(patch_id))
+                self.assertFalse(gui.owners_default_fun_patch_selection(patch_id))
                 self.assertTrue(gui.select_all_fun_patch_selection(patch_id))
+        for game in (1, 2, 3, 4):
+            big = f"vv{game}_big_window"
+            with self.subTest(big):
+                self.assertTrue(gui.default_fun_patch_selection(big))
+                self.assertTrue(gui.owners_default_fun_patch_selection(big))
 
     def test_third_word_bit_24_and_off_by_default(self) -> None:
         self.assertEqual(patcher.STARTUP_LOADER_COMPANIONS_3.index(DLL_NAME), 24)
@@ -132,9 +138,8 @@ class TheRow(unittest.TestCase):
         for game in GAMES:
             patch_id = f"vv{game}_sharp_picture"
             self.assertIn(patch_id, gui.DEFAULT_OFF_FUN_PATCH_IDS)
-            # Owner's Defaults ticks it (the owner, 2026-11-28; every game, 2026-12-03), as every default-off row it
-            # does not hold back; Select All follows the same rule.
-            self.assertNotIn(patch_id, gui.OWNERS_DEFAULT_OFF_FUN_PATCH_IDS)
+            # Owner's Defaults leaves it off too (the owner, 2026-12-08); Select All still ticks it.
+            self.assertIn(patch_id, gui.OWNERS_DEFAULT_OFF_FUN_PATCH_IDS)
             self.assertNotIn(patch_id, gui.SELECT_ALL_OFF_FUN_PATCH_IDS)
         self.assertIn(f'"assets/sharp_picture/{DLL_NAME}",', (ROOT / "scripts" / "build_release.py").read_text(
             encoding="utf-8"))
