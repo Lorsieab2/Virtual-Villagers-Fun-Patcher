@@ -273,16 +273,24 @@ class DefaultPatchSelectionTests(unittest.TestCase):
         self.assertTrue(owners_default_fun_patch_selection(patch_id))
         self.assertFalse(select_all_fun_patch_selection(patch_id))
 
-    def test_sharp_picture_is_off_by_default_and_on_in_owners_defaults_in_all_five(self) -> None:
-        """The owner (2026-11-27: "off by default"; 2026-12-03: Owner's Defaults turns the 4K filter on in all
-        games): Sharp Full Screen Picture (4K Filter) in every game as New Believers' row."""
+    def test_sharp_picture_is_off_by_default_and_in_owners_defaults_in_all_five(self) -> None:
+        """The owner (2026-11-27: "off by default"; 2026-12-08: "Turn the 4k filter off in defaults and in owners
+        defaults for all games please. But keep the big windows patch"): Sharp Full Screen Picture (4K Filter) is off
+        in Default Patches and Owner's Defaults in every game (Select All unchanged); Big Game Window stays on in
+        both in A New Home, The Lost Children, The Secret City and The Tree of Life."""
         for game in range(1, 6):
             patch_id = f"vv{game}_sharp_picture"
             with self.subTest(patch_id):
                 self.assertIn(patch_id, fun_patch_ids())
                 self.assertFalse(default_fun_patch_selection(patch_id))
-                self.assertTrue(owners_default_fun_patch_selection(patch_id))
+                self.assertFalse(owners_default_fun_patch_selection(patch_id))
                 self.assertTrue(select_all_fun_patch_selection(patch_id))
+        for game in range(1, 5):
+            patch_id = f"vv{game}_big_window"
+            with self.subTest(patch_id):
+                self.assertIn(patch_id, fun_patch_ids())
+                self.assertTrue(default_fun_patch_selection(patch_id))
+                self.assertTrue(owners_default_fun_patch_selection(patch_id))
 
     def test_max_divine_energy_increases_is_on_in_owners_defaults_only(self) -> None:
         """The owner (2026-11-25): "owners defaults on only for the divine energy cap" -- off by default and, like

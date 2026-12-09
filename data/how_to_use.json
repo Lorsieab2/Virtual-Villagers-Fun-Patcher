@@ -1203,7 +1203,7 @@
         "Makes the game's picture sharp at your screen's own size, up to 4K: smooth, crisp edges and text instead of blocky or blurred.",
         "The window opens bigger (New Believers' size times your Windows scaling); full screen uses every pixel of the screen.",
         "Black bars keep the picture's shape; clicking a bar does nothing. If the graphics card is too slow, a lighter version is used by itself.",
-        "Keep Fix Vanilla Bugs on with it: it puts the mouse in the right spot. Off by default; on in Owner's Defaults."
+        "Keep Fix Vanilla Bugs on with it: it puts the mouse in the right spot. Off by default and in Owner's Defaults."
       ]
     },
     {
@@ -1742,7 +1742,7 @@
         "and except All Fruit Trees Refill at the Same Time: Fruit Trees Take Turns Refilling is ticked instead.",
         "Use Unicode Font (overrides in-game fonts) is off too: Render Unicode with In-Game Fonts is ticked instead.",
         "Move the \"Playing in the dirt\" Spot is off too: Puddle Play Moves to the Lake Shore is ticked instead.",
-        "Yellow Breadfruit Refills Partially Every Time is off too. So is No Racing or Jumping Contest.",
+        "Yellow Breadfruit Refills Partially Every Time is off too. So are No Racing or Jumping Contest and Sharp Full Screen Picture (4K Filter); Big Game Window stays on.",
         "Heathen Tribe Expansion and Evolution is ticked, with New Heathen Arrivals at 1x.",
         "That includes Story / Cheat Upgrades, Respecting the Legacy of Isola and 256 Villagers (Experimental), which uses its own save folder.",
         "It ticks the harder-game patches too, Classic VV Difficulty and 0.1-10x Tech Cost included, and sets both sliders to 2.",

@@ -17,7 +17,8 @@ so the test sees exactly what the companion asks of the game:
 * tag needs two players or more and takes every child The Lost Children's rule takes, the starter "It"; in the first
   four games the players meet at one beach place by the water (the owner, 2026-12-05: "have them meet up on the beach
   in their respective games to play tag!", chosen as "Meet at the beach"), wait there, then run among the sandcastles'
-  beach places in one order shared by every player;
+  beach places in one order shared by every player -- except The Tree of Life, whose tag is played at its own Jumping
+  contest spot (the owner, 2026-12-08), and not while a Jumping contest is under way;
 * sandcastles walk only to the beach places at the water and bend over there;
 * without the row nothing is installed and the call sites are stock; with a call site not stock, nothing at all.
 The all-or-none install and the whole catalog are tests/test_companion_installs_all_or_none.py ("Children Play").
@@ -58,9 +59,15 @@ VV1_BEACH = [(480, 591, 1503, 1557), (600, 711, 1530, 1614), (369, 480, 1452, 15
 VV2_BEACH = [(217, 256, 878, 917), (142, 181, 878, 917), (145, 184, 752, 791)]
 # The Secret City's own "Making sandcastles" places (0x44DE40), the meeting place first.
 VV3_BEACH = [(1355, 1440, 650, 691), (1277, 1350, 586, 631), (1423, 1502, 709, 750)]
-# The Tree of Life's own "Making sandcastles" place (0x4576F0) and three of "Relaxing at the beach" (0x452430).
+# The Tree of Life plays tag where its children hold their own Jumping contest (the owner, 2026-12-08: "For vv4 i
+# would prefer children go to the spot where they do "jumping contest" when playing tag."): the place behaviour 0x43's
+# routine 0x45B030 walks every contest child to, x 0x5BF + rand(0x74), y 0x51F + rand(0x74).  One place.
+VV4_JUMPING = [(1471, 1586, 1311, 1426)]
+# The beaches The Tree of Life's tag no longer uses: its own "Making sandcastles" place (0x4576F0) and three of
+# "Relaxing at the beach" (0x452430).
 VV4_BEACH = [(1785, 1860, 740, 801), (1623, 1646, 883, 902), (1566, 1585, 978, 999), (1544, 1581, 1131, 1168)]
-BEACH = {1: VV1_BEACH, 2: VV2_BEACH, 3: VV3_BEACH, 4: VV4_BEACH}
+BEACH = {1: VV1_BEACH, 2: VV2_BEACH, 3: VV3_BEACH, 4: VV4_JUMPING}
+JUMPING_CONTEST = 0x43
 TAG_RUNS = 6
 
 
@@ -311,7 +318,8 @@ class ChildrenPlay(unittest.TestCase):
             places = [beach_places(game, x, y) for x, y in points]
             self.assertTrue(all(places), (who, points))
             self.assertIn(0, places[0], "the meeting place first")
-            self.assertNotEqual(places[1], {0}, "never the meeting place again at once")
+            if len(BEACH[game]) > 1:
+                self.assertNotEqual(places[1], {0}, "never the meeting place again at once")
             shared = places if shared is None else [a & b for a, b in zip(shared, places)]
             self.assertTrue(all(shared), "one order shared by every player")
 
@@ -423,6 +431,76 @@ class ChildrenPlay(unittest.TestCase):
                         elif c[0] == "walk":
                             seen |= beach_places(game, c[2], c[3])
                 self.assertEqual(seen, set(range(len(BEACH[game]))))
+
+    def test_the_tree_of_life_plays_tag_at_its_jumping_contest_spot(self) -> None:
+        """The owner (2026-12-08): VV4's tag goes to the Jumping contest's spot, read here from the stock contest
+        routine itself; the other games keep their beaches."""
+        stock = stock_path(4).read_bytes()
+
+        def at(va: int, n: int) -> bytes:
+            return stock[va - 0x400000:va - 0x400000 + n]
+        # behaviour 0x43 is registered as 0x45B030 (push 0x45B030; push 0x43; call 0x44F770 at 0x45CD7D)
+        self.assertEqual(at(0x45CD76, 7), bytes.fromhex("6830B045006A43"))
+        self.assertEqual(struct.unpack("<i", at(0x45CD7E, 4))[0] + 0x45CD82, 0x44F770)
+        # its walk: y = 0x51F + rand(0x74), x = 0x5BF + rand(0x74), through the walk 0x469050
+        self.assertEqual(at(0x45B053, 2), bytes.fromhex("6A74"))
+        self.assertEqual(at(0x45B05C, 2), bytes.fromhex("6A74"))
+        self.assertEqual(at(0x45B05E, 6), bytes.fromhex("81C71F050000"))
+        self.assertEqual(at(0x45B073, 5), bytes.fromhex("05BF050000"))
+        self.assertEqual(struct.unpack("<i", at(0x45B07D, 4))[0] + 0x45B081, 0x469050)
+        self.assertEqual(VV4_JUMPING, [(0x5BF, 0x5BF + 0x73, 0x51F, 0x51F + 0x73)])
+
+        g = Game(self, 4, seed=7)
+        players = [g.kid(3), g.kid(4), g.kid(5)]
+        points = []
+        for _ in range(30):
+            g.scripted = [0]
+            self.assertEqual(g.pick(3), 1)
+            walks = [c for c in g.take() if c[0] == "walk"]
+            self.assertEqual(len(walks), (1 + TAG_RUNS) * len(players))
+            points += [(c[2], c[3]) for c in walks]
+        x0, x1, y0, y1 = VV4_JUMPING[0]
+        self.assertTrue(all(x0 <= x <= x1 and y0 <= y <= y1 for x, y in points), "every run at the contest spot")
+        self.assertFalse([p for p in points for (a, b, c, d) in VV4_BEACH if a <= p[0] <= b and c <= p[1] <= d],
+                         "never the beach any more")
+        self.assertGreater(len(set(points)), 100, "random points of the whole spot")
+        # the other games keep their beaches (the meeting place and every run)
+        for game in (1, 2, 3):
+            with self.subTest(game=game):
+                h = Game(self, game, seed=3)
+                h.kid(3)
+                h.kid(4)
+                h.scripted = [0]
+                self.assertEqual(h.pick(3), 1)
+                calls = h.take()
+                pts = ([(c[4], c[5]) for c in calls if c[0] == "queue" and c[3] == 3] if game in (1, 2)
+                       else [(c[2], c[3]) for c in calls if c[0] == "walk"])
+                self.assertEqual(len(pts), 2 * (1 + TAG_RUNS))
+                self.assertTrue(all(beach_places(game, x, y) for x, y in pts))
+
+    def test_the_tree_of_life_skips_tag_while_a_jumping_contest_is_on(self) -> None:
+        """A Jumping contest under way at the spot (a villager whose behaviour +0x1CE0 is 0x43 with a step still
+        queued at +0): no tag, the stock pick runs.  A finished contest (no step left), a body or another behaviour
+        does not stop tag."""
+        for state, expect in ((dict(), "tag"),
+                              (dict(behaviour=JUMPING_CONTEST, step=3), "stock"),
+                              (dict(behaviour=JUMPING_CONTEST, step=3, adult=True), "stock"),
+                              (dict(behaviour=JUMPING_CONTEST, step=0), "tag"),
+                              (dict(behaviour=0x46, step=3), "tag"),
+                              (dict(behaviour=JUMPING_CONTEST, step=3, body=True), "tag")):
+            with self.subTest(**state):
+                g = Game(self, 4)
+                g.kid(3)
+                g.kid(4)
+                g.kid(5)
+                other = g.v.put(6, sex="f", years=30, name="Adult") if state.get("adult") else g.kid(6)
+                g.m.put32(other + 0x1CE0, state.get("behaviour", 0))
+                g.m.put32(other, state.get("step", 0))
+                if state.get("body"):
+                    g.m.put32(other + 0x1C40, 0)
+                g.scripted = [0]
+                g.pick(3)
+                self.assertEqual(outcome(4, g.take()), expect)
 
     def test_new_believers_starts_its_own_tag(self) -> None:
         g = Game(self, 5)

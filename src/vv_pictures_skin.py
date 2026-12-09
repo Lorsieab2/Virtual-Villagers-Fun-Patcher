@@ -5,8 +5,8 @@ THE CHOICE.  "Skin tone" is offered on every villager, From my save and Make you
 Tones patch is in the game: "Game's own" and the ten tones (src/vv_skin_tones.py).  From my save starts at the
 villager's own tone when "Skin Tones - Save <S>.dat" keeps one (vv_pictures_common.skin_tones_by_rank), else
 "Game's own".  "Baby's skin tone" is the held baby's (carrying.png cell 3): From my save, as the patch draws it
--- The Tree of Life and New Believers draw the held baby in the tone kept for it at the conception (with none
-kept, the carrier's own tone), the other three games in the game's own art.
+-- every game draws the held baby in the tone kept for it at the conception (with none kept, the carrier's own
+tone).
 
 THE PIXELS.  A toned draw is the draw the patched game makes: the same cell of the tone's copy of the sheet,
 "vvfp_skin_<NN>_<sheet>" (vv_skin_tone_art.installed_name), as "VVFP Skin Tones.dll" swaps the sheet.  That
@@ -27,7 +27,7 @@ import vv_skin_tones as tones
 
 SAVED = "saved"                 # From my save: as the Skin Tones file has it
 SAME = "same"                   # the baby: the villager's own choice
-HELD_BABY_GAMES = (4, 5)        # the games whose patch draws the held baby in its own tone
+HELD_BABY_GAMES = (1, 2, 3, 4, 5)  # the games whose patch draws the held baby in its own tone: all five
 
 
 def tone_options(saved: bool = False) -> tuple:
