@@ -87,6 +87,14 @@ def grave_sites(game: int, text: str) -> list[tuple[int, int, str]]:
             (int(fetched, 16), 5, "the call of the body sheet fetcher in the memorial list")]
 
 
+def carry_extra_sites(body: str) -> list[tuple[int, int, str]]:
+    """The carried-item draw's calls of the world draw for the second and third held babies."""
+    second, third = re.search(r"0x[0-9A-F]+u, \{ (0x[0-9A-F]+)u, (0x[0-9A-F]+)u \},\s*$", body).groups()
+    return [(int(va, 16), 5, f"the call of the world draw for the {which} held baby in the village's carried-item "
+                             "draw: it is drawn from its own tone's copy")
+            for va, which in ((second, "second (a twin)"), (third, "third (a triplet)"))]
+
+
 def own_sites(game: int, text: str) -> list[tuple[int, int, str]]:
     if game in (1, 2):
         body = text[text.index(f"static const st_old_draws VV{game}_OLD = {{"):]
@@ -99,7 +107,7 @@ def own_sites(game: int, text: str) -> list[tuple[int, int, str]]:
                                 "first argument; the routine's first two instructions are left alone"
                                 + (" (\"VVFP VV1 Grey Hair.dll\" splices them)" if game == 1 else ""))
                for va, (entry, thunk) in zip((first, second), names)]
-        cells = re.search(r"\{ 0x([0-9A-F]+)u, 0x([0-9A-F]+)u \},\n$", body).groups()
+        cells = re.search(r"\{ \d+u, \d+u \}, \{ 0x([0-9A-F]+)u, 0x([0-9A-F]+)u \},", body).groups()
         thunks = ("0x4093D0", "0x409420") if game == 1 else ("0x4095C0", "0x409610")
         what = ("the village's carried items", "the Villager Details portrait's held babies and the map's items")
         out += [(int(va, 16), 5, f"the entry of the engine's cell draw 0x{va} (reached through the thunk {thunk}), "
@@ -122,7 +130,7 @@ def own_sites(game: int, text: str) -> list[tuple[int, int, str]]:
                                     "sprite manager's carrying sheet is the baby's tone's copy")] + [
                 (int(va[:-1], 16), 5, "the call of the draw of the held baby (cell 3 of carrying.png) in the Villager "
                                       f"Details portrait{extra}")
-                for va, extra in zip(details.split(", "), ("", " (a twin)", " (a triplet)"))]
+                for va, extra in zip(details.split(", "), ("", " (a twin)", " (a triplet)"))] + carry_extra_sites(body)
     body = text[text.index(f"static const st_draws VV{game}_DRAWS = {{"):]
     body = body[:body.index("};")]
     heads, bodies = re.findall(r"\{ (0x[0-9A-F]+u, 0x[0-9A-F]+u, 0x[0-9A-F]+u) \}", body)
@@ -142,7 +150,7 @@ def own_sites(game: int, text: str) -> list[tuple[int, int, str]]:
         extra = ("", " (a twin)", " (a triplet)")[n % 3]
         out.append((int(va[:-1], 16), 5, f"the call of the draw of the held baby (cell 3 of carrying.png) in "
                                          f"{figure}{extra}"))
-    return out
+    return out + carry_extra_sites(body)
 
 
 def description() -> str:
@@ -181,9 +189,11 @@ def description() -> str:
         "own art. Change Appearance for All has one Skin tone list for everyone (Leave as is, Random -- each "
         "villager rolled alone --, Reset to birth tone, or any of the eleven tones); a skin tone change alone "
         "costs nothing there either (the owner, 2026-11-28: \"Skin tones and gender should be free\"), and with any "
-        "other change the window's full price. The baby a villager holds is drawn in the baby's own "
-        "tone in all five games, in the village and on Villager Details: the tone it will be born with (a baby "
-        "whose tone is Default/Base Game keeps the game's own art). In New Believers the Heathens get tones too (the owner, 2026-11-28: \"Yes "
+        "other change the window's full price. Each baby a villager holds is drawn in that baby's own "
+        "tone in all five games, in the village and on Villager Details, twins and triplets each in their own: the "
+        "tone it will be born with, rolled at the conception (the second and third babies' by the Twins and "
+        "triplets sliders) and kept in the save's own Skin Tones Babies file, so nobody changes colour when born (a "
+        "baby whose tone is Default/Base Game keeps the game's own art). In New Believers the Heathens get tones too (the owner, 2026-11-28: \"Yes "
         "everyone gets skin tones\"): camp Heathens and Heathen arrivals as founders do (Preferred skin tone "
         "included), **babies of Heathen couples by the same head rule (with Heathen Tribe Expansion and Evolution, "
         "which gives the Heathens children)**, and a Heathen who converts, or a villager who turns Heathen, keeps "
@@ -220,6 +230,13 @@ def row(game: int, dll_sha: str) -> dict:
             "game's own art chosen) and one birth tone for every held villager in \"Virtual Villagers Fun Patcher\\"
             "Save <S>\\Data\\Skin Tones\\Skin Tones - Save <S>.dat\" (the Head Looks' store, magic 'VST2', two bytes "
             "a villager), following each villager by identity.",
+            "At each conception it also rolls the second and third babies' tones of that pregnancy with the first (by "
+            "the Twins and triplets sliders) and keeps them in \"Virtual Villagers Fun Patcher\\Save <S>\\Data\\Skin "
+            "Tones\\Skin Tones Babies - Save <S>.dat\" (magic 'VSB1', the game, the count, then 8 bytes a carrier: "
+            "identity, first, second and third tones, twins outcome), written atomically and only by the companion; "
+            "a carrier with no entry (a village from before) is rolled the first time its babies are seen. Each held "
+            "baby is drawn from its own tone's copy of carrying.png, and at the birth each newborn is given exactly "
+            "that tone; the entry is let go when the pregnancy ends.",
             "Whenever the village on screen is known, every held villager with no tone is given one, the oldest "
             "first: with a parent named in the record, the games' head rule on the tone numbers (rand(100) >= 5 and "
             "a parent known: (father + mother) / 2 + rand(3) - 1, kept within 1..10; else any tone), a missing "
