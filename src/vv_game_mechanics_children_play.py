@@ -64,9 +64,10 @@ PATCHED = {
        "child picks as usual",
     4: "a child's pick is tag 1 time in 15, the usual choices otherwise with their usual odds; never for a child "
        "who dislikes playing. Every child who is not sick, has empty hands and does not dislike playing joins, the "
-       "starter is \"It\", and they meet up on the east beach: all run to the game's own sandcastle spot by the "
-       "water and wait there a moment, then make six runs together between it and three spots of "
-       "\"Relaxing at the beach\"; it needs at least two, otherwise the child picks as usual",
+       "starter is \"It\", and they go to the spot where they do the Jumping contest: all run there and wait a "
+       "moment, then make six runs together around that spot (also with \"No Racing or Jumping Contest\" on); "
+       "while a Jumping contest is going on there, no tag starts; it needs at least two, otherwise the child picks "
+       "as usual",
     5: "a child's pick is the game's own tag 1 time in 15 (without the 5 in 100), the usual choices otherwise with "
        "their usual odds; never for a child who dislikes playing; who joins is the game's own rule",
 }

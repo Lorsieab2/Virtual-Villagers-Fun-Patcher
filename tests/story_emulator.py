@@ -378,7 +378,27 @@ class Process:
     # The user32/kernel32 string helpers the companion formats text with.
     def _api_wsprintfA(self):
         out, fmt = self.arg(0), self.cstring(self.arg(1))
-        index = 2
+        index = [2]
+
+        def value():
+            index[0] += 1
+            return self.arg(index[0] - 1)
+
+        return self._format_a(out, fmt, value), 0
+
+    def _api_wvsprintfA(self):
+        """wvsprintfA(out, fmt, va_list): the arguments read from the list (native/shared/save_data_path.h's
+        measured path); stdcall, three arguments."""
+        out, fmt, args = self.arg(0), self.cstring(self.arg(1)), self.arg(2)
+        index = [0]
+
+        def value():
+            index[0] += 1
+            return self.u32(args + 4 * (index[0] - 1))
+
+        return self._format_a(out, fmt, value), 12
+
+    def _format_a(self, out: int, fmt: str, next_value: Callable[[], int]) -> int:
         text = ""
         i = 0
         while i < len(fmt):
@@ -398,8 +418,7 @@ class Process:
             if spec == "%":
                 text += "%"
                 continue
-            value = self.arg(index)
-            index += 1
+            value = next_value()
             if spec in "di":
                 number = str(value - (1 << 32) if value & 0x80000000 else value)
                 text += number.rjust(int(pad), "0") if pad.startswith("0") else number.rjust(int(pad or 0))
@@ -413,7 +432,7 @@ class Process:
                 raise EmulationError(f"wsprintfA: unsupported %{spec}")
         raw = text.encode("latin-1")
         self.write(out, raw + b"\0")
-        return len(raw), 0
+        return len(raw)
 
     def _api_lstrcpynA(self):
         out, source, size = self.arg(0), self.arg(1), self.arg(2)

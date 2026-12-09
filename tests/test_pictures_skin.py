@@ -185,8 +185,10 @@ class TheChoice(unittest.TestCase):
         kept = 0x37                    # the villager Medium brown (7), her baby Light golden (3)
         self.assertEqual(skin.chosen(5, {"skin": skin.SAVED, "baby_skin": skin.SAVED}, kept), (7, 3))
         self.assertEqual(skin.chosen(4, {"skin": skin.SAVED, "baby_skin": skin.SAVED}, 0x07), (7, 7))
-        for game in (1, 2, 3):
-            self.assertEqual(skin.chosen(game, {"skin": skin.SAVED, "baby_skin": skin.SAVED}, kept), (7, 0))
+        for game in (1, 2, 3):          # every game draws the held baby in its own tone (the owner, 2026-12-08)
+            self.assertEqual(skin.chosen(game, {"skin": skin.SAVED, "baby_skin": skin.SAVED}, kept), (7, 3))
+            self.assertEqual(skin.chosen(game, {"skin": skin.SAVED, "baby_skin": skin.SAVED},
+                                         (tones.TONE_GAMES_OWN << 4) | 7), (7, 0), "a Default/Base Game baby")
         self.assertEqual(skin.chosen(5, {"skin": skin.SAVED, "baby_skin": skin.SAVED}, 0), (0, 0))
         self.assertEqual(skin.chosen(5, {"skin": skin.SAVED}, tones.TONE_GAMES_OWN), (0, 0))
         self.assertEqual(skin.chosen(2, {"skin": 4, "baby_skin": skin.SAME}), (4, 4))

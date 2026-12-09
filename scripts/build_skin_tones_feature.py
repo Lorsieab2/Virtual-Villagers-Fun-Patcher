@@ -81,7 +81,7 @@ def grave_sites(game: int, text: str) -> list[tuple[int, int, str]]:
         return []
     body = text[text.index(f"static const st_draws VV{game}_DRAWS = {{"):]
     body = body[:body.index("};")]
-    head, fetched = re.search(r"\n    0x[0-9A-F]+u, (0x[0-9A-F]+)u, (0x[0-9A-F]+)u,\n$", body + "\n").groups()
+    head, fetched = re.search(r"\n    0x[0-9A-F]+u, (0x[0-9A-F]+)u, (0x[0-9A-F]+)u,\n", body).groups()
     return [(int(head, 16), 5, "the call of the head sheet fetcher in the memorial list (the departed villager's "
                                "tone, from their Revive snapshot)"),
             (int(fetched, 16), 5, "the call of the body sheet fetcher in the memorial list")]
@@ -94,18 +94,35 @@ def own_sites(game: int, text: str) -> list[tuple[int, int, str]]:
         first, second = re.search(r"\{ 0x([0-9A-F]+)u, 0x([0-9A-F]+)u \}, 0x[0-9A-F]+u,", body).groups()
         names = (("0x408AF0", "0x409410"), ("0x408740", "0x4093C0")) if game == 1 else (
             ("0x408CF0", "0x409600"), ("0x408940", "0x4095B0"))
-        return [(int(va, 16), 8, f"the third instruction of the engine's sprite draw {entry} (reached through the "
-                                 f"thunk {thunk}), which draws every villager's head and body: the sprite is its "
-                                 "first argument; the routine's first two instructions are left alone"
-                                 + (" (\"VVFP VV1 Grey Hair.dll\" splices them)" if game == 1 else ""))
-                for va, (entry, thunk) in zip((first, second), names)]
+        out = [(int(va, 16), 8, f"the third instruction of the engine's sprite draw {entry} (reached through the "
+                                f"thunk {thunk}), which draws every villager's head and body: the sprite is its "
+                                "first argument; the routine's first two instructions are left alone"
+                                + (" (\"VVFP VV1 Grey Hair.dll\" splices them)" if game == 1 else ""))
+               for va, (entry, thunk) in zip((first, second), names)]
+        cells = re.search(r"\{ 0x([0-9A-F]+)u, 0x([0-9A-F]+)u \},\n$", body).groups()
+        thunks = ("0x4093D0", "0x409420") if game == 1 else ("0x4095C0", "0x409610")
+        what = ("the village's carried items", "the Villager Details portrait's held babies and the map's items")
+        out += [(int(va, 16), 5, f"the entry of the engine's cell draw 0x{va} (reached through the thunk {thunk}), "
+                                 f"which draws {w}: cell 3 of the game's own carrying.png (the held baby) is drawn "
+                                 "from the baby's tone's copy")
+                for va, thunk, w in zip(cells, thunks, what)]
+        return out
     if game == 3:
         entry = int(re.search(r"#define VV3_VILLAGE_DRAW 0x([0-9A-F]+)u", text).group(1), 16)
         thunk = int(re.search(r"#define VV3_DRAW_THUNK 0x([0-9A-F]+)u", text).group(1), 16)
+        body = text[text.index("static const st_draws VV3_DRAWS = {"):]
+        body = body[:body.index("};")]
+        carry, details = re.search(r"0x[0-9A-F]+u, (0x[0-9A-F]+)u, 0x[0-9A-F]+u, 0x[0-9A-F]+u, "
+                                   r"\{ ((?:0x[0-9A-F]+u, ){2}0x[0-9A-F]+u), 0u, 0u, 0u \}", body).groups()
         return [(entry, 5, "the entry of the village's draw of a villager's head or body (the sheet is its first "
                            "argument)"),
                 (thunk, 7, "the entry of the draw thunk the Villager Details portrait and an island event's figure "
-                           "call (the sheet is its first argument)")]
+                           "call (the sheet is its first argument)"),
+                (int(carry, 16), 5, "the entry of the village's carried-item draw: while it draws a held baby, the "
+                                    "sprite manager's carrying sheet is the baby's tone's copy")] + [
+                (int(va[:-1], 16), 5, "the call of the draw of the held baby (cell 3 of carrying.png) in the Villager "
+                                      f"Details portrait{extra}")
+                for va, extra in zip(details.split(", "), ("", " (a twin)", " (a triplet)"))]
     body = text[text.index(f"static const st_draws VV{game}_DRAWS = {{"):]
     body = body[:body.index("};")]
     heads, bodies = re.findall(r"\{ (0x[0-9A-F]+u, 0x[0-9A-F]+u, 0x[0-9A-F]+u) \}", body)
@@ -165,8 +182,8 @@ def description() -> str:
         "villager rolled alone --, Reset to birth tone, or any of the eleven tones); a skin tone change alone "
         "costs nothing there either (the owner, 2026-11-28: \"Skin tones and gender should be free\"), and with any "
         "other change the window's full price. The baby a villager holds is drawn in the baby's own "
-        "tone (The Tree of Life and New Believers), the tone it will be born with; in the other three games the held "
-        "baby keeps the game's own art. In New Believers the Heathens get tones too (the owner, 2026-11-28: \"Yes "
+        "tone in all five games, in the village and on Villager Details: the tone it will be born with (a baby "
+        "whose tone is Default/Base Game keeps the game's own art). In New Believers the Heathens get tones too (the owner, 2026-11-28: \"Yes "
         "everyone gets skin tones\"): camp Heathens and Heathen arrivals as founders do (Preferred skin tone "
         "included), **babies of Heathen couples by the same head rule (with Heathen Tribe Expansion and Evolution, "
         "which gives the Heathens children)**, and a Heathen who converts, or a villager who turns Heathen, keeps "
@@ -232,8 +249,9 @@ def row(game: int, dll_sha: str) -> dict:
             "At each site below the sheet about to be drawn from is changed to the villager's tone's copy of it "
             "(\"vvfp_skin_<NN>_<the game's own file name>\" in Images), loaded the first time it is needed and only "
             "when every file of it is there; otherwise the game's own sheet is drawn.",
-            "The held baby (The Tree of Life and New Believers): cell 3 of carrying.png, drawn by the village's "
-            "carried-item draw and by Villager Details, comes from the baby's tone's copy "
+            "The held baby (all five games): cell 3 of carrying.png, drawn by the village's carried-item draw and "
+            "by Villager Details (A New Home and The Lost Children: the engine's two cell draws, the villager named "
+            "by the draw routine's registers as above; the map's carried items too), comes from the baby's tone's copy "
             "\"vvfp_skin_<NN>_carrying.png\": the tone rolled at the conception and kept on the carrier, or, when "
             "none is kept while the carrier is pregnant or nursing, chosen the first time the baby is drawn (the head "
             "rule on the carrier's tone; a random tone when the carrier has none) and kept the same way, so the "
