@@ -750,7 +750,7 @@ static int vv3_row_purchase_pending(int villager_menu, int row) {
 
 
 /* Story / Cheat Upgrades, The Secret City only: the Recharge Chief Powers
-   button, above the Pick Island Event button, while the row is active, as
+   button, in the Tech menu's grid of story buttons, while the row is active, as
    The Lost Children's companion adds Pick Gong of Wonder Outcome.  It calls
    "VVFP Story Upgrades.dll"'s VvfpStoryRechargeChiefPowers (already loaded by
    vvfp_story_bridge, by full path), which refuses, charges and recharges; an
@@ -772,12 +772,8 @@ static vv3_story_recharge_fn vv3_story_recharge(void) {
 }
 
 static void vv3_story_add_recharge_button(HWND dialog) {
-    static const int column[] = { VVFP_STORY_CUSTOM_ID, VVFP_STORY_TIME_SKIP_ID };   /* the Revive button comes after */
     HWND pick = GetDlgItem(dialog, VVFP_STORY_PICK_ID);
     RECT rc;
-    RECT unit = { 0, 0, 4, 4 };
-    int height;
-    int i;
     char label[96];
     if (pick == NULL || vv3_story_recharge() == NULL
         || GetDlgItem(dialog, VV3_STORY_RECHARGE_ID) != NULL) {
@@ -786,22 +782,8 @@ static void vv3_story_add_recharge_button(HWND dialog) {
     vvfp_story_label(3, "Recharge Chief Powers", label, sizeof label);
     GetWindowRect(pick, &rc);
     MapWindowPoints(NULL, dialog, (POINT *)&rc, 2);
-    MapDialogRect(dialog, &unit);
-    height = rc.bottom - rc.top;
-    /* Above whichever story button is highest in Pick Island Event's column. */
-    for (i = 0; i < (int)(sizeof column / sizeof column[0]); ++i) {
-        HWND other = GetDlgItem(dialog, column[i]);
-        RECT cr;
-        if (other != NULL) {
-            GetWindowRect(other, &cr);
-            MapWindowPoints(NULL, dialog, (POINT *)&cr, 2);
-            if (cr.left == rc.left && cr.top < rc.top) {
-                rc.top = cr.top;
-            }
-        }
-    }
-    vvfp_story_button(dialog, label, VV3_STORY_RECHARGE_ID,
-                      rc.left, rc.top - height - unit.bottom, rc.right - rc.left, height);
+    /* its place in the grid of story buttons: vvfp_story_arrange (story_layout.h), after the Revive button */
+    vvfp_story_button(dialog, label, VV3_STORY_RECHARGE_ID, rc.left, rc.top, rc.right - rc.left, rc.bottom - rc.top);
 }
 
 static int vv3_story_recharge_clicked(HWND dialog) {

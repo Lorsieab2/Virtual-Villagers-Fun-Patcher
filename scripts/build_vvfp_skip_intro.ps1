@@ -9,7 +9,7 @@ $nativeRoot = Join-Path $projectRoot "native\vvfp_skip_intro"
 $outputRoot = Join-Path $projectRoot "assets\skip_intro"
 $sdkRoot = "C:\Program Files (x86)\Windows Kits\10"
 $sdkVersion = "10.0.26100.0"
-$vsTools = "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.51.36231"
+$vsTools = "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.52.37025"
 
 New-Item -ItemType Directory -Path $outputRoot -Force | Out-Null
 $work = Join-Path ([System.IO.Path]::GetTempPath()) ("vvfp_skip_intro_" + [guid]::NewGuid().ToString("N"))

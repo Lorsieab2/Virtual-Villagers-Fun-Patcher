@@ -860,6 +860,9 @@ FILES = [
     "src/vv_window_icon.py",
     # Skin Tones: the tone table and file, and the maker of the tones' sheets at patch time (Pillow only).
     "src/vv_skin_tones.py",
+    # Skin Tones for Everyone (Tools tab, and the Skin Tones row's Settings): its window and its rules.
+    "src/vv_skin_tones_everyone.py",
+    "src/vv_skin_tones_window.py",
     "src/vv_skin_tone_art.py",
     "src/vv_skin_tone_preview.py",
     "src/vv_fun_patcher_gui.py",

@@ -152,6 +152,78 @@ def snapshot_file(game: int, slot: int, people: list[tuple[str, int, int, int, i
     return path.lower(), rb.build(game, snaps)
 
 
+def departed_file(game: int, slot: int, people: list[tuple[str, int, int, int, int, int]]) -> tuple[str, bytes]:
+    """The emulated disk's path and the bytes of the Skin Tones window's departed file (src/vv_skin_tones.py
+    pack_departed) giving (name, age at death or -1, head, body, tone, birth tone) for each departed villager."""
+    import vv_skin_tones as vst
+    entries = [vst.Departed(name.encode(), age, head, body, tone, birth) for name, age, head, body, tone, birth in people]
+    path = (f"C:\\Docs\\LDW\\Game\\Virtual Villagers Fun Patcher\\Save {slot}\\Data\\Skin Tones\\"
+            f"{vst.departed_name(slot)}")
+    return path.lower(), vst.pack_departed(game, entries)
+
+
+def put_departed(t, path: str, data: bytes) -> None:
+    """The departed file on the emulated disk, its folders with it (the patcher makes them when it writes it)."""
+    t.g.disk.files[path] = data
+    folder = path.rsplit("\\", 1)[0]
+    while folder.count("\\") > 1:
+        t.g.disk.folders.add(folder)
+        folder = folder.rsplit("\\", 1)[0]
+
+
+# The record's head and body (native/shared/sex_change.h VV_SEX_LAYOUT), as VvfpSkinToneGive reads them.
+LOOKS = {1: (0x360, 0x364), 2: (0x548, 0x54C), 3: (0xDF0, 0xDF4), 4: (0x1BB8, 0x1BBC), 5: (0x1BB8, 0x1BBC)}
+
+
+def revive_check(case, t, game: int) -> None:
+    """Revive's write (VvfpSkinToneGive with the snapshot's tone 3, birth 3): a villager whose name, head and body
+    the departed file gives tone 6 (birth 2) keeps 6, and the snapshot's birth tone; with no birth tone in the
+    snapshot, the entry's.  Anyone else keeps the snapshot's."""
+    p = t.p
+    head_at, body_at = LOOKS[game]
+    back = t.g.villager(5, "Lani5", age=900)
+    other = t.g.villager(6, "Lani6", age=900)
+    for record in (back, other):
+        p.put32(record + head_at, 6)
+        p.put32(record + body_at, 9)
+    path, data = departed_file(game, 1, [("Lani5", -1, 6, 9, 6, 2), ("Lani6", -1, 6, 8, 7, 0)])
+    put_departed(t, path, data)
+    t.g.later()
+    case.assertEqual(p.export("VvfpSkinToneGive", game, back, 3 | (3 << 8)), 1)
+    t.g.later()
+    case.assertEqual(p.export("VvfpSkinToneOf", game, back), 6 | (3 << 8), "the departed file's tone")
+    case.assertEqual(p.export("VvfpSkinToneGive", game, back, 3), 1)
+    t.g.later()
+    case.assertEqual(p.export("VvfpSkinToneOf", game, back), 6 | (2 << 8), "and its birth tone when none was kept")
+    case.assertEqual(p.export("VvfpSkinToneGive", game, other, 3 | (3 << 8)), 1)
+    t.g.later()
+    case.assertEqual(p.export("VvfpSkinToneOf", game, other), 3 | (3 << 8), "other looks: the snapshot's tone")
+    # A snapshot that kept no tone (Revive hands over 0) never comes back untoned (the owner: "everyone gets
+    # whatever skin tone they're set to"): the departed file's tone (Default/Base Game too), else the last tone a
+    # Revive snapshot of that name and looks kept, else one rolled as a random villager's.
+    kept = t.g.villager(7, "Lani7", age=900)
+    rolled = t.g.villager(8, "Lani8", age=900)
+    default = t.g.villager(9, "Lani9", age=900)
+    for record, looks in ((kept, (6, 10)), (rolled, (6, 11)), (default, (6, 12))):
+        p.put32(record + head_at, looks[0])
+        p.put32(record + body_at, looks[1])
+    path, data = departed_file(game, 1, [("Lani5", -1, 6, 9, 6, 2), ("Lani6", -1, 6, 8, 7, 0),
+                                         ("Lani9", -1, 6, 12, 15, 0)])
+    put_departed(t, path, data)
+    snap_path, snap_data = snapshot_file(game, 1, [("Lani7", 1300, 6, 10, 4)])
+    t.g.disk.files[snap_path] = snap_data
+    t.g.later()
+    for record, want, why in ((back, 6, "no tone kept: the departed file's"),
+                              (kept, 4, "no tone kept, none in the departed file: the last snapshot's"),
+                              (default, 15, "the departed file's Default/Base Game is kept as set")):
+        case.assertEqual(p.export("VvfpSkinToneGive", game, record, 0), 1, why)
+        t.g.later()
+        case.assertEqual(p.export("VvfpSkinToneOf", game, record) & 0xFF, want, why)
+    case.assertEqual(p.export("VvfpSkinToneGive", game, rolled, 0), 1)
+    t.g.later()
+    case.assertIn(p.export("VvfpSkinToneOf", game, rolled) & 0xFF, range(1, 11), "nothing known: a rolled tone")
+
+
 class Draws:
     """One game with the DLL started, a villager, and the engine's routines stood in for."""
 
@@ -465,6 +537,85 @@ class _Base:
         self.assertEqual(t.draw(d["grave_sites"][0], 0x44444444, t.own[0], ebp=outside), t.own[0])
         mask = t.p.alloc(0x40)
         self.assertEqual(t.draw(d["grave_sites"][0], 0x44444444, mask, ebp=grave), mask)
+
+    def _departed_graves(self, departed: bytes | None):
+        """Four graves, a snapshot for Malia (tone 8) and Pua (tone 8), and `departed` as the departed file; the
+        name of the sheet each grave's head and body are drawn from (None: the game's own)."""
+        t = self.t = Draws(self.GAME)
+        d = DRAWS[self.GAME]
+        t.villager(0)
+        path, data = snapshot_file(self.GAME, 1, [("Malia", 1250, 6, 9, 8), ("Pua", 900, 3, 4, 8)])
+        t.g.disk.files[path] = data
+        if departed is not None:
+            put_departed(t, departed_file(self.GAME, 1, [])[0], departed)
+        for tone in (3, 5, 7, 8):
+            for k in (0, 1):
+                t.picture(tone, k)
+        graves = {"Malia": self.grave(2, "Malia", 1250, 6, 9), "Kai": self.grave(3, "Kai", 1100, 2, 3),
+                  "Noe": self.grave(4, "Noe", 1300, 1, 2), "Pua": self.grave(5, "Pua", 900, 3, 4)}
+        built, names = {}, {}
+        for who, grave in graves.items():
+            got = []
+            for site, k in zip(d["grave_sites"], (0, 1)):
+                before = len(t.built)
+                sheet = t.draw(site, 0x44444444, t.own[k], ebp=grave)
+                if len(t.built) == before + 1:
+                    names[sheet] = t.built[-1][0]           # a tone's sheet, built the first time it is drawn
+                got.append(None if sheet == t.own[k] else names[sheet])
+            built[who] = tuple(got)
+        return built
+
+    def test_the_departed_file_gives_each_grave_its_tone(self):
+        """The Skin Tones window's departed file: Malia 3 (over her snapshot's 8), Kai 5 (no snapshot), Noe 7 (no
+        age at death known: any grave of that name and looks), Pua Default/Base Game (the game's own over her
+        snapshot's 8)."""
+        _, departed = departed_file(self.GAME, 1, [
+            ("Malia", 1250, 6, 9, 3, 3), ("Kai", 1100, 2, 3, 5, 0), ("Noe", -1, 1, 2, 7, 7),
+            ("Pua", 900, 3, 4, GAMES_OWN, 0), ("Kai", 1100, 2, 4, 8, 0)])
+        built = self._departed_graves(departed)
+        self.assertEqual(built, {
+            "Malia": ("vvfp_skin_03_female_heads", "vvfp_skin_03_female_bodies"),
+            "Kai": ("vvfp_skin_05_female_heads", "vvfp_skin_05_female_bodies"),
+            "Noe": ("vvfp_skin_07_female_heads", "vvfp_skin_07_female_bodies"),
+            "Pua": (None, None)})
+
+    def test_without_the_departed_file_the_snapshots_tone(self):
+        built = self._departed_graves(None)
+        self.assertEqual(built, {"Malia": ("vvfp_skin_08_female_heads", "vvfp_skin_08_female_bodies"),
+                                 "Kai": (None, None), "Noe": (None, None),
+                                 "Pua": ("vvfp_skin_08_female_heads", "vvfp_skin_08_female_bodies")})
+        # another game's file, or one whose count is not its size: nobody is in it
+        _, other = departed_file(3 if self.GAME != 3 else 4, 1, [("Malia", 1250, 6, 9, 3, 3)])
+        _, short = departed_file(self.GAME, 1, [("Malia", 1250, 6, 9, 3, 3)])
+        for bad in (other, short[:-1]):
+            with self.subTest(size=len(bad)):
+                self.assertEqual(self._departed_graves(bad)["Malia"],
+                                 ("vvfp_skin_08_female_heads", "vvfp_skin_08_female_bodies"))
+
+    def test_revive_keeps_the_departed_files_tone(self):
+        t = self.t = Draws(self.GAME)
+        t.villager(0)
+        revive_check(self, t, self.GAME)
+
+    def test_the_skin_tones_windows_entries_are_drawn_in_their_tone(self):
+        """The Skin Tones window end to end (src/vv_skin_tones_everyone.py new_files, the bytes Apply writes): Malia
+        (died at 1250, a snapshot of tone 8) set to 5, and Kai (no snapshot) and Noe (gone, no age) set by a
+        whole-generation Set to 7: each grave is drawn from that tone's sheet."""
+        import vv_skin_tones_everyone as everyone
+        people = everyone.People(Path("."), self.GAME, 1, "Tribe", [
+            everyone.Entry(1, "Malia", "Female", 1, "Died", 8, False, key=(b"Malia", 1250, 6, 9), head=6, body=9),
+            everyone.Entry(2, "Kai", "Female", 2, "Died", 0, False, key=(b"Kai", 1100, 2, 3), head=2, body=3),
+            everyone.Entry(3, "Noe", "Female", 2, "Disappeared", 0, False, key=(b"Noe", -1, 1, 2), head=1, body=2),
+            everyone.Entry(4, "Pua", "Female", 2, "Died", 8, False, key=(b"Pua", 900, 3, 4), head=3, body=4)],
+            None, None)
+        changes = {1: 5, **everyone.plan_generation(people, 2, 7, hand_set={4})}
+        self.assertEqual(changes, {1: 5, 2: 7, 3: 7}, "Pua was set by hand: the generation's Set leaves her")
+        _main, departed = everyone.new_files(people, changes)
+        built = self._departed_graves(departed)
+        self.assertEqual(built["Malia"], ("vvfp_skin_05_female_heads", "vvfp_skin_05_female_bodies"))
+        self.assertEqual(built["Kai"], ("vvfp_skin_07_female_heads", "vvfp_skin_07_female_bodies"))
+        self.assertEqual(built["Noe"], ("vvfp_skin_07_female_heads", "vvfp_skin_07_female_bodies"))
+        self.assertEqual(built["Pua"], ("vvfp_skin_08_female_heads", "vvfp_skin_08_female_bodies"), "her snapshot's")
 
     def test_the_memorial_keeps_the_games_own_without_snapshots(self):
         t = self.t = Draws(self.GAME)
@@ -914,6 +1065,27 @@ class TheSecretCity(unittest.TestCase):
         t.p.put32(child + d["looks"][2], 5)
         self.assertEqual(parent_draw(t, 3, 3, child, t.own[0]), t.own[0])
         self.assertEqual(parent_draw(t, 3, 0, 0x01234567, t.own[6]), t.own[6])
+
+    def test_the_details_parents_take_the_departed_files_tone(self):
+        """The departed mother Lani5 drawn in the departed file's tone 7, not her snapshot's 9; the living father
+        Keoni4 still in his own tone 4 though the file names a Keoni4 of his looks."""
+        d = PARENTS[3]
+        t = Draws3()
+        for k in range(8):
+            for tone in (4, 7, 9):
+                t.picture(tone, k)
+        child, _ = parents_family(t, 3)
+        put_departed(t, *departed_file(3, 1, [("Lani5", 1300, 6, 9, 7, 7), ("Keoni4", -1, 4, 7, 9, 9)]))
+        for n, (k, tone) in enumerate(zip(d["sheets"], (4, 4, 7, 7))):
+            with self.subTest(call=n):
+                got = parent_draw(t, 3, n, child, t.own[k])
+                self.assertNotIn(got, t.own)
+                self.assertEqual(t.built[-1][0], f"vvfp_skin_{tone:02d}_{SHEETS3[k]}")
+
+    def test_revive_keeps_the_departed_files_tone(self):
+        t = Draws3()
+        t.villager(0)
+        revive_check(self, t, 3)
 
     def test_the_games_own_sheet_otherwise(self):
         t = Draws3()
@@ -1623,6 +1795,31 @@ class ANewHome(_Old, unittest.TestCase):
             with self.subTest(name=name, head=head):
                 self.assertEqual(p.export("VvfpSkinToneParentSheet", 1, names[name], head, 9, sheet), sheet)
         self.assertEqual(p.export("VvfpSkinToneSheetFor", 1, 0x01234567, t.own[0]), t.own[0])
+
+    def test_show_parents_takes_the_departed_files_tone(self):
+        """A departed parent with no living namesake: the departed file's tone 5 over the snapshot's 7; the file's
+        Default/Base Game is the game's own sheet over a snapshot's tone."""
+        t = DrawsOld(1)
+        for tone in (5, 7):
+            t.pictures(tone)
+        t.villager(0, i=3)
+        p = t.p
+        path, data = snapshot_file(1, 1, [("Lani5", 1300, 6, 9, 7), ("Mele", 1200, 2, 3, 7)])
+        t.g.disk.files[path] = data
+        put_departed(t, *departed_file(1, 1, [("Lani5", 1300, 6, 9, 5, 5), ("Mele", -1, 2, 3, GAMES_OWN, 0)]))
+        t.g.later()
+        names = {}
+        for who in ("Lani5", "Mele"):
+            names[who] = p.alloc(32)
+            p.write(names[who], who.encode() + b"\0")
+        self.assertNotIn(p.export("VvfpSkinToneParentSheet", 1, names["Lani5"], 6, 9, t.own[0]), t.own)
+        self.assertEqual(t.built[-1][0], "vvfp_skin_05_female_heads.png")
+        self.assertEqual(p.export("VvfpSkinToneParentSheet", 1, names["Mele"], 2, 3, t.own[0]), t.own[0])
+
+    def test_revive_keeps_the_departed_files_tone(self):
+        t = DrawsOld(1)
+        t.villager(0, i=3)
+        revive_check(self, t, 1)
 
     def test_grey_hairs_grey_heads_in_the_villagers_tone(self):
         o = OLD[1]

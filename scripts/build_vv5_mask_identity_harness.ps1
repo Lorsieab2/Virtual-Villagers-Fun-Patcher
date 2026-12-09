@@ -22,7 +22,7 @@ $projectRoot = Split-Path -Parent $PSScriptRoot
 $nativeRoot = Join-Path $projectRoot "native\vv5_task9_origins"
 $sdkRoot = "C:\Program Files (x86)\Windows Kits\10"
 $sdkVersion = "10.0.26100.0"
-$vsTools = "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.51.36231"
+$vsTools = "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.52.37025"
 $companion = Join-Path $projectRoot "data\candidates\VVFP VV5 Task9 Origins Icons.dll"
 $outDir = Join-Path $env:TEMP ("vvfp_vv5_mask_identity_harness_" + [guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Path $outDir | Out-Null

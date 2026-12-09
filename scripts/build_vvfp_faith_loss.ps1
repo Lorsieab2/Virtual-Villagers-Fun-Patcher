@@ -10,7 +10,7 @@ $nativeRoot = Join-Path $projectRoot "native\vvfp_faith_loss"
 $outputRoot = Join-Path $projectRoot "assets\faith_loss"
 $sdkRoot = "C:\Program Files (x86)\Windows Kits\10"
 $sdkVersion = "10.0.26100.0"
-$vsTools = "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.51.36231"
+$vsTools = "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.52.37025"
 
 New-Item -ItemType Directory -Path $outputRoot -Force | Out-Null
 $work = Join-Path ([System.IO.Path]::GetTempPath()) ("vvfp_faith_loss_" + [guid]::NewGuid().ToString("N"))

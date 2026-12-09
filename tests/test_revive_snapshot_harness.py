@@ -22,7 +22,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 CL = Path(
     r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC"
-    r"\14.51.36231\bin\Hostx64\x86\cl.exe"
+    r"\14.52.37025\bin\Hostx64\x86\cl.exe"
 )
 # 15 checks a run, 10 runs (two record indexes in each of five games), the Chief's two (two runs) and the
 # faction's one (two runs).

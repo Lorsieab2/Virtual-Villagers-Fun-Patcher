@@ -797,7 +797,7 @@ class NativeReadersFollowTheNoteTests(unittest.TestCase):
 
     CL = Path(
         r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC"
-        r"\14.51.36231\bin\Hostx64\x86\cl.exe"
+        r"\14.52.37025\bin\Hostx64\x86\cl.exe"
     )
 
     @unittest.skipUnless(CL.is_file(), "the 32-bit MSVC toolchain is not installed")

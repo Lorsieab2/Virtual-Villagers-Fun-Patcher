@@ -878,7 +878,7 @@ class PublicationRemovesUnselectedCompanions(unittest.TestCase):
         self.assertIn(fix_huts, after)
 
 
-TOOLCHAIN = Path(r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.51.36231")
+TOOLCHAIN = Path(r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.52.37025")
 SDK = Path(r"C:\Program Files (x86)\Windows Kits\10")
 
 

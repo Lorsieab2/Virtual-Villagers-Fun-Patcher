@@ -44,7 +44,7 @@ NATIVE = ROOT / "native"
 HEADER = NATIVE / "shared" / "game_save_slot.h"
 CL = Path(
     r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC"
-    r"\14.51.36231\bin\Hostx64\x86\cl.exe"
+    r"\14.52.37025\bin\Hostx64\x86\cl.exe"
 )
 STOCK = ROOT / "research" / "stock-executables"
 EXES = {

@@ -34,7 +34,7 @@
     },
     "companion_builder": {
       "path": "scripts/build_vv5_task9_origins_dll.ps1",
-      "source_text_sha256": "D6DCF6602C7870E6548091C42C589F652152A1A6F0BE4E863D6A54D7571BAF06"
+      "source_text_sha256": "22F8FC2376893213ED33BC9E8E63DC6D8279768A4F6B555AA586F48666BABB5F"
     },
     "individual_reference": {
       "path": "src/vv5_individual_transactions.py",
@@ -67,8 +67,8 @@
     "unchanged": true
   },
   "companion": {
-    "size": 1910784,
-    "sha256": "F911450906217E969D88E59F7B639259191E0EBDDC2E633E797B4364028296B0"
+    "size": 1912320,
+    "sha256": "41B35D64C4A530B8DF38FA26E11569308EC74F4E0F4213665A7AA592210E4D67"
   },
   "payload": {
     "sha256": "E230F9E80492EAF6C9994D73C09408D11D7F6952F2028B351DF0C21C55FC5C0F",

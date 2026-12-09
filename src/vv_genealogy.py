@@ -155,6 +155,7 @@ class Person:
     # one was read from (_skin_rank), so a Death record wins over an older snapshot.
     skin_tone: int = 0
     skin_seen: tuple = ()
+    save_at: int | None = None          # a living villager's name offset in the save (the Skin Tones window)
 
     @property
     def key(self) -> Key:
@@ -594,6 +595,7 @@ def _save_people(reg: _Registry, folder: Path, game: int, slot: int) -> None:
             p = reg.people[pid] = Person(pid, first.name, first.head, first.body)
             reg.living_dups.setdefault(first.key, [first.id]).append(pid)
         p.alive = True
+        p.save_at = at
         if at in skin:
             p.skin_tone, p.skin_seen = skin[at], SAVE_SKIN
         p.sex = "Male" if _i32(data, at + f.sex) == f.male else "Female"
@@ -740,6 +742,32 @@ def _save_skin_tones(folder: Path, game: int, slot: int, data: bytes, entries: l
             kept[ident] = tone if ident not in kept else -1        # an identity listed twice: neither
     return {at: kept[ident] for at, ident in mine.items()
             if shared[ident] == 1 and kept.get(ident, -1) > 0}
+
+
+def _departed_skin_tones(reg: _Registry, folder: Path, game: int, slot: int) -> None:
+    """The tones the Skin Tones window gave the dead and the gone ("Skin Tones - Save <S> - Departed.dat", read
+    only; src/vv_skin_tones_everyone.py): the tone "VVFP Skin Tones.dll" draws them in, over their logs' lines.  Found
+    as the DLL finds them (vv_skin_tones.departed_tone: name, head, body and age at death); never guessed."""
+    import vv_last_names as ln
+    import vv_skin_tones
+    try:
+        raw = ln._data_file(folder, vv_skin_tones.FOLDER, vv_skin_tones.departed_name(slot)).read_bytes()
+        file_game, entries = vv_skin_tones.unpack_departed(raw)
+    except (OSError, ValueError, AttributeError):
+        return
+    if file_game != game or not entries:
+        return
+    for p in reg.people.values():
+        if p.alive or p.head is None or p.body is None:
+            continue
+        try:
+            name = p.name.encode(GAME_TEXT)
+        except UnicodeEncodeError:
+            continue
+        age = p.age if p.gone == "died" and p.age is not None and p.age > 0 else -1
+        tone = vv_skin_tones.departed_tone(entries, name, age, p.head, p.body)
+        if tone:
+            p.skin_tone, p.skin_seen = tone, SAVE_SKIN
 
 
 def _log_people(reg: _Registry, folder: Path, game: int, slot: int) -> None:
@@ -1509,6 +1537,7 @@ def _load_village(folder: Path, game: int, slot: int, full_names: bool = True,
         if now in reg.by_key:
             reg.people[reg.by_key[now]].old_looks.append((old[1], old[2]))
     _file_statuses(reg, folder, game, slot)
+    _departed_skin_tones(reg, folder, game, slot)
     _finish_statuses(reg)
     for p in reg.people.values():
         p.placeholder = is_placeholder_father(game, p)

@@ -1918,14 +1918,18 @@ static int rv_buy(int game, int which, int *made) {
             rv_last_missed |= RV_MISSED_TRAITS;
         }
         /* The skin tone (snapshot version 2): back in their own tone and birth tone ("VVFP Skin Tones.dll"
-           VvfpSkinToneGive, which takes what VvfpSkinToneOf gave -- no "Appearance changed" record). */
-        if ((e->flags & VV_RS_SKIN) && e->skin_tone > 0 && e->skin_tone <= 0xFF && e->skin_birth >= 0
-            && e->skin_birth <= 0xFF) {
+           VvfpSkinToneGive, which takes what VvfpSkinToneOf gave -- no "Appearance changed" record).  A snapshot
+           that kept no tone hands over 0, and they come back in one all the same (the owner: "everyone gets
+           whatever skin tone they're set to"): the Skin Tones window's tone for them, else their last known
+           tone, else one rolled as a random villager's. */
+        {
             typedef int (__stdcall *rv_skin_give_fn)(int game, const void *record, int kept);
             HMODULE skin = GetModuleHandleA("VVFP Skin Tones.dll");
             rv_skin_give_fn give = skin != NULL ? (rv_skin_give_fn)(void *)GetProcAddress(skin, "VvfpSkinToneGive")
                                                 : NULL;
-            if (give != NULL && give(game, r, e->skin_tone | (e->skin_birth << 8)) != 1) {
+            int kept = (e->flags & VV_RS_SKIN) && e->skin_tone > 0 && e->skin_tone <= 0xFF && e->skin_birth >= 0
+                       && e->skin_birth <= 0xFF ? e->skin_tone | (e->skin_birth << 8) : 0;
+            if (give != NULL && give(game, r, kept) != 1) {
                 rv_last_missed |= RV_MISSED_SKIN;
             }
         }
