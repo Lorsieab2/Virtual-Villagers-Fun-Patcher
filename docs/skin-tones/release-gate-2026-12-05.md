@@ -288,7 +288,8 @@ Details screen on dark tones:
 - "For this head specifically remove the dark patches in the hair thx": VV2 man 21 (male_heads and male_heads_old
   row 21). The hair over his forehead and down his sideburns comes out in every frame that shows both eyes.
 - "This guy's forehead and hairline are still light": VV2 man 7 (male_heads and male_heads_old row 7). The pale
-  forehead under his white hair goes in; the white hair stays untoned.
+  forehead under his white hair goes in in every frame, the old head's side view (frame 3) included; the white hair
+  and the eyes stay untoned.
 - "Fix this head too and any other heads where the eyes become black beads": VV2 woman 19 (female_heads row 19
   frame 6). Her soft gray-brown eye comes out of the mark with its iris and white.
 - "Fix the guys right eye too": VV5 man 22 (male_heads00 and male_heads10 row 22). The near-white eye whites marked
@@ -299,17 +300,21 @@ Details screen on dark tones:
   - C: soft eyes;
   - D: marked eye whites.
 - The held baby (carrying.png cell 3, the same face in all five games) was a flat dark disc on Ebony. Its mouth and
-  one eye's white now keep the art.
+  one eye's white now keep the art. The face's pale edge by the bundle (4 near-white pixels of the face's warm hue:
+  (10,23), (9,34), (14,33), (15,30) in the cell) is toned, so no pale square shows at the face's edge; the bundle,
+  the eyes and the mouth are not.
+- NO LIGHT SPECKS: a small piece the hair pass took out goes back in when it sits inside the head touching the new
+  mark and no hair, or is much lighter than the hair round it (a lit skin pixel of the hair's hue, not a strand).
 
 Pixels changed (out of the mark / into it):
 
 | Game | Sheets |
 |---|---|
-| VV1 | male_heads 150/24; vvfp_grey_male_heads 123/4; female_heads 148/0; vvfp_grey_female_heads 109/11; carrying 2/0 |
-| VV2 | male_heads 429/24; male_heads_old 288/9; female_heads 213/0; female_heads_old 192/7; carrying 2/0 |
-| VV3 | male_heads 453/0; male_heads_old 558/12; female_heads 416/0; female_heads_old 326/3; carrying 2/0 |
-| VV4 | male_heads00 388/0; male_heads10 491/21; female_heads00 365/0; female_heads10 387/7; BigHeads00 991/0; BigHeads10 1169/8; carrying 2/0 |
-| VV5 | male_heads00 400/0; male_heads10 499/0; female_heads00 382/0; female_heads10 257/2; BigHeads00 1153/0; BigHeads10 946/2; carrying 2/0 |
+| VV1 | male_heads 135/24; vvfp_grey_male_heads 117/4; female_heads 145/0; vvfp_grey_female_heads 103/11; carrying 2/4 |
+| VV2 | male_heads 411/29; male_heads_old 271/39; female_heads 211/0; female_heads_old 188/7; carrying 2/4 |
+| VV3 | male_heads 426/0; male_heads_old 509/12; female_heads 387/0; female_heads_old 321/3; carrying 2/4 |
+| VV4 | male_heads00 357/0; male_heads10 453/21; female_heads00 338/0; female_heads10 341/7; BigHeads00 901/0; BigHeads10 1062/8; carrying 2/4 |
+| VV5 | male_heads00 364/0; male_heads10 416/0; female_heads00 358/0; female_heads10 249/2; BigHeads00 1062/0; BigHeads10 890/2; carrying 2/4 |
 
 Most of the "out" pixels are eye whites (pass D, one to a few pixels per frame at an eye's edge). The rest are hair
 fringe at the hairline (A); the biggest A cells are VV4 BigHeads10 rows 14, 18 and 23 and VV5 BigHeads10 row 23.

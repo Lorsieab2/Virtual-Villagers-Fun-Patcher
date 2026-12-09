@@ -31,7 +31,14 @@ C at least HAIR_C that are not an eye (its middle hue hH and chroma hC):
      to an eye's own white or to a pupil-dark pixel (SEED_DARK under the face), no bigger than a white, come out.
   Baby. the held baby (carrying.png cell BABY_CELL): marked face pixels of C BABY_C or more, BABY_HUE from both the
      lit face's hue and the warm shading's (BABY_SHADE_H), no darker than the face by BABY_DL -- the mouth and an
-     eye's white -- come out, so on a dark tone the face is not a flat disc with only the eyes left.
+     eye's white -- come out, so on a dark tone the face is not a flat disc with only the eyes left; the face's pale
+     edge by the bundle (unmarked, touching the face, L BABY_EDGE_L or more, C BABY_EDGE_C or less, within
+     BABY_EDGE_HUE of the warm hue BABY_EDGE_H) goes in, so no pale square shows at its edge.
+  B, the owner's own head (OWN_FOREHEAD, Liko): every unmarked pixel of the face's color (C OWN_FORE_C or more, L
+     OWN_FORE_L or more, within OWN_FORE_HUE of the lit face's hue), not by an eye, above the eyes' bottom row, goes in.
+  NO LIGHT SPECKS: a piece of at most SPECK_MAX pixels pass A took out goes back in when it is inside the head,
+     touches the new mark, and touches no hair or is SPECK_DL lighter than all the hair round it; and so does a group
+     inside a bigger piece SPECK_LIGHT lighter than the hair's middle.
 
 The owner's hand-ruled cells are skipped (skin_gate_eyes_2026_12_07.SKIP), the owner's 'tone' boxes and pinned pale
 specks (and FACE_KEEP) are never taken out, nothing the forehead gate (skin_gate_forehead_2026_12_08) would put
@@ -78,9 +85,13 @@ EYE_DARK, IRIS_DARK, EYE_TOP, RING_SHARE = 0.28, 0.18, 0.6, 0.6
 WHITE_DC, WHITE_DL = 0.03, 0.10
 NEAR_L, NEAR_C, SEED_DARK = 0.92, 0.06, 0.40
 BABY_CELL, BABY_C, BABY_HUE, BABY_DL, BABY_SHADE_H = 3, 0.01, 30.0, 0.10, 60.0   # the held baby's face features
+BABY_EDGE_L, BABY_EDGE_C, BABY_EDGE_H, BABY_EDGE_HUE = 0.85, 0.015, 90.0, 30.0   # and its pale edge by the bundle
 # face pixels an earlier owner ruling keeps as skin (skin_gate_hair_named_2026_12_08: VV3 woman 26's old head frame 1)
 FACE_KEEP = [(3, "female_heads_old", 26, 1, [(23, 23)])]
 OWN_HAIR = {(2, "male_heads", 21), (2, "male_heads_old", 21)}   # "For this head specifically" (Bruk)
+OWN_FOREHEAD = {(2, "male_heads", 7), (2, "male_heads_old", 7)}   # "This guy's forehead ... still light" (Liko)
+OWN_FORE_C, OWN_FORE_L, OWN_FORE_HUE = 0.04, 0.70, 45.0
+SPECK_MAX, SPECK_DL, SPECK_LIGHT = 4, 0.10, 0.20  # NO LIGHT SPECKS: a taken piece this small, inside the head, may go back in
 
 
 def _hue_gap(h, ref):
@@ -96,11 +107,11 @@ def _circ_median(h):
     return float(mean + np.median((h - mean + 180.0) % 360.0 - 180.0))
 
 
-def frame_fix(lc, op, m, big, eyes_out, own_hair=False):
+def frame_fix(lc, op, m, big, eyes_out, own_hair=False, own_forehead=False):
     """(take, put) of one head frame.  `eyes_out`: the earlier eye pass's own eyes in this frame (other eyes)."""
     take = np.zeros_like(m)
     put = np.zeros_like(m)
-    for k in "ABCD":
+    for k in ("A", "B", "C", "D", "hair"):
         TAGS[k] = np.zeros_like(m)
     L, C, H = SA.oklch(lc)
     face = m & op & (L >= 0.3)
@@ -114,6 +125,7 @@ def frame_fix(lc, op, m, big, eyes_out, own_hair=False):
     has_hair = hair.sum() >= FACE_MIN
     if has_hair:
         hH, hC = _circ_median(H[hair]), float(np.median(C[hair]))
+        TAGS["hair"] = hair & (_hue_gap(H, hH) <= HAIR_HUE)   # the hair itself, for NO LIGHT SPECKS
     gray = op & ~m & (L >= GRAY_L) & (C < GRAY_C) & ~eyes
     apart = has_hair and _hue_gap(np.array(hH), fH) >= HUE_APART
     rows = np.nonzero(face.any(1))[0]
@@ -211,7 +223,45 @@ def frame_fix(lc, op, m, big, eyes_out, own_hair=False):
             pale &= _hue_gap(H, hH) >= HUE_APART
         TAGS["B"] = pale
         put |= pale
+
+    # B, the owner's own head (Liko, "This guy's forehead and hairline are still light"): every unmarked pixel of the
+    # face's color under his white hair goes in, down to the eyes' bottom row -- colorful (the white hair is not),
+    # light, of the lit face's hue, and not an eye
+    if own_forehead:
+        skin = op & ~m & (C >= OWN_FORE_C) & (L >= OWN_FORE_L) & (_hue_gap(H, fH) <= OWN_FORE_HUE) \
+            & ~ndimage.binary_dilation(eyes, N8)
+        skin[eye_bottom:] = False
+        TAGS["B"] |= skin
+        put |= skin
     return take, put
+
+
+def no_specks(t, newm, op, hair=None, L=None):
+    """NO LIGHT SPECKS: a small piece taken out, inside the head (not on its outline), touching the new mark, goes
+    back in when it touches no hair (the new mark round it, or a dark line of the face: a brow, a lid) or is lighter
+    than every hair pixel round it by SPECK_DL: on a dark tone it would be a light speck in the skin."""
+    hair = np.zeros_like(t) if hair is None else hair
+    lab_, n = ndimage.label(t, N8)
+    back = np.zeros_like(t)
+    for i in range(1, n + 1):
+        piece = lab_ == i
+        ring = ndimage.binary_dilation(piece, N8) & ~piece
+        if piece.sum() > SPECK_MAX or not ring.any() or (ring & op).sum() != ring.sum() or not (ring & newm).any():
+            continue
+        by_hair = ring & ~newm & hair
+        if not by_hair.any() or (L is not None and L[piece].min() >= L[by_hair].max() + SPECK_DL):
+            back |= piece
+    # and inside a bigger piece: its pixels much lighter than the hair's middle (a lit skin pixel the hair's hue, not
+    # a strand), in small groups touching the new mark
+    if L is not None and hair.any():
+        light = t & ~back & (L >= float(np.median(L[hair])) + SPECK_LIGHT)
+        lab_, n = ndimage.label(light, N8)
+        for i in range(1, n + 1):
+            piece = lab_ == i
+            ring = ndimage.binary_dilation(piece, N8) & ~piece
+            if piece.sum() <= SPECK_MAX and (ring & op).sum() == ring.sum() and (ring & newm).any():
+                back |= piece
+    return back
 
 
 def fix_sheet(game, stem, marks):
@@ -242,12 +292,16 @@ def fix_sheet(game, stem, marks):
                 continue
             s = (slice(y, y + ch), slice(x, x + cw))
             eyes_out = E.eye_zone(lc[s], op[s], cw >= 80, m[s]) & ~m[s]
-            t, p = frame_fix(lc[s], op[s], m[s], cw >= 80, eyes_out, (game, stem, y // ch) in OWN_HAIR)
+            t, p = frame_fix(lc[s], op[s], m[s], cw >= 80, eyes_out, (game, stem, y // ch) in OWN_HAIR,
+                             (game, stem, y // ch) in OWN_FOREHEAD)
+            p &= ~whites[s]
             if (game, stem, y // ch) in crowns:
                 t &= ~TAGS["A"]
             t &= ~owner[s] & ~keep[s]
             # what the forehead gate (skin_gate_forehead_2026_12_08) would put straight back stays in
             t &= ~FORE.forehead(lc[s], op[s], (m[s] & ~t) | p, cw >= 80)
+            # (the hair pass's pieces: an eye's white or iris closed in by skin is the eye, and stays out)
+            t &= ~no_specks(t & TAGS["A"], (m[s] & ~t) | p, op[s], TAGS["hair"], SA.oklch(lc[s])[0])
             take[s] |= t
             put[s] |= p
             if t.any() or p.any():
@@ -267,13 +321,19 @@ def fix_baby(game, stem, marks, cell):
     L, C, H = SA.oklch(S.lab(a[s]))
     face = m[s] & (L >= 0.3)
     take = np.zeros_like(m)
+    put = np.zeros_like(m)
     if face.sum() >= FACE_MIN:
         fL = float(np.median(L[face]))
         fH = _circ_median(H[face & (L >= np.percentile(L[face], LIT_PCT))])
         # off both the lit face's hue and the warm shading's (the orange cheek and the back of the head stay skin)
         take[s] = face & (C >= BABY_C) & (_hue_gap(H, fH) >= BABY_HUE) & (_hue_gap(H, BABY_SHADE_H) >= BABY_HUE) \
             & (L >= fL - BABY_DL)
-    return m & ~take, take
+        # the face's pale edge by the bundle: an unmarked near-white pixel touching the face, of the face's warm
+        # hue (not the bundle's blue, the eye's purple or the mouth's green), goes in -- on a dark tone it was a pale
+        # square at the face's edge
+        put[s] = ndimage.binary_dilation(m[s], N8) & ~m[s] & op[s] & (L >= BABY_EDGE_L) & (C <= BABY_EDGE_C) \
+            & (_hue_gap(H, BABY_EDGE_H) <= BABY_EDGE_HUE) & ~take[s]
+    return (m & ~take) | put, take, put
 
 
 def main(argv=None):
@@ -291,10 +351,11 @@ def main(argv=None):
             if spec["kind"] not in ("heads", "baby") or not (args.marks / f"vv{game}" / stem / "mask.png").is_file():
                 continue
             if spec["kind"] == "baby":
-                new, take = fix_baby(game, stem, args.marks, spec["cell"])
-                put, cells = np.zeros_like(take), {}
-                ys, xs = np.nonzero(take)
-                print(f"    baby cell {BABY_CELL}: {[(int(y), int(x) % spec['cell'][0]) for y, x in zip(ys, xs)]}")
+                new, take, put = fix_baby(game, stem, args.marks, spec["cell"])
+                cells = {}
+                for what, px in (("out", take), ("in", put)):
+                    ys, xs = np.nonzero(px)
+                    print(f"    baby cell {BABY_CELL} {what}: {[(int(y), int(x) % spec['cell'][0]) for y, x in zip(ys, xs)]}")
             else:
                 new, take, put, cells = fix_sheet(game, stem, args.marks)
             print(f"vv{game} {stem}: {int(take.sum())} out, {int(put.sum())} in", flush=True)

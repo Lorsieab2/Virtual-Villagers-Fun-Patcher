@@ -1,7 +1,8 @@
 """scripts/skin_gate_owner_heads_2026_12_08.py: the owner's four heads of 2026-12-08 are fixed in the shipped marks.
 
 VV2 man 21 (Bruk): the hair over his forehead and down his sideburns is out of the mark, young and old.  VV2 man 7
-(Liko): the pale forehead under his white hair is in.  VV2 woman 19 (Tipa): the soft eye of frame 6 is out.  VV5 man
+(Liko): the pale forehead under his white hair is in, his old head's side view too.  No hair piece the sweep takes
+out is left as a light speck closed in by toned skin.  VV2 woman 19 (Tipa): the soft eye of frame 6 is out.  VV5 man
 22 (Piko): the eye whites beside both eyes are out, young and old.  The held baby (carrying.png cell 3, every game):
 its mouth and an eye's white keep the art, so on Ebony its face is not a flat disc.
 """
@@ -39,6 +40,8 @@ OUT = [
 IN = [
     (2, "male_heads", 7, 4, [(14, 22), (14, 23), (14, 24), (15, 21)]),
     (2, "male_heads", 7, 5, [(14, 21), (14, 22), (14, 23), (15, 19), (15, 20)]),
+    # his old head's side view: the yellow forehead over the eye (the owner's complaint itself)
+    (2, "male_heads_old", 7, 3, [(16, 17), (17, 16), (17, 18), (18, 17), (18, 19), (19, 19)]),
 ]
 
 
@@ -72,6 +75,12 @@ class Marks(unittest.TestCase):
                         self.assertEqual(int(a[y, 3 * 40 + x]), 0)
                 with self.subTest(game=game, leaf=leaf, what="the face is still skin"):
                     self.assertGreater(int(a[9, 3 * 40 + 26]), 0)
+                # the face's pale edge by the bundle is toned (no pale square on Ebony); the bundle is not
+                for y, x in [(10, 23), (9, 34), (14, 33), (15, 30)]:
+                    with self.subTest(game=game, leaf=leaf, edge=(y, x)):
+                        self.assertGreater(int(a[y, 3 * 40 + x]), 0)
+                with self.subTest(game=game, leaf=leaf, what="the bundle is not skin"):
+                    self.assertEqual(int(a[11, 3 * 40 + 23]), 0)
 
 
 @unittest.skipUnless(HAVE, "numpy/scipy/Pillow missing")
@@ -84,9 +93,23 @@ class Rules(unittest.TestCase):
         self.assertEqual((O.EYE_DARK, O.IRIS_DARK, O.EYE_TOP, O.RING_SHARE), (0.28, 0.18, 0.6, 0.6))
         self.assertEqual((O.NEAR_L, O.NEAR_C, O.SEED_DARK), (0.92, 0.06, 0.40))
         self.assertEqual((O.BABY_CELL, O.BABY_C, O.BABY_HUE, O.BABY_DL, O.BABY_SHADE_H), (3, 0.01, 30.0, 0.10, 60.0))
+        self.assertEqual((O.BABY_EDGE_L, O.BABY_EDGE_C, O.BABY_EDGE_H, O.BABY_EDGE_HUE), (0.85, 0.015, 90.0, 30.0))
 
-    def test_only_the_owners_head_gets_the_whole_hair_pass(self):
+    def test_only_the_owners_heads_get_the_whole_passes(self):
         self.assertEqual(O.OWN_HAIR, {(2, "male_heads", 21), (2, "male_heads_old", 21)})
+        self.assertEqual(O.OWN_FOREHEAD, {(2, "male_heads", 7), (2, "male_heads_old", 7)})
+        self.assertEqual((O.OWN_FORE_C, O.OWN_FORE_L, O.OWN_FORE_HUE, O.SPECK_MAX, O.SPECK_DL, O.SPECK_LIGHT), (0.04, 0.70, 45.0, 4, 0.10, 0.20))
+
+    def test_a_hair_piece_closed_in_by_skin_goes_back_in(self):
+        t = np.zeros((7, 7), bool)
+        t[3, 3] = True                       # a lone pixel, skin all round: a light speck
+        t[0, 0] = True                       # on the head's outline: hair edge, stays out
+        op = np.ones((7, 7), bool)
+        op[0, 1] = False
+        newm = op & ~t
+        back = O.no_specks(t, newm, op)
+        self.assertTrue(back[3, 3])
+        self.assertFalse(back[0, 0])
 
 
 if __name__ == "__main__":
