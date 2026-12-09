@@ -122,9 +122,8 @@ whether or not the Skin Tones patch is in the game.
 - **From my save** starts at the villager's own tone when `Skin Tones - Save <S>.dat` keeps one
   (`vv_pictures_common.skin_tones_by_rank`: each byte goes to the one villager with the identity
   `VVFP Skin Tones.dll` stores, the Head Looks' identity, never guessed when two share it), else "Game's own".
-  The baby starts as the patch draws it: The Tree of Life and New Believers draw the held baby in the tone
-  kept for it at the conception (the high four bits), and with none kept the Studio uses the carrier's own
-  tone; A New Home, The Lost Children and The Secret City draw it in the game's own art.
+  The baby starts as the patch draws it: every game draws the held baby in the tone kept for it at the
+  conception (the high four bits), and with none kept the Studio uses the carrier's own tone.
 - **The draws**: a toned plan is the game's plan with each head, body and action sheet's draw (and the held
   baby's) taken from the tone's copy, named as the DLL names it (`vvfp_skin_<NN>_<sheet>`, the same cell). Shadows,
   masks, items, skeletons and ripples keep the game's own art.
