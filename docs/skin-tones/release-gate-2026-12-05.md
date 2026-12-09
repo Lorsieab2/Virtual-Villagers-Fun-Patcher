@@ -280,6 +280,44 @@ the biggest cells were looked at in the art and in Ebony. Nothing needed a chang
 | Part shares: VV4 332 (all other games 0) | Exactly the option A bald crowns: BigHeads10 rows 11 and 13 (280) and male_heads10 row 13 (52), partial on tones 6-10 by the owner's choice. | Explained (owner decision "sure A") |
 | Light left out: 26-91 a game | Light pixels of hair, cloth or trim closed in by skin: a yellow hair strand by an eye (VV1 female_heads row 12 frame 6), the yellow trim of a headband (VV4 BigHeads00 row 27 frame 2), a pale hair edge on a cheek (VV1 female_heads row 1 frame 3). The biggest cells (6 and 4 pixels) are VV4 man 28's cream fur wrap and boots (male_actions02 row 8 frames 8 and 16), already an owner question below. | Explained |
 
+## The owner's heads: hair patches, light foreheads, black-bead eyes, the held baby (2026-12-08)
+
+`scripts/skin_gate_owner_heads_2026_12_08.py`, pinned by `tests/test_skin_gate_owner_heads.py`. The owner, from the
+Details screen on dark tones:
+
+- "For this head specifically remove the dark patches in the hair thx": VV2 man 21 (male_heads and male_heads_old
+  row 21). The hair over his forehead and down his sideburns comes out in every frame that shows both eyes.
+- "This guy's forehead and hairline are still light": VV2 man 7 (male_heads and male_heads_old row 7). The pale
+  forehead under his white hair goes in; the white hair stays untoned.
+- "Fix this head too and any other heads where the eyes become black beads": VV2 woman 19 (female_heads row 19
+  frame 6). Her soft gray-brown eye comes out of the mark with its iris and white.
+- "Fix the guys right eye too": VV5 man 22 (male_heads00 and male_heads10 row 22). The near-white eye whites marked
+  beside both eyes come out (frames 0, 1, 3, 4, 5, 7, and frame 6 of the old head).
+- "Make sure all games have the bugs i mentioned fixed": the same passes on every head sheet of VV1-VV5:
+  - A: hair marked as skin;
+  - B: a light forehead under gray hair;
+  - C: soft eyes;
+  - D: marked eye whites.
+- The held baby (carrying.png cell 3, the same face in all five games) was a flat dark disc on Ebony. Its mouth and
+  one eye's white now keep the art.
+
+Pixels changed (out of the mark / into it):
+
+| Game | Sheets |
+|---|---|
+| VV1 | male_heads 150/24; vvfp_grey_male_heads 123/4; female_heads 148/0; vvfp_grey_female_heads 109/11; carrying 2/0 |
+| VV2 | male_heads 429/24; male_heads_old 288/9; female_heads 213/0; female_heads_old 192/7; carrying 2/0 |
+| VV3 | male_heads 453/0; male_heads_old 558/12; female_heads 416/0; female_heads_old 326/3; carrying 2/0 |
+| VV4 | male_heads00 388/0; male_heads10 491/21; female_heads00 365/0; female_heads10 387/7; BigHeads00 991/0; BigHeads10 1169/8; carrying 2/0 |
+| VV5 | male_heads00 400/0; male_heads10 499/0; female_heads00 382/0; female_heads10 257/2; BigHeads00 1153/0; BigHeads10 946/2; carrying 2/0 |
+
+Most of the "out" pixels are eye whites (pass D, one to a few pixels per frame at an eye's edge). The rest are hair
+fringe at the hairline (A); the biggest A cells are VV4 BigHeads10 rows 14, 18 and 23 and VV5 BigHeads10 row 23.
+The option A crowns, the owner's "tone" boxes, the pinned pale specks and the owner's hand-ruled eye cells are left
+alone. Nothing the forehead gate would put back is taken out, and no pixel the release tests count as an eye white
+is put in. For the owner to judge by eye: where A takes the hair's own edge pixels out, a thin rim in the hair's color
+can show at the hairline on Ebony (for example VV5 BigHeads10 row 7 frame 1).
+
 ## Left to the owner
 
 These were found but not changed: either the rule cannot tell them apart from cloth or hair, or they may be
