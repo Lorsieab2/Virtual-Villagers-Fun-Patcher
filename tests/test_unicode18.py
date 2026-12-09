@@ -57,7 +57,7 @@ try:
 except ImportError:                                  # pragma: no cover
     HAVE_EMULATOR = False
 HAVE_FONTS = all((FONTS / n).is_file() for n in FONT_FILES + NOTICES)
-CL = Path(r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.51.36231\bin\Hostx64\x86\cl.exe")
+CL = Path(r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.52.37025\bin\Hostx64\x86\cl.exe")
 HAVE_COMPILER = os.name == "nt" and CL.is_file()
 
 

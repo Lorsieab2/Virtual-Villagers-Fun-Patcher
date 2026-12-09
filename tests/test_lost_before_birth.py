@@ -31,7 +31,7 @@ import vv_log_tools as tools  # noqa: E402
 
 LOGS = "Virtual Villagers Fun Patcher Logs"
 CL = Path(r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC"
-          r"\14.51.36231\bin\Hostx64\x86\cl.exe")
+          r"\14.52.37025\bin\Hostx64\x86\cl.exe")
 COD = ROOT / "native" / "vvfp_cause_of_death"
 
 

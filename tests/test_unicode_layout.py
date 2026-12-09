@@ -25,7 +25,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 
 from vv_game_text import GAME_TEXT, clusters  # noqa: E402
 
-CL = Path(r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.51.36231\bin\Hostx64\x86\cl.exe")
+CL = Path(r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.52.37025\bin\Hostx64\x86\cl.exe")
 HAVE_COMPILER = os.name == "nt" and CL.is_file()
 ICU = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "SysWOW64" / "icu.dll"
 NAMES = {"vv1": "A New Home", "vv2": "The Lost Children", "vv3": "The Secret City", "vv4": "The Tree of Life",

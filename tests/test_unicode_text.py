@@ -51,7 +51,7 @@ HAVE_STOCK = all((STOCK_DIR / name).is_file() for name in EXES.values())
 HAVE_IMAGES = all((IMAGES[g] / f"{f}.png").is_file() for g in GAMES for f in glyphs.FONTS)
 ON_WINDOWS = sys.platform == "win32"
 HARNESS = ROOT / "scripts" / "build_unicode_text_harness.ps1"
-CL = Path(r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.51.36231\bin\Hostx64\x86\cl.exe")
+CL = Path(r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.52.37025\bin\Hostx64\x86\cl.exe")
 try:
     import unicorn  # noqa: F401
     import pefile

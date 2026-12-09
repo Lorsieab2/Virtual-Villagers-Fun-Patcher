@@ -20,7 +20,7 @@ $projectRoot = Split-Path -Parent $PSScriptRoot
 $sharedRoot = Join-Path $projectRoot "native\shared"
 $sdkRoot = "C:\Program Files (x86)\Windows Kits\10"
 $sdkVersion = "10.0.26100.0"
-$vsTools = "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.51.36231"
+$vsTools = "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.52.37025"
 $outDir = Join-Path $env:TEMP ("vvfp_save_reset_harness_" + [guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Path $outDir | Out-Null
 $out = Join-Path $outDir "vvfp_save_reset_harness.exe"

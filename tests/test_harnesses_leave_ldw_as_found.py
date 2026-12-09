@@ -28,7 +28,7 @@ BUILD = ROOT / "scripts" / "build_harness_ldw_tree_harness.ps1"
 BUILD_PARENTAGE = ROOT / "scripts" / "build_parentage_export_harness.ps1"
 CL = Path(
     r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC"
-    r"\14.51.36231\bin\Hostx64\x86\cl.exe"
+    r"\14.52.37025\bin\Hostx64\x86\cl.exe"
 )
 
 # A harness writes under the real Documents folder when it resolves it

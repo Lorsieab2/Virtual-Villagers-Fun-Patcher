@@ -59,7 +59,7 @@ GAMES = ("vv1", "vv2", "vv3", "vv4", "vv5")
 STOCK_DIR = ROOT / "research" / "stock-executables"
 POPULATION_256 = {"vv3_population_256", "vv4_population_256", "vv5_population_256"}
 CL = Path(r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC"
-          r"\14.51.36231\bin\Hostx64\x86\cl.exe")
+          r"\14.52.37025\bin\Hostx64\x86\cl.exe")
 
 
 @lru_cache(maxsize=None)
