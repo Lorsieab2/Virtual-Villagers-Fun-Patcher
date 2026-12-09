@@ -19,6 +19,17 @@
    layout, 'VST1' (one byte per villager), is still read: its villagers' birth tones are the tones they
    had.  Start Over must delete the file (native/shared/save_reset.c lists the per-save folders).
 
+   THE DEPARTED FILE (the owner, 2026-12-08: "to give everyone who ever existed in the village skin tones").
+   The dead and the gone have no record, so the patcher's Skin Tones window keeps the tones the player gives
+   them beside the store, in "Skin Tones - Save <S> - Departed.dat" (src/vv_skin_tones.py, THE DEPARTED):
+   'VSD1', the game, the count, then 48 bytes a person -- the name as the game keeps it (32 bytes, NUL-padded),
+   the age at death (-1 not known), the head, the body, the tone (1..COUNT, or 15 Default/Base Game), the birth
+   tone (0 none), the sex.  This DLL only reads it, again when it changes, and reads none of a file of any
+   other shape.  A person is found by name, head and body (st_departed_entry); with an age at death asked (a
+   grave), the newest entry of that age, else the entries with no age; two who disagree give nothing.  It wins
+   over the tone a Revive snapshot keeps: every grave, every departed parent's figure, and Revive bringing
+   them back (VvfpSkinToneGive) take its tone; its Default/Base Game draws the game's own art.
+
    WHO GETS WHICH TONE (skin_tone_rules.h has the rule itself).  Whenever the village on screen is known,
    every held villager with no tone is given one, the oldest first, so parents come before their children:
      * a villager whose record names a parent (the later four games keep both parents' names): the tone
@@ -553,6 +564,165 @@ static int st_held(const unsigned char *carrier) {
     return tone == VVFP_SKIN_TONE_GAMES_OWN ? 0 : tone;
 }
 
+/* ---- the departed file (see THE DEPARTED FILE at the top) ------------------------------------------- */
+
+#define ST_DEPARTED_MAGIC 0x31445356u   /* 'VSD1' */
+#define ST_DEPARTED_HEADER 12u          /* magic, game, count */
+#define ST_DEPARTED_ENTRY 48u
+#define ST_DEPARTED_NAME 32
+#define ST_DEPARTED_MAX 4096u
+#define ST_DEPARTED_MS 2000u            /* how often the file is looked at */
+
+/* One entry, as the file keeps it (src/vv_skin_tones.py pack_departed). */
+typedef struct {
+    char name[ST_DEPARTED_NAME];        /* the game's own text, NUL-padded */
+    int age;                            /* at death, in game units; -1 not known */
+    int head, body;
+    unsigned char tone;                 /* 1..COUNT, or 15 the game's own */
+    unsigned char birth;                /* 0 none, 1..COUNT */
+    unsigned char sex, zero;
+} st_departed;
+
+static unsigned char *g_departed;       /* the file as read: the header, then the entries */
+static int g_departed_count, g_departed_slot = -1, g_departed_tried;
+static DWORD g_departed_tick, g_departed_size;
+static FILETIME g_departed_written;
+
+/* The slot's departed file again when the slot, its size or its write time changed (read only: nothing here is
+   ever written).  Any other shape than the patcher's -- another magic, another game, a count that is not the
+   size, a name with no NUL -- and nobody is in it. */
+static void st_departed_load(void) {
+    const DWORD most = ST_DEPARTED_HEADER + ST_DEPARTED_MAX * ST_DEPARTED_ENTRY;
+    wchar_t path[MAX_PATH], name[128], digit[2];
+    WIN32_FILE_ATTRIBUTE_DATA at;
+    DWORD now = GetTickCount(), read = 0, i;
+    HANDLE file;
+    int slot;
+    if (g_departed_tried && (DWORD)(now - g_departed_tick) < ST_DEPARTED_MS) {
+        return;
+    }
+    g_departed_tried = 1;
+    g_departed_tick = now;
+    slot = hl_slot_now();
+    memset(&at, 0, sizeof at);
+    /* "<save folder>\Virtual Villagers Fun Patcher\Save <S>\Data\Skin Tones\Skin Tones - Save <S> - Departed.dat",
+       S one digit: the save's own folder only (the patcher writes it nowhere else; no folder is made here). */
+    digit[0] = (wchar_t)(L'0' + (slot >= 1 && slot <= 9 ? slot : 0));
+    digit[1] = L'\0';
+    lstrcpyW(name, L"\\" VV_SAVES_DIR L"\\Save ");
+    lstrcatW(name, digit);
+    lstrcatW(name, L"\\Data\\" L"" HL_KIND L"\\" L"" HL_KIND L" - Save ");
+    lstrcatW(name, digit);
+    lstrcatW(name, L" - Departed.dat");
+    path[0] = L'\0';
+    if (slot < 1 || slot > 9 || !vv_save_folder_w(path, lstrlenW(name) + 1)) {
+        path[0] = L'\0';
+    } else {
+        lstrcatW(path, name);
+    }
+    if (path[0] == L'\0' || !GetFileAttributesExW(path, GetFileExInfoStandard, &at)) {
+        memset(&at, 0, sizeof at);
+        path[0] = L'\0';
+    }
+    if (slot == g_departed_slot && at.nFileSizeLow == g_departed_size
+        && at.ftLastWriteTime.dwLowDateTime == g_departed_written.dwLowDateTime
+        && at.ftLastWriteTime.dwHighDateTime == g_departed_written.dwHighDateTime) {
+        return;
+    }
+    g_departed_slot = slot;
+    g_departed_size = at.nFileSizeLow;
+    g_departed_written = at.ftLastWriteTime;
+    g_departed_count = 0;
+    if (path[0] == L'\0' || at.nFileSizeHigh != 0 || at.nFileSizeLow < ST_DEPARTED_HEADER || at.nFileSizeLow > most
+        || (at.nFileSizeLow - ST_DEPARTED_HEADER) % ST_DEPARTED_ENTRY != 0) {
+        return;
+    }
+    if (g_departed == NULL) {
+        g_departed = (unsigned char *)HeapAlloc(GetProcessHeap(), 0, most);
+        if (g_departed == NULL) {
+            return;
+        }
+    }
+    file = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
+                       OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (file == INVALID_HANDLE_VALUE) {
+        return;
+    }
+    if (!ReadFile(file, g_departed, at.nFileSizeLow, &read, NULL)) {
+        read = 0;
+    }
+    CloseHandle(file);
+    if (read != at.nFileSizeLow || ((const unsigned int *)g_departed)[0] != ST_DEPARTED_MAGIC
+        || ((const unsigned int *)g_departed)[1] != (unsigned int)g_game
+        || ((const unsigned int *)g_departed)[2] > ST_DEPARTED_MAX
+        || ST_DEPARTED_HEADER + ((const unsigned int *)g_departed)[2] * ST_DEPARTED_ENTRY != read) {
+        return;
+    }
+    for (i = 0; i < ((const unsigned int *)g_departed)[2]; ++i) {
+        if (g_departed[ST_DEPARTED_HEADER + i * ST_DEPARTED_ENTRY + ST_DEPARTED_NAME - 1] != 0) {
+            return;                     /* a name with no NUL: not the patcher's file */
+        }
+    }
+    g_departed_count = (int)((const unsigned int *)g_departed)[2];
+}
+
+/* 1 when the departed entry's name is `name`, byte for byte. */
+static int st_departed_named(const st_departed *e, const char *name) {
+    int k;
+    for (k = 0; k < ST_DEPARTED_NAME; ++k) {
+        if (e->name[k] != name[k]) {
+            return 0;
+        }
+        if (name[k] == '\0') {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* The entry the departed file gives the person called `name` with that head and body (-1: any) and age at death
+   (-1: not asked), or NULL: with an age, the newest entry of that age, else the entries with no age; with no age,
+   every entry of that name and those looks -- and those must all give the same tone (two people are never guessed
+   between).  src/vv_skin_tones.py departed_tone is the same rule. */
+static const st_departed *st_departed_entry(const char *name, int age, int head, int body) {
+    const st_departed *entries, *found = NULL;
+    int i;
+    if (name == NULL || name[0] == '\0') {
+        return NULL;
+    }
+    st_departed_load();
+    if (g_departed == NULL) {
+        return NULL;
+    }
+    entries =(const st_departed *)(g_departed + ST_DEPARTED_HEADER);
+    if (age >= 0) {
+        for (i = g_departed_count - 1; i >= 0; --i) {
+            const st_departed *e = &entries[i];
+            if (e->age == age && (head < 0 || e->head == head) && (body < 0 || e->body == body)
+                && st_tone_ok(e->tone) && st_departed_named(e, name)) {
+                return e;
+            }
+        }
+    }
+    for (i = 0; i < g_departed_count; ++i) {
+        const st_departed *e = &entries[i];
+        if ((age < 0 || e->age < 0) && (head < 0 || e->head == head) && (body < 0 || e->body == body)
+            && st_tone_ok(e->tone) && st_departed_named(e, name)) {
+            if (found != NULL && found->tone != e->tone) {
+                return NULL;
+            }
+            found = e;
+        }
+    }
+    return found;
+}
+
+/* The tone the departed file gives that person: 1..COUNT, 15 (Default/Base Game), or 0 when it gives none. */
+static int st_departed_tone(const char *name, int age, int head, int body) {
+    const st_departed *e = st_departed_entry(name, age, head, body);
+    return e != NULL ? e->tone : 0;
+}
+
 /* ---- the draws -----------------------------------------------------------------------------------
 
    A TONE'S SHEET is "vvfp_skin_<NN>_<the game's own name>" in the game's Images folder, NN the tone 01..10
@@ -582,10 +752,12 @@ static int st_held(const unsigned char *carrier) {
    skeleton) is never changed.
 
    THE DEPARTED (st_gone_tone).  The dead and the vanished have no record, and the store forgets them; their
-   tone is the one "VVFP Cause of Death.dll" kept in their Revive snapshot (native/shared/revive_snapshot.h,
-   version 2: skin_tone) -- the slot's snapshot file, and the departures not saved yet (its
-   VvfpCauseReviveSnapshots).  Without a snapshot holding a tone (Cause of Death not in the game, a departure
-   from before version 2, the game's own chosen) a departed villager keeps the game's own art.
+   tone is the one the player gave them in the patcher's Skin Tones window (THE DEPARTED FILE at the top;
+   Default/Base Game there is the game's own art, whatever a snapshot keeps), else the one "VVFP Cause of
+   Death.dll" kept in their Revive snapshot (native/shared/revive_snapshot.h, version 2: skin_tone) -- the
+   slot's snapshot file, and the departures not saved yet (its VvfpCauseReviveSnapshots).  With neither (Cause
+   of Death not in the game, a departure from before version 2, the game's own chosen) a departed villager
+   keeps the game's own art.
      * THE MEMORIAL LIST (The Tree of Life, New Believers): each entry's figure is fetched by its own head and
        body fetches (VV4 0x43D00F / 0x43CF8C, VV5 0x43F8DF / 0x43F85C), EBP the grave (name +0, age at death
        +0x1C, head +0x20, body +0x24).  The grave is matched to the newest snapshot of the same name, head,
@@ -974,12 +1146,17 @@ static void st_gone_load(void) {
 }
 
 /* The tone of the departed villager called `name` with that head and body (-1: any) and age at death (-1:
-   any): the newest snapshot's.  Without the age, the snapshots of that name and looks must all agree (two
-   people are never guessed between).  0: none kept. */
+   any): the departed file's, when it gives one (Default/Base Game there: 0, the game's own art, whatever the
+   snapshot keeps); otherwise the newest snapshot's.  Without the age, the snapshots of that name and looks must
+   all agree (two people are never guessed between).  0: none kept. */
 static int st_gone_tone(const char *name, int age, int head, int body) {
     int i, tone = 0;
     if (name == NULL || name[0] == '\0') {
         return 0;
+    }
+    tone = st_departed_tone(name, age, head, body);    /* the departed file first: the player's own choice */
+    if (tone != 0) {
+        return tone == VVFP_SKIN_TONE_GAMES_OWN ? 0 : tone;
     }
     st_gone_load();
     for (i = g_gone_count - 1; i >= 0; --i) {
@@ -1741,6 +1918,11 @@ static void st_install_old(const st_draws *draws, const st_old_draws *old) {
 }
 #else
 static int g_drawn;
+/* The harness keeps no Revive snapshots: no last known tone (VvfpSkinToneGive then asks the departed file only). */
+static int st_gone_tone(const char *name, int age, int head, int body) {
+    (void)name; (void)age; (void)head; (void)body;
+    return 0;
+}
 #endif
 
 /* ---- exports ---------------------------------------------------------------------------------------- */
@@ -1821,7 +2003,8 @@ void *__stdcall VvfpSkinToneSheetFor(int game, const void *record, void *sheet) 
 }
 
 /* ...and a parent's figure: the parent called `name` with that head and body (as the child's parentage keeps
-   them) -- the living villager of that name, or the departed one (their Revive snapshot) -- drawn from the
+   them) -- the living villager of that name, or the departed one (the departed file, else their Revive
+   snapshot) -- drawn from the
    game's villager sheet `sheet`: that parent's tone's copy, or `sheet` itself. */
 void *__stdcall VvfpSkinToneParentSheet(int game, const char *name, int head, int body, void *sheet) {
 #ifndef VVFP_SKIN_TONE_HARNESS
@@ -1949,14 +2132,44 @@ static int st_keep(const unsigned char *record, int tone, int birth) {
 
 /* THE REVIVE SNAPSHOT'S WRITE, and a tone given from outside: keep what VvfpSkinToneOf returned -- the
    tone (1..COUNT or 15) in the low byte, the birth tone (0: not known) in the next -- for the villager
-   in `record`, with no log record (nothing was changed by the player).  1 when the file says so. */
+   in `record`, with no log record (nothing was changed by the player).  1 when the file says so.
+   Revive brings a villager back through here: when the departed file gives the record's name, head and body a
+   tone, that tone is kept instead (the birth tone given stays; with none, the departed entry's).
+   A tone of 0 (a snapshot that kept none: the owner, "everyone gets whatever skin tone they're set to") is
+   never left untoned: the departed file's tone, else the last tone a Revive snapshot of that name and looks
+   kept, else one rolled as a randomly made villager's. */
 int __stdcall VvfpSkinToneGive(int game, const void *record, int kept) {
     int tone = kept & 0xFF, birth = (kept >> 8) & 0xFF;
-    if (game != g_game || g_game == 0 || record == NULL || !st_tone_ok(tone) || (birth != 0 && !vvfp_skin_tone_is(birth))
-        || (kept & ~0xFFFF) != 0) {
+    const st_departed *chosen;
+    char name[ST_DEPARTED_NAME];
+    const unsigned char *r = (const unsigned char *)record;
+    unsigned int k, bytes;
+    if (game != g_game || g_game == 0 || record == NULL || (tone != 0 && !st_tone_ok(tone))
+        || (birth != 0 && !vvfp_skin_tone_is(birth)) || (kept & ~0xFFFF) != 0 || (tone == 0 && birth != 0)) {
         return 0;
     }
-    return st_keep((const unsigned char *)record, tone, birth);
+    bytes = LAYOUT[g_game].name_bytes < (unsigned int)ST_DEPARTED_NAME ? LAYOUT[g_game].name_bytes
+                                                                       : (unsigned int)ST_DEPARTED_NAME - 1u;
+    for (k = 0; k < bytes && r[LAYOUT[g_game].name + k] != 0; ++k) {
+        name[k] = (char)r[LAYOUT[g_game].name + k];
+    }
+    name[k] = '\0';
+    chosen = st_departed_entry(name, -1, *(const int *)(r + VV_SEX_LAYOUT[g_game].head),
+                               *(const int *)(r + VV_SEX_LAYOUT[g_game].body));
+    if (chosen != NULL) {
+        tone = chosen->tone;
+        if (birth == 0 && chosen->birth >= 1 && chosen->birth <= VVFP_SKIN_TONE_COUNT) {
+            birth = chosen->birth;
+        }
+    }
+    if (tone == 0) {
+        tone = st_gone_tone(name, -1, *(const int *)(r + VV_SEX_LAYOUT[g_game].head),
+                            *(const int *)(r + VV_SEX_LAYOUT[g_game].body));
+    }
+    if (tone == 0) {
+        tone = st_random_tone();
+    }
+    return st_keep(r, tone, birth);
 }
 
 /* Change Appearance: keep `tone` (1..COUNT, or 15 for the game's own art) and log the change.  1 when the

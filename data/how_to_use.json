@@ -1136,12 +1136,12 @@
         "where a family may carry genes from an ancestor long ago. This is only for fun and variety;",
         "no real-life offense or controversy is intended.",
         "Patching makes the tones from your own game's pictures: it adds files to the patched game's Images folder and takes a few minutes the first time.",
-        "Its Settings... button (usable while it is ticked) holds the Preferred skin tone, Random inheritance and the Twins and triplets sliders.",
+        "Its Settings... button (usable while it is ticked) holds the Preferred skin tone, Random inheritance, the Twins and triplets sliders and Skin Tones for Everyone.",
         "Change Appearance has a Skin tone list (Game's own or a tone) and Reset to birth tone; a tone change alone costs nothing.",
         "Change Appearance for All has one Skin tone list for everyone; a tone change alone costs nothing there too.",
         "New Believers: the Heathens get tones too; their masks and face paint always keep the game's own art.",
         "A Heathen couple's baby inherits like any baby (Heathen Tribe Expansion and Evolution); converting keeps the tone.",
-        "Not yet seen in a running game."
+        "Skin Tones for Everyone (also on the Tools tab) sets tones for everyone who ever lived; Revive always brings villagers back in a tone. Not yet seen in a running game."
       ]
     },
     {
@@ -2069,6 +2069,17 @@
         "The Lost Children's plants have no names in the game, so the patcher names them by colour.",
         "It also says which stews solve puzzles and what else they need, how much food a stew takes, and whether a stew can kill.",
         "It reads nothing from your saves and changes nothing. A line in red marked UNCONFIRMED is one the game's code does not settle."
+      ]
+    },
+    "skin_tones_everyone": {
+      "title": "Skin Tones for Everyone",
+      "guide": [
+        "Gives a skin tone to everyone who ever lived in a village, in all five games: the living, the Heathens, the dead, the departed and the disappeared, and everyone the logs name.",
+        "Choose the game, its save folder and the tribe. The people are listed a generation at a time (1 is the founders).",
+        "Select people and press Set or Random, or set one tone or Random for the whole generation. A tone you chose for one person is kept when you set the whole generation.",
+        "The game draws them in it (graves and parents too), Revive brings them back in it, and the Family Tree shows it. It needs the Skin Tones patch in the game.",
+        "Someone who can't be matched safely is grayed out, with the reason: for example two people with the same name and looks, or a save the Skin Tones patch has not seen yet.",
+        "Changes show in red. Nothing is saved until Apply: the game must be closed, the save folder is backed up first, and each change is written to the Births and Conceptions log."
       ]
     },
     "custom_island_event_library": {

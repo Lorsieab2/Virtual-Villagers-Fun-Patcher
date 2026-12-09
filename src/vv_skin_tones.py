@@ -38,6 +38,7 @@ the held baby is drawn with it and the newborn is given it unchanged.
 from __future__ import annotations
 
 import struct
+from dataclasses import dataclass
 from pathlib import Path
 
 # THE TEN TONES (the owner, 2026-11-26: "Skin tones should be similar to this", a picture of a Lost Children
@@ -330,3 +331,104 @@ def birth_tones_by_identity(data: bytes) -> dict[int, int]:
     _, _, ids, values, births = unpack(data)
     return {identity: birth for identity, value, birth in zip(ids, values, births)
             if identity and value & 0x0F and 1 <= birth <= TONE_COUNT}
+
+
+# THE DEPARTED (the owner, 2026-12-08: settings "to give everyone who ever existed in the village skin tones").  The
+# file above keeps a tone for each villager the game holds now; the dead and the gone have no record, so the Skin
+# Tones window keeps theirs beside it, in the same folder, read by "VVFP Skin Tones.dll" wherever it draws one of
+# them (a grave, a parent in the Villager Details, A New Home's Show Parents) and when Revive brings one back, and by
+# the Family Tree.  It wins over the tone their Revive snapshot keeps.
+#
+#     "Virtual Villagers Fun Patcher\\Save <S>\\Data\\Skin Tones\\Skin Tones - Save <S> - Departed.dat"
+#     u32 magic 'VSD1', u32 game (1..5), u32 count (0..DEPARTED_MAX), then count entries of 48 bytes:
+#         char name[32]   the name as the game keeps it (the game's own text, NUL-padded, at least one NUL)
+#         i32 age         the age at death in game units; -1 not known (the gone, a death with no age)
+#         i32 head, body  their looks at death or departure
+#         u8 tone         1..TONE_COUNT, or TONE_GAMES_OWN (drawn with the game's own art)
+#         u8 birth        their birth tone, 0 none
+#         u8 sex          0 not known, 1 male, 2 female
+#         u8 zero
+#
+# FINDING SOMEONE (departed_tone; native/vvfp_skin_tones st_departed_tone is the same rule): an entry is found by
+# name, head and body.  With an age at death asked (a grave): the newest entry of that age, else the entries with
+# no age, which must all agree.  With no age asked (a parent's figure, Revive): every entry of that name and those
+# looks, which must all agree.  Two people are never guessed between: the window gives no one an entry who shares
+# a name and looks with anyone else.
+DEPARTED_MAGIC = 0x31445356      # 'VSD1'
+DEPARTED_ENTRY = 48
+DEPARTED_NAME = 32
+DEPARTED_MAX = 4096
+DEPARTED_HEADER = 12
+
+
+def departed_path(patcher_folder: Path, slot: int) -> Path:
+    return Path(patcher_folder) / f"Save {slot}" / "Data" / FOLDER / f"{FOLDER} - Save {slot} - Departed.dat"
+
+
+def departed_name(slot: int) -> str:
+    """The departed file's name in the Skin Tones folder."""
+    return f"{FOLDER} - Save {slot} - Departed.dat"
+
+
+@dataclass(frozen=True)
+class Departed:
+    """One entry of the departed file."""
+    name: bytes                 # the game's own text, without the NUL
+    age: int                    # age at death in game units, -1 not known
+    head: int
+    body: int
+    tone: int                   # 1..TONE_COUNT or TONE_GAMES_OWN
+    birth: int = 0              # 0 or 1..TONE_COUNT
+    sex: int = 0                # 0 not known, 1 male, 2 female
+
+
+_DEPARTED = struct.Struct(f"<{DEPARTED_NAME}s3i4B")
+
+
+def pack_departed(game: int, entries) -> bytes:
+    """The departed file's bytes; ValueError for anything the DLL would not read."""
+    if not 1 <= game <= 5:
+        raise ValueError(f"no game {game!r}")
+    entries = list(entries)
+    if len(entries) > DEPARTED_MAX:
+        raise ValueError(f"at most {DEPARTED_MAX} departed villagers, not {len(entries)}")
+    out = [struct.pack("<3I", DEPARTED_MAGIC, game, len(entries))]
+    for e in entries:
+        if not e.name or b"\0" in e.name or len(e.name) >= DEPARTED_NAME:
+            raise ValueError(f"a departed villager's name must be 1 to {DEPARTED_NAME - 1} bytes, not {e.name!r}")
+        if not is_tone(e.tone) or not (e.birth == 0 or 1 <= e.birth <= TONE_COUNT) or e.sex not in (0, 1, 2):
+            raise ValueError(f"not a departed entry: {e!r}")
+        out.append(_DEPARTED.pack(e.name, e.age, e.head, e.body, e.tone, e.birth, e.sex, 0))
+    return b"".join(out)
+
+
+def unpack_departed(data: bytes) -> tuple[int, list[Departed]]:
+    """(game, entries) of a departed file's bytes; ValueError for any other shape (the DLL reads none of it)."""
+    if len(data) < DEPARTED_HEADER:
+        raise ValueError("too short for a departed Skin Tones file")
+    magic, game, count = struct.unpack_from("<3I", data)
+    if magic != DEPARTED_MAGIC or not 1 <= game <= 5 or count > DEPARTED_MAX \
+            or len(data) != DEPARTED_HEADER + count * DEPARTED_ENTRY:
+        raise ValueError("not a departed Skin Tones file")
+    out = []
+    for k in range(count):
+        name, age, head, body, tone, birth, sex, _zero = _DEPARTED.unpack_from(data, DEPARTED_HEADER + k * DEPARTED_ENTRY)
+        if name[-1] != 0:
+            raise ValueError("not a departed Skin Tones file")
+        out.append(Departed(name.split(b"\0", 1)[0], age, head, body, tone, birth, sex))
+    return game, out
+
+
+def departed_tone(entries, name: bytes, age: int, head: int, body: int) -> int:
+    """The tone the departed file gives the person called `name` (the game's text) with those looks (-1: any) and
+    age at death (-1: not asked): 1..TONE_COUNT, TONE_GAMES_OWN, or 0 when it gives none (nobody, or two who
+    disagree).  native/vvfp_skin_tones st_departed_tone."""
+    same = [e for e in entries if e.name == name and (head < 0 or e.head == head) and (body < 0 or e.body == body)
+            and is_tone(e.tone)]
+    if age >= 0:
+        exact = [e for e in same if e.age == age]
+        if exact:
+            return exact[-1].tone
+        same = [e for e in same if e.age < 0]
+    tones = {e.tone for e in same}
+    return tones.pop() if len(tones) == 1 else 0
