@@ -24,7 +24,7 @@ $statisticsTest = Join-Path $projectRoot "tests\test_dlls\VVFP Statistics Export
 $saveReset = Join-Path $projectRoot "assets\save_reset\VVFP Save Reset.dll"
 $sdkRoot = "C:\Program Files (x86)\Windows Kits\10"
 $sdkVersion = "10.0.26100.0"
-$vsTools = "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.51.36231"
+$vsTools = "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.52.37025"
 
 $ownsOutDir = -not $OutDir
 if ($ownsOutDir) {

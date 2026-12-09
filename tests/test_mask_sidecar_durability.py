@@ -37,7 +37,7 @@ HEADER = ROOT / "native/shared/sidecar_io.h"
 BUILD = ROOT / "scripts/build_sidecar_io_harness.ps1"
 CL = Path(
     r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC"
-    r"\14.51.36231\bin\Hostx64\x86\cl.exe"
+    r"\14.52.37025\bin\Hostx64\x86\cl.exe"
 )
 VV1 = ROOT / "native/vv1_origins_icons/vv1_origins_icons.c"
 VV2 = ROOT / "native/vv2_origins_icons/vv2_origins_icons.c"

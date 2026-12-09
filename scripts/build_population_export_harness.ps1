@@ -23,7 +23,7 @@ $nativeRoot = Join-Path $projectRoot "native\population_export"
 $dll = Join-Path $projectRoot "assets\population\VVFP Population Export.dll"
 $sdkRoot = "C:\Program Files (x86)\Windows Kits\10"
 $sdkVersion = "10.0.26100.0"
-$vsTools = "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.51.36231"
+$vsTools = "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.52.37025"
 
 $ownsOutDir = -not $OutDir
 if ($ownsOutDir) {

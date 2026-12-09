@@ -2867,7 +2867,7 @@ class NaturalBirthCountTests(unittest.TestCase):
 
 NOTIFY_BUILD = ROOT / "scripts" / "build_story_notify_harness.ps1"
 NOTIFY_CL = Path(r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC"
-                 r"\14.51.36231\bin\Hostx64\x86\cl.exe")
+                 r"\14.52.37025\bin\Hostx64\x86\cl.exe")
 
 
 class VillageResetNotifyTests(unittest.TestCase):

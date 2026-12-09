@@ -41,7 +41,7 @@ NAME = "X Buttons to Remove Chosen Founders"
 DLL_NAME = "VVFP Founder X Buttons.dll"
 DLL = ROOT / "assets" / "founder_x_buttons" / DLL_NAME
 SOURCE = ROOT / "native" / "vvfp_founder_x_buttons" / "vvfp_founder_x_buttons.c"
-CL = Path(r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.51.36231\bin\Hostx64\x86\cl.exe")
+CL = Path(r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.52.37025\bin\Hostx64\x86\cl.exe")
 X_ID = 0x5858
 COUNT, CANDIDATE, CHOSEN, REJECT = 0x18, 0x08, 0x1C, 0x30
 
