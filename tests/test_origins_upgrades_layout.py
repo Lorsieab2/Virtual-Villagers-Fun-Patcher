@@ -82,15 +82,20 @@ class OriginsUpgradesLayout(unittest.TestCase):
     def tearDownClass(cls):
         cls.tmp.cleanup()
 
-    def layout(self, game, points, free):
+    def layout(self, game, points, free, work=None, name=None):
         dll, template = GAMES[game]
         args = [str(self.host), str(ROOT / dll), str(template), str(game), str(points), "1" if free else "0"]
         picture = None
         if self.shots:
-            scale = [k for k, v in SCALES.items() if v == points][0].rstrip("%")
+            scale = name or [k for k, v in SCALES.items() if v == points][0].rstrip("%")
             picture = Path(self.tmp.name) / f"vv{game}_{scale}_{'free' if free else 'priced'}.bmp"
             args.append(str(picture))
-        result = subprocess.run(args, capture_output=True, text=True, encoding="utf-8")
+        env = dict(os.environ)
+        env.pop("VVFP_WORK", None)
+        # by default a screen big enough for any of them (the 1080p cases give their own)
+        work = work or (7680, 4320)
+        env["VVFP_WORK"] = f"{work[0]} {work[1]}"
+        result = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", env=env)
         self.assertEqual(result.returncode, 0, result.stderr)
         if picture is not None:
             from PIL import Image
@@ -163,6 +168,73 @@ class OriginsUpgradesLayout(unittest.TestCase):
             d = self.check(game, "100%", True)
             story = [c for c in d["controls"] if c["id"] in STORY]
             self.assertEqual(len({c["rect"][1] for c in story}), 2, f"VV{game}")
+
+
+class OnA1080pScreen(OriginsUpgradesLayout):
+    """The owner: text must fit on screen, and a popup too tall scrolls -- it never drops anything.  At 150% and
+    175% on a 1920x1080 screen (DPI-aware, so the taskbar is 72 and 84 pixels tall) the menu is capped at the work
+    area, centered, and scrolls: its range reaches Cancel, the mouse wheel moves it, and nothing overlaps once
+    scrolled to the bottom."""
+
+    # scale: (the template font that draws 9 pt at that scale -- 16 pt is 21 px, as 9 pt at 175%; 14 pt is 19 px,
+    # a little more than 9 pt at 150%), the work area
+    CASES = {"150": (14, (1920, 1008)), "175": (16, (1920, 996))}
+
+    def test_every_scale_and_every_game(self):
+        for scale, (points, work) in self.CASES.items():
+            for game in GAMES:
+                for free in (True, False):
+                    with self.subTest(scale=scale, game=game, free=free):
+                        self.check_scrolls(game, points, free, work, scale)
+
+    def test_every_game_at_every_scale(self):  # the base class's, already run there
+        pass
+
+    def test_the_menu_grows_at_most_two_button_rows(self):  # the base class's
+        pass
+
+    def check_scrolls(self, game, points, free, work, scale):
+        where = f"VV{game} at {scale}% on 1080p, {'free' if free else 'priced'}"
+        d = self.layout(game, points, free, work, name=f"{scale}_1080p_bottom")
+        left, top, right, bottom = d["window"]
+        # the window fits the work area, and it is centered across it
+        self.assertLessEqual(bottom - top, work[1], where)
+        self.assertLessEqual(right - left, work[0], where)
+        self.assertTrue(0 <= left and right <= work[0] and 0 <= top and bottom <= work[1], f"{where}: {d['window']}")
+        self.assertLessEqual(abs((left + right) // 2 - work[0] // 2), 2, f"{where}: not centered")
+        self.assertIsNotNone(d["vscroll"], f"{where}: taller than the screen and no scroll bar")
+        low, high, page, pos = d["vscroll"]
+        width, height = d["client"]
+        self.assertEqual((low, pos, page), (0, 0, height), where)
+        # the range holds everything: Cancel's bottom and the margin below it
+        cancel = [c for c in d["controls"] if c["id"] == 2][0]
+        self.assertGreaterEqual(high + 1, cancel["rect"][3], f"{where}: the range stops above Cancel")
+        self.assertGreater(d["wheel_pos"], 0, f"{where}: the mouse wheel does not scroll")
+        self.assertEqual(d["bottom_pos"], high - page + 1, where)
+        shown = [c for c in d["bottom"] if c["visible"]]
+        moved = {c["id"]: c for c in shown if c["id"] != -1}
+        # every control moved up by the scroll
+        self.assertEqual(moved[2]["rect"][1], cancel["rect"][1] - d["bottom_pos"], f"{where}: Cancel did not move")
+        l, t, r, b = moved[2]["rect"]
+        self.assertTrue(0 <= t and b <= height and 0 <= l and r <= width, f"{where}: Cancel not on screen: {moved[2]}")
+        esc = [c for c in shown if "Press ESC" in c["text"]][0]
+        self.assertTrue(0 <= esc["rect"][1] and esc["rect"][3] <= height, f"{where}: the ESC line")
+        for c in shown:
+            l, t, r, b = c["rect"]
+            self.assertTrue(0 <= l < r <= width, f"{where}: {c['text'] or c['class']} past the side")
+            if c["text"] and c["class"].lower() == "button":
+                self.assertLessEqual(c["text_width"] + 8, r - l, f"{where}: {c['text']} cut")
+            elif c["text"]:
+                self.assertLessEqual(c["text_width"], r - l, f"{where}: {c['text']} cut")
+        for i, a in enumerate(shown):
+            for b in shown[i + 1:]:
+                if a["id"] in BADGES or b["id"] in BADGES:
+                    continue
+                al, at, ar, ab = a["rect"]
+                bl, bt, br, bb = b["rect"]
+                self.assertFalse(al < br and bl < ar and at < bb and bt < ab,
+                                 f"{where}: {a['text'] or a['class']} {a['rect']} overlaps "
+                                 f"{b['text'] or b['class']} {b['rect']} after scrolling")
 
 
 class EveryCompanionLaysThemOut(unittest.TestCase):

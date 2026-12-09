@@ -3,6 +3,10 @@
    out with the companions' own code (native/shared/story_layout.h) and prints every control's rectangle and text
    width as JSON; with a picture path it also saves the dialog as a 24-bit BMP.
 
+   VVFP_WORK="<width> <height>" lays it out for that work area (a 1080p screen at 150%: "1920 1008"); a menu taller
+   than it scrolls, and the JSON then also holds the scroll range, where one notch of the mouse wheel moves it, and
+   every control once scrolled to the bottom (the picture is taken there).
+
    The companion is opened as a data file only (no code of it runs, nothing of a game is touched).
 
    origins_layout_host <companion.dll> <template id> <game 1-5> <font points> <free 0/1> [picture.bmp] */
@@ -16,6 +20,7 @@
 
 static int g_game;
 static int g_free;
+static int g_work_given;
 
 /* The labels the Story DLL gives them (story_bridge.h vvfp_story_label_priced): "(0 tech points)" while the
    upgrades are free, otherwise the longest prices they show. */
@@ -37,8 +42,7 @@ static void add_button(HWND dialog, int id, const char *what, const char *price)
 static INT_PTR CALLBACK proc(HWND dialog, UINT message, WPARAM wparam, LPARAM lparam) {
     (void)wparam;
     if (message == WM_GETMINMAXINFO) {
-        /* the layout as the code makes it, whatever this machine's screen: a larger text scale on a small screen
-           is reported by the test, not clipped here */
+        /* the layout as the code makes it, whatever this machine's screen (VVFP_WORK stands in for it) */
         ((MINMAXINFO *)lparam)->ptMaxTrackSize.x = 8000;
         ((MINMAXINFO *)lparam)->ptMaxTrackSize.y = 8000;
         return TRUE;
@@ -109,6 +113,34 @@ static void json_string(const WCHAR *text) {
     putchar('"');
 }
 
+static void dump(HWND dialog) {
+    HWND child;
+    int first = 1;
+    printf("[");
+    for (child = GetWindow(dialog, GW_CHILD); child != NULL; child = GetWindow(child, GW_HWNDNEXT)) {
+        WCHAR text[512], cls[64];
+        RECT rc;
+        int n = GetWindowTextW(child, text, 512);
+        LONG style = GetWindowLongW(child, GWL_STYLE);
+        GetClassNameW(child, cls, 64);
+        GetWindowRect(child, &rc);
+        MapWindowPoints(NULL, dialog, (POINT *)&rc, 2);
+        if ((style & SS_TYPEMASK) == SS_ICON && lstrcmpiW(cls, L"Static") == 0) {
+            n = 0;
+            text[0] = 0;
+        }
+        printf("%s{\"id\": %d, \"class\": ", first ? "" : ", ", (int)(short)GetDlgCtrlID(child));
+        json_string(cls);
+        printf(", \"text\": ");
+        json_string(text);
+        printf(", \"rect\": [%ld, %ld, %ld, %ld], \"text_width\": %d, \"visible\": %d, \"style\": %ld}", rc.left,
+               rc.top, rc.right, rc.bottom, n > 0 ? text_width(child, text, n) : 0, (style & WS_VISIBLE) != 0,
+               style);
+        first = 0;
+    }
+    printf("]");
+}
+
 static void save_bmp(HWND dialog, const char *path) {
     RECT rc;
     int w, h, row;
@@ -126,7 +158,12 @@ static void save_bmp(HWND dialog, const char *path) {
     mem = CreateCompatibleDC(screen);
     bitmap = CreateCompatibleBitmap(screen, w, h);
     old = SelectObject(mem, bitmap);
-    PrintWindow(dialog, mem, 0);
+    /* on screen: as Windows shows it (scroll bar and frame included); past the screen's edge: drawn by WM_PRINT */
+    PrintWindow(dialog, mem,
+                rc.left >= 0 && rc.top >= 0 && rc.right <= GetSystemMetrics(SM_CXSCREEN)
+                        && rc.bottom <= GetSystemMetrics(SM_CYSCREEN)
+                    ? 2 /* PW_RENDERFULLCONTENT */
+                    : 0);
     SelectObject(mem, old);
     memset(&info, 0, sizeof info);
     info.biSize = sizeof info;
@@ -161,10 +198,11 @@ int main(int argc, char **argv) {
     DWORD size;
     BYTE *copy;
     const WORD *p;
-    HWND dialog, child;
-    RECT client, window;
+    HWND dialog;
+    RECT client, window, work;
     MONITORINFO monitor;
-    int first = 1;
+    int scrolls;
+    const char *env = getenv("VVFP_WORK");
     if (argc < 6) {
         fprintf(stderr, "usage: origins_layout_host <dll> <template> <game> <points> <free> [picture.bmp]\n");
         return 2;
@@ -172,6 +210,12 @@ int main(int argc, char **argv) {
     MultiByteToWideChar(CP_ACP, 0, argv[1], -1, dll, MAX_PATH);
     g_game = atoi(argv[3]);
     g_free = atoi(argv[5]);
+    if (env != NULL && sscanf(env, "%ld %ld", &work.right, &work.bottom) == 2) {
+        work.left = 0;
+        work.top = 0;
+        g_work_given = 1;
+        vvfp_story_work_override = &work;
+    }
     module = LoadLibraryExW(dll, NULL, LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_IMAGE_RESOURCE);
     if (module == NULL) {
         fprintf(stderr, "cannot open %s\n", argv[1]);
@@ -203,38 +247,45 @@ int main(int argc, char **argv) {
     }
     GetClientRect(dialog, &client);
     GetWindowRect(dialog, &window);
-    monitor.cbSize = sizeof monitor;
-    GetMonitorInfoW(MonitorFromWindow(dialog, MONITOR_DEFAULTTONEAREST), &monitor);
-    printf("{\"client\": [%ld, %ld], \"window\": [%ld, %ld, %ld, %ld], \"work\": [%ld, %ld, %ld, %ld], \"controls\": [",
+    if (g_work_given) {
+        monitor.rcWork = work;
+    } else {
+        monitor.cbSize = sizeof monitor;
+        GetMonitorInfoW(MonitorFromWindow(dialog, MONITOR_DEFAULTTONEAREST), &monitor);
+    }
+    printf("{\"client\": [%ld, %ld], \"window\": [%ld, %ld, %ld, %ld], \"work\": [%ld, %ld, %ld, %ld], ",
            client.right, client.bottom, window.left, window.top, window.right, window.bottom, monitor.rcWork.left,
            monitor.rcWork.top, monitor.rcWork.right, monitor.rcWork.bottom);
-    for (child = GetWindow(dialog, GW_CHILD); child != NULL; child = GetWindow(child, GW_HWNDNEXT)) {
-        WCHAR text[512], cls[64];
-        RECT rc;
-        int n = GetWindowTextW(child, text, 512);
-        LONG style = GetWindowLongW(child, GWL_STYLE);
-        GetClassNameW(child, cls, 64);
-        GetWindowRect(child, &rc);
-        MapWindowPoints(NULL, dialog, (POINT *)&rc, 2);
-        if ((style & SS_TYPEMASK) == SS_ICON && lstrcmpiW(cls, L"Static") == 0) {
-            n = 0;
-            text[0] = 0;
-        }
-        printf("%s{\"id\": %d, \"class\": ", first ? "" : ", ", (int)(short)GetDlgCtrlID(child));
-        json_string(cls);
-        printf(", \"text\": ");
-        json_string(text);
-        printf(", \"rect\": [%ld, %ld, %ld, %ld], \"text_width\": %d, \"visible\": %d, \"style\": %ld}", rc.left,
-               rc.top, rc.right, rc.bottom, n > 0 ? text_width(child, text, n) : 0, (style & WS_VISIBLE) != 0,
-               style);
-        first = 0;
+    scrolls = (GetWindowLongW(dialog, GWL_STYLE) & WS_VSCROLL) != 0;
+    if (scrolls) {
+        SCROLLINFO info;
+        info.cbSize = sizeof info;
+        info.fMask = SIF_ALL;
+        GetScrollInfo(dialog, SB_VERT, &info);
+        printf("\"vscroll\": [%d, %d, %u, %d], ", info.nMin, info.nMax, info.nPage, info.nPos);
+    } else {
+        printf("\"vscroll\": null, ");
     }
-    printf("]}\n");
+    printf("\"controls\": ");
+    dump(dialog);
+    if (scrolls) {
+        SCROLLINFO info;
+        info.cbSize = sizeof info;
+        info.fMask = SIF_POS;
+        /* one notch of the mouse wheel down, then the bottom */
+        SendMessageW(dialog, WM_MOUSEWHEEL, MAKEWPARAM(0, (WORD)(short)-WHEEL_DELTA), 0);
+        GetScrollInfo(dialog, SB_VERT, &info);
+        printf(", \"wheel_pos\": %d", info.nPos);
+        SendMessageW(dialog, WM_VSCROLL, SB_BOTTOM, 0);
+        GetScrollInfo(dialog, SB_VERT, &info);
+        printf(", \"bottom_pos\": %d, \"bottom\": ", info.nPos);
+        dump(dialog);
+    }
+    printf("}\n");
     if (argc > 6) {
-        SetWindowPos(dialog, HWND_BOTTOM, monitor.rcWork.left, monitor.rcWork.top, 0, 0,
-                     SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        SetWindowPos(dialog, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
         {
-            /* let every control paint, then draw the whole window (WM_PRINT: also a part past the screen's edge) */
+            /* let every control paint, then draw the whole window */
             MSG msg;
             DWORD until = GetTickCount() + 300;
             RedrawWindow(dialog, NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_UPDATENOW);

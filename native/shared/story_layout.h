@@ -75,6 +75,97 @@ static int vvfp_story_text_width(HWND dialog, HWND child) {
     return size.cx;
 }
 
+/* The work area to fit in; NULL: the dialog's monitor's (tests/origins_layout_host.c sets a 1080p one). */
+static const RECT *vvfp_story_work_override;
+
+/* ---- a menu taller than the screen scrolls ---- */
+#define VVFP_STORY_SCROLL_PROP L"VvfpStoryScrollProc"
+
+static void vvfp_story_scroll_to(HWND dialog, int pos) {
+    SCROLLINFO info;
+    int last, dy;
+    info.cbSize = sizeof info;
+    info.fMask = SIF_ALL;
+    if (!GetScrollInfo(dialog, SB_VERT, &info)) {
+        return;
+    }
+    last = info.nMax - (int)info.nPage + 1;
+    if (pos > last) {
+        pos = last;
+    }
+    if (pos < 0) {
+        pos = 0;
+    }
+    dy = info.nPos - pos;
+    if (dy == 0) {
+        return;
+    }
+    info.fMask = SIF_POS;
+    info.nPos = pos;
+    SetScrollInfo(dialog, SB_VERT, &info, TRUE);
+    /* every control moves with the page */
+    ScrollWindowEx(dialog, 0, dy, NULL, NULL, NULL, NULL, SW_SCROLLCHILDREN | SW_INVALIDATE | SW_ERASE);
+}
+
+static LRESULT CALLBACK vvfp_story_scroll_proc(HWND dialog, UINT message, WPARAM wparam, LPARAM lparam) {
+    WNDPROC old = (WNDPROC)GetPropW(dialog, VVFP_STORY_SCROLL_PROP);
+    if (message == WM_VSCROLL || message == WM_MOUSEWHEEL) {
+        SCROLLINFO info;
+        int line = GetSystemMetrics(SM_CYVSCROLL);
+        info.cbSize = sizeof info;
+        info.fMask = SIF_ALL;
+        GetScrollInfo(dialog, SB_VERT, &info);
+        if (message == WM_MOUSEWHEEL) {
+            vvfp_story_scroll_to(dialog, info.nPos - (short)HIWORD(wparam) * 3 * line / WHEEL_DELTA);
+            return 0;
+        }
+        switch (LOWORD(wparam)) {
+        case SB_LINEUP: vvfp_story_scroll_to(dialog, info.nPos - line); break;
+        case SB_LINEDOWN: vvfp_story_scroll_to(dialog, info.nPos + line); break;
+        case SB_PAGEUP: vvfp_story_scroll_to(dialog, info.nPos - (int)info.nPage); break;
+        case SB_PAGEDOWN: vvfp_story_scroll_to(dialog, info.nPos + (int)info.nPage); break;
+        case SB_THUMBTRACK:
+        case SB_THUMBPOSITION: vvfp_story_scroll_to(dialog, info.nTrackPos); break;
+        case SB_TOP: vvfp_story_scroll_to(dialog, 0); break;
+        case SB_BOTTOM: vvfp_story_scroll_to(dialog, info.nMax); break;
+        default: break;
+        }
+        return 0;
+    }
+    if (message == WM_NCDESTROY && old != NULL) {
+        RemovePropW(dialog, VVFP_STORY_SCROLL_PROP);
+        if (IsWindowUnicode(dialog)) {
+            SetWindowLongPtrW(dialog, GWLP_WNDPROC, (LONG_PTR)old);
+        } else {
+            SetWindowLongPtrA(dialog, GWLP_WNDPROC, (LONG_PTR)old);
+        }
+    }
+    if (old == NULL) {
+        return DefWindowProcW(dialog, message, wparam, lparam);
+    }
+    return IsWindowUnicode(dialog) ? CallWindowProcW(old, dialog, message, wparam, lparam)
+                                   : CallWindowProcA(old, dialog, message, wparam, lparam);
+}
+
+/* A vertical scroll bar over `content` pixels, `shown` of them at a time. */
+static void vvfp_story_make_scrollable(HWND dialog, int content, int shown) {
+    SCROLLINFO info;
+    if (GetPropW(dialog, VVFP_STORY_SCROLL_PROP) == NULL) {
+        LONG_PTR old = IsWindowUnicode(dialog)
+                           ? SetWindowLongPtrW(dialog, GWLP_WNDPROC, (LONG_PTR)vvfp_story_scroll_proc)
+                           : SetWindowLongPtrA(dialog, GWLP_WNDPROC, (LONG_PTR)vvfp_story_scroll_proc);
+        SetPropW(dialog, VVFP_STORY_SCROLL_PROP, (HANDLE)old);
+    }
+    SetWindowLongW(dialog, GWL_STYLE, GetWindowLongW(dialog, GWL_STYLE) | WS_VSCROLL);
+    info.cbSize = sizeof info;
+    info.fMask = SIF_RANGE | SIF_PAGE | SIF_POS;
+    info.nMin = 0;
+    info.nMax = content - 1;
+    info.nPage = (UINT)(shown > 0 ? shown : 1);
+    info.nPos = 0;
+    SetScrollInfo(dialog, SB_VERT, &info, FALSE);
+}
+
 static void vvfp_story_arrange(HWND dialog) {
     HWND cancel = GetDlgItem(dialog, IDCANCEL);
     HWND buttons[VVFP_STORY_GRID_MAX];
@@ -177,7 +268,7 @@ static void vvfp_story_arrange(HWND dialog) {
     grow_x = client_width - client.right;
     grow_y = client_height - client.bottom;
     if (grow_x != 0 || grow_y != 0) {
-        RECT outer;
+        RECT outer, work;
         MONITORINFO monitor;
         int x, y, w, h;
         GetWindowRect(dialog, &outer);
@@ -187,21 +278,51 @@ static void vvfp_story_arrange(HWND dialog) {
         x = outer.left - grow_x / 2;
         y = outer.top - grow_y / 2;
         monitor.cbSize = sizeof monitor;
-        if (GetMonitorInfoW(MonitorFromWindow(dialog, MONITOR_DEFAULTTONEAREST), &monitor)) {
-            if (x + w > monitor.rcWork.right) {
-                x = monitor.rcWork.right - w;
-            }
-            if (y + h > monitor.rcWork.bottom) {
-                y = monitor.rcWork.bottom - h;
-            }
-            if (x < monitor.rcWork.left) {
-                x = monitor.rcWork.left;
-            }
-            if (y < monitor.rcWork.top) {
-                y = monitor.rcWork.top;
-            }
+        if (vvfp_story_work_override != NULL) {
+            work = *vvfp_story_work_override;
+        } else if (GetMonitorInfoW(MonitorFromWindow(dialog, MONITOR_DEFAULTTONEAREST), &monitor)) {
+            work = monitor.rcWork;
+        } else {
+            SetRect(&work, x, y, x + w, y + h);
         }
-        SetWindowPos(dialog, NULL, x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE);
+        if (h > work.bottom - work.top) {
+            /* Taller than the screen (a large Windows text scale on a small screen): the menu keeps all of it and
+               scrolls (the owner: text must fit on screen; a popup too tall scrolls, never drops anything). */
+            int shown = client_height - (h - (work.bottom - work.top));
+            w += GetSystemMetrics(SM_CXVSCROLL);
+            h = work.bottom - work.top;
+            y = work.top;
+            vvfp_story_make_scrollable(dialog, client_height, shown);
+        } else {
+            y = outer.top - grow_y / 2;
+        }
+        x = outer.left - (w - (outer.right - outer.left)) / 2;
+        if (GetWindowLongW(dialog, GWL_STYLE) & WS_VSCROLL) {
+            /* as tall as the screen: centered across it */
+            x = work.left + ((work.right - work.left) - w) / 2;
+        }
+        if (x + w > work.right) {
+            x = work.right - w;
+        }
+        if (y + h > work.bottom) {
+            y = work.bottom - h;
+        }
+        if (x < work.left) {
+            x = work.left;
+        }
+        if (y < work.top) {
+            y = work.top;
+        }
+        SetWindowPos(dialog, NULL, x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+        if (GetWindowLongW(dialog, GWL_STYLE) & WS_VSCROLL) {
+            RECT now;
+            SCROLLINFO info;
+            GetClientRect(dialog, &now);
+            info.cbSize = sizeof info;
+            info.fMask = SIF_PAGE;
+            info.nPage = (UINT)now.bottom;
+            SetScrollInfo(dialog, SB_VERT, &info, TRUE);
+        }
     }
 }
 
