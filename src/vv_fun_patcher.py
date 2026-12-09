@@ -1410,7 +1410,7 @@ VV5_TASK9_PATHS = {
 # and the flip is closed at both render-function epilogues.
 VV5_TASK9_SOURCE_TEXT_SHA256 = {
     "manifest": "4F1E3D305F2287FF601FF8C4F367636F2F1D2DC23C50C9E9A49BA9438E011694",
-    "map": "AA6101AB7554D3BB27EF8845998140D477EA52A318CFFD2CDA60A154C22AC51A",
+    "map": "415C54502ED0A47F2FDE56CC45463D22BE348CAB06B6683C0A1A3BE45ED0FC0A",
 }
 VV5_TASK9_DLL_SHA256 = "A7F212F568B13C63A4AEA57D16A2F14569D700E4806EC0D8A2FC258CD75271EB"
 # Dedicated Details-portrait bighead mask atlas shipped to Images/bigheads_masks.png.
@@ -3849,7 +3849,7 @@ def _certified_vv5_task9_record(active_base: dict[str, Any]) -> dict[str, Any]:
         "source": "data/candidates/VVFP VV5 Task9 Origins Icons.dll",
         "destination": "VVFP Origins Icons.dll",
         "sha256": VV5_TASK9_DLL_SHA256,
-        "size": 1910784,
+        "size": 1912320,
     }
     expected_bighead_atlas = {
         "source": "assets/vv5_bighead_masks/bigheads_masks.png",
@@ -4215,7 +4215,7 @@ def _certified_expanded_time_warp_records() -> list[dict[str, Any]]:
         "source": "data/candidates/VVFP VV5 Task9 Origins Icons.dll",
         "destination": "VVFP Origins Icons.dll",
         "sha256": VV5_TASK9_DLL_SHA256,
-        "size": 1910784,
+        "size": 1912320,
     }
     shared_bindings = {
         "builder": "scripts/build_expanded_time_warp.py",
