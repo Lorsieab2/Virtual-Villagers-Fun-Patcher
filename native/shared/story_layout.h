@@ -174,6 +174,7 @@ static void vvfp_story_arrange(HWND dialog) {
     HWND after;
     RECT unit = { 0, 0, 4, 4 }, wide = { 0, 0, 120, 10 }, client, cr, er = { 0, 0, 0, 0 };
     int n = 0, i, width, gap_x, gap_y, height, side, avail, columns, rows, grid_width, top, content_bottom = 0;
+    int content_right = 0;
     int esc_gap, cancel_gap, bottom_margin, client_width, client_height, grow_x, grow_y;
     for (i = 0; i < VVFP_STORY_GRID_MAX; ++i) {
         HWND button = GetDlgItem(dialog, vvfp_story_grid_ids[i]);
@@ -211,6 +212,9 @@ static void vvfp_story_arrange(HWND dialog) {
         if (rc.bottom > content_bottom) {
             content_bottom = rc.bottom;
         }
+        if (rc.right > content_right) {
+            content_right = rc.right;
+        }
     }
     gap_x = 2 * unit.right;   /* 8 dialog units */
     gap_y = unit.bottom;      /* 4 dialog units */
@@ -220,6 +224,9 @@ static void vvfp_story_arrange(HWND dialog) {
     esc_gap = esc != NULL && er.top > content_bottom ? er.top - content_bottom : 2 * gap_y;
     cancel_gap = esc != NULL && cr.top > er.bottom ? cr.top - er.bottom : gap_y;
     bottom_margin = client.bottom > cr.bottom ? client.bottom - cr.bottom : gap_y;
+    /* Windows can make a menu narrower than its template on a small screen at a large text scale: wide enough
+       again for the rows' own controls. */
+    client_width = content_right + side > client.right ? content_right + side : client.right;
     /* As wide as the longest label and a margin on each side needs, never under 120 dialog units. */
     width = wide.right;
     for (i = 0; i < n; ++i) {
@@ -228,7 +235,7 @@ static void vvfp_story_arrange(HWND dialog) {
             width = need;
         }
     }
-    avail = client.right - 2 * side;
+    avail = client_width - 2 * side;
     columns = (avail + gap_x) / (width + gap_x);
     if (columns > VVFP_STORY_GRID_COLUMNS) {
         columns = VVFP_STORY_GRID_COLUMNS;
@@ -240,7 +247,6 @@ static void vvfp_story_arrange(HWND dialog) {
     rows = (n + columns - 1) / columns;
     columns = (n + rows - 1) / rows;
     grid_width = columns * width + (columns - 1) * gap_x;
-    client_width = client.right;
     if (grid_width + 2 * side > client_width) {
         client_width = grid_width + 2 * side;
     }

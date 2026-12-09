@@ -36,7 +36,7 @@
     {
       "source": "data/candidates/VVFP VV5 Task9 Origins Icons.dll",
       "destination": "VVFP Origins Icons.dll",
-      "sha256": "A7F212F568B13C63A4AEA57D16A2F14569D700E4806EC0D8A2FC258CD75271EB",
+      "sha256": "41B35D64C4A530B8DF38FA26E11569308EC74F4E0F4213665A7AA592210E4D67",
       "size": 1912320
     }
   ],
@@ -87,7 +87,7 @@
   "source_bindings": {
     "builder": {
       "path": "scripts/build_expanded_time_warp.py",
-      "source_text_sha256": "943D1FF087D3CC5182C17DAB10000FC4F1CC14742FF6B4F8F2F9870BB69E8E6D"
+      "source_text_sha256": "A2E5A699880BA244FEB570CB71F812AB0EC14D2670884191956B36C558D50014"
     },
     "task9_builder": {
       "path": "scripts/build_vv5_task9_native_actions.py",

@@ -408,7 +408,7 @@ class DoublerAuditDocumentationTests(unittest.TestCase):
         # Re-pinned for Change Appearance's Skin tone row (native/shared/skin_tone.h).
         self.assertEqual(
             manifest["companion_files"][0]["sha256"],
-            "982DF9176CA4A9B038579C0F050E5F1A64B3DDBAC86C754C5C22D490ADFDEEBD",
+            "4C410CDB06EF7035C0640C2B72B2459D66BA1341EC42C7B4DB2F389152889EBB",
         )
         self.assertEqual(inventory["e9_tail_jumps_to_writers"], 0)
 
