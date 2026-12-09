@@ -41,19 +41,28 @@ except ImportError:  # pragma: no cover - environment dependent
 DLL = ROOT / "assets" / "skin_tones" / "VVFP Skin Tones.dll"
 GAMES_OWN = 15
 
+
+def write_twins(g, twins: str | None) -> None:
+    """The Twins and triplets sliders the patcher writes beside the companions ("<same> <inherit> <random>")."""
+    if twins is not None:
+        folder = g.p.exe_path.decode().rsplit("\\", 1)[0]
+        g.disk.folders.add((folder + "\\Virtual Villagers Fun Patcher Files").lower())
+        g.disk.files[(folder + "\\Virtual Villagers Fun Patcher Files\\VVFP Skin Tones Twins.txt").lower()] = (
+            twins.encode())
+
 # native/vvfp_skin_tones/vvfp_skin_tones.c VV4_DRAWS / VV5_DRAWS.
 DRAWS = {
     4: dict(alloc=0x470C5C, grid=0x40ABA0, one=0x40AB10, sheets=0x4C3B88, table=0x4E00E0,
             head=0x44EA00, body=0x44E960, head_sites=(0x467F36, 0x45F6BA, 0x45F99C),
             body_sites=(0x4681C7, 0x45F616, 0x45F917), grave_sites=(0x43D00F, 0x43CF8C), graves=0x5025C8,
             carry_desc=0x4C37C8, carry_rows=6, carry_entry=0x466770, carry_item=0x1CDC, carry_draw=0x44C640,
-            carry_args=3, carry_return=0x4680D7, detail=0x409AD0,
+            carry_args=3, carry_return=0x4680D7, detail=0x409AD0, carry_extra=(0x4667DE, 0x466805),
             detail_sites=(0x45F75E, 0x45F787, 0x45F7AF, 0x45FA4E, 0x45FA73, 0x45FA99)),
     5: dict(alloc=0x47BBDC, grid=0x40B0A0, one=0x40B010, sheets=0x4D1DA8, table=0x5258B8,
             head=0x451DA0, body=0x451D00, head_sites=(0x47233B, 0x466DB7, 0x4670CC),
             body_sites=(0x472683, 0x466D17, 0x467047), grave_sites=(0x43F8DF, 0x43F85C), graves=0x5481A8,
             carry_desc=0x4D1A78, carry_rows=7, carry_entry=0x4701C0, carry_item=0x1D0C, carry_draw=0x44F380,
-            carry_args=4, carry_return=0x472551, detail=0x409D00,
+            carry_args=4, carry_return=0x472551, detail=0x409D00, carry_extra=(0x470232, 0x47025B),
             detail_sites=(0x466E81, 0x466EAA, 0x466ED3, 0x46717E, 0x4671A3, 0x4671C9)),
 }
 CARRY_STOCK = bytes.fromhex("8b44240456")       # the carried-item draw's entry: mov eax, [esp+4]; push esi
@@ -218,9 +227,10 @@ def revive_check(case, t, game: int) -> None:
 class Draws:
     """One game with the DLL started, a villager, and the engine's routines stood in for."""
 
-    def __init__(self, game: int, exe: bytes | None = None, start: bool = True):
+    def __init__(self, game: int, exe: bytes | None = None, start: bool = True, twins: str | None = None):
         self.game, self.d = game, DRAWS[game]
         self.g = Game(game, exe if exe is not None else stock_exe(game), start=False, dll=DLL)
+        write_twins(self.g, twins)
         p = self.p = self.g.p
         p.api_handlers["QueryPerformanceCounter"] = self._counter
         self.own = []                       # the game's own eight sheets, as its registry holds them
@@ -318,9 +328,9 @@ class Draws:
         assert (p.reg("esi"), p.reg("ebx"), p.reg("edi"), p.reg("ebp")) == (0x11111111, 0x22222222, 0x33333333,
                                                                           0x44444444)
         assert p.u32(self.manager + 0x24) == self.own_carrying, "the manager's carrying sheet was not put back"
-        for sheet, _, then, ecx in self.drawn:
+        for n, (sheet, _, then, ecx) in enumerate(self.drawn):
             assert ecx == 0x4DB9F8 if self.game == 4 else ecx == 0x521078
-            assert then == sheet or sheet == self.other_items
+            assert then == sheet or sheet == self.other_items or n > 0
         return [(sheet, cell) for sheet, cell, _, _ in self.drawn]
 
     def detail(self, site: int, record: int, sheet: int, cell: int = BABY) -> int:
@@ -397,6 +407,7 @@ class _Base:
         """Every site of the game: (va, its stock five bytes, the opcode written there)."""
         d = DRAWS[self.GAME]
         calls = (self.sites() + [(va, d["detail"]) for va in d["detail_sites"]]
+                 + [(va, d["carry_draw"]) for va in d["carry_extra"]]
                  + list(zip(d["grave_sites"], (d["head"], d["body"]))))
         return [(va, self.stock_call(va, target), b"\xE8") for va, target in calls] + [
             (d["carry_entry"], CARRY_STOCK, b"\xE9")]
@@ -809,7 +820,7 @@ VV3 = dict(alloc=0x46EC93, grid=0x40AF90, one=0x40AF10, sheets=0x4AAE60, slots=0
            # cell 3 (ESI the record, gated by the expecting field +0xE8C).
            manager=0x59E110, carry_slot=0x59E110 + 0x127C44, carry_desc=0x4A95A0 + 0x71 * 0x30, carry_entry=0x45F7E0,
            carry_item=0xF20, litter=0xE90, carrying=0xE8C, world_draw=0x42E510, detail_draw=0x409FC0,
-           detail_sites=(0x456B56, 0x456B80, 0x456BAB))
+           detail_sites=(0x456B56, 0x456B80, 0x456BAB), carry_extra=(0x45F855, 0x45F87E))
 SHEETS3 = ("female_heads.png", "female_heads_old.png", "female_bodies", "female_actions", "male_heads.png",
            "male_heads_old.png", "male_bodies", "male_actions")
 GRIDS3 = ((0, 0, 8, 30), (0, 0, 8, 30), (2, 3, 32, 30), (1, 3, 17, 30)) * 2
@@ -819,8 +830,9 @@ VILLAGE_STOCK, THUNK_STOCK = bytes.fromhex("db44240853"), bytes.fromhex("8b09e9e
 class Draws3:
     """The Secret City with the DLL started and the engine's allocator and constructors stood in for."""
 
-    def __init__(self, exe: bytes | None = None, start_as: int = 3):
+    def __init__(self, exe: bytes | None = None, start_as: int = 3, twins: str | None = None):
         self.g = Game(3, exe if exe is not None else stock_exe(3), start=False, dll=DLL)
+        write_twins(self.g, twins)
         p = self.p = self.g.p
         p.api_handlers["QueryPerformanceCounter"] = lambda p: (p.write(p.arg(0), struct.pack("<Q", 0x1234567)) or 1, 4)
         self.own = []
@@ -885,8 +897,8 @@ class Draws3:
         assert (p.reg("esi"), p.reg("ebx"), p.reg("edi"), p.reg("ebp")) == (0x11111111, 0x22222222, 0x33333333,
                                                                           0x44444444)
         assert p.u32(VV3["carry_slot"]) == self.own_carrying, "the manager's carrying sheet was not put back"
-        for sheet, _, then, ecx in self.drawn:
-            assert ecx == VV3["renderer"] and then == sheet
+        for n, (sheet, _, then, ecx) in enumerate(self.drawn):
+            assert ecx == VV3["renderer"] and (then == sheet or n > 0)
         return [(sheet, cell) for sheet, cell, _, _ in self.drawn]
 
     def detail(self, site: int, record: int, sheet: int, cell: int = BABY) -> int:
@@ -1156,10 +1168,14 @@ class TheSecretCity(unittest.TestCase):
         for site in VV3["detail_sites"]:
             self.assertEqual(t.p.read(site, 1), b"\xE8")
             self.assertNotEqual(t.p.read(site, 5), b"\xE8" + struct.pack("<i", VV3["detail_draw"] - (site + 5)))
+        for site in VV3["carry_extra"]:
+            self.assertEqual(t.p.read(site, 1), b"\xE8")
+            self.assertNotEqual(t.p.read(site, 5), b"\xE8" + struct.pack("<i", VV3["world_draw"] - (site + 5)))
 
     def test_the_held_babys_sites_all_or_nothing(self):
         sites = [(VV3["carry_entry"], bytes.fromhex("8b44240456"))] + [
-            (va, b"\xE8" + struct.pack("<i", VV3["detail_draw"] - (va + 5))) for va in VV3["detail_sites"]]
+            (va, b"\xE8" + struct.pack("<i", VV3["detail_draw"] - (va + 5))) for va in VV3["detail_sites"]] + [
+            (va, b"\xE8" + struct.pack("<i", VV3["world_draw"] - (va + 5))) for va in VV3["carry_extra"]]
         for va, _ in sites:
             exe = bytearray(stock_exe(3))
             pe = pefile.PE(data=bytes(exe))
@@ -1267,9 +1283,10 @@ class DrawsOld:
     engine's allocator and constructors stood in for."""
 
     def __init__(self, game: int, exe: bytes | None = None, start_as: int | None = None, grey_hair: bool = False,
-                 engine_bytes: dict | None = None):
+                 engine_bytes: dict | None = None, twins: str | None = None):
         self.game, self.o = game, OLD[game]
         self.g = Game(game, exe if exe is not None else stock_exe(game), start=False, dll=DLL)
+        write_twins(self.g, twins)
         p = self.p = self.g.p
         p.api_handlers["QueryPerformanceCounter"] = lambda p: (p.write(p.arg(0), struct.pack("<Q", 0x1234567)) or 1, 4)
         self.game_object = p.alloc(self.o["size"])

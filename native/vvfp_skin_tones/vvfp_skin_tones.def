@@ -15,6 +15,7 @@ EXPORTS
     VvfpSkinToneConceived=_VvfpSkinToneConceived@12
     VvfpSkinTonePending=_VvfpSkinTonePending@8
     VvfpSkinToneHeld=_VvfpSkinToneHeld@8
+    VvfpSkinToneHeldBaby=_VvfpSkinToneHeldBaby@12
     VvfpSkinToneBorn=_VvfpSkinToneBorn@20
     VvfpSkinToneInherit=_VvfpSkinToneInherit@24
     VvfpSkinToneNewborn=_VvfpSkinToneNewborn@32
