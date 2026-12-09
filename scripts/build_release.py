@@ -856,6 +856,8 @@ FILES = [
     "docs/crash-dump-findings.md",
     "docs/transparency-log.md",
     "src/vv_fun_patcher.py",
+    # A New Home's window icon, made from its own EXE icon at patch time.
+    "src/vv_window_icon.py",
     # Skin Tones: the tone table and file, and the maker of the tones' sheets at patch time (Pillow only).
     "src/vv_skin_tones.py",
     "src/vv_skin_tone_art.py",
