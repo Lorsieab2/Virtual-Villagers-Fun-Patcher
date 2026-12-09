@@ -270,7 +270,7 @@ static void vv2_prep_fullscreen(void) {
    disabled. The checkmark glyph is informational: it marks an already-
    satisfied row. */
 /* Story / Cheat Upgrades, The Lost Children only: the Pick Gong of Wonder
-   Outcome button, above the Pick Island Event button, while the row is
+   Outcome button, in the Tech menu's grid of story buttons, while the row is
    active.  It calls "VVFP Story Upgrades.dll"'s VvfpStoryPickGongOutcome
    (already loaded by vvfp_story_bridge, by full path); an older story
    companion without that export gets no button.  Not an island event, so
@@ -291,8 +291,6 @@ static vv2_story_gong_fn vv2_story_gong(void) {
 static void vv2_story_add_gong_button(HWND dialog) {
     HWND pick = GetDlgItem(dialog, VVFP_STORY_PICK_ID);
     RECT rc;
-    RECT unit = { 0, 0, 4, 4 };
-    int height;
     char label[96];
     if (pick == NULL || vv2_story_gong() == NULL || GetDlgItem(dialog, VV2_STORY_GONG_ID) != NULL) {
         return;
@@ -300,22 +298,8 @@ static void vv2_story_add_gong_button(HWND dialog) {
     vvfp_story_label(2, "Pick Gong of Wonder Outcome", label, sizeof label);
     GetWindowRect(pick, &rc);
     MapWindowPoints(NULL, dialog, (POINT *)&rc, 2);
-    MapDialogRect(dialog, &unit);
-    height = rc.bottom - rc.top;
-    /* Above whichever story button is highest in Pick Island Event's column. */
-    {
-        HWND custom = GetDlgItem(dialog, VVFP_STORY_CUSTOM_ID);
-        RECT cr;
-        if (custom != NULL) {
-            GetWindowRect(custom, &cr);
-            MapWindowPoints(NULL, dialog, (POINT *)&cr, 2);
-            if (cr.left == rc.left && cr.top < rc.top) {
-                rc.top = cr.top;
-            }
-        }
-    }
-    vvfp_story_button(dialog, label, VV2_STORY_GONG_ID,
-                      rc.left, rc.top - height - unit.bottom, rc.right - rc.left, height);
+    /* its place in the grid of story buttons: vvfp_story_arrange (story_layout.h), after the Revive button */
+    vvfp_story_button(dialog, label, VV2_STORY_GONG_ID, rc.left, rc.top, rc.right - rc.left, rc.bottom - rc.top);
 }
 
 static int vv2_story_gong_clicked(HWND dialog) {
