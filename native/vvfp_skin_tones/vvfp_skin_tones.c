@@ -84,14 +84,16 @@ typedef struct {
     unsigned int father, mother;    /* the parents' names, 0x19 bytes each (0: none in this game) */
     unsigned int family;            /* A New Home's family number (0: none) */
     unsigned int age;
-    unsigned int carrying;          /* not 0 while pregnant or nursing (0: not known in this game) */
+    unsigned int carrying;          /* not 0 while pregnant or nursing: the baby is held (A New Home +0x358, The Lost
+                                       Children +0x540, The Secret City +0xE8C: the fields each game's own reset
+                                       reads to give a villager the baby, carried item 3) */
 } st_layout;
 
 static const st_layout LAYOUT[6] = {
     { 0 },
-    { 0x3D8u,  0x28u,   0x370u,  0x1Cu, 0x350u,  0u,      0u,      0x36Cu, 0x348u,  0u },
-    { 0xE48Cu, 0x30u,   0x564u,  0x18u, 0x538u,  0x57Du,  0x596u,  0u,     0x530u,  0u },
-    { 0x1F8Cu, 0xF10u,  0xDD4u,  0x19u, 0xDC8u,  0xDF8u,  0xE11u,  0u,     0xDC4u,  0u },
+    { 0x3D8u,  0x28u,   0x370u,  0x1Cu, 0x350u,  0u,      0u,      0x36Cu, 0x348u,  0x358u },
+    { 0xE48Cu, 0x30u,   0x564u,  0x18u, 0x538u,  0x57Du,  0x596u,  0u,     0x530u,  0x540u },
+    { 0x1F8Cu, 0xF10u,  0xDD4u,  0x19u, 0xDC8u,  0xDF8u,  0xE11u,  0u,     0xDC4u,  0xE8Cu },
     { 0x2E3Cu, 0x1CC4u, 0x1B9Cu, 0x19u, 0x1B90u, 0x1BC0u, 0x1BD9u, 0u,     0x1B8Cu, 0x1C4Cu },
     { 0x2F44u, 0x1CD4u, 0x1B9Cu, 0x19u, 0x1B90u, 0x1BC0u, 0x1BD9u, 0u,     0x1B8Cu, 0x1C4Cu },
 };
@@ -599,15 +601,19 @@ static int st_held(const unsigned char *carrier) {
        Believers draw no parents there.  A New Home's Show Parents ("VVFP VV1 Parentage.dll") draws them
        itself and asks VvfpSkinToneParentSheet, and VvfpSkinToneSheetFor for the child it draws again.
 
-   THE HELD BABY (The Tree of Life and New Believers).  A carrier's baby is cell 3 of carrying.png, drawn in
-   the baby's own tone (st_held) from that tone's copy of the sheet, "vvfp_skin_<NN>_carrying.png"; nothing
-   else on the sheet is ever drawn from the copy.  THE SITES: (1) the entry of the village's carried-item draw
-   (VV4 0x466770, VV5 0x4701C0; thiscall on the sprite manager, the record its first argument, the item at
-   the record's carry field: 3 is the baby).  While it runs, the manager's carrying sheet (+0x24) is the
+   THE HELD BABY (all five games; the owner, 2026-12-08: "make sure all the babies have the appropriate skin
+   color too").  A carrier's baby is cell 3 of carrying.png, drawn in the baby's own tone (st_held) from that
+   tone's copy of the sheet, "vvfp_skin_<NN>_carrying.png"; nothing else on the sheet is ever drawn from the
+   copy.  A baby whose tone is Default/Base Game keeps the game's own art.  The Secret City, The Tree of Life
+   and New Believers: (1) the entry of the village's carried-item draw (VV3 0x45F7E0, VV4 0x466770, VV5
+   0x4701C0; thiscall on the sprite manager, the record its first argument, the item at the record's carry
+   field: 3 is the baby).  While it runs, the manager's carrying sheet (VV3 +0x127C44, VV4/VV5 +0x24) is the
    tone's copy, put back when it returns -- the entry, not its draw calls, because "VVFP Cloth Sacks.dll"
-   owns The Tree of Life's first draw call 0x4667B4.  (2) The Villager Details big and small figures' draws
-   of cell 3 (the baby and any twin or triplet: three calls each, ESI the record), whose sheet is their
-   first argument, changed there.  A sheet that is not the game's own carrying sheet is never changed. */
+   owns The Tree of Life's first draw call 0x4667B4.  (2) The Villager Details figures' draws of cell 3 (the
+   baby and any twin or triplet, ESI the record: VV3 the portrait's three, VV4/VV5 the big and small
+   figures' three each), whose sheet is their first argument, changed there.  A New Home and The Lost
+   Children: their engine's two cell draws (below).  A sheet that is not the game's own carrying sheet is
+   never changed. */
 #ifndef VVFP_SKIN_TONE_HARNESS
 
 #define ST_SHEETS 8
@@ -634,6 +640,8 @@ typedef struct {
     unsigned int parent_sites[4];       /* its calls: father's body, head, mother's body, head */
     int parent_in_edi;                  /* 1: EDI the child's record; 0: ESI */
     unsigned int parent_looks[4];       /* the child's record: father's head, body, mother's head, body */
+    unsigned int carry_at;              /* the sprite manager's carrying sheet, as an offset */
+    unsigned int carry_slot;            /* where the game keeps the loaded carrying sheet (0: its description, +0x2C) */
 } st_draws;
 
 #define ST_CARRY ST_SHEETS              /* the toned sheets' number for carrying.png */
@@ -648,8 +656,13 @@ static const st_draws VV3_DRAWS = {
     /* ids 0x84..0x8B in the manager 0x59E110 (the loader 0x45C730): the women's heads, old heads, bodies,
        actions, then the men's. */
     0x59E110u + 0x127C20u, { 0x10, 0x18, 0x00, 0x08, 0x14, 0x1C, 0x04, 0x0C },
-    0x34u, 0, 0u, 0u, { 0u, 0u, 0u }, { 0u, 0u, 0u }, 0u, 0u, 0u, 0u, { 0 },
+    0x34u, 0, 0u, 0u, { 0u, 0u, 0u }, { 0u, 0u, 0u },
+    /* carrying.png: id 0x71 of the resource table 0x4A95A0, kept at manager + 0x127C44 (the loader 0x45C7F9); the
+       carried-item draw 0x45F7E0 (the record's item +0xF20); the Details portrait's three draws of cell 3
+       (0x456B39..0x456BAB, ESI the record) through 0x409FC0. */
+    0x4AAAD0u, 0x45F7E0u, 0xF20u, 0x409FC0u, { 0x456B56u, 0x456B80u, 0x456BABu, 0u, 0u, 0u },
     0u, 0u, 0u, 0x409F80u, { 0x456C05u, 0x456C31u, 0x456C5Eu, 0x456C8Cu }, 0, { 0xE2Cu, 0xE30u, 0xE34u, 0xE38u },
+    0x127C44u, 0x59E110u + 0x127C44u,
 };
 static const st_draws VV4_DRAWS = {
     0x470C5Cu, 0x40ABA0u, 0x40AB10u, 0x4C3B88u, 0u, { 0 }, 0x70u, 1, 0x44EA00u, 0x44E960u,
@@ -657,6 +670,7 @@ static const st_draws VV4_DRAWS = {
     0x4C37C8u, 0x466770u, 0x1CDCu, 0x409AD0u,
     { 0x45F75Eu, 0x45F787u, 0x45F7AFu, 0x45FA4Eu, 0x45FA73u, 0x45FA99u },
     0x5025C8u, 0x43D00Fu, 0x43CF8Cu,
+    0u, { 0 }, 0, { 0 }, ST_MANAGER_CARRYING, 0u,
 };
 static const st_draws VV5_DRAWS = {
     0x47BBDCu, 0x40B0A0u, 0x40B010u, 0x4D1DA8u, 0u, { 0 }, 0x70u, 1, 0x451DA0u, 0x451D00u,
@@ -664,6 +678,7 @@ static const st_draws VV5_DRAWS = {
     0x4D1A78u, 0x4701C0u, 0x1D0Cu, 0x409D00u,
     { 0x466E81u, 0x466EAAu, 0x466ED3u, 0x46717Eu, 0x4671A3u, 0x4671C9u },
     0x5481A8u, 0x43F8DFu, 0x43F85Cu,
+    0u, { 0 }, 0, { 0 }, ST_MANAGER_CARRYING, 0u,
 };
 #define VV3_VILLAGE_DRAW 0x42E5E0u      /* fild dword [esp+8]; push ebx  (5 bytes), then 0x42E5E5 */
 #define VV3_DRAW_THUNK 0x409FB0u        /* mov ecx, [ecx]; jmp 0x4093A0  (7 bytes) */
@@ -691,15 +706,18 @@ typedef struct {
     unsigned int engine[2];             /* the two engine draws' third instruction (see st_old_stub_0) */
     unsigned int text_end;              /* the end of the game's own code */
     st_routine routines[3];
+    unsigned int carry_slot;            /* gameobj: where carrying.png is kept */
+    unsigned int carry_grid[2];         /* its columns, rows */
+    unsigned int cell_draws[2];         /* the engine's two cell draws (the carried item's) */
 } st_old_draws;
 
 static const st_old_draws *g_old;
-static unsigned int g_old_desc[ST_SHEETS][12];     /* each sheet described as the later games' tables do */
+static unsigned int g_old_desc[ST_CARRY + 1][12];  /* each sheet described as the later games' tables do */
 
 /* The game's description of sheet `k`: one of the eight villager sheets, or ST_CARRY. */
 static const unsigned int *st_sheet_desc(int k) {
     if (g_old != NULL) {
-        return k < ST_SHEETS ? g_old_desc[k] : NULL;
+        return k <= ST_CARRY ? g_old_desc[k] : NULL;
     }
     if (k == ST_CARRY) {
         return (const unsigned int *)(UINT_PTR)g_draws->carry_desc;
@@ -711,11 +729,14 @@ static const unsigned int *st_sheet_desc(int k) {
 static void *st_own_sheet(int k) {
     if (g_old != NULL) {
         const unsigned char *game = (const unsigned char *)(UINT_PTR)*(const unsigned int *)(UINT_PTR)g_old->pool;
-        return game == NULL || k >= ST_SHEETS || g_old->slot[k] == 0 ? NULL
-                                                                      : *(void *const *)(game + g_old->slot[k]);
+        unsigned int slot = k == ST_CARRY ? g_old->carry_slot : k < ST_SHEETS ? g_old->slot[k] : 0u;
+        return game == NULL || slot == 0 ? NULL : *(void *const *)(game + slot);
     }
     if (g_draws->slots != 0 && k != ST_CARRY) {
         return *(void **)(UINT_PTR)(g_draws->slots + g_draws->slot_at[k]);
+    }
+    if (k == ST_CARRY && g_draws->carry_slot != 0) {
+        return *(void **)(UINT_PTR)g_draws->carry_slot;
     }
     return (void *)(UINT_PTR)st_sheet_desc(k)[11];
 }
@@ -1229,7 +1250,7 @@ static int g_carry_swapped, g_detail_cell;
 /* The tone's copy of carrying.png for the baby `carrier` holds, or NULL for the game's own. */
 static void *st_carry_sheet(const unsigned char *carrier) {
     int tone;
-    if (g_draws == NULL || g_draws->carry_desc == 0) {
+    if (g_draws == NULL || (g_old == NULL && g_draws->carry_desc == 0)) {
         return NULL;
     }
     tone = st_held(carrier);
@@ -1246,7 +1267,7 @@ static void __cdecl st_carry_begin(void) {
         || *(const int *)(g_carry_rec + g_draws->carry_item) != ST_BABY_CELL) {
         return;
     }
-    slot = (void **)(UINT_PTR)(g_carry_manager + ST_MANAGER_CARRYING);
+    slot = (void **)(UINT_PTR)(g_carry_manager + g_draws->carry_at);
     own = st_own_sheet(ST_CARRY);
     if (own == NULL || *slot != own) {
         return;
@@ -1262,7 +1283,7 @@ static void __cdecl st_carry_begin(void) {
 
 static void __cdecl st_carry_end(void) {
     if (g_carry_swapped) {
-        *(void **)(UINT_PTR)(g_carry_manager + ST_MANAGER_CARRYING) = g_carry_saved;
+        *(void **)(UINT_PTR)(g_carry_manager + g_draws->carry_at) = g_carry_saved;
         g_carry_swapped = 0;
     }
 }
@@ -1360,19 +1381,35 @@ static int st_parent_sites(const st_draws *draws, vvfp_site_write *w, unsigned c
     return 4;
 }
 
+/* The held baby: the carried-item draw's entry and the Details figures' draws of cell 3.  The number of sites
+   added. */
+static int st_baby_sites(const st_draws *draws, vvfp_site_write *w, unsigned char (*stock)[5]) {
+    static const unsigned char CARRY_STOCK[5] = { 0x8B, 0x44, 0x24, 0x04, 0x56 };  /* mov eax, [esp+4]; push esi */
+    int i, n = 1;
+    g_carry_resume = draws->carry_entry + 5u;
+    g_carry_after = (unsigned int)(UINT_PTR)st_carry_after_stub;
+    g_detail_call = draws->detail_draw;
+    vvfp_site_branch(&w[0], draws->carry_entry, 5, CARRY_STOCK, 0xE9, (const void *)st_carry_entry_stub);
+    for (i = 0; i < 6 && draws->detail_sites[i] != 0; ++i, ++n) {
+        st_call_site(&w[n], stock[i], draws->detail_sites[i], draws->detail_draw, (const void *)st_detail_stub);
+    }
+    return n;
+}
+
 /* Every site must hold the game's own bytes; then all of a game's sites are written, or none. */
 static void st_install_draws(const st_draws *draws) {
     static const unsigned char VILLAGE_STOCK[5] = { 0xDB, 0x44, 0x24, 0x08, 0x53 };
     static const unsigned char THUNK_STOCK[7] = { 0x8B, 0x09, 0xE9, 0xE9, 0xF3, 0xFF, 0xFF };
-    static const unsigned char CARRY_STOCK[5] = { 0x8B, 0x44, 0x24, 0x04, 0x56 };  /* mov eax, [esp+4]; push esi */
     vvfp_site_write w[15];
     unsigned char stock[14][5];
-    int i;
+    int i, n;
     g_draws = draws;
     if (draws == &VV3_DRAWS) {
         vvfp_site_branch(&w[0], VV3_VILLAGE_DRAW, 5, VILLAGE_STOCK, 0xE9, (const void *)st_vv3_village_stub);
         vvfp_site_branch(&w[1], VV3_DRAW_THUNK, 7, THUNK_STOCK, 0xE9, (const void *)st_vv3_thunk_stub);
-        g_drawn = vvfp_install_sites(w, 2 + st_parent_sites(draws, w + 2, stock));
+        n = 2 + st_parent_sites(draws, w + 2, stock);
+        n += st_baby_sites(draws, w + n, stock + 4);
+        g_drawn = vvfp_install_sites(w, n);
         return;
     }
     g_fetch_head = draws->head_fetch;
@@ -1385,17 +1422,7 @@ static void st_install_draws(const st_draws *draws) {
         vvfp_site_branch(&w[i], va, 5, stock[i], 0xE8, (const void *)(i < 3 ? st_head_stub : st_body_stub));
     }
     /* The held baby: the carried-item draw's entry and the Details figures' six draws of cell 3. */
-    g_carry_resume = draws->carry_entry + 5u;
-    g_carry_after = (unsigned int)(UINT_PTR)st_carry_after_stub;
-    g_detail_call = draws->detail_draw;
-    vvfp_site_branch(&w[6], draws->carry_entry, 5, CARRY_STOCK, 0xE9, (const void *)st_carry_entry_stub);
-    for (i = 0; i < 6; ++i) {
-        unsigned int va = draws->detail_sites[i];
-        unsigned int rel = draws->detail_draw - (va + 5u);
-        stock[6 + i][0] = 0xE8;
-        memcpy(stock[6 + i] + 1, &rel, 4);
-        vvfp_site_branch(&w[7 + i], va, 5, stock[6 + i], 0xE8, (const void *)st_detail_stub);
-    }
+    (void)st_baby_sites(draws, w + 6, stock + 6);         /* w[6..12] */
     /* The memorial list's figures: its head and body fetches. */
     st_call_site(&w[13], stock[12], draws->grave_head, draws->head_fetch, (const void *)st_grave_head_stub);
     st_call_site(&w[14], stock[13], draws->grave_body, draws->body_fetch, (const void *)st_grave_body_stub);
@@ -1451,6 +1478,9 @@ static const st_old_draws VV1_OLD = {
     { 0x408AF7u, 0x408747u }, 0x456580u,
     { { 0x437340u, 0x437790u, ST_AT_RECORD_EDI }, { 0x437790u, 0x4388E0u, ST_AT_INDEX_EDI },
       { 0x4388E0u, 0x4392D0u, ST_AT_POINTER_EBP } },
+    /* carrying.png 15 x 1 (built at 0x43C26E); the village's items through 0x4093D0 -> 0x4087B0, the Details
+       portrait's babies (0x437565..0x4375D9) and the map's items through 0x409420 -> 0x408BA0. */
+    0x3E000u, { 15u, 1u }, { 0x4087B0u, 0x408BA0u },
 };
 static const st_old_draws VV2_OLD = {
     0x499F24u, 0xE57090u,
@@ -1462,6 +1492,9 @@ static const st_old_draws VV2_OLD = {
     { 0x408CF7u, 0x408947u }, 0x473C40u,
     { { 0x445540u, 0x445B50u, ST_AT_RECORD_EDI }, { 0x445B50u, 0x4478E0u, ST_AT_INDEX_EDI },
       { 0x4478E0u, 0x4490C0u, ST_AT_INDEX_EBP } },
+    /* carrying.png 13 x 2 (built at 0x44C4E4); the village's items through 0x4095C0 -> 0x4089B0, the Details
+       portrait's babies (0x4457C9..0x445840) and the map's items through 0x409610 -> 0x408DA0. */
+    0xE574BCu, { 13u, 2u }, { 0x4089B0u, 0x408DA0u },
 };
 
 #define ST_OLD_SCAN 16                  /* how far above a hook's call the draw routine's return is looked for */
@@ -1619,12 +1652,66 @@ static __declspec(naked) void st_old_stub_1(void) {
     }
 }
 
+/* THE HELD BABY in the older two: the carried item is drawn by the engine's cell draws (VV1 0x4087B0 and the scaled
+   0x408BA0; VV2 0x4089B0 and 0x408DA0: thiscall (sprite, x, y, cell, ...)), reached through their thunks from the
+   same three routines as the villager (the Details portrait's babies, the village's carried items and the map's),
+   with the same registers.  The site is each draw's entry, `sub esp, 0x10; xor eax, eax`: the stub runs the `sub`
+   first, so its frame is the +7 sites' own (st_old_swap's `f`, the cell at f[17]).  "VVFP Golden Mushroom.dll"
+   owns the thunk 0x4093D0 in front of A New Home's first; it reaches the entry with the caller's return and
+   registers, or draws its own picture instead.  Only cell 3 of the game's own carrying sheet is changed. */
+static unsigned int g_cell_resume[2];
+
+static void __cdecl st_old_cell(unsigned int *f) {
+    const unsigned char *game = (const unsigned char *)(UINT_PTR)*(const unsigned int *)(UINT_PTR)g_old->pool;
+    void *sprite = (void *)(UINT_PTR)f[14], *sheet;
+    if (game == NULL || sprite == NULL || f[17] != ST_BABY_CELL || f[1] != (unsigned int)(UINT_PTR)game
+        || sprite != st_own_sheet(ST_CARRY)) {
+        return;
+    }
+    sheet = st_carry_sheet(st_old_villager(f, game));
+    if (sheet != NULL) {
+        f[14] = (unsigned int)(UINT_PTR)sheet;
+    }
+}
+
+static __declspec(naked) void st_cell_stub_0(void) {
+    __asm {
+        sub  esp, 0x10
+        pushfd
+        pushad
+        push esp
+        call st_old_cell
+        add  esp, 4
+        popad
+        popfd
+        xor  eax, eax
+        jmp  dword ptr [g_cell_resume]
+    }
+}
+
+static __declspec(naked) void st_cell_stub_1(void) {
+    __asm {
+        sub  esp, 0x10
+        pushfd
+        pushad
+        push esp
+        call st_old_cell
+        add  esp, 4
+        popad
+        popfd
+        xor  eax, eax
+        jmp  dword ptr [g_cell_resume + 4]
+    }
+}
+
 static void st_install_old(const st_draws *draws, const st_old_draws *old) {
     static const unsigned char ENGINE_STOCK[8] = { 0x33, 0xC0, 0x56, 0x57, 0x8B, 0x7C, 0x24, 0x1C };
+    static const unsigned char CELL_STOCK[5] = { 0x83, 0xEC, 0x10, 0x33, 0xC0 };     /* sub esp, 0x10; xor eax, eax */
     static const char PNG[] = ".png";
+    static const char CARRYING[] = "carrying.png";
     const IMAGE_DOS_HEADER *dos = (const IMAGE_DOS_HEADER *)(UINT_PTR)0x400000u;
     const IMAGE_NT_HEADERS32 *nt = (const IMAGE_NT_HEADERS32 *)(UINT_PTR)(0x400000u + (unsigned int)dos->e_lfanew);
-    vvfp_site_write w[6];
+    vvfp_site_write w[8];
     unsigned char stock[4][5];
     int k;
     g_draws = draws;
@@ -1638,12 +1725,19 @@ static void st_install_old(const st_draws *draws, const st_old_draws *old) {
         g_old_desc[k][5] = old->grid[k][0];
         g_old_desc[k][6] = old->grid[k][1];
     }
+    g_old_desc[ST_CARRY][1] = (unsigned int)(UINT_PTR)CARRYING;
+    g_old_desc[ST_CARRY][2] = old->carry_grid[0];
+    g_old_desc[ST_CARRY][3] = old->carry_grid[1];
+    g_old_desc[ST_CARRY][4] = (unsigned int)(UINT_PTR)PNG;
     for (k = 0; k < 2; ++k) {
         g_old_resume[k] = old->engine[k] + 8u;
+        g_cell_resume[k] = old->cell_draws[k] + 5u;
     }
     vvfp_site_branch(&w[0], old->engine[0], 8, ENGINE_STOCK, 0xE9, (const void *)st_old_stub_0);
     vvfp_site_branch(&w[1], old->engine[1], 8, ENGINE_STOCK, 0xE9, (const void *)st_old_stub_1);
-    g_drawn = vvfp_install_sites(w, 2 + st_parent_sites(draws, w + 2, stock));
+    vvfp_site_branch(&w[2], old->cell_draws[0], 5, CELL_STOCK, 0xE9, (const void *)st_cell_stub_0);
+    vvfp_site_branch(&w[3], old->cell_draws[1], 5, CELL_STOCK, 0xE9, (const void *)st_cell_stub_1);
+    g_drawn = vvfp_install_sites(w, 4 + st_parent_sites(draws, w + 4, stock));
 }
 #else
 static int g_drawn;
