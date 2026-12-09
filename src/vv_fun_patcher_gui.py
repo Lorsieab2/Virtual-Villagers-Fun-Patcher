@@ -498,7 +498,7 @@ DIVINE_ENERGY_CAP_ID = "vv5_max_divine_energy_increases"
 # 2026-12-07).
 GRAVE_MASKS_IDS = ["vv5_shrine_grave_masks", "vv5_mausoleum_grave_masks"]
 # Sharp Full Screen Picture (4K Filter) (all five games; the owner, 2026-11-27: "off by default"; 2026-12-03: "in all
-# games", and Owner's Defaults turns it on in every game).
+# games"; 2026-12-08: off in Owner's Defaults too, in every game).
 SHARP_PICTURE_IDS = ["vv%d_sharp_picture" % game for game in (1, 2, 3, 4, 5)]
 # No Racing or Jumping Contest (The Tree of Life, New Believers; the owner, 2026-12-07: "default off patches to disable
 # Racing! and Jumping Contest! when two children are dropped on each other" and "that one is off in owners defaults").
@@ -672,8 +672,8 @@ DEFAULT_OFF_FUN_PATCH_IDS = frozenset(
     # 2026-12-07: "in owners defaults toggle heathen masks on for shrine to ancestors", and the Mausoleum's toggle
     # too): off here and in Select All, on in Owner's Defaults.
     + GRAVE_MASKS_IDS
-    # Sharp Full Screen Picture (4K Filter): off by default (the owner, 2026-11-27); Owner's Defaults ticks it
-    # (the owner, 2026-11-28: "yes"), as every default-off row it does not name; Select All likewise.
+    # Sharp Full Screen Picture (4K Filter): off by default (the owner, 2026-11-27) and, since 2026-12-08, off in
+    # Owner's Defaults too (OWNERS_DEFAULT_OFF_FUN_PATCH_IDS); Select All still ticks it.
     + SHARP_PICTURE_IDS
     # No Racing or Jumping Contest (the owner, 2026-12-07: "default off"): off here and in Owner's Defaults.
     + NO_RACING_IDS
@@ -733,6 +733,9 @@ OWNERS_DEFAULT_OFF_FUN_PATCH_IDS = frozenset(
     # (Skin Tones is NOT here: the owner, 2026-11-28, turned it on in Owner's Defaults.)
     # No Racing or Jumping Contest (the owner, 2026-12-07: "that one is off in owners defaults").
     + NO_RACING_IDS
+    # Sharp Full Screen Picture (4K Filter) (the owner, 2026-12-08: "Turn the 4k filter off in defaults and in owners
+    # defaults for all games please. But keep the big windows patch"): off here too; Big Game Window stays on.
+    + SHARP_PICTURE_IDS
 )
 
 # Patches even Select All Patches leaves OFF, by exact id.  The owner: Select
