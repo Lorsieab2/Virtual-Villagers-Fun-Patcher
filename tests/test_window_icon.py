@@ -30,11 +30,20 @@ def stock_exe(build_id: str) -> Path:
     return STOCK / f"Virtual Villagers - {GAMES[build_id]}.exe"
 
 
-def icon_dib(colour: int) -> bytes:
-    """A 32x32 8-bit icon image as an EXE stores it: header (height 64), 256 colors, pixels, then the AND mask."""
+def icon_dib(colour: int, hidden_rows: int = 0) -> bytes:
+    """A 32x32 8-bit icon image as an EXE stores it: header (height 64), 256 colors, pixels (all `colour`; the
+    see-through ones `colour` + 1), then the AND mask: the bottom `hidden_rows` rows see-through."""
     header = struct.pack("<IiiHHIIiiII", 40, 32, 64, 1, 8, 0, 0, 0, 0, 0, 0)
     palette = b"".join(struct.pack("<BBBB", n, 255 - n, n // 2, 0) for n in range(256))
-    return header + palette + bytes([colour]) * 1024 + b"\0" * 128
+    pixels = bytes([colour + 1]) * 32 * hidden_rows + bytes([colour]) * 32 * (32 - hidden_rows)
+    mask = b"\xff\xff\xff\xff" * hidden_rows + b"\0" * 4 * (32 - hidden_rows)
+    return header + palette + pixels + mask
+
+
+def bmp_rgb(bmp: bytes, x: int, y_from_bottom: int) -> tuple[int, int, int]:
+    index = bmp[-1024 + y_from_bottom * 32 + x]
+    blue, green, red = bmp[54 + index * 4:54 + index * 4 + 3]
+    return red, green, blue
 
 
 def synthetic_exe(dibs: dict[int, tuple[int, int, int, bytes]]) -> bytes:
@@ -104,6 +113,18 @@ class SyntheticTests(unittest.TestCase):
         self.assertEqual(bmp[54:54 + 1024], icon_dib(7)[40:40 + 1024])   # its colors
         self.assertEqual(bmp[-1024:], bytes([7]) * 1024)                  # its pixels, no mask
 
+    def test_see_through_corners_are_light_gray_never_black(self):
+        """The game's loader has no color key or mask, so see-through pixels are painted BACKGROUND (a free palette
+        entry), the visible ones keep their color, and the file stays 8-bit."""
+        bmp = wi.icon_bmp(synthetic_exe({1: (32, 32, 8, icon_dib(7, hidden_rows=4))}))
+        self.assertEqual(len(bmp), 2102)
+        self.assertEqual(struct.unpack_from("<H", bmp, 28)[0], 8)
+        for y in range(4):
+            for x in range(32):
+                self.assertEqual(bmp_rgb(bmp, x, y), wi.BACKGROUND)
+        self.assertEqual(bmp_rgb(bmp, 5, 10), (7 // 2, 255 - 7, 7))        # palette entry 7, unchanged
+        self.assertNotEqual(wi.BACKGROUND, (0, 0, 0))
+
     def test_a_program_without_a_32x32_icon_is_refused(self):
         with self.assertRaises(wi.IconError):
             wi.icon_bmp(synthetic_exe({1: (16, 16, 8, icon_dib(1))}))
@@ -135,7 +156,18 @@ class StockTests(unittest.TestCase):
         is not The Lost Children's); every game's own EXE yields a picture distinct from every other game's."""
         made = {b: wi.icon_bmp(stock_exe(b).read_bytes()) for b in GAMES}
         self.assertEqual(len(set(made.values())), 5)
-        self.assertEqual(made["vv1"][-1024:], wi.icon_dib(stock_exe("vv1").read_bytes())[1064:1064 + 1024])
+        dib = wi.icon_dib(stock_exe("vv1").read_bytes())
+        mask = dib[1064 + 1024:1064 + 1024 + 128]
+        hidden = 0
+        for y in range(32):
+            for x in range(32):
+                index = dib[1064 + y * 32 + x]
+                if mask[y * 4 + x // 8] & (0x80 >> (x % 8)):
+                    hidden += 1
+                    self.assertEqual(bmp_rgb(made["vv1"], x, y), wi.BACKGROUND)     # never a black box
+                else:                                                                # its own colors
+                    self.assertEqual(made["vv1"][54 + index * 4:57 + index * 4], dib[40 + index * 4:43 + index * 4])
+        self.assertGreater(hidden, 0)
         self.assertNotEqual(made["vv1"], made["vv2"])
         with tempfile.TemporaryDirectory() as temp:
             for build_id in GAMES:

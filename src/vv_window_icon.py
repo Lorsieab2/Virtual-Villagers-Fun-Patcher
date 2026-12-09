@@ -9,7 +9,8 @@ Children, The Secret City, The Tree of Life and New Believers each ship a pictur
 
 So a patched A New Home gets an icon.bmp made at patch time from the player's own A New Home EXE: its 32x32 icon
 from its RT_GROUP_ICON, written as the same kind of file the game ships (a bottom-up 32x32 BMP; the icon's colors and
-pixels unchanged, its transparency mask left out, as the stock files have none).  No game art ships with the patcher.
+pixels unchanged).  The game's loader has no color key and no mask, and the stock files are full square pictures, so
+the icon's see-through corners are painted a light neutral gray, never left black.  No game art ships with the patcher.
 """
 
 from __future__ import annotations
@@ -26,6 +27,8 @@ WRONG_STOCK_ICON = {"vv1": "A New Home's icon.bmp is The Lost Children's picture
 RT_ICON = 3
 RT_GROUP_ICON = 14
 SIZE = 32
+# What fills the icon's see-through corners (RGB): a light neutral gray, as the stock files are full square pictures.
+BACKGROUND = (232, 232, 232)
 
 
 class IconError(ValueError):
@@ -120,12 +123,59 @@ def icon_bmp(exe: bytes) -> bytes:
     body = 40 + colors * 4
     if len(dib) < body + pixels:
         raise IconError("the program's icon is cut short")
+    palette = bytearray(dib[40:body])
+    bits_data = bytearray(dib[body:body + pixels])
+    mask_stride = (width + 31) // 32 * 4
+    mask = dib[body + pixels:body + pixels + mask_stride * SIZE]
+    _fill_see_through(palette, bits_data, mask, bits, stride, mask_stride)
     info = bytearray(dib[:40])
     struct.pack_into("<i", info, 8, SIZE)                       # height 32 (bottom-up): the mask is left out
     struct.pack_into("<I", info, 20, pixels)                    # biSizeImage
     struct.pack_into("<ii", info, 24, 3780, 3780)               # 96 DPI, as the stock files
-    picture = bytes(info) + dib[40:body] + dib[body:body + pixels]
+    picture = bytes(info) + bytes(palette) + bytes(bits_data)
     return b"BM" + struct.pack("<IHHI", 14 + len(picture), 0, 0, 14 + body) + picture
+
+
+def _fill_see_through(palette: bytearray, pixels: bytearray, mask: bytes, bits: int, stride: int,
+                      mask_stride: int) -> None:
+    """The icon's see-through pixels (its AND mask) filled with BACKGROUND.  The game's loader has no color key and no
+    mask (SDL_RWFromFile, SDL_LoadBMP_RW, SDL_SetWindowIcon), and the stock icon.bmp files are full square pictures,
+    so the corners are painted, never left black.  A palette entry no visible pixel uses becomes BACKGROUND (else the
+    nearest entry to it); the palette stays as it was otherwise."""
+    if len(mask) < mask_stride * SIZE:
+        return
+    hidden = [(x, y) for y in range(SIZE) for x in range(SIZE) if mask[y * mask_stride + x // 8] & (0x80 >> (x % 8))]
+    if not hidden:
+        return
+    bgr = (BACKGROUND[2], BACKGROUND[1], BACKGROUND[0])
+    if bits in (4, 8):
+        per = 8 // bits
+        top = (1 << bits) - 1
+
+        def get(x: int, y: int) -> int:
+            return (pixels[y * stride + x // per] >> ((per - 1 - x % per) * bits)) & top
+
+        def put(x: int, y: int, value: int) -> None:
+            at = y * stride + x // per
+            shift = (per - 1 - x % per) * bits
+            pixels[at] = (pixels[at] & ~(top << shift) & 0xFF) | (value << shift)
+
+        hidden_set = set(hidden)
+        used = {get(x, y) for y in range(SIZE) for x in range(SIZE) if (x, y) not in hidden_set}
+        count = len(palette) // 4
+        free = [n for n in range(count) if n not in used]
+        if free:
+            index = free[0]
+            palette[index * 4:index * 4 + 4] = bytes((*bgr, 0))
+        else:
+            index = min(range(count), key=lambda n: sum((palette[n * 4 + k] - bgr[k]) ** 2 for k in range(3)))
+        for x, y in hidden:
+            put(x, y, index)
+    elif bits in (24, 32):
+        size = bits // 8
+        for x, y in hidden:
+            at = y * stride + x * size
+            pixels[at:at + 3] = bytes(bgr)
 
 
 def write_window_icon(game_folder: Path, build_id: str, exe: Path) -> bool:
