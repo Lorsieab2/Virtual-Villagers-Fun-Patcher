@@ -1,5 +1,5 @@
 """Write the "Big Game Window" rows (the owner, 2026-12-05: "Wow I like how VF1's window's so big! I want that for all
-games!!" -- and, with the 4K filter off: "Always big").  One row per game whose window is smaller than New Believers'
+games!!" -- and, with the AI 4K Filter off: "Always big").  One row per game whose window is smaller than New Believers'
 (A New Home, The Lost Children, The Secret City, The Tree of Life), vv1..vv4_big_window, all from one DLL; New
 Believers' own window is already 1024x768.  On by default (Default Patches and Owner's Defaults).
 
@@ -38,7 +38,7 @@ def description(game: int) -> str:
         "and the way back from it work as before, and the window returns to this size. **Needs Fix Vanilla Bugs** "
         "(its full screen mouse fix keeps the mouse on the right spot of the bigger picture): **without it the "
         "window keeps its normal size.** **On a screen too small for it, the window opens at the biggest size that "
-        "fits.** **With Sharp Full Screen Picture (4K Filter), the filter sizes the window itself** (as big, and "
+        "fits.** **With Sharp Full Screen Picture (AI 4K Filter), the filter sizes the window itself** (as big, and "
         "sharp). **Not yet seen in a running game** (checked with the game's own executable, the games' own SDL2.dll "
         f"and the mouse fix). The companion is \"{DLL_NAME}\"; it never writes a save or a game file."
     )

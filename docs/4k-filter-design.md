@@ -21,7 +21,7 @@ check).
   SDL, which draws it exactly as it does today.
 - **The filter.** An **edge-directed 2x scaler, run twice (4x)**, then a **Catmull-Rom fit** down to the screen
   height, with letterbox bars for the 4:3 picture. The scaler was written for this project, using the method of
-  Hyllian's Super-xBR. It is not AI and it does not replace any art. The GPU result matches the CPU reference
+  Hyllian's Super-xBR. It does not replace any art. The GPU result matches the CPU reference
   within 4/255 on at most 0.0006% of pixels (**proven**).
 - **The mouse.** A `WH_GETMESSAGE` hook on the game's thread rewrites each mouse message from screen pixels to
   game pixels before SDL reads it. As a result, `SDL_GetMouseState` returns game coordinates to the game and to
@@ -232,7 +232,7 @@ To verify live:
 
   Shaders ship precompiled (`fxc`, shader model 3) inside the DLL. No d3dcompiler is needed and no file is
   written.
-- **The patch row:** one row per game ("Sharp full-screen picture (4K filter)"), off by default until the owner
+- **The patch row:** one row per game ("Sharp Full Screen Picture (AI 4K Filter)"), off by default until the owner
   decides, bit 21 or the next free startup bit. A Settings button next to the patch holds quality (4x or 2x) and
   bars. Game files, art and saves are untouched.
 

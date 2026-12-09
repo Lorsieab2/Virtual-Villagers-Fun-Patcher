@@ -1,8 +1,8 @@
 """Big Game Window (A New Home, The Lost Children, The Secret City, The Tree of Life; the owner, 2026-12-05: "I want
-that for all games!!" and, with the 4K filter off, "Always big"): "VVFP Big Window.dll".
+that for all games!!" and, with the AI 4K Filter off, "Always big"): "VVFP Big Window.dll".
 
 * The rows vv1..vv4_big_window: on by default, in Owner's Defaults and Select All; say in bold that they need Fix
-  Vanilla Bugs (and what happens without it), and how they meet the 4K filter; ship the one DLL pinned, started from
+  Vanilla Bugs (and what happens without it), and how they meet the AI 4K Filter; ship the one DLL pinned, started from
   the third word (bit 26: after Window Restore, bit 20, which starts the full screen mouse fix, and after the 4K
   filter, bit 24).  New Believers has no row: its own window is already 1024x768.
 * Each game's stock executable (when present): its one SDL_CreateWindow call, which the DLL checks; a stock-mode build
@@ -12,7 +12,7 @@ that for all games!!" and, with the 4K filter off, "Always big"): "VVFP Big Wind
 * The harness native/vvfp_big_window/big_window_harness.c (with the games' SDL2.dll, when present): with the full
   screen mouse fix, the window opens at 1024x768 (or what the screen's work area holds), the minimum size stays the
   picture's, the game reads the mouse exactly where SDL's own events put it, and full screen comes back to that size;
-  without the mouse fix, in New Believers, and when the 4K filter has the SDL_CreateWindow entry, nothing installs.
+  without the mouse fix, in New Believers, and when the AI 4K Filter has the SDL_CreateWindow entry, nothing installs.
 """
 from __future__ import annotations
 
@@ -64,7 +64,7 @@ class TheRow(unittest.TestCase):
                 self.assertEqual(row["dependencies"], [])
                 self.assertEqual(row["description"], first["description"])
                 for bold in ("**Needs Fix Vanilla Bugs**", "**without it the window keeps its normal size.**",
-                             "**With Sharp Full Screen Picture (4K Filter), the filter sizes the window itself**",
+                             "**With Sharp Full Screen Picture (AI 4K Filter), the filter sizes the window itself**",
                              "**On a screen too small for it, the window opens at the biggest size that fits.**"):
                     self.assertIn(bold, row["description"])
                 self.assertIn("1024x768", row["description"])
@@ -110,7 +110,7 @@ class TheRow(unittest.TestCase):
     def test_third_word_bit_26_after_window_restore_and_the_4k_filter(self) -> None:
         names = patcher.STARTUP_LOADER_COMPANIONS_3
         self.assertEqual(names.index(DLL_NAME), 26)
-        # started after the companion that starts the mouse fix, and after the 4K filter
+        # started after the companion that starts the mouse fix, and after the AI 4K Filter
         self.assertLess(names.index("VVFP Window Restore.dll"), names.index(DLL_NAME))
         self.assertLess(names.index("VVFP Sharp Picture.dll"), names.index(DLL_NAME))
         header = (ROOT / "native" / "shared" / "startup_companions_3.h").read_text(encoding="utf-8")

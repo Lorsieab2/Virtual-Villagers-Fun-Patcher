@@ -1,4 +1,4 @@
-"""Sharp Full Screen Picture (4K Filter) (all five games; the owner, 2026-11-26/27, and 2026-12-03: "in all games"):
+"""Sharp Full Screen Picture (AI 4K Filter) (all five games; the owner, 2026-11-26/27, and 2026-12-03: "in all games"):
 "VVFP Sharp Picture.dll".
 
 * The rows vv1..vv5_sharp_picture: off by default (Owner's Defaults ticks them), say to use them with Fix Vanilla Bugs,
@@ -85,7 +85,7 @@ class TheRow(unittest.TestCase):
                 row = json.loads(row_path(game).read_text(encoding="utf-8"))
                 self.assertEqual(row["id"], f"vv{game}_sharp_picture")
                 self.assertEqual(row["game_id"], f"vv{game}")
-                self.assertEqual(row["name"], "Sharp Full Screen Picture (4K Filter)")
+                self.assertEqual(row["name"], "Sharp Full Screen Picture (AI 4K Filter)")
                 self.assertEqual(row["dependencies"], [])
                 self.assertIn("**Use it with Fix Vanilla Bugs**", row["description"])
                 self.assertEqual(row["description"], vv5["description"])   # exactly VV5's row

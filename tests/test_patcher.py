@@ -1224,7 +1224,7 @@ class ManifestTests(unittest.TestCase):
         # panel's and the burial's elder tests at run time; 90 with Revive Buried/Disappeared
         # Villagers (vv2_revive_from_graves), no executable byte -- its flag file the Story / Cheat
         # Upgrades companion reads; 91 with Skin Tones (vv2_skin_tones), no executable byte -- its companion writes
-        # the two engine draws' sites at run time; 92 with Sharp Full Screen Picture (4K Filter) (vv2_sharp_picture),
+        # the two engine draws' sites at run time; 92 with Sharp Full Screen Picture (AI 4K Filter) (vv2_sharp_picture),
         # no executable byte -- its companion changes the game's SDL import entries at run time; 93 with Big Game Window
         # (vv2_big_window), no executable byte -- its companion changes the game's SDL_CreateWindow import entry;
         # 94 with All Children Collect a Dropped-On Item (vv2_all_children_collect), no executable byte -- its
@@ -4255,7 +4255,7 @@ class StockIntegrationTests(unittest.TestCase):
             "vv2_village_solidarity",
             # Esteemed Elders in Every Game: companion only, no executable bytes.
             "vv2_esteemed_elders",
-            # Sharp Full Screen Picture (4K Filter) and Big Game Window: companions only, the game's SDL import
+            # Sharp Full Screen Picture (AI 4K Filter) and Big Game Window: companions only, the game's SDL import
             # entries at run time, no executable bytes.
             "vv2_sharp_picture",
             "vv2_big_window",

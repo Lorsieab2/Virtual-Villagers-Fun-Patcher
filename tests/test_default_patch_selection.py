@@ -222,7 +222,7 @@ class DefaultPatchSelectionTests(unittest.TestCase):
                   # Heathen Masks on the Shrine to the Ancestors and Masks on the Mausoleum's Graves (New Believers,
                   # new 2026-12-07: off by default and in Select All, on in Owner's Defaults).
                   or p in ("vv5_shrine_grave_masks", "vv5_mausoleum_grave_masks")
-                  # Sharp Full Screen Picture (4K Filter) (all five games; the owner, 2026-11-27: off by default).
+                  # Sharp Full Screen Picture (AI 4K Filter) (all five games; the owner, 2026-11-27: off by default).
                   or p.endswith("_sharp_picture")
                   # No Racing or Jumping Contest (The Tree of Life, New Believers; the owner, 2026-12-07: "default
                   # off patches").
@@ -275,7 +275,7 @@ class DefaultPatchSelectionTests(unittest.TestCase):
 
     def test_sharp_picture_is_off_by_default_and_in_owners_defaults_in_all_five(self) -> None:
         """The owner (2026-11-27: "off by default"; 2026-12-08: "Turn the 4k filter off in defaults and in owners
-        defaults for all games please. But keep the big windows patch"): Sharp Full Screen Picture (4K Filter) is off
+        defaults for all games please. But keep the big windows patch"): Sharp Full Screen Picture (AI 4K Filter) is off
         in Default Patches and Owner's Defaults in every game (Select All unchanged); Big Game Window stays on in
         both in A New Home, The Lost Children, The Secret City and The Tree of Life."""
         for game in range(1, 6):

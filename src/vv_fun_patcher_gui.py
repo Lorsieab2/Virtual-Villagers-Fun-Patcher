@@ -255,14 +255,14 @@ PATCH_SETTINGS_ROWS = {
                                  "heathen_stop_after_last", "heathen_show_percent", "heathen_keep_blue",
                                  "heathen_fix_puzzles", "heathen_tribe_max",
                                  "heathen_room_kept", "heathen_change_multiplier", "heathen_busyness")),
-    # Sharp Full Screen Picture (4K Filter): black bars or stretch (the owner, 2026-11-27).
+    # Sharp Full Screen Picture (AI 4K Filter): black bars or stretch (the owner, 2026-11-27).
     "sharp_picture": ("_fill_sharp_picture_settings", ("sharp_picture_fit",)),
     # Skin Tones (The Secret City, The Tree of Life, New Believers): the preferred skin tone.
     "skin_tones": ("_fill_skin_tones_settings", ("skin_tone_preferred", "skin_tone_random", "skin_tone_twins",
                                                 "skin_tones_everyone")),
 }
-# Sharp Full Screen Picture (4K Filter)'s Settings window (_fill_sharp_picture_settings): its words.
-SHARP_PICTURE_SETTINGS_INTRO = "How the sharp picture fills a screen wider than the game. Patch again after a change."
+# Sharp Full Screen Picture (AI 4K Filter)'s Settings window (_fill_sharp_picture_settings): its words.
+SHARP_PICTURE_SETTINGS_INTRO = "How the AI 4K Filter fills a screen wider than the game. Patch again after a change."
 SHARP_PICTURE_BARS_LABEL = "Keep the picture's shape: black bars at the sides (a click on a bar does nothing)"
 SHARP_PICTURE_STRETCH_LABEL = "Stretch the picture to fill the whole screen"
 SHARP_PICTURE_SETTINGS_TEXTS = (SHARP_PICTURE_SETTINGS_INTRO, SHARP_PICTURE_BARS_LABEL, SHARP_PICTURE_STRETCH_LABEL)
@@ -499,7 +499,7 @@ DIVINE_ENERGY_CAP_ID = "vv5_max_divine_energy_increases"
 # Heathen Masks on the Shrine to the Ancestors and Masks on the Mausoleum's Graves (New Believers; the owner,
 # 2026-12-07).
 GRAVE_MASKS_IDS = ["vv5_shrine_grave_masks", "vv5_mausoleum_grave_masks"]
-# Sharp Full Screen Picture (4K Filter) (all five games; the owner, 2026-11-27: "off by default"; 2026-12-03: "in all
+# Sharp Full Screen Picture (AI 4K Filter) (all five games; the owner, 2026-11-27: "off by default"; 2026-12-03: "in all
 # games"; 2026-12-08: off in Owner's Defaults too, in every game).
 SHARP_PICTURE_IDS = ["vv%d_sharp_picture" % game for game in (1, 2, 3, 4, 5)]
 # No Racing or Jumping Contest (The Tree of Life, New Believers; the owner, 2026-12-07: "default off patches to disable
@@ -674,7 +674,7 @@ DEFAULT_OFF_FUN_PATCH_IDS = frozenset(
     # 2026-12-07: "in owners defaults toggle heathen masks on for shrine to ancestors", and the Mausoleum's toggle
     # too): off here and in Select All, on in Owner's Defaults.
     + GRAVE_MASKS_IDS
-    # Sharp Full Screen Picture (4K Filter): off by default (the owner, 2026-11-27) and, since 2026-12-08, off in
+    # Sharp Full Screen Picture (AI 4K Filter): off by default (the owner, 2026-11-27) and, since 2026-12-08, off in
     # Owner's Defaults too (OWNERS_DEFAULT_OFF_FUN_PATCH_IDS); Select All still ticks it.
     + SHARP_PICTURE_IDS
     # No Racing or Jumping Contest (the owner, 2026-12-07: "default off"): off here and in Owner's Defaults.
@@ -735,7 +735,7 @@ OWNERS_DEFAULT_OFF_FUN_PATCH_IDS = frozenset(
     # (Skin Tones is NOT here: the owner, 2026-11-28, turned it on in Owner's Defaults.)
     # No Racing or Jumping Contest (the owner, 2026-12-07: "that one is off in owners defaults").
     + NO_RACING_IDS
-    # Sharp Full Screen Picture (4K Filter) (the owner, 2026-12-08: "Turn the 4k filter off in defaults and in owners
+    # Sharp Full Screen Picture (AI 4K Filter) (the owner, 2026-12-08: "Turn the 4k filter off in defaults and in owners
     # defaults for all games please. But keep the big windows patch"): off here too; Big Game Window stays on.
     + SHARP_PICTURE_IDS
 )
@@ -1125,7 +1125,7 @@ IMPORTANT_COLOR = "#c00000"
 PATCH_SETTINGS_IMPORTANT = {
     "unicode_font": "choose the font the game's text is shown in",
     "heathen_tribe_evolution": "configure how the Heathen tribe grows and lives in-game",
-    "sharp_picture": "choose how the sharp picture fills your screen",
+    "sharp_picture": "choose how the AI 4K Filter fills your screen",
     "skin_tones": "configure how skin tones work in-game",
     "mie": "choose the content filters, the partner-carry setting and your own island events",
 }
@@ -2113,7 +2113,7 @@ class App(tk.Tk):
             self.heathen_stop_after_last_var = tk.BooleanVar(value=True)
             # "Repair Saves & Logs fixes the Heathen puzzles" (the owner, 2026-12-05): Owner's Defaults only.
             self.heathen_fix_puzzles_var = tk.BooleanVar(value=False)
-            self.sharp_picture_fit_var = tk.StringVar(value="bars")   # the 4K filter: bars or stretch
+            self.sharp_picture_fit_var = tk.StringVar(value="bars")   # the AI 4K Filter: bars or stretch
             # The tribe's growth: a tick "Heathen tribe grows" (off unless chosen: no conceptions at all) and the
             # tribe size (100 when first ticked), the room kept for believers (20) and how often the tribe changes (1).
             self.heathen_tribe_on_var = tk.BooleanVar(value=HEATHEN_TRIBE_MAX_DEFAULT > 0)
@@ -2453,7 +2453,7 @@ class App(tk.Tk):
                          self.heathen_busy_var):
             variable.trace_add("write", lambda *_args: self._heathen_evolution_changed())
         self._heathen_evolution_changed()   # the saved settings, loaded before the window was built
-        # The 4K filter's fit (its Settings window): what the patch writes follows it.
+        # The AI 4K Filter's fit (its Settings window): what the patch writes follows it.
         self.sharp_picture_fit_var.trace_add("write", lambda *_args: self._sharp_picture_fit_changed())
         self._sharp_picture_fit_changed()
         self.skin_tone_preferred_var.trace_add("write", lambda *_args: self._skin_tone_preferred_changed())
@@ -4011,7 +4011,7 @@ class App(tk.Tk):
             "heathen_keep_blue": App._heathen_keep_blue(self),
             "heathen_stop_after_last": App._heathen_stop_after_last(self),
             "heathen_fix_puzzles": App._heathen_fix_puzzles(self),
-            # Sharp Full Screen Picture (4K Filter)'s Settings window.
+            # Sharp Full Screen Picture (AI 4K Filter)'s Settings window.
             "sharp_picture_fit": App._sharp_picture_fit(self),
             "heathen_tribe_max": App._heathen_tribe_max(self),
             "heathen_room_kept": App._heathen_room_kept(self),
@@ -4195,18 +4195,18 @@ class App(tk.Tk):
                               stop_after_last=App._heathen_stop_after_last(self))
 
     def _sharp_picture_fit(self) -> str:
-        """The 4K filter's fit: "bars" (the default) or "stretch"."""
+        """The AI 4K Filter's fit: "bars" (the default) or "stretch"."""
         try:
             return "stretch" if self.sharp_picture_fit_var.get() == "stretch" else "bars"
         except (tk.TclError, AttributeError):
             return "bars"
 
     def _sharp_picture_fit_changed(self) -> None:
-        """The 4K filter's fit changed: the next patch writes it beside the companion."""
+        """The AI 4K Filter's fit changed: the next patch writes it beside the companion."""
         set_sharp_picture_fit(App._sharp_picture_fit(self))
 
     def _fill_sharp_picture_settings(self, frame) -> None:
-        """Sharp Full Screen Picture (4K Filter)'s settings: black bars (the default) or stretch, saved at once and
+        """Sharp Full Screen Picture (AI 4K Filter)'s settings: black bars (the default) or stretch, saved at once and
         written beside the companion at the next patch."""
         ttk.Label(frame, text=gui_text(SHARP_PICTURE_SETTINGS_INTRO), wraplength=640, justify="left").pack(
             anchor="w", pady=(4, 6))

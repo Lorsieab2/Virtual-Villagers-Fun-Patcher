@@ -1,6 +1,6 @@
-"""Write the "Sharp Full Screen Picture (4K Filter)" row (the owner, 2026-11-26: "I prefer a filter made by you. 4k
+"""Write the "Sharp Full Screen Picture (AI 4K Filter)" row (the owner, 2026-11-26: "I prefer a filter made by you. 4k
 please"; 2026-11-27: filter E with the automatic step-down, bars or stretch, New Believers' window size for every
-game, off by default; 2026-12-03: the 4K filter "in all games").  One row per game, vv1..vv5_sharp_picture, all from
+game, off by default; 2026-12-03: the AI 4K Filter "in all games").  One row per game, vv1..vv5_sharp_picture, all from
 one DLL: the five games' frame routines are the same instructions at their own addresses (docs/4k-filter-design.md
 section 13).
 
@@ -21,7 +21,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 GAMES = (1, 2, 3, 4, 5)   # all five games (the owner, 2026-12-03: "in all games")
-NAME = "Sharp Full Screen Picture (4K Filter)"
+NAME = "Sharp Full Screen Picture (AI 4K Filter)"
 DLL_NAME = "VVFP Sharp Picture.dll"
 DLL = ROOT / "assets" / "sharp_picture" / DLL_NAME
 FRAME = {1: 0x403830, 2: 0x403AC0, 3: 0x4040E0, 4: 0x4046F0, 5: 0x404680}
@@ -34,8 +34,8 @@ def row_id(game: int) -> str:
 
 def description(game: int) -> str:
     return (
-        "Draws the game's picture sharp at your screen's own size -- up to 4K -- with a filter made for these games "
-        "(not an AI upscale; no art is replaced): edges and text come out smooth and crisp instead of blocky or "
+        "Draws the game's picture sharp at your screen's own size -- up to 4K -- with an AI filter made for these "
+        "games (no art is replaced): edges and text come out smooth and crisp instead of blocky or "
         "blurred. The game's window opens at New Believers' size, 1024x768 times your Windows scaling, and full "
         "screen uses every pixel of the screen. The picture keeps its shape with black bars at the sides (a click "
         "on a bar does nothing), or fills the whole screen if you choose stretch. When the computer's graphics "
