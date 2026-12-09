@@ -18,6 +18,7 @@
 #include "startup_companions.h" /* only the companions this build ships */
 #include "patcher_files.h"       /* the patcher's folder; full-path, wide loads */
 #include "vvfp_translate.h"      /* the buttons' and price lines' text in the player's language, by key */
+#include "story_layout.h"        /* the story buttons' grid below the menu's rows */
 
 #define VVFP_STORY_DLL "VVFP Story Upgrades.dll"
 /* The Pick Island Event button the Tech menu gains while the row is active.
@@ -258,26 +259,6 @@ static void vvfp_story_set_text(HWND window, const char *text) {
     SetWindowTextW(window, wide);
 }
 
-/* The width a story button needs for `label` in the dialog's own font (the
-   text and `margin` on each side), never less than `width`: a longer
-   translation widens its button instead of being cut at both ends. */
-static int vvfp_story_fit_width(HWND dialog, const char *label, int width, int margin) {
-    WCHAR wide[512];
-    SIZE size = { 0, 0 };
-    int n = vvfp_to_wide(label, wide, 512);
-    HFONT font = (HFONT)SendMessageA(dialog, WM_GETFONT, 0, 0);
-    HDC dc = GetDC(dialog);
-    if (dc != NULL) {
-        HGDIOBJ old = font != NULL ? SelectObject(dc, font) : NULL;
-        GetTextExtentPoint32W(dc, wide, n, &size);
-        if (old != NULL) {
-            SelectObject(dc, old);
-        }
-        ReleaseDC(dialog, dc);
-    }
-    return size.cx + 2 * margin > width ? size.cx + 2 * margin : width;
-}
-
 /* A price line the Origins dialogs show once its price is 0, in the player's
    language: each line its own row (the dialog's own row is for the real
    price); a line without one stays as it is. */
@@ -317,9 +298,8 @@ static void vvfp_story_relabel(int game, HWND dialog) {
     }
 }
 
-/* Adds the Pick Island Event and Custom Island Event buttons to a Tech
-   menu, to the left of its Cancel button (IDCANCEL), while the row is
-   active. */
+/* A story button of the Tech menu, in the dialog's font.  Where it goes is
+   vvfp_story_arrange's (story_layout.h), once every story button is in. */
 static HWND vvfp_story_button(HWND dialog, const char *text, int id, int x, int y, int width,
                               int height) {
     HWND button = CreateWindowExW(0, L"BUTTON", L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
@@ -339,70 +319,10 @@ static int vvfp_story_time_skip_offered(int game) {
         && host->time_skip_settled != NULL;
 }
 
-/* Whether a story button already covers the rectangle `want`. */
-static int vvfp_story_button_overlaps(HWND dialog, const RECT *want) {
-    static const int ids[] = { VVFP_STORY_PICK_ID, VVFP_STORY_CUSTOM_ID, 4092 /* The Lost Children's own */ };
-    int i;
-    for (i = 0; i < (int)(sizeof ids / sizeof ids[0]); ++i) {
-        HWND button = GetDlgItem(dialog, ids[i]);
-        RECT rc, overlap;
-        if (button == NULL) {
-            continue;
-        }
-        GetWindowRect(button, &rc);
-        MapWindowPoints(NULL, dialog, (POINT *)&rc, 2);
-        if (IntersectRect(&overlap, &rc, want)) {
-            return 1;
-        }
-    }
-    return 0;
-}
-
-/* Whether `want` covers any visible control of the dialog (the menu's own text included): a widened
-   translated button is moved instead of hiding a line of the dialog. */
-typedef struct {
-    HWND dialog;
-    const RECT *want;
-    int hit;
-} vvfp_story_hit;
-
-static BOOL CALLBACK vvfp_story_hit_one(HWND child, LPARAM param) {
-    vvfp_story_hit *h = (vvfp_story_hit *)param;
-    RECT rc, overlap;
-    /* the control's own WS_VISIBLE: at WM_INITDIALOG the dialog itself is not shown yet */
-    if (GetParent(child) != h->dialog || !(GetWindowLongA(child, GWL_STYLE) & WS_VISIBLE)) {
-        return TRUE;
-    }
-    GetWindowRect(child, &rc);
-    MapWindowPoints(NULL, h->dialog, (POINT *)&rc, 2);
-    /* a frame or group box around the spot is not a line the button would hide */
-    if (rc.left <= h->want->left && rc.top <= h->want->top && rc.right >= h->want->right
-        && rc.bottom >= h->want->bottom) {
-        return TRUE;
-    }
-    if (IntersectRect(&overlap, &rc, h->want)) {
-        h->hit = 1;
-        return FALSE;
-    }
-    return TRUE;
-}
-
-static int vvfp_story_covers_any(HWND dialog, const RECT *want) {
-    vvfp_story_hit h;
-    h.dialog = dialog;
-    h.want = want;
-    h.hit = 0;
-    EnumChildWindows(dialog, vvfp_story_hit_one, (LPARAM)&h);
-    return h.hit;
-}
-
-/* The Choose Time Skip Amount button: right of Cancel when that is free and
-   inside the dialog, otherwise above the Custom Island Event button. */
+/* The Choose Time Skip Amount button (its place: vvfp_story_arrange). */
 static void vvfp_story_add_time_skip_button(int game, HWND dialog) {
     HWND cancel = GetDlgItem(dialog, IDCANCEL);
-    HWND custom = GetDlgItem(dialog, VVFP_STORY_CUSTOM_ID);
-    RECT rc, unit = { 0, 0, 120, 4 }, client, want;
-    int width, gap, height;
+    RECT rc;
     char label[VVFP_STORY_LABEL];
     if (!vvfp_story_time_skip_offered(game) || cancel == NULL
         || GetDlgItem(dialog, VVFP_STORY_TIME_SKIP_ID) != NULL) {
@@ -415,26 +335,8 @@ static void vvfp_story_add_time_skip_button(int game, HWND dialog) {
                             label, sizeof label, vvfp_story_time_skip_price);
     GetWindowRect(cancel, &rc);
     MapWindowPoints(NULL, dialog, (POINT *)&rc, 2);
-    MapDialogRect(dialog, &unit);
-    GetClientRect(dialog, &client);
-    width = vvfp_story_fit_width(dialog, label, unit.right, unit.bottom);
-    gap = unit.bottom * 2;
-    height = rc.bottom - rc.top;
-    SetRect(&want, rc.right + gap, rc.top, rc.right + gap + width, rc.bottom);
-    if (want.right <= client.right - unit.bottom && !vvfp_story_button_overlaps(dialog, &want)) {
-        vvfp_story_button(dialog, label, VVFP_STORY_TIME_SKIP_ID, want.left, want.top, width, height);
-        return;
-    }
-    if (custom != NULL) {
-        GetWindowRect(custom, &rc);
-        MapWindowPoints(NULL, dialog, (POINT *)&rc, 2);
-    }
-    SetRect(&want, rc.left, rc.top - height - unit.bottom, rc.left + width, rc.top - unit.bottom);
-    while (want.top - height - unit.bottom >= 0
-           && (vvfp_story_button_overlaps(dialog, &want) || vvfp_story_covers_any(dialog, &want))) {
-        OffsetRect(&want, 0, -(height + unit.bottom));
-    }
-    vvfp_story_button(dialog, label, VVFP_STORY_TIME_SKIP_ID, want.left, want.top, width, height);
+    vvfp_story_button(dialog, label, VVFP_STORY_TIME_SKIP_ID, rc.left, rc.top, rc.right - rc.left,
+                      rc.bottom - rc.top);
 }
 
 /* ---- Revive Buried/Disappeared Villagers (the owner, 2026-11-22) -------------------------------------------
@@ -444,7 +346,9 @@ static void vvfp_story_add_time_skip_button(int game, HWND dialog) {
    (VvfpStoryRevivePrice: always 100,000) and runs the purchase (VvfpStoryReviveFromGraves).  A Story DLL older than
    the upgrade has none of the three: no button.  Not an island event, so not under the Island Event row's lock.
    Each Origins companion adds the button LAST, after its own story buttons (The Lost Children's and The Secret
-   City's), so its place is found among all of them. */
+   City's), and this then lays out the whole grid of them (vvfp_story_arrange, story_layout.h): before, the button
+   looked for a free spot above the others and, finding none in a menu whose two columns are full, landed on the
+   Time Warp row. */
 #define VVFP_STORY_REVIVE_ID 4095
 
 static vvfp_story_pick_fn vvfp_story_revive_fn(void) {
@@ -472,78 +376,23 @@ static vvfp_story_active_fn vvfp_story_revive_price(void) {
     return module != NULL ? (vvfp_story_active_fn)GetProcAddress(module, "VvfpStoryRevivePrice") : NULL;
 }
 
-/* Whether `want` covers one of the story buttons (the game-specific ones included). */
-static int vvfp_story_revive_overlaps(HWND dialog, const RECT *want) {
-    static const int ids[] = { VVFP_STORY_PICK_ID, VVFP_STORY_CUSTOM_ID, 4092, VVFP_STORY_TIME_SKIP_ID, 4094 };
-    int i;
-    for (i = 0; i < (int)(sizeof ids / sizeof ids[0]); ++i) {
-        HWND button = GetDlgItem(dialog, ids[i]);
-        RECT rc, overlap;
-        if (button == NULL) {
-            continue;
-        }
-        GetWindowRect(button, &rc);
-        MapWindowPoints(NULL, dialog, (POINT *)&rc, 2);
-        if (IntersectRect(&overlap, &rc, want)) {
-            return 1;
-        }
-    }
-    return 0;
-}
-
-/* The button: "Revive Buried/Disappeared Villagers (100,000 tech points)...", as wide as its label needs (never cut:
-   the dialog is widened when it is narrower), above the highest story button of the Custom Island Event's column,
-   moved up past any button or line of the menu it would cover. */
+/* The button: "Revive Buried/Disappeared Villagers (100,000 tech points)...", when it is offered; then every story
+   button is laid out below the menu's rows (offered or not). */
 static void vvfp_story_add_revive_button(int game, HWND dialog) {
-    HWND anchor = GetDlgItem(dialog, VVFP_STORY_CUSTOM_ID);
-    RECT rc, unit = { 0, 0, 120, 4 }, client, want;
-    int width, height;
+    HWND cancel = GetDlgItem(dialog, IDCANCEL);
+    RECT rc;
     char label[VVFP_STORY_LABEL];
-    if (GetDlgItem(dialog, VVFP_STORY_REVIVE_ID) != NULL || !vvfp_story_revive_offered(game)) {
-        return;
+    if (cancel != NULL && GetDlgItem(dialog, VVFP_STORY_REVIVE_ID) == NULL && vvfp_story_revive_offered(game)) {
+        vvfp_story_label_priced(game,
+                                vvfp_tr("vvfp.storybridge/story_bridge.vvfp_story_add_revive_button.s0",
+                                        "Revive Buried/Disappeared Villagers", 128),
+                                label, sizeof label, vvfp_story_revive_price());
+        GetWindowRect(cancel, &rc);
+        MapWindowPoints(NULL, dialog, (POINT *)&rc, 2);
+        vvfp_story_button(dialog, label, VVFP_STORY_REVIVE_ID, rc.left, rc.top, rc.right - rc.left,
+                          rc.bottom - rc.top);
     }
-    if (anchor == NULL) {
-        anchor = GetDlgItem(dialog, VVFP_STORY_PICK_ID);
-    }
-    if (anchor == NULL) {
-        anchor = GetDlgItem(dialog, IDCANCEL);
-    }
-    if (anchor == NULL) {
-        return;
-    }
-    vvfp_story_label_priced(game,
-                            vvfp_tr("vvfp.storybridge/story_bridge.vvfp_story_add_revive_button.s0",
-                                    "Revive Buried/Disappeared Villagers", 128),
-                            label, sizeof label, vvfp_story_revive_price());
-    GetWindowRect(anchor, &rc);
-    MapWindowPoints(NULL, dialog, (POINT *)&rc, 2);
-    MapDialogRect(dialog, &unit);
-    GetClientRect(dialog, &client);
-    width = vvfp_story_fit_width(dialog, label, rc.right - rc.left, unit.bottom);
-    height = rc.bottom - rc.top;
-    if (rc.left + width > client.right - unit.bottom) {
-        /* Right-aligned with the anchor's column when that keeps it inside; a menu too narrow for the whole label
-           is widened to hold it (text is never cut). */
-        int left = rc.right - width;
-        if (left >= unit.bottom) {
-            rc.left = left;
-        } else {
-            RECT outer;
-            int grow = width + 2 * unit.bottom - (client.right - client.left);
-            GetWindowRect(dialog, &outer);
-            if (grow > 0) {
-                SetWindowPos(dialog, NULL, 0, 0, outer.right - outer.left + grow, outer.bottom - outer.top,
-                             SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
-            }
-            rc.left = unit.bottom;
-        }
-    }
-    SetRect(&want, rc.left, rc.top - height - unit.bottom, rc.left + width, rc.top - unit.bottom);
-    while (want.top - height - unit.bottom >= 0
-           && (vvfp_story_revive_overlaps(dialog, &want) || vvfp_story_covers_any(dialog, &want))) {
-        OffsetRect(&want, 0, -(height + unit.bottom));
-    }
-    vvfp_story_button(dialog, label, VVFP_STORY_REVIVE_ID, want.left, want.top, width, height);
+    vvfp_story_arrange(dialog);
 }
 
 /* The button was clicked: 1 when a villager came back (the caller closes the menu). */
@@ -562,12 +411,6 @@ static void vvfp_story_add_pick_button(int game, HWND dialog) {
 static void vvfp_story_add_event_buttons(int game, HWND dialog) {
     HWND cancel = GetDlgItem(dialog, IDCANCEL);
     RECT rc;
-    RECT unit = { 0, 0, 120, 4 };
-    RECT client;
-    int width;
-    int gap;
-    int x;
-    int height;
     char custom_label[VVFP_STORY_LABEL];
     char pick_label[VVFP_STORY_LABEL];
     if (!vvfp_story_offered(game) || cancel == NULL || GetDlgItem(dialog, VVFP_STORY_PICK_ID) != NULL) {
@@ -581,38 +424,11 @@ static void vvfp_story_add_event_buttons(int game, HWND dialog) {
                      pick_label, sizeof pick_label);
     GetWindowRect(cancel, &rc);
     MapWindowPoints(NULL, dialog, (POINT *)&rc, 2);
-    MapDialogRect(dialog, &unit);
-    GetClientRect(dialog, &client);
-    /* Both as wide as the longer label needs (at least 120 dialog units). */
-    width = vvfp_story_fit_width(dialog, pick_label,
-                                 vvfp_story_fit_width(dialog, custom_label, unit.right, unit.bottom), unit.bottom);
-    gap = unit.bottom * 2;
-    height = rc.bottom - rc.top;
-    /* Left of Cancel, side by side; in a dialog with no room for both there,
-       stacked above Cancel's row on the right, as wide as the dialog allows. */
-    x = rc.left - 2 * (width + gap);
-    if (x >= unit.bottom) {
-        vvfp_story_button(dialog, custom_label, VVFP_STORY_CUSTOM_ID, x, rc.top, width, height);
-        vvfp_story_button(dialog, pick_label, VVFP_STORY_PICK_ID, x + width + gap, rc.top, width, height);
-        return;
-    }
-    x = rc.left - width - gap;
-    if (x < unit.bottom) {
-        x = rc.right + gap;
-        if (x + width > client.right - unit.bottom) {
-            width = client.right - unit.bottom - x;
-        }
-    }
-    vvfp_story_button(dialog, pick_label, VVFP_STORY_PICK_ID, x, rc.top, width, height);
-    {
-        /* above it, moved up past any line of the dialog a wider (translated) button would hide */
-        RECT want;
-        SetRect(&want, x, rc.top - height - unit.bottom, x + width, rc.top - unit.bottom);
-        while (want.top - height - unit.bottom >= 0 && vvfp_story_covers_any(dialog, &want)) {
-            OffsetRect(&want, 0, -(height + unit.bottom));
-        }
-        vvfp_story_button(dialog, custom_label, VVFP_STORY_CUSTOM_ID, want.left, want.top, width, height);
-    }
+    /* their places: vvfp_story_arrange, once every story button is in */
+    vvfp_story_button(dialog, custom_label, VVFP_STORY_CUSTOM_ID, rc.left, rc.top, rc.right - rc.left,
+                      rc.bottom - rc.top);
+    vvfp_story_button(dialog, pick_label, VVFP_STORY_PICK_ID, rc.left, rc.top, rc.right - rc.left,
+                      rc.bottom - rc.top);
 }
 
 
