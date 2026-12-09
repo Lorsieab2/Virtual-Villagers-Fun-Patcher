@@ -347,6 +347,17 @@ static int st_twin_noted(const unsigned char *record) {
     return 0;
 }
 
+/* Each pregnancy's second and third babies' tones, kept by carrier (the babies file, below st_tone_ok). */
+typedef struct {
+    unsigned int id;                    /* the carrier's identity */
+    unsigned char first;                /* the first baby's tone this entry was rolled for */
+    unsigned char extra[2];             /* the second and third babies' tones: 1..COUNT, or 15 */
+    unsigned char outcome;              /* the delivery's twins outcome (skin_tone_twins.h) */
+} st_litter;
+
+static const st_litter *st_litter_of(unsigned int id);
+static void st_litter_drop(unsigned int id);
+
 /* ---- who gets which tone -------------------------------------------------------------------------- */
 
 static int st_drawn_tone(unsigned char value) {
@@ -399,6 +410,8 @@ static int st_give(void) {
     static unsigned int was_id[HL_MAX];
     static int order[HL_MAX], given[HL_MAX], spent[HL_MAX];
     static unsigned char twins[HL_MAX];     /* per given baby: its delivery's twins outcome once rolled, else 0 */
+    static st_litter kept[HL_MAX];          /* ...and the babies file's entry for that delivery (kept[j].id 0: none) */
+    static unsigned char extras[HL_MAX];    /* ...and how many of its extra babies were given */
     const st_layout *l = &LAYOUT[g_game];
     DWORD now = GetTickCount();
     int i, j, n = 0, ngiven = 0, nspent = 0, slots;
@@ -441,15 +454,25 @@ static int st_give(void) {
             int father_tone = father >= 0 ? st_known_tone(g_look[father]) : 0;
             int promised = mother >= 0 ? ST_BABY(g_look[mother]) : 0;
             /* A twin or triplet: a baby given earlier in this pass with the same parents and age is the first of
-               the delivery (the earliest such), and the delivery's one twins outcome -- rolled when its second
-               baby is found -- gives this one its tone. */
+               the delivery (the earliest such).  Its mother's entry in the babies file, rolled for that first baby,
+               gives this one the tone it was held with and the delivery's outcome; with none, the delivery's one
+               twins outcome -- rolled when its second baby is found -- gives this one its tone. */
             for (j = 0; j < ngiven && tone == 0; ++j) {
                 if (st_same_parents(r, hl_record(given[j]))) {
                     if (twins[j] == 0) {
-                        twins[j] = (unsigned char)st_twins_roll();
+                        const st_litter *e = mother >= 0 ? st_litter_of(g_roster[mother]) : NULL;
+                        kept[j].id = 0;
+                        if (e != NULL && e->first == ST_TONE(g_look[given[j]])) {
+                            kept[j] = *e;
+                        }
+                        twins[j] = kept[j].id != 0 ? kept[j].outcome : (unsigned char)st_twins_roll();
                         st_twin_note(hl_record(given[j]), twins[j] | ST_TWIN_FIRST);
                     }
-                    tone = st_extra_baby(twins[j], ST_TONE(g_look[given[j]]), father_tone, mother_tone);
+                    if (kept[j].id != 0 && extras[j] < 2) {
+                        tone = kept[j].extra[extras[j]++];
+                    } else {
+                        tone = st_extra_baby(twins[j], ST_TONE(g_look[given[j]]), father_tone, mother_tone);
+                    }
                     st_twin_note(r, twins[j]);
                 }
             }
@@ -472,6 +495,8 @@ static int st_give(void) {
         g_look_id[order[i]] = g_roster[order[i]];
         g_second[order[i]] = (unsigned char)tone;           /* the tone they were born with or first given */
         twins[ngiven] = 0;
+        kept[ngiven].id = 0;
+        extras[ngiven] = 0;
         given[ngiven++] = order[i];
     }
     for (i = 0; i < nspent; ++i) {
@@ -482,6 +507,9 @@ static int st_give(void) {
         memcpy(g_look_id, was_id, sizeof was_id);
         memcpy(g_second, was_second, sizeof was_second);
         return 1;
+    }
+    for (i = 0; i < nspent; ++i) {
+        st_litter_drop(g_roster[spent[i]]);     /* the pregnancy is over: its babies are born */
     }
     return 1;
 }
@@ -519,6 +547,196 @@ static void st_log_change(const unsigned char *record, int was, int tone) {
 
 static int st_tone_ok(int tone) {
     return (tone >= 1 && tone <= VVFP_SKIN_TONE_COUNT) || tone == VVFP_SKIN_TONE_GAMES_OWN;
+}
+
+/* ---- each held baby's own tone (the babies file) ----------------------------------------------------
+
+   EVERY BABY HAS ITS OWN TONE FROM THE START (the owner, 2026-12-08: "everyone gets whatever skin tone they're
+   set to", and the Twins and triplets sliders).  The first baby's tone is the one kept on the carrier (ST_BABY);
+   the second and third babies' are rolled with it -- at the conception (VvfpSkinToneConceived), or the first time
+   the held babies are seen when no conception was told (st_held_baby) -- by the delivery's one twins outcome
+   (st_twins_roll) and the rule a birth used before (st_extra_baby).  Each held baby is drawn in its own tone, and
+   each newborn is given exactly it (st_give, VvfpSkinToneBorn), so nobody changes colour when born.
+
+   THE FILE: "Skin Tones Babies - Save <S>.dat" beside the store (the same folder, so Start Over's wipe of the save
+   takes it too), written atomically (sidecar_io.h) and only by this DLL: 'VSB1', the game, the count, then 8 bytes
+   a carrier -- the carrier's identity (hl_identity), the first baby's tone the entry was rolled for, the second and
+   third babies' tones (1..COUNT, or 15 Default/Base Game), the twins outcome.  An entry whose first tone is not the
+   carrier's kept one is another pregnancy's and is rolled again.  No file (a village from before): each carrier is
+   given an entry the first time its babies are seen.  Nothing is ever written into the game's save. */
+#define ST_BABIES_MAGIC 0x31425356u     /* 'VSB1' */
+#define ST_BABIES_MAX 256
+#define ST_BABIES_HEADER 12u
+
+static st_litter g_litters[ST_BABIES_MAX];
+static int g_litter_count, g_litter_slot = -1;
+static vv_sidecar_gate g_litter_gate;
+static unsigned char g_litter_file[ST_BABIES_HEADER + ST_BABIES_MAX * sizeof(st_litter)];
+
+static int st_babies_path(int slot, char *out) {
+    char name[] = "Skin Tones Babies - Save 0.dat";
+    if (slot < 1 || slot > 9) {
+        return 0;
+    }
+    name[sizeof "Skin Tones Babies - Save " - 1] = (char)('0' + slot);
+    return vv_ps_data_file_a(out, HL_KIND, name, VV_PS_RESERVE);
+}
+
+static int st_babies_valid(const unsigned char *data, DWORD len, void *ctx) {
+    unsigned int header[3], i;
+    (void)ctx;
+    if (len < ST_BABIES_HEADER) {
+        return 0;
+    }
+    memcpy(header, data, sizeof header);
+    if (header[0] != ST_BABIES_MAGIC || header[1] != (unsigned int)g_game || header[2] > ST_BABIES_MAX
+        || len != ST_BABIES_HEADER + header[2] * sizeof(st_litter)) {
+        return 0;
+    }
+    for (i = 0; i < header[2]; ++i) {
+        const unsigned char *e = data + ST_BABIES_HEADER + i * sizeof(st_litter);
+        if (!st_tone_ok(e[4]) || !st_tone_ok(e[5]) || !st_tone_ok(e[6])
+            || e[7] < VVFP_SKIN_TONE_TWINS_SAME || e[7] > VVFP_SKIN_TONE_TWINS_RANDOM) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+/* Carriers renamed or whose sex changed (villager_rekey.h's pairs for the slot) keep their entries.  1 when any
+   entry's carrier was read under a new identity. */
+static int st_litters_rekey(void) {
+    unsigned int ids[ST_BABIES_MAX];
+    int i, changed;
+    for (i = 0; i < g_litter_count; ++i) {
+        ids[i] = g_litters[i].id;
+    }
+    changed = vv_rekey_apply(g_litter_slot, ids, g_litter_count);
+    for (i = 0; i < g_litter_count; ++i) {
+        g_litters[i].id = ids[i];
+    }
+    return changed > 0;
+}
+
+static int st_babies_publish(void);
+
+/* The slot's babies file, read once for each slot.  1 when it may be written. */
+static int st_babies_sync(void) {
+    char path[MAX_PATH];
+    DWORD got = 0;
+    int slot = hl_slot_now(), status;
+    if (slot == g_litter_slot && vv_sidecar_gate_ready(&g_litter_gate, slot)) {
+        return 1;
+    }
+    if (slot != g_litter_slot) {
+        g_litter_slot = slot;
+        g_litter_count = 0;
+        vv_sidecar_gate_bind(&g_litter_gate, slot);
+    }
+    if (vv_sidecar_gate_throttled(&g_litter_gate) || !st_babies_path(slot, path)) {
+        return 0;
+    }
+    status = vv_sidecar_load(&g_litter_gate, path, g_litter_file, sizeof g_litter_file, &got, st_babies_valid, NULL);
+    if (status == VV_SIDECAR_LOAD_BLOCKED) {
+        return 0;
+    }
+    g_litter_count = 0;
+    if (status == VV_SIDECAR_LOAD_VALID) {
+        memcpy(&g_litter_count, g_litter_file + 8, 4);
+        memcpy(g_litters, g_litter_file + ST_BABIES_HEADER, (size_t)g_litter_count * sizeof(st_litter));
+        if (st_litters_rekey()) {
+            (void)st_babies_publish();
+        }
+    }
+    return 1;
+}
+
+/* After a rename or a change of sex was told for `slot`: a babies table held for it follows its carriers. */
+static void st_babies_follow(int slot) {
+    if (slot == g_litter_slot && vv_sidecar_gate_ready(&g_litter_gate, slot) && st_litters_rekey()) {
+        (void)st_babies_publish();
+    }
+}
+
+static int st_babies_publish(void) {
+    char path[MAX_PATH];
+    unsigned int header[3];
+    const void *parts[2];
+    DWORD sizes[2];
+    if (!vv_sidecar_gate_ready(&g_litter_gate, g_litter_slot) || !st_babies_path(g_litter_slot, path)) {
+        return 0;
+    }
+    header[0] = ST_BABIES_MAGIC;
+    header[1] = (unsigned int)g_game;
+    header[2] = (unsigned int)g_litter_count;
+    parts[0] = header;    sizes[0] = sizeof header;
+    parts[1] = g_litters; sizes[1] = (DWORD)g_litter_count * sizeof(st_litter);
+    return vv_sidecar_publish(&g_litter_gate, path, parts, sizes, 2);
+}
+
+/* The entry kept for the carrier `id`, or NULL. */
+static const st_litter *st_litter_of(unsigned int id) {
+    int i;
+    (void)st_babies_sync();
+    for (i = 0; i < g_litter_count && id != 0; ++i) {
+        if (g_litters[i].id == id) {
+            return &g_litters[i];
+        }
+    }
+    return NULL;
+}
+
+static void st_litter_remove(int at) {
+    memmove(&g_litters[at], &g_litters[at + 1], (size_t)(g_litter_count - at - 1) * sizeof(st_litter));
+    --g_litter_count;
+}
+
+/* Keep (and write) the carrier `id`'s entry.  A full table first lets go of carriers nobody in the village is,
+   then of the oldest entry. */
+static void st_litter_put(unsigned int id, int first, int outcome, int second, int third) {
+    st_litter *e = (st_litter *)st_litter_of(id);
+    int i, j;
+    if (e == NULL) {
+        for (i = g_litter_count - 1; i >= 0 && g_litter_count == ST_BABIES_MAX; --i) {
+            for (j = 0; j < HL_MAX && g_roster[j] != g_litters[i].id; ++j) {
+            }
+            if (j == HL_MAX) {
+                st_litter_remove(i);
+            }
+        }
+        if (g_litter_count == ST_BABIES_MAX) {
+            st_litter_remove(0);
+        }
+        e = &g_litters[g_litter_count++];
+    }
+    e->id = id;
+    e->first = (unsigned char)first;
+    e->outcome = (unsigned char)outcome;
+    e->extra[0] = (unsigned char)second;
+    e->extra[1] = (unsigned char)third;
+    (void)st_babies_publish();
+}
+
+/* The pregnancy of `id` is over: its entry goes. */
+static void st_litter_drop(unsigned int id) {
+    int i;
+    (void)st_babies_sync();
+    for (i = 0; i < g_litter_count; ++i) {
+        if (g_litters[i].id == id) {
+            st_litter_remove(i);
+            (void)st_babies_publish();
+            return;
+        }
+    }
+}
+
+/* Roll the second and third babies of the pregnancy whose first baby's tone is `first` (1..COUNT or 15), the
+   parents' tones `father` and `mother` (0: not known), and keep them for `carrier`. */
+static void st_litter_roll(const unsigned char *carrier, int first, int father, int mother) {
+    int outcome = st_twins_roll();
+    int second = st_extra_baby(outcome, first, father, mother);
+    int third = st_extra_baby(outcome, first, father, mother);
+    st_litter_put(hl_identity(carrier), first, outcome, second, third);
 }
 
 /* THE HELD BABY'S TONE: the tone of the baby the villager in `carrier` holds -- the one rolled at the
@@ -562,6 +780,33 @@ static int st_held(const unsigned char *carrier) {
     }
     failed[i] = 0;
     return tone == VVFP_SKIN_TONE_GAMES_OWN ? 0 : tone;
+}
+
+/* The tone held baby `k` (0 the first, 1 the second, 2 the third) of `carrier` is drawn with: 1..COUNT, or 0 for
+   the game's own art.  The second and third babies' are the babies file's; with no entry for this pregnancy they
+   are rolled now, as the first baby's is when it is first seen (st_held): the head rule on the carrier's tone. */
+static int st_held_baby(const unsigned char *carrier, int k) {
+    const st_litter *e;
+    unsigned char value;
+    int first = st_held(carrier), promised, tone;
+    if (k <= 0 || k > 2 || carrier == NULL) {
+        return first;
+    }
+    value = st_value(carrier);
+    promised = ST_BABY(value);
+    if (!vvfp_skin_tone_is(promised)) {
+        return first;                           /* no baby kept (nobody holds one, or the keep failed) */
+    }
+    e = st_litter_of(hl_identity(carrier));
+    if (e == NULL || e->first != promised) {
+        st_litter_roll(carrier, promised, 0, st_known_tone(value));
+        e = st_litter_of(hl_identity(carrier));
+        if (e == NULL) {
+            return first;
+        }
+    }
+    tone = e->extra[k - 1];
+    return tone >= 1 && tone <= VVFP_SKIN_TONE_COUNT ? tone : 0;
 }
 
 /* ---- the departed file (see THE DEPARTED FILE at the top) ------------------------------------------- */
@@ -814,6 +1059,8 @@ typedef struct {
     unsigned int parent_looks[4];       /* the child's record: father's head, body, mother's head, body */
     unsigned int carry_at;              /* the sprite manager's carrying sheet, as an offset */
     unsigned int carry_slot;            /* where the game keeps the loaded carrying sheet (0: its description, +0x2C) */
+    unsigned int carry_draw;            /* the world draw the carried-item draw calls: thiscall(sheet, x, y, cell, ...) */
+    unsigned int carry_extra[2];        /* its calls for the second and third babies */
 } st_draws;
 
 #define ST_CARRY ST_SHEETS              /* the toned sheets' number for carrying.png */
@@ -835,6 +1082,9 @@ static const st_draws VV3_DRAWS = {
     0x4AAAD0u, 0x45F7E0u, 0xF20u, 0x409FC0u, { 0x456B56u, 0x456B80u, 0x456BABu, 0u, 0u, 0u },
     0u, 0u, 0u, 0x409F80u, { 0x456C05u, 0x456C31u, 0x456C5Eu, 0x456C8Cu }, 0, { 0xE2Cu, 0xE30u, 0xE34u, 0xE38u },
     0x127C44u, 0x59E110u + 0x127C44u,
+    /* the carried-item draw's three calls of the world draw 0x42E510: the baby 0x45F829, the second 0x45F855
+       (litter +0xE90 above 1), the third 0x45F87E (litter 3) */
+    0x42E510u, { 0x45F855u, 0x45F87Eu },
 };
 static const st_draws VV4_DRAWS = {
     0x470C5Cu, 0x40ABA0u, 0x40AB10u, 0x4C3B88u, 0u, { 0 }, 0x70u, 1, 0x44EA00u, 0x44E960u,
@@ -843,6 +1093,8 @@ static const st_draws VV4_DRAWS = {
     { 0x45F75Eu, 0x45F787u, 0x45F7AFu, 0x45FA4Eu, 0x45FA73u, 0x45FA99u },
     0x5025C8u, 0x43D00Fu, 0x43CF8Cu,
     0u, { 0 }, 0, { 0 }, ST_MANAGER_CARRYING, 0u,
+    /* the world draw 0x44C640: the baby 0x4667B4 ("VVFP Cloth Sacks.dll"'s), the second 0x4667DE, the third 0x466805 */
+    0x44C640u, { 0x4667DEu, 0x466805u },
 };
 static const st_draws VV5_DRAWS = {
     0x47BBDCu, 0x40B0A0u, 0x40B010u, 0x4D1DA8u, 0u, { 0 }, 0x70u, 1, 0x451DA0u, 0x451D00u,
@@ -851,6 +1103,8 @@ static const st_draws VV5_DRAWS = {
     { 0x466E81u, 0x466EAAu, 0x466ED3u, 0x46717Eu, 0x4671A3u, 0x4671C9u },
     0x5481A8u, 0x43F8DFu, 0x43F85Cu,
     0u, { 0 }, 0, { 0 }, ST_MANAGER_CARRYING, 0u,
+    /* the world draw 0x44F380: the baby 0x470206, the second 0x470232, the third 0x47025B */
+    0x44F380u, { 0x470232u, 0x47025Bu },
 };
 #define VV3_VILLAGE_DRAW 0x42E5E0u      /* fild dword [esp+8]; push ebx  (5 bytes), then 0x42E5E5 */
 #define VV3_DRAW_THUNK 0x409FB0u        /* mov ecx, [ecx]; jmp 0x4093A0  (7 bytes) */
@@ -881,6 +1135,9 @@ typedef struct {
     unsigned int carry_slot;            /* gameobj: where carrying.png is kept */
     unsigned int carry_grid[2];         /* its columns, rows */
     unsigned int cell_draws[2];         /* the engine's two cell draws (the carried item's) */
+    unsigned int baby_rets[3];          /* the Details portrait's first, second and third baby's returns */
+    unsigned int map_ret;               /* the map's one draw of a held baby (the first) */
+    unsigned int litter;                /* the record's number of babies held (0 or 1 for one) */
 } st_old_draws;
 
 static const st_old_draws *g_old;
@@ -1420,18 +1677,24 @@ static __declspec(naked) void st_vv3_thunk_stub(void) {
 /* ---- the held baby -------------------------------------------------------------------------------- */
 
 static const unsigned char *g_carry_rec;
-static unsigned int g_carry_manager, g_carry_ret, g_carry_resume, g_carry_after, g_detail_call;
+static unsigned int g_carry_manager, g_carry_ret, g_carry_resume, g_carry_after, g_detail_call, g_detail_ret;
+static unsigned int g_world_draw, g_extra_ret;
 static void *g_carry_saved;
 static int g_carry_swapped, g_detail_cell;
 
-/* The tone's copy of carrying.png for the baby `carrier` holds, or NULL for the game's own. */
-static void *st_carry_sheet(const unsigned char *carrier) {
+/* The tone's copy of carrying.png for baby `k` (0 the first, 1 the second, 2 the third) that `carrier` holds, or
+   NULL for the game's own. */
+static void *st_carry_sheet_k(const unsigned char *carrier, int k) {
     int tone;
     if (g_draws == NULL || (g_old == NULL && g_draws->carry_desc == 0)) {
         return NULL;
     }
-    tone = st_held(carrier);
+    tone = st_held_baby(carrier, k);
     return tone == 0 ? NULL : st_toned_sheet(tone, ST_CARRY);
+}
+
+static void *st_carry_sheet(const unsigned char *carrier) {
+    return st_carry_sheet_k(carrier, 0);
 }
 
 /* The carried-item draw entered for g_carry_rec on the manager g_carry_manager: when it is holding the baby,
@@ -1469,14 +1732,40 @@ static void __cdecl st_carry_end(void) {
    game's own carrying sheet and the cell is the baby. */
 static void __cdecl st_detail_swap(void) {
     void *sheet;
+    int i, k = 0;
     if (g_draws == NULL || g_draws->carry_desc == 0 || g_detail_cell != ST_BABY_CELL || g_swap_out == NULL
         || *g_swap_out == NULL || *g_swap_out != st_own_sheet(ST_CARRY)) {
         return;
     }
-    sheet = st_carry_sheet(g_swap_rec);
+    for (i = 0; i < 6; ++i) {               /* each figure draws the first, second and third baby in turn */
+        if (g_draws->detail_sites[i] != 0 && g_draws->detail_sites[i] + 5u == g_detail_ret) {
+            k = i % 3;
+        }
+    }
+    sheet = st_carry_sheet_k(g_swap_rec, k);
     if (sheet != NULL) {
         *g_swap_out = sheet;
     }
+}
+
+/* The carried-item draw's call of the world draw for the second or third baby (g_extra_ret says which): the sheet
+   (*g_swap_out, the manager's carrying sheet -- the first baby's tone's copy while the draw runs, or the game's own)
+   is that baby's own tone's copy, or the game's own for a Default/Base Game baby. */
+static void __cdecl st_carry_extra_swap(void) {
+    void *own, *first, *sheet;
+    int k;
+    if (g_draws == NULL || g_carry_rec == NULL || g_detail_cell != ST_BABY_CELL || g_swap_out == NULL
+        || *g_swap_out == NULL) {
+        return;
+    }
+    k = g_extra_ret == g_draws->carry_extra[0] + 5u ? 1 : g_extra_ret == g_draws->carry_extra[1] + 5u ? 2 : 0;
+    own = g_carry_swapped ? g_carry_saved : st_own_sheet(ST_CARRY);    /* (The Secret City's slot is swapped) */
+    first = st_carry_sheet_k(g_carry_rec, 0);
+    if (k == 0 || own == NULL || (*g_swap_out != own && (first == NULL || *g_swap_out != first))) {
+        return;
+    }
+    sheet = st_carry_sheet_k(g_carry_rec, k);
+    *g_swap_out = sheet != NULL ? sheet : own;
 }
 
 /* The entry of the carried-item draw (its own first two instructions: mov eax, [esp+4]; push esi).  When the
@@ -1522,6 +1811,8 @@ static __declspec(naked) void st_detail_stub(void) {
     __asm {
         pushfd
         pushad
+        mov  eax, [esp + 0x24]              ; the return address: which baby
+        mov  g_detail_ret, eax
         lea  eax, [esp + 0x28]              ; the sheet: past the registers, the flags and the return address
         mov  g_swap_out, eax
         mov  g_swap_rec, esi
@@ -1531,6 +1822,25 @@ static __declspec(naked) void st_detail_stub(void) {
         popad
         popfd
         jmp  dword ptr [g_detail_call]
+    }
+}
+
+/* The carried-item draw's `call` of the world draw for a second or third baby: the sheet is the first argument,
+   the cell the fourth; the record is the one the draw was entered for (g_carry_rec). */
+static __declspec(naked) void st_carry_extra_stub(void) {
+    __asm {
+        pushfd
+        pushad
+        mov  eax, [esp + 0x24]
+        mov  g_extra_ret, eax
+        lea  eax, [esp + 0x28]
+        mov  g_swap_out, eax
+        mov  eax, [esp + 0x34]
+        mov  g_detail_cell, eax
+        call st_carry_extra_swap
+        popad
+        popfd
+        jmp  dword ptr [g_world_draw]
     }
 }
 
@@ -1562,13 +1872,18 @@ static int st_parent_sites(const st_draws *draws, vvfp_site_write *w, unsigned c
    added. */
 static int st_baby_sites(const st_draws *draws, vvfp_site_write *w, unsigned char (*stock)[5]) {
     static const unsigned char CARRY_STOCK[5] = { 0x8B, 0x44, 0x24, 0x04, 0x56 };  /* mov eax, [esp+4]; push esi */
-    int i, n = 1;
+    int i, n = 1, m = 0;
     g_carry_resume = draws->carry_entry + 5u;
     g_carry_after = (unsigned int)(UINT_PTR)st_carry_after_stub;
     g_detail_call = draws->detail_draw;
+    g_world_draw = draws->carry_draw;
     vvfp_site_branch(&w[0], draws->carry_entry, 5, CARRY_STOCK, 0xE9, (const void *)st_carry_entry_stub);
     for (i = 0; i < 6 && draws->detail_sites[i] != 0; ++i, ++n) {
-        st_call_site(&w[n], stock[i], draws->detail_sites[i], draws->detail_draw, (const void *)st_detail_stub);
+        st_call_site(&w[n], stock[m++], draws->detail_sites[i], draws->detail_draw, (const void *)st_detail_stub);
+    }
+    /* The second and third babies' calls of the world draw in the carried-item draw. */
+    for (i = 0; i < 2 && draws->carry_extra[i] != 0; ++i, ++n) {
+        st_call_site(&w[n], stock[m++], draws->carry_extra[i], draws->carry_draw, (const void *)st_carry_extra_stub);
     }
     return n;
 }
@@ -1577,8 +1892,8 @@ static int st_baby_sites(const st_draws *draws, vvfp_site_write *w, unsigned cha
 static void st_install_draws(const st_draws *draws) {
     static const unsigned char VILLAGE_STOCK[5] = { 0xDB, 0x44, 0x24, 0x08, 0x53 };
     static const unsigned char THUNK_STOCK[7] = { 0x8B, 0x09, 0xE9, 0xE9, 0xF3, 0xFF, 0xFF };
-    vvfp_site_write w[15];
-    unsigned char stock[14][5];
+    vvfp_site_write w[17];
+    unsigned char stock[16][5];
     int i, n;
     g_draws = draws;
     if (draws == &VV3_DRAWS) {
@@ -1598,12 +1913,13 @@ static void st_install_draws(const st_draws *draws) {
         memcpy(stock[i] + 1, &rel, 4);
         vvfp_site_branch(&w[i], va, 5, stock[i], 0xE8, (const void *)(i < 3 ? st_head_stub : st_body_stub));
     }
-    /* The held baby: the carried-item draw's entry and the Details figures' six draws of cell 3. */
-    (void)st_baby_sites(draws, w + 6, stock + 6);         /* w[6..12] */
+    /* The held babies: the carried-item draw's entry, the Details figures' six draws of cell 3 and the carried-item
+       draw's calls for the second and third babies. */
+    (void)st_baby_sites(draws, w + 6, stock + 6);         /* w[6..14], stock[6..13] */
     /* The memorial list's figures: its head and body fetches. */
-    st_call_site(&w[13], stock[12], draws->grave_head, draws->head_fetch, (const void *)st_grave_head_stub);
-    st_call_site(&w[14], stock[13], draws->grave_body, draws->body_fetch, (const void *)st_grave_body_stub);
-    g_drawn = vvfp_install_sites(w, 15);
+    st_call_site(&w[15], stock[14], draws->grave_head, draws->head_fetch, (const void *)st_grave_head_stub);
+    st_call_site(&w[16], stock[15], draws->grave_body, draws->body_fetch, (const void *)st_grave_body_stub);
+    g_drawn = vvfp_install_sites(w, 17);
 }
 
 /* ---- A New Home and The Lost Children -------------------------------------------------------------
@@ -1658,6 +1974,9 @@ static const st_old_draws VV1_OLD = {
     /* carrying.png 15 x 1 (built at 0x43C26E); the village's items through 0x4093D0 -> 0x4087B0, the Details
        portrait's babies (0x437565..0x4375D9) and the map's items through 0x409420 -> 0x408BA0. */
     0x3E000u, { 15u, 1u }, { 0x4087B0u, 0x408BA0u },
+    /* the portrait's babies drawn at 0x437582, 0x4375AE, 0x4375D9, the map's at 0x438FA6; the litter +0x35C (2 or 3
+       for twins, triplets) */
+    { 0x437587u, 0x4375B3u, 0x4375DEu }, 0x438FABu, 0x35Cu,
 };
 static const st_old_draws VV2_OLD = {
     0x499F24u, 0xE57090u,
@@ -1672,6 +1991,8 @@ static const st_old_draws VV2_OLD = {
     /* carrying.png 13 x 2 (built at 0x44C4E4); the village's items through 0x4095C0 -> 0x4089B0, the Details
        portrait's babies (0x4457C9..0x445840) and the map's items through 0x409610 -> 0x408DA0. */
     0xE574BCu, { 13u, 2u }, { 0x4089B0u, 0x408DA0u },
+    /* the portrait's babies drawn at 0x4457E5, 0x445813, 0x445840, the map's at 0x4485FC; the litter +0x544 */
+    { 0x4457EAu, 0x445818u, 0x445845u }, 0x448601u, 0x544u,
 };
 
 #define ST_OLD_SCAN 16                  /* how far above a hook's call the draw routine's return is looked for */
@@ -1771,6 +2092,11 @@ static void *st_old_toned(const unsigned char *game, const unsigned char *record
     return st_toned_sheet(tone, k);
 }
 
+/* The villager whose babies are being drawn, and how many of them were drawn since the villager was (the
+   village and the map draw a carrier's babies one after another, the first first, right with the carrier). */
+static const unsigned char *g_old_babies_of;
+static int g_old_babies;
+
 static void __cdecl st_old_swap(unsigned int *f) {
     const unsigned char *game = (const unsigned char *)(UINT_PTR)*(const unsigned int *)(UINT_PTR)g_old->pool;
     const unsigned char *record;
@@ -1788,6 +2114,8 @@ static void __cdecl st_old_swap(unsigned int *f) {
     if (record == NULL) {
         return;
     }
+    g_old_babies_of = record;               /* a villager drawn: any babies drawn after are theirs, the first first */
+    g_old_babies = 0;
     sheet = st_old_toned(game, record, sprite, st_drawn_tone(st_value(record)));
     if (sheet != NULL) {
         f[14] = (unsigned int)(UINT_PTR)sheet;
@@ -1841,11 +2169,36 @@ static unsigned int g_cell_resume[2];
 static void __cdecl st_old_cell(unsigned int *f) {
     const unsigned char *game = (const unsigned char *)(UINT_PTR)*(const unsigned int *)(UINT_PTR)g_old->pool;
     void *sprite = (void *)(UINT_PTR)f[14], *sheet;
+    const unsigned char *record;
+    int i, k = -1, litter;
     if (game == NULL || sprite == NULL || f[17] != ST_BABY_CELL || f[1] != (unsigned int)(UINT_PTR)game
         || sprite != st_own_sheet(ST_CARRY)) {
         return;
     }
-    sheet = st_carry_sheet(st_old_villager(f, game));
+    record = st_old_villager(f, game);
+    if (record == NULL) {
+        return;
+    }
+    /* Which of the babies: the Details portrait's three draws by their return; elsewhere the next one of this
+       carrier's, counted from the carrier's own draw and held to the number of babies held. */
+    for (i = 0; i < 3; ++i) {
+        if (f[13] == g_old->baby_rets[i]) {
+            k = i;
+        }
+    }
+    if (f[13] == g_old->map_ret) {
+        k = 0;                              /* the map draws the one baby */
+    }
+    if (k < 0) {
+        if (record != g_old_babies_of) {
+            g_old_babies_of = record;
+            g_old_babies = 0;
+        }
+        litter = *(const int *)(record + g_old->litter);
+        litter = litter < 1 ? 1 : litter > 3 ? 3 : litter;
+        k = g_old_babies++ % litter;
+    }
+    sheet = st_carry_sheet_k(record, k);
     if (sheet != NULL) {
         f[14] = (unsigned int)(UINT_PTR)sheet;
     }
@@ -2235,14 +2588,19 @@ int __stdcall VvfpSkinToneSetMany(int game, const void *const *records, const in
    and the newborn is given it unchanged.  The tone rolled, or 0 when it could not be kept. */
 int __stdcall VvfpSkinToneConceived(int game, const void *mother, const void *father) {
     unsigned char value;
-    int tone;
+    int tone, father_tone;
     if (game != g_game || g_game == 0 || mother == NULL) {
         return 0;
     }
     value = st_value((const unsigned char *)mother);
-    tone = st_newborn(father != NULL ? st_known_tone(st_value((const unsigned char *)father)) : 0,
-                      st_known_tone(value));
-    return hl_set((const unsigned char *)mother, (int)((value & 0x0Fu) | ((unsigned int)tone << 4))) ? tone : 0;
+    father_tone = father != NULL ? st_known_tone(st_value((const unsigned char *)father)) : 0;
+    tone = st_newborn(father_tone, st_known_tone(value));
+    if (!hl_set((const unsigned char *)mother, (int)((value & 0x0Fu) | ((unsigned int)tone << 4)))) {
+        return 0;
+    }
+    /* Any second and third baby of this pregnancy: rolled now with the first (the babies file). */
+    st_litter_roll((const unsigned char *)mother, tone, father_tone, st_known_tone(value));
+    return tone;
 }
 
 /* The tone of the baby `mother` is carrying, as rolled at the conception: 1..COUNT, or 0 for none kept. */
@@ -2281,6 +2639,14 @@ int __stdcall VvfpSkinToneHeld(int game, const void *carrier) {
     return st_held((const unsigned char *)carrier);
 }
 
+/* ...and of each of its babies: `k` 0 the first, 1 the second, 2 the third (the babies file). */
+int __stdcall VvfpSkinToneHeldBaby(int game, const void *carrier, int k) {
+    if (game != g_game || g_game == 0) {
+        return 0;
+    }
+    return st_held_baby((const unsigned char *)carrier, k);
+}
+
 /* The tone of the living villager the record `r` names at `at` (a parent's name field), or 0. */
 static int st_named_tone(const unsigned char *r, unsigned int at) {
     int i = st_names_parent(r, at) ? st_find_named(r + at) : -1;
@@ -2307,6 +2673,18 @@ static void st_birth_parents(const unsigned char *child, const unsigned char *ca
    outcome rolled with it for its second and third babies. */
 static unsigned int g_born_first;
 static int g_born_twins;
+static st_litter g_born_litter;             /* the mother's babies-file entry for that delivery (id 0: none) */
+static int g_born_extra;                    /* how many of its extra babies were given */
+
+/* The babies-file entry of `mother` rolled for a first baby of tone `first`, into g_born_litter (or none). */
+static void st_born_litter(const void *mother, int first) {
+    const st_litter *e = mother != NULL ? st_litter_of(hl_identity((const unsigned char *)mother)) : NULL;
+    g_born_litter.id = 0;
+    g_born_extra = 0;
+    if (e != NULL && first != 0 && e->first == first) {
+        g_born_litter = *e;
+    }
+}
 
 /* A BIRTH, told at once (A New Home's records name no parents, so there this is the only way a newborn
    inherits): the child gets the tone kept on `mother` at the conception; with none kept, the head rule on
@@ -2324,12 +2702,18 @@ int __stdcall VvfpSkinToneBorn(int game, const void *child, const void *mother, 
         tone = st_known_tone((unsigned char)(VvfpSkinToneOf(game, first) & 0xFF));
         if (g_born_first == 0 || g_born_first != hl_identity((const unsigned char *)first)) {
             g_born_first = hl_identity((const unsigned char *)first);    /* a first baby this DLL was not told of */
-            g_born_twins = st_twins_roll();
+            st_born_litter(mother, tone);
+            g_born_twins = g_born_litter.id != 0 ? g_born_litter.outcome : st_twins_roll();
         }
         if (tone != 0) {
             twins = g_born_twins;
-            st_birth_parents((const unsigned char *)child, (const unsigned char *)mother, &father_tone, &mother_tone);
-            tone = st_extra_baby(twins, tone, father_tone, mother_tone);
+            if (g_born_litter.id != 0 && g_born_extra < 2) {
+                tone = g_born_litter.extra[g_born_extra++];     /* the tone this baby was held with */
+            } else {
+                st_birth_parents((const unsigned char *)child, (const unsigned char *)mother, &father_tone,
+                                 &mother_tone);
+                tone = st_extra_baby(twins, tone, father_tone, mother_tone);
+            }
         }
     }
     if (tone == 0) {
@@ -2361,7 +2745,8 @@ int __stdcall VvfpSkinToneBorn(int game, const void *child, const void *mother, 
         /* A first baby: the delivery's twins outcome is rolled now, one for all the babies that may follow, so the
            first baby's Birth record can name it too when the delivery is a multiple one. */
         g_born_first = hl_identity((const unsigned char *)child);
-        g_born_twins = st_twins_roll();
+        st_born_litter(mother, tone);
+        g_born_twins = g_born_litter.id != 0 ? g_born_litter.outcome : st_twins_roll();
         st_twin_note((const unsigned char *)child, g_born_twins | ST_TWIN_FIRST);
     } else if (twins != 0) {
         st_twin_note((const unsigned char *)first, twins | ST_TWIN_FIRST);
@@ -2372,6 +2757,7 @@ int __stdcall VvfpSkinToneBorn(int game, const void *child, const void *mother, 
         if (i >= 0 && ST_BABY(g_look[i]) != 0) {
             (void)hl_set((const unsigned char *)mother, (int)(g_look[i] & 0x0Fu));
         }
+        st_litter_drop(hl_identity((const unsigned char *)mother));
     }
     return tone;
 }
@@ -2440,18 +2826,24 @@ void __stdcall VvfpSkinToneName(int tone, char *out) {
 
 int __stdcall VvfpVillagersRenamed(int game, int slot, int count, const void *const *records,
                                    const char *const *old_names) {
+    int kept;
     if (game < 1 || game > 5 || game != g_game) {
         return 0;
     }
-    return hl_renamed(slot, count, records, old_names, LAYOUT[game].stride, LAYOUT[game].name,
+    kept = hl_renamed(slot, count, records, old_names, LAYOUT[game].stride, LAYOUT[game].name,
                       LAYOUT[game].name_bytes);
+    st_babies_follow(slot);
+    return kept;
 }
 
 int __stdcall VvfpVillagerSexChanged(int game, int slot, const void *record, const void *before) {
+    int kept;
     if (game < 1 || game > 5 || game != g_game || record == NULL || before == NULL) {
         return 0;
     }
-    return hl_sex_changed(slot, (const unsigned char *)record, (const unsigned char *)before);
+    kept = hl_sex_changed(slot, (const unsigned char *)record, (const unsigned char *)before);
+    st_babies_follow(slot);
+    return kept;
 }
 
 #ifndef VVFP_SKIN_TONE_HARNESS
