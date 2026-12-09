@@ -562,6 +562,26 @@ class _Base:
         t.villager(0)
         revive_check(self, t, self.GAME)
 
+    def test_the_skin_tones_windows_entries_are_drawn_in_their_tone(self):
+        """The Skin Tones window end to end (src/vv_skin_tones_everyone.py new_files, the bytes Apply writes): Malia
+        (died at 1250, a snapshot of tone 8) set to 5, and Kai (no snapshot) and Noe (gone, no age) set by a
+        whole-generation Set to 7: each grave is drawn from that tone's sheet."""
+        import vv_skin_tones_everyone as everyone
+        people = everyone.People(Path("."), self.GAME, 1, "Tribe", [
+            everyone.Entry(1, "Malia", "Female", 1, "Died", 8, False, key=(b"Malia", 1250, 6, 9), head=6, body=9),
+            everyone.Entry(2, "Kai", "Female", 2, "Died", 0, False, key=(b"Kai", 1100, 2, 3), head=2, body=3),
+            everyone.Entry(3, "Noe", "Female", 2, "Disappeared", 0, False, key=(b"Noe", -1, 1, 2), head=1, body=2),
+            everyone.Entry(4, "Pua", "Female", 2, "Died", 8, False, key=(b"Pua", 900, 3, 4), head=3, body=4)],
+            None, None)
+        changes = {1: 5, **everyone.plan_generation(people, 2, 7, hand_set={4})}
+        self.assertEqual(changes, {1: 5, 2: 7, 3: 7}, "Pua was set by hand: the generation's Set leaves her")
+        _main, departed = everyone.new_files(people, changes)
+        built = self._departed_graves(departed)
+        self.assertEqual(built["Malia"], ("vvfp_skin_05_female_heads", "vvfp_skin_05_female_bodies"))
+        self.assertEqual(built["Kai"], ("vvfp_skin_07_female_heads", "vvfp_skin_07_female_bodies"))
+        self.assertEqual(built["Noe"], ("vvfp_skin_07_female_heads", "vvfp_skin_07_female_bodies"))
+        self.assertEqual(built["Pua"], ("vvfp_skin_08_female_heads", "vvfp_skin_08_female_bodies"), "her snapshot's")
+
     def test_the_memorial_keeps_the_games_own_without_snapshots(self):
         t = self.t = Draws(self.GAME)
         d = DRAWS[self.GAME]
