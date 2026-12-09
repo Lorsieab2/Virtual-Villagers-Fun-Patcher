@@ -266,6 +266,20 @@ female_heads00, BigHeads10); nothing comes out.
 
 `tests/test_skin_gate_scalp_and_face_lines.py` pins both heads.
 
+## Numeric audit at release (2026-12-08)
+
+`scripts/skin_marks_audit.py --images research\game-images` on main after #965 (3183be42b). The owner's rule:
+every count is 0 or explained. Every count below was traced pixel by pixel with the audit's own definitions, and
+the biggest cells were looked at in the art and in Ebony. Nothing needed a change.
+
+| Count | What it is | Status |
+|---|---|---|
+| Toned eye whites: VV2 23, VV3 49 (VV1, VV4, VV5 0) | The audit's broad rule (any near-white pixel touching a small dark patch) is wider than the gate's. VV2's 23 are all inside the owner's "tone" box for man 5's white forehead patch (male_heads row 5 frames 4-5; `skin_audit_fixes_2026_12_06.py` CELL_EDITS). VV3's 49 (male_heads 29, male_heads_old 20, all row 6, the headband man) are all among the owner's pinned pale specks and highlights (`skin_gate_eye_whites_2026_12_08.py` OWNER_SPECKS). No eye white is toned. The table above counts with the gate's rule, which skips both. | Explained (owner-ruled skin) |
+| Lips toned: VV1 53, VV2 76, VV3 65, VV4 48, VV5 68 | Not the lips. The toner's lips (`lip_pixels`) are left out of the mark and recolored by `lip_piece`; only 4 of these 310 pixels are in them. The rest are pink-shaded skin the audit's red/pink rule catches: single pixels at a mouth corner or the lip's soft lower edge (165 pixels, one or two per frame), and cheek blush, pink eye corners and ear shading (145). In Ebony they read as skin shading, and every mouth keeps its lip color. | Explained (skin shading) |
+| Dark toned, not on the edge: VV4 135, VV5 214 (VV1-VV3 0-3) | Heads: 43 (VV4) and 52 (VV5), nearly all the dark line inside a BigHeads mouth or between the lips (38 and 45 of them), the rest a nostril or eye-corner shadow. No brow or lash is toned. Bodies: 1 to 8 pixels a frame of deep skin shading: the gap between the legs and feet, an armpit, an elbow crease. One small item for the owner: VV5 BigBodies row 14 frame 1 (7 pixels) is a dark wrist band toned with the arm. | Explained; the wrist band is listed below |
+| Part shares: VV4 332 (all other games 0) | Exactly the option A bald crowns: BigHeads10 rows 11 and 13 (280) and male_heads10 row 13 (52), partial on tones 6-10 by the owner's choice. | Explained (owner decision "sure A") |
+| Light left out: 26-91 a game | Light pixels of hair, cloth or trim closed in by skin: a yellow hair strand by an eye (VV1 female_heads row 12 frame 6), the yellow trim of a headband (VV4 BigHeads00 row 27 frame 2), a pale hair edge on a cheek (VV1 female_heads row 1 frame 3). The biggest cells (6 and 4 pixels) are VV4 man 28's cream fur wrap and boots (male_actions02 row 8 frames 8 and 16), already an owner question below. | Explained |
+
 ## Left to the owner
 
 These were found but not changed: either the rule cannot tell them apart from cloth or hair, or they may be
@@ -302,3 +316,5 @@ see `owner-answers-2026-12-06.md`.
   female_bodies10 row 2 frame 8.
 - VV5 woman 28's pale yellow-green skirt (female_bodies02 row 8), VV5 woman 15's hair (female_heads00/10 row
   15) and VV5 male_actions02 row 7 frame 8: the rule's change took skin with the cloth, so they were left.
+- VV5 BigBodies row 14 frame 1: a dark wrist band is toned with the arm (7 pixels). Is it a band to leave out,
+  or a skin crease?
