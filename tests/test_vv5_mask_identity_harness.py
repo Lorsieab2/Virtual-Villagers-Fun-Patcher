@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / "scripts" / "build_vv5_mask_identity_harness.ps1"
 CL = Path(
     r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC"
-    r"\14.51.36231\bin\Hostx64\x86\cl.exe"
+    r"\14.52.37025\bin\Hostx64\x86\cl.exe"
 )
 
 

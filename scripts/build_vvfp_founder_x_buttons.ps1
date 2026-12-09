@@ -9,7 +9,7 @@ $nativeRoot = Join-Path $projectRoot "native\vvfp_founder_x_buttons"
 $outputRoot = Join-Path $projectRoot "assets\founder_x_buttons"
 $sdkRoot = "C:\Program Files (x86)\Windows Kits\10"
 $sdkVersion = "10.0.26100.0"
-$vsTools = "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.51.36231"
+$vsTools = "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.52.37025"
 
 New-Item -ItemType Directory -Path $outputRoot -Force | Out-Null
 $work = Join-Path ([System.IO.Path]::GetTempPath()) ("vvfp_founder_x_buttons_" + [guid]::NewGuid().ToString("N"))

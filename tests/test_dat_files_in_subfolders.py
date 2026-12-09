@@ -42,7 +42,7 @@ HEADER = ROOT / "native" / "shared" / "data_subfolder.h"
 RESET = ROOT / "native" / "shared" / "save_reset.c"
 CL = Path(
     r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC"
-    r"\14.51.36231\bin\Hostx64\x86\cl.exe"
+    r"\14.52.37025\bin\Hostx64\x86\cl.exe"
 )
 
 # writer source -> (path builder, the folder it must use)

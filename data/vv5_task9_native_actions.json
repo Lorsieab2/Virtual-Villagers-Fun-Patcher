@@ -584,7 +584,7 @@
     },
     "companion_builder": {
       "path": "scripts/build_vv5_task9_origins_dll.ps1",
-      "source_text_sha256": "D6DCF6602C7870E6548091C42C589F652152A1A6F0BE4E863D6A54D7571BAF06"
+      "source_text_sha256": "22F8FC2376893213ED33BC9E8E63DC6D8279768A4F6B555AA586F48666BABB5F"
     },
     "individual_reference": {
       "path": "src/vv5_individual_transactions.py",
@@ -852,5 +852,5 @@
       }
     ]
   },
-  "task9_map_canonical_sha256": "C03F2DAEC700D9BAF7B8E4DD62F5ED0EF14C9B1F9396F313C38E2F39A5F2501F"
+  "task9_map_canonical_sha256": "98AB6917060D09FB6CF683E590E3245E3F886C5B424B1B91FEA44FA97885CDC3"
 }

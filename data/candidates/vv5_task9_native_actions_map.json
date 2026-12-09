@@ -34,7 +34,7 @@
     },
     "companion_builder": {
       "path": "scripts/build_vv5_task9_origins_dll.ps1",
-      "source_text_sha256": "D6DCF6602C7870E6548091C42C589F652152A1A6F0BE4E863D6A54D7571BAF06"
+      "source_text_sha256": "22F8FC2376893213ED33BC9E8E63DC6D8279768A4F6B555AA586F48666BABB5F"
     },
     "individual_reference": {
       "path": "src/vv5_individual_transactions.py",

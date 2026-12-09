@@ -16,7 +16,7 @@ $nativeRoot = Join-Path $projectRoot "native\vvfp_story_upgrades"
 $sharedRoot = Join-Path $projectRoot "native\shared"
 $sdkRoot = "C:\Program Files (x86)\Windows Kits\10"
 $sdkVersion = "10.0.26100.0"
-$vsTools = "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.51.36231"
+$vsTools = "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.52.37025"
 $work = Join-Path $env:TEMP ("vvfp_ct_" + [guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Path $work | Out-Null
 $out = Join-Path $work "vvfp_custom_titles_harness.exe"

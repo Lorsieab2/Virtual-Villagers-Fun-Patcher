@@ -38,7 +38,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import vv_cie_graph as cg  # noqa: E402
 import vv_village_scores as scores  # noqa: E402
 
-CL = Path(r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.51.36231\bin\Hostx64\x86\cl.exe")
+CL = Path(r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.52.37025\bin\Hostx64\x86\cl.exe")
 NATIVE = ROOT / "native" / "vvfp_village_solidarity"
 STORY = ROOT / "native" / "vvfp_story_upgrades"
 

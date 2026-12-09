@@ -362,7 +362,7 @@ class CopyPlayerSlotCarriesTheLongNames(unittest.TestCase):
 
 
 CF_HARNESS = ROOT / "scripts" / "build_colour_harness.ps1"
-CL = Path(r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.51.36231\bin\Hostx64\x86\cl.exe")
+CL = Path(r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.52.37025\bin\Hostx64\x86\cl.exe")
 
 
 def run_colour_harness(*args: str) -> str:

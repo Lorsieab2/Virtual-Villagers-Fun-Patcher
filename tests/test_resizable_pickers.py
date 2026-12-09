@@ -46,7 +46,7 @@ import test_story_outcomes as so  # noqa: E402
 from story_outcome_tables import plain  # noqa: E402
 
 NATIVE = ROOT / "native"
-VS_CL = Path(r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.51.36231"
+VS_CL = Path(r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.52.37025"
              r"\bin\Hostx64\x86\cl.exe")
 
 # The companions that make dialogs of their own, and the DLLs built from them.
