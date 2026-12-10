@@ -10,7 +10,7 @@
   "dependencies": [],
   "behavior_changes": [
     "The process is made system DPI aware before WinMain (SetProcessDpiAwarenessContext, else SetProcessDPIAware), so the window and full screen are the screen's real pixels; the game's SDL_CreateWindow import opens the window at 1024x768 times the system DPI / 96.",
-    "The frame routine 0x4046F0 hands SDL its 800x600 picture with SDL_UpdateTexture, then SDL_RenderClear, SDL_RenderCopy and SDL_RenderPresent through the game's imports. The companion's SDL_UpdateTexture also copies the picture into a texture of its own Direct3D 9Ex device on the game's window (SDL's texture is still updated); SDL_RenderClear and SDL_RenderCopy return at once; SDL_RenderPresent draws the edge-directed 2x scaler (twice, 4x, when the picture is shown more than twice its size), a Catmull-Rom fit to the window (black bars, or stretched with \"stretch\" in VVFP Sharp Picture.txt) and presents. The GPU time is measured (timestamp queries); over 20 ms on average over 60 frames the filter steps down to 2x for the session.",
+    "The frame routine 0x4046F0 hands SDL its 800x600 picture with SDL_UpdateTexture, then SDL_RenderClear, SDL_RenderCopy and SDL_RenderPresent through the game's imports. The companion's SDL_UpdateTexture copies the picture into a texture of its own Direct3D 9Ex device on the game's window, through system-memory textures used in turn (UpdateTexture); SDL's own texture is given the latest picture only when the filter stops (SDL does not draw while it runs); a picture identical to the last one is neither uploaded nor drawn again (drawn again after any SDL window event and every 60 frames); a new window size resizes the swap chain with ResetEx, keeping every shader, texture and render target; SDL_RenderClear and SDL_RenderCopy return at once; SDL_RenderPresent draws the edge-directed 2x scaler (twice, 4x, when the picture is shown more than twice its size), a Catmull-Rom fit to the window (black bars, or stretched with \"stretch\" in VVFP Sharp Picture.txt) and presents. The GPU time is measured (timestamp queries); over 20 ms on average over 60 frames the filter steps down to 2x for the session.",
     "SDL's event filter (SDL_SetEventFilter) drops a left/right/middle press on a black bar and its release. VVFP Fullscreen Mouse.dll (Fix Vanilla Bugs) asks VvfpSharpPictureRect for the picture's rectangle while the filter draws, so SDL_GetMouseState and the pointer warp map to the picture in bars and stretch."
   ],
   "explicit_non_changes": [
@@ -22,7 +22,7 @@
     {
       "source": "assets/sharp_picture/VVFP Sharp Picture.dll",
       "destination": "VVFP Sharp Picture.dll",
-      "sha256": "629460022B4BB7B8ADE11A2BE44071693775A3F5B093165403A34ADDD4F5B864"
+      "sha256": "B965E2C017CF86F9008D7E884B466CF5C375D64C56C6C34ED6235B6CC8C3DC52"
     }
   ],
   "patches": []

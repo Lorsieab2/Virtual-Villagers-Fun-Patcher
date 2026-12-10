@@ -13,8 +13,9 @@
        full screen are the screen's real pixels; the game's window opens at 1024x768 times the Windows scaling
        (its SDL_CreateWindow import; New Believers' own size, now for every game), as big on the screen as New
        Believers' window was.
-     * Its SDL_UpdateTexture import also copies the finished picture into a texture of a Direct3D 9Ex device of
-       our own on the game's window; SDL_RenderClear and SDL_RenderCopy then do nothing and SDL_RenderPresent
+     * Its SDL_UpdateTexture import copies the finished picture into a texture of a Direct3D 9Ex device of our own
+       on the game's window (through system-memory copies used in turn, so the game never waits for the GPU there);
+       SDL_RenderClear and SDL_RenderCopy then do nothing and SDL_RenderPresent
        draws the picture with our filter and presents it: the edge-directed 2x scaler (twice, 4x, when the screen
        is more than twice the picture), then a Catmull-Rom fit to the window -- black bars at the sides
        (default), or stretched to fill ("VVFP Sharp Picture.txt" beside it says "stretch").  The GPU time of each
@@ -23,8 +24,16 @@
      * A click on a black bar does nothing (SDL's event filter drops the press and its release).  Where the mouse
        is in the game's picture is "VVFP Fullscreen Mouse.dll"'s work (Fix Vanilla Bugs); it asks this companion
        for the picture's rectangle (VvfpSharpPictureRect) while the filter draws, so bars and stretch both map.
-     * Any Direct3D failure: the filter stops for the session and SDL draws as before (its texture is kept
-       up to date every frame).
+     * Any Direct3D failure: the filter stops for the session and SDL draws as before (its texture is given the
+       game's latest picture first).
+     * SPEED (the owner, 2026-12-10: lag with popups and changing screens; "cache all the graphics once and load
+       once at runtime").  Everything is made once, when the first picture is shown: the device, the shaders
+       (compiled into this DLL at build time), the textures and render targets; a new window size only resizes the
+       swap chain (ResetEx keeps them all), and the fit's kernels are worked out once per window size.  A picture
+       the same as the last one, byte for byte, is not uploaded or drawn again: the window already shows it (drawn
+       again after any window event, and once every SP_REDRAW_FRAMES frames).  Popups and menus that stop the
+       game's animation therefore cost almost nothing.  SDL's own texture is not updated while this filter draws
+       (SDL does not draw then; its upload took 2-6 ms a frame).  What is shown is unchanged, pixel for pixel.
 
    ALL OR NONE.  Installed only when SDL2.dll is loaded and reports 2.0.3, the game's frame routine calls its
    SDL_UpdateTexture, SDL_RenderClear, SDL_RenderCopy and SDL_RenderPresent imports in that order, those imports and
@@ -100,6 +109,19 @@ static int g_stages = 2;        /* 2 = the edge-directed 2x twice (4x), 1 = once
 static int g_frame_ready;       /* a picture was uploaded since the device was made */
 static unsigned char g_dropped[8];   /* a press on a bar was dropped: drop its release too (per button) */
 
+/* An unchanged picture is not drawn again: the window still shows it.  g_last is the picture last uploaded;
+   g_unchanged says this frame's picture is the same, byte for byte; g_shown says the window shows the last upload
+   at the current size; g_since_drawn counts the frames since the last draw (drawn again at SP_REDRAW_FRAMES all the
+   same); g_expose is set by any window event of SDL's (shown, exposed, moved, resized, restored ...). */
+#define SP_REDRAW_FRAMES 60
+static unsigned char *g_last;
+static int g_unchanged, g_shown, g_since_drawn;
+static volatile LONG g_expose;
+/* SDL's own texture is not updated while our device draws (SDL does not draw then): g_sdl_stale says g_last is newer
+   than it; sp_fail gives it g_last before SDL draws again. */
+static void *g_sdl_texture;
+static int g_sdl_stale;
+
 /* Direct3D */
 static IDirect3D9Ex *g_d3d;
 static IDirect3DDevice9Ex *g_dev;
@@ -107,6 +129,13 @@ static D3DPRESENT_PARAMETERS g_pp;
 static IDirect3DVertexShader9 *g_vs;
 static IDirect3DPixelShader9 *g_step1, *g_step2, *g_rows, *g_columns;
 static IDirect3DTexture9 *g_frame, *g_lattice2, *g_doubled2, *g_lattice4, *g_doubled4, *g_mid;
+/* The picture goes to g_frame through system-memory copies, used in turn (UpdateTexture): writing one never waits
+   for the GPU to finish with g_frame, as locking g_frame itself did. */
+#define SP_STAGES 3
+static IDirect3DTexture9 *g_staging[SP_STAGES];
+static int g_staging_next;
+static float g_kernel_rows[4], g_kernel_columns[4];   /* the fit's kernels for g_kernel_key (width, height, stages) */
+static int g_kernel_key[3] = {-1, -1, -1};
 static int g_mid_w, g_mid_h;
 static IDirect3DQuery9 *g_q_begin[SP_QUERIES], *g_q_end[SP_QUERIES], *g_q_disjoint[SP_QUERIES], *g_q_freq[SP_QUERIES];
 static int g_q_pending[SP_QUERIES], g_q_next;
@@ -242,6 +271,9 @@ int __stdcall VvfpSharpPictureRect(int *x, int *y, int *w, int *h) {
 static int __cdecl sp_filter(void *userdata, void *event) {
     unsigned int type = *(const unsigned int *)event;
     (void)userdata;
+    if (type == 0x200u) {   /* SDL_WINDOWEVENT: the next picture is drawn even if unchanged */
+        InterlockedExchange(&g_expose, 1);
+    }
     if (g_active && !g_stretch && (type == 0x401u || type == 0x402u)) {   /* SDL_MOUSEBUTTONDOWN / UP */
         unsigned char button = ((const unsigned char *)event)[16] & 7;
         int ex = *(const int *)((const unsigned char *)event + 20), ey = *(const int *)((const unsigned char *)event + 24);
@@ -278,6 +310,9 @@ static void sp_free_device(void) {
     SP_RELEASE(g_doubled2);
     SP_RELEASE(g_lattice2);
     SP_RELEASE(g_frame);
+    for (i = 0; i < SP_STAGES; ++i) {
+        SP_RELEASE(g_staging[i]);
+    }
     SP_RELEASE(g_columns);
     SP_RELEASE(g_rows);
     SP_RELEASE(g_step2);
@@ -287,11 +322,15 @@ static void sp_free_device(void) {
     SP_RELEASE(g_d3d);
 }
 
-/* The filter stops for the session: SDL draws (its texture is current). */
+/* The filter stops for the session: SDL draws, its texture first given the game's latest picture. */
 static void sp_fail(void) {
     g_failed = 1;
     InterlockedExchange(&g_active, 0);
     sp_free_device();
+    if (g_sdl_stale && g_sdl_texture != NULL && g_last != NULL) {
+        g_update_texture(g_sdl_texture, NULL, g_last, g_frame_w * 4);
+    }
+    g_sdl_stale = 0;
 }
 
 static int sp_target(int w, int h, D3DFORMAT format, IDirect3DTexture9 **texture) {
@@ -337,8 +376,14 @@ static int sp_make_device(int cw, int ch) {
         FAILED(IDirect3DDevice9_CreatePixelShader(dev, (const DWORD *)g_sp_fit_columns, &g_columns))) {
         return 0;
     }
-    if (FAILED(IDirect3DDevice9_CreateTexture(dev, g_frame_w, g_frame_h, 1, D3DUSAGE_DYNAMIC, D3DFMT_A8R8G8B8,
-                                              D3DPOOL_DEFAULT, &g_frame, NULL)) ||
+    for (i = 0; i < SP_STAGES; ++i) {
+        if (FAILED(IDirect3DDevice9_CreateTexture(dev, g_frame_w, g_frame_h, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_SYSTEMMEM,
+                                                  &g_staging[i], NULL))) {
+            return 0;
+        }
+    }
+    if (FAILED(IDirect3DDevice9_CreateTexture(dev, g_frame_w, g_frame_h, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT,
+                                              &g_frame, NULL)) ||
         !sp_target(2 * g_frame_w, 2 * g_frame_h, D3DFMT_A8R8G8B8, &g_lattice2) ||
         !sp_target(2 * g_frame_w, 2 * g_frame_h, D3DFMT_A8R8G8B8, &g_doubled2) ||
         !sp_target(4 * g_frame_w, 4 * g_frame_h, D3DFMT_A8R8G8B8, &g_lattice4) ||
@@ -503,20 +548,43 @@ static int sp_draw(void) {
     int cw, ch, fx, fy, fwid, fhei, stages, bw, bh, q;
     HRESULT hr;
     if (IsIconic(g_hwnd) || !sp_client(&cw, &ch)) {
+        g_shown = 0;
         return 1;   /* nothing to show */
     }
     if (g_dev != NULL && ((int)g_pp.BackBufferWidth != cw || (int)g_pp.BackBufferHeight != ch)) {
-        sp_free_device();   /* a new window size (full screen on or off, a resize): a device of the new size */
+        /* A new window size (full screen on or off, a resize): only the swap chain changes size.  Direct3D 9Ex keeps
+           the shaders, textures and render targets across ResetEx, so nothing is made again; the device is made
+           again only if ResetEx fails. */
+        int i;
+        g_pp.BackBufferWidth = cw;
+        g_pp.BackBufferHeight = ch;
+        if (FAILED(IDirect3DDevice9Ex_ResetEx(g_dev, &g_pp, NULL))) {
+            sp_free_device();
+        }
+        for (i = 0; i < SP_QUERIES; ++i) {
+            g_q_pending[i] = 0;
+        }
+        g_shown = 0;
     }
     if (g_dev == NULL) {
         if (!sp_make_device(cw, ch)) {
             return 0;
         }
         g_frame_ready = 0;
+        g_shown = 0;
     }
     if (!g_frame_ready) {
         return 1;   /* the next frame's picture is not uploaded yet */
     }
+    /* The same picture, already in the window at this size: nothing to draw.  Drawn again all the same after any
+       window event (SDL_WINDOWEVENT: shown, exposed, moved, restored ...) and every SP_REDRAW_FRAMES frames. */
+    if (InterlockedExchange(&g_expose, 0) != 0) {
+        g_shown = 0;
+    }
+    if (g_unchanged && g_shown && ++g_since_drawn < SP_REDRAW_FRAMES) {
+        return 1;
+    }
+    g_since_drawn = 0;
     dev = (IDirect3DDevice9 *)g_dev;
     sp_fit(cw, ch, &fx, &fy, &fwid, &fhei);
     /* 4x only when the picture is shown more than twice its size (and the GPU keeps up); else 2x */
@@ -562,11 +630,18 @@ static int sp_draw(void) {
     consts[1][1] = (float)g_frame_h;
     consts[1][2] = (float)(1 << stages);
     consts[1][3] = stages == 2 ? -1.5f : -0.5f;   /* the doubled lattice's quarter-pixel shift, undone */
-    sp_kernel(consts[2], fwid, g_frame_w, 1 << stages);
+    /* the fit's two kernels: worked out once for each window size and stage count, not every frame */
+    if (fwid != g_kernel_key[0] || fhei != g_kernel_key[1] || stages != g_kernel_key[2]) {
+        sp_kernel(g_kernel_rows, fwid, g_frame_w, 1 << stages);
+        sp_kernel(g_kernel_columns, fhei, g_frame_h, 1 << stages);
+        g_kernel_key[0] = fwid;
+        g_kernel_key[1] = fhei;
+        g_kernel_key[2] = stages;
+    }
+    memcpy(consts[2], g_kernel_rows, sizeof consts[2]);
     IDirect3DDevice9_SetPixelShaderConstantF(dev, 1, &consts[0][0], 3);
     sp_pass_to(g_rows, big, bw, bh, g_mid);
-    sp_kernel(consts[2], fhei, g_frame_h, 1 << stages);
-    IDirect3DDevice9_SetPixelShaderConstantF(dev, 3, &consts[2][0], 1);
+    IDirect3DDevice9_SetPixelShaderConstantF(dev, 3, g_kernel_columns, 1);
     if (FAILED(IDirect3DDevice9_GetBackBuffer(dev, 0, 0, D3DBACKBUFFER_TYPE_MONO, &back))) {
         IDirect3DDevice9_EndScene(dev);
         return 0;
@@ -587,6 +662,7 @@ static int sp_draw(void) {
     if (hr == D3DERR_DEVICELOST || hr == D3DERR_DEVICEHUNG || hr == D3DERR_DEVICEREMOVED || hr == D3DERR_OUTOFVIDEOMEMORY) {
         return 0;
     }
+    g_shown = hr == S_OK;   /* not S_PRESENT_OCCLUDED or S_PRESENT_MODE_CHANGED: then the next frame is drawn */
     sp_timing();
     return 1;
 }
@@ -616,24 +692,57 @@ static void *__cdecl sp_create_window(const char *title, int x, int y, int w, in
 }
 
 static int __cdecl sp_update_texture(void *texture, const void *rect, const void *pixels, int pitch) {
-    int result = g_update_texture(texture, rect, pixels, pitch);   /* SDL keeps a current picture, always */
+    size_t row = (size_t)g_frame_w * 4;
     if (g_active && g_frame != NULL && rect == NULL && pixels != NULL) {
         D3DLOCKED_RECT locked;
-        if (SUCCEEDED(IDirect3DTexture9_LockRect(g_frame, 0, &locked, NULL, D3DLOCK_DISCARD))) {
-            int y;
+        IDirect3DTexture9 *staging;
+        int y, same = g_last != NULL;
+        if (g_last == NULL) {
+            g_last = (unsigned char *)HeapAlloc(GetProcessHeap(), 0, row * g_frame_h);
+        }
+        if (g_last == NULL) {
+            sp_fail();   /* no room for the picture: SDL draws, as before */
+            return g_update_texture(texture, rect, pixels, pitch);
+        }
+        /* g_last: the game's latest picture (only the rows that changed are copied).  SDL's own texture is not
+           updated while our device draws (SDL does not draw then); sp_sdl_catch_up gives it this picture the
+           moment the filter stops, so SDL always draws the current picture. */
+        for (y = 0; y < g_frame_h; ++y) {
+            const unsigned char *from = (const unsigned char *)pixels + (size_t)y * pitch;
+            if (!same || memcmp(g_last + y * row, from, row) != 0) {
+                memcpy(g_last + y * row, from, row);
+                same = 0;
+            }
+        }
+        g_sdl_texture = texture;
+        g_sdl_stale = 1;
+        g_unchanged = same && g_frame_ready;
+        if (g_unchanged) {
+            return 0;   /* our texture already holds this picture */
+        }
+        staging = g_staging[g_staging_next];
+        g_staging_next = (g_staging_next + 1) % SP_STAGES;
+        if (SUCCEEDED(IDirect3DTexture9_LockRect(staging, 0, &locked, NULL, 0))) {
             for (y = 0; y < g_frame_h; ++y) {
                 memcpy((unsigned char *)locked.pBits + (size_t)y * locked.Pitch,
-                       (const unsigned char *)pixels + (size_t)y * pitch, (size_t)g_frame_w * 4);
+                       (const unsigned char *)pixels + (size_t)y * pitch, row);
             }
-            IDirect3DTexture9_UnlockRect(g_frame, 0);
+            IDirect3DTexture9_UnlockRect(staging, 0);
+        } else {
+            staging = NULL;
+        }
+        if (staging != NULL &&
+            SUCCEEDED(IDirect3DDevice9_UpdateTexture((IDirect3DDevice9 *)g_dev, (IDirect3DBaseTexture9 *)staging,
+                                                     (IDirect3DBaseTexture9 *)g_frame))) {
             g_frame_ready = 1;
         } else {
             /* The picture could not be uploaded: stop for the session, so SDL draws its own current picture
                rather than an old frame, or none (Codex, PR #901). */
             sp_fail();
         }
+        return 0;
     }
-    return result;
+    return g_update_texture(texture, rect, pixels, pitch);
 }
 
 static int __cdecl sp_render_clear(void *renderer) {
