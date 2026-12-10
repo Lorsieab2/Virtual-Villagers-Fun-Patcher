@@ -40,6 +40,8 @@ CONTROLS = {
     "heathen_stop_after_last", "heathen_fix_puzzles",
     # Sharp Full Screen Picture (AI 4K Filter)'s Settings window: black bars or stretch.
     "sharp_picture_fit",
+    # The Picture tab (each game's style and the AI 4K Filter's Strength; also in that Settings window).
+    "picture_styles",
     "skin_tone_preferred",
     "skin_tone_random",
     "skin_tone_twins",

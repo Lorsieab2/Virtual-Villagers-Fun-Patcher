@@ -764,6 +764,24 @@ and the candidate on show stays. Pick on until five are chosen. After the
 fifth pick, while the button says Done, an X brings back Select and Reject
 and shows a new candidate. Once the island has started there are no X
 buttons. Not yet seen in a running game.
+
+SHARP FULL SCREEN PICTURE (AI 4K FILTER) AND THE PICTURE TAB (ALL FIVE GAMES)
+
+Off by default; Owner's Defaults ticks it in every game with the AI 4K
+Filter at Strength 50. Use it with Fix Vanilla Bugs. It draws the game's
+picture sharp at your screen's own size, up to 4K. The row's Settings...
+button chooses black bars at the sides (the default) or stretch.
+The Picture tab chooses, for each game, how the picture looks:
+- AI 4K Filter (the default): the AI filter redraws the picture sharp and
+  smooth as you play.
+- Pixel-Sharp: each game pixel a crisp square block, the original art big.
+- Strength (AI 4K Filter): "Strength: lower keeps the original pixel art;
+  higher is smoother (more AI look)". 0 to 100 in steps of 5, 50 unless
+  moved (Default Patches and Owner's Defaults too). 0 looks like
+  Pixel-Sharp; 100 is the AI 4K Filter alone. The same slider is in the
+  row's Settings... window.
+Patch again after a change. Not yet seen in a running game.
+
 PICTURE STUDIO
 
 On the Tools tab, click Picture Studio... It draws villagers exactly as the

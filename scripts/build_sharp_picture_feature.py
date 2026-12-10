@@ -42,7 +42,9 @@ def description(game: int) -> str:
         "on a bar does nothing), or fills the whole screen if you choose stretch. When the computer's graphics "
         "cannot keep up, it switches to a lighter version of the filter by itself. How the picture looks is chosen "
         "for each game on the Picture tab: the AI 4K Filter (the default) or Pixel-Sharp (each game pixel a crisp "
-        "square block, the original art made big). **Use it with Fix Vanilla Bugs** (its "
+        "square block, the original art made big), and the AI 4K Filter's Strength, 0 to 100 (50 unless you move "
+        "it): lower keeps the original pixel art; higher is smoother (more AI look). **Use it with Fix Vanilla "
+        "Bugs** (its "
         "full screen mouse fix puts the mouse on the right spot of the sharp picture). **If the graphics card "
         "cannot run it, the game draws its picture as before.** **Not yet seen in a running game** (checked with "
         f"the game's own drawing code and the games' own SDL2.dll). The companion is \"{DLL_NAME}\"; it never writes "
@@ -73,7 +75,9 @@ def row(game: int, dll_sha: str) -> dict:
             "SDL_RenderCopy return at once; SDL_RenderPresent draws it with the picture kit (native/common/"
             "sharp_picture.h) on a Direct3D 9Ex device of its own on the game's window and presents: with "
             "Style=ai-4k (the default) the edge-directed 2x scaler (twice, 4x, when the picture is shown more than "
-            "twice its size) and a Catmull-Rom fit to the window, with Style=pixel-sharp each game pixel a "
+            "twice its size) and a Catmull-Rom fit to the window, mixed with Pixel-Sharp by its Strength "
+            "(lerp(pixel_sharp, ai4k, Strength / 100); Strength=0..100 in steps of 5, a missing or bad value 50), "
+            "with Style=pixel-sharp each game pixel a "
             "whole-number block blended only on its seams; black bars, or stretched with Stretch=1 (Sharp "
             "Picture.ini, [Sharp Picture], written by the patcher from the Picture tab and the Settings window). The GPU time is measured (timestamp queries); over 20 ms on average "
             "over 60 frames the filter steps down to 2x for the session.",
@@ -85,8 +89,8 @@ def row(game: int, dll_sha: str) -> dict:
             "No executable byte is patched and no byte of SDL2.dll: the companion changes six entries of the game's "
             "import table (SDL_CreateWindow and the four frame calls), only when SDL2.dll reports 2.0.3, the frame "
             "routine calls those imports in that order and they still hold SDL2.dll's own addresses; it draws only "
-            "with Direct3D 9Ex (the d3d9.dll SDL's own Direct3D renderer loaded, else the system's own from System32); "
-            "with Style=upscaled-art it starts \"Upscaled Art.dll\" beside it, when shipped, and no other DLL.",
+            "with Direct3D 9Ex (the d3d9.dll SDL's own Direct3D renderer loaded, else the system's own from System32) "
+            "and starts no other DLL.",
             "Any Direct3D failure stops the filter for the session and SDL draws the picture as before.",
             "Game files, art and saves are untouched; nothing is written (Sharp Picture.ini is only read).",
         ],

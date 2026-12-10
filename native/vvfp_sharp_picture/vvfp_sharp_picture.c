@@ -6,8 +6,10 @@
    THE PICTURE KIT.  The drawing itself is the picture kit's (native/common/sharp_picture.h and sharp_picture.hlsl,
    copied byte for byte from the Fish & Plant Tycoon Fix Patcher, which owns them; src/picture_kit/SHA256SUMS): the
    same Direct3D 9Ex device on the game's window in every patcher, and the Picture tab's styles (the owner,
-   2026-12-08/09): "AI 4K Filter" (the default), "Pixel-Sharp" and "Upscaled Art".  This file gives only what is
-   Virtual Villagers' own: the game's SDL 2.0.3 imports, the window, the clicks on the bars.
+   2026-12-08/09): "AI 4K Filter" (the default) and "Pixel-Sharp", and the AI 4K Filter's Strength (picture kit v5:
+   lerp(Pixel-Sharp, AI 4K Filter, Strength / 100), 50 the default).  Upscaled Art is not used (the owner,
+   2026-12-09: "cancel them. the filter is fine").  This file gives only what is Virtual Villagers' own: the game's
+   SDL 2.0.3 imports, the window, the clicks on the bars.
 
    WHAT THE GAME DOES.  Each frame its frame routine (A New Home 0x403830 ... New Believers 0x404680) hands SDL 2.0.3
    its finished picture (800x600, or 1024x768 in New Believers) with SDL_UpdateTexture, then SDL_RenderClear,
@@ -21,10 +23,9 @@
        Believers' window was.
      * Its SDL_UpdateTexture import also keeps a copy of the finished picture; SDL_RenderClear and SDL_RenderCopy
        then do nothing and SDL_RenderPresent draws the picture with the kit (sp_ready, sp_upload, sp_render) and
-       presents it.  The style and the fit are the Picture tab's and the row's Settings window's, in "Sharp
-       Picture.ini" beside this DLL ([Sharp Picture] Style=ai-4k|pixel-sharp|upscaled-art, Stretch=0|1; missing:
-       the AI 4K Filter with black bars).  With Style=upscaled-art the kit starts "Upscaled Art.dll" beside it
-       (sp_start_upscaled_art), which draws the game's art 4x on top of this filter (its fallback).
+       presents it.  The style, the Strength and the fit are the Picture tab's and the row's Settings window's, in
+       "Sharp Picture.ini" beside this DLL ([Sharp Picture] Style=ai-4k|pixel-sharp, Stretch=0|1, Strength=0..100;
+       read by the kit's sp_read_style; missing: the AI 4K Filter with black bars; a missing or bad Strength: 50).
      * A click on a black bar does nothing (SDL's event filter drops the press and its release).  Where the mouse
        is in the game's picture is "VVFP Fullscreen Mouse.dll"'s work (Fix Vanilla Bugs); it asks this companion
        for the picture's rectangle (VvfpSharpPictureRect) while the filter draws, so bars and stretch both map.
@@ -372,18 +373,18 @@ static void __cdecl sp_render_present(void *renderer) {
 
 /* ---- start -------------------------------------------------------------------------------------------------------- */
 
-/* "Sharp Picture.ini" beside this DLL (the patcher's folder): the Picture tab's style and the fit ("Stretch=1":
-   stretch to fill, else black bars).  Missing or unreadable: the AI 4K Filter with black bars.  Returns its path in
-   `ini` (for the kit's Upscaled Art), or 0 when it cannot be named. */
-static int sp_read_settings(wchar_t *ini, DWORD cap) {
+/* "Sharp Picture.ini" beside this DLL (the patcher's folder): the Picture tab's style and Strength (the kit's
+   sp_read_style reads both) and the fit ("Stretch=1": stretch to fill, else black bars).  Missing or unreadable: the
+   AI 4K Filter with black bars. */
+static void sp_read_settings(void) {
+    wchar_t ini[VVFP_PATCHER_FILES_PATH_CAP];
     sp_style = SP_STYLE_AI_4K;
     sp_stretch = 0;
-    if (vvfp_patcher_file_path_w(ini, cap, SP_SETTINGS_FILE) == 0) {
-        return 0;
+    if (vvfp_patcher_file_path_w(ini, VVFP_PATCHER_FILES_PATH_CAP, SP_SETTINGS_FILE) == 0) {
+        return;
     }
     sp_style = sp_read_style(ini);
     sp_stretch = GetPrivateProfileIntW(L"Sharp Picture", L"Stretch", 0, ini) == 1;
-    return 1;
 }
 
 static void sp_dpi_aware(void) {
@@ -416,8 +417,7 @@ void __stdcall VvfpStartup(int game, unsigned int shipped) {
     void **window_slot, **frame_slots[4];
     static const char *const FRAME_NAMES[4] = {"SDL_UpdateTexture", "SDL_RenderClear", "SDL_RenderCopy",
                                                "SDL_RenderPresent"};
-    wchar_t ini[VVFP_PATCHER_FILES_PATH_CAP];
-    int i, have_ini;
+    int i;
     (void)shipped;
     if (g_installed || game < 1 || game > 5) {
         return;
@@ -452,7 +452,7 @@ void __stdcall VvfpStartup(int game, unsigned int shipped) {
     }
     g_frame_w = SP_GAMES[game - 1].w;
     g_frame_h = SP_GAMES[game - 1].h;
-    have_ini = sp_read_settings(ini, VVFP_PATCHER_FILES_PATH_CAP);
+    sp_read_settings();
     sp_dpi_aware();
     g_create_window = (sp_create_window_fn)*window_slot;
     g_update_texture = (sp_update_texture_fn)*frame_slots[0];
@@ -465,11 +465,6 @@ void __stdcall VvfpStartup(int game, unsigned int shipped) {
     sp_set(frame_slots[2], (void *)sp_render_copy);
     sp_set(frame_slots[3], (void *)sp_render_present);
     g_installed = 1;
-    /* The Picture tab's Upscaled Art ("Style=upscaled-art"): the kit starts "Upscaled Art.dll" beside this DLL,
-       after these hooks, so it chains on them (nothing else of the game's loader changes). */
-    if (have_ini) {
-        sp_start_upscaled_art(ini);
-    }
 }
 
 BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID reserved) {

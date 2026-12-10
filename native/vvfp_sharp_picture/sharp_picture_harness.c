@@ -17,9 +17,12 @@
               in a window and in full screen; the picture's rectangle; a click on a black bar is dropped and one on
               the picture is not.  The pictures are written to <out prefix>.<state>.argb.
      refused  the frame routine of the mapped copy changed by one byte: nothing installed.
-   With "stretch" and/or "pixel-sharp", "Sharp Picture.ini" (Stretch=1, Style=pixel-sharp) is written in this
-   harness's patcher folder first (else it is removed: the AI 4K Filter with black bars).  With "pixel-sharp" the
-   picture is compared with a CPU reference of the kit's pixel_sharp shader (native/common/sharp_picture.hlsl).
+   With "stretch", "pixel-sharp" and/or "strength=<text>", "Sharp Picture.ini" (Stretch=1, Style=pixel-sharp,
+   Strength=<text>) is written in this harness's patcher folder first (else it is removed: the AI 4K Filter with
+   black bars).  With "pixel-sharp" the picture is compared with a CPU reference of the kit's pixel_sharp shader
+   (native/common/sharp_picture.hlsl).  "expect=<N>" (default 100): the AI 4K Filter's reference is
+   lerp(pixel_sharp, filter, N / 100), the Strength the kit should use (picture kit v5; a kit without Strength draws
+   the filter alone, 100).
 
    Prints "ok <check>" / "FAIL <check>" and "== N check(s), M failure(s) ==".  Exit code 0 only with no failure. */
 #include <windows.h>
@@ -233,7 +236,7 @@ static void pixel_sharp_reference(const vv4k_image *frame, vv4k_image *out, int 
 
 /* Run the game's frame routine a few times; compare the companion's picture with the CPU reference. */
 static void compare(const char *label, picture_fn picture, int game, const vv4k_image *frame, const char *prefix,
-                    int stretch, int pixel_sharp) {
+                    int stretch, int pixel_sharp, int expect) {
     static unsigned int buffer[4096 * 2400];
     int w = 0, h = 0, stages = 0, i, worst = 0, cw, ch;
     long long over = 0;
@@ -287,6 +290,27 @@ static void compare(const char *label, picture_fn picture, int game, const vv4k_
             vv4k_fit_catmull_rom(&x2, frame->width, frame->height, 2.0, -0.5, &reference, fx, fy, fw, fh);
             vv4k_free(&x2);
         }
+        if (!pixel_sharp && expect < 100) {
+            /* the Strength: lerp(pixel_sharp, filter, expect / 100) inside the picture (the bars stay black) */
+            vv4k_image sharp;
+            if (vv4k_alloc(&sharp, w, h) == 0) {
+                double t = expect / 100.0;
+                for (k = 0; k < w * h; ++k) {
+                    sharp.pixels[k] = 0xFF000000u;
+                }
+                pixel_sharp_reference(frame, &sharp, fx, fy, fw, fh);
+                for (k = 0; k < w * h; ++k) {
+                    unsigned int a = sharp.pixels[k], b = reference.pixels[k], v = 0xFF000000u;
+                    int c;
+                    for (c = 0; c < 24; c += 8) {
+                        double m = ((a >> c) & 0xFF) + (((double)((b >> c) & 0xFF)) - ((a >> c) & 0xFF)) * t;
+                        v |= (unsigned int)(int)floor(m + 0.5) << c;
+                    }
+                    reference.pixels[k] = v;
+                }
+                vv4k_free(&sharp);
+            }
+        }
     }
     for (i = 0; i < w * h; ++i) {
         unsigned int a = buffer[i], b = reference.pixels[i];
@@ -311,7 +335,8 @@ static void compare(const char *label, picture_fn picture, int game, const vv4k_
 
 static int run(int argc, char **argv) {
     char path[MAX_PATH * 2], desktop_unused[4];
-    int game, fixed, stretch = 0, pixel_sharp = 0, installed, fw, fh, dpi = 96, a;
+    int game, fixed, stretch = 0, pixel_sharp = 0, installed, fw, fh, dpi = 96, a, expect = 100;
+    const char *strength = NULL;
     HMODULE fix;
     startup_fn startup;
     installed_fn is_installed;
@@ -373,6 +398,12 @@ static int run(int argc, char **argv) {
     for (a = 8; a < argc; ++a) {
         stretch |= strcmp(argv[a], "stretch") == 0;
         pixel_sharp |= strcmp(argv[a], "pixel-sharp") == 0;
+        if (strncmp(argv[a], "strength=", 9) == 0) {
+            strength = argv[a] + 9;
+        }
+        if (strncmp(argv[a], "expect=", 7) == 0) {
+            expect = atoi(argv[a] + 7);
+        }
     }
     if (game < 1 || game > 5) {
         return 2;
@@ -395,12 +426,17 @@ static int run(int argc, char **argv) {
             lstrcpyW(slash + 1, L"Virtual Villagers Fun Patcher Files");
             CreateDirectoryW(folder, NULL);
             lstrcatW(folder, L"\\Sharp Picture.ini");
-            if (stretch || pixel_sharp) {
-                char text[160];
+            if (stretch || pixel_sharp || strength != NULL) {
+                char text[256];
                 HANDLE h = CreateFileW(folder, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
                 DWORD put;
                 sprintf_s(text, sizeof text, "[Sharp Picture]\r\nStyle=%s\r\nStretch=%d\r\n",
                           pixel_sharp ? "pixel-sharp" : "ai-4k", stretch ? 1 : 0);
+                if (strength != NULL && strlen(strength) < 64) {
+                    strcat_s(text, sizeof text, "Strength=");
+                    strcat_s(text, sizeof text, strength);
+                    strcat_s(text, sizeof text, "\r\n");
+                }
                 WriteFile(h, text, (DWORD)strlen(text), &put, NULL);
                 CloseHandle(h);
             } else {
@@ -488,7 +524,7 @@ static int run(int argc, char **argv) {
     *(int *)(g_surface + 0x10) = fw * 4;
     *(void **)(g_surface + 0x14) = frame.pixels;
 
-    compare("window", picture, game, &frame, argv[6], stretch, pixel_sharp);
+    compare("window", picture, game, &frame, argv[6], stretch, pixel_sharp, expect);
     {
         int x, y, w, h, cw, ch;
         char name[200];
@@ -511,7 +547,7 @@ static int run(int argc, char **argv) {
     ((void(__cdecl *)(void *, int, int))GetProcAddress(g_sdl, "SDL_SetWindowSize"))(
         window, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
     drain();
-    compare("screen", picture, game, &frame, argv[6], stretch, pixel_sharp);
+    compare("screen", picture, game, &frame, argv[6], stretch, pixel_sharp, expect);
     {
         int x, y, w, h;
         RECT client;
