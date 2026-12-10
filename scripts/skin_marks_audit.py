@@ -25,7 +25,9 @@ part shares: the near-white pixels the owner named as skin (owner_skin: VV2 man 
 headband man's pale specks and highlights) and the VV4 bald crowns toned at partial strength on tones 6-10
 (crown_shares; the owner, 2026-12-08: "sure A"), and the light forehead pixels the owner made skin
 (owner_foreheads; the owner, 2026-12-10: "the eye whites are already correct so the rest of the light pixels are
-skin"), which are counted only there.
+skin"), and the light pixels beside a VV4/VV5 eye made skin so each eye's white is a neat shape like the other
+eye mirrored (owner_eye_smears; the owner, 2026-12-10: "the right eye is not a neat circle like the left one. and
+the smeared eye too."), which are counted only there.
 
 Hair and cloth of a skin-like color cannot be told from skin by numbers alone; those were checked by eye against
 the owner's descriptions (docs/skin-tones/outfit-and-head-descriptions.md).
@@ -106,6 +108,16 @@ def owner_foreheads(game, stem, shape):
     return H.L.pixels(H.FOREHEADS, game, stem, shape)
 
 
+def owner_eye_smears(game, stem, shape):
+    """The light pixels beside a VV4/VV5 eye that the owner made skin so each eye's white is a neat shape like the
+    other eye mirrored (2026-12-10, of VV4 male_heads10 r20 f5: "fix this guy's eyes. the right one should be like
+    the left. same for all heads" and "i mean the right eye is not a neat circle like the left one. and the smeared
+    eye too."; the reviewed list SMEARS of scripts/skin_gate_eyes_vv45_2026_12_10.py).  Marked, they are counted
+    only here."""
+    import skin_gate_eyes_vv45_2026_12_10 as V
+    return V.L.pixels(V.SMEARS, game, stem, shape)
+
+
 def crown_shares(game, stem, folder, shape, cell, alpha=None):
     """The VV4 bald crowns toned at partial strength on tones 6-10 (the owner, 2026-12-08: "sure A";
     scripts/skin_gate_scalp_2026_12_08.py): the painted crown pixels (its CROWN_PIXELS, and nothing else of the
@@ -174,7 +186,7 @@ def sheet_maps(game, spec, folder):
     crowns = out["part shares"] & crown_shares(game, stem, folder, A.shape, (cw, ch))
     out["eye whites toned"] &= ~eyes
     out["part shares"] &= ~crowns
-    brows = owner_foreheads(game, stem, A.shape) & mask & (A > 0)
+    brows = (owner_foreheads(game, stem, A.shape) | owner_eye_smears(game, stem, A.shape)) & mask & (A > 0)
     for k in COUNTS:
         out[k] &= ~brows
     out[APPROVED] = eyes | crowns | brows

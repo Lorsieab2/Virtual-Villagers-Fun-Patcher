@@ -8,7 +8,10 @@ and part shares.  Two kinds of those pixels are the owner's own decisions, and t
   the VV3 headband man's pale specks and highlights, 2026-12-07 "Fix both");
 - the VV4 bald crowns toned at partial strength on tones 6-10 (2026-12-08, "sure A");
 - the light forehead pixels the owner made skin (2026-12-10, "the eye whites are already correct so the rest of the
-  light pixels are skin"; scripts/skin_gate_highlights_2026_12_10.py, FOREHEADS), never an eye white or an odd hue.
+  light pixels are skin"; scripts/skin_gate_highlights_2026_12_10.py, FOREHEADS), never an eye white or an odd hue;
+- the light pixels beside a VV4/VV5 eye made skin so each white is a neat shape like the other eye mirrored
+  (2026-12-10, "the right eye is not a neat circle like the left one. and the smeared eye too.";
+  scripts/skin_gate_eyes_vv45_2026_12_10.py, SMEARS).
 
 Every other toned eye white or part share still counts.  Needs the games' art (it skips on CI).
 """
@@ -31,13 +34,15 @@ except ImportError:          # pragma: no cover - the suite's optional picture t
     HAVE = False
 
 MARKS = ROOT / "assets" / "skin_tones" / "owner_edits"
-# (game, sheet): owner-approved pixels, as the gate of 2026-12-10 found them (with the foreheads of that day)
+# (game, sheet): owner-approved pixels, as the gate of 2026-12-10 found them (with the foreheads of that day, and the
+# VV4/VV5 eye smears of scripts/skin_gate_eyes_vv45_2026_12_10.py)
 APPROVED = {("vv2", "male_heads"): 25, ("vv2", "male_heads_old"): 4, ("vv2", "female_heads"): 2,
             ("vv2", "female_heads_old"): 5, ("vv3", "male_heads"): 30, ("vv3", "male_heads_old"): 20,
-            ("vv3", "female_heads_old"): 2, ("vv4", "male_heads00"): 6, ("vv4", "male_heads10"): 58,
-            ("vv4", "BigHeads00"): 10, ("vv4", "BigHeads10"): 305, ("vv5", "male_heads00"): 5,
-            ("vv5", "male_heads10"): 4, ("vv5", "female_heads00"): 1, ("vv5", "BigHeads00"): 15,
-            ("vv5", "BigHeads10"): 42}
+            ("vv3", "female_heads_old"): 2, ("vv4", "male_heads00"): 17, ("vv4", "male_heads10"): 78,
+            ("vv4", "female_heads00"): 11, ("vv4", "female_heads10"): 9,
+            ("vv4", "BigHeads00"): 53, ("vv4", "BigHeads10"): 333, ("vv5", "male_heads00"): 20,
+            ("vv5", "male_heads10"): 26, ("vv5", "female_heads00"): 11, ("vv5", "female_heads10"): 3,
+            ("vv5", "BigHeads00"): 70, ("vv5", "BigHeads10"): 78}
 
 
 @unittest.skipUnless(HAVE, "numpy, scipy or Pillow is missing")
