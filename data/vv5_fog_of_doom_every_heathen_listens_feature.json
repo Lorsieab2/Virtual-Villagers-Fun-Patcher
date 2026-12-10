@@ -29,7 +29,7 @@
     {
       "source": "assets/fog_listening/VVFP Fog Listening.dll",
       "destination": "VVFP Fog Listening.dll",
-      "sha256": "595FE1D2E2349B98F79523CDA9118BB6C940C239E1571F8B0571983BE8ED9901"
+      "sha256": "16D974E9157D0DF378C21CE37E0A2A1CC303DB99DB951C59DAC2EE4C51AFBCB7"
     }
   ],
   "patches": [],

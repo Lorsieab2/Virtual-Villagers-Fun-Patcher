@@ -22,7 +22,7 @@
     {
       "source": "assets/tech_gain/VVFP Tech Gain.dll",
       "destination": "VVFP Tech Gain.dll",
-      "sha256": "8D2940DC4B73280AA43C450D0FFBCC622DAD9A8DD06E413BB32A1A620C422457"
+      "sha256": "63753793F02D7A66241AE676ADFF4D7ADA34870E9AB02AE1211473D8CA6132E7"
     }
   ],
   "patches": [],

@@ -91,7 +91,7 @@
     },
     "task9_builder": {
       "path": "scripts/build_vv5_task9_native_actions.py",
-      "source_text_sha256": "A0BF23CB1A604271A714229900EFD18E11FDE328C7C3256AE89380F45D3193D3"
+      "source_text_sha256": "CCB275ED2C8AA730F58D4C80122F6AE0C4FC1EF3ECA6C9B3244F814F571FEAE0"
     },
     "task9_companion_c": {
       "path": "native/vv5_task9_origins/vv5_task9_origins.c",

@@ -78,17 +78,17 @@
     {
       "source": "assets/heathen_aging/VVFP Heathen Aging.dll",
       "destination": "VVFP Heathen Aging.dll",
-      "sha256": "9BAE97B0071AC7FC1F41A093ED78C8F623A8153436D76E008013E7CA0299D1C6"
+      "sha256": "B0CB0E10D7D60AF4E0E6676C5811A118E223AC0A369506C720CC4735A25F1171"
     },
     {
       "source": "assets/heathen_life/VVFP Heathen Life.dll",
       "destination": "VVFP Heathen Life.dll",
-      "sha256": "1C4600D1052C05FB314487190E567A8A921B8975FC81C65F1C1F7E6939A610FE"
+      "sha256": "9C8E1B4B2D72B504BBD354CC3F74CBA6C60F4D3667E0A19558CC6DB6189A8BD5"
     },
     {
       "source": "assets/heathen_mausoleum/VVFP Heathen Mausoleum.dll",
       "destination": "VVFP Heathen Mausoleum.dll",
-      "sha256": "8161DA9B18B63DCA0FB481D93DFD5A9C214AEB6B11B56BCFDE38A2421579C694"
+      "sha256": "685664B1400AD8255012030D67EB4FB27D25299C67FF43C48EE9154B677D1434"
     },
     {
       "source": "assets/heathen_aging/VVFP Heathen Tribe Evolution.txt",

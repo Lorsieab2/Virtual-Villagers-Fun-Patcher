@@ -22,12 +22,12 @@
     {
       "source": "assets/save_reset/VVFP Save Reset.dll",
       "destination": "VVFP Save Reset.dll",
-      "sha256": "2E18BC326CF7C2C8D11DE8AE8339D63B3E8A69377D6BC1D74169F02642BC6173"
+      "sha256": "F2824ECDE4C182581C3C43CB9CD79E0F6DC64A50C938FE7EAC56CAEB3462B88F"
     },
     {
       "source": "assets/head_look/VVFP Head Look.dll",
       "destination": "VVFP Head Look.dll",
-      "sha256": "719F728169BA309CCF39D4028B3845BAB7CF3C8F5822CBF35B7D86A5AA3AE9FB"
+      "sha256": "5FA09A36622AF0EA200DCDD64509C1FE79C0F81581B27C40F556989954F31AB0"
     },
     {
       "source": "assets/origins/mask_atlas.png",
