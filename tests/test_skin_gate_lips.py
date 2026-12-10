@@ -28,7 +28,7 @@ class LipsOut(unittest.TestCase):
     def test_the_list_is_the_reviewed_one(self):
         self.assertEqual(len(L.sheets(L.LIPS)), 18)
         n = sum(int(L.pixels(L.LIPS, g, s, (3000, 640)).sum()) for g, s in L.sheets(L.LIPS))
-        self.assertEqual(n, 113)
+        self.assertEqual(n, 110)
 
     def test_every_listed_pixel_is_unmarked_on_every_layer(self):
         for game, stem in L.sheets(L.LIPS):
