@@ -76352,6 +76352,146 @@
    "notes": "a patcher window"
   },
   {
+   "stem": "vvfp.gui/picture.intro",
+   "english": "How each game's picture looks when Sharp Full Screen Picture is ticked and the window is bigger than the game. Patch again after a change.",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "the Picture tab (the text at its top)",
+   "notes": "a patcher window"
+  },
+  {
+   "stem": "vvfp.gui/picture.strength",
+   "english": "Strength: lower keeps the original pixel art; higher is smoother (more AI look)",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "the Picture tab and Sharp Full Screen Picture's Settings window (beside the slider)",
+   "notes": "a patcher window"
+  },
+  {
+   "stem": "vvfp.gui/picture.style_ai_4k",
+   "english": "AI 4K Filter: The game's picture redrawn sharp and smooth by the AI 4K Filter as you play (the default).",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "the Picture tab (a picture style)",
+   "notes": "a patcher window"
+  },
+  {
+   "stem": "vvfp.gui/picture.style_pixel_sharp",
+   "english": "Pixel-Sharp: Each game pixel a crisp square block, only the seams softened: the original art, big.",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "the Picture tab (a picture style)",
+   "notes": "a patcher window"
+  },
+  {
+   "stem": "vvfp.gui/picture.preview_label",
+   "english": "Preview: what the game will look like with these settings",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "the Picture tab's live preview",
+   "notes": "a patcher window"
+  },
+  {
+   "stem": "vvfp.gui/picture.preview_zoom_1x",
+   "english": "1x",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "the Picture tab's live preview",
+   "notes": "a patcher window"
+  },
+  {
+   "stem": "vvfp.gui/picture.preview_zoom_2x",
+   "english": "2x",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "the Picture tab's live preview",
+   "notes": "a patcher window"
+  },
+  {
+   "stem": "vvfp.gui/picture.preview_note_fallback",
+   "english": "The game's pictures could not be read (choose its vanilla folder), so a test picture is shown.",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "the Picture tab's live preview",
+   "notes": "a patcher window"
+  },
+  {
+   "stem": "vvfp.gui/picture.preview_note_slow",
+   "english": "A smaller preview: this Python has no numpy (pip install numpy for a bigger one).",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "the Picture tab's live preview",
+   "notes": "a patcher window"
+  },
+  {
+   "stem": "vvfp.gui/picture.preview_error",
+   "english": "The preview could not be drawn: {error}",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "the Picture tab's live preview ({error} is the reason, in English)",
+   "notes": "a patcher window"
+  },
+  {
    "stem": "vvfp.shared/skin_tone.VVFP_SKIN_LABEL_TEXT.s0",
    "english": "Skin tone:",
    "games": [

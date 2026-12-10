@@ -240,8 +240,12 @@ PATCHER_SETTINGS: frozenset[str] = frozenset({
     "VVFP Heathen Tribe Births.txt",
     "VVFP Heathen Arrivals.txt",
     "VVFP Heathen Options.txt",
-    # Sharp Full Screen Picture (AI 4K Filter)'s Settings window (src/vv_fun_patcher.py _write_sharp_picture_choice):
-    # "bars" or "stretch", beside "VVFP Sharp Picture.dll".
+    # Sharp Full Screen Picture (AI 4K Filter): the Picture tab's style and the Settings window's fit (src/
+    # vv_fun_patcher.py _write_sharp_picture_choice; the picture kit's styles.ini_text), beside "VVFP Sharp
+    # Picture.dll".
+    "Sharp Picture.ini",
+    # ...an older patcher's file for the fit ("bars" or "stretch"): no longer written, still classified so a re-patch
+    # over an older build drops it.
     "VVFP Sharp Picture.txt",
     # Skin Tones' preferred skin tone (src/vv_fun_patcher.py _write_skin_tone_choice), beside "VVFP Skin Tones.dll".
     "VVFP Skin Tones.txt",

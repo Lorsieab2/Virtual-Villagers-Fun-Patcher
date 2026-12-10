@@ -53,10 +53,9 @@ def _owner_keeps_off(patch_id: str) -> bool:
             # off everywhere, Owner's Defaults too (Content Notes is ticked there).
             or "_island_event_filter_f" in patch_id or patch_id.endswith("_island_events_any_time")
             # The owner (2026-12-07): No Racing or Jumping Contest "is off in owners defaults".
-            or patch_id.endswith("_no_racing_or_jumping_contest")
-            # The owner (2026-12-08): "Turn the 4k filter off in defaults and in owners defaults for all games
-            # please. But keep the big windows patch".
-            or patch_id.endswith("_sharp_picture"))
+            or patch_id.endswith("_no_racing_or_jumping_contest"))
+    # (Sharp Full Screen Picture (AI 4K Filter) is ticked: the owner, 2026-12-09, "turn it on at 50% strength in
+    # owners defaults".)
 
 
 class OwnersDefaultsTests(unittest.TestCase):
@@ -99,6 +98,20 @@ class OwnersDefaultsTests(unittest.TestCase):
         body = body[:body.index("\n    def ")]
         self.assertIn("owners_default_fun_patch_selection(patch_id)", body)
         self.assertIn("self._fun_patch_changed()", body)
+
+    def test_the_ai_4k_filter_is_on_at_strength_50(self):
+        """The owner (2026-12-09): "turn it on at 50% strength in owners defaults" -- Sharp Full Screen Picture (AI
+        4K Filter) ticked in all five games, the AI 4K Filter style, Strength 50; Big Game Window stays on."""
+        for game in range(1, 6):
+            with self.subTest(game=game):
+                self.assertTrue(owners_default_fun_patch_selection(f"vv{game}_sharp_picture"))
+        for game in range(1, 5):
+            self.assertTrue(owners_default_fun_patch_selection(f"vv{game}_big_window"))
+        source = GUI.read_text(encoding="utf-8")
+        body = source[source.index("def _owners_default_fun_patches("):]
+        body = body[:body.index("\n    def ")]
+        self.assertIn("App._set_picture_styles(self, {})", body)       # the AI 4K Filter in every game
+        self.assertIn("App._set_picture_strengths(self, {})", body)    # Strength 50 in every game
 
 
 if __name__ == "__main__":
