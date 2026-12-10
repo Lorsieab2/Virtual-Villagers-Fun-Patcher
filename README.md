@@ -116,8 +116,6 @@ A full release. **Patch your games again** to get the new patches and pictures (
 
 **Not yet seen in a running game:** the AI 4K Filter and Big Game Window in the four older games, the replacement slider, the Heathen rules, jobs and timers (the December 6 rules too), No Racing or Jumping Contest, All Children Collect a Dropped-On Item, the graves' masks, Recharge God Powers, Polish the Tribute Statue, the healers' fix, the 256 Villagers limit, the long-folder fix, the Mausoleum's two-line names, the twins and triplets sliders, the new log records, the beach tag, the Burweed choices, Skin Tones for Everyone, each held baby's own tone, and the Origins Upgrades button grid.
 
-**Known and being fixed next** (an update in place will follow): on some men's heads the lips take the skin tone on the darker tones (for example a bald man in New Believers), and a few small light specks are left on bare feet, limbs and some hairlines on the darker tones.
-
 ### Updated in place
 
 v1.35.103 was updated in place (the version number stays the same). **Patch your games again** to get it.
@@ -127,6 +125,7 @@ v1.35.103 was updated in place (the version number stays the same). **Patch your
 - **Owner's Defaults turns on the AI 4K Filter at 50% strength** (all five games; the owner: "turn it on at 50% strength in owners defaults"): Owner's Defaults now ticks Sharp Full Screen Picture (AI 4K Filter) in every game, with the AI 4K Filter at Strength 50. Default Patches still leaves it off. Big Game Window stays on in both. **Use it with Fix Vanilla Bugs.**
 - **A live preview** under each game's style and Strength on the Picture tab (the owner: "include a mockup pic so the user can see in realtime how the different filter settings affect that pic"): the game's own Villager Details screen with a villager on it, drawn from your game folder chosen on the All Games tab (only read), close up on the villager's face at 1x or 2x and redrawn a moment after each change. Without a game folder it shows a test picture. With numpy installed the preview is bigger; without it a smaller preview is drawn.
 - The drawing is the same in every patcher (the picture kit shared with the Fish & Plant Tycoon Fix Patcher). Not yet seen in a running game.
+- **Skin Tones: lips keep their color, and the small light specks are gone** (all five games): on the darker tones some heads' lips took the skin tone, so a mouth could almost vanish (for example a bald man in New Believers); now the lips keep their own color and stand out on every tone, as in the game's art. The small light specks left on bare feet, hands, limbs and some foreheads and hairlines on the darker tones now take the tone too, and so does every other light pixel on the foreheads (the hairline, between the brows, the bridge of the nose); the eye whites stay as they were. Patch again to get them.
 
 ## What's new in v1.35.102
 
