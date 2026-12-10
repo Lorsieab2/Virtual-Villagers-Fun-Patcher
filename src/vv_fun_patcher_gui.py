@@ -56,10 +56,12 @@ import vv_stew_recipes_window
 import vv_skin_tones_window
 import vv_cie_library_window
 import vv_player_events_ui
+import vv_picture_preview
 import vv_picture_studio
 import vv_unicode_font
 import vv_tool_fonts
 from vv_tree_editor_tools import scrollable_frame
+from picture_kit import filter_preview
 from picture_kit import styles as picture_styles
 from vv_scrollbars import fill_or_keep_width, horizontal_bar, page_width, scroll_sideways, scrolled_listbox, shifted
 
@@ -290,6 +292,7 @@ PICTURE_GAMES = (("vv1", "A New Home"), ("vv2", "The Lost Children"), ("vv3", "T
 # (Default Patches and Owner's Defaults 50 too), on the Picture tab and in the row's Settings window; written as
 # "Strength=" into "Sharp Picture.ini" (src/vv_fun_patcher.py sharp_picture_ini_text).
 SHARP_PICTURE_STRENGTH_LABEL = picture_styles.STRENGTH_LABEL
+PICTURE_STRENGTH_WIDGET = "picture_strength"     # the Strength slider's Tk name (not a difficulty slider)
 
 
 def saved_picture_styles(data: dict) -> dict[str, str]:
@@ -2296,6 +2299,7 @@ class App(tk.Tk):
         # The long "Check logs automatically" label wraps, so the "?" beside
         # it stays inside the window.
         style.configure("Wrapped.TCheckbutton", wraplength=760)
+        style.configure("Picture.TRadiobutton", wraplength=380)     # the Picture tab's styles, beside the preview
         self.content_canvas = tk.Canvas(
             viewport,
             background=style.lookup("TFrame", "background"),
@@ -3203,23 +3207,83 @@ class App(tk.Tk):
         at once and written beside the companion at the next patch (the fit, black bars or stretch, stays in the
         row's Settings window)."""
         ttk.Label(tab, text=gui_text(PICTURE_TAB_INTRO), wraplength=860, justify="left").pack(anchor="w", pady=(0, 8))
+        # One page per game: its style and Strength, and beside them the picture kit's live preview of the game's own
+        # Villager Details screen (vv_picture_preview), drawn from the game folder chosen on the All Games tab.
+        games = ttk.Notebook(tab)
+        games.pack(fill="both", expand=True)
+        self.picture_previews = {}
+        self.picture_preview_pages = {}
         for game, title in PICTURE_GAMES:
-            box = ttk.LabelFrame(tab, text=f"Virtual Villagers - {title}", padding=8)
-            box.pack(fill="x", pady=(0, 8))
+            page = ttk.Frame(games, padding=8)
+            games.add(page, text=title)
+            box = ttk.LabelFrame(page, text=f"Virtual Villagers - {title}", padding=8)
+            box.pack(side="left", fill="y", anchor="n", padx=(0, 10))
             for value, label, about in PICTURE_STYLES:
-                ttk.Radiobutton(box, text=gui_text(f"{label}: {about}"), value=value,
+                ttk.Radiobutton(box, text=gui_text(f"{label}: {about}"), value=value, style="Picture.TRadiobutton",
                                 variable=self.picture_style_vars[game], command=self._save_settings).pack(anchor="w")
             self._build_picture_strength(box, game)
+            pane = filter_preview.PreviewPane(
+                page, lambda folder, game=game: vv_picture_preview.preview_scene(game, folder),
+                lambda game=game: (App._picture_styles(self)[game], App._picture_strengths(self)[game],
+                                   App._sharp_picture_fit(self) == "stretch"),
+                lambda game=game: App._picture_preview_folder(self, game))
+            pane.pack(side="left", anchor="n")
+            self.picture_previews[game] = pane
+            self.picture_preview_pages[game] = page
+        self.picture_games_notebook = games
         self._help_button(tab, "picture_styles").pack(anchor="w", pady=(4, 0))
+        games.bind("<<NotebookTabChanged>>", lambda _event: self._picture_preview_changed())
+        tab.master.bind("<<NotebookTabChanged>>", lambda _event: self._picture_preview_changed(), add="+")
+        self.picture_tab = tab
+        for game, _title in PICTURE_GAMES:
+            for variable in (self.picture_style_vars[game], self.picture_strength_vars[game],
+                             self.all_folder_vars.get(game)):
+                if variable is not None:
+                    variable.trace_add("write", lambda *_args: self._picture_preview_changed())
+        self.sharp_picture_fit_var.trace_add("write", lambda *_args: self._picture_preview_changed())
+
+    def _picture_preview_folder(self, game: str) -> str:
+        """The game folder the preview reads (read only): the All Games tab's folder for the game, else the One
+        Game tab's when it is this game."""
+        variable = (getattr(self, "all_folder_vars", None) or {}).get(game)
+        text = variable.get().strip() if variable is not None else ""
+        if text:
+            return text
+        title = dict(PICTURE_GAMES).get(game, "")
+        try:
+            exe = self.exe_var.get().strip()
+            identified = self.game_var.get().strip()
+        except (AttributeError, tk.TclError):
+            return ""
+        if exe and title and identified.endswith(title):
+            path = Path(exe)
+            return str(path.parent if path.suffix.lower() == ".exe" else path)
+        return ""
+
+    def _picture_preview_changed(self) -> None:
+        """Redraws the preview of the game page shown, only while the Picture tab is in front (each draw is about a
+        second; the kit waits 150 ms after the last change)."""
+        games = getattr(self, "picture_games_notebook", None)
+        if games is None:
+            return
+        try:
+            if str(self.picture_tab.master.select()) != str(self.picture_tab):
+                return
+            shown = str(games.select())
+        except tk.TclError:
+            return
+        for game, page in self.picture_preview_pages.items():
+            if str(page) == shown:
+                self.picture_previews[game].changed()
 
     def _build_picture_strength(self, parent, game: str) -> None:
         """A game's AI 4K Filter Strength: a slider 0-100 in steps of 5 (the same variable on the Picture tab and in
         the row's Settings window), saved as it moves."""
         line = ttk.Frame(parent)
         line.pack(fill="x", pady=(4, 0))
-        ttk.Label(line, text=gui_text(SHARP_PICTURE_STRENGTH_LABEL), wraplength=420, justify="left").pack(
+        ttk.Label(line, text=gui_text(SHARP_PICTURE_STRENGTH_LABEL), wraplength=260, justify="left").pack(
             side="left", padx=(0, 6))
-        tk.Scale(line, variable=self.picture_strength_vars[game], orient="horizontal",
+        tk.Scale(line, name=PICTURE_STRENGTH_WIDGET, variable=self.picture_strength_vars[game], orient="horizontal",
                  from_=SHARP_PICTURE_STRENGTH_MIN, to=SHARP_PICTURE_STRENGTH_MAX,
                  resolution=SHARP_PICTURE_STRENGTH_STEP, length=200, showvalue=True,
                  command=lambda _value: self._save_settings()).pack(side="left")

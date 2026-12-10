@@ -13,6 +13,9 @@ $outputRoot = Join-Path $projectRoot "assets\sharp_picture"
 $sdkRoot = "C:\Program Files (x86)\Windows Kits\10"
 $sdkVersion = "10.0.26100.0"
 $vsTools = "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.52.37025"
+if (-not (Test-Path $vsTools)) {   # another MSVC: the newest installed one
+    $vsTools = (Get-ChildItem (Split-Path $vsTools) -Directory | Sort-Object { [version]$_.Name } | Select-Object -Last 1).FullName
+}
 $fxc = Join-Path $sdkRoot "bin\$sdkVersion\x86\fxc.exe"
 $commonRoot = Join-Path $projectRoot "native\common"
 

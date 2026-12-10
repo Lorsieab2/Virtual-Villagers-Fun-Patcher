@@ -250,7 +250,10 @@ def walk(w):
         yield from walk(c)
 
 # Every slider is on the Difficulty Sliders page (the owner, 2026-11-18), none on the main page.
-result = {"main_scales": sum(isinstance(w, tkinter.Scale) for w in walk(app))}
+# The Picture tab's AI 4K Filter Strength sliders (one per game) are picture settings, not difficulty sliders.
+strength = [w for w in walk(app) if isinstance(w, tkinter.Scale) and w.winfo_name() == "picture_strength"]
+result = {"main_scales": sum(isinstance(w, tkinter.Scale) for w in walk(app)) - len(strength),
+          "strength_scales": len(strength)}
 app._open_difficulty_sliders()
 app.update()
 page = app._difficulty_sliders_dialog
@@ -347,6 +350,7 @@ class WindowTests(unittest.TestCase):
         wanted = [f"vv{game}{spec[3]}" for game in range(1, 6) for spec in gui.DIFFICULTY_SLIDERS
                   if f"vv{game}{spec[3]}" in public]
         self.assertEqual(self.result["main_scales"], 0, "no slider left on the main page")
+        self.assertEqual(self.result["strength_scales"], 5, "one AI 4K Filter Strength slider per game")
         self.assertEqual(sorted(pid for pid, _state in self.result["page_rows"]), sorted(wanted))
         self.assertEqual(self.result["page_scales"], len(wanted))
         # A fresh settings file ticks the defaults: a slider whose patch is off there is greyed out.
