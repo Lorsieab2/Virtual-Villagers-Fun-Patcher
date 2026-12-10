@@ -14,9 +14,15 @@ HIGHLIGHTS  bodies, limbs, hands and feet, and a few cheeks: a group of up to 6 
 SPECKS      VV4/VV5 big heads: a lone light pixel (OKLab L 0.85 or more) with 6 or more of its 8 neighbors marked and
             no eye white beside it, on the forehead, the hairline, between the brows or on the nose.  Pixels by an
             eye, a brow, eye shadow, the lips, a headband or the face's edge were left out (the eyelid line stays as
-            drawn; the VV4 gold headdress stays as it is), and so were the 23 specks the gate audit's own rules read as
-            an eye white or an odd hue (scripts/skin_marks_audit.py), the VV4 balding man's hairline speck among them:
-            those wait for the owner's word.
+            drawn; the VV4 gold headdress stays as it is).
+FOREHEADS   the owner, 2026-12-10: "Sure. And fix the light pixels on the foreheads. the eye whites are already
+            correct so the rest of the light pixels are skin": in every game's head sheets, the light pixels on the
+            forehead (the hairline and its gaps, between the brows, the bridge of the nose) left out of the mark, among
+            them the 23 specks first held because the gate audit's own rules read them as an eye white or an odd hue
+            (the VV4 balding man's hairline speck one of them).  Candidates were the audit's light and white left out
+            pixels above the bottom of the frame's eye whites and not touching an eye; each was looked at, and hair,
+            brows, headbands and other ornaments, masks and face paint, lips, and anything by an eye were left out.
+            The eye whites stay exactly as they were.  The audit counts these as owner-approved exceptions.
 
 The pixels go in at the sprite's own alpha on mask.png and every tone layer; every other pixel of the marks (the
 bald crowns' partial shares among them) is left as it was.  The manifest is pinned again.
@@ -109,9 +115,75 @@ SPECKS = {    ("vv4", "BigHeads00", 7, 1): "35:47",
     ("vv5", "BigHeads10", 27, 3): "35:42",
 }
 
+FOREHEADS = {
+    ("vv2", "female_heads", 12, 6): "17:20",
+    ("vv2", "female_heads", 29, 2): "17:19",
+    ("vv2", "female_heads_old", 26, 6): "17:19",
+    ("vv2", "female_heads_old", 29, 4): "18:22-23",
+    ("vv2", "female_heads_old", 29, 5): "19:24-25",
+    ("vv2", "male_heads", 23, 2): "18:18",
+    ("vv2", "male_heads", 28, 6): "19:22",
+    ("vv2", "male_heads_old", 12, 6): "23:17 24:17",
+    ("vv2", "male_heads_old", 25, 1): "16:25",
+    ("vv2", "male_heads_old", 27, 2): "16:25",
+    ("vv3", "female_heads_old", 25, 6): "15:24 16:24",
+    ("vv3", "male_heads", 19, 6): "18:19",
+    ("vv4", "BigHeads00", 23, 3): "29:52 30:49-50 31:46",
+    ("vv4", "BigHeads00", 23, 4): "30:41",
+    ("vv4", "BigHeads00", 23, 5): "34:44",
+    ("vv4", "BigHeads00", 25, 3): "27:48",
+    ("vv4", "BigHeads00", 25, 4): "27:43,49 29:42",
+    ("vv4", "BigHeads10", 0, 4): "29:43",
+    ("vv4", "BigHeads10", 11, 0): "30:44",
+    ("vv4", "BigHeads10", 17, 4): "34:48",
+    ("vv4", "BigHeads10", 23, 3): "29:52 30:49 31:51",
+    ("vv4", "BigHeads10", 23, 5): "33:41",
+    ("vv4", "BigHeads10", 25, 3): "21:54-55",
+    ("vv4", "BigHeads10", 25, 4): "27:50 28:51",
+    ("vv4", "BigHeads10", 25, 5): "21:43 32:40,42",
+    ("vv4", "male_heads00", 7, 0): "17:22",
+    ("vv4", "male_heads00", 7, 7): "13:25",
+    ("vv4", "male_heads00", 10, 6): "19:17",
+    ("vv4", "male_heads00", 29, 4): "21:28",
+    ("vv4", "male_heads10", 7, 7): "13:25",
+    ("vv4", "male_heads10", 20, 5): "19:21-22",
+    ("vv4", "male_heads10", 29, 4): "21:28",
+    ("vv5", "BigHeads00", 16, 0): "33:36",
+    ("vv5", "BigHeads00", 19, 1): "38:44",
+    ("vv5", "BigHeads00", 23, 4): "30:38",
+    ("vv5", "BigHeads00", 26, 1): "38:43",
+    ("vv5", "BigHeads10", 3, 0): "45:43 46:43",
+    ("vv5", "BigHeads10", 11, 0): "29:37 30:37",
+    ("vv5", "BigHeads10", 11, 1): "28:35 29:37 30:35",
+    ("vv5", "BigHeads10", 16, 4): "36:43",
+    ("vv5", "BigHeads10", 18, 1): "25:40",
+    ("vv5", "BigHeads10", 19, 1): "38:43",
+    ("vv5", "BigHeads10", 21, 0): "35:36",
+    ("vv5", "BigHeads10", 23, 4): "31:45 32:42",
+    ("vv5", "BigHeads10", 26, 4): "27:43 28:43",
+    ("vv5", "BigHeads10", 26, 5): "26:38",
+    ("vv5", "female_heads00", 28, 4): "17:22",
+    ("vv5", "male_heads00", 7, 0): "17:22",
+    ("vv5", "male_heads00", 7, 7): "13:25",
+    ("vv5", "male_heads00", 29, 4): "21:28",
+    ("vv5", "male_heads10", 7, 7): "13:25",
+    ("vv5", "male_heads10", 29, 4): "21:28",
+}
 
-def table():
-    return {**HIGHLIGHTS, **SPECKS}
+
+TABLES = (HIGHLIGHTS, SPECKS, FOREHEADS)
+
+
+def sheets():
+    return sorted({s for t in TABLES for s in L.sheets(t)})
+
+
+def pixels(game, stem, shape):
+    """Every listed pixel of one sheet (the three lists can name the same frame), as a mask of `shape`."""
+    out = np.zeros(shape, bool)
+    for t in TABLES:
+        out |= L.pixels(t, game, stem, shape)
+    return out
 
 
 def main(argv=None):
@@ -121,11 +193,11 @@ def main(argv=None):
     p.add_argument("--write", action="store_true", help="write the marks and pin them")
     args = p.parse_args(argv)
     G.S.IMAGES = args.images
-    for game, stem in L.sheets(table()):
+    for game, stem in sheets():
         folder = args.marks / game / stem
         alpha = G.stock(game, stem)[..., 3]
         mask = np.array(Image.open(folder / "mask.png").convert("RGBA"))[..., 3]
-        put = L.pixels(table(), game, stem, mask.shape) & (alpha > 0)
+        put = pixels(game, stem, mask.shape) & (alpha > 0)
         print(f"{game} {stem}: {int((put & (mask == 0)).sum())} highlight pixels in", flush=True)
         if args.write:
             for leaf in ["mask.png"] + [f"skin_{t:02d}.png" for t in range(1, G.TONES + 1)]:
