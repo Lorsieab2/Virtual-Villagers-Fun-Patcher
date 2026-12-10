@@ -560,6 +560,18 @@ class Process:
         return out.decode("latin-1")
 
     # ---- running -------------------------------------------------------
+    # A runaway is stopped after `limit` instructions.  Unicorn counts them with a hook on every instruction, which
+    # roughly halves its speed; a harness that runs the game's own long routines thousands of times (the Heathen
+    # camp's walk picker, tests/test_vv5_heathen_life.py) sets this instead: a runaway is then stopped after this
+    # many microseconds, and the stop is still an EmulationError (the run did not reach `until`).
+    time_limit_us: int | None = None
+
+    def _emulate(self, start: int, until: int, limit: int) -> None:
+        if self.time_limit_us:
+            self.mu.emu_start(start, until, timeout=self.time_limit_us)
+        else:
+            self.mu.emu_start(start, until, count=limit)
+
     def call(self, address: int, args: list[int] = (), *, ecx: int | None = None,
              regs: dict[str, int] | None = None, until: int = RETURN,
              limit: int = 40_000_000) -> int:
@@ -578,14 +590,14 @@ class Process:
             self.set_reg("ecx", ecx)
         for name, value in (regs or {}).items():
             self.set_reg(name, value)
-        self.mu.emu_start(address, until, count=limit)
+        self._emulate(address, until, limit)
         if self.reg("eip") != until:
             raise EmulationError(f"stopped at 0x{self.reg('eip'):X}, not 0x{until:X}")
         return self.reg("eax")
 
     def run(self, start: int, until: int, *, limit: int = 40_000_000) -> None:
         """Run from `start` (registers and stack as the test left them)."""
-        self.mu.emu_start(start, until, count=limit)
+        self._emulate(start, until, limit)
         if self.reg("eip") != until:
             raise EmulationError(f"stopped at 0x{self.reg('eip'):X}, not 0x{until:X}")
 
