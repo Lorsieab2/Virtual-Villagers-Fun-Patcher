@@ -24,10 +24,10 @@ New-Item -ItemType Directory -Path $outputRoot -Force | Out-Null
 $work = Join-Path ([System.IO.Path]::GetTempPath()) ("vvfp_sharp_picture_" + [guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Path $work -Force | Out-Null
 
-function Invoke-Shader([string]$entry, [string]$profile) {
+function Invoke-Shader([string]$entry, [string]$profile, [string]$source = (Join-Path $commonRoot "sharp_picture.hlsl")) {
     & $fxc /nologo /T $profile /E $entry /O3 `
         /Vn ("g_sp_" + $entry) /Fh (Join-Path $work ("sharp_picture_" + $entry + ".h")) `
-        (Join-Path $commonRoot "sharp_picture.hlsl") | Out-Null
+        $source | Out-Null
     if ($LASTEXITCODE -ne 0) {
         throw "Shader compilation failed ($entry)."
     }
@@ -67,6 +67,10 @@ try {
     Invoke-Shader "vs_quad" "vs_3_0"
     foreach ($entry in @("ed_step1", "ed_step2", "fit_rows", "fit_columns", "pixel_sharp")) {
         Invoke-Shader $entry "ps_3_0"
+    }
+    # HD Art (prototype, vv_hd.h): shader model 2.0, for the oldest Direct3D 9 GPUs.
+    foreach ($entry in @("hd_check", "hd_compose")) {
+        Invoke-Shader $entry "ps_2_0" (Join-Path $nativeRoot "vv_hd.hlsl")
     }
     Invoke-Build @() "vvfp_sharp_picture.def" (Join-Path $outputRoot "VVFP Sharp Picture.dll")
 

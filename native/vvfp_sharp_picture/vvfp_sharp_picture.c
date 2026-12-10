@@ -45,6 +45,10 @@ static int g_frame_w, g_frame_h;
 
 #include "../shared/patcher_files.h"
 
+#include <wincodec.h>
+#include "sharp_picture_hd_check.h"
+#include "sharp_picture_hd_compose.h"
+
 #define SP_SETTINGS_FILE "Sharp Picture.ini"
 #define SP_WINDOW_W 1024        /* New Believers' window, for every game */
 #define SP_WINDOW_H 768
@@ -163,6 +167,9 @@ static void sp_set(void **slot, void *value) {
     }
 }
 
+/* HD Art (prototype, A New Home, OFF unless HD=1): the LDW Ultimate HD Remaster's approach 2 (vv_hd.h). */
+#include "vv_hd.h"
+
 /* ---- the picture's place in the window ---------------------------------------------------------------------------- */
 
 static int sp_client(int *w, int *h) {
@@ -271,6 +278,8 @@ static HMODULE g_test_module;
 void __stdcall VvfpSharpPictureTestUseModule(HMODULE module) {
     g_test_module = module;
 }
+
+#include "sp_live_test.h"
 #endif
 
 /* Draws the game's last picture into the window with the kit and presents it (the kit's sp_show, with the test
@@ -278,14 +287,38 @@ void __stdcall VvfpSharpPictureTestUseModule(HMODULE module) {
 static int sp_draw(void) {
     int cw, ch, stages = 0, q = -1;
     HRESULT hr;
+#ifdef VVFP_TEST
+    sp_test_reload();
+#endif
     if (IsIconic(g_hwnd) || !sp_client(&cw, &ch) || !g_frame_ready) {
         return 1;   /* nothing to show yet */
     }
-    if (!sp_ready(g_hwnd, cw, ch) || !sp_upload(g_picture, g_frame_w * 4) || !sp_render(cw, ch, &stages, &q)) {
+    if (!sp_ready(g_hwnd, cw, ch) || !sp_upload(g_picture, g_frame_w * 4)) {
         return 0;
     }
 #ifdef VVFP_TEST
-    sp_test_keep(cw, ch, stages);
+    if (g_test_docs[0] != 0) sp_test_time(0, 0);
+#endif
+    if (!sp_render(cw, ch, &stages, &q)) {
+        return 0;
+    }
+#ifdef VVFP_TEST
+    if (g_test_docs[0] != 0) sp_test_time(1, 0);
+#endif
+    if (hd_hooked && hd_wanted && !hd_failed) {
+        int hd_ok = 0;
+        __try {
+            hd_ok = hd_draw(cw, ch);
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            hd_ok = 0;
+        }
+        if (!hd_ok) hd_fail();   /* HD stops for the session; the filter's picture is already in the back buffer */
+    }
+#ifdef VVFP_TEST
+    if (g_test_docs[0] != 0) sp_test_time(2, hd_hooked && hd_wanted && !hd_failed);
+#endif
+#ifdef VVFP_TEST
+    if (g_test_docs[0] == 0) sp_test_keep(cw, ch, stages);   /* a live run (VVFP_TEST_DOCUMENTS) is measured: no copy */
 #endif
     if (q >= 0) {
         IDirect3DQuery9_Issue(sp_q_end[q], D3DISSUE_END);
@@ -363,10 +396,13 @@ static void __cdecl sp_render_present(void *renderer) {
         } __except (EXCEPTION_EXECUTE_HANDLER) {
             ok = 0;
         }
+        if (hd_hooked) hd_frame_done();
         if (ok) {
             return;
         }
         vv_fail();   /* from now on SDL draws; this frame's picture is SDL's next one */
+    } else if (hd_hooked) {
+        hd_frame_done();
     }
     g_render_present(renderer);
 }
@@ -385,6 +421,7 @@ static void sp_read_settings(void) {
     }
     sp_style = sp_read_style(ini);
     sp_stretch = GetPrivateProfileIntW(L"Sharp Picture", L"Stretch", 0, ini) == 1;
+    hd_read_settings(ini);
 }
 
 static void sp_dpi_aware(void) {
@@ -465,6 +502,10 @@ void __stdcall VvfpStartup(int game, unsigned int shipped) {
     sp_set(frame_slots[2], (void *)sp_render_copy);
     sp_set(frame_slots[3], (void *)sp_render_present);
     g_installed = 1;
+    hd_start(game, module);
+#ifdef VVFP_TEST
+    sp_test_documents(module);
+#endif
 }
 
 BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID reserved) {
