@@ -85,6 +85,16 @@ class StockIcons(unittest.TestCase):
                 self.assertEqual(folder_state(stock_exe(build_id).parent), before, "the EXE is only read")
         self.assertEqual(len(set(seen.values())), len(GAMES), "five different icons")
 
+    def test_the_title_picture_is_the_32_doubled_in_crisp_blocks(self):
+        for build_id in GAMES:
+            with self.subTest(build_id):
+                icon = pi.exe_icon_images(stock_exe(build_id))[32]
+                big = pi.title_image({32: icon})
+                self.assertEqual((big.width, big.height), (64, 64))
+                for y in range(64):
+                    for x in range(64):
+                        self.assertEqual(big.pixel(x, y), icon.pixel(x // 2, y // 2), (x, y))
+
 
 CHILD = r"""
 import json, sys, tkinter
@@ -115,7 +125,12 @@ for name, value in json.loads(sys.argv[3]):
     app.exe_var.set(value)
     app._show_game_icon()
     icons = app._window_icons
-    result[name] = {"island": icons == island, "widths": [p.width() for p in icons], "key": [str(p) for p in icons]}
+    title = app._title_icon
+    result[name] = {"island": icons == island, "widths": [p.width() for p in icons], "key": [str(p) for p in icons],
+                    "title": str(title), "title_size": [title.width(), title.height()],
+                    "title_is_island": str(title) == str(app.island_inline),
+                    "labels": [" ".join(map(str, app.tk.splitlist(label.cget("image"))))
+                               for label in app._title_icon_labels]}
 result["shown"] = shown
 result["toplevel_calls"] = calls
 print(json.dumps(result))
@@ -156,6 +171,14 @@ class PatcherWindowIcon(unittest.TestCase):
         self.assertEqual(result["vv1"]["key"], result["vv1_again"]["key"], "read once, kept for the session")
         for name in ("none", "other", "missing"):
             self.assertTrue(result[name]["island"], name)
+            self.assertTrue(result[name]["title_is_island"], name)
+        for name, step in result.items():
+            if isinstance(step, dict):
+                self.assertEqual(step["labels"], [step["title"]] * 2, f"{name}: both sides of the title")
+        for name in ("vv1", "vv5", "vv1_again"):
+            self.assertFalse(result[name]["title_is_island"], name)
+            self.assertEqual(result[name]["title_size"], [64, 64], name)
+        self.assertNotEqual(result["vv1"]["title"], result["vv5"]["title"], "the title picture follows the game")
         self.assertEqual(len(result["shown"]), 4, "shown once per change of icon")
         self.assertEqual(len(result["toplevel_calls"]), 4, "an open window follows each change")
 

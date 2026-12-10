@@ -6,6 +6,9 @@ patcher, so each icon is read at run time from the player's own game EXE: its fi
 EXEs' 256 pictures are box art, and Windows scales the 32 where it needs another size.  The EXE is only read, never
 written; nothing is cached on disk or written anywhere.  With no game chosen, or an EXE whose icon cannot be read,
 the patcher keeps its own island icon (assets/Island.png).
+
+The pictures on both sides of the patcher's title are the same icon at 64 px (the owner, 2026-12-10: "32 px
+doubled", every pixel a crisp 2x2 block), and the island pictures when no game's icon can be shown.
 """
 
 from __future__ import annotations
@@ -18,6 +21,8 @@ import vv_window_icon
 from vv_picture_image import PNG_MAGIC, Image, decode_png
 
 SIZES = (32,)
+# The picture beside the patcher's title: the 32x32 icon doubled.
+TITLE_SIZE = 64
 # The largest EXE the patcher reads for its icon (the five games are under 1 MB).
 MAX_EXE_BYTES = 64 * 1024 * 1024
 
@@ -121,6 +126,17 @@ def exe_icon_images(path: Path) -> dict[int, Image]:
         raise IconError("the program is too large")
     with open(path, "rb") as handle:                            # read only
         return icon_images(handle.read())
+
+
+def title_image(images: dict[int, Image]) -> Image:
+    """The picture beside the patcher's title (the owner, 2026-12-10: the game's own icon, big, at 64 px; "32 px
+    doubled"): the 32x32 icon with every pixel a crisp 2x2 block, its see-through parts kept."""
+    return images[32].scaled(TITLE_SIZE // 32)
+
+
+def photo(tk_mod, master, image: Image):
+    """A Tk PhotoImage of `image`."""
+    return tk_mod.PhotoImage(master=master, data=base64.b64encode(image.to_png()))
 
 
 def photos(tk_mod, master, images: dict[int, Image]) -> list:
