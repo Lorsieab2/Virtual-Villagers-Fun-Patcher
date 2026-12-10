@@ -95,23 +95,22 @@ def owner_skin(game, stem, shape):
     return out | W.owner_specks(game, stem, shape)
 
 
-def crown_shares(game, stem, folder, shape, cell):
+def crown_shares(game, stem, folder, shape, cell, alpha=None):
     """The VV4 bald crowns toned at partial strength on tones 6-10 (the owner, 2026-12-08: "sure A";
-    scripts/skin_gate_scalp_2026_12_08.py): the pixels of the CROWN rows and frames whose every weak tone layer holds
-    exactly that tone's CROWN_SHARE of the sprite's alpha and every other layer is whole."""
+    scripts/skin_gate_scalp_2026_12_08.py): the painted crown pixels (its CROWN_PIXELS, and nothing else of the
+    frame) whose every weak tone layer holds exactly that tone's CROWN_SHARE of the sprite's alpha and every other
+    layer is whole.  A missing layer holds nothing, so no pixel of that sheet is excepted.  `alpha`: the sprite's
+    alpha (default: the game's own sheet)."""
     import skin_gate_scalp_2026_12_08 as C
-    where = np.zeros(shape, bool)
-    cw, ch = cell
-    for g, s, row, frames in C.CROWN:
-        if (f"vv{g}", s) == (game, stem):
-            for f in (frames if frames is not None else range(shape[1] // cw)):
-                where[row * ch:(row + 1) * ch, f * cw:(f + 1) * cw] = True
+    where = C.crown_pixels(game, stem, shape, cell)
     if not where.any():
         return where
-    a = S.stock(game, stem)[..., 3].astype(int)
+    a = (S.stock(game, stem)[..., 3] if alpha is None else alpha).astype(int)
     for tone in range(1, B.TONES + 1):
         leaf = f"skin_{tone:02d}.png"
-        layer = np.array(Image.open(folder / leaf).convert("RGBA"))[..., 3].astype(int)
+        path = folder / leaf
+        layer = (np.array(Image.open(path).convert("RGBA"))[..., 3].astype(int) if path.exists()
+                 else np.zeros(shape, int))
         share = C.CROWN_SHARE.get(leaf)
         want = a if share is None else np.round(a * share / 255).astype(int)
         where &= np.abs(layer - want) <= 1

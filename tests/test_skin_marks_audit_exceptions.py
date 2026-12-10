@@ -34,6 +34,56 @@ APPROVED = {("vv2", "male_heads"): 23, ("vv3", "male_heads"): 29, ("vv3", "male_
             ("vv4", "male_heads10"): 52, ("vv4", "BigHeads10"): 280}
 
 
+@unittest.skipUnless(HAVE, "numpy, scipy or Pillow is missing")
+class CrownShares(unittest.TestCase):
+    """crown_shares excepts only the painted crown pixels, and only while every tone layer is there."""
+
+    SHAPE, CELL = (1950, 320), (40, 65)      # VV4 male_heads10
+
+    def _write(self, folder, extra):
+        import numpy as np
+        import skin_gate_scalp_2026_12_08 as C
+        from PIL import Image
+        crown = C.crown_pixels("vv4", "male_heads10", self.SHAPE, self.CELL)
+        alpha = np.full(self.SHAPE, 255, np.uint8)
+        for tone in range(1, 11):
+            leaf = f"skin_{tone:02d}.png"
+            layer = np.full(self.SHAPE, 255, np.uint8)
+            share = C.CROWN_SHARE.get(leaf)
+            if share is not None:
+                layer[crown | extra] = share     # the crown's profile, and on `extra` too
+            Image.fromarray(np.dstack([layer] * 4)).save(folder / leaf)
+        return crown, alpha
+
+    def test_a_face_pixel_with_a_crown_profile_is_not_excepted(self):
+        import tempfile
+        import numpy as np
+        with tempfile.TemporaryDirectory() as tmp:
+            extra = np.zeros(self.SHAPE, bool)
+            extra[13 * 65 + 40, 20] = True       # a cheek of the same frame, painted like the crown
+            crown, alpha = self._write(Path(tmp), extra)
+            got = M.crown_shares("vv4", "male_heads10", Path(tmp), self.SHAPE, self.CELL, alpha=alpha)
+            self.assertTrue(crown.any())
+            self.assertTrue((got == crown).all())
+            self.assertFalse(got[extra].any())
+
+    def test_a_missing_layer_excepts_nothing_and_does_not_raise(self):
+        import tempfile
+        import numpy as np
+        with tempfile.TemporaryDirectory() as tmp:
+            self._write(Path(tmp), np.zeros(self.SHAPE, bool))
+            (Path(tmp) / "skin_08.png").unlink()
+            got = M.crown_shares("vv4", "male_heads10", Path(tmp), self.SHAPE, self.CELL,
+                                 alpha=np.full(self.SHAPE, 255, np.uint8))
+            self.assertFalse(got.any())
+
+    def test_the_crown_list_is_the_full_skin_tests_own(self):
+        import skin_gate_scalp_2026_12_08 as C
+        sys.path.insert(0, str(ROOT / "tests"))
+        import test_skin_vv45_heads_full as F
+        self.assertEqual(C.CROWN_PIXELS, F.CROWNS)
+
+
 @unittest.skipUnless(HAVE and IMAGES.is_dir(), "needs the games' art in research/game-images (it skips on CI)")
 class OwnerApprovedExceptions(unittest.TestCase):
     def setUp(self):

@@ -69,6 +69,37 @@ CROWN_SHARE = {"skin_06.png": 235, "skin_07.png": 220, "skin_08.png": 205, "skin
 CROWN = [(4, "BigHeads10", 11, (0, 1, 2)), (4, "BigHeads10", 13, (0, 1, 2)),
          (4, "male_heads10", 13, None)]
 SHADE = CROWN + [(5, "BigHeads10", 11, None), (5, "BigHeads00", 28, None)]
+# The crowns this script painted at CROWN_SHARE, pixel by pixel: (game, sheet, row, frame): "y:x0-x1,x2 ..." in the
+# frame's own cell (tests/test_skin_vv45_heads_full.py's CROWNS, the only exception to whole skin).
+CROWN_PIXELS = {
+    ("vv4", "BigHeads10", 11, 0): "21:45-47 22:40-50 23:39-50 24:39-50 25:45",
+    ("vv4", "BigHeads10", 11, 1): "21:42-50 22:40-52 23:40-53 24:42-48",
+    ("vv4", "BigHeads10", 11, 2): "20:38-47 21:36-50 22:35-49 23:40-46",
+    ("vv4", "BigHeads10", 13, 0): "16:40-51 17:37-51 18:34-47 19:34-42 20:34-36",
+    ("vv4", "BigHeads10", 13, 1): "18:37-48 19:35-50 20:34-50 21:37-40",
+    ("vv4", "BigHeads10", 13, 2): "16:39-46 17:38-50 18:38-53 19:41,43-52 20:47",
+    ("vv4", "male_heads10", 13, 0): "8:17-21 9:16-19 10:15",
+    ("vv4", "male_heads10", 13, 1): "8:18-19 9:16-20",
+    ("vv4", "male_heads10", 13, 2): "8:23-25 9:24-28",
+    ("vv4", "male_heads10", 13, 3): "8:23-24 9:23-26 10:25-27",
+    ("vv4", "male_heads10", 13, 4): "7:19-24 8:17-20 9:17-18",
+    ("vv4", "male_heads10", 13, 6): "8:19-21 9:18-20",
+}
+
+
+def crown_pixels(game, stem, shape, cell):
+    """The sheet's painted crown pixels (CROWN_PIXELS) as a mask of `shape`; `cell` is the sheet's (width, height)."""
+    out = np.zeros(shape, bool)
+    cw, ch = cell
+    for (g, s, row, frame), spans in CROWN_PIXELS.items():
+        if (g, s) != (game, stem):
+            continue
+        for part in spans.split():
+            y, xs = part.split(":")
+            for run in xs.split(","):
+                a, _, b = run.partition("-")
+                out[row * ch + int(y), frame * cw + int(a):frame * cw + int(b or a) + 1] = True
+    return out
 
 
 def eyes_of(lc, op, m, big):
