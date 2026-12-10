@@ -858,6 +858,8 @@ FILES = [
     "src/vv_fun_patcher.py",
     # A New Home's window icon, made from its own EXE icon at patch time.
     "src/vv_window_icon.py",
+    # The patcher's window and taskbar icon: the chosen game's own EXE icon, read at run time.
+    "src/vv_patcher_icon.py",
     # Skin Tones: the tone table and file, and the maker of the tones' sheets at patch time (Pillow only).
     "src/vv_skin_tones.py",
     # Skin Tones for Everyone (Tools tab, and the Skin Tones row's Settings): its window and its rules.
