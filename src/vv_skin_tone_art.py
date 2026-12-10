@@ -1000,10 +1000,6 @@ def hd_mask_name(name: str) -> str:
     return f"vvfp_skinmask_{name}"
 
 
-def hd_table_name(name: str) -> str:
-    return f"vvfp_skintable_{Path(name).stem}.json"
-
-
 def hd_skin_data(game: int, spec: dict, sheet, edits=None, tones=None):
     """(mask, tables) of one sheet: mask, a share 0..255 per pixel (row by row); tables, {tone: {"x,y": [[r, g, b,
     tr, tg, tb], ...]}} per cell (column x, row y) -- each skin colour of the cell and its toned colour."""
@@ -1042,10 +1038,65 @@ def hd_skin_data(game: int, spec: dict, sheet, edits=None, tones=None):
     return share, tables
 
 
+def hd_lut_name(tone: int, name: str) -> str:
+    return f"hd_lut_{tone:02d}_{name}"
+
+
+def hd_cells_name(name: str) -> str:
+    return f"hd_cells_{Path(name).stem}.txt"
+
+
+def luminance(r: int, g: int, b: int) -> int:
+    """Rec.601 luminance as the kit's shader indexes the LUT: (77R + 150G + 29B) >> 8."""
+    return (77 * r + 150 * g + 29 * b) >> 8
+
+
+def lut_row(pairs) -> list[tuple[int, int, int]]:
+    """256 toned colors indexed by source luminance, from exact (src rgb, toned rgb) pairs: each pair at lum(src)
+    (pairs sharing a luminance averaged), the gaps interpolated linearly, the ends held flat; no pairs: identity
+    gray."""
+    sums: dict[int, list[int]] = {}
+    for src, toned in pairs:
+        s = sums.setdefault(luminance(*src), [0, 0, 0, 0])
+        for k in range(3):
+            s[k] += toned[k]
+        s[3] += 1
+    if not sums:
+        return [(v, v, v) for v in range(256)]
+    known = {L: tuple(int(round(s[k] / s[3])) for k in range(3)) for L, s in sums.items()}
+    keys = sorted(known)
+    row = []
+    j = 0
+    for L in range(256):
+        if L <= keys[0]:
+            row.append(known[keys[0]])
+        elif L >= keys[-1]:
+            row.append(known[keys[-1]])
+        else:
+            while keys[j + 1] < L:
+                j += 1
+            a, b = keys[j], keys[j + 1]
+            t = (L - a) / (b - a)
+            row.append(tuple(int(round(known[a][k] + (known[b][k] - known[a][k]) * t)) for k in range(3)))
+    return row
+
+
+def hd_luts(spec: dict, sheet, tables) -> dict:
+    """{tone: rows} of one sheet (hd_skin_data's tables): one lut_row per cell, row = y * columns + x."""
+    w, h, _px = sheet
+    cw, ch = spec["cell"]
+    columns, rows = max(1, w // cw), max(1, h // ch)
+    return {tone: [lut_row([(tuple(p[:3]), tuple(p[3:6])) for p in cells.get(f"{x},{y}", [])])
+                   for y in range(rows) for x in range(columns)]
+            for tone, cells in tables.items()}
+
+
 def write_hd_skin_data(game: int, images: Path, out: Path, edits=None, tones=None) -> list[str]:
-    """hd_skin_data of every sheet of `game` found in `images`, into `out`: the mask as a gray PNG (the share in r, g,
-    b and a) and the tables as JSON.  Returns the names written."""
-    import json
+    """HD's skin data (the picture kit's mask + tone-LUT shader; the format fixed with the Fish & Plant Tycoon Fix
+    Patcher, 2026-12-10) of every sheet of `game` found in `images`, into `out` (the game's "Upscaled Art"): per sheet
+    the 1x mask (hd_mask_name: the share 0..255 in r = g = b = a) and "hd_cells_<sheet>.txt" ("cw ch"); per tone and
+    sheet "hd_lut_NN_<sheet>.png" (256 wide, one row per cell, the toned color at each source luminance).  Returns
+    the names written."""
     images, out = Path(images), Path(out)
     out.mkdir(parents=True, exist_ok=True)
     written = []
@@ -1056,10 +1107,12 @@ def write_hd_skin_data(game: int, images: Path, out: Path, edits=None, tones=Non
         sheet = read_rgba(source)
         share, tables = hd_skin_data(game, spec, sheet, edits, tones)
         write_rgba(out / hd_mask_name(spec["name"]), sheet[0], sheet[1], [(s, s, s, s) for s in share])
-        (out / hd_table_name(spec["name"])).write_text(
-            json.dumps({"sheet": spec["name"], "cell": list(spec["cell"]), "tones": tables}, separators=(",", ":")),
-            encoding="utf-8")
-        written += [hd_mask_name(spec["name"]), hd_table_name(spec["name"])]
+        (out / hd_cells_name(spec["name"])).write_text(f"{spec['cell'][0]} {spec['cell'][1]}", encoding="ascii")
+        written += [hd_mask_name(spec["name"]), hd_cells_name(spec["name"])]
+        for tone, rows in hd_luts(spec, sheet, tables).items():
+            name = hd_lut_name(tone, spec["name"])
+            write_rgba(out / name, 256, len(rows), [c + (255,) for row in rows for c in row])
+            written.append(name)
     return written
 
 

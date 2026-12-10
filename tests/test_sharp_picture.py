@@ -431,6 +431,56 @@ class HdArt(unittest.TestCase):
         self.assertIn('#include "../common/upscaled_art.h"', header)
         self.assertIn("hd_start(game, module, sdl);", SOURCE.read_text(encoding="utf-8"))
 
+    def test_compressed_art_and_the_settings_window(self) -> None:
+        import vv_fun_patcher_gui as gui
+        self.assertFalse(patcher.sharp_picture_hd_compressed())
+        try:
+            patcher.set_sharp_picture_hd_compressed(True)
+            self.assertNotIn(b"HDCompressed", patcher.sharp_picture_ini_text("vv1"))   # only with HD on
+            patcher.set_sharp_picture_hd(True, 100, "vv1")
+            self.assertTrue(patcher.sharp_picture_ini_text("vv1").endswith(
+                f"HD=1\r\nHDMix=100\r\n{patcher.SHARP_PICTURE_HD_COMPRESSED_KEY}=1\r\n".encode("ascii")))
+        finally:
+            patcher.set_sharp_picture_hd(False)
+            patcher.set_sharp_picture_hd_compressed(False)
+        args = patcher._parser().parse_args(["dry-run", "x.exe", "--sharp-picture-hd-mix", "60",
+                                             "--sharp-picture-hd-compressed"])
+        self.assertEqual((args.sharp_picture_hd_mix, args.sharp_picture_hd_compressed), (60, True))
+        self.assertEqual(gui.SHARP_PICTURE_HD_COMPRESSED_LABEL, "Compressed art (for weak computers)")
+        source = (ROOT / "src" / "vv_fun_patcher_gui.py").read_text(encoding="utf-8")
+        # the owner, 2026-12-10: HD off in Default Patches, on (lossless) in Owner's Defaults; compressed off in both
+        for method, call in (("_default_fun_patches", "App._set_sharp_picture_hd_defaults(self)"),
+                             ("_owners_default_fun_patches", "App._set_sharp_picture_hd_defaults(self, owners=True)")):
+            body = source[source.index(f"def {method}("):]
+            self.assertIn(call, body[:body.index("\n    def ")])
+
+        class Var:
+            def __init__(self, value):
+                self.value = value
+
+            def set(self, value):
+                self.value = value
+
+            def get(self):
+                return self.value
+
+        for owners in (False, True):
+            app = types.SimpleNamespace(sharp_picture_hd_var=Var(not owners), sharp_picture_hd_mix_var=Var(30),
+                                        sharp_picture_hd_compressed_var=Var(True))
+            gui.App._set_sharp_picture_hd_defaults(app, owners=owners)
+            self.assertEqual(gui.App._sharp_picture_hd(app), (owners, 100, False))
+        # the kit reads the same key
+        self.assertEqual(patcher.SHARP_PICTURE_HD_COMPRESSED_KEY, "HDCompressed")
+        self.assertIn('L"HDCompressed"', self.HD.read_text(encoding="utf-8"))
+
+    def test_hooks_go_in_all_or_none_and_fills_follow(self) -> None:
+        header = self.HD.read_text(encoding="utf-8")
+        self.assertIn('#include "../shared/install_sites.h"', header)
+        self.assertIn("vvfp_install_sites(sites, 2)", header)
+        self.assertNotIn("PAGE_EXECUTE_READWRITE", header)
+        self.assertIn('sp_import(module, "SDL_FillRect")', header)
+        self.assertIn("ua_filled(", header)
+
     def test_hook_sites_match_the_stock_games(self) -> None:
         header = self.HD.read_text(encoding="utf-8")
         rows = re.findall(r"\{(0x[0-9A-F]+), (0x[0-9A-F]+), (\d+), (\d+), \{([^}]*)\},\s*\{([^}]*)\}\}", header)
@@ -445,6 +495,33 @@ class HdArt(unittest.TestCase):
                     want = bytes(int(v, 16) for v in text.split(","))
                     self.assertEqual(len(want), n)
                     self.assertEqual(pe.get_data(va - pe.OPTIONAL_HEADER.ImageBase, n), want, hex(va))
+
+    def test_4x_art_block_check_and_fix(self) -> None:
+        import numpy as np
+        import vv_hd_art
+        src = np.zeros((6, 5, 4), dtype=np.uint8)
+        src[..., :3] = 40
+        src[..., 3] = 255
+        src[0, 4, 3] = 0
+        good = np.repeat(np.repeat(src, 4, axis=0), 4, axis=1)
+        fixed, off, after = vv_hd_art.check_and_fix(src, good)
+        self.assertEqual((off, after), (0.0, 0.0))
+        self.assertIs(fixed, good)
+        bad = good.copy()
+        bad[4:8, 4:8, :3] = 250                            # one block far off its pixel
+        fixed, off, after = vv_hd_art.check_and_fix(src, bad)
+        self.assertAlmostEqual(off, 1 / 30)
+        self.assertEqual(after, 0.0)
+        self.assertTrue((fixed[:4, :4] == bad[:4, :4]).all())   # other blocks untouched
+        wrong, off, _after = vv_hd_art.check_and_fix(src, good[:20])
+        self.assertIsNone(wrong)
+        self.assertEqual(off, 1.0)
+        with tempfile.TemporaryDirectory() as tmp:          # the skin tone copies are never upscaled
+            images = Path(tmp) / "Images"
+            images.mkdir()
+            for name in ("male_heads.png", "vvfp_skin_03_male_heads.png", "MapX0Y0.jpg", "notes.txt"):
+                (images / name).write_bytes(b"x")
+            self.assertEqual(set(vv_hd_art.pictures_of(Path(tmp))), {"images/male_heads.png", "images/mapx0y0.jpg"})
 
     def test_skin_data_mask_and_tables(self) -> None:
         import vv_skin_tone_art as art
@@ -465,6 +542,34 @@ class HdArt(unittest.TestCase):
             self.assertTrue(rows)
             self.assertTrue(all(tuple(r[:3]) == skin_rgb[:3] for r in rows))
         self.assertNotEqual(tables[1], tables[2])
+        # the LUTs: 256 entries a row, one row per cell, each exact pair reproduced at its luminance
+        luts = art.hd_luts(spec, sheet, tables)
+        self.assertEqual(len(luts[1]), (4 // 2) * (2 // 2))
+        for tone in (1, 2):
+            for index, row in enumerate(luts[tone]):
+                self.assertEqual(len(row), 256)
+                cell = tables[tone].get(f"{index % 2},{index // 2}", [])
+                for p in cell:
+                    self.assertEqual(row[art.luminance(*p[:3])], tuple(p[3:6]))
+        self.assertEqual(art.lut_row([]), [(v, v, v) for v in range(256)])
+        row = art.lut_row([((0, 0, 0), (10, 20, 30)), ((255, 255, 255), (110, 120, 130))])
+        self.assertEqual((row[0], row[255], row[128]), ((10, 20, 30), (110, 120, 130), (60, 70, 80)))
+        same = art.lut_row([((100, 100, 100), (0, 0, 0)), ((100, 100, 100), (10, 10, 10))])
+        self.assertEqual(same[100], (5, 5, 5))
+        self.assertEqual(same[0], (5, 5, 5))   # the ends held flat
+        with tempfile.TemporaryDirectory() as tmp:
+            images, out = Path(tmp) / "Images", Path(tmp) / "Upscaled Art"
+            images.mkdir()
+            art.write_rgba(images / "carrying.png", 4, 2, px)
+            spec_c = art.spec_named(1, "carrying.png")
+            (Path(tmp) / "edits" / "carrying").mkdir(parents=True)
+            art.write_rgba(Path(tmp) / "edits" / "carrying" / "mask.png", 4, 2, layer)
+            names = art.write_hd_skin_data(1, images, out, [Path(tmp) / "edits"], tones=[3])
+            self.assertEqual(sorted(names), ["hd_cells_carrying.txt", "hd_lut_03_carrying.png",
+                                             "vvfp_skinmask_carrying.png"])
+            self.assertEqual((out / "hd_cells_carrying.txt").read_text(), f"{spec_c['cell'][0]} {spec_c['cell'][1]}")
+            w, h, _ = art.read_rgba(out / "hd_lut_03_carrying.png")
+            self.assertEqual((w, h), (256, 1))
 
 
 def _frame_calls_imports(pe: pefile.PE, frame: int, names: list[str]) -> bool:

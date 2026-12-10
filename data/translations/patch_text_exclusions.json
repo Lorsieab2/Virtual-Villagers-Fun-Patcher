@@ -6,9 +6,14 @@
    "files": [
     "native/common/sharp_picture.h",
     "native/common/upscaled_art.h",
-    "native/vvfp_sharp_picture/vvfp_sharp_picture.c"
+    "native/vvfp_sharp_picture/vvfp_sharp_picture.c",
+    "native/vvfp_sharp_picture/vv_hd.h"
    ],
    "match": "^Sharp Picture$"
+  },  {
+   "reason": "HD Art (VVFP Sharp Picture.dll's vv_hd.h, all five games): \"Upscaled Art\" is the name of the folder of 4x pictures the patcher makes beside the DLL, which the DLL looks for; a folder name, never drawn in the game.",
+   "files": ["native/vvfp_sharp_picture/vv_hd.h"],
+   "match": "^Upscaled Art$"
   },  {
    "reason": "Recharge God Powers (VVFP Recharge God Powers.dll, New Believers): the lines of its \"Village changed\" log record (\"Divine Energy\", \"Tech points\", \"Changed by: Recharge God Powers\"), handed to the Parentage Export's WriteVillageWideRecord for the Births and Conceptions log and never drawn in the game; logs are never translated. The button's label and the Tech screen messages are drawn and have their own key rows.",
    "files": ["native/vvfp_recharge_god_powers/vvfp_recharge_god_powers.c"],

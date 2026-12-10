@@ -11328,6 +11328,7 @@ def _copy_companion_files(
     _write_player_events(output_folder, fun_patches)
     _write_village_solidarity_choice(output_folder, fun_patches)
     _write_skin_tone_sheets(output_folder, fun_patches)
+    _write_hd_art(output_folder, fun_patches)
     return copied
 
 
@@ -11478,6 +11479,39 @@ def _write_skin_tone_sheets(output_folder: Path, fun_patches: list[FunPatch]) ->
         SKIN_TONE_REPORTS[wanted if "wanted" in locals() and wanted else game or 0] = (
             f"The skin tone pictures could not be made ({exc}); villagers are drawn with the game's own art.")
         PATCH_WARNINGS.append(skin_tone_failure_warning(exc))
+
+
+# What the last patch did about each game's HD Art pictures: game -> a line of plain words.
+HD_ART_REPORTS: dict[int, str] = {}
+
+
+def _write_hd_art(output_folder: Path, fun_patches: list[FunPatch]) -> None:
+    """HD Art (vv_hd_art.py): with HD on for a game whose build ships "VVFP Sharp Picture.dll", the 4x pictures made
+    from the patched game's own pictures into "Upscaled Art" beside the DLL (kept and reused by a second patch).
+    A failure leaves HD with no art -- the game shows the filter -- and is reported; it never fails a patch."""
+    for feature in fun_patches:
+        game_id = str(feature.raw.get("game_id"))
+        if sharp_picture_hd(game_id) is None:
+            continue
+        for item in feature.raw.get("companion_files", []):
+            if item.get("destination") != SHARP_PICTURE_DLL:
+                continue
+            dll = patcher_files.long_path(output_folder / _safe_companion_destination(item["destination"]))
+            game = int(game_id[2:]) if game_id[2:].isdigit() else 0
+            try:
+                import vv_hd_art
+                r = vv_hd_art.make(output_folder, dll.parent / vv_hd_art.FOLDER)
+                HD_ART_REPORTS[game] = (f"HD Art: {r['art']} of {r['pictures']} pictures have 4x art "
+                                        f"({r['reused']} reused, {len(r['skipped'])} left to the filter), "
+                                        f"{r['seconds']} s.")
+                if any(f.id == f"vv{game}_skin_tones" for f in fun_patches):   # the kit tones the 4x skin
+                    import vv_skin_tone_art
+                    images = next((p for p in output_folder.iterdir() if p.is_dir() and p.name.lower() == "images"),
+                                  output_folder / "Images")
+                    vv_skin_tone_art.write_hd_skin_data(game, images, dll.parent / vv_hd_art.FOLDER)
+            except Exception as exc:                  # noqa: BLE001 -- never fail a patch over the 4x pictures
+                HD_ART_REPORTS[game] = f"HD Art's 4x pictures could not be made ({exc}); the game shows the filter."
+                PATCH_WARNINGS.append(HD_ART_REPORTS[game])
 
 
 def _write_player_events(output_folder: Path, fun_patches: list[FunPatch]) -> None:
@@ -12023,8 +12057,9 @@ def sharp_picture_style(game_id: str) -> str:
     return _sharp_picture_styles.get(game_id, SHARP_PICTURE_STYLE_DEFAULT)
 
 
-# HD Art (the LDW Ultimate HD Remaster's approach 2, vv_hd.h): OFF by default and in Owner's Defaults (only the owner
-# turns it on).  On, "HD=1" and "HDMix=<0-100>" follow the kit's lines; off, nothing is added (the DLL reads HD=0).
+# HD Art (the LDW Ultimate HD Remaster's approach 2, vv_hd.h): OFF by default, ON in Owner's Defaults (the owner,
+# 2026-12-10: lossless, the AI 4K Filter at 50 beneath it).  On, "HD=1" and "HDMix=<0-100>" follow the kit's lines;
+# off, nothing is added (the DLL reads HD=0).
 SHARP_PICTURE_HD_MIX_DEFAULT = 100
 _sharp_picture_hd = {game: None for game in SHARP_PICTURE_GAMES}   # None: off; else the HD Mix
 
@@ -12045,6 +12080,24 @@ def sharp_picture_hd(game_id: str) -> int | None:
     return _sharp_picture_hd.get(game_id)
 
 
+# "Compressed art (for weak computers)" (the owner, 2026-12-10: HD art lossless by default, compressed as a choice):
+# OFF by default and in Owner's Defaults.  The picture kit 8.0-pre's key (HDCompressed=0/1, default 0): the kit keeps
+# the art as DXT5/DXT1; the kit owns the art cache (%LOCALAPPDATA%\picture_kit\art-cache).
+SHARP_PICTURE_HD_COMPRESSED_KEY = "HDCompressed"
+_sharp_picture_hd_compressed = False
+
+
+def set_sharp_picture_hd_compressed(on: bool) -> bool:
+    """Choose compressed HD art (every game) for the next patch."""
+    global _sharp_picture_hd_compressed
+    _sharp_picture_hd_compressed = bool(on)
+    return _sharp_picture_hd_compressed
+
+
+def sharp_picture_hd_compressed() -> bool:
+    return _sharp_picture_hd_compressed
+
+
 def sharp_picture_ini_text(game_id: str) -> bytes:
     """The "Sharp Picture.ini" written for `game_id`'s build (the picture kit's styles.ini_text): Style=, Stretch= and
     Strength=; with HD Art on, HD=1 and HDMix= after them."""
@@ -12053,6 +12106,8 @@ def sharp_picture_ini_text(game_id: str) -> bytes:
     mix = sharp_picture_hd(game_id)
     if mix is not None:
         text += f"HD=1\r\nHDMix={mix}\r\n".encode("ascii")
+        if _sharp_picture_hd_compressed:
+            text += f"{SHARP_PICTURE_HD_COMPRESSED_KEY}=1\r\n".encode("ascii")
     return text
 
 
@@ -15761,6 +15816,11 @@ def _add_fun_patch_args(parser: argparse.ArgumentParser) -> None:
               "AI 4K Filter) for every game patched, with this HD Mix, 0 to 100 (100: the 4x art alone)"),
     )
     parser.add_argument(
+        "--sharp-picture-hd-compressed",
+        action="store_true",
+        help="Sharp Full Screen Picture: with HD Art on, compressed art (for weak computers); lossless unless given",
+    )
+    parser.add_argument(
         "--skin-tone-preferred",
         type=int,
         choices=list(range(0, 11)) + [15],
@@ -16012,6 +16072,8 @@ def main() -> int:
             set_sharp_picture_strength(args.sharp_picture_strength)
         if getattr(args, "sharp_picture_hd_mix", None) is not None:
             set_sharp_picture_hd(True, args.sharp_picture_hd_mix)
+        if getattr(args, "sharp_picture_hd_compressed", False):
+            set_sharp_picture_hd_compressed(True)
         if getattr(args, "skin_tone_preferred", None) is not None:
             set_skin_tone_preferred(args.skin_tone_preferred)
         if getattr(args, "skin_tone_random", None) is not None:

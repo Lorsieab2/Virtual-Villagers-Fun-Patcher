@@ -32,6 +32,7 @@
 
 #define UA_SDL2 1
 #include "../common/upscaled_art.h"
+#include "../shared/install_sites.h"
 #include "vv_hd_mask.h"
 #include "vv_hd_compose.h"
 
@@ -80,10 +81,12 @@ typedef int(__fastcall *hd_load_fn)(void *, void *, const char *);
 typedef int(__fastcall *hd_ex_fn)(void *, void *, void *, int, int, int, int, int, int, float, float, int);
 typedef int(__cdecl *hd_blit_fn)(void *, int *, void *, int *);
 typedef void(__cdecl *hd_free_fn)(void *);
+typedef int(__cdecl *hd_fill_fn)(void *, const int *, unsigned int);
 static hd_load_fn hd_load_orig;
 static hd_ex_fn hd_ex_orig;
 static hd_blit_fn hd_blit_next;
 static hd_free_fn hd_free_next;
+static hd_fill_fn hd_fill_next;
 
 /* Following the screen now: the hooks note draws. */
 static int hd_follow(void) {
@@ -240,6 +243,33 @@ static int __cdecl hd_upper_blit(void *src, int *sr, void *dst, int *dr) {
     return result;
 }
 
+/* SDL_FillRect (the games' only fill; it replaces, never blends): the same fill in the 4x picture, and the art map
+   cleared under it. */
+static int __cdecl hd_fill_rect(void *dst, const int *rect, unsigned int color) {
+    int result = hd_fill_next(dst, rect, color);
+    if (result == 0 && hd_follow()) {
+        __try {
+            if (hd_is_screen(dst)) {
+                int x = 0, y = 0, w = g_frame_w, h = g_frame_h, j;
+                if (rect != NULL) {
+                    x = rect[0] < 0 ? 0 : rect[0];
+                    y = rect[1] < 0 ? 0 : rect[1];
+                    w = (rect[0] + rect[2] > g_frame_w ? g_frame_w : rect[0] + rect[2]) - x;
+                    h = (rect[1] + rect[3] > g_frame_h ? g_frame_h : rect[1] + rect[3]) - y;
+                }
+                if (w > 0 && h > 0) {
+                    ua_filled(x, y, w, h, color | 0xFF000000u, 0);
+                    for (j = 0; j < h; ++j) memset(hd_art + (size_t)(y + j) * g_frame_w + x, 0, (size_t)w);
+                    hd_art_dirty = 1;
+                }
+            }
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            hd_failed = 1;
+        }
+    }
+    return result;
+}
+
 static void __cdecl hd_free(void *surface) {
     if (surface != NULL) {
         __try {
@@ -250,25 +280,18 @@ static void __cdecl hd_free(void *surface) {
     hd_free_next(surface);
 }
 
-/* One entry jump: `len` whole instructions copied to a trampoline that jumps back; the entry jumps to `stub`. */
-static int hd_detour(unsigned int va, int len, void *stub, unsigned char *tramp) {
+/* One entry's trampoline (in the companion's own code page, before it is sealed): the `len` whole instructions the
+   entry starts with, then a jump back to the rest. */
+static void hd_trampoline(unsigned int va, int len, unsigned char *tramp) {
     unsigned char *at = (unsigned char *)(UINT_PTR)va;
-    DWORD old;
     memcpy(tramp, at, (size_t)len);
     tramp[len] = 0xE9;
     *(int *)(tramp + len + 1) = (int)((at + len) - (tramp + len + 5));
-    if (!VirtualProtect(at, (SIZE_T)len, PAGE_EXECUTE_READWRITE, &old)) return 0;
-    at[0] = 0xE9;
-    *(int *)(at + 1) = (int)((unsigned char *)stub - (at + 5));
-    memset(at + 5, 0x90, (size_t)len - 5);
-    VirtualProtect(at, (SIZE_T)len, old, &old);
-    FlushInstructionCache(GetCurrentProcess(), at, (SIZE_T)len);
-    return 1;
 }
 
 /* Called from VvfpStartup when HD=1: the hooks, all or none. */
 static void hd_start(int game, HMODULE module, HMODULE sdl) {
-    void **blit_slot, **free_slot;
+    void **blit_slot, **free_slot, **fill_slot;
     unsigned char *tramps;
     size_t n;
     if (!hd_wanted || game < 1 || game > 5 || !ua_size(g_frame_w, g_frame_h)) return;
@@ -290,9 +313,10 @@ static void hd_start(int game, HMODULE module, HMODULE sdl) {
         sdl, "SDL_GetSurfaceColorMod");
     blit_slot = sp_import(module, "SDL_UpperBlit");
     free_slot = sp_import(module, "SDL_FreeSurface");
+    fill_slot = sp_import(module, "SDL_FillRect");
     if (ua_fn.lock == NULL || ua_fn.unlock == NULL || ua_fn.get_blend == NULL || ua_fn.get_color_key == NULL ||
         ua_fn.get_alpha_mod == NULL || ua_fn.get_color_mod == NULL || blit_slot == NULL || free_slot == NULL ||
-        *blit_slot == NULL || *free_slot == NULL) {
+        fill_slot == NULL || *blit_slot == NULL || *free_slot == NULL || *fill_slot == NULL) {
         return;
     }
     if (memcmp((const void *)(UINT_PTR)HD_GAMES[game - 1].loader, HD_GAMES[game - 1].loader_bytes,
@@ -302,16 +326,27 @@ static void hd_start(int game, HMODULE module, HMODULE sdl) {
         return;
     }
     hd_art = (unsigned char *)calloc((size_t)g_frame_w * g_frame_h, 1);
-    tramps = (unsigned char *)VirtualAlloc(NULL, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+    tramps = vvfp_code_page_alloc(4096);
     if (hd_art == NULL || tramps == NULL) return;
+    hd_trampoline(HD_GAMES[game - 1].loader, HD_GAMES[game - 1].loader_len, tramps);
+    hd_trampoline(HD_GAMES[game - 1].ex, HD_GAMES[game - 1].ex_len, tramps + 32);
+    if (!vvfp_code_page_seal(tramps, 4096)) return;
     hd_load_orig = (hd_load_fn)(void *)tramps;
     hd_ex_orig = (hd_ex_fn)(void *)(tramps + 32);
-    if (!hd_detour(HD_GAMES[game - 1].loader, HD_GAMES[game - 1].loader_len, (void *)hd_load, tramps)) return;
-    if (!hd_detour(HD_GAMES[game - 1].ex, HD_GAMES[game - 1].ex_len, (void *)hd_ex, tramps + 32)) return;
-    hd_blit_next = (hd_blit_fn)*blit_slot;
-    hd_free_next = (hd_free_fn)*free_slot;
+    {   /* both entries, or neither (native/shared/install_sites.h) */
+        vvfp_site_write sites[2];
+        vvfp_site_branch(&sites[0], HD_GAMES[game - 1].loader, HD_GAMES[game - 1].loader_len,
+                         HD_GAMES[game - 1].loader_bytes, 0xE9, (void *)hd_load);
+        vvfp_site_branch(&sites[1], HD_GAMES[game - 1].ex, HD_GAMES[game - 1].ex_len, HD_GAMES[game - 1].ex_bytes,
+                         0xE9, (void *)hd_ex);
+        hd_blit_next = (hd_blit_fn)*blit_slot;
+        hd_free_next = (hd_free_fn)*free_slot;
+        hd_fill_next = (hd_fill_fn)*fill_slot;
+        if (!vvfp_install_sites(sites, 2)) return;
+    }
     sp_set(blit_slot, (void *)hd_upper_blit);
     sp_set(free_slot, (void *)hd_free);
+    sp_set(fill_slot, (void *)hd_fill_rect);
     hd_hooked = 1;
 }
 
@@ -611,4 +646,6 @@ static void hd_read_settings(const wchar_t *ini) {
     hd_wanted = GetPrivateProfileIntW(L"Sharp Picture", L"HD", 0, ini) == 1;
     mix = GetPrivateProfileIntW(L"Sharp Picture", L"HDMix", 100, ini);
     hd_mix = mix < 0 ? 0 : (mix > 100 ? 100 : mix);
+    /* "Compressed art (for weak computers)": the kit keeps the art as DXT5/DXT1 (its ua_chosen reads the same key) */
+    ua_compressed = GetPrivateProfileIntW(L"Sharp Picture", L"HDCompressed", 0, ini) != 0;
 }

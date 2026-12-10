@@ -118,6 +118,8 @@ from vv_fun_patcher import (
     patch_warnings,
     set_heathen_evolution,
     set_sharp_picture_fit,
+    set_sharp_picture_hd,
+    set_sharp_picture_hd_compressed,
     set_sharp_picture_style,
     set_sharp_picture_strength,
     sharp_picture_strength_or_default,
@@ -280,6 +282,15 @@ SHARP_PICTURE_SETTINGS_INTRO = "How the AI 4K Filter fills a screen wider than t
 SHARP_PICTURE_BARS_LABEL = "Keep the picture's shape: black bars at the sides (a click on a bar does nothing)"
 SHARP_PICTURE_STRETCH_LABEL = "Stretch the picture to fill the whole screen"
 SHARP_PICTURE_SETTINGS_TEXTS = (SHARP_PICTURE_SETTINGS_INTRO, SHARP_PICTURE_BARS_LABEL, SHARP_PICTURE_STRETCH_LABEL)
+# HD Art (the LDW Ultimate HD Remaster, approach 2), in the same window: off unless ticked; on in Owner's Defaults.
+SHARP_PICTURE_HD_TITLE = "HD Art (every game)"
+SHARP_PICTURE_HD_INTRO = ("Draws the game's pictures from 4x art made from your own game when you patch (this needs "
+                          "waifu2x and can take several minutes the first time), over the AI 4K Filter. Patch again "
+                          "after a change.")
+SHARP_PICTURE_HD_LABEL = "Use HD Art"
+SHARP_PICTURE_HD_MIX_LABEL = "HD Mix (100: the 4x art alone)"
+SHARP_PICTURE_HD_COMPRESSED_LABEL = "Compressed art (for weak computers)"
+SHARP_PICTURE_HD_MIX_DEFAULT = 100
 
 # The Picture tab (the owner, 2026-12-08/09: the Fish & Plant Tycoon Fix Patcher's three picture styles, "in a new
 # patcher tab", "settings for each game"; laid out like its _build_picture_tab): each game's style, written as
@@ -2164,6 +2175,11 @@ class App(tk.Tk):
             # "Repair Saves & Logs fixes the Heathen puzzles" (the owner, 2026-12-05): Owner's Defaults only.
             self.heathen_fix_puzzles_var = tk.BooleanVar(value=False)
             self.sharp_picture_fit_var = tk.StringVar(value="bars")   # the AI 4K Filter: bars or stretch
+            # HD Art (the LDW Ultimate HD Remaster): OFF (on in Owner's Defaults, the owner, 2026-12-10); its mix;
+            # and "Compressed art (for weak computers)", off everywhere (lossless by default).
+            self.sharp_picture_hd_var = tk.BooleanVar(value=False)
+            self.sharp_picture_hd_mix_var = tk.IntVar(value=SHARP_PICTURE_HD_MIX_DEFAULT)
+            self.sharp_picture_hd_compressed_var = tk.BooleanVar(value=False)
             # The Picture tab: each game's picture style (the AI 4K Filter by default).
             self.picture_style_vars = {game: tk.StringVar(value=SHARP_PICTURE_STYLE_DEFAULT)
                                        for game, _title in PICTURE_GAMES}
@@ -2516,6 +2532,10 @@ class App(tk.Tk):
         # The AI 4K Filter's fit (its Settings window): what the patch writes follows it.
         self.sharp_picture_fit_var.trace_add("write", lambda *_args: self._sharp_picture_fit_changed())
         self._sharp_picture_fit_changed()
+        for variable in (self.sharp_picture_hd_var, self.sharp_picture_hd_mix_var,
+                         self.sharp_picture_hd_compressed_var):
+            variable.trace_add("write", lambda *_args: self._sharp_picture_hd_changed())
+        self._sharp_picture_hd_changed()
         for variable in self.picture_style_vars.values():
             variable.trace_add("write", lambda *_args: self._picture_styles_changed())
         self._picture_styles_changed()
@@ -3836,6 +3856,7 @@ class App(tk.Tk):
         App._set_heathen_evolution_defaults(self, owners=False)
         if hasattr(self, "sharp_picture_fit_var"):
             self.sharp_picture_fit_var.set("bars")
+        App._set_sharp_picture_hd_defaults(self)
         App._set_picture_styles(self, {})          # the AI 4K Filter in every game (its row is off here)
         App._set_picture_strengths(self, {})       # Strength 50 in every game, for when the row is ticked
         if hasattr(self, "skin_tone_preferred_var"):
@@ -3875,6 +3896,7 @@ class App(tk.Tk):
         App._set_heathen_evolution_defaults(self, owners=True)
         if hasattr(self, "sharp_picture_fit_var"):
             self.sharp_picture_fit_var.set("bars")
+        App._set_sharp_picture_hd_defaults(self, owners=True)   # HD Art on, lossless (the owner, 2026-12-10)
         # Sharp Full Screen Picture (AI 4K Filter) is ticked here (the owner, 2026-12-09: "turn it on at 50% strength
         # in owners defaults"): the AI 4K Filter at Strength 50 in every game.
         App._set_picture_styles(self, {})
@@ -4145,6 +4167,12 @@ class App(tk.Tk):
             self.heathen_busy_var.set(saved_heathen_busyness(data))
         if hasattr(self, "sharp_picture_fit_var"):
             self.sharp_picture_fit_var.set("stretch" if data.get("sharp_picture_fit") == "stretch" else "bars")
+        if hasattr(self, "sharp_picture_hd_var"):
+            mix = data.get("sharp_picture_hd_mix")
+            self.sharp_picture_hd_var.set(data.get("sharp_picture_hd") is True)
+            self.sharp_picture_hd_mix_var.set(mix if isinstance(mix, int) and not isinstance(mix, bool)
+                                              and 0 <= mix <= 100 else SHARP_PICTURE_HD_MIX_DEFAULT)
+            self.sharp_picture_hd_compressed_var.set(data.get("sharp_picture_hd_compressed") is True)
         App._set_picture_styles(self, saved_picture_styles(data))
         App._set_picture_strengths(self, saved_picture_strengths(data))
         if hasattr(self, "skin_tone_preferred_var"):
@@ -4222,6 +4250,9 @@ class App(tk.Tk):
             "heathen_fix_puzzles": App._heathen_fix_puzzles(self),
             # Sharp Full Screen Picture (AI 4K Filter)'s Settings window.
             "sharp_picture_fit": App._sharp_picture_fit(self),
+            "sharp_picture_hd": App._sharp_picture_hd(self)[0],
+            "sharp_picture_hd_mix": App._sharp_picture_hd(self)[1],
+            "sharp_picture_hd_compressed": App._sharp_picture_hd(self)[2],
             # The Picture tab: each game's picture style.
             "picture_styles": App._picture_styles(self),
             # ... and each game's AI 4K Filter Strength.
@@ -4414,6 +4445,30 @@ class App(tk.Tk):
         except (tk.TclError, AttributeError):
             return "bars"
 
+    def _sharp_picture_hd(self) -> tuple[bool, int, bool]:
+        """HD Art: (on, HD Mix, compressed art); off, 100, off unless chosen."""
+        try:
+            mix = int(self.sharp_picture_hd_mix_var.get())
+            return (bool(self.sharp_picture_hd_var.get()),
+                    mix if 0 <= mix <= 100 else SHARP_PICTURE_HD_MIX_DEFAULT,
+                    bool(self.sharp_picture_hd_compressed_var.get()))
+        except (tk.TclError, AttributeError, ValueError):
+            return False, SHARP_PICTURE_HD_MIX_DEFAULT, False
+
+    def _sharp_picture_hd_changed(self) -> None:
+        """HD Art's settings changed: the next patch writes them into "Sharp Picture.ini" (every game)."""
+        on, mix, compressed = App._sharp_picture_hd(self)
+        set_sharp_picture_hd(on, mix)
+        set_sharp_picture_hd_compressed(compressed)
+
+    def _set_sharp_picture_hd_defaults(self, owners: bool = False) -> None:
+        """HD Art as the defaults leave it (the owner, 2026-12-10): Default Patches off; Owner's Defaults on, lossless
+        (the AI 4K Filter at Strength 50 beneath it); mix 100; "Compressed art" off in both."""
+        if hasattr(self, "sharp_picture_hd_var"):
+            self.sharp_picture_hd_var.set(owners)
+            self.sharp_picture_hd_mix_var.set(SHARP_PICTURE_HD_MIX_DEFAULT)
+            self.sharp_picture_hd_compressed_var.set(False)
+
     def _sharp_picture_fit_changed(self) -> None:
         """The AI 4K Filter's fit changed: the next patch writes it beside the companion."""
         set_sharp_picture_fit(App._sharp_picture_fit(self))
@@ -4430,6 +4485,19 @@ class App(tk.Tk):
         self._help_button(frame, "sharp_picture_fit").pack(anchor="w", pady=(4, 0))
         self._build_picture_strength(frame, game_id)
         self._help_button(frame, "picture_styles").pack(anchor="w", pady=(4, 0))
+        # HD Art (every game): off unless ticked; its mix; compressed art for weak computers
+        hd = ttk.LabelFrame(frame, text=gui_text(SHARP_PICTURE_HD_TITLE))
+        hd.pack(fill="x", anchor="w", pady=(8, 0))
+        ttk.Label(hd, text=gui_text(SHARP_PICTURE_HD_INTRO), wraplength=620, justify="left").pack(anchor="w", pady=2)
+        ttk.Checkbutton(hd, text=gui_text(SHARP_PICTURE_HD_LABEL), variable=self.sharp_picture_hd_var,
+                        command=self._save_settings).pack(anchor="w", pady=1)
+        line = ttk.Frame(hd)
+        line.pack(fill="x", anchor="w", pady=2)
+        self._whole_number_box(line, gui_text(SHARP_PICTURE_HD_MIX_LABEL), self.sharp_picture_hd_mix_var,
+                               range(0, 101), lambda app: App._sharp_picture_hd(app)[1])
+        ttk.Checkbutton(hd, text=gui_text(SHARP_PICTURE_HD_COMPRESSED_LABEL),
+                        variable=self.sharp_picture_hd_compressed_var, command=self._save_settings).pack(
+            anchor="w", pady=1)
 
     def _set_heathen_evolution_defaults(self, owners: bool) -> None:
         """The row's settings as Default Patches (arrivals none) or Owner's Defaults (arrivals at 1) leave them:
