@@ -31,9 +31,11 @@ except ImportError:          # pragma: no cover - the suite's optional picture t
     HAVE = False
 
 MARKS = ROOT / "assets" / "skin_tones" / "owner_edits"
-# (game, sheet): owner-approved pixels, as the gate of 2026-12-10 found them (with the foreheads of that day)
-APPROVED = {("vv2", "male_heads"): 25, ("vv2", "male_heads_old"): 4, ("vv2", "female_heads"): 2,
-            ("vv2", "female_heads_old"): 5, ("vv3", "male_heads"): 30, ("vv3", "male_heads_old"): 20,
+# (game, sheet): owner-approved pixels, as the gate of 2026-12-10 found them (with the foreheads of that day, and
+# the VV1-VV3 neat eyes of that day)
+APPROVED = {("vv1", "male_heads"): 1, ("vv1", "female_heads"): 2, ("vv3", "female_heads"): 2,
+            ("vv2", "male_heads"): 27, ("vv2", "male_heads_old"): 5, ("vv2", "female_heads"): 6,
+            ("vv2", "female_heads_old"): 8, ("vv3", "male_heads"): 38, ("vv3", "male_heads_old"): 27,
             ("vv3", "female_heads_old"): 2, ("vv4", "male_heads00"): 6, ("vv4", "male_heads10"): 58,
             ("vv4", "BigHeads00"): 10, ("vv4", "BigHeads10"): 305, ("vv5", "male_heads00"): 5,
             ("vv5", "male_heads10"): 4, ("vv5", "female_heads00"): 1, ("vv5", "BigHeads00"): 15,

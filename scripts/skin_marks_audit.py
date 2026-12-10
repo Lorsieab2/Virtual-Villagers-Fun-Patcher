@@ -25,7 +25,8 @@ part shares: the near-white pixels the owner named as skin (owner_skin: VV2 man 
 headband man's pale specks and highlights) and the VV4 bald crowns toned at partial strength on tones 6-10
 (crown_shares; the owner, 2026-12-08: "sure A"), and the light forehead pixels the owner made skin
 (owner_foreheads; the owner, 2026-12-10: "the eye whites are already correct so the rest of the light pixels are
-skin"), which are counted only there.
+skin"), and the VV1-VV3 eye pixels made neat like the cleaner eye (owner_eyes; the owner, 2026-12-10: "fix this
+guy's eyes. the right one should be like the left. same for all heads"), which are counted only there.
 
 Hair and cloth of a skin-like color cannot be told from skin by numbers alone; those were checked by eye against
 the owner's descriptions (docs/skin-tones/outfit-and-head-descriptions.md).
@@ -106,6 +107,16 @@ def owner_foreheads(game, stem, shape):
     return H.L.pixels(H.FOREHEADS, game, stem, shape)
 
 
+def owner_eyes(game, stem, shape):
+    """The VV1-VV3 eye pixels the owner had made neat like the cleaner eye (2026-12-10: "fix this guy's eyes. the
+    right one should be like the left. same for all heads", "i mean the right eye is not a neat circle like the left
+    one. and the smeared eye too."; the reviewed lists UNTONE and TONE of
+    scripts/skin_gate_eyes_vv123_2026_12_10.py).  They are counted only here, never as an eye white toned, a white
+    or light pixel left out, or an odd hue."""
+    import skin_gate_eyes_vv123_2026_12_10 as Y
+    return Y.pixels(game, stem, shape)
+
+
 def crown_shares(game, stem, folder, shape, cell, alpha=None):
     """The VV4 bald crowns toned at partial strength on tones 6-10 (the owner, 2026-12-08: "sure A";
     scripts/skin_gate_scalp_2026_12_08.py): the painted crown pixels (its CROWN_PIXELS, and nothing else of the
@@ -175,9 +186,10 @@ def sheet_maps(game, spec, folder):
     out["eye whites toned"] &= ~eyes
     out["part shares"] &= ~crowns
     brows = owner_foreheads(game, stem, A.shape) & mask & (A > 0)
+    neat = owner_eyes(game, stem, A.shape) & (A > 0)
     for k in COUNTS:
-        out[k] &= ~brows
-    out[APPROVED] = eyes | crowns | brows
+        out[k] &= ~(brows | neat)
+    out[APPROVED] = eyes | crowns | brows | neat
     return out
 
 
