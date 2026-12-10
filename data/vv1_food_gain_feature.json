@@ -22,7 +22,7 @@
     {
       "source": "assets/food_gain/VVFP Food Gain.dll",
       "destination": "VVFP Food Gain.dll",
-      "sha256": "0A2E113D3B1127975DA3821B6B0B24ACE2B68118D2FAAFEE36A4633474339834"
+      "sha256": "2FEDC163A7C7820133351A4710D7B0733C8F569D5D045C13D356355195289B8F"
     }
   ],
   "patches": [],

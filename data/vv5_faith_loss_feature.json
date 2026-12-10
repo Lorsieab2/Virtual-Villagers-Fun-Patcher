@@ -23,7 +23,7 @@
     {
       "source": "assets/faith_loss/VVFP Faith Loss.dll",
       "destination": "VVFP Faith Loss.dll",
-      "sha256": "F60616D15839B75B6BDF5AEE02FB10D9D3DC186D8DAE3694E46B2D212DB456AE"
+      "sha256": "A865A4FE5900DF69D8BFB48354160838B74704F00B41F6ABBF6B48239FF99180"
     }
   ],
   "patches": [

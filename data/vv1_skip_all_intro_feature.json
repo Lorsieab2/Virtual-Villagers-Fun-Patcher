@@ -23,7 +23,7 @@
     {
       "source": "assets/skip_intro/VVFP Skip Intro.dll",
       "destination": "VVFP Skip Intro.dll",
-      "sha256": "2F1A6D6E414677BCA85232F8EFBEAD8EBAD8887C14DBC4303696F2BC237BDE5A"
+      "sha256": "67026CA37A0290F5EDDD0D1B053DED1D37D1B63D8AA4C04BF52BF6B39164E92F"
     }
   ],
   "patches": [],

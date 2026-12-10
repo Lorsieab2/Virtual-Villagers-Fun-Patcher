@@ -66,7 +66,14 @@ BUY_FIRST = 1000
 WINDOW_APIS = {"GetDlgItem": (0x2222, 8), "ShowWindow": (1, 8), "SetDlgItemTextA": (1, 12),
                "EnableWindow": (1, 8), "GetWindowLongA": (0, 8), "GetClientRect": (1, 8), "SetWindowLongA": (0, 12),
                "AdjustWindowRectEx": (1, 16), "SetWindowPos": (1, 28), "GetWindowRect": (1, 8),
-               "SetPropA": (1, 12), "SetForegroundWindow": (1, 4), "EndDialog": (1, 8)}
+               "SetPropA": (1, 12), "SetForegroundWindow": (1, 4), "EndDialog": (1, 8),
+               # The story buttons' grid below the rows (native/shared/story_layout.h), answered with nothing.
+               "MapDialogRect": (1, 8), "MapWindowPoints": (0, 16), "GetWindow": (0, 8),
+               "GetWindowTextW": (0, 12), "SendMessageW": (0, 16), "GetDC": (0, 4), "ReleaseDC": (1, 8),
+               "SelectObject": (0, 8), "GetSystemMetrics": (0, 4), "MonitorFromWindow": (0, 8),
+               "GetMonitorInfoW": (0, 8), "GetWindowLongW": (0, 8), "SetWindowLongW": (0, 12), "SetPropW": (1, 12),
+               "GetPropW": (0, 8), "RemovePropW": (0, 8), "IsWindowUnicode": (0, 4), "GetScrollInfo": (0, 12),
+               "SetScrollInfo": (0, 16)}
 
 
 def f32(value: float) -> int:
@@ -87,6 +94,7 @@ class Game:
         h["GetForegroundWindow"] = lambda q: (0x1234, 0)
         for name, (value, pop) in WINDOW_APIS.items():
             h[name] = (lambda v, n: (lambda q: (v, n)))(value, pop)
+        h["SetRect"] = self._set_rect
         h["GetDlgItemTextA"] = self._label
         h["DialogBoxParamA"] = self._dialog
         if parentage:
@@ -151,6 +159,11 @@ class Game:
             slots.append(-1)
         q.write(at, struct.pack("<3i", *slots))
         return 0, 4
+
+    def _set_rect(self, q):
+        """SetRect(rect, left, top, right, bottom), as user32 writes it."""
+        q.write(q.arg(0), struct.pack("<4I", *(q.arg(i) for i in range(1, 5))))
+        return 1, 20
 
     def _label(self, q):
         q.write(q.arg(2), self.label.encode() + b"\0")

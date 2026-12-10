@@ -28,12 +28,12 @@
     {
       "source": "assets/village_solidarity/VVFP Village Solidarity.dll",
       "destination": "VVFP Village Solidarity.dll",
-      "sha256": "FA9D5D812F33BE86175BA82DB5DB291681D55F53928E6F1E2383AD7120C3E77E"
+      "sha256": "919E8C083D1EA849FF33871E02F25C586EFEC0935FB788A89668C5462A1670A0"
     },
     {
       "source": "assets/island_events/VVFP Island Events.dll",
       "destination": "VVFP Island Events.dll",
-      "sha256": "92AED0409535B7CFF38D9FDB7B57B7FC3609201358839A32C39E7595F116EC5B"
+      "sha256": "71676728274D297B063CB77E77BDE70B771A773BE9A61FCE292541D5F931F5B1"
     }
   ],
   "patches": [],

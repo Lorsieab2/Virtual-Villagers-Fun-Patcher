@@ -574,7 +574,10 @@ class StartupMachine:
         instruction after the five displaced bytes.  Returns the registers
         and flags at both ends."""
         mu = self.mu
-        app = 0x50000000
+        # The application object is the game's own heap memory: taken from the emulated heap, past anything a
+        # companion allocated, never at a fixed address the loaded companions' images can reach.
+        app = self._next_heap
+        self._next_heap += 0x40000
         manager = app + 0x1000
         mu.mem_map(app, 0x40000)
         mu.mem_write(app + 4, struct.pack("<I", manager))

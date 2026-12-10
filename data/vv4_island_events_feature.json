@@ -31,7 +31,7 @@
     {
       "source": "assets/island_events/VVFP Island Events.dll",
       "destination": "VVFP Island Events.dll",
-      "sha256": "92AED0409535B7CFF38D9FDB7B57B7FC3609201358839A32C39E7595F116EC5B"
+      "sha256": "71676728274D297B063CB77E77BDE70B771A773BE9A61FCE292541D5F931F5B1"
     }
   ],
   "runtime_detours": [

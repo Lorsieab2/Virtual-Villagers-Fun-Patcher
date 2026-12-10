@@ -20,7 +20,7 @@
     {
       "source": "assets/big_window/VVFP Big Window.dll",
       "destination": "VVFP Big Window.dll",
-      "sha256": "FE1B0FBCF88D22949584F755AA972C56D7BC12C9AFF69877A052AA5190C45784"
+      "sha256": "67C623C86BDC16AE569C5C69185AAABF05240466579D93104804ED4B0880E5C0"
     }
   ],
   "patches": []

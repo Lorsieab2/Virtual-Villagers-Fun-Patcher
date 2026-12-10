@@ -26,7 +26,7 @@
     {
       "source": "assets/number_keys/VVFP VV1 Number Keys.dll",
       "destination": "VVFP VV1 Number Keys.dll",
-      "sha256": "9D1DD2DFD2A5E54A39348EBA702988347EABDC541762EF3970D7FB5DC11AD78F"
+      "sha256": "DA0D0CC9AF871CFEE09F5EF96E10CB472B1AE4B107300F75A22B73696C1BA34D"
     }
   ],
   "patches": [

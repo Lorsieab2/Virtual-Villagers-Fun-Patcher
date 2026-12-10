@@ -22,7 +22,7 @@
     {
       "source": "assets/weather_frequency/VVFP Weather Frequency.dll",
       "destination": "VVFP Weather Frequency.dll",
-      "sha256": "280C082F67A3D7FDBAC6B328FB77091AD60582E715868F8B0D3B1801DE7D1FAE"
+      "sha256": "B0D75B469BE383B7D43D4A47E56F94D0B83AADE022DD8DB1C03EBF44DBF47BF0"
     }
   ],
   "patches": [],

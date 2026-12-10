@@ -398,7 +398,19 @@ class Process:
 
         return self._format_a(out, fmt, value), 12
 
-    def _format_a(self, out: int, fmt: str, next_value: Callable[[], int]) -> int:
+    def _api_wvsprintfW(self):
+        """wvsprintfW(out, fmt, va_list): the wide twin (native/shared/save_data_path.h's vv_path_format_w);
+        %s and %ls are wide strings, %hs a narrow one; stdcall, three arguments."""
+        out, fmt, args = self.arg(0), self.wstring(self.arg(1)), self.arg(2)
+        index = [0]
+
+        def value():
+            index[0] += 1
+            return self.u32(args + 4 * (index[0] - 1))
+
+        return self._format_a(out, fmt, value, wide=True), 12
+
+    def _format_a(self, out: int, fmt: str, next_value: Callable[[], int], wide: bool = False) -> int:
         text = ""
         i = 0
         while i < len(fmt):
@@ -413,6 +425,11 @@ class Process:
             while fmt[i] in "0123456789":
                 pad += fmt[i]
                 i += 1
+            # wsprintf's size prefixes: "l" a wide string, "h" a narrow one, whichever the call's own width.
+            size = ""
+            if fmt[i] in "lh":
+                size = fmt[i]
+                i += 1
             spec = fmt[i]
             i += 1
             if spec == "%":
@@ -425,11 +442,14 @@ class Process:
             elif spec == "u":
                 text += str(value).rjust(int(pad), "0") if pad.startswith("0") else str(value).rjust(int(pad or 0))
             elif spec == "s":
-                text += self.cstring(value)
+                text += self.wstring(value) if size == "l" or (wide and size != "h") else self.cstring(value)
             elif spec == "c":
-                text += chr(value & 0xFF)
+                text += chr(value & 0xFFFF if wide else value & 0xFF)
             else:
-                raise EmulationError(f"wsprintfA: unsupported %{spec}")
+                raise EmulationError(f"wsprintf{'W' if wide else 'A'}: unsupported %{spec}")
+        if wide:
+            self.write(out, text.encode("utf-16-le") + b"\0\0")
+            return len(text)
         raw = text.encode("latin-1")
         self.write(out, raw + b"\0")
         return len(raw)

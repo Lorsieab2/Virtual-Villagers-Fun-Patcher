@@ -29,7 +29,7 @@
     {
       "source": "assets/gender_presentation/VVFP Gender Presentation.dll",
       "destination": "VVFP Gender Presentation.dll",
-      "sha256": "3074FC19B23D7D4FFB9C741D246F708338E3ED2A9EF12DB196961FAAB64D2421"
+      "sha256": "D6BE26126ED1C514C2B3F31545A37719FCB4ABEB78BA1CBC44DE35006F80F70F"
     }
   ],
   "patches": [],

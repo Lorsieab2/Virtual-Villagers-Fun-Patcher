@@ -1532,7 +1532,7 @@
         {
           "source": "assets/easier_healing/VVFP VV1 Easier Healing.dll",
           "destination": "VVFP VV1 Easier Healing.dll",
-          "sha256": "1F2CA5421603F8AF464B9668C691A78730F1ABB51126238AE9C9DD82D908C10E"
+          "sha256": "8994D81A0D1767E4A3F72D73F492E7B6A2E0935B8B72ECB97D3363C1494D00C3"
         }
       ],
       "runtime_detours": [
@@ -1595,7 +1595,7 @@
         {
           "source": "assets/research_at_max/VVFP VV1 Research At Max.dll",
           "destination": "VVFP VV1 Research At Max.dll",
-          "sha256": "1217536DEB592082DE3C5834620F72EB3D9C43A9ADA9A9486F76CA3F09D4B134"
+          "sha256": "CA4FD64A1E205A96836968E98D2D2F3EC10AD3F46D5C108AA673679944DCF5B4"
         }
       ],
       "runtime_detours": [
@@ -2149,42 +2149,42 @@
         {
           "source": "assets/speed_timers/VVFP Speed Change Timers.dll",
           "destination": "VVFP Speed Change Timers.dll",
-          "sha256": "3E55A76DE36ACCF2AD1A59A68C2886AF45E32E84DD9F73280CF7A5D134807889"
+          "sha256": "1C537146E671962864CC01FFB297A3B40E5A6D9D6EAFE925CD16C80C2303B295"
         },
         {
           "source": "assets/golden_child_safe/VVFP VV1 Golden Child Safe.dll",
           "destination": "VVFP VV1 Golden Child Safe.dll",
-          "sha256": "026DC084B95119085F48B8E73F3EE60C0E951FA4D2BAF24770A0EEE38D632107"
+          "sha256": "A19CB40A752E6C1C9192CF2D85EB94A36090C1A1CC20C7E2C886DFD9395AE450"
         },
         {
           "source": "assets/keep_carried/VVFP Keep Carried.dll",
           "destination": "VVFP Keep Carried.dll",
-          "sha256": "D3316EE51298ECCE0AF35F176220B12C15368D7F4B3F042A69DE87D9490FE996"
+          "sha256": "6ACE50C84289D216C262C343BB54D4461F2BF246612C47101CDA4FF9A07DCA75"
         },
         {
           "source": "assets/text_fixes/VVFP Text Fixes.dll",
           "destination": "VVFP Text Fixes.dll",
-          "sha256": "D3EA17274020EA81E30C505210A2C697481BA038C7299C886795DFD99CF224B1"
+          "sha256": "23CA95A8093B1B5A476B2D92358A6A610AA564E520C604F4AE0D3343FEFAFBA5"
         },
         {
           "source": "assets/herb_study/VVFP Herb Study.dll",
           "destination": "VVFP Herb Study.dll",
-          "sha256": "9BB95E8348FAB649006336AC520982D26C83C935BCE82674C02DD588457F8CF8"
+          "sha256": "416EAD299FD267878E925B3C8922C54390938AB10FA6A7D4ABB94F0E5A30FE9E"
         },
         {
           "source": "assets/window_restore/VVFP Window Restore.dll",
           "destination": "VVFP Window Restore.dll",
-          "sha256": "4AF10C3A8DEAF3131159324B6F125014DDBE315875AEECA440CB9972651D60A7"
+          "sha256": "A7645B9E2D13D34A240C4CCCDE82C0EAEFF3F341F3A33B68BC2C0A9AE9CBFB79"
         },
         {
           "source": "assets/healer_walks/VVFP Healer Walks.dll",
           "destination": "VVFP Healer Walks.dll",
-          "sha256": "B9D30FA1DBF09CB5332AF804A2690E8180E540DE0D099F4D52E25B9E56497177"
+          "sha256": "42589D9C61C73E0043C2999475BEFD0C9277F931EC5A9EF49212FD24D3B41D89"
         },
         {
           "source": "assets/fullscreen_mouse/VVFP Fullscreen Mouse.dll",
           "destination": "VVFP Fullscreen Mouse.dll",
-          "sha256": "AD3AE4C24DAFB2F75137824D6082B1CD300114AA9AABAB4399A330307996616B"
+          "sha256": "04165B56B3992B6ABD197639E5254EE505D8039F2B39B75E4B7E53119483F4F0"
         }
       ],
       "runtime_detours": [
@@ -3067,47 +3067,47 @@
         {
           "source": "assets/appearance_rolls/VVFP Appearance Rolls.dll",
           "destination": "VVFP Appearance Rolls.dll",
-          "sha256": "25F95BB3FC12114BAB74141FD0026D5BEA4F5429F4E7A86B170DFDC66DCE8585"
+          "sha256": "194219058170A9F6264E057A749CDE7FA5F384F9239479B0E05AA75C8665B1FB"
         },
         {
           "source": "assets/stuck_walks/VVFP Stuck Walks.dll",
           "destination": "VVFP Stuck Walks.dll",
-          "sha256": "7CE1E841F937CE8DAD2F721BB550D57466F457C50FDC0EBCDD5FFAB116BED3A7"
+          "sha256": "F146858FB79EA1759C87185287764C42F5476DCF6A77ED19BD75471ED9C49BEE"
         },
         {
           "source": "assets/long_words/VVFP Long Words.dll",
           "destination": "VVFP Long Words.dll",
-          "sha256": "CB52BD558CAA879C7F450F3C7B6029FF153B649CA588CED31D34D9EE9C54DF84"
+          "sha256": "4DBAECC732AF1D865F2485045BA301944E402FE18C6795942AD23A521D69D3F3"
         },
         {
           "source": "assets/speed_timers/VVFP Speed Change Timers.dll",
           "destination": "VVFP Speed Change Timers.dll",
-          "sha256": "3E55A76DE36ACCF2AD1A59A68C2886AF45E32E84DD9F73280CF7A5D134807889"
+          "sha256": "1C537146E671962864CC01FFB297A3B40E5A6D9D6EAFE925CD16C80C2303B295"
         },
         {
           "source": "assets/text_fixes/VVFP Text Fixes.dll",
           "destination": "VVFP Text Fixes.dll",
-          "sha256": "D3EA17274020EA81E30C505210A2C697481BA038C7299C886795DFD99CF224B1"
+          "sha256": "23CA95A8093B1B5A476B2D92358A6A610AA564E520C604F4AE0D3343FEFAFBA5"
         },
         {
           "source": "assets/herb_study/VVFP Herb Study.dll",
           "destination": "VVFP Herb Study.dll",
-          "sha256": "9BB95E8348FAB649006336AC520982D26C83C935BCE82674C02DD588457F8CF8"
+          "sha256": "416EAD299FD267878E925B3C8922C54390938AB10FA6A7D4ABB94F0E5A30FE9E"
         },
         {
           "source": "assets/window_restore/VVFP Window Restore.dll",
           "destination": "VVFP Window Restore.dll",
-          "sha256": "4AF10C3A8DEAF3131159324B6F125014DDBE315875AEECA440CB9972651D60A7"
+          "sha256": "A7645B9E2D13D34A240C4CCCDE82C0EAEFF3F341F3A33B68BC2C0A9AE9CBFB79"
         },
         {
           "source": "assets/healer_walks/VVFP Healer Walks.dll",
           "destination": "VVFP Healer Walks.dll",
-          "sha256": "B9D30FA1DBF09CB5332AF804A2690E8180E540DE0D099F4D52E25B9E56497177"
+          "sha256": "42589D9C61C73E0043C2999475BEFD0C9277F931EC5A9EF49212FD24D3B41D89"
         },
         {
           "source": "assets/fullscreen_mouse/VVFP Fullscreen Mouse.dll",
           "destination": "VVFP Fullscreen Mouse.dll",
-          "sha256": "AD3AE4C24DAFB2F75137824D6082B1CD300114AA9AABAB4399A330307996616B"
+          "sha256": "04165B56B3992B6ABD197639E5254EE505D8039F2B39B75E4B7E53119483F4F0"
         }
       ],
       "runtime_detours": [
@@ -3271,37 +3271,37 @@
         {
           "source": "assets/speed_timers/VVFP Speed Change Timers.dll",
           "destination": "VVFP Speed Change Timers.dll",
-          "sha256": "3E55A76DE36ACCF2AD1A59A68C2886AF45E32E84DD9F73280CF7A5D134807889"
+          "sha256": "1C537146E671962864CC01FFB297A3B40E5A6D9D6EAFE925CD16C80C2303B295"
         },
         {
           "source": "assets/keep_carried/VVFP Keep Carried.dll",
           "destination": "VVFP Keep Carried.dll",
-          "sha256": "D3316EE51298ECCE0AF35F176220B12C15368D7F4B3F042A69DE87D9490FE996"
+          "sha256": "6ACE50C84289D216C262C343BB54D4461F2BF246612C47101CDA4FF9A07DCA75"
         },
         {
           "source": "assets/long_words/VVFP Long Words.dll",
           "destination": "VVFP Long Words.dll",
-          "sha256": "CB52BD558CAA879C7F450F3C7B6029FF153B649CA588CED31D34D9EE9C54DF84"
+          "sha256": "4DBAECC732AF1D865F2485045BA301944E402FE18C6795942AD23A521D69D3F3"
         },
         {
           "source": "assets/text_fixes/VVFP Text Fixes.dll",
           "destination": "VVFP Text Fixes.dll",
-          "sha256": "D3EA17274020EA81E30C505210A2C697481BA038C7299C886795DFD99CF224B1"
+          "sha256": "23CA95A8093B1B5A476B2D92358A6A610AA564E520C604F4AE0D3343FEFAFBA5"
         },
         {
           "source": "assets/window_restore/VVFP Window Restore.dll",
           "destination": "VVFP Window Restore.dll",
-          "sha256": "4AF10C3A8DEAF3131159324B6F125014DDBE315875AEECA440CB9972651D60A7"
+          "sha256": "A7645B9E2D13D34A240C4CCCDE82C0EAEFF3F341F3A33B68BC2C0A9AE9CBFB79"
         },
         {
           "source": "assets/fullscreen_mouse/VVFP Fullscreen Mouse.dll",
           "destination": "VVFP Fullscreen Mouse.dll",
-          "sha256": "AD3AE4C24DAFB2F75137824D6082B1CD300114AA9AABAB4399A330307996616B"
+          "sha256": "04165B56B3992B6ABD197639E5254EE505D8039F2B39B75E4B7E53119483F4F0"
         },
         {
           "source": "assets/exact_pickups/VVFP Exact Pickups.dll",
           "destination": "VVFP Exact Pickups.dll",
-          "sha256": "12433B00E14FF3AFFF62C22513EF831FE6871A9DB7050CEC716B2AAFD5D209E8"
+          "sha256": "981DCA1B39CC51A13D0FD8BAC52553DB87CA5516596517929B8EDD9DF88FBDF1"
         }
       ],
       "runtime_detours": [
@@ -3708,27 +3708,27 @@
         {
           "source": "assets/speed_timers/VVFP Speed Change Timers.dll",
           "destination": "VVFP Speed Change Timers.dll",
-          "sha256": "3E55A76DE36ACCF2AD1A59A68C2886AF45E32E84DD9F73280CF7A5D134807889"
+          "sha256": "1C537146E671962864CC01FFB297A3B40E5A6D9D6EAFE925CD16C80C2303B295"
         },
         {
           "source": "assets/appearance_rolls/VVFP Appearance Rolls.dll",
           "destination": "VVFP Appearance Rolls.dll",
-          "sha256": "25F95BB3FC12114BAB74141FD0026D5BEA4F5429F4E7A86B170DFDC66DCE8585"
+          "sha256": "194219058170A9F6264E057A749CDE7FA5F384F9239479B0E05AA75C8665B1FB"
         },
         {
           "source": "assets/keep_carried/VVFP Keep Carried.dll",
           "destination": "VVFP Keep Carried.dll",
-          "sha256": "D3316EE51298ECCE0AF35F176220B12C15368D7F4B3F042A69DE87D9490FE996"
+          "sha256": "6ACE50C84289D216C262C343BB54D4461F2BF246612C47101CDA4FF9A07DCA75"
         },
         {
           "source": "assets/long_words/VVFP Long Words.dll",
           "destination": "VVFP Long Words.dll",
-          "sha256": "CB52BD558CAA879C7F450F3C7B6029FF153B649CA588CED31D34D9EE9C54DF84"
+          "sha256": "4DBAECC732AF1D865F2485045BA301944E402FE18C6795942AD23A521D69D3F3"
         },
         {
           "source": "assets/vv4_pier_holes/VVFP VV4 Pier Holes.dll",
           "destination": "VVFP VV4 Pier Holes.dll",
-          "sha256": "39B5265917D86AA13C0010E4A6A388E056547FA1973E0A720B4885B92E6CC28F"
+          "sha256": "5435934F9125460AD88AC288EE251F22CBD6ECC98408B63BC3D13507B6405D5D"
         },
         {
           "source": "assets/vv4_pier_holes/vvfp_northPierHoleEast.png",
@@ -3793,37 +3793,37 @@
         {
           "source": "assets/text_fixes/VVFP Text Fixes.dll",
           "destination": "VVFP Text Fixes.dll",
-          "sha256": "D3EA17274020EA81E30C505210A2C697481BA038C7299C886795DFD99CF224B1"
+          "sha256": "23CA95A8093B1B5A476B2D92358A6A610AA564E520C604F4AE0D3343FEFAFBA5"
         },
         {
           "source": "assets/vv4_frogs/VVFP VV4 Frogs.dll",
           "destination": "VVFP VV4 Frogs.dll",
-          "sha256": "C992B231A0C23C86ABFDBB5B14A07B93DD5B2DF47D3A9AB37F1DDAAD8079AF0F"
+          "sha256": "02FB33F74683F628AF94C6AAB16C8DE7EAE219EC5D75A7FB961BF3D7690F84C6"
         },
         {
           "source": "assets/empty_sources/VVFP VV4 Empty Sources.dll",
           "destination": "VVFP VV4 Empty Sources.dll",
-          "sha256": "4F6DF5C63BD005E21F919906A14A9A4647F0AB6773479A2A748F14D5BE6AE4E1"
+          "sha256": "674515B77DE1E2AC18090DD4751B6E9865042AFA3153C5395A4459F9AB92D2B9"
         },
         {
           "source": "assets/window_restore/VVFP Window Restore.dll",
           "destination": "VVFP Window Restore.dll",
-          "sha256": "4AF10C3A8DEAF3131159324B6F125014DDBE315875AEECA440CB9972651D60A7"
+          "sha256": "A7645B9E2D13D34A240C4CCCDE82C0EAEFF3F341F3A33B68BC2C0A9AE9CBFB79"
         },
         {
           "source": "assets/fullscreen_mouse/VVFP Fullscreen Mouse.dll",
           "destination": "VVFP Fullscreen Mouse.dll",
-          "sha256": "AD3AE4C24DAFB2F75137824D6082B1CD300114AA9AABAB4399A330307996616B"
+          "sha256": "04165B56B3992B6ABD197639E5254EE505D8039F2B39B75E4B7E53119483F4F0"
         },
         {
           "source": "assets/exact_pickups/VVFP Exact Pickups.dll",
           "destination": "VVFP Exact Pickups.dll",
-          "sha256": "12433B00E14FF3AFFF62C22513EF831FE6871A9DB7050CEC716B2AAFD5D209E8"
+          "sha256": "981DCA1B39CC51A13D0FD8BAC52553DB87CA5516596517929B8EDD9DF88FBDF1"
         },
         {
           "source": "assets/healer_walks/VVFP Healer Walks.dll",
           "destination": "VVFP Healer Walks.dll",
-          "sha256": "B9D30FA1DBF09CB5332AF804A2690E8180E540DE0D099F4D52E25B9E56497177"
+          "sha256": "42589D9C61C73E0043C2999475BEFD0C9277F931EC5A9EF49212FD24D3B41D89"
         }
       ],
       "runtime_detours": [
@@ -5104,7 +5104,7 @@
         {
           "source": "assets/collectibles_stay_collected/VVFP Collectibles Stay Collected.dll",
           "destination": "VVFP Collectibles Stay Collected.dll",
-          "sha256": "A4F43B7C01A977D26C8C5445BFD6A50B98C98BEE60DF61014905869F77D710D7"
+          "sha256": "CF55251C97C7DB7C326BFFBA2D5143F95EC4C88DC2672AC02A7FC9C58021E1C6"
         }
       ],
       "runtime_detours": [
@@ -5144,7 +5144,7 @@
         {
           "source": "assets/adult_confused/VVFP Adult Confused.dll",
           "destination": "VVFP Adult Confused.dll",
-          "sha256": "C8F0313F529E903455B16E30076E618A5A8A813D5280CB4DB01F3DE09AD2EE00"
+          "sha256": "6449E5D43C57B55A1C26D55ABB347BCF9D1B58FAB1D04F2C2CA55F425BF33C02"
         }
       ],
       "runtime_detours": [
@@ -5178,7 +5178,7 @@
         {
           "source": "assets/collectibles_stay_collected/VVFP Collectibles Stay Collected.dll",
           "destination": "VVFP Collectibles Stay Collected.dll",
-          "sha256": "A4F43B7C01A977D26C8C5445BFD6A50B98C98BEE60DF61014905869F77D710D7"
+          "sha256": "CF55251C97C7DB7C326BFFBA2D5143F95EC4C88DC2672AC02A7FC9C58021E1C6"
         }
       ],
       "runtime_detours": [
@@ -5218,7 +5218,7 @@
         {
           "source": "assets/adult_confused/VVFP Adult Confused.dll",
           "destination": "VVFP Adult Confused.dll",
-          "sha256": "C8F0313F529E903455B16E30076E618A5A8A813D5280CB4DB01F3DE09AD2EE00"
+          "sha256": "6449E5D43C57B55A1C26D55ABB347BCF9D1B58FAB1D04F2C2CA55F425BF33C02"
         }
       ],
       "runtime_detours": [
@@ -5252,7 +5252,7 @@
         {
           "source": "assets/vv2_empty_stew/VVFP VV2 Empty Stew.dll",
           "destination": "VVFP VV2 Empty Stew.dll",
-          "sha256": "4F947726046DCB938695A1E16E255088E2729718958F32BF66468222D9B9048D"
+          "sha256": "27070BD20A995401C952CE044938F1BAAD0F5CD0E76B337819CCC59AE223CDD8"
         }
       ],
       "runtime_detours": [
@@ -5320,7 +5320,7 @@
         {
           "source": "assets/adult_confused/VVFP Adult Confused.dll",
           "destination": "VVFP Adult Confused.dll",
-          "sha256": "C8F0313F529E903455B16E30076E618A5A8A813D5280CB4DB01F3DE09AD2EE00"
+          "sha256": "6449E5D43C57B55A1C26D55ABB347BCF9D1B58FAB1D04F2C2CA55F425BF33C02"
         }
       ],
       "runtime_detours": [
@@ -5383,7 +5383,7 @@
         {
           "source": "assets/adult_confused/VVFP Adult Confused.dll",
           "destination": "VVFP Adult Confused.dll",
-          "sha256": "C8F0313F529E903455B16E30076E618A5A8A813D5280CB4DB01F3DE09AD2EE00"
+          "sha256": "6449E5D43C57B55A1C26D55ABB347BCF9D1B58FAB1D04F2C2CA55F425BF33C02"
         }
       ],
       "runtime_detours": [
@@ -5452,7 +5452,7 @@
         {
           "source": "assets/adult_confused/VVFP Adult Confused.dll",
           "destination": "VVFP Adult Confused.dll",
-          "sha256": "C8F0313F529E903455B16E30076E618A5A8A813D5280CB4DB01F3DE09AD2EE00"
+          "sha256": "6449E5D43C57B55A1C26D55ABB347BCF9D1B58FAB1D04F2C2CA55F425BF33C02"
         }
       ],
       "runtime_detours": [
@@ -5530,7 +5530,7 @@
         {
           "source": "assets/golden_mushroom/VVFP Golden Mushroom.dll",
           "destination": "VVFP Golden Mushroom.dll",
-          "sha256": "95C1769B9557EF32D82A1E8BDEEF1C48079635A6BDFAC528D148DFC83E82E661"
+          "sha256": "4DA35B615EBFDC3816CF247C91B6D6A6EA9E13470B01ED828EC2D93E67AC3D7F"
         },
         {
           "source": "assets/golden_mushroom/golden_mushroom.png",
@@ -5717,7 +5717,7 @@
         {
           "source": "assets/golden_mushroom/VVFP Golden Mushroom.dll",
           "destination": "VVFP Golden Mushroom.dll",
-          "sha256": "95C1769B9557EF32D82A1E8BDEEF1C48079635A6BDFAC528D148DFC83E82E661"
+          "sha256": "4DA35B615EBFDC3816CF247C91B6D6A6EA9E13470B01ED828EC2D93E67AC3D7F"
         }
       ],
       "runtime_detours": [
@@ -5739,7 +5739,7 @@
         {
           "source": "assets/golden_mushroom/VVFP Golden Mushroom.dll",
           "destination": "VVFP Golden Mushroom.dll",
-          "sha256": "95C1769B9557EF32D82A1E8BDEEF1C48079635A6BDFAC528D148DFC83E82E661"
+          "sha256": "4DA35B615EBFDC3816CF247C91B6D6A6EA9E13470B01ED828EC2D93E67AC3D7F"
         },
         {
           "source": "assets/golden_mushroom/golden_mushroom.png",
@@ -5828,7 +5828,7 @@
         {
           "source": "assets/golden_mushroom/VVFP Golden Mushroom.dll",
           "destination": "VVFP Golden Mushroom.dll",
-          "sha256": "95C1769B9557EF32D82A1E8BDEEF1C48079635A6BDFAC528D148DFC83E82E661"
+          "sha256": "4DA35B615EBFDC3816CF247C91B6D6A6EA9E13470B01ED828EC2D93E67AC3D7F"
         },
         {
           "source": "assets/golden_mushroom/golden_mushroom.png",
@@ -5917,7 +5917,7 @@
         {
           "source": "assets/golden_mushroom/VVFP Golden Mushroom.dll",
           "destination": "VVFP Golden Mushroom.dll",
-          "sha256": "95C1769B9557EF32D82A1E8BDEEF1C48079635A6BDFAC528D148DFC83E82E661"
+          "sha256": "4DA35B615EBFDC3816CF247C91B6D6A6EA9E13470B01ED828EC2D93E67AC3D7F"
         },
         {
           "source": "assets/golden_mushroom/golden_mushroom.png",
@@ -6537,47 +6537,47 @@
         {
           "source": "assets/appearance_rolls/VVFP Appearance Rolls.dll",
           "destination": "VVFP Appearance Rolls.dll",
-          "sha256": "25F95BB3FC12114BAB74141FD0026D5BEA4F5429F4E7A86B170DFDC66DCE8585"
+          "sha256": "194219058170A9F6264E057A749CDE7FA5F384F9239479B0E05AA75C8665B1FB"
         },
         {
           "source": "assets/keep_carried/VVFP Keep Carried.dll",
           "destination": "VVFP Keep Carried.dll",
-          "sha256": "D3316EE51298ECCE0AF35F176220B12C15368D7F4B3F042A69DE87D9490FE996"
+          "sha256": "6ACE50C84289D216C262C343BB54D4461F2BF246612C47101CDA4FF9A07DCA75"
         },
         {
           "source": "assets/long_words/VVFP Long Words.dll",
           "destination": "VVFP Long Words.dll",
-          "sha256": "CB52BD558CAA879C7F450F3C7B6029FF153B649CA588CED31D34D9EE9C54DF84"
+          "sha256": "4DBAECC732AF1D865F2485045BA301944E402FE18C6795942AD23A521D69D3F3"
         },
         {
           "source": "assets/speed_timers/VVFP Speed Change Timers.dll",
           "destination": "VVFP Speed Change Timers.dll",
-          "sha256": "3E55A76DE36ACCF2AD1A59A68C2886AF45E32E84DD9F73280CF7A5D134807889"
+          "sha256": "1C537146E671962864CC01FFB297A3B40E5A6D9D6EAFE925CD16C80C2303B295"
         },
         {
           "source": "assets/text_fixes/VVFP Text Fixes.dll",
           "destination": "VVFP Text Fixes.dll",
-          "sha256": "D3EA17274020EA81E30C505210A2C697481BA038C7299C886795DFD99CF224B1"
+          "sha256": "23CA95A8093B1B5A476B2D92358A6A610AA564E520C604F4AE0D3343FEFAFBA5"
         },
         {
           "source": "assets/window_restore/VVFP Window Restore.dll",
           "destination": "VVFP Window Restore.dll",
-          "sha256": "4AF10C3A8DEAF3131159324B6F125014DDBE315875AEECA440CB9972651D60A7"
+          "sha256": "A7645B9E2D13D34A240C4CCCDE82C0EAEFF3F341F3A33B68BC2C0A9AE9CBFB79"
         },
         {
           "source": "assets/fullscreen_mouse/VVFP Fullscreen Mouse.dll",
           "destination": "VVFP Fullscreen Mouse.dll",
-          "sha256": "AD3AE4C24DAFB2F75137824D6082B1CD300114AA9AABAB4399A330307996616B"
+          "sha256": "04165B56B3992B6ABD197639E5254EE505D8039F2B39B75E4B7E53119483F4F0"
         },
         {
           "source": "assets/exact_pickups/VVFP Exact Pickups.dll",
           "destination": "VVFP Exact Pickups.dll",
-          "sha256": "12433B00E14FF3AFFF62C22513EF831FE6871A9DB7050CEC716B2AAFD5D209E8"
+          "sha256": "981DCA1B39CC51A13D0FD8BAC52553DB87CA5516596517929B8EDD9DF88FBDF1"
         },
         {
           "source": "assets/healer_walks/VVFP Healer Walks.dll",
           "destination": "VVFP Healer Walks.dll",
-          "sha256": "B9D30FA1DBF09CB5332AF804A2690E8180E540DE0D099F4D52E25B9E56497177"
+          "sha256": "42589D9C61C73E0043C2999475BEFD0C9277F931EC5A9EF49212FD24D3B41D89"
         }
       ],
       "runtime_detours": [

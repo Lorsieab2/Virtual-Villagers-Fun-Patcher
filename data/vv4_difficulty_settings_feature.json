@@ -24,7 +24,7 @@
     {
       "source": "assets/difficulty/VVFP Difficulty.dll",
       "destination": "VVFP Difficulty.dll",
-      "sha256": "59D2AC03ECDB7FB692C2E269280205BC7485423D4F49EE2C0EF336BCA89B07E9"
+      "sha256": "3C49524CD84E2B084D9534C20B917803934DA1D6DD2DEF1B30748757BF1C17CE"
     }
   ],
   "patches": [],
