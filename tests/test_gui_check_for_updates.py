@@ -270,7 +270,9 @@ class ReleasesLinkTests(unittest.TestCase):
                # Translations (the owner, 2026-11-01): the window, the game side and the shared file format.
                "vv_translations_window", "vv_translations", "vv_translation_format", "vv_translations_github",
                # The Picture tab's live preview scene (the owner, 2026-12-09).
-               "vv_picture_preview"}
+               "vv_picture_preview",
+               # The patcher's window and taskbar icon, the chosen game's own (the owner, 2026-12-09).
+               "vv_patcher_icon"}
         # The picture kit (src/picture_kit, a package copied from the Fish & Plant Tycoon Fix Patcher; its shipped
         # files are listed in build_release.py as src/picture_kit/...; numpy is optional and only tried there).
         allowed = set(sys.stdlib_module_names) | own | {"picture_kit"}
