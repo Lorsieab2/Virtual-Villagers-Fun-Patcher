@@ -3022,3 +3022,13 @@ vvfp.storybridge/story_bridge.vvfp_story_zeroed_text.s0~3640ef31	0 tech points	0
 vvfp.storybridge/story_bridge.vvfp_story_zeroed_text.s1~b684356a	OK deducts 0 tech points. Cancel changes nothing.	OK déduit 0 point de technologie. Annuler ne change rien.	a patcher window
 vvfp.storybridge/story_bridge.vvfp_story_zeroed_text.s2~3185922f	OK deducts 0 tech points, for the head look too. Cancel changes nothing.	OK déduit 0 point de technologie, aspect de la tête compris. Annuler ne change rien.	a patcher window
 vvfp.origins/vv3_full_mastery_candidate.tech_names.5~0512a421	Full Heal / Cure All	Soin complet / Tout guérir	a patcher window
+vvfp.gui/picture.intro~c1bbc2f1	How each game's picture looks when Sharp Full Screen Picture is ticked and the window is bigger than the game. Patch again after a change.	L’aspect de l’image de chaque jeu quand Sharp Full Screen Picture est coché et que la fenêtre est plus grande que le jeu. Repatchez après un changement.
+vvfp.gui/picture.strength~3c785fb9	Strength: lower keeps the original pixel art; higher is smoother (more AI look)	Intensité : plus bas garde le pixel art d’origine ; plus haut est plus lisse (plus d’effet IA)
+vvfp.gui/picture.style_ai_4k~d0c35584	AI 4K Filter: The game's picture redrawn sharp and smooth by the AI 4K Filter as you play (the default).	Filtre IA 4K : l’image du jeu redessinée nette et lisse par le filtre IA 4K pendant que vous jouez (par défaut).
+vvfp.gui/picture.style_pixel_sharp~daa3583e	Pixel-Sharp: Each game pixel a crisp square block, only the seams softened: the original art, big.	Pixel-Sharp : chaque pixel du jeu devient un carré net, seules les jointures adoucies : le dessin d’origine, en grand.
+vvfp.gui/picture.preview_label~66205332	Preview: what the game will look like with these settings	Aperçu : le jeu tel qu’il apparaîtra avec ces réglages
+vvfp.gui/picture.preview_zoom_1x~a048e640	1x	1x
+vvfp.gui/picture.preview_zoom_2x~b595b214	2x	2x
+vvfp.gui/picture.preview_note_fallback~a3ad1530	The game's pictures could not be read (choose its vanilla folder), so a test picture is shown.	Les images du jeu n’ont pas pu être lues (choisissez son dossier d’origine), une image de test est donc affichée.
+vvfp.gui/picture.preview_note_slow~41406f5c	A smaller preview: this Python has no numpy (pip install numpy for a bigger one).	Un aperçu plus petit : ce Python n’a pas numpy (pip install numpy pour un plus grand).
+vvfp.gui/picture.preview_error~9b435411	The preview could not be drawn: {error}	L’aperçu n’a pas pu être dessiné : {error}

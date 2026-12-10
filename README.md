@@ -118,8 +118,15 @@ A full release. **Patch your games again** to get the new patches and pictures (
 
 **Known and being fixed next** (an update in place will follow): on some men's heads the lips take the skin tone on the darker tones (for example a bald man in New Believers), and a few small light specks are left on bare feet, limbs and some hairlines on the darker tones.
 
-**Updated in place**
+### Updated in place
+
+v1.35.103 was updated in place (the version number stays the same). **Patch your games again** to get it.
 - **The patcher shows your game's icon** (the owner: "hey do you mind putting the game icons as the patcher icon"): the patcher's window, its other windows and its taskbar button now show the 32x32 icon of the game chosen on the One Game tab, the pictures on both sides of the patcher's title show the same icon at 64x64, and all of them change when you choose another game. The icon is read from your own copy of the game, which is never changed; with no game chosen the patcher keeps its island pictures.
+- **The Picture tab** (all five games, new): a new tab where you choose, for each game, how the picture looks when Sharp Full Screen Picture (AI 4K Filter) is ticked and the window is bigger than the game: the **AI 4K Filter** (the default), the AI filter that redraws the game's picture sharp and smooth as you play, or **Pixel-Sharp**, where each game pixel becomes a crisp square block, the original art made big. Its "?" button explains each choice.
+- **Strength** (all five games, new; the owner: a slider from 0 to 100): a slider under each game on the Picture tab, also in the row's **Settings...** window: "Strength: lower keeps the original pixel art; higher is smoother (more AI look)". It mixes the AI 4K Filter with Pixel-Sharp: 0 looks like Pixel-Sharp, 100 is the AI 4K Filter alone. It moves in steps of 5 and is **50 unless you move it**, Default Patches included. The command line has a matching --sharp-picture-strength.
+- **Owner's Defaults turns on the AI 4K Filter at 50% strength** (all five games; the owner: "turn it on at 50% strength in owners defaults"): Owner's Defaults now ticks Sharp Full Screen Picture (AI 4K Filter) in every game, with the AI 4K Filter at Strength 50. Default Patches still leaves it off. Big Game Window stays on in both. **Use it with Fix Vanilla Bugs.**
+- **A live preview** under each game's style and Strength on the Picture tab (the owner: "include a mockup pic so the user can see in realtime how the different filter settings affect that pic"): the game's own Villager Details screen with a villager on it, drawn from your game folder chosen on the All Games tab (only read), close up on the villager's face at 1x or 2x and redrawn a moment after each change. Without a game folder it shows a test picture. With numpy installed the preview is bigger; without it a smaller preview is drawn.
+- The drawing is the same in every patcher (the picture kit shared with the Fish & Plant Tycoon Fix Patcher). Not yet seen in a running game.
 
 ## What's new in v1.35.102
 

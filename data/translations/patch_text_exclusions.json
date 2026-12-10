@@ -2,6 +2,14 @@
  "about": "Strings in the patcher's companion DLLs and exe patches that scripts/scan_patch_text.py finds but that are deliberately NOT in the translation template, each rule with its reason. tests/test_translations_patch_coverage.py fails on any found string that is neither in data/translations/patcher_strings.json nor matched here. A rule: files (globs, repo-relative), optional functions (globs on the function or array a literal is in), optional match (a regular expression on the text); patch_files for exe-patch texts.",
  "rules": [
   {
+   "reason": "Sharp Full Screen Picture (VVFP Sharp Picture.dll, all five games, and the shared picture kit's native/common headers): \"Sharp Picture\" is the [Sharp Picture] section name of the \"Sharp Picture.ini\" settings file the patcher writes beside the DLL (Style, Stretch, Strength); a file key, never drawn in the game.",
+   "files": [
+    "native/common/sharp_picture.h",
+    "native/common/upscaled_art.h",
+    "native/vvfp_sharp_picture/vvfp_sharp_picture.c"
+   ],
+   "match": "^Sharp Picture$"
+  },  {
    "reason": "Recharge God Powers (VVFP Recharge God Powers.dll, New Believers): the lines of its \"Village changed\" log record (\"Divine Energy\", \"Tech points\", \"Changed by: Recharge God Powers\"), handed to the Parentage Export's WriteVillageWideRecord for the Births and Conceptions log and never drawn in the game; logs are never translated. The button's label and the Tech screen messages are drawn and have their own key rows.",
    "files": ["native/vvfp_recharge_god_powers/vvfp_recharge_god_powers.c"],
    "functions": ["rg_log"]

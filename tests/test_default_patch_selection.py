@@ -273,17 +273,17 @@ class DefaultPatchSelectionTests(unittest.TestCase):
         self.assertTrue(owners_default_fun_patch_selection(patch_id))
         self.assertFalse(select_all_fun_patch_selection(patch_id))
 
-    def test_sharp_picture_is_off_by_default_and_in_owners_defaults_in_all_five(self) -> None:
-        """The owner (2026-11-27: "off by default"; 2026-12-08: "Turn the 4k filter off in defaults and in owners
-        defaults for all games please. But keep the big windows patch"): Sharp Full Screen Picture (AI 4K Filter) is off
-        in Default Patches and Owner's Defaults in every game (Select All unchanged); Big Game Window stays on in
-        both in A New Home, The Lost Children, The Secret City and The Tree of Life."""
+    def test_sharp_picture_is_off_by_default_and_on_in_owners_defaults_in_all_five(self) -> None:
+        """The owner (2026-11-27: "off by default"; 2026-12-09, with the Strength slider: Owner's Defaults turns the
+        AI 4K Filter on at Strength 50): Sharp Full Screen Picture (AI 4K Filter) is off in Default Patches and on in
+        Owner's Defaults in every game (Select All unchanged); Big Game Window stays on in both in A New Home, The
+        Lost Children, The Secret City and The Tree of Life."""
         for game in range(1, 6):
             patch_id = f"vv{game}_sharp_picture"
             with self.subTest(patch_id):
                 self.assertIn(patch_id, fun_patch_ids())
                 self.assertFalse(default_fun_patch_selection(patch_id))
-                self.assertFalse(owners_default_fun_patch_selection(patch_id))
+                self.assertTrue(owners_default_fun_patch_selection(patch_id))
                 self.assertTrue(select_all_fun_patch_selection(patch_id))
         for game in range(1, 5):
             patch_id = f"vv{game}_big_window"

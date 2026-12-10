@@ -195,3 +195,7 @@ assets/heathen_aging/*.txt -text
 assets/story_upgrades/*.txt -text
 # Heathen Masks on the Shrine to the Ancestors' and Masks on the Mausoleum's Graves' flag files: pinned by raw SHA-256.
 assets/grave_masks/*.txt -text
+
+# The picture kit (src/picture_kit, copied byte for byte from the Fish & Plant Tycoon Fix Patcher, SHA256SUMS): never
+# convert its line endings.
+src/picture_kit/** -text

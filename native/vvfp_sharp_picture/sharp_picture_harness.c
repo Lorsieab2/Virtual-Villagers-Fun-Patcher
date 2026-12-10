@@ -2,7 +2,7 @@
    own SDL2.dll and Direct3D, before any live test.
 
    usage: sharp_picture_harness.exe <SDL2.dll folder> <game exe> <game 1-5> <companion test DLL> <frame.argb>
-                                    <out prefix> fixed|refused [stretch]
+                                    <out prefix> fixed|refused [stretch] [pixel-sharp]
 
    The game's executable (a stock copy) is mapped at its own base, 0x400000; its SDL2.dll imports are bound to the
    real SDL2.dll.  The companion's test build is started as VVFP More Companions.dll starts it.  A window is made
@@ -17,10 +17,16 @@
               in a window and in full screen; the picture's rectangle; a click on a black bar is dropped and one on
               the picture is not.  The pictures are written to <out prefix>.<state>.argb.
      refused  the frame routine of the mapped copy changed by one byte: nothing installed.
-   With "stretch", "VVFP Sharp Picture.txt" (stretch) is written beside this harness's patcher folder first.
+   With "stretch", "pixel-sharp" and/or "strength=<text>", "Sharp Picture.ini" (Stretch=1, Style=pixel-sharp,
+   Strength=<text>) is written in this harness's patcher folder first (else it is removed: the AI 4K Filter with
+   black bars).  With "pixel-sharp" the picture is compared with a CPU reference of the kit's pixel_sharp shader
+   (native/common/sharp_picture.hlsl).  "expect=<N>" (default 100): the AI 4K Filter's reference is
+   lerp(pixel_sharp, filter, N / 100), the Strength the kit should use (picture kit v5; a kit without Strength draws
+   the filter alone, 100).
 
    Prints "ok <check>" / "FAIL <check>" and "== N check(s), M failure(s) ==".  Exit code 0 only with no failure. */
 #include <windows.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -185,9 +191,52 @@ static int click_reaches_game(int x, int y) {
     return pressed;
 }
 
+/* The kit's pixel_sharp shader (native/common/sharp_picture.hlsl), on the CPU: each game pixel a whole-number block
+   of window pixels, a bilinear ramp only on the one-pixel seams; outside the picture black. */
+static void pixel_sharp_reference(const vv4k_image *frame, vv4k_image *out, int fx, int fy, int fw, int fh) {
+    double sx = (double)fw / frame->width, sy = (double)fh / frame->height;
+    double wx = sx >= 1.0 ? floor(sx) : 1.0, wy = sy >= 1.0 ? floor(sy) : 1.0;
+    double rx = 0.5 - 0.5 / wx, ry = 0.5 - 0.5 / wy;
+    int X, Y;
+    for (Y = 0; Y < out->height; ++Y) {
+        for (X = 0; X < out->width; ++X) {
+            double lx = X + 0.5 - fx, ly = Y + 0.5 - fy, ux, uy, dx, dy, mx, my, tx, ty;
+            int x0, y0, x1, y1, c;
+            unsigned int v = 0xFF000000u;
+            if (lx < 0.0 || ly < 0.0 || lx >= fw || ly >= fh) {
+                out->pixels[Y * out->width + X] = v;
+                continue;
+            }
+            ux = lx / sx;
+            uy = ly / sy;
+            dx = ux - floor(ux) - 0.5;
+            dy = uy - floor(uy) - 0.5;
+            mx = floor(ux) + (dx - (dx < -rx ? -rx : dx > rx ? rx : dx)) * wx + 0.5 - 0.5;
+            my = floor(uy) + (dy - (dy < -ry ? -ry : dy > ry ? ry : dy)) * wy + 0.5 - 0.5;
+            x0 = (int)floor(mx);
+            y0 = (int)floor(my);
+            tx = mx - x0;
+            ty = my - y0;
+            x1 = x0 + 1 < frame->width - 1 ? x0 + 1 : frame->width - 1;
+            y1 = y0 + 1 < frame->height - 1 ? y0 + 1 : frame->height - 1;
+            if (x0 < 0) x0 = 0;
+            if (y0 < 0) y0 = 0;
+            for (c = 0; c < 24; c += 8) {
+                double a = (frame->pixels[y0 * frame->width + x0] >> c) & 0xFF;
+                double b = (frame->pixels[y0 * frame->width + x1] >> c) & 0xFF;
+                double d = (frame->pixels[y1 * frame->width + x0] >> c) & 0xFF;
+                double e = (frame->pixels[y1 * frame->width + x1] >> c) & 0xFF;
+                double top = a + (b - a) * tx, bot = d + (e - d) * tx;
+                v |= (unsigned int)(int)floor(top + (bot - top) * ty + 0.5) << c;
+            }
+            out->pixels[Y * out->width + X] = v;
+        }
+    }
+}
+
 /* Run the game's frame routine a few times; compare the companion's picture with the CPU reference. */
 static void compare(const char *label, picture_fn picture, int game, const vv4k_image *frame, const char *prefix,
-                    int stretch) {
+                    int stretch, int pixel_sharp, int expect) {
     static unsigned int buffer[4096 * 2400];
     int w = 0, h = 0, stages = 0, i, worst = 0, cw, ch;
     long long over = 0;
@@ -208,8 +257,8 @@ static void compare(const char *label, picture_fn picture, int game, const vv4k_
         return;
     }
     sprintf_s(name, sizeof name, "%s: the picture is the window's size (%dx%d, the window %dx%d), %s", label, w, h, cw,
-              ch, stages == 2 ? "4x" : "2x");
-    check(w == cw && h == ch, name);
+              ch, stages == 2 ? "4x" : stages == 1 ? "2x" : "Pixel-Sharp");
+    check(w == cw && h == ch && (stages == 0) == (pixel_sharp != 0), name);
     if (vv4k_alloc(&reference, w, h) != 0) {
         return;
     }
@@ -226,7 +275,9 @@ static void compare(const char *label, picture_fn picture, int game, const vv4k_
         } else {
             vv4k_fit_rect(frame->width, frame->height, w, h, &fx, &fy, &fw, &fh);
         }
-        if (stages == 2) {
+        if (pixel_sharp) {
+            pixel_sharp_reference(frame, &reference, fx, fy, fw, fh);
+        } else if (stages == 2) {
             vv4k_image x2, x4;
             vv4k_edge_directed_2x(frame, &x2);
             vv4k_edge_directed_2x(&x2, &x4);
@@ -239,6 +290,27 @@ static void compare(const char *label, picture_fn picture, int game, const vv4k_
             vv4k_fit_catmull_rom(&x2, frame->width, frame->height, 2.0, -0.5, &reference, fx, fy, fw, fh);
             vv4k_free(&x2);
         }
+        if (!pixel_sharp && expect < 100) {
+            /* the Strength: lerp(pixel_sharp, filter, expect / 100) inside the picture (the bars stay black) */
+            vv4k_image sharp;
+            if (vv4k_alloc(&sharp, w, h) == 0) {
+                double t = expect / 100.0;
+                for (k = 0; k < w * h; ++k) {
+                    sharp.pixels[k] = 0xFF000000u;
+                }
+                pixel_sharp_reference(frame, &sharp, fx, fy, fw, fh);
+                for (k = 0; k < w * h; ++k) {
+                    unsigned int a = sharp.pixels[k], b = reference.pixels[k], v = 0xFF000000u;
+                    int c;
+                    for (c = 0; c < 24; c += 8) {
+                        double m = ((a >> c) & 0xFF) + (((double)((b >> c) & 0xFF)) - ((a >> c) & 0xFF)) * t;
+                        v |= (unsigned int)(int)floor(m + 0.5) << c;
+                    }
+                    reference.pixels[k] = v;
+                }
+                vv4k_free(&sharp);
+            }
+        }
     }
     for (i = 0; i < w * h; ++i) {
         unsigned int a = buffer[i], b = reference.pixels[i];
@@ -250,8 +322,8 @@ static void compare(const char *label, picture_fn picture, int game, const vv4k_
         if (d > worst) worst = d;
         if (d > 2) ++over;
     }
-    sprintf_s(name, sizeof name, "%s: the picture is the filter's (largest difference %d/255, %.4f%% of pixels over 2)",
-              label, worst, 100.0 * (double)over / ((double)w * h));
+    sprintf_s(name, sizeof name, "%s: the picture is the %s's (largest difference %d/255, %.4f%% of pixels over 2)",
+              label, pixel_sharp ? "Pixel-Sharp style" : "filter", worst, 100.0 * (double)over / ((double)w * h));
     check(worst <= 8 && over * 1000 < (long long)w * h, name);
     sprintf_s(path, sizeof path, "%s.%s.%dx%d.argb", prefix, label, w, h);
     if (fopen_s(&file, path, "wb") == 0 && file != NULL) {
@@ -263,7 +335,8 @@ static void compare(const char *label, picture_fn picture, int game, const vv4k_
 
 static int run(int argc, char **argv) {
     char path[MAX_PATH * 2], desktop_unused[4];
-    int game, fixed, stretch, installed, fw, fh, dpi = 96;
+    int game, fixed, stretch = 0, pixel_sharp = 0, installed, fw, fh, dpi = 96, a, expect = 100;
+    const char *strength = NULL;
     HMODULE fix;
     startup_fn startup;
     installed_fn is_installed;
@@ -317,12 +390,21 @@ static int run(int argc, char **argv) {
     }
     if (argc < 8) {
         printf("usage: sharp_picture_harness <SDL2.dll folder> <game exe> <game> <companion> <frame.argb> <out prefix>"
-               " fixed|refused [stretch]\n");
+               " fixed|refused [stretch] [pixel-sharp]\n");
         return 2;
     }
     game = atoi(argv[3]);
     fixed = strcmp(argv[7], "fixed") == 0;
-    stretch = argc > 8 && strcmp(argv[8], "stretch") == 0;
+    for (a = 8; a < argc; ++a) {
+        stretch |= strcmp(argv[a], "stretch") == 0;
+        pixel_sharp |= strcmp(argv[a], "pixel-sharp") == 0;
+        if (strncmp(argv[a], "strength=", 9) == 0) {
+            strength = argv[a] + 9;
+        }
+        if (strncmp(argv[a], "expect=", 7) == 0) {
+            expect = atoi(argv[a] + 7);
+        }
+    }
     if (game < 1 || game > 5) {
         return 2;
     }
@@ -335,18 +417,27 @@ static int run(int argc, char **argv) {
     fread(frame.pixels, 4, (size_t)fw * fh, file);
     fclose(file);
     {
-        /* the patcher's folder beside this harness: the settings file (stretch), or none (black bars) */
+        /* the patcher's folder beside this harness: the settings file (as the patcher writes it, the picture kit's
+           styles.ini_text), or none (the AI 4K Filter with black bars) */
         wchar_t folder[MAX_PATH * 2], *slash;
         GetModuleFileNameW(NULL, folder, MAX_PATH);
         slash = wcsrchr(folder, L'\\');
         if (slash != NULL) {
             lstrcpyW(slash + 1, L"Virtual Villagers Fun Patcher Files");
             CreateDirectoryW(folder, NULL);
-            lstrcatW(folder, L"\\VVFP Sharp Picture.txt");
-            if (stretch) {
+            lstrcatW(folder, L"\\Sharp Picture.ini");
+            if (stretch || pixel_sharp || strength != NULL) {
+                char text[256];
                 HANDLE h = CreateFileW(folder, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
                 DWORD put;
-                WriteFile(h, "stretch", 7, &put, NULL);
+                sprintf_s(text, sizeof text, "[Sharp Picture]\r\nStyle=%s\r\nStretch=%d\r\n",
+                          pixel_sharp ? "pixel-sharp" : "ai-4k", stretch ? 1 : 0);
+                if (strength != NULL && strlen(strength) < 64) {
+                    strcat_s(text, sizeof text, "Strength=");
+                    strcat_s(text, sizeof text, strength);
+                    strcat_s(text, sizeof text, "\r\n");
+                }
+                WriteFile(h, text, (DWORD)strlen(text), &put, NULL);
                 CloseHandle(h);
             } else {
                 DeleteFileW(folder);
@@ -433,7 +524,7 @@ static int run(int argc, char **argv) {
     *(int *)(g_surface + 0x10) = fw * 4;
     *(void **)(g_surface + 0x14) = frame.pixels;
 
-    compare("window", picture, game, &frame, argv[6], stretch);
+    compare("window", picture, game, &frame, argv[6], stretch, pixel_sharp, expect);
     {
         int x, y, w, h, cw, ch;
         char name[200];
@@ -456,7 +547,7 @@ static int run(int argc, char **argv) {
     ((void(__cdecl *)(void *, int, int))GetProcAddress(g_sdl, "SDL_SetWindowSize"))(
         window, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
     drain();
-    compare("screen", picture, game, &frame, argv[6], stretch);
+    compare("screen", picture, game, &frame, argv[6], stretch, pixel_sharp, expect);
     {
         int x, y, w, h;
         RECT client;

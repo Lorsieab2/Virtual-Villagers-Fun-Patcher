@@ -56,11 +56,14 @@ import vv_stew_recipes_window
 import vv_skin_tones_window
 import vv_cie_library_window
 import vv_player_events_ui
+import vv_picture_preview
 import vv_picture_studio
 import vv_patcher_icon
 import vv_unicode_font
 import vv_tool_fonts
 from vv_tree_editor_tools import scrollable_frame
+from picture_kit import filter_preview
+from picture_kit import styles as picture_styles
 from vv_scrollbars import fill_or_keep_width, horizontal_bar, page_width, scroll_sideways, scrolled_listbox, shifted
 
 # The main window's usual width. Its page needs no more than this (rows wrap or flow), so at it and
@@ -115,6 +118,15 @@ from vv_fun_patcher import (
     patch_warnings,
     set_heathen_evolution,
     set_sharp_picture_fit,
+    set_sharp_picture_style,
+    set_sharp_picture_strength,
+    sharp_picture_strength_or_default,
+    SHARP_PICTURE_STRENGTH_DEFAULT,
+    SHARP_PICTURE_STRENGTH_MAX,
+    SHARP_PICTURE_STRENGTH_MIN,
+    SHARP_PICTURE_STRENGTH_STEP,
+    SHARP_PICTURE_STYLES,
+    SHARP_PICTURE_STYLE_DEFAULT,
     SKIN_TONE_PREFERRED_DEFAULT,
     SKIN_TONE_RANDOM_DEFAULT,
     set_skin_tone_preferred,
@@ -256,8 +268,9 @@ PATCH_SETTINGS_ROWS = {
                                  "heathen_stop_after_last", "heathen_show_percent", "heathen_keep_blue",
                                  "heathen_fix_puzzles", "heathen_tribe_max",
                                  "heathen_room_kept", "heathen_change_multiplier", "heathen_busyness")),
-    # Sharp Full Screen Picture (AI 4K Filter): black bars or stretch (the owner, 2026-11-27).
-    "sharp_picture": ("_fill_sharp_picture_settings", ("sharp_picture_fit",)),
+    # Sharp Full Screen Picture (AI 4K Filter): black bars or stretch (the owner, 2026-11-27), and the game's AI 4K
+    # Filter Strength (the owner, 2026-12-09), the same slider as on the Picture tab.
+    "sharp_picture": ("_fill_sharp_picture_settings", ("sharp_picture_fit", "picture_styles")),
     # Skin Tones (The Secret City, The Tree of Life, New Believers): the preferred skin tone.
     "skin_tones": ("_fill_skin_tones_settings", ("skin_tone_preferred", "skin_tone_random", "skin_tone_twins",
                                                 "skin_tones_everyone")),
@@ -267,6 +280,33 @@ SHARP_PICTURE_SETTINGS_INTRO = "How the AI 4K Filter fills a screen wider than t
 SHARP_PICTURE_BARS_LABEL = "Keep the picture's shape: black bars at the sides (a click on a bar does nothing)"
 SHARP_PICTURE_STRETCH_LABEL = "Stretch the picture to fill the whole screen"
 SHARP_PICTURE_SETTINGS_TEXTS = (SHARP_PICTURE_SETTINGS_INTRO, SHARP_PICTURE_BARS_LABEL, SHARP_PICTURE_STRETCH_LABEL)
+
+# The Picture tab (the owner, 2026-12-08/09: the Fish & Plant Tycoon Fix Patcher's three picture styles, "in a new
+# patcher tab", "settings for each game"; laid out like its _build_picture_tab): each game's style, written as
+# "Style=" into "Sharp Picture.ini" (src/vv_fun_patcher.py _write_sharp_picture_choice).  The words are the picture
+# kit's (src/picture_kit/styles.py); the styles offered are SHARP_PICTURE_STYLES.
+PICTURE_STYLES = tuple(style for style in picture_styles.STYLES if style[0] in SHARP_PICTURE_STYLES)
+PICTURE_TAB_INTRO = picture_styles.TAB_INTRO
+PICTURE_GAMES = (("vv1", "A New Home"), ("vv2", "The Lost Children"), ("vv3", "The Secret City"),
+                 ("vv4", "The Tree of Life"), ("vv5", "New Believers"))
+# The AI 4K Filter's Strength (the owner, 2026-12-09): a slider 0-100 in steps of 5 for each game, 50 unless moved
+# (Default Patches and Owner's Defaults 50 too), on the Picture tab and in the row's Settings window; written as
+# "Strength=" into "Sharp Picture.ini" (src/vv_fun_patcher.py sharp_picture_ini_text).
+SHARP_PICTURE_STRENGTH_LABEL = picture_styles.STRENGTH_LABEL
+PICTURE_STRENGTH_WIDGET = "picture_strength"     # the Strength slider's Tk name (not a difficulty slider)
+
+
+def saved_picture_styles(data: dict) -> dict[str, str]:
+    """Each game's saved picture style; anything else (or none) is the default, the AI 4K Filter."""
+    saved = data.get("picture_styles") if isinstance(data.get("picture_styles"), dict) else {}
+    return {game: saved.get(game) if saved.get(game) in SHARP_PICTURE_STYLES else SHARP_PICTURE_STYLE_DEFAULT
+            for game, _title in PICTURE_GAMES}
+
+
+def saved_picture_strengths(data: dict) -> dict[str, int]:
+    """Each game's saved AI 4K Filter Strength; a missing or bad one is the default, 50."""
+    saved = data.get("picture_strengths") if isinstance(data.get("picture_strengths"), dict) else {}
+    return {game: sharp_picture_strength_or_default(saved.get(game)) for game, _title in PICTURE_GAMES}
 # Rows whose Settings... button works only while the row is ticked (the owner, 2026-11-28, Skin Tones: "settings only
 # while on"), by the id after "vvN_".
 PATCH_SETTINGS_ONLY_WHEN_TICKED = frozenset({"skin_tones"})
@@ -675,8 +715,8 @@ DEFAULT_OFF_FUN_PATCH_IDS = frozenset(
     # 2026-12-07: "in owners defaults toggle heathen masks on for shrine to ancestors", and the Mausoleum's toggle
     # too): off here and in Select All, on in Owner's Defaults.
     + GRAVE_MASKS_IDS
-    # Sharp Full Screen Picture (AI 4K Filter): off by default (the owner, 2026-11-27) and, since 2026-12-08, off in
-    # Owner's Defaults too (OWNERS_DEFAULT_OFF_FUN_PATCH_IDS); Select All still ticks it.
+    # Sharp Full Screen Picture (AI 4K Filter): off by default (the owner, 2026-11-27); on in Owner's Defaults at
+    # Strength 50 (the owner, 2026-12-09); Select All ticks it too.
     + SHARP_PICTURE_IDS
     # No Racing or Jumping Contest (the owner, 2026-12-07: "default off"): off here and in Owner's Defaults.
     + NO_RACING_IDS
@@ -736,9 +776,8 @@ OWNERS_DEFAULT_OFF_FUN_PATCH_IDS = frozenset(
     # (Skin Tones is NOT here: the owner, 2026-11-28, turned it on in Owner's Defaults.)
     # No Racing or Jumping Contest (the owner, 2026-12-07: "that one is off in owners defaults").
     + NO_RACING_IDS
-    # Sharp Full Screen Picture (AI 4K Filter) (the owner, 2026-12-08: "Turn the 4k filter off in defaults and in owners
-    # defaults for all games please. But keep the big windows patch"): off here too; Big Game Window stays on.
-    + SHARP_PICTURE_IDS
+    # (Sharp Full Screen Picture (AI 4K Filter) is NOT here: the owner, 2026-12-09, "turn it on at 50% strength in
+    # owners defaults" -- ticked there with the AI 4K Filter at Strength 50; Big Game Window stays on too.)
 )
 
 # Patches even Select All Patches leaves OFF, by exact id.  The owner: Select
@@ -1126,7 +1165,7 @@ IMPORTANT_COLOR = "#c00000"
 PATCH_SETTINGS_IMPORTANT = {
     "unicode_font": "choose the font the game's text is shown in",
     "heathen_tribe_evolution": "configure how the Heathen tribe grows and lives in-game",
-    "sharp_picture": "choose how the AI 4K Filter fills your screen",
+    "sharp_picture": "choose how the AI 4K Filter fills your screen and its Strength",
     "skin_tones": "configure how skin tones work in-game",
     "mie": "choose the content filters, the partner-carry setting and your own island events",
 }
@@ -2125,6 +2164,12 @@ class App(tk.Tk):
             # "Repair Saves & Logs fixes the Heathen puzzles" (the owner, 2026-12-05): Owner's Defaults only.
             self.heathen_fix_puzzles_var = tk.BooleanVar(value=False)
             self.sharp_picture_fit_var = tk.StringVar(value="bars")   # the AI 4K Filter: bars or stretch
+            # The Picture tab: each game's picture style (the AI 4K Filter by default).
+            self.picture_style_vars = {game: tk.StringVar(value=SHARP_PICTURE_STYLE_DEFAULT)
+                                       for game, _title in PICTURE_GAMES}
+            # ... and each game's AI 4K Filter Strength (50 by default).
+            self.picture_strength_vars = {game: tk.IntVar(value=SHARP_PICTURE_STRENGTH_DEFAULT)
+                                          for game, _title in PICTURE_GAMES}
             # The tribe's growth: a tick "Heathen tribe grows" (off unless chosen: no conceptions at all) and the
             # tribe size (100 when first ticked), the room kept for believers (20) and how often the tribe changes (1).
             self.heathen_tribe_on_var = tk.BooleanVar(value=HEATHEN_TRIBE_MAX_DEFAULT > 0)
@@ -2265,6 +2310,7 @@ class App(tk.Tk):
         # The long "Check logs automatically" label wraps, so the "?" beside
         # it stays inside the window.
         style.configure("Wrapped.TCheckbutton", wraplength=760)
+        style.configure("Picture.TRadiobutton", wraplength=760)     # the Picture tab's styles (inside the 940-pixel page)
         self.content_canvas = tk.Canvas(
             viewport,
             background=style.lookup("TFrame", "background"),
@@ -2358,9 +2404,12 @@ class App(tk.Tk):
         sections.pack(fill="both", expand=True)
         patches_tab = ttk.Frame(sections, padding=(0, 10, 0, 0))
         tools_tab = ttk.Frame(sections, padding=14)
+        picture_tab = ttk.Frame(sections, padding=14)
         sections.add(patches_tab, text="Patches")
         sections.add(tools_tab, text="Tools")
+        sections.add(picture_tab, text="Picture")
         self._build_tools_tab(tools_tab)
+        self._build_picture_tab(picture_tab)
 
         mode_box = ttk.LabelFrame(patches_tab, text="Population mode", padding=10)
         mode_box.pack(fill="x", pady=(0, 10))
@@ -2467,6 +2516,12 @@ class App(tk.Tk):
         # The AI 4K Filter's fit (its Settings window): what the patch writes follows it.
         self.sharp_picture_fit_var.trace_add("write", lambda *_args: self._sharp_picture_fit_changed())
         self._sharp_picture_fit_changed()
+        for variable in self.picture_style_vars.values():
+            variable.trace_add("write", lambda *_args: self._picture_styles_changed())
+        self._picture_styles_changed()
+        for variable in self.picture_strength_vars.values():
+            variable.trace_add("write", lambda *_args: self._picture_strengths_changed())
+        self._picture_strengths_changed()
         self.skin_tone_preferred_var.trace_add("write", lambda *_args: self._skin_tone_preferred_changed())
         self._skin_tone_preferred_changed()
         for variable in (self.skin_tone_random_var, self.skin_tone_random_percent_var):
@@ -2518,7 +2573,10 @@ class App(tk.Tk):
                 kind = None if shared else island_event_section_kind(patch.id)
                 settings = PATCH_SETTINGS_ROWS.get(patch.id.split("_", 1)[-1])
                 if settings is not None:
-                    self._register_patch_settings(patch.id, label, getattr(self, settings[0]), settings[1])
+                    fill = getattr(self, settings[0])
+                    if settings[0] == "_fill_sharp_picture_settings":   # each game's own Strength
+                        fill = (lambda frame, fill=fill, game=patch.id.split("_", 1)[0]: fill(frame, game))
+                    self._register_patch_settings(patch.id, label, fill, settings[1])
                 if kind == "filter":
                     island_filters.append(patch)
                 elif kind == "row":
@@ -3155,6 +3213,138 @@ class App(tk.Tk):
             side="left", anchor="n", padx=(4, 0)
         )
 
+    def _build_picture_tab(self, tab: ttk.Frame) -> None:
+        """The Picture tab: each game's picture style when Sharp Full Screen Picture (AI 4K Filter) is ticked, saved
+        at once and written beside the companion at the next patch (the fit, black bars or stretch, stays in the
+        row's Settings window)."""
+        ttk.Label(tab, text=gui_text(PICTURE_TAB_INTRO), wraplength=860, justify="left").pack(anchor="w", pady=(0, 8))
+        # One page per game: its style and Strength, and under them the picture kit's live preview of the game's own
+        # Villager Details screen (vv_picture_preview), drawn from the game folder chosen on the All Games tab.
+        games = ttk.Notebook(tab)
+        games.pack(fill="both", expand=True)
+        self.picture_previews = {}
+        self.picture_preview_pages = {}
+        for game, title in PICTURE_GAMES:
+            page = ttk.Frame(games, padding=8)
+            games.add(page, text=title)
+            box = ttk.LabelFrame(page, text=f"Virtual Villagers - {title}", padding=8)
+            box.pack(fill="x", anchor="n", pady=(0, 8))      # the preview below it: whole at the usual 940-pixel window
+            for value, label, about in PICTURE_STYLES:
+                ttk.Radiobutton(box, text=gui_text(f"{label}: {about}"), value=value, style="Picture.TRadiobutton",
+                                variable=self.picture_style_vars[game], command=self._save_settings).pack(anchor="w")
+            self._build_picture_strength(box, game)
+            # The scene runs in the kit's worker thread, so it holds no Tk object (only the game id). The kit (v7)
+            # stops the pane on the main thread when it is destroyed, so closing mid-draw needs nothing here.
+            pane = filter_preview.PreviewPane(
+                page, lambda folder, game=game: vv_picture_preview.preview_scene(game, folder),
+                lambda game=game: (App._picture_styles(self)[game], App._picture_strengths(self)[game],
+                                   App._sharp_picture_fit(self) == "stretch"),
+                lambda game=game: App._picture_preview_folder(self, game),
+                text=lambda _key, english: gui_text(english))     # the kit's TEXTS, in the player's language
+            pane.pack(anchor="w")
+            self.picture_previews[game] = pane
+            self.picture_preview_pages[game] = page
+        self.picture_games_notebook = games
+        self._help_button(tab, "picture_styles").pack(anchor="w", pady=(4, 0))
+        games.bind("<<NotebookTabChanged>>", lambda _event: self._picture_preview_changed())
+        tab.master.bind("<<NotebookTabChanged>>", lambda _event: self._picture_preview_changed(), add="+")
+        self.picture_tab = tab
+        for game, _title in PICTURE_GAMES:
+            for variable in (self.picture_style_vars[game], self.picture_strength_vars[game],
+                             self.all_folder_vars.get(game)):
+                if variable is not None:
+                    variable.trace_add("write", lambda *_args: self._picture_preview_changed())
+        self.sharp_picture_fit_var.trace_add("write", lambda *_args: self._picture_preview_changed())
+
+    def _picture_preview_folder(self, game: str) -> str:
+        """The game folder the preview reads (read only): the All Games tab's folder for the game, else the One
+        Game tab's when it is this game."""
+        variable = (getattr(self, "all_folder_vars", None) or {}).get(game)
+        text = variable.get().strip() if variable is not None else ""
+        if text:
+            return text
+        title = dict(PICTURE_GAMES).get(game, "")
+        try:
+            exe = self.exe_var.get().strip()
+            identified = self.game_var.get().strip()
+        except (AttributeError, tk.TclError):
+            return ""
+        if exe and title and identified.endswith(title):
+            path = Path(exe)
+            return str(path.parent if path.suffix.lower() == ".exe" else path)
+        return ""
+
+
+    def _picture_preview_changed(self) -> None:
+        """Redraws the preview of the game page shown, only while the Picture tab is in front (each draw is about a
+        second; the kit waits 150 ms after the last change)."""
+        games = getattr(self, "picture_games_notebook", None)
+        if games is None:
+            return
+        try:
+            if str(self.picture_tab.master.select()) != str(self.picture_tab):
+                return
+            shown = str(games.select())
+        except tk.TclError:
+            return
+        for game, page in self.picture_preview_pages.items():
+            if str(page) == shown:
+                self.picture_previews[game].changed()
+
+    def _build_picture_strength(self, parent, game: str) -> None:
+        """A game's AI 4K Filter Strength: a slider 0-100 in steps of 5 (the same variable on the Picture tab and in
+        the row's Settings window), saved as it moves."""
+        line = ttk.Frame(parent)
+        line.pack(fill="x", pady=(4, 0))
+        ttk.Label(line, text=gui_text(SHARP_PICTURE_STRENGTH_LABEL), wraplength=420, justify="left").pack(
+            side="left", padx=(0, 6))
+        tk.Scale(line, name=PICTURE_STRENGTH_WIDGET, variable=self.picture_strength_vars[game], orient="horizontal",
+                 from_=SHARP_PICTURE_STRENGTH_MIN, to=SHARP_PICTURE_STRENGTH_MAX,
+                 resolution=SHARP_PICTURE_STRENGTH_STEP, length=200, showvalue=True,
+                 command=lambda _value: self._save_settings()).pack(side="left")
+
+    def _picture_strengths(self) -> dict[str, int]:
+        """Each game's AI 4K Filter Strength (50 when unset or not a step of 5 from 0 to 100)."""
+        out = {}
+        for game, _title in PICTURE_GAMES:
+            try:
+                value = self.picture_strength_vars[game].get()
+            except (tk.TclError, AttributeError, KeyError):
+                value = None
+            out[game] = sharp_picture_strength_or_default(value)
+        return out
+
+    def _picture_strengths_changed(self) -> None:
+        """A Strength moved: the next patch writes it beside the companion."""
+        for game, strength in App._picture_strengths(self).items():
+            set_sharp_picture_strength(strength, game)
+
+    def _set_picture_strengths(self, strengths: dict[str, int]) -> None:
+        """Sets each game's Strength (a game left out: 50)."""
+        for game, variable in getattr(self, "picture_strength_vars", {}).items():
+            variable.set(strengths.get(game, SHARP_PICTURE_STRENGTH_DEFAULT))
+
+    def _picture_styles(self) -> dict[str, str]:
+        """Each game's picture style on the Picture tab (the AI 4K Filter when unset)."""
+        out = {}
+        for game, _title in PICTURE_GAMES:
+            try:
+                value = self.picture_style_vars[game].get()
+            except (tk.TclError, AttributeError, KeyError):
+                value = ""
+            out[game] = value if value in SHARP_PICTURE_STYLES else SHARP_PICTURE_STYLE_DEFAULT
+        return out
+
+    def _picture_styles_changed(self) -> None:
+        """A picture style changed: the next patch writes it beside the companion."""
+        for game, style in App._picture_styles(self).items():
+            set_sharp_picture_style(style, game)
+
+    def _set_picture_styles(self, styles: dict[str, str]) -> None:
+        """Sets the Picture tab's styles (a game left out: the AI 4K Filter)."""
+        for game, variable in getattr(self, "picture_style_vars", {}).items():
+            variable.set(styles.get(game, SHARP_PICTURE_STYLE_DEFAULT))
+
     def _build_tools_tab(self, tab: ttk.Frame) -> None:
         """Everything that is not a patch (the owner: "a tab for Patches and a tab for Tools"): the
         save, log and family tools, for the game on the One Game tab and for each of the five."""
@@ -3646,6 +3836,8 @@ class App(tk.Tk):
         App._set_heathen_evolution_defaults(self, owners=False)
         if hasattr(self, "sharp_picture_fit_var"):
             self.sharp_picture_fit_var.set("bars")
+        App._set_picture_styles(self, {})          # the AI 4K Filter in every game (its row is off here)
+        App._set_picture_strengths(self, {})       # Strength 50 in every game, for when the row is ticked
         if hasattr(self, "skin_tone_preferred_var"):
             self.skin_tone_preferred_var.set(SKIN_TONE_PREFERRED_DEFAULT)       # no preference
         if hasattr(self, "skin_tone_random_var"):
@@ -3683,6 +3875,10 @@ class App(tk.Tk):
         App._set_heathen_evolution_defaults(self, owners=True)
         if hasattr(self, "sharp_picture_fit_var"):
             self.sharp_picture_fit_var.set("bars")
+        # Sharp Full Screen Picture (AI 4K Filter) is ticked here (the owner, 2026-12-09: "turn it on at 50% strength
+        # in owners defaults"): the AI 4K Filter at Strength 50 in every game.
+        App._set_picture_styles(self, {})
+        App._set_picture_strengths(self, {})
         if hasattr(self, "skin_tone_preferred_var"):
             # No preference: every tone about equally often, Default/Base Game included, with random inheritance
             # on at 50% (below). The owner confirmed it on 2026-12-06: "no preference, 50% random" (every game).
@@ -3949,6 +4145,8 @@ class App(tk.Tk):
             self.heathen_busy_var.set(saved_heathen_busyness(data))
         if hasattr(self, "sharp_picture_fit_var"):
             self.sharp_picture_fit_var.set("stretch" if data.get("sharp_picture_fit") == "stretch" else "bars")
+        App._set_picture_styles(self, saved_picture_styles(data))
+        App._set_picture_strengths(self, saved_picture_strengths(data))
         if hasattr(self, "skin_tone_preferred_var"):
             self.skin_tone_preferred_var.set(saved_skin_tone_preferred(data))
         if hasattr(self, "skin_tone_random_var"):
@@ -4024,6 +4222,10 @@ class App(tk.Tk):
             "heathen_fix_puzzles": App._heathen_fix_puzzles(self),
             # Sharp Full Screen Picture (AI 4K Filter)'s Settings window.
             "sharp_picture_fit": App._sharp_picture_fit(self),
+            # The Picture tab: each game's picture style.
+            "picture_styles": App._picture_styles(self),
+            # ... and each game's AI 4K Filter Strength.
+            "picture_strengths": App._picture_strengths(self),
             "heathen_tribe_max": App._heathen_tribe_max(self),
             "heathen_room_kept": App._heathen_room_kept(self),
             "heathen_change_multiplier": App._heathen_change(self),
@@ -4216,15 +4418,18 @@ class App(tk.Tk):
         """The AI 4K Filter's fit changed: the next patch writes it beside the companion."""
         set_sharp_picture_fit(App._sharp_picture_fit(self))
 
-    def _fill_sharp_picture_settings(self, frame) -> None:
-        """Sharp Full Screen Picture (AI 4K Filter)'s settings: black bars (the default) or stretch, saved at once and
-        written beside the companion at the next patch."""
+    def _fill_sharp_picture_settings(self, frame, game_id: str = "vv5") -> None:
+        """Sharp Full Screen Picture (AI 4K Filter)'s settings: black bars (the default) or stretch, and this game's
+        AI 4K Filter Strength (the Picture tab's slider), saved at once and written beside the companion at the next
+        patch."""
         ttk.Label(frame, text=gui_text(SHARP_PICTURE_SETTINGS_INTRO), wraplength=640, justify="left").pack(
             anchor="w", pady=(4, 6))
         for value, label in (("bars", SHARP_PICTURE_BARS_LABEL), ("stretch", SHARP_PICTURE_STRETCH_LABEL)):
             ttk.Radiobutton(frame, text=gui_text(label), value=value, variable=self.sharp_picture_fit_var,
                             command=self._save_settings).pack(anchor="w", pady=1)
         self._help_button(frame, "sharp_picture_fit").pack(anchor="w", pady=(4, 0))
+        self._build_picture_strength(frame, game_id)
+        self._help_button(frame, "picture_styles").pack(anchor="w", pady=(4, 0))
 
     def _set_heathen_evolution_defaults(self, owners: bool) -> None:
         """The row's settings as Default Patches (arrivals none) or Owner's Defaults (arrivals at 1) leave them:

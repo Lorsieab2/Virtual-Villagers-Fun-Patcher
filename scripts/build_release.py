@@ -1130,6 +1130,15 @@ FILES = [
     # the module reads the data file.
     "src/vv_how_to_use.py",
     "data/how_to_use.json",
+    # The picture kit (copied byte for byte from the Fish & Plant Tycoon Fix Patcher): the Picture tab's styles, the
+    # AI 4K Filter's Strength and the "Sharp Picture.ini" text (the patcher and the GUI import styles).  Its Upscaled
+    # Art modules (studio, upscaled_art, waifu2x, and __main__) are not used and do not ship (the owner, 2026-12-09: "cancel them").
+    "src/picture_kit/__init__.py",
+    "src/picture_kit/styles.py",
+    # The Picture tab's live preview (kit v6, numpy optional: plain Python without it) and VV's hook for it, each
+    # game's own Villager Details screen drawn from the player's game folder (read only).
+    "src/picture_kit/filter_preview.py",
+    "src/vv_picture_preview.py",
     "scripts/vvfp_consistency_check.py",
     # README links to it from the Check Saves & Logs / Repair Saves & Logs section.
     "docs/first-load-cross-check.md",
@@ -1405,8 +1414,52 @@ def _build_source_archive() -> dict | None:
     }
 
 
+def _assert_picture_defaults() -> None:
+    """The packaged patcher's Sharp Full Screen Picture (AI 4K Filter) defaults (the owner, 2026-12-09: "turn it on at
+    50% strength in owners defaults"): Owner's Defaults ticks the row in all five games with the AI 4K Filter at
+    Strength 50; Default Patches leaves it off (Strength 50 for when it is ticked); Big Game Window on in both."""
+    import ast
+    import sys
+    sys.path.insert(0, str(ROOT / "src"))
+    try:
+        import vv_fun_patcher as patcher
+        import vv_fun_patcher_gui as gui
+    finally:
+        sys.path.remove(str(ROOT / "src"))
+    problems = []
+    for game in range(1, 6):
+        row = f"vv{game}_sharp_picture"
+        if gui.default_fun_patch_selection(row):
+            problems.append(f"{row} is ticked by Default Patches")
+        if not gui.owners_default_fun_patch_selection(row):
+            problems.append(f"{row} is not ticked by Owner's Defaults")
+    for game in range(1, 5):
+        row = f"vv{game}_big_window"
+        if not (gui.default_fun_patch_selection(row) and gui.owners_default_fun_patch_selection(row)):
+            problems.append(f"{row} is not ticked by Default Patches and Owner's Defaults")
+    if (patcher.SHARP_PICTURE_STYLE_DEFAULT, patcher.SHARP_PICTURE_STRENGTH_DEFAULT) != ("ai-4k", 50):
+        problems.append("the AI 4K Filter at Strength 50 is not the default style")
+    # both buttons put every game back to the default style and Strength (the AI 4K Filter, 50)
+    source = Path(gui.__file__).read_text(encoding="utf-8")     # the module checked above
+    methods = {node.name: ast.get_source_segment(source, node) for node in ast.walk(ast.parse(source))
+               if isinstance(node, ast.FunctionDef)}
+    for method in ("_default_fun_patches", "_owners_default_fun_patches"):
+        body = methods.get(method) or ""
+        for call in ("App._set_picture_styles(self, {})", "App._set_picture_strengths(self, {})"):
+            if call not in body:
+                problems.append(f"{method} does not call {call}")
+    expected = (b"; Written by the patcher for Sharp Full Screen Picture (the Picture tab).\r\n[Sharp Picture]\r\n"
+                b"Style=ai-4k\r\nStretch=0\r\nStrength=50\r\n")
+    if patcher.picture_styles.ini_text(patcher.SHARP_PICTURE_STYLE_DEFAULT, False,
+                                       patcher.SHARP_PICTURE_STRENGTH_DEFAULT) != expected:
+        problems.append("the default Sharp Picture.ini is not Style=ai-4k, Strength=50")
+    if problems:
+        raise RuntimeError("Sharp Full Screen Picture defaults: " + "; ".join(problems))
+
+
 def main() -> int:
     _assert_no_executable_members(FILES)
+    _assert_picture_defaults()
     _assert_translations_valid(TRANSLATION_FILES)
     _assert_no_test_translations(FILES)
     # Refuse a dirty tree before anything is written: see _refuse_dirty_tree.

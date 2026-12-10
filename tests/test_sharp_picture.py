@@ -1,9 +1,11 @@
 """Sharp Full Screen Picture (AI 4K Filter) (all five games; the owner, 2026-11-26/27, and 2026-12-03: "in all games"):
 "VVFP Sharp Picture.dll".
 
-* The rows vv1..vv5_sharp_picture: off by default (Owner's Defaults ticks them), say to use them with Fix Vanilla Bugs,
-  ship the one DLL pinned, started from the third word (bit 24; bit 23 is #898's Statue Honoring); their Settings
-  window: black bars (default) or stretch.
+* The rows vv1..vv5_sharp_picture: off by default (Owner's Defaults ticks them, the AI 4K Filter at Strength 50), say
+  to use them with Fix Vanilla Bugs, ship the one DLL pinned, started from the third word (bit 24; bit 23 is #898's
+  Statue Honoring); their Settings window: black bars (default) or stretch, and the game's Strength.
+* "Sharp Picture.ini" (the picture kit's text): Style=, Stretch= and Strength= (0-100 in steps of 5; missing or bad:
+  50); the Picture tab, the command line, Default Patches and Owner's Defaults; the release script's defaults check.
 * Each game's stock executable (when present): the frame routine calls SDL_UpdateTexture, SDL_RenderClear,
   SDL_RenderCopy and SDL_RenderPresent through its imports, in that order, as the DLL checks; the window is made by
   one SDL_CreateWindow call; a stock-mode build with the row ships the DLL, the third word's bit 24 and the settings
@@ -16,7 +18,9 @@
 """
 from __future__ import annotations
 
+import contextlib
 import hashlib
+import io
 import json
 import os
 import re
@@ -24,6 +28,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
 
@@ -62,6 +67,9 @@ ROW = row_path(5)
 STOCK = stock(5)
 SDL_SHA256 = "D197286029C12F95C519BB7F7E41D07C20CA134E66FD7E2B59015ED11551FABD"
 VS_TOOLS = Path(r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.52.37025")
+if not VS_TOOLS.is_dir():                     # another MSVC: the newest installed one
+    VS_TOOLS = max(VS_TOOLS.parent.glob("14.*"), key=lambda p: tuple(int(n) for n in p.name.split(".")),
+                   default=VS_TOOLS)
 CL = VS_TOOLS / "bin" / "Hostx64" / "x86" / "cl.exe"
 SDK = Path(r"C:\Program Files (x86)\Windows Kits\10")
 SDK_VERSION = "10.0.26100.0"
@@ -109,19 +117,20 @@ class TheRow(unittest.TestCase):
                  for game in GAMES}
         for game in GAMES:
             self.assertEqual(lines[game], lines[5])
-        self.assertIn("Off by default and in Owner's Defaults.", " ".join(lines[5]))
+        self.assertIn("Off by default; Owner's Defaults turns it on at Strength 50.", " ".join(lines[5]))
+        self.assertIn("Strength", " ".join(vv_how_to_use.guide("picture_styles").lines))
 
-    def test_off_by_default_and_in_owners_defaults_in_every_game(self) -> None:
-        """The owner (2026-11-27: "off by default"; 2026-12-08: "Turn the 4k filter off in defaults and in owners
-        defaults for all games please. But keep the big windows patch"): every game's row off in Default Patches and
-        in Owner's Defaults; Select All is unchanged (it still ticks it); Big Game Window stays on in both."""
+    def test_off_by_default_on_in_owners_defaults_in_every_game(self) -> None:
+        """The owner (2026-11-27: "off by default"; 2026-12-09: "turn it on at 50% strength in owners defaults"):
+        every game's row off in Default Patches and ON in Owner's Defaults; Select All ticks it; Big Game Window stays
+        on in both."""
         import vv_fun_patcher_gui as gui
         for game in GAMES:
             patch_id = f"vv{game}_sharp_picture"
             with self.subTest(patch_id):
                 self.assertIn(patch_id, gui.SHARP_PICTURE_IDS)
                 self.assertFalse(gui.default_fun_patch_selection(patch_id))
-                self.assertFalse(gui.owners_default_fun_patch_selection(patch_id))
+                self.assertTrue(gui.owners_default_fun_patch_selection(patch_id))
                 self.assertTrue(gui.select_all_fun_patch_selection(patch_id))
         for game in (1, 2, 3, 4):
             big = f"vv{game}_big_window"
@@ -138,8 +147,8 @@ class TheRow(unittest.TestCase):
         for game in GAMES:
             patch_id = f"vv{game}_sharp_picture"
             self.assertIn(patch_id, gui.DEFAULT_OFF_FUN_PATCH_IDS)
-            # Owner's Defaults leaves it off too (the owner, 2026-12-08); Select All still ticks it.
-            self.assertIn(patch_id, gui.OWNERS_DEFAULT_OFF_FUN_PATCH_IDS)
+            # Owner's Defaults ticks it (the owner, 2026-12-09); Select All ticks it too.
+            self.assertNotIn(patch_id, gui.OWNERS_DEFAULT_OFF_FUN_PATCH_IDS)
             self.assertNotIn(patch_id, gui.SELECT_ALL_OFF_FUN_PATCH_IDS)
         self.assertIn(f'"assets/sharp_picture/{DLL_NAME}",', (ROOT / "scripts" / "build_release.py").read_text(
             encoding="utf-8"))
@@ -150,11 +159,13 @@ class TheSettings(unittest.TestCase):
 
     def tearDown(self) -> None:
         patcher.set_sharp_picture_fit("bars")
+        patcher.set_sharp_picture_style(patcher.SHARP_PICTURE_STYLE_DEFAULT)
+        patcher.set_sharp_picture_strength(patcher.SHARP_PICTURE_STRENGTH_DEFAULT)
 
     def test_the_settings_window(self) -> None:
         import vv_fun_patcher_gui as gui
         self.assertEqual(gui.PATCH_SETTINGS_ROWS["sharp_picture"], ("_fill_sharp_picture_settings",
-                                                                     ("sharp_picture_fit",)))
+                                                                     ("sharp_picture_fit", "picture_styles")))
         self.assertTrue(callable(getattr(gui.App, "_fill_sharp_picture_settings")))
         rows = json.loads((ROOT / "data" / "translations" / "patcher_strings.json").read_text(encoding="utf-8"))
         english = {r["stem"]: r["english"] for r in rows["strings"]}
@@ -171,23 +182,192 @@ class TheSettings(unittest.TestCase):
         with self.assertRaises(patcher.PatcherError):
             patcher.set_sharp_picture_fit("zoom")
         rows = {p.id: p for p in patcher.load_public_fun_patches() if p.id.endswith("_sharp_picture")}
-        for fit, game in [(fit, game) for fit in ("bars", "stretch") for game in GAMES]:
+        cases = [(fit, style, strength, game) for fit in ("bars", "stretch") for style in ("ai-4k", "pixel-sharp")
+                 for strength in (0, 50, 100) for game in GAMES]
+        for fit, style, strength, game in cases:
             row = rows[f"vv{game}_sharp_picture"]
-            with self.subTest(fit=fit, game=game), tempfile.TemporaryDirectory() as folder:
+            with self.subTest(fit=fit, style=style, strength=strength, game=game), \
+                    tempfile.TemporaryDirectory() as folder:
                 patcher.set_sharp_picture_fit(fit)
+                patcher.set_sharp_picture_style(style, f"vv{game}")
+                patcher.set_sharp_picture_strength(strength, f"vv{game}")
                 patcher._write_sharp_picture_choice(Path(folder), [row])
-                written = list(Path(folder).rglob(patcher.SHARP_PICTURE_FILE))
-                self.assertEqual(len(written), 1)
-                self.assertEqual(written[0].read_text(encoding="ascii"), fit + "\n")
+                written = list(Path(folder).rglob("*.ini"))
+                self.assertEqual([p.name for p in written], ["Sharp Picture.ini"])
+                self.assertEqual(written[0].read_bytes(), (
+                    "; Written by the patcher for Sharp Full Screen Picture (the Picture tab).\r\n[Sharp Picture]\r\n"
+                    f"Style={style}\r\nStretch={1 if fit == 'stretch' else 0}\r\nStrength={strength}\r\n"
+                ).encode("ascii"))
                 self.assertEqual(written[0].parent.name, "Virtual Villagers Fun Patcher Files")
+                # the old settings file is never written
+                self.assertEqual(list(Path(folder).rglob(patcher.SHARP_PICTURE_FILE)), [])
         with tempfile.TemporaryDirectory() as folder:   # a build without the row writes nothing
             patcher._write_sharp_picture_choice(Path(folder), [])
             self.assertEqual(list(Path(folder).rglob("*")), [])
-        self.assertIn(patcher.SHARP_PICTURE_FILE, (ROOT / "src" / "patcher_files.py").read_text(encoding="utf-8"))
+        owned = (ROOT / "src" / "patcher_files.py").read_text(encoding="utf-8")
+        self.assertIn(patcher.SHARP_PICTURE_FILE, owned)       # an older build's file is still dropped by a re-patch
+        self.assertIn(patcher.SHARP_PICTURE_INI, owned)
         args = patcher._parser().parse_args(["dry-run", "x.exe", "--sharp-picture-fit", "stretch"])
         self.assertEqual(args.sharp_picture_fit, "stretch")
-        # the companion reads "stretch", anything else is bars
-        self.assertIn('g_stretch = strstr(text, "stretch") != NULL;', SOURCE.read_text(encoding="utf-8"))
+        # the companion reads Stretch=1 (anything else is bars) and the kit's sp_read_style
+        source = SOURCE.read_text(encoding="utf-8")
+        self.assertIn('sp_stretch = GetPrivateProfileIntW(L"Sharp Picture", L"Stretch", 0, ini) == 1;', source)
+        self.assertIn("sp_style = sp_read_style(ini);", source)
+
+
+class TheStrength(unittest.TestCase):
+    """The AI 4K Filter's Strength (the owner, 2026-12-09): 0-100 in steps of 5, 50 the default; a missing or bad
+    value reads as 50; on the Picture tab and in the Settings window per game; the command line; Owner's Defaults."""
+
+    def tearDown(self) -> None:
+        patcher.set_sharp_picture_strength(patcher.SHARP_PICTURE_STRENGTH_DEFAULT)
+
+    def test_the_range_and_the_default(self) -> None:
+        self.assertEqual(patcher.SHARP_PICTURE_STRENGTHS, tuple(range(0, 101, 5)))
+        self.assertEqual(patcher.SHARP_PICTURE_STRENGTH_DEFAULT, 50)
+        for game in patcher.SHARP_PICTURE_GAMES:
+            self.assertEqual(patcher.sharp_picture_strength(game), 50)
+        for bad in (-5, 3, 101, 105, "50", 50.0, True, None):
+            with self.subTest(bad=bad), self.assertRaises(patcher.PatcherError):
+                patcher.set_sharp_picture_strength(bad)
+        with self.assertRaises(patcher.PatcherError):
+            patcher.set_sharp_picture_strength(50, "vv9")
+        patcher.set_sharp_picture_strength(35, "vv2")
+        self.assertEqual([patcher.sharp_picture_strength(g) for g in patcher.SHARP_PICTURE_GAMES],
+                         [50, 35, 50, 50, 50])
+
+    def test_a_missing_or_invalid_strength_reads_as_50(self) -> None:
+        import vv_fun_patcher_gui as gui
+        read = patcher.sharp_picture_strength_or_default
+        for good, value in ((0, 0), (5, 5), (100, 100), ("75", 75), (" 20 ", 20)):
+            self.assertEqual(read(good), value)
+        for bad in (None, "", "abc", "-5", "33", "101", "1000", "５０", 3, 105, -10, 50.0, True, [], {}):
+            with self.subTest(bad=bad):
+                self.assertEqual(read(bad), 50)
+        # the saved settings: missing, not a table, or a bad value per game -> 50
+        self.assertEqual(gui.saved_picture_strengths({}), {f"vv{g}": 50 for g in GAMES})
+        self.assertEqual(gui.saved_picture_strengths({"picture_strengths": "x"}), {f"vv{g}": 50 for g in GAMES})
+        self.assertEqual(gui.saved_picture_strengths({"picture_strengths": {"vv1": 15, "vv2": "x", "vv3": 7,
+                                                                            "vv4": 100, "vv5": None}}),
+                         {"vv1": 15, "vv2": 50, "vv3": 50, "vv4": 100, "vv5": 50})
+
+    def test_the_command_line(self) -> None:
+        args = patcher._parser().parse_args(["dry-run", "x.exe", "--sharp-picture-strength", "25"])
+        self.assertEqual(args.sharp_picture_strength, 25)
+        for bad in ("7", "110", "-5", "x"):
+            with self.subTest(bad=bad), self.assertRaises(SystemExit), \
+                    contextlib.redirect_stderr(io.StringIO()):
+                patcher._parser().parse_args(["dry-run", "x.exe", "--sharp-picture-strength", bad])
+        self.assertIsNone(patcher._parser().parse_args(["dry-run", "x.exe"]).sharp_picture_strength)
+        main = (ROOT / "src" / "vv_fun_patcher.py").read_text(encoding="utf-8")
+        self.assertIn("set_sharp_picture_strength(args.sharp_picture_strength)", main)
+
+    def test_the_words(self) -> None:
+        import vv_fun_patcher_gui as gui
+        self.assertEqual(gui.SHARP_PICTURE_STRENGTH_LABEL,
+                         "Strength: lower keeps the original pixel art; higher is smoother (more AI look)")
+        # the Picture tab offers the AI 4K Filter and Pixel-Sharp only (Upscaled Art cancelled, the owner, 2026-12-09)
+        self.assertEqual([s[0] for s in gui.PICTURE_STYLES], ["ai-4k", "pixel-sharp"])
+        self.assertEqual(patcher.SHARP_PICTURE_STYLES, ("ai-4k", "pixel-sharp"))
+        gui_text = (ROOT / "src" / "vv_fun_patcher_gui.py").read_text(encoding="utf-8")
+        self.assertNotIn("Upscaled Art", gui_text.replace("Upscaled Art is not", ""))
+
+    def test_defaults_and_owners_defaults_set_strength_50(self) -> None:
+        """Default Patches: the row off, every game's Strength 50 (for when it is ticked); Owner's Defaults: the row
+        on, the AI 4K Filter at Strength 50 in every game (the owner, 2026-12-09)."""
+        import vv_fun_patcher_gui as gui
+
+        class Var:
+            def __init__(self, value):
+                self.value = value
+
+            def set(self, value):
+                self.value = value
+
+            def get(self):
+                return self.value
+
+        source = (ROOT / "src" / "vv_fun_patcher_gui.py").read_text(encoding="utf-8")
+        for method in ("_default_fun_patches", "_owners_default_fun_patches"):
+            body = source[source.index(f"def {method}("):]
+            body = body[:body.index("\n    def ")]
+            with self.subTest(method):
+                self.assertIn('self.sharp_picture_fit_var.set("bars")', body)
+                self.assertIn("App._set_picture_styles(self, {})", body)
+                self.assertIn("App._set_picture_strengths(self, {})", body)
+        for game in GAMES:
+            self.assertFalse(gui.default_fun_patch_selection(f"vv{game}_sharp_picture"))
+            self.assertTrue(gui.owners_default_fun_patch_selection(f"vv{game}_sharp_picture"))
+        # what those two calls leave: the AI 4K Filter at Strength 50 in every game
+        fake = types.SimpleNamespace(picture_style_vars={f"vv{g}": Var("pixel-sharp") for g in GAMES},
+                                     picture_strength_vars={f"vv{g}": Var(5) for g in GAMES})
+        gui.App._set_picture_styles(fake, {})
+        gui.App._set_picture_strengths(fake, {})
+        self.assertEqual(gui.App._picture_styles(fake), {f"vv{g}": "ai-4k" for g in GAMES})
+        self.assertEqual(gui.App._picture_strengths(fake), {f"vv{g}": 50 for g in GAMES})
+        # and the patch then writes Strength=50 for each game
+        gui.App._picture_strengths_changed(fake)
+        self.assertEqual([patcher.sharp_picture_strength(f"vv{g}") for g in GAMES], [50] * 5)
+        fake.picture_strength_vars["vv3"].set(80)
+        gui.App._picture_strengths_changed(fake)
+        self.assertEqual(patcher.sharp_picture_strength("vv3"), 80)
+        self.assertIn(b"Strength=80\r\n", patcher.sharp_picture_ini_text("vv3"))
+
+
+class TheReleaseChecksTheDefaults(unittest.TestCase):
+    """scripts/build_release.py refuses to package a patcher whose Owner's Defaults does not tick Sharp Full Screen
+    Picture (AI 4K Filter) at ai-4k / Strength 50, or whose Default Patches ticks it (the owner, 2026-12-09)."""
+
+    def test_the_release_step(self) -> None:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("vvfp_build_release_check", ROOT / "scripts" / "build_release.py")
+        release = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(release)
+        release._assert_picture_defaults()          # passes on this tree
+        main = (ROOT / "scripts" / "build_release.py").read_text(encoding="utf-8")
+        main = main[main.index("def main() -> int:"):]
+        self.assertLess(main.index("_assert_picture_defaults()"), main.index("archive.write("))
+        # and it notices a wrong selection
+        import vv_fun_patcher_gui as gui
+        original = gui.owners_default_fun_patch_selection
+        gui.owners_default_fun_patch_selection = lambda patch_id: False if patch_id == "vv3_sharp_picture" \
+            else original(patch_id)
+        try:
+            with self.assertRaisesRegex(RuntimeError, "vv3_sharp_picture is not ticked by Owner's Defaults"):
+                release._assert_picture_defaults()
+        finally:
+            gui.owners_default_fun_patch_selection = original
+
+
+class KitV5Parity(unittest.TestCase):
+    """The AI 4K Filter's Strength is drawn by the picture kit (v5 or later: the Fish & Plant Tycoon Fix Patcher's
+    native/common/sharp_picture.h/.hlsl and src/picture_kit/styles.py); VV writes and reads it by the kit's rule."""
+
+    def test_the_kit_draws_the_strength(self) -> None:
+        import picture_kit
+        from picture_kit import styles
+        # KIT_VERSION is a string ("7.1" from kit 7.1): compared as numbers, part by part
+        self.assertGreaterEqual(tuple(int(n) for n in str(picture_kit.KIT_VERSION).split(".")), (5,))
+        # the kit's rule and VV's are the same
+        self.assertEqual((styles.STRENGTH_MIN, styles.STRENGTH_MAX, styles.STRENGTH_STEP, styles.STRENGTH_DEFAULT),
+                         (0, 100, 5, 50))
+        import vv_fun_patcher_gui as gui
+        self.assertEqual(styles.STRENGTH_LABEL, gui.SHARP_PICTURE_STRENGTH_LABEL)
+        for value in (None, "", "abc", "33", "101", 3, 105, True, 0, 5, 50, 100, "75"):
+            self.assertEqual(styles.strength_or_default(value), patcher.sharp_picture_strength_or_default(value))
+        # the ini the kit writes is the one VV writes
+        for strength in (0, 50, 100):
+            patcher.set_sharp_picture_strength(strength, "vv1")
+            self.assertEqual(patcher.sharp_picture_ini_text("vv1"), styles.ini_text("ai-4k", False, strength))
+        patcher.set_sharp_picture_strength(50)
+        # the DLL side: the kit's sp_read_style reads Strength= (missing or bad: 50) and the shader mixes it
+        header = (ROOT / "native" / "common" / "sharp_picture.h").read_text(encoding="utf-8")
+        self.assertIn("sp_strength = sp_read_strength(ini);", header)
+        self.assertIn('L"Strength"', header)
+        hlsl = (ROOT / "native" / "common" / "sharp_picture.hlsl").read_text(encoding="utf-8")
+        self.assertIn("strength", hlsl)
+        # the shipped DLL was built from it: the Strength key is in the DLL
+        self.assertIn("Strength".encode("utf-16-le"), DLL.read_bytes())
 
 
 class TheDll(unittest.TestCase):
@@ -206,21 +386,26 @@ class TheDll(unittest.TestCase):
     def test_the_source(self) -> None:
         text = SOURCE.read_text(encoding="utf-8")
         for never in ("WriteProcessMemory", "VirtualAlloc", "WriteFile", "OutputDebugString", "printf",
-                      "MessageBox", "SetWindowsHookEx"):
+                      "MessageBox", "SetWindowsHookEx", "LoadLibrary"):
             self.assertNotIn(never, text)
         self.assertEqual(text.count("VirtualProtect("), 2)
         self.assertEqual(text.count("sp_set("), 6)   # the definition and five entries
         self.assertIn('"SDL_CreateWindow"', text)
-        self.assertIn('GetModuleHandleW(L"d3d9.dll")', text)
-        self.assertNotIn("LoadLibrary", text)
-        self.assertNotIn("LoadLibrary", text)
-        self.assertIn("D3DCREATE_FPU_PRESERVE", text)
-        self.assertIn("#define SP_LATE_MS 20.0", text)
-        # the shaders: one source for the build (fxc) and the research prototype's algorithm
-        hlsl = (NATIVE / "sharp_picture.hlsl").read_text(encoding="utf-8")
-        for entry in ("ed_step1", "ed_step2", "fit_rows", "fit_columns", "vs_quad"):
+        # the drawing is the picture kit's, included unchanged
+        self.assertIn('#include "../common/sharp_picture.h"', text)
+        # Upscaled Art is not started (the owner, 2026-12-09: "cancel them")
+        self.assertNotIn("sp_start_upscaled_art(", text)
+        self.assertNotIn("upscaled_art.h", text)
+        kit = (ROOT / "native" / "common" / "sharp_picture.h").read_text(encoding="utf-8")
+        self.assertIn('GetModuleHandleW(L"d3d9.dll")', kit)
+        self.assertIn("D3DCREATE_FPU_PRESERVE", kit)
+        # the shaders: the kit's one source, compiled by the build (fxc) into the headers the kit includes
+        hlsl = (ROOT / "native" / "common" / "sharp_picture.hlsl").read_text(encoding="utf-8")
+        build = (ROOT / "scripts" / "build_vvfp_sharp_picture.ps1").read_text(encoding="utf-8")
+        for entry in ("ed_step1", "ed_step2", "fit_rows", "fit_columns", "pixel_sharp", "vs_quad"):
             self.assertIn(f"{entry}(", hlsl)
-            self.assertIn(f'#include "sharp_picture_{entry}.h"', text)
+            self.assertIn(f'#include "sharp_picture_{entry}.h"', kit)
+            self.assertIn(f'"{entry}"', build)
 
 
 def _frame_calls_imports(pe: pefile.PE, frame: int, names: list[str]) -> bool:
@@ -318,7 +503,10 @@ class BuildAndUnpatch(unittest.TestCase):
                 files = self._files(folder)
                 files_folder = "Virtual Villagers Fun Patcher Files"
                 self.assertEqual(hashlib.sha256(files[f"{files_folder}/{DLL_NAME}"]).hexdigest().upper(), sha)
-                self.assertEqual(files[f"{files_folder}/{patcher.SHARP_PICTURE_FILE}"], b"bars\n")
+                self.assertEqual(files[f"{files_folder}/{patcher.SHARP_PICTURE_INI}"],
+                                 b"; Written by the patcher for Sharp Full Screen Picture (the Picture tab).\r\n"
+                                 b"[Sharp Picture]\r\nStyle=ai-4k\r\nStretch=0\r\nStrength=50\r\n")
+                self.assertNotIn(f"{files_folder}/{patcher.SHARP_PICTURE_FILE}", files)
                 word = int(files[f"{files_folder}/{patcher.MORE_COMPANIONS_CHOICE_FILE}"].decode("ascii"))
                 self.assertEqual(word, bit)
                 # the stock source is never written
@@ -329,7 +517,7 @@ class BuildAndUnpatch(unittest.TestCase):
                 fresh = build(base / "fresh", [])
                 self.assertEqual(self._files(again), self._files(fresh))
                 self.assertFalse(any(DLL_NAME in name or patcher.SHARP_PICTURE_FILE in name
-                                     for name in self._files(again)))
+                                     or patcher.SHARP_PICTURE_INI in name for name in self._files(again)))
 
 
 @unittest.skipUnless(CL.is_file(), "the 32-bit MSVC toolchain is not installed")
@@ -393,10 +581,16 @@ class RealSdlAndDirect3D(unittest.TestCase):
             if stock(game).is_file():
                 yield game
 
+    @staticmethod
+    def expect(strength: int) -> str:
+        """The Strength the kit draws with (the harness's CPU reference mixes Pixel-Sharp in the same way)."""
+        return f"expect={strength}"
+
     def test_bars(self) -> None:
         for game in self.games():
             with self.subTest(game=game):
-                out = self.run_harness(game, "fixed")
+                # no "Sharp Picture.ini": the AI 4K Filter with black bars at Strength 50
+                out = self.run_harness(game, "fixed", self.expect(50))
                 self.assertIn("ok installed with the stock SDL 2.0.3 and game", out)
                 self.assertRegex(out, r"ok the window opens at 1024x768 times the Windows scaling")
                 self.assertRegex(out, r"ok window: the picture is the filter's \(largest difference [0-8]/255")
@@ -406,9 +600,24 @@ class RealSdlAndDirect3D(unittest.TestCase):
     def test_stretch(self) -> None:
         for game in self.games():
             with self.subTest(game=game):
-                out = self.run_harness(game, "fixed", "stretch")
+                out = self.run_harness(game, "fixed", "stretch", self.expect(50))
                 self.assertIn("ok window: the picture fills the window (stretch)", out)
                 self.assertRegex(out, r"ok screen: the picture is the filter's \(largest difference [0-8]/255")
+
+    def test_pixel_sharp(self) -> None:
+        for game in self.games():
+            with self.subTest(game=game):
+                out = self.run_harness(game, "fixed", "pixel-sharp")
+                self.assertRegex(out, r"ok window: the picture is the Pixel-Sharp style's \(largest difference [0-8]/255")
+
+    def test_the_strength(self) -> None:
+        """Strength 0, 35 and 100 are drawn as lerp(Pixel-Sharp, AI 4K Filter, Strength / 100); a bad or missing
+        Strength= reads as 50 (picture kit v5)."""
+        for game in (1, 5):
+            for written, drawn in (("0", 0), ("35", 35), ("100", 100), ("abc", 50), ("33", 50), ("", 50)):
+                with self.subTest(game=game, strength=written):
+                    out = self.run_harness(game, "fixed", f"strength={written}", f"expect={drawn}")
+                    self.assertRegex(out, r"ok window: the picture is the filter's \(largest difference [0-8]/255")
 
     def test_a_changed_frame_routine_installs_nothing(self) -> None:
         for game in self.games():

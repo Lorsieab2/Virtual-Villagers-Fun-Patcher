@@ -20,6 +20,7 @@ from typing import Any
 
 import patcher_files
 import vv_village_scores
+from picture_kit import styles as picture_styles
 from transparency import write_transparency_artifacts
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -10881,7 +10882,7 @@ def _result(
         # Heathen Tribe Expansion and Evolution's sliders and options, when that row is in the build.
         **(_heathen_evolution_in(fun_patches) or {}),
         # The AI 4K Filter's fit (bars or stretch), when its row is in the build.
-        **({"sharp_picture_fit": _sharp_picture_fit} if _ships_sharp_picture(fun_patches) else {}),
+        **_sharp_picture_in(fun_patches),
         # Skin Tones' preferred skin tone, when that row is in the build.
         **(_skin_tone_preferred_in(fun_patches) or {}),
     }
@@ -11187,7 +11188,7 @@ def _log_data(
         # Heathen Tribe Expansion and Evolution's sliders and options, when that row is in the build.
         **(_heathen_evolution_in(fun_patches) or {}),
         # The AI 4K Filter's fit (bars or stretch), when its row is in the build.
-        **({"sharp_picture_fit": _sharp_picture_fit} if _ships_sharp_picture(fun_patches) else {}),
+        **_sharp_picture_in(fun_patches),
         # Skin Tones' preferred skin tone, when that row is in the build.
         **(_skin_tone_preferred_in(fun_patches) or {}),
     }
@@ -11913,10 +11914,12 @@ def _write_heathen_evolution_choices(output_folder: Path, fun_patches: list[FunP
 
 
 # Sharp Full Screen Picture (AI 4K Filter)'s Settings window (the owner, 2026-11-27: "bars AND stretch, both as a
-# setting"; black bars the default): "bars" or "stretch", written beside "VVFP Sharp Picture.dll" as "VVFP Sharp
-# Picture.txt", which the companion reads at start (missing or anything else: bars).  The command line's
-# --sharp-picture-fit sets it too.
+# setting"; black bars the default): "bars" or "stretch", written as "Stretch=0|1" into "Sharp Picture.ini" beside
+# "VVFP Sharp Picture.dll" (SHARP_PICTURE_INI below), which the companion reads at start (missing: bars).  The
+# command line's --sharp-picture-fit sets it too.
 SHARP_PICTURE_DLL = "VVFP Sharp Picture.dll"
+# An older patcher's settings file ("bars" or "stretch"): no longer written, still the patcher's own, so a re-patch
+# drops it.
 SHARP_PICTURE_FILE = "VVFP Sharp Picture.txt"
 SHARP_PICTURE_FITS = ("bars", "stretch")
 SHARP_PICTURE_FIT_DEFAULT = "bars"
@@ -11944,15 +11947,99 @@ def _ships_sharp_picture(fun_patches: list[FunPatch]) -> bool:
                for patch in fun_patches for item in patch.raw.get("companion_files", []))
 
 
+def _sharp_picture_in(fun_patches: list[FunPatch]) -> dict:
+    """The AI 4K Filter's fit, the game's picture style and its Strength, for the reports, when the row is in the
+    build (none otherwise)."""
+    games = [str(patch.raw.get("game_id")) for patch in fun_patches
+             if any(item.get("destination") == SHARP_PICTURE_DLL for item in patch.raw.get("companion_files", []))]
+    if not games:
+        return {}
+    return {"sharp_picture_fit": _sharp_picture_fit, "sharp_picture_style": sharp_picture_style(games[0]),
+            "sharp_picture_strength": sharp_picture_strength(games[0])}
+
+
+# The Picture tab (the owner, 2026-12-08/09: three picture styles with the Fish & Plant Tycoon Fix Patcher's names, in
+# a new tab, separate settings for each game): how each game's picture looks when Sharp Full Screen Picture (AI 4K
+# Filter) is ticked.  The styles and the ini text are the picture kit's (src/picture_kit/styles.py, copied byte for
+# byte).  "Sharp Picture.ini" ([Sharp Picture] Style=..., Stretch=0|1) is written beside "VVFP Sharp Picture.dll"
+# for each game's build, with that game's style and the Settings window's fit; the DLL reads it at start (missing:
+# the AI 4K Filter with black bars).  The command line's --sharp-picture-style sets every game's style.
+SHARP_PICTURE_INI = picture_styles.INI_NAME
+# The styles offered: the AI 4K Filter and Pixel-Sharp.  Upscaled Art is not offered (the owner, 2026-12-09: "cancel
+# them. the filter is fine"); the kit's Upscaled Art files stay in src/picture_kit as copied, unused.
+SHARP_PICTURE_STYLES = (picture_styles.AI_4K, picture_styles.PIXEL_SHARP)
+SHARP_PICTURE_STYLE_DEFAULT = picture_styles.DEFAULT
+SHARP_PICTURE_GAMES = ("vv1", "vv2", "vv3", "vv4", "vv5")
+_sharp_picture_styles = {game: SHARP_PICTURE_STYLE_DEFAULT for game in SHARP_PICTURE_GAMES}
+# The AI 4K Filter's Strength (the owner, 2026-12-09: a slider 0-100 in steps of 5, 50 the default; "turn it on at
+# 50% strength in owners defaults"): the picture is lerp(Pixel-Sharp, AI 4K Filter, Strength / 100) -- 0 the original
+# pixel art made big, 100 the filter alone.  Written as "Strength=" into "Sharp Picture.ini" for each game; the kit's
+# shader (picture kit v5) mixes the two.  A missing or bad value reads as 50, here and in the DLL.  The command line's
+# --sharp-picture-strength sets every game's Strength.
+SHARP_PICTURE_STRENGTH_MIN, SHARP_PICTURE_STRENGTH_MAX = picture_styles.STRENGTH_MIN, picture_styles.STRENGTH_MAX
+SHARP_PICTURE_STRENGTH_STEP, SHARP_PICTURE_STRENGTH_DEFAULT = picture_styles.STRENGTH_STEP, picture_styles.STRENGTH_DEFAULT
+SHARP_PICTURE_STRENGTHS = tuple(range(SHARP_PICTURE_STRENGTH_MIN, SHARP_PICTURE_STRENGTH_MAX + 1,
+                                      SHARP_PICTURE_STRENGTH_STEP))
+_sharp_picture_strengths = {game: SHARP_PICTURE_STRENGTH_DEFAULT for game in SHARP_PICTURE_GAMES}
+
+
+def sharp_picture_strength_or_default(value) -> int:
+    """A Strength as the settings or the ini hold it: a whole number 0..100 in steps of 5 (an int or its digits);
+    anything else, or none, is 50 (the picture kit's rule)."""
+    return picture_styles.strength_or_default(value)
+
+
+def set_sharp_picture_strength(strength, game_id: str | None = None) -> int:
+    """Choose a game's AI 4K Filter Strength for the next patch (every game's when `game_id` is None)."""
+    if isinstance(strength, bool) or not isinstance(strength, int) or strength not in SHARP_PICTURE_STRENGTHS:
+        raise PatcherError("Sharp Full Screen Picture (AI 4K Filter): the Strength must be a whole number from 0 to 100 "
+                           f"in steps of 5, not {strength!r}. Nothing was written.")
+    if game_id is not None and game_id not in _sharp_picture_strengths:
+        raise PatcherError(f"Sharp Full Screen Picture (AI 4K Filter): no game {game_id!r}. Nothing was written.")
+    for game in (SHARP_PICTURE_GAMES if game_id is None else (game_id,)):
+        _sharp_picture_strengths[game] = strength
+    return strength
+
+
+def sharp_picture_strength(game_id: str) -> int:
+    """A game's AI 4K Filter Strength now (set_sharp_picture_strength)."""
+    return _sharp_picture_strengths.get(game_id, SHARP_PICTURE_STRENGTH_DEFAULT)
+
+
+def set_sharp_picture_style(style, game_id: str | None = None) -> str:
+    """Choose a game's picture style for the next patch (every game's when `game_id` is None)."""
+    if style not in SHARP_PICTURE_STYLES:
+        raise PatcherError("Sharp Full Screen Picture (AI 4K Filter): the picture style must be one of "
+                           f"{', '.join(SHARP_PICTURE_STYLES)}, not {style!r}. Nothing was written.")
+    if game_id is not None and game_id not in _sharp_picture_styles:
+        raise PatcherError(f"Sharp Full Screen Picture (AI 4K Filter): no game {game_id!r}. Nothing was written.")
+    for game in (SHARP_PICTURE_GAMES if game_id is None else (game_id,)):
+        _sharp_picture_styles[game] = style
+    return style
+
+
+def sharp_picture_style(game_id: str) -> str:
+    """A game's picture style now (set_sharp_picture_style)."""
+    return _sharp_picture_styles.get(game_id, SHARP_PICTURE_STYLE_DEFAULT)
+
+
+def sharp_picture_ini_text(game_id: str) -> bytes:
+    """The "Sharp Picture.ini" written for `game_id`'s build (the picture kit's styles.ini_text): Style=, Stretch= and
+    Strength=."""
+    return picture_styles.ini_text(sharp_picture_style(game_id), _sharp_picture_fit == "stretch",
+                                   sharp_picture_strength(game_id))
+
+
 def _write_sharp_picture_choice(output_folder: Path, fun_patches: list[FunPatch]) -> None:
-    """The AI 4K Filter's fit beside "VVFP Sharp Picture.dll", when the build ships it."""
+    """The game's picture style and the AI 4K Filter's fit, "Sharp Picture.ini" beside "VVFP Sharp Picture.dll",
+    when the build ships it."""
     for feature in fun_patches:
         for item in feature.raw.get("companion_files", []):
             if item.get("destination") != SHARP_PICTURE_DLL:
                 continue
             dll = patcher_files.long_path(output_folder / _safe_companion_destination(item["destination"]))
             dll.parent.mkdir(parents=True, exist_ok=True)
-            (dll.parent / SHARP_PICTURE_FILE).write_text(_sharp_picture_fit + "\n", encoding="ascii", newline="\n")
+            (dll.parent / SHARP_PICTURE_INI).write_bytes(sharp_picture_ini_text(str(feature.raw.get("game_id"))))
 
 
 # Village Solidarity's strength (the row's slider; the owner, 2026-11-17: the new sliders' range, 0.1x to 10x, 1x the
@@ -12229,7 +12316,7 @@ def _patcher_owned_companion_keys(build: Build, output_folder: Path) -> set[str]
     # (an older patcher's layout) or in the patcher's folder, instead of carrying them over as the player's.
     for setting in (LOUDER_FLUTES_CHOICE_FILE, ISLAND_FREQUENCY_CHOICE_FILE, MEAL_SCALE_CHOICE_FILE,
                     UNICODE_FONT_CHOICE_FILE, MORE_COMPANIONS_CHOICE_FILE, vv_village_scores.SOLIDARITY_CHOICE_FILE,
-                    SKIN_TONES_CHOICE_FILE, SKIN_TONES_RANDOM_FILE, SKIN_TONES_TWINS_FILE, SHARP_PICTURE_FILE,
+                    SKIN_TONES_CHOICE_FILE, SKIN_TONES_RANDOM_FILE, SKIN_TONES_TWINS_FILE, SHARP_PICTURE_FILE, SHARP_PICTURE_INI,
                     HEATHEN_BIRTHS_FILE,
                     HEATHEN_ARRIVALS_FILE, HEATHEN_OPTIONS_FILE, *(slider.choice_file for slider in RUNTIME_SLIDERS)):
         own(setting)
@@ -15623,6 +15710,22 @@ def _add_fun_patch_args(parser: argparse.ArgumentParser) -> None:
               "default) or the whole screen filled (stretch)"),
     )
     parser.add_argument(
+        "--sharp-picture-style",
+        choices=SHARP_PICTURE_STYLES,
+        default=None,
+        help=("Sharp Full Screen Picture (AI 4K Filter): how the picture looks, for every game patched: ai-4k (the AI "
+              "4K Filter, the default) or pixel-sharp (each game pixel a crisp square block)"),
+    )
+    parser.add_argument(
+        "--sharp-picture-strength",
+        type=int,
+        choices=SHARP_PICTURE_STRENGTHS,
+        metavar="0-100",
+        default=None,
+        help=("Sharp Full Screen Picture (AI 4K Filter): the AI 4K Filter's Strength for every game patched, 0 to 100 in "
+              "steps of 5 (default 50): lower keeps the original pixel art; higher is smoother (more AI look)"),
+    )
+    parser.add_argument(
         "--skin-tone-preferred",
         type=int,
         choices=list(range(0, 11)) + [15],
@@ -15868,6 +15971,10 @@ def main() -> int:
                               busyness=getattr(args, "heathen_busyness", None))
         if getattr(args, "sharp_picture_fit", None) is not None:
             set_sharp_picture_fit(args.sharp_picture_fit)
+        if getattr(args, "sharp_picture_style", None) is not None:
+            set_sharp_picture_style(args.sharp_picture_style)
+        if getattr(args, "sharp_picture_strength", None) is not None:
+            set_sharp_picture_strength(args.sharp_picture_strength)
         if getattr(args, "skin_tone_preferred", None) is not None:
             set_skin_tone_preferred(args.skin_tone_preferred)
         if getattr(args, "skin_tone_random", None) is not None:
