@@ -346,7 +346,8 @@ class KitV5Parity(unittest.TestCase):
     def test_the_kit_draws_the_strength(self) -> None:
         import picture_kit
         from picture_kit import styles
-        self.assertGreaterEqual(picture_kit.KIT_VERSION, 5)
+        # KIT_VERSION is a string ("7.1" from kit 7.1): compared as numbers, part by part
+        self.assertGreaterEqual(tuple(int(n) for n in str(picture_kit.KIT_VERSION).split(".")), (5,))
         # the kit's rule and VV's are the same
         self.assertEqual((styles.STRENGTH_MIN, styles.STRENGTH_MAX, styles.STRENGTH_STEP, styles.STRENGTH_DEFAULT),
                          (0, 100, 5, 50))

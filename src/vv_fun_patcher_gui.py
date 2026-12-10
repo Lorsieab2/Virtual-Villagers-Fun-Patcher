@@ -3228,7 +3228,8 @@ class App(tk.Tk):
                 page, lambda folder, game=game: vv_picture_preview.preview_scene(game, folder),
                 lambda game=game: (App._picture_styles(self)[game], App._picture_strengths(self)[game],
                                    App._sharp_picture_fit(self) == "stretch"),
-                lambda game=game: App._picture_preview_folder(self, game))
+                lambda game=game: App._picture_preview_folder(self, game),
+                text=lambda _key, english: gui_text(english))     # the kit's TEXTS, in the player's language
             pane.pack(anchor="w")
             self.picture_previews[game] = pane
             self.picture_preview_pages[game] = page
