@@ -34,10 +34,10 @@ MARKS = ROOT / "assets" / "skin_tones" / "owner_edits"
 # (game, sheet): owner-approved pixels, as the gate of 2026-12-10 found them (with the foreheads of that day)
 APPROVED = {("vv2", "male_heads"): 25, ("vv2", "male_heads_old"): 4, ("vv2", "female_heads"): 2,
             ("vv2", "female_heads_old"): 5, ("vv3", "male_heads"): 30, ("vv3", "male_heads_old"): 20,
-            ("vv3", "female_heads_old"): 2, ("vv4", "male_heads00"): 4, ("vv4", "male_heads10"): 56,
-            ("vv4", "BigHeads00"): 10, ("vv4", "BigHeads10"): 294, ("vv5", "male_heads00"): 3,
-            ("vv5", "male_heads10"): 2, ("vv5", "female_heads00"): 1, ("vv5", "BigHeads00"): 4,
-            ("vv5", "BigHeads10"): 16}
+            ("vv3", "female_heads_old"): 2, ("vv4", "male_heads00"): 6, ("vv4", "male_heads10"): 58,
+            ("vv4", "BigHeads00"): 10, ("vv4", "BigHeads10"): 305, ("vv5", "male_heads00"): 5,
+            ("vv5", "male_heads10"): 4, ("vv5", "female_heads00"): 1, ("vv5", "BigHeads00"): 15,
+            ("vv5", "BigHeads10"): 42}
 
 
 @unittest.skipUnless(HAVE, "numpy, scipy or Pillow is missing")

@@ -30,7 +30,7 @@ class HighlightsIn(unittest.TestCase):
         count = lambda t: sum(int(L.pixels(t, g, s, (3000, 640)).sum()) for g, s in L.sheets(t))
         self.assertEqual(count(H.HIGHLIGHTS), 58)
         self.assertEqual(count(H.SPECKS), 22)
-        self.assertEqual(count(H.FOREHEADS), 74)
+        self.assertEqual(count(H.FOREHEADS), 130)
 
     def test_no_listed_pixel_is_a_lip_or_a_crown(self):
         import skin_gate_scalp_2026_12_08 as C
