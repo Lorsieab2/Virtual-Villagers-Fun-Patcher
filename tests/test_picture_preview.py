@@ -141,17 +141,17 @@ assert pane._worker is not None and pane._worker.is_alive(), "the draw ended bef
 worker = pane._worker
 app.destroy()                                # mid-draw
 del app, pane
-alive = worker.is_alive()                   # App.destroy joined it: False
-worker.join(60)                              # without the join, the pane would be freed on the worker's thread
+worker.join(60)                              # the draw ends after the window is gone
 gc.collect()
-print("closed", alive)
+time.sleep(0.5)
+print("closed", worker.is_alive())
 """
 
 
 class ClosingMidDraw(unittest.TestCase):
     """A preview being drawn when the patcher closes (the VF2 port's crash: the kit's worker thread held the last
-    reference to the pane's Tk objects and Tcl aborted when they were freed off Tk's thread): App.destroy joins the
-    running draw first, so the process ends cleanly, without numpy."""
+    reference to the pane's Tk objects and Tcl aborted when they were freed off Tk's thread; fixed in kit v7, whose
+    worker holds no pane reference): the process ends cleanly, without numpy."""
 
     def test_the_patcher_closes_mid_draw_without_numpy(self) -> None:
         import subprocess

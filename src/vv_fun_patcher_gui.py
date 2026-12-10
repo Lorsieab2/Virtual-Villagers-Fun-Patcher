@@ -3222,6 +3222,8 @@ class App(tk.Tk):
                 ttk.Radiobutton(box, text=gui_text(f"{label}: {about}"), value=value, style="Picture.TRadiobutton",
                                 variable=self.picture_style_vars[game], command=self._save_settings).pack(anchor="w")
             self._build_picture_strength(box, game)
+            # The scene runs in the kit's worker thread, so it holds no Tk object (only the game id). The kit (v7)
+            # stops the pane on the main thread when it is destroyed, so closing mid-draw needs nothing here.
             pane = filter_preview.PreviewPane(
                 page, lambda folder, game=game: vv_picture_preview.preview_scene(game, folder),
                 lambda game=game: (App._picture_styles(self)[game], App._picture_strengths(self)[game],
@@ -3260,18 +3262,6 @@ class App(tk.Tk):
             return str(path.parent if path.suffix.lower() == ".exe" else path)
         return ""
 
-    def destroy(self) -> None:
-        """Closing the patcher waits for a preview being drawn first: the kit's worker thread must not be the last
-        holder of the pane's Tk objects (Tcl aborts when they are freed off Tk's thread)."""
-        App._finish_picture_previews(self)
-        super().destroy()
-
-    def _finish_picture_previews(self) -> None:
-        """Joins each Picture tab preview's running draw on Tk's thread (the kit's PreviewPane._worker)."""
-        for pane in (getattr(self, "picture_previews", None) or {}).values():
-            worker = getattr(pane, "_worker", None)
-            if worker is not None:
-                worker.join()
 
     def _picture_preview_changed(self) -> None:
         """Redraws the preview of the game page shown, only while the Picture tab is in front (each draw is about a
