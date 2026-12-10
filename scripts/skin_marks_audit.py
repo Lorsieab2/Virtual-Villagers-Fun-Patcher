@@ -20,6 +20,11 @@ sprite's dark outline and the blended pixels where skin meets cloth, and the ton
 pixels left out (L >= 0.80, chroma < 0.05: eye whites, teeth, silver jewelry, white cloth) are counted apart from
 light skin left out.
 
+The owner's own decisions are counted apart, as "owner-approved exceptions", and taken out of the eye whites and
+part shares: the near-white pixels the owner named as skin (owner_skin: VV2 man 5's white forehead patch; the VV3
+headband man's pale specks and highlights) and the VV4 bald crowns toned at partial strength on tones 6-10
+(crown_shares; the owner, 2026-12-08: "sure A").
+
 Hair and cloth of a skin-like color cannot be told from skin by numbers alone; those were checked by eye against
 the owner's descriptions (docs/skin-tones/outfit-and-head-descriptions.md).
 
@@ -48,6 +53,7 @@ S = B.S
 N8 = np.ones((3, 3), bool)
 COUNTS = ("part shares", "light left out", "eye whites toned", "dark toned", "lips toned", "odd hue toned",
           "dark toned on the edge", "odd hue toned on the edge", "white left out")
+APPROVED = "owner-approved exceptions"
 
 
 def _hue(lc):
@@ -71,13 +77,60 @@ def eye_whites(lc, op, big=False):
     return eye | (white & ndimage.binary_dilation(eye, N8))
 
 
-def audit_sheet(game, spec, folder):
+def owner_skin(game, stem, shape):
+    """The near-white pixels the owner named as skin, which the eye-white rule would call an eye white: the 'tone'
+    boxes of the per-cell edits (VV2 man 5's white forehead patch, scripts/skin_audit_fixes_2026_12_06.py) and the
+    VV3 headband man's pale specks and highlights (the owner, 2026-12-07: "Fix both";
+    scripts/skin_gate_eye_whites_2026_12_08.py)."""
+    import skin_audit_fixes_2026_12_06 as F
+    import skin_gate_eye_whites_2026_12_08 as W
+    out = np.zeros(shape, bool)
+    edits = F.CELL_EDITS.get((game, stem), {})
+    if edits:
+        (cw, ch), _ = F.G.cell_of(game, stem)
+        for (r, c), ops in edits.items():
+            for op, y0, y1, x0, x1 in ops:
+                if op == "tone":
+                    out[r * ch + y0:r * ch + y1 + 1, c * cw + x0:c * cw + x1 + 1] = True
+    return out | W.owner_specks(game, stem, shape)
+
+
+def crown_shares(game, stem, folder, shape, cell):
+    """The VV4 bald crowns toned at partial strength on tones 6-10 (the owner, 2026-12-08: "sure A";
+    scripts/skin_gate_scalp_2026_12_08.py): the pixels of the CROWN rows and frames whose every weak tone layer holds
+    exactly that tone's CROWN_SHARE of the sprite's alpha and every other layer is whole."""
+    import skin_gate_scalp_2026_12_08 as C
+    where = np.zeros(shape, bool)
+    cw, ch = cell
+    for g, s, row, frames in C.CROWN:
+        if (f"vv{g}", s) == (game, stem):
+            for f in (frames if frames is not None else range(shape[1] // cw)):
+                where[row * ch:(row + 1) * ch, f * cw:(f + 1) * cw] = True
+    if not where.any():
+        return where
+    a = S.stock(game, stem)[..., 3].astype(int)
+    for tone in range(1, B.TONES + 1):
+        leaf = f"skin_{tone:02d}.png"
+        layer = np.array(Image.open(folder / leaf).convert("RGBA"))[..., 3].astype(int)
+        share = C.CROWN_SHARE.get(leaf)
+        want = a if share is None else np.round(a * share / 255).astype(int)
+        where &= np.abs(layer - want) <= 1
+    return where
+
+
+def sheet_maps(game, spec, folder):
+    """{count: a sheet-sized map of the pixels it counts}, plus "owner-approved exceptions": the eye whites and part
+    shares the owner approved (owner_skin, crown_shares), which are taken out of those two counts."""
     stem = Path(spec["name"]).stem
     a = S.stock(game, stem)
     A = a[..., 3]
     mask = np.array(Image.open(folder / "mask.png").convert("RGBA"))[..., 3] > 0
-    out = dict.fromkeys(COUNTS, 0)
-    out["part shares"] = B.part_shares(folder, mask, A)
+    out = {k: np.zeros(A.shape, bool) for k in COUNTS + (APPROVED,)}
+    on = mask & (A > 0)
+    for tone in range(1, B.TONES + 1):
+        path = folder / f"skin_{tone:02d}.png"
+        layer = np.array(Image.open(path).convert("RGBA"))[..., 3] if path.exists() else np.zeros(A.shape)
+        out["part shares"] |= on & (layer.astype(int) < A)
     lc = S.lab(a)
     cw, ch = spec["cell"]
     heads = spec["kind"] == "heads"
@@ -95,20 +148,28 @@ def audit_sheet(game, spec, folder):
             around = ndimage.convolve(m.astype(int), np.ones((3, 3), int), mode="constant") - m
             left = op & ~m & ~odd & ~dark & (around >= B.SPECK_AROUND) & (L >= mid)
             white = (L >= 0.80) & (c < 0.05)
-            out["light left out"] += int((left & ~white).sum())
-            out["white left out"] += int((left & white).sum())
             edge = m & ~ndimage.binary_erosion(m, N8)
-            out["dark toned"] += int((m & ~edge & dark).sum())
-            out["odd hue toned"] += int((m & ~edge & odd).sum())
-            out["dark toned on the edge"] += int((edge & dark).sum())
-            out["odd hue toned on the edge"] += int((edge & odd).sum())
+            cell = {"light left out": left & ~white, "white left out": left & white, "dark toned": m & ~edge & dark,
+                    "odd hue toned": m & ~edge & odd, "dark toned on the edge": edge & dark,
+                    "odd hue toned on the edge": edge & odd}
             if heads:
-                out["eye whites toned"] += int((m & eye_whites(l, op, big=cw >= 80)).sum())
+                cell["eye whites toned"] = m & eye_whites(l, op, big=cw >= 80)
                 da = l[..., 1] - float(np.median(l[..., 1][m]))
                 db = float(np.median(l[..., 2][m])) - l[..., 2]
                 pinker = (da >= 0.04) & ((db >= 0.03) | (da >= 0.08))
-                out["lips toned"] += int((m & pinker & (h < 35) & (h > -60) & (c >= 0.08) & (L < mid - 0.10)).sum())
+                cell["lips toned"] = m & pinker & (h < 35) & (h > -60) & (c >= 0.08) & (L < mid - 0.10)
+            for k, v in cell.items():
+                out[k][ys, xs] |= v
+    eyes = out["eye whites toned"] & owner_skin(game, stem, A.shape)
+    crowns = out["part shares"] & crown_shares(game, stem, folder, A.shape, (cw, ch))
+    out["eye whites toned"] &= ~eyes
+    out["part shares"] &= ~crowns
+    out[APPROVED] = eyes | crowns
     return out
+
+
+def audit_sheet(game, spec, folder):
+    return {k: int(v.sum()) for k, v in sheet_maps(game, spec, folder).items()}
 
 
 def main(argv=None):
@@ -118,10 +179,10 @@ def main(argv=None):
     args = p.parse_args(argv)
     S.IMAGES, S.MARKS = args.images, args.marks
     S.TITLES.update(B.TITLES)
-    print("game sheet: " + ", ".join(COUNTS))
+    print("game sheet: " + ", ".join(COUNTS + (APPROVED,)))
     for g in range(1, 6):
         game = f"vv{g}"
-        total = dict.fromkeys(COUNTS, 0)
+        total = dict.fromkeys(COUNTS + (APPROVED,), 0)
         for spec in art.sheets_of(g):
             stem = Path(spec["name"]).stem
             folder = args.marks / game / stem
@@ -131,10 +192,10 @@ def main(argv=None):
                 print(f"{game} {stem}: no game art (made by the patcher)")
                 continue
             out = audit_sheet(game, spec, folder)
-            for k in COUNTS:
+            for k in total:
                 total[k] += out[k]
-            print(f"{game} {stem}: " + ", ".join(str(out[k]) for k in COUNTS), flush=True)
-        print(f"{game} TOTAL: " + ", ".join(f"{k} {total[k]}" for k in COUNTS), flush=True)
+            print(f"{game} {stem}: " + ", ".join(str(out[k]) for k in total), flush=True)
+        print(f"{game} TOTAL: " + ", ".join(f"{k} {total[k]}" for k in total), flush=True)
 
 
 if __name__ == "__main__":
