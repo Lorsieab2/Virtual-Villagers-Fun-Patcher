@@ -28,7 +28,8 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tests"))
 
 try:
-    from story_emulator import RETURN, STACK_TOP
+    from story_emulator import API_STUBS, RETURN, STACK_TOP
+    from unicorn import UC_HOOK_CODE
     from test_companion_installs_all_or_none import (
         HAVE_EMULATOR,
         Machine,
@@ -98,6 +99,15 @@ class Camp(Machine):
         for va in spoil:                                    # another patch's bytes at any other site
             exe[self._file_offset(bytes(exe), va)] ^= 0xFF
         super().__init__(bytes(exe), DLL, present=(FLAG,) if row else ())
+        # Every instruction through Python is far too slow for the thousands of picks these tests run over the real
+        # walk map (millions of instructions a test): only the API stubs and the stubbed routines are hooked, as in
+        # tests/farmers_emulation_vv4.py, and the game's code and the companion run at the emulator's own speed.
+        self._hooked: set[int] = set()
+        self.mu.hook_del(self.code_hook)
+        self.mu.hook_add(UC_HOOK_CODE, self._on_code, begin=API_STUBS, end=API_STUBS + 0xFFFF)
+        for va in list(self.stubs):
+            self._hook(va)
+        self.time_limit_us = 120_000_000           # a runaway pick or life unit stops after two minutes, not a count
         self.options = options
         self.rand_calls = 0
         self.stopped: list[int] = []
@@ -155,6 +165,17 @@ class Camp(Machine):
         self.records, self.slots = manager + 0x48, slots
         self.export("VvfpStartup", 5, 0)
         self.installed = self.export("VvfpHeathenLifeInstalled")
+
+    def stub(self, va: int, fn) -> None:
+        super().stub(va, fn)
+        self._hook(va)
+
+    def _hook(self, va: int) -> None:
+        """One code hook on a stubbed routine's first byte (once: a second would run the stand-in twice).  A test
+        that takes a stand-in out of `stubs` lets the game's own routine run; the hook then does nothing."""
+        if va not in self._hooked:
+            self._hooked.add(va)
+            self.mu.hook_add(UC_HOOK_CODE, self._on_code, begin=va, end=va)
 
     @staticmethod
     def _file_offset(exe: bytes, va: int) -> int:
