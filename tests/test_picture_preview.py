@@ -116,5 +116,56 @@ class KitPreviewTests(unittest.TestCase):
         self.check(True)
 
 
+
+CLOSE_MID_DRAW = r"""
+import gc, sys, time, tkinter
+from pathlib import Path
+sys.modules["numpy"] = None                  # the release's case: no numpy (the plain-Python preview)
+sys.path.insert(0, sys.argv[1])
+import vv_fun_patcher_gui as gui
+gui.SETTINGS = Path(sys.argv[2])
+try:
+    app = gui.App()
+except tkinter.TclError as exc:
+    print(exc, file=sys.stderr)
+    sys.exit(3)
+app.update()
+if sys.argv[3]:
+    app.all_folder_vars["vv5"].set(sys.argv[3])
+app.picture_tab.master.select(app.picture_tab)
+app.picture_games_notebook.select(app.picture_preview_pages["vv5"])
+app.update()
+pane = app.picture_previews["vv5"]
+pane.draw()                                  # the worker starts at once (no 150 ms wait)
+assert pane._worker is not None and pane._worker.is_alive(), "the draw ended before the window closed"
+worker = pane._worker
+app.destroy()                                # mid-draw
+del app, pane
+alive = worker.is_alive()                   # App.destroy joined it: False
+worker.join(60)                              # without the join, the pane would be freed on the worker's thread
+gc.collect()
+print("closed", alive)
+"""
+
+
+class ClosingMidDraw(unittest.TestCase):
+    """A preview being drawn when the patcher closes (the VF2 port's crash: the kit's worker thread held the last
+    reference to the pane's Tk objects and Tcl aborted when they were freed off Tk's thread): App.destroy joins the
+    running draw first, so the process ends cleanly, without numpy."""
+
+    def test_the_patcher_closes_mid_draw_without_numpy(self) -> None:
+        import subprocess
+        art = folder("vv5")
+        with tempfile.TemporaryDirectory() as temp:
+            done = subprocess.run(
+                [sys.executable, "-c", CLOSE_MID_DRAW, str(ROOT / "src"), str(Path(temp) / "settings.json"),
+                 str(art) if (art / "Images").is_dir() else ""],
+                capture_output=True, text=True, timeout=300)
+        if done.returncode == 3 and "display" in done.stderr.lower():
+            self.skipTest(f"no Tk display: {done.stderr.strip()}")
+        self.assertEqual(done.returncode, 0, done.stderr[-2000:])
+        self.assertIn("closed False", done.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()

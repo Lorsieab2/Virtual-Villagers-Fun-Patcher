@@ -3260,6 +3260,19 @@ class App(tk.Tk):
             return str(path.parent if path.suffix.lower() == ".exe" else path)
         return ""
 
+    def destroy(self) -> None:
+        """Closing the patcher waits for a preview being drawn first: the kit's worker thread must not be the last
+        holder of the pane's Tk objects (Tcl aborts when they are freed off Tk's thread)."""
+        App._finish_picture_previews(self)
+        super().destroy()
+
+    def _finish_picture_previews(self) -> None:
+        """Joins each Picture tab preview's running draw on Tk's thread (the kit's PreviewPane._worker)."""
+        for pane in (getattr(self, "picture_previews", None) or {}).values():
+            worker = getattr(pane, "_worker", None)
+            if worker is not None:
+                worker.join()
+
     def _picture_preview_changed(self) -> None:
         """Redraws the preview of the game page shown, only while the Picture tab is in front (each draw is about a
         second; the kit waits 150 ms after the last change)."""
