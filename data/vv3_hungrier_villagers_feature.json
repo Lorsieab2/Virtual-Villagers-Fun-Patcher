@@ -27,7 +27,7 @@
     {
       "source": "assets/meal_scale/VVFP Meal Scale.dll",
       "destination": "VVFP Meal Scale.dll",
-      "sha256": "58E4D7DECF82B3FFFB2EBA2C778B2D7992148190D9956D48C7463F8AC4E70267"
+      "sha256": "6459DFCFA4B662185CBF3EE98A3E7DB481C9E5353379578479B2D55AB24BF6B7"
     }
   ],
   "patches": [

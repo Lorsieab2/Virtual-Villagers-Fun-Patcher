@@ -24,7 +24,7 @@
     {
       "source": "assets/all_children_collect/VVFP All Children Collect.dll",
       "destination": "VVFP All Children Collect.dll",
-      "sha256": "74BC8BCFE56BA7347F5AD741FB0F99997B922939F07ACB60524FDDD8209C11FB"
+      "sha256": "5A7FC109426E65C4F6B367697C8A590CFDDB92FB02F952366535E933DE873AA0"
     }
   ],
   "patches": [],

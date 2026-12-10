@@ -21,7 +21,7 @@
     {
       "source": "assets/no_racing/VVFP No Racing.dll",
       "destination": "VVFP No Racing.dll",
-      "sha256": "D351CDEFDAD557C84A69F3A960F0742234965A6B8A17A4BF295EACF45CB82F7C"
+      "sha256": "9F195C94F040D7772921832DD0665B20AF76EDAFC3523ECFE56502B82D335D8E"
     }
   ],
   "patches": [],

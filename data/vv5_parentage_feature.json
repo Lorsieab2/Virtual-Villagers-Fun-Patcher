@@ -1,21 +1,21 @@
 {
-  "companion_sha256": "9C5708704184E37ED79993E8F10039E84B0D20654249060E648CDAF49A4FF59E",
+  "companion_sha256": "837777623C05176EA4FAB35AAB2B0F7F1189AFA51EBD4B037E4BAEC9B5D3BCB4",
   "features": [
     {
       "companion_files": [
         {
           "destination": "VVFP Parentage Export.dll",
-          "sha256": "9C5708704184E37ED79993E8F10039E84B0D20654249060E648CDAF49A4FF59E",
+          "sha256": "837777623C05176EA4FAB35AAB2B0F7F1189AFA51EBD4B037E4BAEC9B5D3BCB4",
           "source": "assets/parentage/VVFP Parentage Export.dll"
         },
         {
           "destination": "VVFP Save Reset.dll",
-          "sha256": "2E18BC326CF7C2C8D11DE8AE8339D63B3E8A69377D6BC1D74169F02642BC6173",
+          "sha256": "F2824ECDE4C182581C3C43CB9CD79E0F6DC64A50C938FE7EAC56CAEB3462B88F",
           "source": "assets/save_reset/VVFP Save Reset.dll"
         },
         {
           "destination": "VVFP Number Names.dll",
-          "sha256": "90117B4AA43F43F514DC524AF7189E62DB8BD35F61C442CBBB6F3F6EACFAC067",
+          "sha256": "5AB7EA1F15935DCE485FAFBC706D757FFD4EECF70DFC3011E305A3F01A54DE6D",
           "source": "assets/number_names/VVFP Number Names.dll"
         }
       ],

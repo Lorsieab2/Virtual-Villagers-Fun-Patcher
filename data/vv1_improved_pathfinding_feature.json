@@ -31,7 +31,7 @@
     {
       "source": "assets/pathfinding/VVFP Improved Pathfinding.dll",
       "destination": "VVFP Improved Pathfinding.dll",
-      "sha256": "9B840FCFF01785FF7729D35506F00E197A26D70D151780E9B230A49B2E94619C"
+      "sha256": "BD2C3242EFD4AF2A9370E48C648C0A8F5028714C74E1933BB7D8B013B662D74D"
     }
   ],
   "patches": []

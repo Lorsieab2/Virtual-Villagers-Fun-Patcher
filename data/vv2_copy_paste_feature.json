@@ -23,7 +23,7 @@
     {
       "source": "assets/copy_paste/VVFP Copy and Paste.dll",
       "destination": "VVFP Copy and Paste.dll",
-      "sha256": "9B4440D8F7CB3916D4BE7E610F6E54E67C410A612F64DB0259D814D39D4F4389"
+      "sha256": "A09026C92B31CEECAE42DE3B2F1F281687B48BBB13EA740EDD301C6BAA806A32"
     }
   ],
   "patches": [],

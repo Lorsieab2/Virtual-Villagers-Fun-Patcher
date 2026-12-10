@@ -31,7 +31,7 @@
     {
       "source": "assets/scrolling_popups/VVFP Scrolling Popups.dll",
       "destination": "VVFP Scrolling Popups.dll",
-      "sha256": "CBD023805B90434859A7BA4ACC595C802CD8C2E1556ABF2ACCB93457894658A1"
+      "sha256": "F8303A03DBC88AB93EE803855A9298A3B1252BC372EFC42D7B2C0E9519431A2E"
     }
   ],
   "patches": [],
