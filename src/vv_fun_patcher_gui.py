@@ -57,6 +57,7 @@ import vv_skin_tones_window
 import vv_cie_library_window
 import vv_player_events_ui
 import vv_picture_studio
+import vv_patcher_icon
 import vv_unicode_font
 import vv_tool_fonts
 from vv_tree_editor_tools import scrollable_frame
@@ -2008,6 +2009,7 @@ def _minimize_together(top, owner) -> None:
 
 class App(tk.Tk):
     def __init__(self) -> None:
+        vv_patcher_icon.set_taskbar_id()        # before any window: the taskbar button shows the window's icon
         super().__init__()
         self.bind_class("Toplevel", "<Map>", _window_buttons, add="+")
         if sys.platform == "win32":             # dialogs hold the patcher the Windows way (_hold)
@@ -2023,6 +2025,14 @@ class App(tk.Tk):
             max(1, round(self.island_source.width() / 32))
         )
         self.iconphoto(True, self.island_titlebar)
+        # The window and taskbar icon is the One Game tab's game's own icon, read from its EXE (vv_patcher_icon);
+        # the island when no game is chosen or its icon cannot be read.
+        self._window_icons: list = [self.island_titlebar]
+        # Beside the title: the same game's icon at 64 px (the owner, 2026-12-10), else the island.
+        self._title_icon = self.island_inline
+        self._title_icon_labels: list = []
+        self._game_icon_cache: dict = {}
+        self._game_icon_pending = None
         # Hide the empty shell and put a splash up first: loading the patches
         # and building the chooser both happen before anything is drawn.
         self.withdraw()
@@ -2060,6 +2070,7 @@ class App(tk.Tk):
             # The drawn rows of patches that exclude another: (checkbox, reason label).
             self._conflict_rows: dict[str, tuple] = {}
             self.exe_var = tk.StringVar()
+            self.exe_var.trace_add("write", lambda *_args: self._game_icon_changed())
             self.patch_mode_var = tk.StringVar(value=DEFAULT_PATCH_MODE)
             self.output_root_var = tk.StringVar()
             # "Check logs automatically": ON by default (owner, 2026-10-05:
@@ -2285,19 +2296,19 @@ class App(tk.Tk):
 
         title_row = ttk.Frame(outer)
         title_row.pack(anchor="w")
-        ttk.Label(
-            title_row,
-            image=self.island_inline,
-        ).pack(side="left", padx=(0, 6))
+        # Beside the title: the chosen game's icon at 64 px (_show_game_icon), else the island.
+        self._title_icon_labels = []
+        left = ttk.Label(title_row, image=self._title_icon)
+        left.pack(side="left", padx=(0, 6))
+        self._title_icon_labels.append(left)
         ttk.Label(
             title_row,
             text="Virtual Villagers Fun Patcher",
             font=("Segoe UI", 18, "bold"),
         ).pack(side="left")
-        ttk.Label(
-            title_row,
-            image=self.island_inline,
-        ).pack(side="left", padx=(6, 0))
+        right = ttk.Label(title_row, image=self._title_icon)
+        right.pack(side="left", padx=(6, 0))
+        self._title_icon_labels.append(right)
         credit_row = ttk.Frame(outer)
         credit_row.pack(anchor="w", pady=(2, 4))
         ttk.Label(credit_row, image=self.island_inline).pack(side="left", padx=(0, 4))
@@ -4712,6 +4723,46 @@ class App(tk.Tk):
             messagebox.showwarning("Folder search finished", self.status_var.get())
         else:
             self._validate_all()
+
+    def _game_icon_changed(self) -> None:
+        """The One Game tab's EXE changed: its game's icon on the windows once the typing settles."""
+        if self._game_icon_pending is None:
+            self._game_icon_pending = self.after(250, self._show_game_icon)
+
+    def _show_game_icon(self) -> None:
+        """The patcher's windows and taskbar button show the icon of the game chosen on the One Game tab (the owner,
+        2026-12-09), read from that game's own EXE; the island when none is chosen or its icon cannot be read."""
+        self._game_icon_pending = None
+        found = self._game_icon_photos(self.exe_var.get().strip())
+        icons, title = found or ([self.island_titlebar], self.island_inline)
+        if icons == self._window_icons:
+            return
+        self._window_icons, self._title_icon = icons, title
+        try:
+            vv_patcher_icon.show(tk, self, icons)
+            for label in self._title_icon_labels:
+                label.configure(image=title)
+        except tk.TclError:
+            pass
+
+    def _game_icon_photos(self, value: str) -> tuple | None:
+        """For the stock game EXE at `value` (one of the five supported builds): (its window icons, its 64 px
+        picture for beside the title), or None.  Read only."""
+        if not value:
+            return None
+        path = Path(value)
+        try:
+            stat = path.stat()
+            key = (str(path.resolve()), stat.st_size, stat.st_mtime_ns)
+            if key not in self._game_icon_cache:
+                identify(path)                  # only the five games: any other program keeps the island
+                images = vv_patcher_icon.exe_icon_images(path)
+                self._game_icon_cache[key] = (
+                    vv_patcher_icon.photos(tk, self, images),
+                    vv_patcher_icon.photo(tk, self, vv_patcher_icon.title_image(images)))
+            return self._game_icon_cache[key]
+        except (PatcherError, OSError, ValueError, tk.TclError):
+            return None
 
     def _source(self) -> Path:
         value = self.exe_var.get().strip()
