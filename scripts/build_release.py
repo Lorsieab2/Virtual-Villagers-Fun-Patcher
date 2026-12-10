@@ -187,7 +187,7 @@ FILES = [
     "assets/founder_x_buttons/VVFP Founder X Buttons.dll",
     # Max Divine Energy Continues to Increase (New Believers): the companion.
     "assets/divine_energy_cap/VVFP Divine Energy Cap.dll",
-    # Sharp Full Screen Picture (4K Filter): the companion.
+    # Sharp Full Screen Picture (AI 4K Filter): the companion.
     "assets/sharp_picture/VVFP Sharp Picture.dll",
     # Big Game Window (A New Home .. The Tree of Life): the companion.
     "assets/big_window/VVFP Big Window.dll",
@@ -438,7 +438,7 @@ FILES = [
     "data/vv5_founder_x_buttons_feature.json",
     # Max Divine Energy Continues to Increase (New Believers).
     "data/vv5_max_divine_energy_increases_feature.json",
-    # Sharp Full Screen Picture (4K Filter) (all five games).
+    # Sharp Full Screen Picture (AI 4K Filter) (all five games).
     "data/vv1_sharp_picture_feature.json",
     "data/vv2_sharp_picture_feature.json",
     "data/vv3_sharp_picture_feature.json",

@@ -76297,7 +76297,7 @@
   },
   {
    "stem": "vvfp.gui/sharp_picture.intro",
-   "english": "How the sharp picture fills a screen wider than the game. Patch again after a change.",
+   "english": "How the AI 4K Filter fills a screen wider than the game. Patch again after a change.",
    "games": [
     "vv1",
     "vv2",
@@ -76306,7 +76306,7 @@
     "vv5"
    ],
    "mechanism": "b",
-   "context": "Sharp Full Screen Picture (4K Filter)'s Settings window",
+   "context": "Sharp Full Screen Picture (AI 4K Filter)'s Settings window",
    "notes": "a patcher window"
   },
   {
@@ -76320,7 +76320,7 @@
     "vv5"
    ],
    "mechanism": "b",
-   "context": "Sharp Full Screen Picture (4K Filter)'s Settings window",
+   "context": "Sharp Full Screen Picture (AI 4K Filter)'s Settings window",
    "notes": "a patcher window"
   },
   {
@@ -76334,7 +76334,7 @@
     "vv5"
    ],
    "mechanism": "b",
-   "context": "Sharp Full Screen Picture (4K Filter)'s Settings window",
+   "context": "Sharp Full Screen Picture (AI 4K Filter)'s Settings window",
    "notes": "a patcher window"
   },
   {

@@ -39,7 +39,7 @@ REMAINING = {
     *(f"vv2_island_event_filter_f{n:02d}" for n in range(1, 29)),
     # companion only: detours at run time, owns no executable bytes
     "vv2_totems_out_of_entries",
-    # Sharp Full Screen Picture (4K Filter): companion only, the game's SDL import entries at run time
+    # Sharp Full Screen Picture (AI 4K Filter): companion only, the game's SDL import entries at run time
     "vv2_sharp_picture",
     # Big Game Window: companion only, the game's SDL_CreateWindow import entry at run time
     "vv2_big_window",

@@ -253,7 +253,7 @@ class PatchSettingsWindows(unittest.TestCase):
         for g in games:
             with self.subTest(game=g):
                 self.assertEqual(self.set["settings_beside"][f"vv{g}_unicode_font"], ["Settings..."])
-                # Sharp Full Screen Picture (4K Filter), all five games: black bars or stretch (the owner, 2026-11-28).
+                # Sharp Full Screen Picture (AI 4K Filter), all five games: black bars or stretch (the owner, 2026-11-28).
                 self.assertEqual(self.set["settings_beside"][f"vv{g}_sharp_picture"], ["Settings..."])
         others = {pid: b for pid, b in self.set["settings_beside"].items()
                   if not pid.endswith(("_unicode_font", "_skin_tones", "_sharp_picture"))
@@ -280,7 +280,7 @@ class PatchSettingsWindows(unittest.TestCase):
                     self.assertEqual((window["scales"], window["spinboxes"], window["fonts"]), (6, 3, 0))
                     self.assertEqual(len(window["ticks"]), 5)
                 elif key.endswith("_sharp_picture"):
-                    # the 4K filter: bars or stretch, a choice with no slider, number box or font box
+                    # the AI 4K Filter: bars or stretch, a choice with no slider, number box or font box
                     self.assertEqual((window["scales"], window["spinboxes"], window["fonts"]), (0, 0, 0))
                 elif key.endswith("_skin_tones"):
                     # the Preferred skin tone list, Random inheritance's "Chance of random skin tone" slider and the

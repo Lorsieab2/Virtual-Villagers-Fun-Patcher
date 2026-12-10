@@ -1,6 +1,6 @@
 $ErrorActionPreference = "Stop"
 
-# Builds "VVFP Sharp Picture.dll" (native\vvfp_sharp_picture), the 4K filter: the game's picture drawn sharp at the
+# Builds "VVFP Sharp Picture.dll" (native\vvfp_sharp_picture), the AI 4K Filter: the game's picture drawn sharp at the
 # screen's own size by a Direct3D 9Ex device of its own.  Its shaders (sharp_picture.hlsl) are compiled first with
 # the Windows SDK's fxc into headers the DLL includes (shader model 3, optimised).  32-bit, static CRT, like every
 # other companion.  The row's data pins the DLL by SHA-256: re-pin it after a rebuild.

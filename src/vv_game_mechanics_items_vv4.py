@@ -77,7 +77,7 @@ DEFAULT_OFF = frozenset({"vv4_learning_never_fails", "vv4_everyone_collects_like
                           "vv4_collectible_frequency", "vv4_food_gain", "vv4_tech_gain", "vv4_skill_success",
                           "vv4_weather_frequency",    # 0.1-10x Weather Changes (2026-11-25): off by default
                           "vv4_skin_tones",           # Skin Tones (2026-11-28): off by default, on in Owner's Defaults
-                          "vv4_sharp_picture",        # the 4K filter (2026-12-03): off by default; off in Owner's Defaults too (2026-12-08)
+                          "vv4_sharp_picture",        # the AI 4K Filter (2026-12-03): off by default; off in Owner's Defaults too (2026-12-08)
                           "vv4_no_racing_or_jumping_contest",  # (2026-12-07): off by default and in Owner's Defaults
                           "vv4_age_speed", "vv4_one_time_collectibles_again"}) | frozenset(  # the island events' content controls (the owner, 2026-11-15)
     {"vv4_island_event_content_notes", "vv4_island_events_any_time"}
