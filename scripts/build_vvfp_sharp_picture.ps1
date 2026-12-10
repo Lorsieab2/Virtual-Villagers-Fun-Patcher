@@ -1,8 +1,10 @@
 $ErrorActionPreference = "Stop"
 
-# Builds "VVFP Sharp Picture.dll" (native\vvfp_sharp_picture), the AI 4K Filter: the game's picture drawn sharp at the
-# screen's own size by a Direct3D 9Ex device of its own.  Its shaders (sharp_picture.hlsl) are compiled first with
-# the Windows SDK's fxc into headers the DLL includes (shader model 3, optimised).  32-bit, static CRT, like every
+# Builds "VVFP Sharp Picture.dll" (native\vvfp_sharp_picture), Sharp Full Screen Picture (AI 4K Filter): the game's
+# picture drawn sharp at the screen's own size by a Direct3D 9Ex device of its own, in the Picture tab's style.  The
+# drawing is the picture kit's (native\common\sharp_picture.h, copied byte for byte from the Fish & Plant Tycoon Fix
+# Patcher); its shaders (native\common\sharp_picture.hlsl) are compiled first with the Windows SDK's fxc into headers
+# the DLL includes (shader model 3, optimized).  32-bit, static CRT, like every
 # other companion.  The row's data pins the DLL by SHA-256: re-pin it after a rebuild.
 
 $projectRoot = Split-Path -Parent $PSScriptRoot
@@ -12,6 +14,7 @@ $sdkRoot = "C:\Program Files (x86)\Windows Kits\10"
 $sdkVersion = "10.0.26100.0"
 $vsTools = "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.52.37025"
 $fxc = Join-Path $sdkRoot "bin\$sdkVersion\x86\fxc.exe"
+$commonRoot = Join-Path $projectRoot "native\common"
 
 New-Item -ItemType Directory -Path $outputRoot -Force | Out-Null
 # The intermediate files go to a folder of this run's own, so two builds never share them.
@@ -21,7 +24,7 @@ New-Item -ItemType Directory -Path $work -Force | Out-Null
 function Invoke-Shader([string]$entry, [string]$profile) {
     & $fxc /nologo /T $profile /E $entry /O3 `
         /Vn ("g_sp_" + $entry) /Fh (Join-Path $work ("sharp_picture_" + $entry + ".h")) `
-        (Join-Path $nativeRoot "sharp_picture.hlsl") | Out-Null
+        (Join-Path $commonRoot "sharp_picture.hlsl") | Out-Null
     if ($LASTEXITCODE -ne 0) {
         throw "Shader compilation failed ($entry)."
     }
@@ -59,7 +62,7 @@ function Invoke-Build([string[]]$extra, [string]$def, [string]$out) {
 
 try {
     Invoke-Shader "vs_quad" "vs_3_0"
-    foreach ($entry in @("ed_step1", "ed_step2", "fit_rows", "fit_columns")) {
+    foreach ($entry in @("ed_step1", "ed_step2", "fit_rows", "fit_columns", "pixel_sharp")) {
         Invoke-Shader $entry "ps_3_0"
     }
     Invoke-Build @() "vvfp_sharp_picture.def" (Join-Path $outputRoot "VVFP Sharp Picture.dll")
