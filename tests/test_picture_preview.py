@@ -141,17 +141,17 @@ assert pane._worker is not None and pane._worker.is_alive(), "the draw ended bef
 worker = pane._worker
 app.destroy()                                # mid-draw
 del app, pane
-alive = worker.is_alive()                   # App.destroy joined it: False
-worker.join(60)                              # without the join, the pane would be freed on the worker's thread
+worker.join(60)                              # the draw ends after the window is gone
 gc.collect()
-print("closed", alive)
+time.sleep(0.5)
+print("closed", worker.is_alive())
 """
 
 
 class ClosingMidDraw(unittest.TestCase):
     """A preview being drawn when the patcher closes (the VF2 port's crash: the kit's worker thread held the last
-    reference to the pane's Tk objects and Tcl aborted when they were freed off Tk's thread): App.destroy joins the
-    running draw first, so the process ends cleanly, without numpy."""
+    reference to the pane's Tk objects and Tcl aborted when they were freed off Tk's thread; fixed in kit v7, whose
+    worker holds no pane reference): the process ends cleanly, without numpy."""
 
     def test_the_patcher_closes_mid_draw_without_numpy(self) -> None:
         import subprocess
@@ -165,6 +165,38 @@ class ClosingMidDraw(unittest.TestCase):
             self.skipTest(f"no Tk display: {done.stderr.strip()}")
         self.assertEqual(done.returncode, 0, done.stderr[-2000:])
         self.assertIn("closed False", done.stdout)
+
+class PreviewWordsAreTranslatable(unittest.TestCase):
+    """The kit's preview strings (filter_preview.TEXTS, kit 7.1) go through the patcher's gui_text: each has a row in
+    the translation template (Upscaled Art's note excepted: never shown), and the (TEST) French files translate them."""
+
+    def test_every_preview_string_has_a_template_row(self) -> None:
+        import json
+        rows = json.loads((ROOT / "data" / "translations" / "patcher_strings.json").read_text(encoding="utf-8"))
+        english = {r["stem"]: r["english"] for r in rows["strings"]}
+        for key, text in filter_preview.TEXTS.items():
+            with self.subTest(key=key):
+                if key == "note_upscaled":
+                    self.assertNotIn(f"vvfp.gui/picture.preview_{key}", english)
+                else:
+                    self.assertEqual(english[f"vvfp.gui/picture.preview_{key}"], text)
+
+    def test_the_gui_passes_its_translation_to_the_pane(self) -> None:
+        source = (ROOT / "src" / "vv_fun_patcher_gui.py").read_text(encoding="utf-8")
+        self.assertIn("text=lambda _key, english: gui_text(english)", source)
+
+    def test_the_french_test_file_translates_them(self) -> None:
+        import vv_translations
+        for game in range(1, 6):
+            french = ROOT / "translations" / f"vv{game}" / "fr.tsv"
+            if not french.is_file():
+                continue
+            with self.subTest(game=game):
+                label = vv_translations.display_text(game, filter_preview.TEXTS["label"], translation=french)
+                self.assertNotEqual(label, filter_preview.TEXTS["label"])
+                error = vv_translations.display_text(game, filter_preview.TEXTS["error"], translation=french)
+                self.assertIn("{error}", error)
+                self.assertNotEqual(error, filter_preview.TEXTS["error"])
 
 
 if __name__ == "__main__":

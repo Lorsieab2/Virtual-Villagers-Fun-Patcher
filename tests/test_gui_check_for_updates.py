@@ -269,9 +269,14 @@ class ReleasesLinkTests(unittest.TestCase):
                "vv_assets_vv3", "vv_assets_vv4", "vv_assets_vv5",
                # Translations (the owner, 2026-11-01): the window, the game side and the shared file format.
                "vv_translations_window", "vv_translations", "vv_translation_format", "vv_translations_github",
+               # The Picture tab's live preview scene (the owner, 2026-12-09).
+               "vv_picture_preview",
                # The patcher's window and taskbar icon, the chosen game's own (the owner, 2026-12-09).
                "vv_patcher_icon"}
-        allowed = set(sys.stdlib_module_names) | own
+        # The picture kit (src/picture_kit, a package copied from the Fish & Plant Tycoon Fix Patcher; its shipped
+        # files are listed in build_release.py as src/picture_kit/...; numpy is optional and only tried there).
+        allowed = set(sys.stdlib_module_names) | own | {"picture_kit"}
+        self.assertIn('"src/picture_kit/filter_preview.py"', (ROOT / "scripts" / "build_release.py").read_text(encoding="utf-8"))
         self.assertEqual(self._imported() - allowed, set())
         # Every one of them ships in the release zip: a module the patcher imports but the zip leaves
         # out stops it the moment that feature is opened (vv_save_layout, the v1.35.64 previews).

@@ -780,7 +780,7 @@ The Picture tab chooses, for each game, how the picture looks:
   moved (Default Patches and Owner's Defaults too). 0 looks like
   Pixel-Sharp; 100 is the AI 4K Filter alone. The same slider is in the
   row's Settings... window.
-- Preview: beside them, the game's own Villager Details screen with a
+- Preview: under them, the game's own Villager Details screen with a
   villager on it, close up on the face at 1x or 2x, redrawn a moment after
   each change. It reads the game folder chosen on the All Games tab (only
   read); without one it shows a test picture. It is bigger with numpy.

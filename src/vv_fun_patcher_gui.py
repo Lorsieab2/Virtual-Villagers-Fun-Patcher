@@ -2310,7 +2310,7 @@ class App(tk.Tk):
         # The long "Check logs automatically" label wraps, so the "?" beside
         # it stays inside the window.
         style.configure("Wrapped.TCheckbutton", wraplength=760)
-        style.configure("Picture.TRadiobutton", wraplength=380)     # the Picture tab's styles, beside the preview
+        style.configure("Picture.TRadiobutton", wraplength=760)     # the Picture tab's styles (inside the 940-pixel page)
         self.content_canvas = tk.Canvas(
             viewport,
             background=style.lookup("TFrame", "background"),
@@ -3218,7 +3218,7 @@ class App(tk.Tk):
         at once and written beside the companion at the next patch (the fit, black bars or stretch, stays in the
         row's Settings window)."""
         ttk.Label(tab, text=gui_text(PICTURE_TAB_INTRO), wraplength=860, justify="left").pack(anchor="w", pady=(0, 8))
-        # One page per game: its style and Strength, and beside them the picture kit's live preview of the game's own
+        # One page per game: its style and Strength, and under them the picture kit's live preview of the game's own
         # Villager Details screen (vv_picture_preview), drawn from the game folder chosen on the All Games tab.
         games = ttk.Notebook(tab)
         games.pack(fill="both", expand=True)
@@ -3228,17 +3228,20 @@ class App(tk.Tk):
             page = ttk.Frame(games, padding=8)
             games.add(page, text=title)
             box = ttk.LabelFrame(page, text=f"Virtual Villagers - {title}", padding=8)
-            box.pack(side="left", fill="y", anchor="n", padx=(0, 10))
+            box.pack(fill="x", anchor="n", pady=(0, 8))      # the preview below it: whole at the usual 940-pixel window
             for value, label, about in PICTURE_STYLES:
                 ttk.Radiobutton(box, text=gui_text(f"{label}: {about}"), value=value, style="Picture.TRadiobutton",
                                 variable=self.picture_style_vars[game], command=self._save_settings).pack(anchor="w")
             self._build_picture_strength(box, game)
+            # The scene runs in the kit's worker thread, so it holds no Tk object (only the game id). The kit (v7)
+            # stops the pane on the main thread when it is destroyed, so closing mid-draw needs nothing here.
             pane = filter_preview.PreviewPane(
                 page, lambda folder, game=game: vv_picture_preview.preview_scene(game, folder),
                 lambda game=game: (App._picture_styles(self)[game], App._picture_strengths(self)[game],
                                    App._sharp_picture_fit(self) == "stretch"),
-                lambda game=game: App._picture_preview_folder(self, game))
-            pane.pack(side="left", anchor="n")
+                lambda game=game: App._picture_preview_folder(self, game),
+                text=lambda _key, english: gui_text(english))     # the kit's TEXTS, in the player's language
+            pane.pack(anchor="w")
             self.picture_previews[game] = pane
             self.picture_preview_pages[game] = page
         self.picture_games_notebook = games
@@ -3271,18 +3274,6 @@ class App(tk.Tk):
             return str(path.parent if path.suffix.lower() == ".exe" else path)
         return ""
 
-    def destroy(self) -> None:
-        """Closing the patcher waits for a preview being drawn first: the kit's worker thread must not be the last
-        holder of the pane's Tk objects (Tcl aborts when they are freed off Tk's thread)."""
-        App._finish_picture_previews(self)
-        super().destroy()
-
-    def _finish_picture_previews(self) -> None:
-        """Joins each Picture tab preview's running draw on Tk's thread (the kit's PreviewPane._worker)."""
-        for pane in (getattr(self, "picture_previews", None) or {}).values():
-            worker = getattr(pane, "_worker", None)
-            if worker is not None:
-                worker.join()
 
     def _picture_preview_changed(self) -> None:
         """Redraws the preview of the game page shown, only while the Picture tab is in front (each draw is about a
@@ -3305,7 +3296,7 @@ class App(tk.Tk):
         the row's Settings window), saved as it moves."""
         line = ttk.Frame(parent)
         line.pack(fill="x", pady=(4, 0))
-        ttk.Label(line, text=gui_text(SHARP_PICTURE_STRENGTH_LABEL), wraplength=260, justify="left").pack(
+        ttk.Label(line, text=gui_text(SHARP_PICTURE_STRENGTH_LABEL), wraplength=420, justify="left").pack(
             side="left", padx=(0, 6))
         tk.Scale(line, name=PICTURE_STRENGTH_WIDGET, variable=self.picture_strength_vars[game], orient="horizontal",
                  from_=SHARP_PICTURE_STRENGTH_MIN, to=SHARP_PICTURE_STRENGTH_MAX,

@@ -1440,7 +1440,7 @@ def _assert_picture_defaults() -> None:
     if (patcher.SHARP_PICTURE_STYLE_DEFAULT, patcher.SHARP_PICTURE_STRENGTH_DEFAULT) != ("ai-4k", 50):
         problems.append("the AI 4K Filter at Strength 50 is not the default style")
     # both buttons put every game back to the default style and Strength (the AI 4K Filter, 50)
-    source = (ROOT / "src" / "vv_fun_patcher_gui.py").read_text(encoding="utf-8")
+    source = Path(gui.__file__).read_text(encoding="utf-8")     # the module checked above
     methods = {node.name: ast.get_source_segment(source, node) for node in ast.walk(ast.parse(source))
                if isinstance(node, ast.FunctionDef)}
     for method in ("_default_fun_patches", "_owners_default_fun_patches"):
