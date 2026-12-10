@@ -100,6 +100,8 @@ def icon_images(exe: bytes) -> dict[int, Image]:
                 bits = 64                                       # a PNG picture is full color with alpha
             elif len(data) >= 16:
                 bits = struct.unpack_from("<H", data, 14)[0]
+            else:
+                continue                                        # a picture too short to read: skip it
             if width not in best or bits > best[width][0]:
                 best[width] = (bits, data)
     except struct.error as exc:
