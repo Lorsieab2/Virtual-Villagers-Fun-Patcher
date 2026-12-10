@@ -37,6 +37,10 @@ FALLBACK_NOTE = "The game's pictures could not be read (choose its vanilla folde
 UPSCALED_NOTE = ("Upscaled Art is shown here as Pixel-Sharp: the preview does not draw the 4x art. In the game, "
                  "the 4x art replaces the game's pictures where it is available.")
 SLOW_NOTE = "A smaller preview: this Python has no numpy (pip install numpy for a bigger one)."
+ERROR_NOTE = "The preview could not be drawn: {error}"
+# Every string the pane shows, by key: a patcher passes text(key, default) to PreviewPane to translate them.
+TEXTS = {"label": LABEL, "zoom_1x": "1x", "zoom_2x": "2x", "note_fallback": FALLBACK_NOTE,
+         "note_upscaled": UPSCALED_NOTE, "note_slow": SLOW_NOTE, "error": ERROR_NOTE}
 
 
 class Frame:
@@ -385,15 +389,18 @@ class PreviewPane:
         settings()    -> (style, strength, stretch)
         folder()      -> the chosen vanilla game folder (a string; "" for none)
         pane.changed()   after any of them changes (redrawn 150 ms after the last change; a new folder is read again)
+        text(key, default) -> str   optional: the patcher's translation of each string in TEXTS (called on the main
+                                    thread only; "error" keeps its {error})
     """
 
-    def __init__(self, parent, scene, settings, folder, *, screen: tuple | None = None) -> None:
+    def __init__(self, parent, scene, settings, folder, *, screen: tuple | None = None, text=None) -> None:
         import tkinter as tk
         from tkinter import ttk
         self.tk = tk
         self.scene, self.settings, self.folder = scene, settings, folder
+        self.text = text
         self.frame = ttk.Frame(parent)
-        ttk.Label(self.frame, text=LABEL).pack(anchor="w")
+        ttk.Label(self.frame, text=self._t("label")).pack(anchor="w")
         self.canvas = tk.Label(self.frame, background="#000000", borderwidth=0)
         self.canvas.pack(anchor="w", pady=(2, 2))
         row = ttk.Frame(self.frame)
@@ -401,18 +408,20 @@ class PreviewPane:
         self.zoom = tk.IntVar(master=self.frame, value=1)
         self._zoom_picked = False            # until the player picks, the zoom that fills the preview (best_zoom)
         for value in (1, 2):
-            ttk.Radiobutton(row, text=f"{value}x", value=value, variable=self.zoom,
+            ttk.Radiobutton(row, text=self._t(f"zoom_{value}x"), value=value, variable=self.zoom,
                             command=self._zoom_chosen).pack(side="left", padx=(0, 8))
         self.note = ttk.Label(self.frame, text="", wraplength=480, justify="left", foreground="#666666")
         self.note.pack(anchor="w")
         self.screen = screen or (self.frame.winfo_screenwidth(), self.frame.winfo_screenheight())
-        self._loaded = None
-        self._job = None
+        self._cache = {}                     # the scene, filled by the worker: folder, frame (frame, focus), fallback
+        self._result = {}                    # "done": the worker's result, read on the main thread
+        self._job = self._poll_job = None
         self.photo = None
         self._worker = None
-        self._done = None
         self._again = False
+        self._closed = False
         self._wanted = self._shown = 0
+        self.frame.bind("<Destroy>", self._destroyed, add="+")
 
     def pack(self, **options) -> None:
         self.frame.pack(**options)
@@ -422,37 +431,57 @@ class PreviewPane:
         self.changed()
 
     def changed(self) -> None:
+        if self._closed:
+            return
         if self._job is not None:
             self.frame.after_cancel(self._job)
         self._job = self.frame.after(DEBOUNCE_MS, self.draw)
 
-    def _scene(self, folder: str):
-        if self._loaded is None or self._loaded[0] != folder:
-            try:
-                found = self.scene(folder) if folder else None
-            except Exception:              # unreadable game files: the test picture
-                found = None
-            self._loaded = (folder, found, False) if found is not None else (folder, test_pattern(), True)
-        return self._loaded[1:]
+    def _destroyed(self, event) -> None:
+        """The pane's frame is going away (main thread): stop polling and drop every Tk reference here, so a draw
+        still running in the worker can never be the last holder of a Tk object (Tcl aborts when one is freed off the
+        main thread). The worker holds no reference to the pane, so it just finishes and its result is dropped."""
+        if event.widget is not self.frame or self._closed:
+            return
+        self._closed = True
+        for job in (self._job, self._poll_job):
+            if job is not None:
+                try:
+                    self.frame.after_cancel(job)
+                except Exception:
+                    pass
+        self._job = self._poll_job = None
+        self.photo = None
 
     def draw(self) -> None:
-        """Draws in a worker thread (the AI 4K Filter takes about a second in numpy); the newest request wins."""
+        """Draws in a worker thread (the AI 4K Filter takes about a second in numpy); the newest request wins.
+        The worker touches no Tk object and holds no reference to the pane: only the scene function, the scene cache
+        (a dict) and a result box (a dict) that the main thread reads in _poll."""
         import threading
         self._job = None
+        if self._closed:
+            return
         self._wanted += 1
         wanted = self._wanted
         style, strength, stretch = self.settings()
         zoom = self.zoom.get() if self._zoom_picked else None
         folder = str(self.folder() or "").strip().strip('"')
+        scene, cache, screen, box = self.scene, self._cache, self.screen, self._result
 
         def work() -> None:
             try:
-                (frame, focus), fallback = self._scene(folder)
-                z = zoom or best_zoom(frame, focus, self.screen, stretch=stretch)
-                done = preview(frame, focus, style, strength, screen=self.screen, stretch=stretch, zoom=z)
-                self._done = (wanted, done, fallback, style, z)
+                if cache.get("folder") != folder or "frame" not in cache:
+                    try:
+                        found = scene(folder) if folder else None
+                    except Exception:      # unreadable game files: the test picture
+                        found = None
+                    cache.update(folder=folder, frame=found or test_pattern(), fallback=found is None)
+                frame, focus = cache["frame"]
+                z = zoom or best_zoom(frame, focus, screen, stretch=stretch)
+                done = preview(frame, focus, style, strength, screen=screen, stretch=stretch, zoom=z)
+                box["done"] = (wanted, done, cache["fallback"], style, z)
             except Exception as exc:        # shown as a note; the patcher keeps working
-                self._done = (wanted, None, False, f"The preview could not be drawn: {exc}", zoom or 1)
+                box["done"] = (wanted, None, False, str(exc), zoom or 1)     # worded on the main thread (show)
         if self._worker is None or not self._worker.is_alive():
             self._worker = threading.Thread(target=work, daemon=True)
             self._worker.start()
@@ -461,31 +490,50 @@ class PreviewPane:
             self._again = True
 
     def _poll(self) -> None:
+        self._poll_job = None
+        if self._closed:
+            return
         if self._worker is not None and self._worker.is_alive():
-            self.frame.after(40, self._poll)
+            self._poll_job = self.frame.after(40, self._poll)
             return
         self._worker = None
-        if self._done is not None:
-            self.show(*self._done)
-            self._done = None
+        done = self._result.pop("done", None)
+        if done is not None:
+            self.show(*done)
         if self._again or self._shown < self._wanted:
             self._again = False
             self._wanted -= 1
             self.draw()
 
+    def _t(self, key: str) -> str:
+        """The pane's string `key`, translated by the patcher's text() when it gave one (else the English)."""
+        default = TEXTS[key]
+        if self.text is None:
+            return default
+        try:
+            found = self.text(key, default)
+        except Exception:
+            return default
+        return found if isinstance(found, str) and found else default
+
     def show(self, wanted: int, done, fallback: bool, style: str, zoom: int = 1) -> None:
+        """`style` is the style drawn, or (when `done` is None) the error's message."""
         self._shown = wanted
         if not self._zoom_picked:
             self.zoom.set(zoom)
         if done is None:
-            self.note.configure(text=style)
+            try:
+                message = self._t("error").format(error=style)
+            except (KeyError, IndexError, ValueError):
+                message = ERROR_NOTE.format(error=style)
+            self.note.configure(text=message)
             return
         w, h, rgb = done
         self.photo = self.tk.PhotoImage(master=self.frame, data=ppm(w, h, rgb), format="PPM")
         self.canvas.configure(image=self.photo)
-        notes = [FALLBACK_NOTE] if fallback else []
+        notes = [self._t("note_fallback")] if fallback else []
         if style == "upscaled-art":
-            notes.append(UPSCALED_NOTE)
+            notes.append(self._t("note_upscaled"))
         if np is None:
-            notes.append(SLOW_NOTE)
+            notes.append(self._t("note_slow"))
         self.note.configure(text=" ".join(notes))

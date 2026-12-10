@@ -133,19 +133,19 @@ static void sp_test_reload(void) {
     if (CompareFileTime(&a.ftLastWriteTime, &seen) != 0) {
         seen = a.ftLastWriteTime;
         sp_read_settings();
-        hd_allow_skip = GetPrivateProfileIntW(L"Sharp Picture", L"HDTestSkip", 1, ini) == 1;
         g_tq_filter_ms = g_tq_hd_ms = 0.0;
         g_tq_frames = g_tq_hd_frames = 0;
     }
-    for (i = 0; i < HD_SURFACES; ++i) {
-        if (hd_surf[i].surface != NULL && hd_surf[i].surface != (void *)1) {
-            n4 += hd_surf[i].tex4 != NULL;
-            n1 += hd_surf[i].tex1 != NULL;
+    for (i = 0; i < UA_BUCKETS; ++i) {
+        const ua_entry *e;
+        for (e = ua_table[i]; e != NULL; e = e->next) {
+            n4 += e->state == UA_ART;
+            n1 += e->state == UA_NONE;
         }
     }
-    len = wsprintfA(text, "hooked=%d wanted=%d failed=%d mix=%d style=%d strength=%d records=%d tex4=%d tex1=%d "
-                    "vram4_mb=%u frame=%u skipped=%u skip=%d\r\n", hd_hooked, hd_wanted, hd_failed, hd_mix, sp_style,
-                    sp_strength, hd_last_count, n4, n1, hd_vram4 >> 20, hd_frame_no, hd_skipped, hd_allow_skip);
+    len = wsprintfA(text, "hooked=%d wanted=%d failed=%d shared=%d mix=%d style=%d strength=%d art=%d no_art=%d "
+                    "art_mb=%u\r\n", hd_hooked, hd_wanted, hd_failed, hd_shared, hd_mix, sp_style, sp_strength, n4,
+                    n1, (unsigned int)(ua_tex_bytes >> 20));
     if (vvfp_patcher_file_path_w(status, VVFP_PATCHER_FILES_PATH_CAP, "HD Status.txt") == 0) return;
     len += wsprintfA(text + len, "gpu_us filter=%d hd=%d over %u / %u frames\r\n",
                      g_tq_frames ? (int)(g_tq_filter_ms * 1000.0 / g_tq_frames) : -1,
@@ -153,11 +153,11 @@ static void sp_test_reload(void) {
     f = CreateFileW(status, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
     if (f != INVALID_HANDLE_VALUE) {
         WriteFile(f, text, (DWORD)len, &wrote, NULL);
-        for (i = 0; i < HD_SURFACES; ++i) {   /* the surfaces drawn lately: name, size, 4x or 1x */
-            const hd_surface *s = &hd_surf[i];
-            if (s->surface != NULL && s->surface != (void *)1 && (s->tex4 != NULL || s->tex1 != NULL)) {
-                len = wsprintfA(text, "  %s %dx%d %s\r\n", s->name[0] ? s->name : "(no name)", s->w, s->h,
-                                s->tex4 != NULL ? "4x" : "1x");
+        for (i = 0; i < UA_BUCKETS; ++i) {   /* the pictures with 4x art on the GPU */
+            const ua_entry *e;
+            for (e = ua_table[i]; e != NULL; e = e->next) {
+                if (e->state != UA_ART || e->name == NULL) continue;
+                len = wsprintfA(text, "  %s %dx%d\r\n", e->name, e->w, e->h);
                 WriteFile(f, text, (DWORD)len, &wrote, NULL);
             }
         }

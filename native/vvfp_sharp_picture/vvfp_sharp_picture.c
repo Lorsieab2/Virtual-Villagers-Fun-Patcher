@@ -7,8 +7,9 @@
    copied byte for byte from the Fish & Plant Tycoon Fix Patcher, which owns them; src/picture_kit/SHA256SUMS): the
    same Direct3D 9Ex device on the game's window in every patcher, and the Picture tab's styles (the owner,
    2026-12-08/09): "AI 4K Filter" (the default) and "Pixel-Sharp", and the AI 4K Filter's Strength (picture kit v5:
-   lerp(Pixel-Sharp, AI 4K Filter, Strength / 100), 50 the default).  Upscaled Art is not used (the owner,
-   2026-12-09: "cancel them. the filter is fine").  This file gives only what is Virtual Villagers' own: the game's
+   lerp(Pixel-Sharp, AI 4K Filter, Strength / 100), 50 the default).  Upscaled Art is not a style of its own (the
+   owner, 2026-12-09: "cancel them. the filter is fine"); its kit v8 renderer draws only HD Art (vv_hd.h, OFF unless
+   HD=1), over the filter, on the filter's device.  This file gives only what is Virtual Villagers' own: the game's
    SDL 2.0.3 imports, the window, the clicks on the bars.
 
    WHAT THE GAME DOES.  Each frame its frame routine (A New Home 0x403830 ... New Believers 0x404680) hands SDL 2.0.3
@@ -46,8 +47,6 @@ static int g_frame_w, g_frame_h;
 #include "../shared/patcher_files.h"
 
 #include <wincodec.h>
-#include "sharp_picture_hd_check.h"
-#include "sharp_picture_hd_compose.h"
 
 #define SP_SETTINGS_FILE "Sharp Picture.ini"
 #define SP_WINDOW_W 1024        /* New Believers' window, for every game */
@@ -167,7 +166,7 @@ static void sp_set(void **slot, void *value) {
     }
 }
 
-/* HD Art (prototype, A New Home, OFF unless HD=1): the LDW Ultimate HD Remaster's approach 2 (vv_hd.h). */
+/* HD Art (OFF unless HD=1): the LDW Ultimate HD Remaster's approach 2 on the picture kit v8 (vv_hd.h). */
 #include "vv_hd.h"
 
 /* ---- the picture's place in the window ---------------------------------------------------------------------------- */
@@ -280,6 +279,21 @@ void __stdcall VvfpSharpPictureTestUseModule(HMODULE module) {
 }
 
 #include "sp_live_test.h"
+
+/* HD Art for the harness: hooked | shared << 1 | failed << 2, and the bytes of 4x art on the GPU. */
+int __stdcall VvfpSharpPictureTestHd(int *art_bytes) {
+    *art_bytes = (int)ua_tex_bytes;
+    return hd_hooked | (hd_shared << 1) | (hd_failed << 2);
+}
+
+/* As the game's loader does after loading `name` into `surface` (the harness has no game files). */
+void __stdcall VvfpSharpPictureTestLoaded(void *surface, const char *name) {
+    ua_loaded(surface, name);
+    if (hd_follow()) {
+        ua_entry *e = ua_find(surface);
+        if (e != NULL) hd_preload_one(e);
+    }
+}
 #endif
 
 /* Draws the game's last picture into the window with the kit and presents it (the kit's sp_show, with the test
@@ -293,7 +307,17 @@ static int sp_draw(void) {
     if (IsIconic(g_hwnd) || !sp_client(&cw, &ch) || !g_frame_ready) {
         return 1;   /* nothing to show yet */
     }
-    if (!sp_ready(g_hwnd, cw, ch) || !sp_upload(g_picture, g_frame_w * 4)) {
+    if (hd_on()) {
+        int hd_ok = 0;
+        __try {
+            hd_ok = hd_ready(cw, ch);
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            hd_ok = 0;
+        }
+        if (!hd_ok) hd_shutdown();   /* the filter goes on: its own device, or the one it shares */
+    }
+    /* (with HD the device is the kit's, kept at the window's size by hd_ready) */
+    if ((!hd_shared && !sp_ready(g_hwnd, cw, ch)) || sp_dev == NULL || !sp_upload(g_picture, g_frame_w * 4)) {
         return 0;
     }
 #ifdef VVFP_TEST
@@ -305,17 +329,17 @@ static int sp_draw(void) {
 #ifdef VVFP_TEST
     if (g_test_docs[0] != 0) sp_test_time(1, 0);
 #endif
-    if (hd_hooked && hd_wanted && !hd_failed) {
+    if (hd_on() && hd_shared) {
         int hd_ok = 0;
         __try {
-            hd_ok = hd_draw(cw, ch);
+            hd_ok = hd_frame(cw, ch);
         } __except (EXCEPTION_EXECUTE_HANDLER) {
             hd_ok = 0;
         }
-        if (!hd_ok) hd_fail();   /* HD stops for the session; the filter's picture is already in the back buffer */
+        if (!hd_ok) hd_shutdown();   /* HD stops for the session; the filter's picture is already in the back buffer */
     }
 #ifdef VVFP_TEST
-    if (g_test_docs[0] != 0) sp_test_time(2, hd_hooked && hd_wanted && !hd_failed);
+    if (g_test_docs[0] != 0) sp_test_time(2, hd_on() && hd_shared);
 #endif
 #ifdef VVFP_TEST
     if (g_test_docs[0] == 0) sp_test_keep(cw, ch, stages);   /* a live run (VVFP_TEST_DOCUMENTS) is measured: no copy */
@@ -362,6 +386,7 @@ static int __cdecl sp_update_texture(void *texture, const void *rect, const void
     int result = g_update_texture(texture, rect, pixels, pitch);   /* SDL keeps a current picture, always */
     if (g_active && rect == NULL && pixels != NULL) {
         int y;
+        hd_saw_frame(pixels);
         if (g_picture == NULL) {
             g_picture = (unsigned char *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)g_frame_w * g_frame_h * 4);
         }
@@ -502,7 +527,7 @@ void __stdcall VvfpStartup(int game, unsigned int shipped) {
     sp_set(frame_slots[2], (void *)sp_render_copy);
     sp_set(frame_slots[3], (void *)sp_render_present);
     g_installed = 1;
-    hd_start(game, module);
+    hd_start(game, module, sdl);
 #ifdef VVFP_TEST
     sp_test_documents(module);
 #endif

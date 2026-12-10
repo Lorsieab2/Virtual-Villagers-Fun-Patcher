@@ -990,6 +990,79 @@ def write_tone_sheets(game: int, images: Path, out: Path, edits=None, tones=None
     return written
 
 
+# ---- HD Art's skin data (the LDW Ultimate HD Remaster, approach 2) ---------------------------------------------
+# Not one 4x copy per tone (the coordinator, 2026-12-10: the picture kit may tone 4x art on the GPU with a mask and
+# a tone table, so every 4x sheet stays resident once): per sheet, the skin mask (each 1x pixel's share of the tone,
+# 0..255, soft cuts and VV4's bald-crown shares included) and, per tone, a per-cell table of the game's colour ->
+# the toned colour (at a whole share).  The renderer that reads them is the kit's to come; nothing installs these.
+
+def hd_mask_name(name: str) -> str:
+    return f"vvfp_skinmask_{name}"
+
+
+def hd_table_name(name: str) -> str:
+    return f"vvfp_skintable_{Path(name).stem}.json"
+
+
+def hd_skin_data(game: int, spec: dict, sheet, edits=None, tones=None):
+    """(mask, tables) of one sheet: mask, a share 0..255 per pixel (row by row); tables, {tone: {"x,y": [[r, g, b,
+    tr, tg, tb], ...]}} per cell (column x, row y) -- each skin colour of the cell and its toned colour."""
+    if edits is None:
+        edits = [OWNER_EDITS / f"vv{game}"]
+    w, h, px = sheet
+    stem = Path(spec["name"]).stem
+    base = None
+    layer_path = _edit(edits, stem, "mask.png")
+    if layer_path is not None:
+        layer = read_rgba(layer_path)
+        if layer[:2] == sheet[:2]:
+            base = painted_mask(layer[2], px)
+    share = [0] * (w * h)
+    tables = {}
+    cw, ch = spec["cell"]
+    for tone in list(tones or range(1, vv_skin_tones.TONE_COUNT + 1)):
+        skin, soft = None, None
+        painted = _edit(edits, stem, f"skin_{tone:02d}.png")
+        if painted is not None:
+            layer = read_rgba(painted)
+            if layer[:2] == sheet[:2]:
+                skin, soft = painted_skin(layer[2], px)
+        if skin is None:
+            if base is None:
+                base = mask_for(game, spec, sheet)
+            skin, soft = base, {}
+        for i in skin:
+            share[i] = max(share[i], soft.get(i, 255))
+        toned = recolour(sheet, skin, vv_skin_tones.TONE_TABLE[tone - 1], ch, None, lips=spec["kind"] == "heads")
+        cells: dict[str, dict] = {}
+        for i in sorted(skin):
+            key = f"{i % w // cw},{i // w // ch}"
+            cells.setdefault(key, {}).setdefault(px[i][:3], toned[i][:3])
+        tables[tone] = {k: [list(rgb) + list(t) for rgb, t in v.items()] for k, v in cells.items()}
+    return share, tables
+
+
+def write_hd_skin_data(game: int, images: Path, out: Path, edits=None, tones=None) -> list[str]:
+    """hd_skin_data of every sheet of `game` found in `images`, into `out`: the mask as a gray PNG (the share in r, g,
+    b and a) and the tables as JSON.  Returns the names written."""
+    import json
+    images, out = Path(images), Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    written = []
+    for spec in sheets_of(game):
+        source = _find(images, spec["name"])
+        if source is None:
+            continue
+        sheet = read_rgba(source)
+        share, tables = hd_skin_data(game, spec, sheet, edits, tones)
+        write_rgba(out / hd_mask_name(spec["name"]), sheet[0], sheet[1], [(s, s, s, s) for s in share])
+        (out / hd_table_name(spec["name"])).write_text(
+            json.dumps({"sheet": spec["name"], "cell": list(spec["cell"]), "tones": tables}, separators=(",", ":")),
+            encoding="utf-8")
+        written += [hd_mask_name(spec["name"]), hd_table_name(spec["name"])]
+    return written
+
+
 # ---- at patch time (vv_fun_patcher._write_skin_tone_sheets) --------------------------------------------------
 STAMP = "vvfp-skin-tones.json"      # in Images: what the sheets there were made from, so a second patch is quick
 MAKER = 8                           # raised whenever the sheets this file makes change (3: soft-edged cuts;

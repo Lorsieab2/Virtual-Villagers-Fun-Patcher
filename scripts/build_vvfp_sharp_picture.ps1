@@ -68,9 +68,30 @@ try {
     foreach ($entry in @("ed_step1", "ed_step2", "fit_rows", "fit_columns", "pixel_sharp")) {
         Invoke-Shader $entry "ps_3_0"
     }
-    # HD Art (prototype, vv_hd.h): shader model 2.0, for the oldest Direct3D 9 GPUs.
-    foreach ($entry in @("hd_check", "hd_compose")) {
-        Invoke-Shader $entry "ps_2_0" (Join-Path $nativeRoot "vv_hd.hlsl")
+    # HD Art (vv_hd.h): the picture kit v8's renderer (native\common\upscaled_art.hlsl, plus the AI 4K style's own
+    # edge-directed steps), named as the kit's header expects (g_ua_<entry> in upscaled_art_<header>.h) ...
+    foreach ($entry in @(@("vs_quad", "vs_3_0", "vs", "upscaled_art"), @("fit_rows", "ps_3_0", "rows", "upscaled_art"),
+                         @("fit_columns", "ps_3_0", "columns", "upscaled_art"),
+                         @("vs_draw", "vs_3_0", "vs_draw", "upscaled_art"),
+                         @("draw_blend", "ps_3_0", "draw_blend", "upscaled_art"),
+                         @("draw_copy", "ps_3_0", "draw_copy", "upscaled_art"),
+                         @("center", "ps_3_0", "center", "upscaled_art"), @("decide", "ps_3_0", "decide", "upscaled_art"),
+                         @("apply", "ps_3_0", "apply", "upscaled_art"), @("ed_step1", "ps_3_0", "ed_step1", "sharp_picture"),
+                         @("ed_step2", "ps_3_0", "ed_step2", "sharp_picture"))) {
+        & $fxc /nologo /T $entry[1] /E $entry[0] /O3 `
+            /Vn ("g_ua_" + $entry[0]) /Fh (Join-Path $work ("upscaled_art_" + $entry[2] + ".h")) `
+            (Join-Path $commonRoot ($entry[3] + ".hlsl")) | Out-Null
+        if ($LASTEXITCODE -ne 0) {
+            throw ("Shader compilation failed (" + $entry[0] + ").")
+        }
+    }
+    # ... and HD Art's own mask and compose (native\vvfp_sharp_picture\vv_hd.hlsl), shader model 2.0.
+    foreach ($entry in @("hd_mask", "hd_compose")) {
+        & $fxc /nologo /T ps_2_0 /E $entry /O3 /Vn ("g_" + $entry) /Fh (Join-Path $work ("vv_" + $entry + ".h")) `
+            (Join-Path $nativeRoot "vv_hd.hlsl") | Out-Null
+        if ($LASTEXITCODE -ne 0) {
+            throw "Shader compilation failed ($entry)."
+        }
     }
     Invoke-Build @() "vvfp_sharp_picture.def" (Join-Path $outputRoot "VVFP Sharp Picture.dll")
 

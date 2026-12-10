@@ -12023,11 +12023,37 @@ def sharp_picture_style(game_id: str) -> str:
     return _sharp_picture_styles.get(game_id, SHARP_PICTURE_STYLE_DEFAULT)
 
 
+# HD Art (the LDW Ultimate HD Remaster's approach 2, vv_hd.h): OFF by default and in Owner's Defaults (only the owner
+# turns it on).  On, "HD=1" and "HDMix=<0-100>" follow the kit's lines; off, nothing is added (the DLL reads HD=0).
+SHARP_PICTURE_HD_MIX_DEFAULT = 100
+_sharp_picture_hd = {game: None for game in SHARP_PICTURE_GAMES}   # None: off; else the HD Mix
+
+
+def set_sharp_picture_hd(on: bool, mix: int = SHARP_PICTURE_HD_MIX_DEFAULT, game_id: str | None = None) -> None:
+    """Turn HD Art on (with an HD Mix 0..100) or off for the next patch (every game's when `game_id` is None)."""
+    if on and (isinstance(mix, bool) or not isinstance(mix, int) or not 0 <= mix <= 100):
+        raise PatcherError(f"Sharp Full Screen Picture: the HD Mix must be a whole number from 0 to 100, not {mix!r}. "
+                           "Nothing was written.")
+    if game_id is not None and game_id not in _sharp_picture_hd:
+        raise PatcherError(f"Sharp Full Screen Picture: no game {game_id!r}. Nothing was written.")
+    for game in (SHARP_PICTURE_GAMES if game_id is None else (game_id,)):
+        _sharp_picture_hd[game] = mix if on else None
+
+
+def sharp_picture_hd(game_id: str) -> int | None:
+    """A game's HD Mix when HD Art is on, else None (off, the default)."""
+    return _sharp_picture_hd.get(game_id)
+
+
 def sharp_picture_ini_text(game_id: str) -> bytes:
     """The "Sharp Picture.ini" written for `game_id`'s build (the picture kit's styles.ini_text): Style=, Stretch= and
-    Strength=."""
-    return picture_styles.ini_text(sharp_picture_style(game_id), _sharp_picture_fit == "stretch",
+    Strength=; with HD Art on, HD=1 and HDMix= after them."""
+    text = picture_styles.ini_text(sharp_picture_style(game_id), _sharp_picture_fit == "stretch",
                                    sharp_picture_strength(game_id))
+    mix = sharp_picture_hd(game_id)
+    if mix is not None:
+        text += f"HD=1\r\nHDMix={mix}\r\n".encode("ascii")
+    return text
 
 
 def _write_sharp_picture_choice(output_folder: Path, fun_patches: list[FunPatch]) -> None:
@@ -15726,6 +15752,15 @@ def _add_fun_patch_args(parser: argparse.ArgumentParser) -> None:
               "steps of 5 (default 50): lower keeps the original pixel art; higher is smoother (more AI look)"),
     )
     parser.add_argument(
+        "--sharp-picture-hd-mix",
+        type=int,
+        choices=range(0, 101),
+        metavar="0-100",
+        default=None,
+        help=("Sharp Full Screen Picture: turn on HD Art (OFF unless given; 4x art from \"Upscaled Art\" drawn over the "
+              "AI 4K Filter) for every game patched, with this HD Mix, 0 to 100 (100: the 4x art alone)"),
+    )
+    parser.add_argument(
         "--skin-tone-preferred",
         type=int,
         choices=list(range(0, 11)) + [15],
@@ -15975,6 +16010,8 @@ def main() -> int:
             set_sharp_picture_style(args.sharp_picture_style)
         if getattr(args, "sharp_picture_strength", None) is not None:
             set_sharp_picture_strength(args.sharp_picture_strength)
+        if getattr(args, "sharp_picture_hd_mix", None) is not None:
+            set_sharp_picture_hd(True, args.sharp_picture_hd_mix)
         if getattr(args, "skin_tone_preferred", None) is not None:
             set_skin_tone_preferred(args.skin_tone_preferred)
         if getattr(args, "skin_tone_random", None) is not None:

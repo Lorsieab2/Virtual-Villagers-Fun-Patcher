@@ -346,7 +346,7 @@ class KitV5Parity(unittest.TestCase):
     def test_the_kit_draws_the_strength(self) -> None:
         import picture_kit
         from picture_kit import styles
-        self.assertGreaterEqual(picture_kit.KIT_VERSION, 5)
+        self.assertGreaterEqual(int(str(picture_kit.KIT_VERSION).split(".")[0]), 5)   # (8.0-pre: "8.0-pre")
         # the kit's rule and VV's are the same
         self.assertEqual((styles.STRENGTH_MIN, styles.STRENGTH_MAX, styles.STRENGTH_STEP, styles.STRENGTH_DEFAULT),
                          (0, 100, 5, 50))
@@ -380,7 +380,8 @@ class TheDll(unittest.TestCase):
             test = pefile.PE(str(TEST_DLL))
             self.assertEqual({s.name.decode() for s in test.DIRECTORY_ENTRY_EXPORT.symbols if s.name},
                              {"VvfpStartup", "VvfpSharpPictureInstalled", "VvfpSharpPictureRect",
-                              "VvfpSharpPictureTestPicture", "VvfpSharpPictureTestUseModule"})
+                              "VvfpSharpPictureTestPicture", "VvfpSharpPictureTestUseModule",
+                              "VvfpSharpPictureTestHd", "VvfpSharpPictureTestLoaded"})
 
     def test_the_source(self) -> None:
         text = SOURCE.read_text(encoding="utf-8")
@@ -405,6 +406,65 @@ class TheDll(unittest.TestCase):
             self.assertIn(f"{entry}(", hlsl)
             self.assertIn(f'#include "sharp_picture_{entry}.h"', kit)
             self.assertIn(f'"{entry}"', build)
+
+
+class HdArt(unittest.TestCase):
+    """HD Art (vv_hd.h, the LDW Ultimate HD Remaster's approach 2 on the picture kit v8): OFF by default; its hooks
+    are where the stock games have the bytes it checks; the patcher's HD skin data."""
+
+    HD = NATIVE / "vv_hd.h"
+
+    def test_off_by_default(self) -> None:
+        for game in ("vv1", "vv5"):
+            self.assertIsNone(patcher.sharp_picture_hd(game))
+            self.assertNotIn(b"HD=", patcher.sharp_picture_ini_text(game))
+        try:
+            patcher.set_sharp_picture_hd(True, 70, "vv4")
+            self.assertTrue(patcher.sharp_picture_ini_text("vv4").endswith(b"HD=1\r\nHDMix=70\r\n"))
+            self.assertNotIn(b"HD=", patcher.sharp_picture_ini_text("vv3"))
+            with self.assertRaises(patcher.PatcherError):
+                patcher.set_sharp_picture_hd(True, 101)
+        finally:
+            patcher.set_sharp_picture_hd(False)
+        header = self.HD.read_text(encoding="utf-8")
+        self.assertIn('GetPrivateProfileIntW(L"Sharp Picture", L"HD", 0, ini) == 1', header)
+        self.assertIn('#include "../common/upscaled_art.h"', header)
+        self.assertIn("hd_start(game, module, sdl);", SOURCE.read_text(encoding="utf-8"))
+
+    def test_hook_sites_match_the_stock_games(self) -> None:
+        header = self.HD.read_text(encoding="utf-8")
+        rows = re.findall(r"\{(0x[0-9A-F]+), (0x[0-9A-F]+), (\d+), (\d+), \{([^}]*)\},\s*\{([^}]*)\}\}", header)
+        self.assertEqual(len(rows), 5)
+        for game, (load, ex, n1, n2, b1, b2) in zip(GAMES, rows):
+            exe = stock(game)
+            if not exe.is_file():
+                self.skipTest("the stock executables are not on this machine")
+            with self.subTest(game=game):
+                pe = pefile.PE(str(exe), fast_load=True)
+                for va, n, text in ((int(load, 16), int(n1), b1), (int(ex, 16), int(n2), b2)):
+                    want = bytes(int(v, 16) for v in text.split(","))
+                    self.assertEqual(len(want), n)
+                    self.assertEqual(pe.get_data(va - pe.OPTIONAL_HEADER.ImageBase, n), want, hex(va))
+
+    def test_skin_data_mask_and_tables(self) -> None:
+        import vv_skin_tone_art as art
+        spec = {"name": "test_bodies.png", "kind": "bodies", "cell": (2, 2), "front": None, "sex": None, "first": 0}
+        skin_rgb = (205, 150, 120, 255)
+        px = [skin_rgb, (10, 10, 10, 255), (0, 0, 0, 0), skin_rgb] * 2
+        sheet = (4, 2, px)
+        with tempfile.TemporaryDirectory() as tmp:
+            edits = Path(tmp) / "edits"
+            (edits / "test_bodies").mkdir(parents=True)
+            layer = [(255, 255, 255, 255) if p == skin_rgb else (0, 0, 0, 0) for p in px]
+            art.write_rgba(edits / "test_bodies" / "mask.png", 4, 2, layer)
+            share, tables = art.hd_skin_data(1, spec, sheet, [edits], tones=[1, 2])
+        self.assertEqual(share, [255 if p == skin_rgb else 0 for p in px])
+        self.assertEqual(set(tables), {1, 2})
+        for tone in (1, 2):
+            rows = [r for cell in tables[tone].values() for r in cell]
+            self.assertTrue(rows)
+            self.assertTrue(all(tuple(r[:3]) == skin_rgb[:3] for r in rows))
+        self.assertNotEqual(tables[1], tables[2])
 
 
 def _frame_calls_imports(pe: pefile.PE, frame: int, names: list[str]) -> bool:
