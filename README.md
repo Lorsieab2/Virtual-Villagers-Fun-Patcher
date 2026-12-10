@@ -115,7 +115,7 @@ A full release. **Patch your games again** to get the new patches and pictures (
 **Not yet seen in a running game:** the AI 4K Filter and Big Game Window in the four older games, the replacement slider, the Heathen rules, jobs and timers (the December 6 rules too), No Racing or Jumping Contest, All Children Collect a Dropped-On Item, the graves' masks, Recharge God Powers, Polish the Tribute Statue, the healers' fix, the 256 Villagers limit, the long-folder fix, the Mausoleum's two-line names, the twins and triplets sliders, the new log records, the beach tag, and the Burweed choices.
 
 **Updated in place**
-- **The patcher shows your game's icon** (the owner: "hey do you mind putting the game icons as the patcher icon"): the patcher's window, its other windows and its taskbar button now show the 32x32 icon of the game chosen on the One Game tab, and change when you choose another game. The icon is read from your own copy of the game, which is never changed; with no game chosen the patcher keeps its island icon.
+- **The patcher shows your game's icon** (the owner: "hey do you mind putting the game icons as the patcher icon"): the patcher's window, its other windows and its taskbar button now show the 32x32 icon of the game chosen on the One Game tab, the pictures on both sides of the patcher's title show the same icon at 64x64, and all of them change when you choose another game. The icon is read from your own copy of the game, which is never changed; with no game chosen the patcher keeps its island pictures.
 
 ## What's new in v1.35.102
 
