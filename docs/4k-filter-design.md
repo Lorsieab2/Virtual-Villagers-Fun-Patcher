@@ -372,3 +372,69 @@ Believers' own window is already 1024x768):
   games' SDL2.dll and the mouse fix on a private desktop: the window size, the minimum size, the mouse at six points
   (identical to SDL's own events) and the full-screen round trip; nothing installed without the mouse fix, in New
   Believers, or when the entry is already taken.
+
+
+## 15. Speed (the owner, 2026-12-10: "for the final release, please optimize the game speed with the upscale work as much as possible")
+
+The lag on popups and screen changes came first. What the filter did every frame, and what it does now (native/
+vvfp_sharp_picture/vvfp_sharp_picture.c; the picture kit's sharp_picture.h is not changed here, it belongs to the
+Fish & Plant Tycoon patcher):
+
+- **Every frame was uploaded and drawn, even when nothing changed.** Title screens, menus and popups that stop the
+  game's animation give 85-99% byte-identical frames, yet all passes ran and presented at 4x every time. Now a
+  picture identical to the last one is neither uploaded nor drawn: the window already shows it. It is drawn again
+  after any SDL window event (shown, exposed, moved, resized, restored ...), a new window size, a present that did
+  not return S_OK (occluded, mode change), and every 60 frames regardless.
+- **The upload waited for the GPU** (LockRect with DISCARD on a DYNAMIC texture the GPU was still reading). Now the
+  picture goes through three system-memory textures used in turn and UpdateTexture into the kit's frame texture.
+- **SDL's own upload ran for nothing** (SDL never draws while the filter does). SDL's texture is now given the latest
+  picture only when the filter stops (vv_fail), so the fallback still shows the current picture.
+- **A new window size made the whole device again** (full screen on or off, resize). Now ResetEx resizes the swap
+  chain; Direct3D 9Ex keeps every shader, texture and render target. The device is made again only if ResetEx fails.
+- Not causes: the shaders are compiled into the DLL at build time; the 4x-to-2x step-down is one-way per session;
+  Big Game Window is a single SDL pass. What is shown is the same, pixel for pixel (tests/test_sharp_picture.py; a
+  before/after screenshot of New Believers' Start Over popup differs only at the animated sparkle and the cursor).
+
+Measured on 2026-12-10 with tools/perf (README there): test copies of the five stock games patched with Sharp Full
+Screen Picture (AI 4K Filter, Strength 50, bars) + Fix Vanilla Bugs, renamed exes, windowed; "full-screen size" is
+the client area made the screen's size (2560x1600, Windows caps the height at 1570) without activating it. Title
+screen; the Start Over popup opened and closed four times by posted clicks / Esc. Intel integrated graphics (the
+only Direct3D 9 adapter), machine shared with other work: compare within a game. "before" is main's DLL (8ECB2AB5),
+"after" this one; upload / present = time the game's thread spends in SDL_UpdateTexture / SDL_RenderPresent per
+frame; the last three columns are per popup open or close: until the game hands SDL the changed picture, until
+that picture is drawn and presented, and the difference.
+
+| game | size | build | CPU (% of one core) | GPU 3D | upload ms | present ms mean / p99 | identical frames | click/Esc to game frame ms | click/Esc to presented ms | present of that frame ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| VV1 | window 2538x1472 | before | 13.8 | 22.3% | 0.96 | 1.69 / 3.2 | 31% | 44 | 48 | 3.8 (n=8) |
+| VV1 | window 2538x1472 | after | 12.3 | 17.3% | 0.34 | 1.22 / 3.2 | 26% | 45 | 48 | 2.4 (n=8) |
+| VV1 | full-screen size 2560x1570 | before | 13.5 | 34.1% | 0.99 | 1.79 / 3.6 | 30% | 44 | 48 | 3.5 (n=8) |
+| VV1 | full-screen size 2560x1570 | after | 11.4 | 22.4% | 0.34 | 1.29 / 3.3 | 26% | 43 | 45 | 2.5 (n=8) |
+| VV2 | window 2538x1472 | before | 11.5 | 21.8% | 0.78 | 1.61 / 3.0 | 88% | 61 | 64 | 2.8 (n=8) |
+| VV2 | window 2538x1472 | after | 8.4 | 4.0% | 0.35 | 0.28 / 2.6 | 87% | 71 | 74 | 3.1 (n=8) |
+| VV2 | full-screen size 2560x1570 | before | 10.5 | 26.4% | 0.72 | 1.44 / 2.5 | 56% | 52 | 54 | 2.7 (n=8) |
+| VV2 | full-screen size 2560x1570 | after | 8.5 | 6.1% | 0.35 | 0.33 / 2.8 | 84% | 68 | 70 | 2.0 (n=8) |
+| VV3 | window 2538x1472 | before | 10.5 | 28.9% | 0.76 | 1.48 / 2.7 | 48% | 48 | 50 | 2.7 (n=8) |
+| VV3 | window 2538x1472 | after | 8.7 | 17.7% | 0.32 | 1.46 / 27.8 | 47% | 61 | 63 | 2.2 (n=8) |
+| VV3 | full-screen size 2560x1570 | before | 13.6 | 32.0% | 0.80 | 2.20 / 34.1 | 53% | 58 | 61 | 3.2 (n=8) |
+| VV3 | full-screen size 2560x1570 | after | 9.7 | 14.7% | 0.32 | 1.67 / 38.6 | 50% | 51 | 54 | 2.5 (n=8) |
+| VV4 | window 2538x1472 | before | 11.1 | 26.7% | 0.75 | 2.05 / 24.7 | 24% | 45 | 48 | 2.6 (n=8) |
+| VV4 | window 2538x1472 | after | 11.0 | 22.0% | 0.24 | 2.03 / 40.2 | 30% | 27 | 29 | 1.8 (n=8) |
+| VV4 | full-screen size 2560x1570 | before | 11.2 | 30.8% | 0.81 | 2.11 / 25.1 | 15% | 31 | 36 | 4.5 (n=8) |
+| VV4 | full-screen size 2560x1570 | after | 9.3 | 26.2% | 0.23 | 1.76 / 9.2 | 17% | 25 | 27 | 2.2 (n=8) |
+| VV5 | window 2538x1472 | before | 14.8 | 37.3% | 1.17 | 1.47 / 3.8 | 96% | 65 | 69 | 3.5 (n=4) |
+| VV5 | window 2538x1472 | after | 10.1 | 5.6% | 0.50 | 0.28 / 2.2 | 92% | 84 | 86 | 2.5 (n=8) |
+| VV5 | full-screen size 2560x1570 | before | 13.4 | 35.2% | 1.12 | 1.21 / 2.0 | 94% | 80 | 83 | 3.0 (n=8) |
+| VV5 | full-screen size 2560x1570 | after | 9.4 | 2.5% | 0.56 | 0.21 / 2.3 | 92% | 82 | 85 | 3.0 (n=8) |
+
+- GPU: 4x-14x less where the screen is mostly still (New Believers 35% -> 2.5% at full-screen size; The Lost Children
+  26% -> 6%); about half in The Secret City (half its title frames repeat); 15-35% less on the animated title screens of
+  A New Home and The Tree of Life, where few frames repeat.
+- CPU: up to 32% less (New Believers 14.8% -> 10.1% of a core); the upload is 0.2-0.6 ms a frame instead of 0.7-1.2 ms.
+- Popups and screen changes: the new screen is presented 2-3 ms after the game draws it (2.6-4.5 ms before, 1.8-3.1 ms
+  after); no present around a change took long in either build. The 30-90 ms from click to changed frame is the game's own
+  input polling and frame pacing, not the filter; no long frame was seen at a popup in either build. On this
+  machine the "lag" is therefore the GPU load the filter kept up on still screens, which slowed everything else;
+  that load is what is gone.
+- The p99 present spikes (25-40 ms) in The Secret City and The Tree of Life runs come and go between runs of the same
+  build (other work on the machine at the time); they are not at the popups.

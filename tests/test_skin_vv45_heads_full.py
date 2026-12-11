@@ -13,6 +13,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 try:
     import numpy as np
     import skin_vv45_heads_full as F  # (it needs numpy, scipy and Pillow)
+    import skin_gate_highlights_2026_12_10 as H
     HAVE = True
 except ImportError:          # pragma: no cover - the suite's optional picture tools
     HAVE = False
@@ -95,12 +96,15 @@ class WholeSkin(unittest.TestCase):
 @unittest.skipUnless(HAVE and IMAGES.is_dir(), "needs the games' art in research/game-images (it skips on CI)")
 class NoEyeWhiteIsToned(unittest.TestCase):
     def test_no_vv4_vv5_head_mark_has_an_eye_white(self):
+        # The owner's forehead pixels (2026-12-10: "the eye whites are already correct so the rest of the light pixels
+        # are skin"; scripts/skin_gate_highlights_2026_12_10.py FOREHEADS) are skin, whatever this rule reads them as.
         for game in F.TITLES:
             for stem in F.SHEETS:
                 a = F.stock(IMAGES, game, stem)
                 big = stem.startswith("BigHeads")
                 eyes = F.eye_whites(F.S.lab(a), a[..., 3] > 0, F.BIG_PUPIL_MAX if big else F.PUPIL_MAX)
                 mask = F.alpha_of(MARKS / game / stem / "mask.png") > 0
+                mask &= ~H.L.pixels(H.FOREHEADS, game, stem, mask.shape)
                 self.assertFalse((eyes & mask).any(), f"{game} {stem}: {int((eyes & mask).sum())} eye whites toned")
 
 
