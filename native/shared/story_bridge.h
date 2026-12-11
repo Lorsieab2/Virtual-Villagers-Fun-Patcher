@@ -81,6 +81,7 @@ typedef int (__stdcall *vvfp_story_active_fn)(int game);
 typedef int (__stdcall *vvfp_story_pick_fn)(int game, HWND owner);
 typedef int (__stdcall *vvfp_story_attach_fn)(int game, const vvfp_story_host *host);
 typedef void (__stdcall *vvfp_story_charge_fn)(int game);
+typedef void (__stdcall *vvfp_story_refused_fn)(int game, const char *reason);
 
 static int vvfp_story_state;     /* 0 = not tried, 1 = loaded, -1 = unavailable */
 static vvfp_story_install_fn vvfp_story_install;
@@ -453,7 +454,15 @@ static int vvfp_story_pick_clicked(int game, HWND dialog, int command, const cha
         return vvfp_story_custom(game, dialog) == 1;
     }
     if (blocked_reason != NULL) {
+        /* Refused before the Story companion's picker opens: it writes the "not bought" record all the same
+           (the owner, 2026-12-06: everything must be logged).  NULL in a Story DLL older than that record. */
+        HMODULE module = GetModuleHandleA(VVFP_STORY_DLL);
+        vvfp_story_refused_fn refused =
+            module != NULL ? (vvfp_story_refused_fn)GetProcAddress(module, "VvfpStoryLogPickRefused") : NULL;
         MessageBoxA(dialog, blocked_reason, "Not right now", MB_OK | MB_ICONINFORMATION);
+        if (refused != NULL) {
+            refused(game, blocked_reason);
+        }
         return 0;
     }
     return vvfp_story_pick(game, dialog) == 1;
