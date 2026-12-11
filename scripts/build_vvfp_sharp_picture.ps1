@@ -69,7 +69,7 @@ try {
         Invoke-Shader $entry "ps_3_0"
     }
     # The HD shadow renderer's own shaders (native\vvfp_sharp_picture\hd_shaders.hlsl, VV's): hd_<entry>.h, g_hd_<entry>.
-    foreach ($entry in @(@("vs_draw", "vs_3_0"), @("ps_tex", "ps_3_0"), @("ps_color", "ps_3_0"), @("ps_box", "ps_3_0"))) {
+    foreach ($entry in @(@("vs_draw", "vs_3_0"), @("ps_tex", "ps_3_0"), @("ps_color", "ps_3_0"), @("ps_box", "ps_3_0"), @("ps_tint", "ps_3_0"))) {
         & $fxc /nologo /T $entry[1] /E $entry[0] /O3 /Vn ("g_hd_" + $entry[0]) /Fh (Join-Path $work ("hd_" + $entry[0] + ".h")) `
             (Join-Path $nativeRoot "hd_shaders.hlsl") | Out-Null
         if ($LASTEXITCODE -ne 0) {

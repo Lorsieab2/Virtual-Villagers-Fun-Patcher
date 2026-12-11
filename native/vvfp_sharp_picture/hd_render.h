@@ -141,6 +141,13 @@ static IDirect3DDevice9Ex *hd_dev;
 static D3DPRESENT_PARAMETERS hd_pp;
 static IDirect3DVertexShader9 *hd_vs;
 static IDirect3DPixelShader9 *hd_ps_tex, *hd_ps_color, *hd_ps_box, *hd_ps_tint;
+/* The span table (ps_box, sampler 1): G32R32F, HD_SPANS_W x HD_SPANS_H, rows filled per frame. */
+#define HD_SPANS_W 1024
+#define HD_SPANS_H 256
+static IDirect3DTexture9 *hd_spans_tex;
+static float *hd_spans;             /* the frame's rows: HD_SPANS_W (first, last) pairs each */
+static int hd_nspan_rows;
+static int hd_span_starts[HD_SPANS_W], hd_span_ends[HD_SPANS_W];
 static IDirect3DVertexDeclaration9 *hd_decl;
 static unsigned int hd_max_tex = 2048;
 static int hd_uploads;               /* textures uploaded this frame */
@@ -192,7 +199,7 @@ static void hd_stop(const char *why) {
     for (i = 0; i < hd_ncmds; ++i) {
         if (hd_cmds[i].snap != NULL) IDirect3DTexture9_Release(hd_cmds[i].snap);
     }
-    hd_ncmds = hd_npts = 0;
+    hd_ncmds = hd_npts = hd_nspan_rows = 0;
     hd_reg_clear(&hd_reg);
     hd_screen = NULL;
     SP_RELEASE(hd_decl);
@@ -346,6 +353,26 @@ static int hd_source_ready(hd_surf *s) {
 }
 
 /* ---- recording ---------------------------------------------------------------------------------------------------- */
+
+/* A blended fill's color as the game computes its source term: (A * c) >> 8 a channel, alpha A. */
+static D3DCOLOR hd_premul(int A, int r, int g, int b) {
+    return D3DCOLOR_ARGB(A, (A * r) >> 8, (A * g) >> 8, (A * b) >> 8);
+}
+
+/* Two span table rows (columns, then rows) for a scaled draw of src into dst (logical): the game's own boxes
+   (hd_span_row).  -1: no room this frame (the draw is not made). */
+static int hd_span_rows(const hd_rect *src, const hd_rect *dst) {
+    int row = hd_nspan_rows;
+    if (dst->w > HD_SPANS_W || dst->h > HD_SPANS_W || row + 2 > HD_SPANS_H) return -1;
+    if (hd_spans == NULL) {
+        hd_spans = (float *)malloc((size_t)HD_SPANS_W * HD_SPANS_H * 2 * sizeof *hd_spans);
+        if (hd_spans == NULL) return -1;
+    }
+    hd_span_row(src->x, src->w, dst->w, hd_spans + (size_t)row * HD_SPANS_W * 2, hd_span_starts, hd_span_ends);
+    hd_span_row(src->y, src->h, dst->h, hd_spans + (size_t)(row + 1) * HD_SPANS_W * 2, hd_span_starts, hd_span_ends);
+    hd_nspan_rows += 2;
+    return row;
+}
 
 static int hd_recording(void) {
     return hd_hooked && !hd_failed && hd_scale > 0 && hd_suppress == 0;
@@ -570,6 +597,11 @@ static void __fastcall hd_ex(void *gfx, void *edx, void *src, int x, int y, int 
                         c->src = s;
                         c->srect = g.src;
                         c->dst = g.dst;
+                        c->first = hd_span_rows(&g.src, &g.dst);
+                        if (c->first < 0) {
+                            HD_NOTE("a scaled draw from %p: no span table room", _ReturnAddress());
+                            c->op = 0;   /* not drawn */
+                        }
                         c->blend = HD_BLEND_RGB;
                         c->mod = mod;
                         HD_COUNT(ex_scaled);
@@ -622,6 +654,11 @@ static void __fastcall hd_tint(void *gfx, void *edx, void *sprite, int x, int y,
                                 (c = hd_push(HD_OP_BOX, t, _ReturnAddress())) != NULL) {
                                 c->srect = g.src;
                                 c->dst = g.dst;
+                                c->first = hd_span_rows(&g.src, &g.dst);
+                                if (c->first < 0) {
+                                    c->op = 0;   /* not drawn */
+                                    c = NULL;
+                                }
                             } else {
                                 c = NULL;
                             }
@@ -898,8 +935,9 @@ static void hd_set_target(IDirect3DSurface9 *rt, int w, int h, const void *key) 
     IDirect3DDevice9_SetRenderTarget((IDirect3DDevice9 *)hd_dev, 0, rt);
     xf[0] = 2.0f / (float)w;
     xf[1] = -2.0f / (float)h;
-    xf[2] = -1.0f;
-    xf[3] = 1.0f;
+    /* Direct3D 9 samples pixel i at screen coordinate i, not i + 0.5: the quads' edges move half a pixel up-left */
+    xf[2] = -1.0f - 1.0f / (float)w;
+    xf[3] = 1.0f + 1.0f / (float)h;
     IDirect3DDevice9_SetVertexShaderConstantF((IDirect3DDevice9 *)hd_dev, 0, xf, 1);
     hd_st.rt_key = key;
 }
@@ -916,7 +954,7 @@ static void hd_set_blend(int blend) {
     }
     IDirect3DDevice9_SetRenderState(dev, D3DRS_ALPHABLENDENABLE, TRUE);
     IDirect3DDevice9_SetRenderState(dev, D3DRS_BLENDOP, D3DBLENDOP_ADD);
-    IDirect3DDevice9_SetRenderState(dev, D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_SRCBLEND, blend == HD_BLEND_TRUNC ? D3DBLEND_ONE : D3DBLEND_SRCALPHA);
     IDirect3DDevice9_SetRenderState(dev, D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
     if (blend == HD_BLEND_SDL) {   /* SDL's BLEND: dstA = srcA + dstA * (1 - srcA) */
         IDirect3DDevice9_SetRenderState(dev, D3DRS_SEPARATEALPHABLENDENABLE, TRUE);
@@ -1017,7 +1055,8 @@ static void hd_draw_cmd(const hd_cmd *c) {
         if (s == NULL || s->tex == NULL) return;
         filter = s->tex_k == k ? D3DTEXF_POINT : D3DTEXF_LINEAR;
         hd_src_texels(&c->srect, s->tex_k, s->tex_w, s->tex_h, &t);
-        hd_set_source(hd_ps_tex, (IDirect3DTexture9 *)s->tex, s->tex_w, s->tex_h, filter);
+        hd_set_source(c->ps == HD_PS_TINT ? hd_ps_tint : hd_ps_tex, (IDirect3DTexture9 *)s->tex, s->tex_w, s->tex_h,
+                      filter);
         hd_quad((float)(c->dst.x * k), (float)(c->dst.y * k), (float)((c->dst.x + c->dst.w) * k),
                 (float)((c->dst.y + c->dst.h) * k), t.u0, t.v0, t.u1, t.v1, c->mod, c->tint, none, none);
         break;
@@ -1033,7 +1072,7 @@ static void hd_draw_cmd(const hd_cmd *c) {
         dk[0] = (float)c->dst.w;
         dk[1] = (float)c->dst.h;
         dk[2] = (float)s->tex_k;
-        dk[3] = 0.0f;
+        dk[3] = (float)c->first;   /* its span table rows */
         hd_set_source(hd_ps_box, (IDirect3DTexture9 *)s->tex, s->tex_w, s->tex_h, D3DTEXF_POINT);
         hd_quad((float)(c->dst.x * k), (float)(c->dst.y * k), (float)((c->dst.x + c->dst.w) * k),
                 (float)((c->dst.y + c->dst.h) * k), 0, 0, (float)c->dst.w, (float)c->dst.h, c->mod, c->tint, box, dk);
@@ -1058,6 +1097,16 @@ static void hd_states(void) {
     IDirect3DDevice9_SetSamplerState(dev, 0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
     IDirect3DDevice9_SetSamplerState(dev, 0, D3DSAMP_MIPFILTER, D3DTEXF_NONE);
     IDirect3DDevice9_SetSamplerState(dev, 0, D3DSAMP_SRGBTEXTURE, FALSE);
+    {
+        static const float sp[4] = {1.0f / HD_SPANS_W, 1.0f / HD_SPANS_H, 0.0f, 0.0f};
+        IDirect3DDevice9_SetTexture(dev, 1, (IDirect3DBaseTexture9 *)hd_spans_tex);
+        IDirect3DDevice9_SetSamplerState(dev, 1, D3DSAMP_MINFILTER, D3DTEXF_POINT);
+        IDirect3DDevice9_SetSamplerState(dev, 1, D3DSAMP_MAGFILTER, D3DTEXF_POINT);
+        IDirect3DDevice9_SetSamplerState(dev, 1, D3DSAMP_MIPFILTER, D3DTEXF_NONE);
+        IDirect3DDevice9_SetSamplerState(dev, 1, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
+        IDirect3DDevice9_SetSamplerState(dev, 1, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
+        IDirect3DDevice9_SetPixelShaderConstantF(dev, 1, sp, 1);
+    }
     hd_st.rt_key = NULL;
     hd_st.ps = NULL;
     hd_st.tex = HD_ST_NONE;
@@ -1070,11 +1119,22 @@ static int hd_replay(void) {
     IDirect3DDevice9 *dev = (IDirect3DDevice9 *)hd_dev;
     int i;
     if (hd_ncmds == 0) return 1;
+    if (hd_nspan_rows > 0) {
+        D3DLOCKED_RECT locked;
+        int y;
+        if (FAILED(IDirect3DTexture9_LockRect(hd_spans_tex, 0, &locked, NULL, D3DLOCK_DISCARD))) return 0;
+        for (y = 0; y < hd_nspan_rows; ++y) {
+            memcpy((unsigned char *)locked.pBits + (size_t)y * locked.Pitch, hd_spans + (size_t)y * HD_SPANS_W * 2,
+                   (size_t)HD_SPANS_W * 2 * sizeof *hd_spans);
+        }
+        IDirect3DTexture9_UnlockRect(hd_spans_tex, 0);
+    }
     if (FAILED(IDirect3DDevice9_BeginScene(dev))) return 0;
     hd_states();
     for (i = 0; i < hd_ncmds; ++i) hd_draw_cmd(&hd_cmds[i]);
     hd_flush();
     IDirect3DDevice9_SetTexture(dev, 0, NULL);
+    IDirect3DDevice9_SetTexture(dev, 1, NULL);
     IDirect3DDevice9_EndScene(dev);
     return 1;
 }
@@ -1087,6 +1147,7 @@ static void hd_frame_end(void) {
     }
     hd_ncmds = 0;
     hd_npts = 0;
+    hd_nspan_rows = 0;
     hd_uploads = 0;
     hd_reg_end_frame(&hd_reg);
     hd_reg_evict(&hd_reg, (unsigned long long)hd_budget_mb << 20);
