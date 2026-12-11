@@ -1,6 +1,53 @@
 # HD Remaster (approach 2) for VV1-VV5: status (updated 2026-12-11)
 
-Branch `feat/hd-approach2-vv1`, draft PR #987. Not merged and not released. Paused at the owner's request ("pause for now I'm gonna travel").
+Branch `feat/hd-approach2-vv1`, draft PR #987. Not merged and not released.
+
+## PAUSED 2026-12-11: the owner's new HD plan (read this first)
+
+The owner paused all upscaling work ("tell the other chats to pause their upscaling work"). Windows needs a restart because of a stuck Intel driver: any new 32-bit D3D9 device hangs in the shader compiler. No live game runs until then. The owner's binding rules are in [the HD performance standards](../hd-remaster-performance-standards.md) (verbatim).
+
+**The owner's decisions (2026-12-11).** These replace the earlier notes in this file where they differ.
+- **The upscaler:** nunif waifu2x swin_unet, art, scale4x, run as one 4x pass with onnxruntime, using the site's method:
+  - RGB 0..1, NCHW, input "x", output "y";
+  - an 8 px replication pad, and tiles where (t-16) % 12 == 0 and (t-16) % 16 == 0;
+  - transparent colors filled from their neighbors;
+  - the alpha run through the model as 3 channels.
+
+  FP's kit owns it as `picture_kit/swin4x.py`. Pull it byte for byte when FP publishes the hashes; never hand-edit kit files.
+- **Every graphic that appears in game gets 4x art, with no exceptions.** That includes villagers (toned through the kit's `vvfp_skin_NN_<sheet>` LUT path, so `write_hd_skin_data` stays), effects, UI, fonts, cursors and the patcher's own art. Failing blocks are fixed, and no picture is ever skipped to the filter.
+- **Package and cache the art.** It is made once on the developer's PC and shipped ready-made (lossless PNG plus a sha256 list, in the kit listing format). The listing adds `"model": "swin_unet/art/scale4x"` and `"repaired": [moved, replaced]`. Patch time only copies it into "Upscaled Art". No upscaling happens on the player's PC, and onnxruntime, numpy and the model don't ship.
+  - The release must keep every file under 2 GB, for example the patcher zip plus one HD art zip per game.
+  - `scripts/build_release.py`, the hard-check script and the tests must cover the art's presence and hashes.
+- **Resize to 1x only once.** HD art is never resampled, toned, converted or re-uploaded per frame or per draw. Every derived form is made once and cached, and draws only copy.
+- **Owner's Defaults:** HD ON (lossless) plus the AI 4K Filter at 50. Default Patches: HD OFF. "Compressed art (for weak computers)": off in both.
+
+**The state of this branch at the pause.**
+- **FP's final kit v8 files are pulled byte for byte.** They match FP's `SHA256SUMS` (all files):
+  - `upscaled_art.h` 6f02702b...;
+  - `upscaled_art.hlsl` fa37e39d...;
+  - `sharp_picture.h` 20977873...;
+  - `waifu2x.py` 45655339... (soft alpha kept);
+  - `styles.py` and `filter_preview.py`.
+
+  Not done yet: rebuilding "VVFP Sharp Picture.dll" against the new `sharp_picture.h`, re-pinning its SHA-256, and checking it against PR #990's speed changes. Coordinate any `vvfp_sharp_picture.c` change through the coordinator.
+- **The old waifu2x art and its numbers (below) are superseded.** They are kept only as a baseline for alpha retention and rims.
+- **swin4x speed on this PC's CPU** (onnxruntime 1.32, CPU only): a 256 tile takes 2.4-2.8 s and a 400 tile 4.4 s (about 33,000 source pixels a second). The model returns 4 * (t - 16) on each side.
+- **The load-path audit (partial).** Each game has one picture loader, and every file-based picture goes through it (IMG_Load / IMG_LoadTyped_RW / SDL_RWFromMem, the missing-graphic placeholder and SDL_ConvertSurface). Sheets made of several files load each file separately. Gaps found:
+  1. **Text in any color but white has no art.** The font object makes a colored copy, so hook its return and call `ua_recolored`.
+  2. **The tinted software draw, and the second scale/alpha blitter it calls, aren't hooked.**
+  3. **VV5's focus window** (the scene redrawn offscreen and combined with focusWindowMask.png), and possibly VV4's.
+  4. **The DRM window and the Flash splash** are drawn by Windows outside the game's picture.
+
+  HD only follows draws onto the screen surface (`hd_is_screen`). Nothing in native/ calls `ua_recolored`, `ua_toned` or `ua_drew` yet.
+
+  Still to audit: the routines that lock the screen (rectangles and lines), the other UpperBlit/Ex callers in VV3-VV5, and every companion DLL's own pictures (grey heads, Origins masks, island event popups, the fonts tool, VV1 Parentage, Village Solidarity).
+
+**How to resume, in order.**
+1. Pull FP's `swin4x.py` and its hashes. Make every game's art from copies of the Images folders, plus the patcher's own added art.
+2. Package the art under `assets/hd_art/<game>/`. Change the release build, the hard check and the tests, then measure the sizes.
+3. Finish the load-path audit and fix the gaps.
+4. Audit VV's HD hooks against the performance standards: no per-draw work, measured before and after.
+5. Profile against the original game (section 14), with saves isolated: for VV1-VV3, the test DLL plus `VVFP_TEST_DOCUMENTS`.
 
 ## What works, per game
 
