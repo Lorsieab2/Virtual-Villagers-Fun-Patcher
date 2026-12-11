@@ -38,14 +38,15 @@ except ImportError:          # pragma: no cover - the suite's optional picture t
 MARKS = ROOT / "assets" / "skin_tones" / "owner_edits"
 # (game, sheet): owner-approved pixels, as the gate of 2026-12-10 found them (with the foreheads of that day, the
 # VV1-VV3 neat eyes of scripts/skin_gate_eyes_vv123_2026_12_10.py and the VV4/VV5 eye smears of
-# scripts/skin_gate_eyes_vv45_2026_12_10.py)
+# scripts/skin_gate_eyes_vv45_2026_12_10.py and the male faces' pale patches of
+# scripts/skin_gate_highlights_left_2026_12_10.py)
 APPROVED = {("vv1", "male_heads"): 1, ("vv1", "female_heads"): 2, ("vv3", "female_heads"): 2,
             ("vv2", "male_heads"): 27, ("vv2", "male_heads_old"): 5, ("vv2", "female_heads"): 6,
             ("vv2", "female_heads_old"): 8, ("vv3", "male_heads"): 38, ("vv3", "male_heads_old"): 27,
-            ("vv3", "female_heads_old"): 2, ("vv4", "male_heads00"): 17, ("vv4", "male_heads10"): 78,
+            ("vv3", "female_heads_old"): 2, ("vv4", "male_heads00"): 36, ("vv4", "male_heads10"): 105,
             ("vv4", "female_heads00"): 11, ("vv4", "female_heads10"): 9,
-            ("vv4", "BigHeads00"): 53, ("vv4", "BigHeads10"): 333, ("vv5", "male_heads00"): 20,
-            ("vv5", "male_heads10"): 26, ("vv5", "female_heads00"): 11, ("vv5", "female_heads10"): 3,
+            ("vv4", "BigHeads00"): 53, ("vv4", "BigHeads10"): 333, ("vv5", "male_heads00"): 39,
+            ("vv5", "male_heads10"): 37, ("vv5", "female_heads00"): 11, ("vv5", "female_heads10"): 3,
             ("vv5", "BigHeads00"): 70, ("vv5", "BigHeads10"): 78}
 
 

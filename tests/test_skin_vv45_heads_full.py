@@ -97,7 +97,13 @@ class WholeSkin(unittest.TestCase):
 class NoEyeWhiteIsToned(unittest.TestCase):
     def test_no_vv4_vv5_head_mark_has_an_eye_white(self):
         # The owner's forehead pixels (2026-12-10: "the eye whites are already correct so the rest of the light pixels
-        # are skin"; scripts/skin_gate_highlights_2026_12_10.py FOREHEADS) are skin, whatever this rule reads them as.
+        # are skin"; scripts/skin_gate_highlights_2026_12_10.py FOREHEADS) are skin, whatever this rule reads them as;
+        # so are the light pixels beside an eye made skin so each eye's white is neat (the owner, 2026-12-10: "the
+        # right eye is not a neat circle like the left one. and the smeared eye too."; scripts/
+        # skin_gate_eyes_vv45_2026_12_10.py SMEARS) and the pale patches on two male faces (the owner, 2026-12-10:
+        # "why do these two heads have giant white patches on them"; scripts/skin_gate_highlights_left_2026_12_10.py).
+        import skin_gate_eyes_vv45_2026_12_10 as V
+        import skin_gate_highlights_left_2026_12_10 as P
         for game in F.TITLES:
             for stem in F.SHEETS:
                 a = F.stock(IMAGES, game, stem)
@@ -105,7 +111,10 @@ class NoEyeWhiteIsToned(unittest.TestCase):
                 eyes = F.eye_whites(F.S.lab(a), a[..., 3] > 0, F.BIG_PUPIL_MAX if big else F.PUPIL_MAX)
                 mask = F.alpha_of(MARKS / game / stem / "mask.png") > 0
                 mask &= ~H.L.pixels(H.FOREHEADS, game, stem, mask.shape)
-                self.assertFalse((eyes & mask).any(), f"{game} {stem}: {int((eyes & mask).sum())} eye whites toned")
+                mask &= ~V.L.pixels(V.SMEARS, game, stem, mask.shape)
+                mask &= ~P.pixels(game, stem, mask.shape)
+                with self.subTest(sheet=f"{game} {stem}"):
+                    self.assertFalse((eyes & mask).any(), f"{game} {stem}: {int((eyes & mask).sum())} eye whites toned")
 
 
 if __name__ == "__main__":
