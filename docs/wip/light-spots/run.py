@@ -103,8 +103,12 @@ for gi in range(1, 6):
                     (te_X if test else tr_X).append(X.reshape(-1, X.shape[-1])[idx])
                     (te_y if test else tr_y).append(np.full(len(idx), c, np.int8))
                 # candidates: untoned light pixels in the face, joined to the skin, never an eye or a lip
+                # a light spot: at least as light as this face's own skin (median - 0.08), or near-white
                 face = ndimage.binary_dilation(K.face_hull(skin), K.N8)
-                light = op & ~skin & (L >= LIGHT_L) & face & ~eyes & ~lips[sl]
+                mid = float(np.median(L[skin]))
+                chroma = X[..., K.FEATURES.index("chroma")]
+                white = (L >= 0.80) & (chroma < 0.05)
+                light = op & ~skin & ((L >= max(LIGHT_L, mid - 0.08)) | white) & face & ~eyes & ~lips[sl]
                 comp, n = ndimage.label(light, K.N8)
                 if not n:
                     continue
@@ -112,8 +116,44 @@ for gi in range(1, 6):
                 ok[np.unique(comp[light & ndimage.binary_dilation(skin, K.N8)])] = True
                 ok[0] = False
                 cand = ok[comp]
+                # gates (never added, whatever the model says): the hair's shape or the hair's colors; a neutral
+                # white within 2 px of an eye white or a pupil (an eye's own white the guards missed)
+                pupils = op & ~skin & (L < K.LINE_L) & K.face_hull(skin)
+                near_eye = ndimage.binary_dilation(eyes | pupils, K.N8, iterations=2) & white
+                hairy = shape | (X[..., K.FEATURES.index("palette_dist")] < K.PALETTE_MATCH)
+                # only warm, skin-like colors: the orange-tan highlights (neutral whites were decided by the
+                # sweep); within 0.12 of one of this face's own skin colors (a gate, never a feature)
+                lab = K.oklab(rgba[..., :3])
+                hue = np.degrees(np.arctan2(lab[..., 2], lab[..., 1]))
+                warm = (chroma >= 0.03) & (hue >= 15) & (hue <= 115)
+                sk = lab[skin]
+                if len(sk) > 200:
+                    sk = sk[np.linspace(0, len(sk) - 1, 200).astype(int)]
+                near_skin = np.zeros(op.shape, bool)
+                ys_, xs_ = np.nonzero(cand)
+                if len(ys_):
+                    dd = np.linalg.norm(lab[ys_, xs_][:, None, :] - sk[None, :, :], axis=-1).min(axis=1)
+                    near_skin[ys_, xs_] = dd < 0.12
+                # the eye's own ring (R1: never shrink an eye): 4-touching an eye white, a pupil or an unmarked white
+                N4 = ndimage.generate_binary_structure(2, 1)
+                big = rgba.shape[1] >= 80
+                eye_any = eyes | pupils | (white & ~skin & K.face_hull(skin))
+                ring = ndimage.binary_dilation(eye_any, N4)
+                # brows: above an eye (up to 4 rows, 8 on big heads), more colorful than this face's skin
+                up = 8 if big else 4
+                around = ndimage.binary_dilation(eyes | pupils, N4, iterations=2)
+                above = np.zeros(op.shape, bool)
+                for k in range(1, up + 1):
+                    above[:-k] |= around[k:]
+                brow = above & (chroma > float(np.median(chroma[skin])) + 0.03)
+                # lips: below the eyes, red or pink (OKLab hue under 45), more colorful than this face's skin
+                eye_rows = np.nonzero((eyes | pupils).any(axis=1))[0]
+                below = np.zeros(op.shape, bool)
+                below[(eye_rows.max() + 1) if len(eye_rows) else 0:] = True
+                lip = below & (hue < 45) & (chroma > float(np.median(chroma[skin])) + 0.02)
+                gate = hairy | near_eye | ~warm | ~near_skin | ring | brow | lip
                 for yy, xx in zip(*np.nonzero(cand)):
-                    cands.append((stem, r, f, int(yy), int(xx), bool(shape[yy, xx]), X[yy, xx]))
+                    cands.append((stem, r, f, int(yy), int(xx), bool(gate[yy, xx]), X[yy, xx]))
         print(g, stem, "frames done", len(cands), "candidates so far", flush=True)
     Xtr, ytr = np.concatenate(tr_X), np.concatenate(tr_y)
     Xte, yte = np.concatenate(te_X), np.concatenate(te_y)
@@ -134,7 +174,7 @@ for gi in range(1, 6):
             sheets[stem] = (np.zeros(a_shape, bool), np.zeros(a_shape, bool))
         (cw, ch), _ = G.cell_of(g, stem)
         Y_, X_ = r * ch + yy, f * cw + xx
-        skin_ok = c == K.SKIN and p[K.SKIN] >= 0.5 and not inshape
+        skin_ok = c == K.SKIN and p[K.SKIN] >= 0.7 and not inshape
         sheets[stem][0 if skin_ok else 1][Y_, X_] = True
         lines.append(f"{g} {stem} r{r} f{f} y{yy} x{xx} {'add' if skin_ok else 'hold'} {K.NAMES[c]} "
                      f"p_skin={p[K.SKIN]:.2f} shape={int(inshape)}")

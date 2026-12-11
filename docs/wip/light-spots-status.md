@@ -43,6 +43,14 @@ The likely cause is the "orange/yellow things are not skin" cut (`ORANGE_HUES` /
   - Candidates are untoned pixels with OKLab L of 0.45 or more inside the face hull, joined to marked skin, and never an eye or a lip.
   - A candidate becomes an add when the model says skin with p of at least 0.5 and the pixel is not in the hair shape.
 
+## Label leak fixed (2026-12-11, after the restart)
+
+The VF chat found the leak. `to_skin` was 0 on every marked pixel. `in_hair_shape` grew only through unmarked pixels. Both let the model learn "unmarked = not skin" (VF1: 0 adds of 197k candidates).
+
+- Both are gone from `FEATURES`. The hair shape is now only a gate: a pixel inside it is never added.
+- The fallback eyes and the hair mass no longer look at the marks inside the face.
+- `tests/test_skin_pixel_classifier.py` marks and unmarks pixels inside a synthetic face and checks that no feature of any pixel changes. It fails on the old code.
+
 ## Not done: resume here
 
 1. Run the driver on VV4 first (the trial run was stopped for the restart and gave no results), then on all five games. Read `report.txt` and check the accuracy and confusion.
