@@ -121,3 +121,22 @@ The top level has these keys: `format`, `version`, `game`, `scale`, `model`, `pi
 ## Samples and evidence
 
 These are made by `scripts/hd_art_samples.py` and `scripts/hd_font_sample.py`, from a copy of the Images folder. Each sample is drawn at the same logical size, 4 screen pixels per game pixel, on gray and on a checkerboard. The numbers are in the samples' `*_numbers.json`.
+
+## Pictures the exes name but no vanilla game ships (checked 2026-12-11, read-only)
+
+Configs skip these and print them. There is no art to process:
+
+- SPLASH1/2/3_BG.JPG (VV2-VV5). The game builds them only when the file exists (VV2 0x40A690) and falls back to SPLASH_BG.JPG, which ships.
+- loading_logo.png and menu_logo.png (VV3-VV5).
+- small_logo.png (VV3-VV5).
+- story3_page1mask.png (VV3, VV4).
+- VV5 only: Tech_colorcarving_slice1-6.png and the four collecting_*_collectionscreen.png. These are VV4 files left in VV5's table. They ship in VV4, and VV4's art covers them.
+
+The evidence:
+
+- **No packed archives.** No .zip or .pak exists in any game folder. The Assets folders hold only .dat game data, sm.xml and ldw_flash.swf.
+- **The "PK\x03\x04" in each exe is code.** It is the unzip library's signature compare, inside .text, not an archive.
+- **No embedded art.** The exes' .rsrc holds only icons and the manifest, and no exe contains an image signature.
+- **No copies elsewhere.** A search of every vanilla VV folder finds none of these names.
+
+**Not covered:** ldw_flash.swf (VV3-VV5, 8 JPEGs). It is the LDW intro, played by the Flash control outside SDL, so the renderer never draws it.

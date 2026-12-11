@@ -1,0 +1,6 @@
+"""Virtual Villagers 2: every picture the game loads (see vv_config_common.py)."""
+from hd_art_pipeline import vv_config_common
+
+
+def pictures(source):
+    return vv_config_common.pictures(2, source)
