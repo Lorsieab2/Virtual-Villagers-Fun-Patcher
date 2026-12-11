@@ -61,7 +61,7 @@ def hair_of(lab, op, skin):
     colors; palette distance = each pixel's OKLab distance to the nearest hair color (1.0 with no hair)."""
     face = ndimage.binary_dilation(face_hull(skin), N8)
     un = op & ~skin & (lab[..., 0] >= LINE_L)
-    mass = un & ~face
+    mass = op & (lab[..., 0] >= LINE_L) & ~face     # out of the face: never marked, so not a function of the marks
     px = lab[mass]
     if len(px) > PALETTE_MAX:
         px = px[np.linspace(0, len(px) - 1, PALETTE_MAX).astype(int)]
@@ -83,13 +83,18 @@ def hair_of(lab, op, skin):
     return mass, shape, dist
 
 
+# No feature may depend on whether a pixel (or any pixel inside the face) is marked: the labels come from the marks,
+# so such a feature lets the model learn "unmarked = not skin" and propose nothing.  The marks only give the face's
+# outline (its hull), and the hair mass lies outside it.  The hair's shape grows through unmarked pixels, so it is
+# never a feature: it is only a gate on the proposals (a pixel inside it is never added).
 FEATURES = ("L", "a", "b", "chroma", "hue_cos", "hue_sin", "nL", "na", "nb", "nL_spread", "palette_dist",
-            "to_hair", "to_eye", "to_edge", "hull_y", "hull_x", "in_hull", "in_hair_shape", "to_skin")
+            "to_hair", "to_eye", "to_edge", "hull_y", "hull_x", "in_hull")
 
 
 def features(rgba, skin, eyes=None):
-    """One frame -> (features (H, W, len(FEATURES)) float32, hair mass, hair shape).  `skin` is the marked skin,
-    `eyes` the known eye pixels (whites and pupils) or None."""
+    """One frame -> (features (H, W, len(FEATURES)) float32, hair mass, hair shape).  `skin` is the marked skin
+    (used only for the face's hull), `eyes` the known eye pixels (whites and pupils) or None.  The hair shape is
+    returned for gating proposals, never as a feature."""
     op = rgba[..., 3] > 0
     lab = oklab(rgba[..., :3])
     lab[~op] = 0.0
@@ -110,7 +115,7 @@ def features(rgba, skin, eyes=None):
         return ndimage.distance_transform_edt(~m) / scale if m.any() else np.ones(op.shape)
 
     if eyes is None or not eyes.any():
-        eyes = op & ~skin & (lab[..., 0] < LINE_L) & hull
+        eyes = op & (lab[..., 0] < LINE_L) & hull
     to_edge = ndimage.distance_transform_edt(hull) / scale if hull.any() else np.zeros(op.shape)
     if hull.any():
         yy, xx = np.nonzero(hull)
@@ -122,7 +127,7 @@ def features(rgba, skin, eyes=None):
         hy = hx = np.zeros(op.shape)
     f = np.stack([lab[..., 0], lab[..., 1], lab[..., 2], chroma, np.cos(hue) * chroma, np.sin(hue) * chroma,
                   mean[0], mean[1], mean[2], spread, np.minimum(pdist, 1.0), dist_to(mass), dist_to(eyes), to_edge,
-                  hy, hx, hull.astype(float), shape.astype(float), dist_to(skin)], -1)
+                  hy, hx, hull.astype(float)], -1)
     return f.astype(np.float32), mass, shape
 
 
