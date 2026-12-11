@@ -23,7 +23,7 @@
     {
       "source": "assets/sharp_picture/VVFP Sharp Picture.dll",
       "destination": "VVFP Sharp Picture.dll",
-      "sha256": "7B6DF6AFC75032EA7954E8DC83ABA07206E8CDE46C4EA2BD850B9F200C437152"
+      "sha256": "651F275A7956EC34FA15FDDDE0A420AF34CEDD093352E9D70B668635C828C57E"
     }
   ],
   "patches": []

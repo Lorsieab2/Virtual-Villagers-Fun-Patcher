@@ -47,6 +47,7 @@ typedef int(__stdcall *installed_fn)(void);
 typedef void(__stdcall *use_module_fn)(HMODULE);
 typedef int(__stdcall *rect_fn)(int *, int *, int *, int *);
 typedef int(__stdcall *picture_fn)(unsigned int *, int, int *, int *, int *);
+typedef void(__stdcall *devices_fn)(int *, int *, int *);
 
 static const struct {
     unsigned int frame;
@@ -343,6 +344,8 @@ static int run(int argc, char **argv) {
     use_module_fn use_module;
     rect_fn rect;
     picture_fn picture;
+    devices_fn devices;
+    int window_w = 0, window_h = 0;
     init_fn s_init;
     void *window, *renderer, *texture;
     unsigned char info[64];
@@ -467,7 +470,8 @@ static int run(int argc, char **argv) {
     use_module = fix ? (use_module_fn)GetProcAddress(fix, "VvfpSharpPictureTestUseModule") : NULL;
     rect = fix ? (rect_fn)GetProcAddress(fix, "VvfpSharpPictureRect") : NULL;
     picture = fix ? (picture_fn)GetProcAddress(fix, "VvfpSharpPictureTestPicture") : NULL;
-    if (!startup || !is_installed || !use_module || !rect || !picture) {
+    devices = fix ? (devices_fn)GetProcAddress(fix, "VvfpSharpPictureTestDevices") : NULL;
+    if (!startup || !is_installed || !use_module || !rect || !picture || !devices) {
         printf("FAIL companion exports\n");
         return 5;
     }
@@ -515,6 +519,8 @@ static int run(int argc, char **argv) {
         sprintf_s(name, sizeof name, "the window opens at 1024x768 times the Windows scaling (%d dpi): %ldx%ld", dpi,
                   client.right, client.bottom);
         check(client.right == MulDiv(1024, dpi, 96) && client.bottom == MulDiv(768, dpi, 96), name);
+        window_w = client.right;
+        window_h = client.bottom;
     }
     /* the game's window object and picture surface, as far as the frame routine reads them */
     *(void **)(g_object + 0x34) = renderer;
@@ -562,6 +568,20 @@ static int run(int argc, char **argv) {
             check(click_reaches_game(client.right / 2, client.bottom / 2),
                   "screen-size window: a click on the picture reaches the game");
         }
+    }
+    /* Back to the window's size (full screen off): the same device takes each new size by ResetEx; it is never
+       made again (the owner, 2026-12-10: nothing remade on a screen change; Codex on PR #990). */
+    ((void(__cdecl *)(void *, int, int))GetProcAddress(g_sdl, "SDL_SetWindowSize"))(window, window_w, window_h);
+    drain();
+    compare("window again", picture, game, &frame, argv[6], stretch, pixel_sharp, expect);
+    {
+        int makes = 0, resets = 0, rebuilds = 0;
+        char name[200];
+        devices(&makes, &resets, &rebuilds);
+        sprintf_s(name, sizeof name,
+                  "window -> screen size -> window: one device, each new size by ResetEx (made %d, ResetEx %d, made again %d)",
+                  makes, resets, rebuilds);
+        check(makes == 1 && resets == 2 && rebuilds == 0, name);
     }
     ((quit_fn)GetProcAddress(g_sdl, "SDL_Quit"))();
     printf("== %d check(s), %d failure(s) ==\n", g_checks, g_failures);

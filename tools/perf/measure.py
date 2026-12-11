@@ -39,6 +39,7 @@ ap.add_argument("--full", action="store_true")
 ap.add_argument("--keys", default="")
 ap.add_argument("--gap", type=float, default=3.0)
 ap.add_argument("--shots", action="store_true")
+ap.add_argument("--keep-size", action="store_true", help="leave the window as the game opened it (full screen too)")
 args = ap.parse_args()
 keys = [k for k in args.keys.split(",") if k]
 
@@ -107,8 +108,28 @@ def find_window(pid):
 VK = {"space": 0x20, "esc": 0x1B, "enter": 0x0D, "f1": 0x70, "tab": 0x09}
 
 
+def _foreground_other(hwnd):
+    """Brings the desktop forward (as Alt-Tab away would); the game loses the foreground."""
+    u32.SetForegroundWindow(u32.GetShellWindow())
+
+
+# Window actions usable in --keys: minimize / restore (the window's own system commands), away / back (the
+# foreground to the desktop and back to the game, as Alt-Tab does), wait (nothing).
+WINDOW_ACTIONS = {
+    "minimize": lambda hwnd: u32.PostMessageW(hwnd, 0x0112, 0xF020, 0),   # WM_SYSCOMMAND SC_MINIMIZE
+    "restore": lambda hwnd: u32.PostMessageW(hwnd, 0x0112, 0xF120, 0),    # WM_SYSCOMMAND SC_RESTORE
+    "away": _foreground_other,
+    "back": lambda hwnd: u32.SetForegroundWindow(hwnd),
+    "wait": lambda hwnd: None,
+}
+
+
 def post_key(hwnd, key):
     """Posts the key; returns the QPC time of the press (the click's button-down)."""
+    if key in WINDOW_ACTIONS:
+        t = qpc_ms()
+        WINDOW_ACTIONS[key](hwnd)
+        return t
     if key.startswith("click"):
         _, fx, fy = key.split(":")
         rc = wt.RECT()
@@ -228,7 +249,8 @@ try:
         u32.SystemParametersInfoW(0x30, 0, ctypes.byref(rc), 0)   # SPI_GETWORKAREA
         target = (rc.left, rc.top, rc.right - rc.left - bw, rc.bottom - rc.top - bh)
     # SWP_NOZORDER | SWP_NOACTIVATE: the client area at target, the window not brought forward
-    u32.SetWindowPos(hwnd, None, target[0] - bl, target[1] - bt, target[2] + bw, target[3] + bh, 0x0004 | 0x0010)
+    if not args.keep_size:
+        u32.SetWindowPos(hwnd, None, target[0] - bl, target[1] - bt, target[2] + bw, target[3] + bh, 0x0004 | 0x0010)
     time.sleep(1.5)
     r = subprocess.run([os.path.join(args.tools, "inject.exe"), str(pid),
                         os.path.abspath(os.path.join(args.tools, "perfprobe.dll")), str(args.frame_w)],
@@ -251,6 +273,9 @@ try:
     if args.shots:
         grab.save(args.out + ".start.png")
     while time.perf_counter() < t_end:
+        if proc.poll() is not None:
+            result["exited_early"] = {"code": proc.returncode, "after_key": ki}
+            break
         if ki < len(keys) and time.perf_counter() >= next_key:
             before = grab.small_picture()
             tk = post_key(hwnd, keys[ki])

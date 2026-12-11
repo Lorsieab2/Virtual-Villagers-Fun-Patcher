@@ -264,15 +264,30 @@ static void vv_fail(void) {
 /* A new window size (full screen on or off, a resize): only the swap chain changes size.  Direct3D 9Ex keeps the
    shaders, textures and render targets across ResetEx, so the kit's sp_ready finds the device ready at the new size
    and makes nothing again; if ResetEx fails, the device goes and sp_ready makes one of the new size, as before. */
+#ifdef VVFP_TEST
+static int g_test_makes, g_test_resets, g_test_rebuilds;   /* devices made, ResetEx done, devices made again */
+#endif
+
 static void vv_resize(int cw, int ch) {
+    D3DPRESENT_PARAMETERS pp;
     int i;
     if (sp_dev == NULL || sp_hwnd != g_hwnd ||
         ((int)sp_pp.BackBufferWidth == cw && (int)sp_pp.BackBufferHeight == ch)) {
         return;
     }
-    sp_pp.BackBufferWidth = cw;
-    sp_pp.BackBufferHeight = ch;
-    if (FAILED(IDirect3DDevice9Ex_ResetEx(sp_dev, &sp_pp, NULL))) {
+    /* ResetEx gets a copy: it may write the parameters back (a zero size becomes the window's, Codex on PR #990),
+       and sp_pp must hold exactly the size asked for, or the kit's sp_ready would see a mismatch and make the
+       device again. */
+    pp = sp_pp;
+    pp.BackBufferWidth = cw;
+    pp.BackBufferHeight = ch;
+    if (SUCCEEDED(IDirect3DDevice9Ex_ResetEx(sp_dev, &pp, NULL))) {
+        sp_pp.BackBufferWidth = cw;
+        sp_pp.BackBufferHeight = ch;
+#ifdef VVFP_TEST
+        ++g_test_resets;
+#endif
+    } else {
         vv_free_staging();
         sp_free_device();
     }
@@ -367,6 +382,13 @@ int __stdcall VvfpSharpPictureTestPicture(unsigned int *out, int capacity, int *
     return 1;
 }
 
+/* Devices made, window sizes taken by ResetEx, and devices made again because the size did not match. */
+void __stdcall VvfpSharpPictureTestDevices(int *makes, int *resets, int *rebuilds) {
+    *makes = g_test_makes;
+    *resets = g_test_resets;
+    *rebuilds = g_test_rebuilds;
+}
+
 /* The harness runs a copy of the game's code mapped into its own process: look at that copy's imports. */
 static HMODULE g_test_module;
 void __stdcall VvfpSharpPictureTestUseModule(HMODULE module) {
@@ -392,6 +414,13 @@ static int sp_draw(void) {
     }
     g_since_drawn = 0;
     vv_resize(cw, ch);
+#ifdef VVFP_TEST
+    if (sp_dev == NULL) {
+        ++g_test_makes;
+    } else if ((int)sp_pp.BackBufferWidth != cw || (int)sp_pp.BackBufferHeight != ch) {
+        ++g_test_rebuilds;   /* the kit's sp_ready is about to make the device again */
+    }
+#endif
     if (!sp_ready(g_hwnd, cw, ch)) {
         return 0;
     }

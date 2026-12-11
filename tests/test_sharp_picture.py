@@ -381,7 +381,8 @@ class TheDll(unittest.TestCase):
             test = pefile.PE(str(TEST_DLL))
             self.assertEqual({s.name.decode() for s in test.DIRECTORY_ENTRY_EXPORT.symbols if s.name},
                              {"VvfpStartup", "VvfpSharpPictureInstalled", "VvfpSharpPictureRect",
-                              "VvfpSharpPictureTestPicture", "VvfpSharpPictureTestUseModule"})
+                              "VvfpSharpPictureTestPicture", "VvfpSharpPictureTestUseModule",
+                              "VvfpSharpPictureTestDevices"})
 
     def test_the_source(self) -> None:
         text = SOURCE.read_text(encoding="utf-8")
@@ -596,6 +597,10 @@ class RealSdlAndDirect3D(unittest.TestCase):
                 self.assertRegex(out, r"ok window: the picture is the filter's \(largest difference [0-8]/255")
                 self.assertRegex(out, r"ok screen: the picture is the filter's \(largest difference [0-8]/255")
                 self.assertIn("ok window: a click on the picture reaches the game", out)
+                # full screen on and off: the same device takes each new size by ResetEx, never made again
+                self.assertRegex(out, r"ok window again: the picture is the filter's \(largest difference [0-8]/255")
+                self.assertIn("ok window -> screen size -> window: one device, each new size by ResetEx "
+                              "(made 1, ResetEx 2, made again 0)", out)
 
     def test_stretch(self) -> None:
         for game in self.games():
