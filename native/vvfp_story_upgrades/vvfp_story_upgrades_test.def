@@ -451,3 +451,5 @@ EXPORTS
     VvfpStoryProbeReviveMissed=_VvfpStoryProbeReviveMissed@0
     VvfpStoryPerf DATA
     VvfpStoryProbeMoreListed=_VvfpStoryProbeMoreListed@20
+    VvfpStoryProbePickLogged=_VvfpStoryProbePickLogged@8
+    VvfpStoryProbeChooserChosenAt=_VvfpStoryProbeChooserChosenAt@0

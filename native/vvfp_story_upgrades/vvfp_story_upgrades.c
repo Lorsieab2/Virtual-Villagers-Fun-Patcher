@@ -396,6 +396,10 @@ static int sq_game;
 static void sq_village_reset(int game, int slot);
 static void sq_tick(int game);
 
+/* Pick Island Event's records in the Births and Conceptions log (story_pick_log.inc). */
+static void pl_lapsed(int game, const story_event *e);
+static void pl_undelivered(int game, const story_event *e);
+
 static int drop_lapsed_pick(void) {
     sq_lazy();
     if (pick_slot >= 0 && !story_village_is(pick_game, &pick_village)) {
@@ -410,6 +414,9 @@ static int drop_lapsed_pick(void) {
         last_failed_event = pick_natural ? NULL : pick_event;
         last_failed_lapsed = 1;
         STORY_COUNT(lapsed);
+        if (!pick_natural) {
+            pl_lapsed(pick_game, pick_event);   /* "Pick Island Event: cancelled" */
+        }
         return 1;
     }
     return 0;
@@ -466,6 +473,9 @@ static int choose_from_table(int game, unsigned int table, int current) {
     oc_refused(game);
     last_failed_event = pick_natural ? NULL : event;
     last_failed_lapsed = 0;
+    if (!pick_natural) {
+        pl_undelivered(game, event);    /* "Pick Island Event: could not happen" */
+    }
     return current;
 }
 
@@ -1264,19 +1274,22 @@ static int ce_barrel_waiting(int game);
 
 /* `command`, charged when the upgrades cost tech points: refused with a
    message while the village has fewer, and the price taken only when the
-   command says an event (or outcome) is now on its way. */
+   command says an event (or outcome) is now on its way.  A refusal for the
+   price leaves what the player was told in story_charge_refusal ("" otherwise). */
+static char story_charge_refusal[160];
+
 static int story_charged(int game, HWND owner, story_command_fn command) {
     const ce_adapter *a = ce_adapter_for(game);
     int price = VvfpStoryEventPrice(game);
     int done;
+    story_charge_refusal[0] = '\0';
     if (price == 0 || a == NULL) {
         return command(game, owner);
     }
     if (a->tech() < price) {
-        char text[160];
-        wsprintfA(text, "This costs %d,%03d tech points, and your village has %d.",
+        wsprintfA(story_charge_refusal, "This costs %d,%03d tech points, and your village has %d.",
                   price / 1000, price % 1000, a->tech());
-        MessageBoxA(owner, text, "Not enough tech points", MB_OK | MB_ICONINFORMATION);
+        MessageBoxA(owner, story_charge_refusal, "Not enough tech points", MB_OK | MB_ICONINFORMATION);
         return 0;
     }
     done = command(game, owner);
@@ -1419,6 +1432,7 @@ static void label_of(const story_event *e, char *out, size_t size) {
     }
 }
 
+#include "story_pick_log.inc"      /* Pick Island Event: its records in the Births and Conceptions log */
 #include "story_more_events.inc"   /* Pick Island Event: More Island Events' events (v1.35.97) */
 #include "story_override.inc"      /* Pick Island Event: the override toggle (v1.35.101) */
 #include "story_outcomes_ui.inc"
@@ -1459,7 +1473,18 @@ __declspec(dllexport) void __stdcall VvfpStoryVillageReset(int game, int slot) {
 static int story_pick_island_event(int game, HWND owner);
 
 __declspec(dllexport) int __stdcall VvfpStoryPickIslandEvent(int game, HWND owner) {
-    return story_charged(game, owner, story_pick_island_event);
+    /* The tech points are read only where story_charged reads them: while the upgrades cost Tech Points. */
+    const ce_adapter *a = VvfpStoryEventPrice(game) != 0 ? ce_adapter_for(game) : NULL;
+    int before = a != NULL ? a->tech() : 0;
+    int done;
+    pl_begin(game);
+    done = story_charged(game, owner, story_pick_island_event);
+    if (done) {
+        pl_bought(before, a != NULL ? a->tech() : 0);       /* "Pick Island Event: on its way" */
+    } else if (story_charge_refusal[0] != '\0') {
+        pl_refused(story_charge_refusal);                    /* not enough tech points */
+    }
+    return done;
 }
 
 static int story_pick_island_event(int game, HWND owner) {
@@ -1490,6 +1515,8 @@ static int story_pick_island_event(int game, HWND owner) {
                         : "An island event is already queued and on its way.\n\n"
                           "It arrives shortly. Close this screen and wait for it to arrive.",
                     "Not right now", MB_OK | MB_ICONINFORMATION | MB_TOPMOST | MB_SETFOREGROUND);
+        pl_refused(game == 5 ? "An island event or a barrel of babies is already queued and on its way."
+                             : "An island event is already queued and on its way.");
         return 0;
     }
     if (last_failed_event != NULL) {
@@ -1521,6 +1548,8 @@ static int story_pick_island_event(int game, HWND owner) {
     settings = &chooser.settings[chosen];
     label_of(event, label, sizeof label);
     chooser_summary(chosen, summary, sizeof summary);
+    pl_chosen_event(game, event);
+    pl_chosen_settings(summary, chooser.buy_override[chosen]);
     wsprintfA(message,
               vvfp_tr("vvfp.story/vvfp_story_upgrades.story_pick_island_event.s6",
                       "Do you want to buy Pick Island Event (%s) for %s tech points?%s%s\r\n\r\nPress OK to confirm, or Cancel.",
@@ -1538,11 +1567,26 @@ static int story_pick_island_event(int game, HWND owner) {
         return 0;
     }
     /* The village may have moved on while the boxes were open. */
+    why[0] = '\0';
     possible_now = g->possible(event) || (settings->unlocked && oc_unlock_possible(game, event))
                    || (chooser.buy_override[chosen] && ov_possible(game, event, why, sizeof why));
     if (ce_armed || g->island_pending() || !possible_now || !arm_pick(game, event)) {
         MessageBoxA(owner, "That island event can not happen right now. No tech points have been deducted.",
                     "Origins Upgrades", MB_OK | MB_ICONINFORMATION | MB_TOPMOST | MB_SETFOREGROUND);
+        if (!possible_now) {
+            char needs[300], why_now[400];
+            if (chooser.buy_override[chosen] && why[0] != '\0') {
+                lstrcpynA(needs, why, (int)sizeof needs);
+                wsprintfA(why_now, "it can not happen right now, even with the override (%s)", needs);
+            } else {
+                lstrcpynA(needs, event_requires(event), (int)sizeof needs);
+                wsprintfA(why_now, "it can not happen right now (it needs %s)", needs);
+            }
+            pl_refused(why_now);
+        } else {
+            pl_refused(ce_armed || g->island_pending() ? "An island event is already queued and on its way."
+                                                       : "That island event can not happen right now.");
+        }
         return 0;
     }
     if (chooser.buy_override[chosen]) {
@@ -1759,6 +1803,12 @@ __declspec(dllexport) int __stdcall VvfpStoryProbeFastPick(const int *draws, con
 
 __declspec(dllexport) void __stdcall VvfpStoryProbeSetTick(DWORD tick) {
     test_tick = tick;
+}
+
+/* Where the picker leaves the row chosen (chooser.chosen): a test's DialogBoxParamA writes the row there and answers
+   IDOK, as the picker's OK does, so a whole Pick Island Event purchase runs without the window. */
+__declspec(dllexport) int *__stdcall VvfpStoryProbeChooserChosenAt(void) {
+    return &chooser.chosen;
 }
 
 __declspec(dllexport) int __stdcall VvfpStoryProbePending(int game) {
