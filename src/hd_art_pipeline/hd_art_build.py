@@ -131,6 +131,24 @@ class Upscaler:
             self._sessions[k] = ort.InferenceSession(model, opts, providers=providers)
         return self._sessions[k]
 
+    def _infer(self, k: int, x):
+        """Run one batch.  If the GPU runs out of memory, split the batch; a single plane that still fails runs
+        on the CPU.  Every plane is independent, so the result is the same either way."""
+        try:
+            return self.session(k).run(None, {"x": x})[0]
+        except Exception as e:  # onnxruntime raises its own RuntimeException type
+            if self.gpu is None:
+                raise
+            if len(x) > 1:
+                half = len(x) // 2
+                return np.concatenate([self._infer(k, x[:half]), self._infer(k, x[half:])])
+            print(f"  (GPU failed on one {x.shape[2]}x{x.shape[3]} plane, ran it on the CPU: {str(e)[:60]})", flush=True)
+            if ("cpu", k) not in self._sessions:
+                import onnxruntime as ort
+                self._sessions[("cpu", k)] = ort.InferenceSession(str(self.model_dir / MODEL_FILES[k]),
+                                                                 providers=["CPUExecutionProvider"])
+            return self._sessions[("cpu", k)].run(None, {"x": x})[0]
+
     @staticmethod
     def _tile_size(n: int) -> int:
         t = n + 2 * MODEL_OFFSET
@@ -153,7 +171,7 @@ class Upscaler:
                     x = np.stack([np.pad(planes[i], ((0, 0), (MODEL_OFFSET, th - h - MODEL_OFFSET),
                                                      (MODEL_OFFSET, tw - w - MODEL_OFFSET)), mode="edge")
                                   for i in group]).astype(np.float32)
-                    y = self.session(k).run(None, {"x": x})[0]
+                    y = self._infer(k, x)
                     for j, i in enumerate(group):
                         out[i] = np.clip(y[j, :, :h * k, :w * k], 0, 1)
             else:
@@ -173,7 +191,7 @@ class Upscaler:
         for s in range(0, len(tiles), BATCH):
             group = tiles[s:s + BATCH]
             x = np.stack([padded[:, j * step:j * step + t, i * step:i * step + t] for j, i in group])
-            y = self.session(k).run(None, {"x": x.astype(np.float32)})[0]
+            y = self._infer(k, x.astype(np.float32))
             m = TILE_MARGIN * k
             for (j, i), tile in zip(group, y):
                 res[:, j * step * k:(j + 1) * step * k, i * step * k:(i + 1) * step * k] = \
