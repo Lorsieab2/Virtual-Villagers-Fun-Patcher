@@ -45,6 +45,26 @@ python -u -m hd_art_pipeline.hd_art_build --game vv1 --source "<copy>" --out "<o
 
 The default is both scales, 2 and 4. Never point `--source` at a real game install: copy it first, because the vanilla folders are read-only for us.
 
+### On the GPU (DirectML)
+
+Add `--gpu <adapter number>`. This needs `onnxruntime-directml` plus `onnx` instead of plain `onnxruntime`. The two packages conflict, so keep them in a separate venv:
+
+```
+python -m venv <tools folder>\hd-venv-dml
+<tools folder>\hd-venv-dml\Scripts\python.exe -m pip install onnxruntime-directml onnx numpy scipy pillow
+<tools folder>\hd-venv-dml\Scripts\python.exe -u -m hd_art_pipeline.hd_art_build --game vv1 --source "<copy>" --out "<out>" --gpu 1
+```
+
+The stock model gives wrong pictures on DirectML, so `directml_safe_model()` rewrites it in memory before use. Both rewrites give identical numbers on the CPU:
+- Reshape `allowzero` is set to 0. DirectML refuses `allowzero=1`, and no shape here ever holds a 0.
+- The one constant negative Pad, a 6-pixel crop, becomes a Slice. DirectML computes negative pads wrongly: every pixel was off, with a mean error of 0.40.
+
+Checked on 2026-12-11 against the CPU output, on female heads 4x, two map tiles 2x and the arrow glow 2x:
+- The finished pictures differ by at most 1 step of 255.
+- No value is off by more than 1, so the cache is shared and the provider is not part of the cache key.
+
+Adapter numbers follow Windows' adapter order. Pick the discrete GPU; on the build machine that is adapter 1, and adapter 0 failed on a map tile. Each new input shape costs a one-time compile, so the first pictures of a run are slow.
+
 A rerun reuses everything in `<out>/cache` whose key still matches, so only changed pictures are made again. The cache key is sha256 of the source file's sha256, the model name, the scale, `PIPELINE_VERSION` and the layout (kind, cols, rows, glyph boxes, gutter, pad). Change `PIPELINE_VERSION` whenever the processing changes, and every picture is made again.
 
 Samples: `python scripts/hd_art_samples.py --images <copy>/Images --models <onnx folder> --out <folder>` (VV1 sample choices), and `scripts/hd_font_sample.py` for fonts.

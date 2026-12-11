@@ -129,3 +129,29 @@ def test_vv1_sheet_table_matches_the_engine_tables():
     assert t["ldwarialbold.png"][0] == "glyphs"
     assert t["MapX3Y3.jpg"][0] == "whole"
     assert t["MS_Button_01.png"][:3] == ("grid", 3, 1)
+
+
+def test_directml_safe_model_same_numbers_on_cpu(tmp_path):
+    """The DirectML rewrite (Reshape allowzero -> 0, negative Pad -> Slice) must not change any number."""
+    onnx = pytest.importorskip("onnx")
+    ort = pytest.importorskip("onnxruntime")
+    from onnx import TensorProto, helper, numpy_helper
+    pads = numpy_helper.from_array(np.array([0, 0, -2, -3, 0, 0, -1, -2], np.int64), "pads")
+    shape = numpy_helper.from_array(np.array([1, -1], np.int64), "shape")
+    g = helper.make_graph(
+        [helper.make_node("Pad", ["x", "pads"], ["c"], mode="constant"),
+         helper.make_node("Reshape", ["c", "shape"], ["y"], allowzero=1)],
+        "g", [helper.make_tensor_value_info("x", TensorProto.FLOAT, [1, 3, 9, 11])],
+        [helper.make_tensor_value_info("y", TensorProto.FLOAT, None)], [pads, shape])
+    m = helper.make_model(g, opset_imports=[helper.make_opsetid("", 20)])
+    m.ir_version = 10
+    path = tmp_path / "m.onnx"
+    onnx.save(m, str(path))
+    x = np.random.RandomState(0).rand(1, 3, 9, 11).astype(np.float32)
+    want = ort.InferenceSession(str(path), providers=["CPUExecutionProvider"]).run(None, {"x": x})[0]
+    safe = hb.directml_safe_model(path)
+    rewritten = onnx.load_from_string(safe)
+    assert [n.op_type for n in rewritten.graph.node] == ["Slice", "Reshape"]
+    got = ort.InferenceSession(safe, providers=["CPUExecutionProvider"]).run(None, {"x": x})[0]
+    assert got.shape == want.shape == (1, 3 * 6 * 6)
+    assert np.array_equal(got, want)

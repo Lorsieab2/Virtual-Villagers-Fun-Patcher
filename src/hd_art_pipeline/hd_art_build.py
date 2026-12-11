@@ -66,12 +66,51 @@ BATCH = 8
 
 # ----------------------------------------------------------------------------------------------- the model
 
+def directml_safe_model(path: Path) -> bytes:
+    """The model rewritten so DirectML runs it right; both rewrites give the same numbers on the CPU.
+    1. Reshape allowzero=1 -> 0: DirectML refuses allowzero, and no shape here ever holds a 0.
+    2. A Pad with constant negative pads (a crop) -> Slice: DirectML computes negative pads wrongly
+       (every pixel off, mean error 0.40).  After this, DirectML matches the CPU within 1.2e-6.
+    Needs the onnx package (GPU runs only)."""
+    import onnx
+    from onnx import helper, numpy_helper
+    m = onnx.load(str(path))
+    known = {i.name: numpy_helper.to_array(i) for i in m.graph.initializer}
+    known.update({n.output[0]: numpy_helper.to_array(n.attribute[0].t) for n in m.graph.node
+                  if n.op_type == "Constant" and n.attribute and n.attribute[0].name == "value"})
+    nodes = []
+    for n in m.graph.node:
+        if n.op_type == "Reshape":
+            for a in n.attribute:
+                if a.name == "allowzero":
+                    a.i = 0
+        pads = known.get(n.input[1]) if n.op_type == "Pad" and len(n.input) >= 2 else None
+        if pads is not None and (pads < 0).any():
+            if (pads > 0).any():
+                raise ValueError(f"{path.name}: {n.name} pads and crops at once")
+            r = len(pads) // 2
+            axes = [i for i in range(r) if pads[i] or pads[i + r]]
+            ends = [int(pads[i + r]) if pads[i + r] else np.iinfo(np.int64).max for i in axes]
+            for suffix, v in (("_s", [-int(pads[i]) for i in axes]), ("_e", ends), ("_a", axes)):
+                m.graph.initializer.append(numpy_helper.from_array(np.array(v, np.int64), n.name + suffix))
+            nodes.append(helper.make_node("Slice", [n.input[0], n.name + "_s", n.name + "_e", n.name + "_a"],
+                                          list(n.output), name=n.name + "_crop"))
+            continue
+        nodes.append(n)
+    del m.graph.node[:]
+    m.graph.node.extend(nodes)
+    return m.SerializeToString()
+
+
 class Upscaler:
     """The onnx sessions, made once per scale."""
 
-    def __init__(self, model_dir: Path, threads: int = 0):
+    def __init__(self, model_dir: Path, threads: int = 0, gpu: int | None = None):
+        """gpu: a DirectML adapter number (needs the onnxruntime-directml package); None: the CPU.  The same
+        model gives the same art either way, within float rounding (checked: see docs/wip/hd-art-pipeline.md)."""
         self.model_dir = Path(model_dir)
         self.threads = threads
+        self.gpu = gpu
         self._sessions = {}
 
     def session(self, k: int):
@@ -80,10 +119,16 @@ class Upscaler:
             opts = ort.SessionOptions()
             if self.threads:
                 opts.intra_op_num_threads = self.threads
+            providers = ["CPUExecutionProvider"]
+            if self.gpu is not None:
+                opts.enable_mem_pattern = False                     # DirectML needs these two
+                opts.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
+                providers = [("DmlExecutionProvider", {"device_id": self.gpu}), "CPUExecutionProvider"]
             path = self.model_dir / MODEL_FILES[k]
             if not path.is_file():
                 raise FileNotFoundError(f"model {MODEL_FILES[k]} is not in {self.model_dir}")
-            self._sessions[k] = ort.InferenceSession(str(path), opts, providers=["CPUExecutionProvider"])
+            model = str(path) if self.gpu is None else directml_safe_model(path)
+            self._sessions[k] = ort.InferenceSession(model, opts, providers=providers)
         return self._sessions[k]
 
     @staticmethod
@@ -507,6 +552,7 @@ def main(argv=None):
     ap.add_argument("--scales", type=int, nargs="+", default=[2, 4])
     ap.add_argument("--only", nargs="*", help="picture keys to build (default: all)")
     ap.add_argument("--threads", type=int, default=0)
+    ap.add_argument("--gpu", type=int, help="DirectML adapter number (onnxruntime-directml); default: the CPU")
     a = ap.parse_args(argv)
     if not a.models:
         ap.error("--models or HD_ART_MODELS is needed")
@@ -515,7 +561,7 @@ def main(argv=None):
     pics = config.pictures(a.source)
     if a.only:
         pics = [p for p in pics if p.key in a.only or Path(p.key).name in a.only]
-    up = Upscaler(a.models, a.threads)
+    up = Upscaler(a.models, a.threads, a.gpu)
     build_game(a.game, pics, a.scales, up, a.out, a.cache or a.out / "cache")
     if not a.only:
         print(json.dumps(summarize(a.out, a.game, a.scales), indent=1))
