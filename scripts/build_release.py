@@ -1131,10 +1131,14 @@ FILES = [
     "src/vv_how_to_use.py",
     "data/how_to_use.json",
     # The picture kit (copied byte for byte from the Fish & Plant Tycoon Fix Patcher): the Picture tab's styles, the
-    # AI 4K Filter's Strength and the "Sharp Picture.ini" text (the patcher and the GUI import styles).  Its Upscaled
-    # Art modules (studio, upscaled_art, waifu2x, and __main__) are not used and do not ship (the owner, 2026-12-09: "cancel them").
+    # AI 4K Filter's Strength and the "Sharp Picture.ini" text (the patcher and the GUI import styles).  HD Art (the
+    # LDW Ultimate HD Remaster, the owner, 2026-12-10) makes its 4x pictures at patch time with the kit's upscaler
+    # (upscaled_art, waifu2x) through vv_hd_art; the kit's studio and __main__ are not used and do not ship.
     "src/picture_kit/__init__.py",
     "src/picture_kit/styles.py",
+    "src/picture_kit/upscaled_art.py",
+    "src/picture_kit/waifu2x.py",
+    "src/vv_hd_art.py",
     # The Picture tab's live preview (kit v6, numpy optional: plain Python without it) and VV's hook for it, each
     # game's own Villager Details screen drawn from the player's game folder (read only).
     "src/picture_kit/filter_preview.py",

@@ -280,9 +280,9 @@ class PatchSettingsWindows(unittest.TestCase):
                     self.assertEqual((window["scales"], window["spinboxes"], window["fonts"]), (6, 3, 0))
                     self.assertEqual(len(window["ticks"]), 5)
                 elif key.endswith("_sharp_picture"):
-                    # the AI 4K Filter: bars or stretch, and the game's Strength slider (the owner, 2026-12-09); no
-                    # number box or font box
-                    self.assertEqual((window["scales"], window["spinboxes"], window["fonts"]), (1, 0, 0))
+                    # the AI 4K Filter: bars or stretch, and the game's Strength slider (the owner, 2026-12-09); HD
+                    # Art's HD Mix slider and its number box (2026-12-10); no font box
+                    self.assertEqual((window["scales"], window["spinboxes"], window["fonts"]), (2, 1, 0))
                 elif key.endswith("_skin_tones"):
                     # the Preferred skin tone list, Random inheritance's "Chance of random skin tone" slider and the
                     # three Twins and triplets sliders (the owner, 2026-12-08)

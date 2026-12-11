@@ -496,8 +496,61 @@ class HdArt(unittest.TestCase):
                     self.assertEqual(len(want), n)
                     self.assertEqual(pe.get_data(va - pe.OPTIONAL_HEADER.ImageBase, n), want, hex(va))
 
+    def test_4x_art_block_check_and_fix_plain(self) -> None:
+        # the shipped patcher has Pillow only: the plain check moves the same blocks the same way
+        import random
+        import vv_hd_art
+        w, h, k = 5, 6, vv_hd_art.K
+        src = bytearray([40, 40, 40, 255] * (w * h))
+        src[(0 * w + 4) * 4 + 3] = 0
+
+        def big(buf):
+            out = bytearray()
+            for y in range(h * k):
+                for x in range(w * k):
+                    i = ((y // k) * w + x // k) * 4
+                    out += buf[i:i + 4]
+            return bytes(out)
+
+        good = big(src)
+        fixed, off, after = vv_hd_art.check_and_fix_plain(w, h, bytes(src), good)
+        self.assertEqual((off, after), (0.0, 0.0))
+        self.assertIs(fixed, good)
+        bad = bytearray(good)
+        for y in range(4, 8):
+            for x in range(4, 8):
+                bad[(y * w * k + x) * 4:(y * w * k + x) * 4 + 3] = b"\xfa\xfa\xfa"
+        fixed, off, after = vv_hd_art.check_and_fix_plain(w, h, bytes(src), bytes(bad))
+        self.assertAlmostEqual(off, 1 / 30)
+        self.assertEqual(after, 0.0)
+        self.assertEqual(fixed[:4 * 4], bytes(bad[:4 * 4]))         # other blocks untouched
+        self.assertEqual(vv_hd_art.check_and_fix_plain(w, h, bytes(src), good[:-4])[:2], (None, 1.0))
+        with tempfile.TemporaryDirectory() as tmp:          # the skin tone copies are never upscaled
+            images = Path(tmp) / "Images"
+            images.mkdir()
+            for name in ("male_heads.png", "vvfp_skin_03_male_heads.png", "MapX0Y0.jpg", "notes.txt"):
+                (images / name).write_bytes(b"x")
+            self.assertEqual(set(vv_hd_art.pictures_of(Path(tmp))), {"images/male_heads.png", "images/mapx0y0.jpg"})
+        try:
+            import numpy as np
+        except ImportError:
+            return
+        rng = random.Random(7)
+        for _ in range(20):                                     # numpy and plain agree byte for byte
+            w, h = rng.randint(1, 6), rng.randint(1, 6)
+            s = bytes(rng.choice((0, 128, 255)) if i % 4 == 3 else rng.randrange(256) for i in range(w * h * 4))
+            a = bytes(rng.choice((0, 64, 255)) if i % 4 == 3 else rng.randrange(256) for i in range(w * h * 64))
+            want = vv_hd_art.check_and_fix(np.frombuffer(s, np.uint8).reshape(h, w, 4),
+                                           np.frombuffer(a, np.uint8).reshape(h * k, w * k, 4))
+            got = vv_hd_art.check_and_fix_plain(w, h, s, a)
+            self.assertEqual(got[1:], want[1:])
+            self.assertEqual(got[0], want[0].tobytes())
+
     def test_4x_art_block_check_and_fix(self) -> None:
-        import numpy as np
+        try:
+            import numpy as np
+        except ImportError:
+            self.skipTest("numpy is not installed (the plain check is tested above)")
         import vv_hd_art
         src = np.zeros((6, 5, 4), dtype=np.uint8)
         src[..., :3] = 40
@@ -516,12 +569,6 @@ class HdArt(unittest.TestCase):
         wrong, off, _after = vv_hd_art.check_and_fix(src, good[:20])
         self.assertIsNone(wrong)
         self.assertEqual(off, 1.0)
-        with tempfile.TemporaryDirectory() as tmp:          # the skin tone copies are never upscaled
-            images = Path(tmp) / "Images"
-            images.mkdir()
-            for name in ("male_heads.png", "vvfp_skin_03_male_heads.png", "MapX0Y0.jpg", "notes.txt"):
-                (images / name).write_bytes(b"x")
-            self.assertEqual(set(vv_hd_art.pictures_of(Path(tmp))), {"images/male_heads.png", "images/mapx0y0.jpg"})
 
     def test_skin_data_mask_and_tables(self) -> None:
         import vv_skin_tone_art as art

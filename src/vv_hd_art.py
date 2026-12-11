@@ -11,7 +11,8 @@ once, to the nearest value that does (so the game never fixes art while it runs)
 percent of its blocks off before that is not used at all (removed: the game draws it with the filter).  The skin
 tone copies (vv_skin_tone_art, "vvfp_skin_*") are never upscaled: HD tones its skin from masks and tone tables.
 
-Needs numpy and Pillow (HD Art is the owner's choice, off by default) and waifu2x (picture_kit.waifu2x.find_exe).
+Needs Pillow and waifu2x (picture_kit.waifu2x.find_exe); numpy only makes the check faster (check_and_fix_plain
+gives the same numbers without it, as the shipped patcher has Pillow only).
 """
 from __future__ import annotations
 
@@ -71,10 +72,67 @@ def check_and_fix(src, art):
     alpha = pa[..., 3:4]
     rgb = np.clip(pa[..., :3], 0, alpha)
     straight = np.where(alpha > 0, (rgb * 255 + alpha // 2) // np.maximum(alpha, 1), 0)
-    fixed = np.concatenate([straight, alpha], axis=-1).reshape(h * K, w * K, 4).astype(np.uint8)
+    moved = np.concatenate([straight, alpha], axis=-1).astype(np.uint8)
+    keep = art.reshape(h, K, w, K, 4)                   # blocks that did not move stay byte for byte
+    fixed = np.where(off[:, None, :, None, None], moved, keep).reshape(h * K, w * K, 4)
     _pa, avg2 = averages(fixed)
     after = float(((avg2 < lo) | (avg2 > hi)).any(axis=2).mean())
     return fixed, before, after
+
+
+def check_and_fix_plain(w: int, h: int, src: bytes, art: bytes):
+    """check_and_fix without numpy (the shipped patcher has Pillow only): straight RGBA bytes of the source (w x h)
+    and the 4x picture.  (fixed bytes -- `art` itself when nothing moved -- or None, share before, share after), the
+    same numbers as check_and_fix."""
+    aw = w * K
+    if len(src) != w * h * 4 or len(art) != aw * h * K * 4:
+        return None, 1.0, 1.0
+    if not w or not h:
+        return art, 0.0, 0.0
+
+    def premul(buf, i):
+        a = buf[i + 3]
+        return ((buf[i] * a + 127) // 255, (buf[i + 1] * a + 127) // 255, (buf[i + 2] * a + 127) // 255, a)
+
+    ps = [premul(src, i) for i in range(0, len(src), 4)]
+    bounds = []                                         # (lo, hi) per source pixel, premultiplied, +-UA_TOL
+    for y in range(h):
+        rows = [ps[min(max(y + d, 0), h - 1) * w:(min(max(y + d, 0), h - 1) + 1) * w] for d in (-1, 0, 1)]
+        for x in range(w):
+            near = [row[min(max(x + d, 0), w - 1)] for row in rows for d in (-1, 0, 1)]
+            bounds.append((tuple(min(p[c] for p in near) - UA_TOL for c in range(4)),
+                           tuple(max(p[c] for p in near) + UA_TOL for c in range(4))))
+
+    def block(buf, x, y):
+        px = [premul(buf, ((y * K + j) * aw + x * K + i) * 4) for j in range(K) for i in range(K)]
+        return px, tuple((sum(p[c] for p in px) + K * K // 2) // (K * K) for c in range(4))
+
+    def outside(avg, lo, hi):
+        return any(avg[c] < lo[c] or avg[c] > hi[c] for c in range(4))
+
+    off = []
+    for y in range(h):
+        for x in range(w):
+            lo, hi = bounds[y * w + x]
+            if outside(block(art, x, y)[1], lo, hi):
+                off.append((x, y))
+    before = len(off) / (w * h)
+    if not off:
+        return art, before, 0.0
+    fixed = bytearray(art)
+    for x, y in off:
+        lo, hi = bounds[y * w + x]
+        px, avg = block(art, x, y)
+        shift = [min(max(avg[c], lo[c]), hi[c]) - avg[c] for c in range(4)]
+        for n, p in enumerate(px):
+            a = min(max(p[3] + shift[3], 0), 255)
+            i = ((y * K + n // K) * aw + x * K + n % K) * 4
+            for c in range(3):
+                v = min(max(p[c] + shift[c], 0), 255, a)
+                fixed[i + c] = (v * 255 + a // 2) // a if a > 0 else 0
+            fixed[i + 3] = a
+    still = sum(1 for y in range(h) for x in range(w) if outside(block(fixed, x, y)[1], *bounds[y * w + x]))
+    return bytes(fixed), before, still / (w * h)
 
 
 def pictures_of(game_folder: Path) -> dict:
@@ -96,9 +154,12 @@ def pictures_of(game_folder: Path) -> dict:
 def make(game_folder: Path, out: Path, progress=None) -> dict:
     """Makes (or brings up to date) the 4x art of the patched game in `out`; returns a report: pictures, made, kept,
     fixed (blocks moved), skipped (names), seconds."""
-    import numpy as np
     from PIL import Image as PilImage
     from picture_kit import upscaled_art
+    try:
+        import numpy as np
+    except ImportError:                                 # the shipped patcher: Pillow only, the same numbers
+        np = None
     started = time.monotonic()
     out = Path(out)
     found = pictures_of(game_folder)
@@ -110,17 +171,27 @@ def make(game_folder: Path, out: Path, progress=None) -> dict:
         if name in reused and entry.get(CHECKED) == entry.get("sha256"):
             continue
         path = out / entry["file"]
-        src = np.asarray(PilImage.open(io.BytesIO(found[name])).convert("RGBA"))
-        art = np.asarray(PilImage.open(path).convert("RGBA"))
-        fixed, off, after = check_and_fix(src, art)
+        src_image = PilImage.open(io.BytesIO(found[name])).convert("RGBA")
+        art_image = PilImage.open(path).convert("RGBA")
+        if np is not None:
+            art = np.asarray(art_image)
+            fixed, off, after = check_and_fix(np.asarray(src_image), art)
+        elif art_image.size != (src_image.width * K, src_image.height * K):
+            fixed, off, after = None, 1.0, 1.0
+        else:
+            art = art_image.tobytes()
+            fixed, off, after = check_and_fix_plain(src_image.width, src_image.height, src_image.tobytes(), art)
         checked += 1
         if fixed is None or off * 100 > UA_MAX_BAD or after * 100 > UA_MAX_BAD:
             path.unlink(missing_ok=True)
             skipped.append(name)
             continue
         if fixed is not art:
-            fixed_blocks += int(round(off * src.shape[0] * src.shape[1]))
-            PilImage.fromarray(fixed, "RGBA").save(path, "PNG")
+            fixed_blocks += int(round(off * src_image.width * src_image.height))
+            if np is not None:
+                PilImage.fromarray(fixed, "RGBA").save(path, "PNG")
+            else:
+                PilImage.frombytes("RGBA", art_image.size, fixed).save(path, "PNG")
         entry[CHECKED] = entry["sha256"]
     for name in skipped:
         listing.pop(name, None)
