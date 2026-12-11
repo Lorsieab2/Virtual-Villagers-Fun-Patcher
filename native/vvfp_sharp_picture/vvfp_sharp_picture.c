@@ -273,6 +273,9 @@ void __stdcall VvfpSharpPictureTestUseModule(HMODULE module) {
 }
 #endif
 
+/* The HD shadow renderer (A New Home; OFF unless HDScale is set): hd_render.h. */
+#include "hd_render.h"
+
 /* Draws the game's last picture into the window with the kit and presents it (the kit's sp_show, with the test
    build's copy taken between drawing and presenting).  0: our device failed. */
 static int sp_draw(void) {
@@ -329,6 +332,9 @@ static int __cdecl sp_update_texture(void *texture, const void *rect, const void
     int result = g_update_texture(texture, rect, pixels, pitch);   /* SDL keeps a current picture, always */
     if (g_active && rect == NULL && pixels != NULL) {
         int y;
+        if (hd_take_frame(pixels, pitch)) {
+            return result;   /* HD draws this frame: no copy */
+        }
         if (g_picture == NULL) {
             g_picture = (unsigned char *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)g_frame_w * g_frame_h * 4);
         }
@@ -358,6 +364,9 @@ static int __cdecl sp_render_copy(void *renderer, void *texture, const void *fro
 static void __cdecl sp_render_present(void *renderer) {
     if (g_active) {
         int ok = 0;
+        if (hd_present()) {
+            return;   /* HD drew and presented the frame */
+        }
         __try {
             ok = sp_draw();
         } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -385,6 +394,7 @@ static void sp_read_settings(void) {
     }
     sp_style = sp_read_style(ini);
     sp_stretch = GetPrivateProfileIntW(L"Sharp Picture", L"Stretch", 0, ini) == 1;
+    hd_read_settings(ini);
 }
 
 static void sp_dpi_aware(void) {
@@ -465,6 +475,10 @@ void __stdcall VvfpStartup(int game, unsigned int shipped) {
     sp_set(frame_slots[2], (void *)sp_render_copy);
     sp_set(frame_slots[3], (void *)sp_render_present);
     g_installed = 1;
+    hd_start(game, module, sdl);
+#ifdef VVFP_TEST
+    hd_test_documents(module);
+#endif
 }
 
 BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID reserved) {

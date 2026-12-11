@@ -68,6 +68,14 @@ try {
     foreach ($entry in @("ed_step1", "ed_step2", "fit_rows", "fit_columns", "pixel_sharp")) {
         Invoke-Shader $entry "ps_3_0"
     }
+    # The HD shadow renderer's own shaders (native\vvfp_sharp_picture\hd_shaders.hlsl, VV's): hd_<entry>.h, g_hd_<entry>.
+    foreach ($entry in @(@("vs_draw", "vs_3_0"), @("ps_tex", "ps_3_0"), @("ps_color", "ps_3_0"), @("ps_box", "ps_3_0"))) {
+        & $fxc /nologo /T $entry[1] /E $entry[0] /O3 /Vn ("g_hd_" + $entry[0]) /Fh (Join-Path $work ("hd_" + $entry[0] + ".h")) `
+            (Join-Path $nativeRoot "hd_shaders.hlsl") | Out-Null
+        if ($LASTEXITCODE -ne 0) {
+            throw ("Shader compilation failed (" + $entry[0] + ").")
+        }
+    }
     Invoke-Build @() "vvfp_sharp_picture.def" (Join-Path $outputRoot "VVFP Sharp Picture.dll")
 
     # The TEST build: the same source compiled with VVFP_TEST, which adds the exports the harness uses (the last
