@@ -213,10 +213,70 @@ class PurchaseTests(unittest.TestCase):
                 self.assertEqual(v.buy(position), 0)
                 count, lines = logged(v.p)
                 self.assertEqual(count, 1)
-                self.assertTrue(lines.startswith("  Pick Island Event: not bought\n"
-                                                 f"  Event: {title_of(game, position)}\n"
-                                                 "  Reason: it can not happen right now (it needs "), lines)
-                self.assertTrue(lines.endswith(")\n" + END), lines)
+                needs = story_island_events.EVENTS[game][position]["requires"]
+                self.assertEqual(lines, "  Pick Island Event: not bought\n"
+                                        f"  Event: {title_of(game, position)}\n"
+                                        f"  Reason: It can not happen right now. It needs {needs}.\n" + END)
+
+
+@emulated
+class OriginsLockTests(unittest.TestCase):
+    """The Origins companion's own Island Event lock refuses the click before the picker opens
+    (native/shared/story_bridge.h vvfp_story_pick_clicked); it hands what its box said to VvfpStoryLogPickRefused."""
+
+    def test_a_click_the_island_event_lock_refuses_is_logged_not_bought(self):
+        for game, v in _villages():
+            with self.subTest(game=game):
+                text = v.p.alloc(256)
+                v.p.write(text, b"An island event is already on its way.\r\nWait for it to arrive.\0")
+                v.p.export("VvfpStoryLogPickRefused", v.n, text)
+                self.assertEqual(logged(v.p), (1, "  Pick Island Event: not bought\n"
+                                                  "  Reason: An island event is already on its way. Wait for it to "
+                                                  "arrive.\n" + END))
+                self.assertEqual(v.p.export("VvfpStoryProbeArmedSlot"), 0xFFFFFFFF, "nothing armed")
+
+    def test_nothing_is_logged_for_a_game_the_companion_is_not_installed_in(self):
+        if not have_stock("vv3"):
+            self.skipTest("stock executable not present")
+        proc = process("vv3")
+        text = proc.alloc(64)
+        proc.write(text, b"Not now.\0")
+        proc.export("VvfpStoryLogPickRefused", 3, text)
+        proc.export("VvfpStoryLogPickRefused", 9, text)
+        self.assertEqual(logged(proc)[0], 0)
+
+
+class ReasonWordingTests(unittest.TestCase):
+    """The owner's coordinator (2026-12-10): reasons read plainly, with no parentheses inside parentheses."""
+
+    @staticmethod
+    def _depth(text):
+        depth = deepest = 0
+        for c in text:
+            depth += c == "("
+            deepest = max(deepest, depth)
+            depth -= c == ")"
+        return deepest
+
+    def test_no_reason_nests_parentheses(self):
+        for game, events in story_island_events.EVENTS.items():
+            for e in events:
+                needs = e["requires"]
+                for reason in (f"It was due, but it could not happen then. It needs {needs}. "
+                               "The island event the game chose happened instead.",
+                               f"It can not happen right now. It needs {needs}."):
+                    with self.subTest(game=game, title=e["title"]):
+                        self.assertLessEqual(self._depth(reason), 1, reason)
+
+    def test_the_source_formats_are_plain_sentences(self):
+        text = (SOURCE / "story_pick_log.inc").read_text(encoding="utf-8")
+        main = (SOURCE / "vvfp_story_upgrades.c").read_text(encoding="utf-8")
+        self.assertIn('"  Reason: It was due, but it could not happen then. It needs %s. "', text)
+        self.assertIn('"  Reason: It did not happen within ten minutes.\\n"', text)
+        self.assertIn('"It can not happen right now. It needs %s."', main)
+        self.assertIn('"It can not happen right now, even with the override: %s."', main)
+        self.assertNotIn("when it was due (it needs", text)
+        self.assertNotIn('"it can not happen right now (it needs', main)
 
 
 @emulated
@@ -245,7 +305,7 @@ class AfterThePurchaseTests(unittest.TestCase):
                 proc = self._at_site(game, slot=slot, arm_tick=1000, tick=1000 + TEN_MINUTES + 1)
                 self.assertEqual(logged(proc), (1, "  Pick Island Event: cancelled\n"
                                                    f"  Event: {title_of(game, 0)}\n"
-                                                   "  Reason: it did not happen within ten minutes\n" + END))
+                                                   "  Reason: It did not happen within ten minutes.\n" + END))
 
     def test_vv1_vv2_a_lapsed_pick_is_logged_cancelled(self):
         for game, site, rand in (("vv1", 0x423818, 0x402F10), ("vv2", 0x42EF28, 0x4031A0)):
@@ -264,7 +324,7 @@ class AfterThePurchaseTests(unittest.TestCase):
                 proc.run(site, site + 5)
                 self.assertEqual(logged(proc), (1, "  Pick Island Event: cancelled\n"
                                                    f"  Event: {title_of(game, 0)}\n"
-                                                   "  Reason: it did not happen within ten minutes\n" + END))
+                                                   "  Reason: It did not happen within ten minutes.\n" + END))
                 proc.run(site, site + 5)
                 self.assertEqual(logged(proc)[0], 1, "once")
 
@@ -277,10 +337,11 @@ class AfterThePurchaseTests(unittest.TestCase):
                 proc = self._at_site(game, slot=slot, ok={slot: False})
                 count, lines = logged(proc)
                 self.assertEqual(count, 1)
-                self.assertTrue(lines.startswith("  Pick Island Event: could not happen\n"
-                                                 f"  Event: {title_of(game, 4)}\n"
-                                                 "  Reason: it could not happen when it was due (it needs "), lines)
-                self.assertTrue(lines.endswith("); the island event the game chose happened instead\n" + END), lines)
+                needs = story_island_events.EVENTS[game][4]["requires"]
+                self.assertEqual(lines, "  Pick Island Event: could not happen\n"
+                                        f"  Event: {title_of(game, 4)}\n"
+                                        f"  Reason: It was due, but it could not happen then. It needs {needs}. "
+                                        "The island event the game chose happened instead.\n" + END)
 
     def test_a_delivered_pick_writes_nothing_here(self):
         for game in SELECTORS:
@@ -334,6 +395,23 @@ class SourceTests(unittest.TestCase):
         self.assertIn("pl_undelivered(game, event)", refused)
         more = self._body("story_more_events.inc", "__declspec(dllexport) void __stdcall VvfpStoryMoreEventDone(")
         self.assertIn("pl_undelivered(game, &sm_event)", more)
+
+    def test_the_origins_lock_refusal_reaches_the_log(self):
+        bridge = (ROOT / "native" / "shared" / "story_bridge.h").read_text(encoding="utf-8")
+        body = bridge[bridge.index("static int vvfp_story_pick_clicked("):]
+        body = body[:body.index("\n}\n")]
+        locked = body[body.index("if (blocked_reason != NULL) {"):]
+        locked = locked[:locked.index("return 0;")]
+        self.assertIn('GetProcAddress(module, "VvfpStoryLogPickRefused")', locked)
+        self.assertIn("refused(game, blocked_reason);", locked)
+        self.assertLess(locked.index("MessageBoxA("), locked.index("refused(game, blocked_reason);"))
+        for name in ("vvfp_story_upgrades.def", "vvfp_story_upgrades_test.def"):
+            self.assertIn("VvfpStoryLogPickRefused=_VvfpStoryLogPickRefused@8", (SOURCE / name).read_text())
+        for path in ("vv1_origins_icons/vv1_origins_icons.c", "vv2_origins_icons/vv2_origins_icons.c",
+                     "vv3_full_mastery_candidate/vv3_full_mastery_candidate.c", "vv4_origins_icons/vv4_origins_icons.c",
+                     "vv5_task9_origins/vv5_task9_origins.c"):
+            with self.subTest(path=path):
+                self.assertIn("vvfp_story_pick_clicked(", (ROOT / "native" / path).read_text(encoding="utf-8"))
 
     def test_a_natural_pick_is_never_logged_as_the_players(self):
         for path, start in (("vvfp_story_upgrades.c", "static int drop_lapsed_pick(void) {"),

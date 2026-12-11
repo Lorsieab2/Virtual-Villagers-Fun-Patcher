@@ -205,6 +205,7 @@ EXPORTS
     VvfpStoryReviveFromGraves=_VvfpStoryReviveFromGraves@8
     VvfpStoryReviveOffered=_VvfpStoryReviveOffered@4
     VvfpStoryRevivePrice=_VvfpStoryRevivePrice@4
+    VvfpStoryLogPickRefused=_VvfpStoryLogPickRefused@8
     VvfpStoryProbeReviveLoad=_VvfpStoryProbeReviveLoad@12
     VvfpStoryProbeReviveRow=_VvfpStoryProbeReviveRow@16
     VvfpStoryProbeReviveBuy=_VvfpStoryProbeReviveBuy@8
@@ -424,6 +425,7 @@ EXPORTS
     VvfpStoryReviveFromGraves=_VvfpStoryReviveFromGraves@8
     VvfpStoryReviveOffered=_VvfpStoryReviveOffered@4
     VvfpStoryRevivePrice=_VvfpStoryRevivePrice@4
+    VvfpStoryLogPickRefused=_VvfpStoryLogPickRefused@8
     VvfpStoryProbeReviveLoad=_VvfpStoryProbeReviveLoad@12
     VvfpStoryProbeReviveRow=_VvfpStoryProbeReviveRow@16
     VvfpStoryProbeReviveBuy=_VvfpStoryProbeReviveBuy@8

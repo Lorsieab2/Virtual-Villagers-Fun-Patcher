@@ -1575,12 +1575,16 @@ static int story_pick_island_event(int game, HWND owner) {
                     "Origins Upgrades", MB_OK | MB_ICONINFORMATION | MB_TOPMOST | MB_SETFOREGROUND);
         if (!possible_now) {
             char needs[300], why_now[400];
+            int k;
             if (chooser.buy_override[chosen] && why[0] != '\0') {
                 lstrcpynA(needs, why, (int)sizeof needs);
-                wsprintfA(why_now, "it can not happen right now, even with the override (%s)", needs);
+                for (k = lstrlenA(needs); k > 0 && needs[k - 1] == '.'; --k) {
+                    needs[k - 1] = '\0';
+                }
+                wsprintfA(why_now, "It can not happen right now, even with the override: %s.", needs);
             } else {
                 lstrcpynA(needs, event_requires(event), (int)sizeof needs);
-                wsprintfA(why_now, "it can not happen right now (it needs %s)", needs);
+                wsprintfA(why_now, "It can not happen right now. It needs %s.", needs);
             }
             pl_refused(why_now);
         } else {

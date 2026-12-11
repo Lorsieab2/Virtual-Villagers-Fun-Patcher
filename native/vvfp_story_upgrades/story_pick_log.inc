@@ -30,13 +30,14 @@
      cancelled"):
            Pick Island Event: cancelled
            Event: The Strange Berries
-           Reason: it did not happen within ten minutes
+           Reason: It did not happen within ten minutes.
            Changed by: Pick Island Event
 
      Could not happen (bought, due, and the event's own condition no longer held: the game's own choice ran):
            Pick Island Event: could not happen
            Event: The Strange Berries
-           Reason: it could not happen when it was due (it needs ...); the island event the game chose happened instead
+           Reason: It was due, but it could not happen then. It needs ... The island event the game chose happened
+                   instead.
            Changed by: Pick Island Event
 
    Nothing is written for what did not happen: the player closing the picker or answering Cancel (nothing was bought
@@ -103,19 +104,26 @@ static void pl_write(int game, const char *what, const char *title, const char *
     (void)vv_change_log_village(game, VV_KIND_VILLAGE, lines);
 }
 
-/* "  Reason: <why>\n", the reason on one line (a message box's line breaks become spaces). */
+/* "  Reason: <why>\n", the reason on one line as a sentence: a message box's line breaks become spaces, the first
+   letter a capital, a full stop at the end. */
 static void pl_reason_line(const char *why, char *out, int size) {
-    int i, n;
-    n = wsprintfA(out, "  Reason: ");
-    for (i = 0; why != NULL && why[i] != '\0' && n + 2 < size; ++i) {
+    int i, n, start;
+    start = n = wsprintfA(out, "  Reason: ");
+    for (i = 0; why != NULL && why[i] != '\0' && n + 3 < size; ++i) {
         char c = why[i] == '\r' || why[i] == '\n' || why[i] == '\t' ? ' ' : why[i];
         if (c == ' ' && out[n - 1] == ' ') {
             continue;
         }
         out[n++] = c;
     }
-    while (n > 0 && out[n - 1] == ' ') {
+    while (n > start && out[n - 1] == ' ') {
         --n;
+    }
+    if (n > start && out[start] >= 'a' && out[start] <= 'z') {
+        out[start] = (char)(out[start] - 'a' + 'A');
+    }
+    if (n > start && out[n - 1] != '.' && out[n - 1] != '!' && out[n - 1] != '?') {
+        out[n++] = '.';
     }
     out[n++] = '\n';
     out[n] = '\0';
@@ -196,7 +204,7 @@ static void pl_lapsed(int game, const story_event *e) {
         return;
     }
     pl_title_of(game, e, title, (int)sizeof title);
-    pl_write(game, "cancelled", title, "  Reason: it did not happen within ten minutes\n");
+    pl_write(game, "cancelled", title, "  Reason: It did not happen within ten minutes.\n");
 }
 
 /* A bought pick that was due but could not happen (the selector's own condition; More Island Events' draw). */
@@ -207,9 +215,19 @@ static void pl_undelivered(int game, const story_event *e) {
     }
     pl_title_of(game, e, title, (int)sizeof title);
     lstrcpynA(needs, event_requires(e), (int)sizeof needs);
-    wsprintfA(reason, "  Reason: it could not happen when it was due (it needs %s); "
-                      "the island event the game chose happened instead\n", needs);
+    wsprintfA(reason, "  Reason: It was due, but it could not happen then. It needs %s. "
+                      "The island event the game chose happened instead.\n", needs);
     pl_write(game, "could not happen", title, reason);
+}
+
+/* Refused before the picker opened, by the Origins companion's own Island Event lock (native/shared/story_bridge.h
+   vvfp_story_pick_clicked): `reason` is what its box told the player. */
+__declspec(dllexport) void __stdcall VvfpStoryLogPickRefused(int game, const char *reason) {
+    if (game < 1 || game > 5 || !story_installed(game)) {
+        return;
+    }
+    pl_begin(game);
+    pl_refused(reason);
 }
 
 #ifdef VVFP_TEST
