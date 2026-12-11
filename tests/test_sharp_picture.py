@@ -396,6 +396,13 @@ class TheDll(unittest.TestCase):
         # Upscaled Art is not started (the owner, 2026-12-09: "cancel them")
         self.assertNotIn("sp_start_upscaled_art(", text)
         self.assertNotIn("upscaled_art.h", text)
+        # v1.35.103's upload and device (the owner, 2026-12-11: the released filter "had great speed"; only the
+        # Strength is new): the picture goes straight into the frame texture in SDL_UpdateTexture, one copy, and
+        # Direct3D 9Ex comes only from the d3d9.dll SDL already loaded
+        update = text[text.index("static int __cdecl sp_update_texture("):]
+        self.assertIn("sp_upload(pixels, pitch)", update[:update.index("\n}\n")])
+        self.assertNotIn("g_picture", text)
+        self.assertIn('GetModuleHandleW(L"d3d9.dll")', text)
         kit = (ROOT / "native" / "common" / "sharp_picture.h").read_text(encoding="utf-8")
         self.assertIn('GetModuleHandleW(L"d3d9.dll")', kit)
         self.assertIn("D3DCREATE_FPU_PRESERVE", kit)
