@@ -72,7 +72,7 @@ Notes:
 
 ## Open CI items
 
-- CI passed on c8e1813e0 (no-numpy HD Art; the release list) and on 4a23b2939 (the skin files' names and folder).
+- CI passed on c8e1813e0 (no-numpy HD Art; the release list) on 4a23b2939 (the skin files' names and folder) and on e3368c1c3 (the check's int32 memory fix).
 - The all-or-none emulator cases skip locally (no stock inputs in the worktree); CI runs them.
 
 ## Waiting on FP's kit (picture kit 8.0-pre)
