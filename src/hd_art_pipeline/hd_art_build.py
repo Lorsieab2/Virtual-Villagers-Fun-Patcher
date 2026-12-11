@@ -1,6 +1,7 @@
 """Offline HD art builder: waifu2x swin_unet "art" 2x and 4x for every picture a game loads (developer tool).
 
-Game-agnostic.  A game config (vv1_config.py) lists its pictures and how each is cut:
+Game-agnostic: this file imports nothing of any patcher.  A game config (any module with pictures(source) ->
+list of Picture, e.g. vv1_config.py; see docs/wip/hd-art-pipeline.md) lists its pictures and how each is cut:
   * "whole":  one picture, upscaled whole (tiled for big pictures);
   * "grid":   a sprite sheet of cols x rows equal cells (the engine's integer cut); every cell is upscaled on its
               own, padded only with its own edge pixels, so nothing bleeds from one cell into the next;
@@ -495,7 +496,10 @@ def summarize(out_dir: Path, game: str, scales) -> dict:
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--game", required=True, help="vv1")
+    ap.add_argument("--game", required=True,
+                    help="a short game name; its config is the module --config, default "
+                         "hd_art_pipeline.<game>_config")
+    ap.add_argument("--config", help="the config module (anything importable with a pictures(source) function)")
     ap.add_argument("--source", required=True, type=Path, help="a COPY of the game's folder (has Images/)")
     ap.add_argument("--out", required=True, type=Path)
     ap.add_argument("--cache", type=Path, help="default: <out>/cache")
@@ -506,10 +510,9 @@ def main(argv=None):
     a = ap.parse_args(argv)
     if not a.models:
         ap.error("--models or HD_ART_MODELS is needed")
-    if a.game != "vv1":
-        ap.error("only vv1 has a config so far")
-    from hd_art_pipeline import vv1_config
-    pics = vv1_config.pictures(a.source)
+    import importlib
+    config = importlib.import_module(a.config or f"hd_art_pipeline.{a.game}_config")
+    pics = config.pictures(a.source)
     if a.only:
         pics = [p for p in pics if p.key in a.only or Path(p.key).name in a.only]
     up = Upscaler(a.models, a.threads)
