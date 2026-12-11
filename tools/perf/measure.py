@@ -39,6 +39,7 @@ ap.add_argument("--full", action="store_true")
 ap.add_argument("--keys", default="")
 ap.add_argument("--gap", type=float, default=3.0)
 ap.add_argument("--shots", action="store_true")
+ap.add_argument("--settle", type=float, default=0.0, help="seconds to wait after the window opens (loading)")
 ap.add_argument("--keep-size", action="store_true", help="leave the window as the game opened it (full screen too)")
 args = ap.parse_args()
 keys = [k for k in args.keys.split(",") if k]
@@ -78,6 +79,44 @@ def cpu_seconds(handle):
     c, e, k, u = FILETIME(), FILETIME(), FILETIME(), FILETIME()
     k32.GetProcessTimes(handle, ctypes.byref(c), ctypes.byref(e), ctypes.byref(k), ctypes.byref(u))
     return ((k.hi << 32 | k.lo) + (u.hi << 32 | u.lo)) / 1e7
+
+
+class PMC(ctypes.Structure):   # PROCESS_MEMORY_COUNTERS_EX
+    _fields_ = [("cb", wt.DWORD), ("faults", wt.DWORD), ("peak_ws", ctypes.c_size_t), ("ws", ctypes.c_size_t),
+                ("a", ctypes.c_size_t), ("b", ctypes.c_size_t), ("c", ctypes.c_size_t), ("d", ctypes.c_size_t),
+                ("pagefile", ctypes.c_size_t), ("peak_pagefile", ctypes.c_size_t), ("private", ctypes.c_size_t)]
+
+
+class IOC(ctypes.Structure):   # IO_COUNTERS
+    _fields_ = [(n, ctypes.c_uint64) for n in ("r_ops", "w_ops", "o_ops", "r_bytes", "w_bytes", "o_bytes")]
+
+
+def memory_mb(handle):
+    """Working set, peak working set and private bytes (RAM), in MB."""
+    m = PMC()
+    m.cb = ctypes.sizeof(m)
+    ctypes.WinDLL("psapi").GetProcessMemoryInfo(handle, ctypes.byref(m), m.cb)
+    return {"ws": m.ws / 2**20, "peak_ws": m.peak_ws / 2**20, "private": m.private / 2**20}
+
+
+def io_counters(handle):
+    c = IOC()
+    k32.GetProcessIoCounters(handle, ctypes.byref(c))
+    return c
+
+
+def vram_mb(pid):
+    """The process's dedicated and shared GPU memory (performance counters), in MB; None when unreadable."""
+    cmd = ("$s = (Get-Counter -Counter '\\GPU Process Memory(pid_%d_*)\\Dedicated Usage',"
+           "'\\GPU Process Memory(pid_%d_*)\\Shared Usage' -ErrorAction SilentlyContinue).CounterSamples; "
+           "'{0} {1}' -f ($s | ? Path -like '*dedicated*' | Measure-Object CookedValue -Sum).Sum, "
+           "($s | ? Path -like '*shared*' | Measure-Object CookedValue -Sum).Sum") % (pid, pid)
+    try:
+        out = subprocess.run(["powershell", "-NoProfile", "-Command", cmd], capture_output=True, text=True,
+                             timeout=90).stdout.split()
+        return {"dedicated": float(out[0]) / 2**20, "shared": float(out[1]) / 2**20}
+    except Exception:   # noqa: BLE001
+        return None
 
 
 def qpc_ms():
@@ -193,6 +232,8 @@ class Grabber:
     def save(self, path):
         from PIL import Image   # only for --shots
         w, h = self._full()
+        if w <= 0 or h <= 0:   # minimized: no picture to save
+            return
         data = (ctypes.c_uint8 * (w * h * 4))()
         g32.GetBitmapBits(self.bmp, w * h * 4, data)
         Image.frombuffer("RGBX", (w, h), bytes(data), "raw", "BGRX", 0, 1).convert("RGB").save(path)
@@ -222,19 +263,21 @@ def stats(values):
             "p99": values[min(len(values) - 1, int(len(values) * 0.99))], "max": values[-1]}
 
 
+t_start = time.perf_counter()
 proc = subprocess.Popen([args.exe], cwd=os.path.dirname(os.path.abspath(args.exe)))
 pid = proc.pid
 result = {"exe": os.path.basename(args.exe), "full": args.full}
 hwnd = None
 try:
-    for _ in range(900):
+    for _ in range(6000):   # a start can take minutes (a new exe's virus scan, a busy PC)
         hwnd = find_window(pid)
         if hwnd:
             break
         time.sleep(0.1)
     if not hwnd:
         raise SystemExit("no window")
-    time.sleep(2.0)
+    result["window_after_s"] = time.perf_counter() - t_start
+    time.sleep(2.0 + args.settle)
     wr, cr = wt.RECT(), wt.RECT()
     u32.GetWindowRect(hwnd, ctypes.byref(wr))
     u32.GetClientRect(hwnd, ctypes.byref(cr))
@@ -267,6 +310,7 @@ try:
                f"-SampleInterval 1 -MaxSamples {n_samples} -ErrorAction SilentlyContinue; "
                "$x | ForEach-Object { ($_.CounterSamples | Measure-Object CookedValue -Sum).Sum }")
     gpu_proc = subprocess.Popen(["powershell", "-NoProfile", "-Command", gpu_cmd], stdout=subprocess.PIPE, text=True)
+    result["memory_mb_start"], io0 = memory_mb(h), io_counters(h)
     c0, w0, q0 = cpu_seconds(h), time.perf_counter(), qpc_ms()
     t_end, next_key, ki = w0 + args.seconds, w0 + args.gap, 0
     key_events, shot_at = [], None
@@ -277,6 +321,9 @@ try:
             result["exited_early"] = {"code": proc.returncode, "after_key": ki}
             break
         if ki < len(keys) and time.perf_counter() >= next_key:
+            if args.shots and shot_at:   # behind schedule: the last key's picture before the next key
+                grab.save(args.out + f".k{ki}_{keys[ki - 1]}.png".replace(":", "_"))
+                shot_at = None
             before = grab.small_picture()
             tk = post_key(hwnd, keys[ki])
             seen = None
@@ -295,6 +342,11 @@ try:
     c1, w1 = cpu_seconds(h), time.perf_counter()
     result["cpu_pct_of_one_core"] = 100.0 * (c1 - c0) / (w1 - w0)
     result["wall_s"] = w1 - w0
+    io1 = io_counters(h)
+    result["memory_mb_end"] = memory_mb(h)
+    result["disk_mb"] = {"read": (io1.r_bytes - io0.r_bytes) / 2**20, "written": (io1.w_bytes - io0.w_bytes) / 2**20,
+                         "read_ops": io1.r_ops - io0.r_ops, "write_ops": io1.w_ops - io0.w_ops}
+    result["vram_mb_end"] = vram_mb(pid)
     try:
         gout = gpu_proc.communicate(timeout=30)[0]
         gv = [float(v) for v in gout.split() if v.replace(".", "", 1).isdigit()]
