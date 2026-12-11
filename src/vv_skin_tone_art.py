@@ -996,8 +996,14 @@ def write_tone_sheets(game: int, images: Path, out: Path, edits=None, tones=None
 # 0..255, soft cuts and VV4's bald-crown shares included) and, per tone, a per-cell table of the game's colour ->
 # the toned colour (at a whole share).  The renderer that reads them is the kit's to come; nothing installs these.
 
-def hd_mask_name(name: str) -> str:
-    return f"vvfp_skinmask_{name}"
+def hd_sheet(name: str) -> str:
+    """The kit's <sheet> of a sheet: its 4x art file's name without ".png" (the listing key's last part, lower case,
+    the game's extension kept: "male_heads.png" for Images\\Male_Heads.png, whose art is images\\male_heads.png.png)."""
+    return name.replace("\\", "/").split("/")[-1].lower()
+
+
+def hd_mask_name(sheet: str) -> str:
+    return f"hd_mask_{hd_sheet(sheet)}.png"
 
 
 def hd_skin_data(game: int, spec: dict, sheet, edits=None, tones=None):
@@ -1038,12 +1044,12 @@ def hd_skin_data(game: int, spec: dict, sheet, edits=None, tones=None):
     return share, tables
 
 
-def hd_lut_name(tone: int, name: str) -> str:
-    return f"hd_lut_{tone:02d}_{name}"
+def hd_lut_name(tone: int, sheet: str) -> str:
+    return f"hd_lut_{tone:02d}_{hd_sheet(sheet)}.png"
 
 
-def hd_cells_name(name: str) -> str:
-    return f"hd_cells_{Path(name).stem}.txt"
+def hd_cells_name(sheet: str) -> str:
+    return f"hd_cells_{hd_sheet(sheet)}.txt"
 
 
 def luminance(r: int, g: int, b: int) -> int:
@@ -1095,10 +1101,13 @@ def write_hd_skin_data(game: int, images: Path, out: Path, edits=None, tones=Non
     """HD's skin data (the picture kit's mask + tone-LUT shader; the format fixed with the Fish & Plant Tycoon Fix
     Patcher, 2026-12-10) of every sheet of `game` found in `images`, into `out` (the game's "Upscaled Art"): per sheet
     the 1x mask (hd_mask_name: the share 0..255 in r = g = b = a) and "hd_cells_<sheet>.txt" ("cw ch"); per tone and
-    sheet "hd_lut_NN_<sheet>.png" (256 wide, one row per cell, the toned color at each source luminance).  Returns
-    the names written."""
+    sheet "hd_lut_NN_<sheet>.png" (256 wide, one row per cell, the toned color at each source luminance).  The kit
+    looks for them beside <sheet>'s 4x art ("images/<sheet>.png", picture_kit.upscaled_art's listing key + ".png"),
+    so they go in `out`/images, <sheet> being hd_sheet of the game's own file name.  Returns the paths written,
+    relative to `out` ("/" separators)."""
     images, out = Path(images), Path(out)
-    out.mkdir(parents=True, exist_ok=True)
+    folder = out / "images"
+    folder.mkdir(parents=True, exist_ok=True)
     written = []
     for spec in sheets_of(game):
         source = _find(images, spec["name"])
@@ -1106,14 +1115,14 @@ def write_hd_skin_data(game: int, images: Path, out: Path, edits=None, tones=Non
             continue
         sheet = read_rgba(source)
         share, tables = hd_skin_data(game, spec, sheet, edits, tones)
-        write_rgba(out / hd_mask_name(spec["name"]), sheet[0], sheet[1], [(s, s, s, s) for s in share])
-        (out / hd_cells_name(spec["name"])).write_text(f"{spec['cell'][0]} {spec['cell'][1]}", encoding="ascii")
-        written += [hd_mask_name(spec["name"]), hd_cells_name(spec["name"])]
+        name = source.name
+        write_rgba(folder / hd_mask_name(name), sheet[0], sheet[1], [(s, s, s, s) for s in share])
+        (folder / hd_cells_name(name)).write_text(f"{spec['cell'][0]} {spec['cell'][1]}", encoding="ascii")
+        written += [hd_mask_name(name), hd_cells_name(name)]
         for tone, rows in hd_luts(spec, sheet, tables).items():
-            name = hd_lut_name(tone, spec["name"])
-            write_rgba(out / name, 256, len(rows), [c + (255,) for row in rows for c in row])
-            written.append(name)
-    return written
+            write_rgba(folder / hd_lut_name(tone, name), 256, len(rows), [c + (255,) for row in rows for c in row])
+            written.append(hd_lut_name(tone, name))
+    return ["images/" + n for n in written]
 
 
 # ---- at patch time (vv_fun_patcher._write_skin_tone_sheets) --------------------------------------------------

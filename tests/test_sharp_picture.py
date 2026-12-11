@@ -612,11 +612,22 @@ class HdArt(unittest.TestCase):
             (Path(tmp) / "edits" / "carrying").mkdir(parents=True)
             art.write_rgba(Path(tmp) / "edits" / "carrying" / "mask.png", 4, 2, layer)
             names = art.write_hd_skin_data(1, images, out, [Path(tmp) / "edits"], tones=[3])
-            self.assertEqual(sorted(names), ["hd_cells_carrying.txt", "hd_lut_03_carrying.png",
-                                             "vvfp_skinmask_carrying.png"])
-            self.assertEqual((out / "hd_cells_carrying.txt").read_text(), f"{spec_c['cell'][0]} {spec_c['cell'][1]}")
-            w, h, _ = art.read_rgba(out / "hd_lut_03_carrying.png")
+            # the kit's contract: beside <sheet>'s 4x art (listing key "images/carrying.png", file key + ".png"),
+            # <sheet> = that file's name without ".png"
+            from picture_kit import upscaled_art
+            art_file = upscaled_art.key("images/carrying.png") + ".png"
+            folder, sheet = art_file.rsplit("/", 1)[0], art_file.rsplit("/", 1)[1][:-len(".png")]
+            self.assertEqual(art.hd_mask_name("Carrying.png"), f"hd_mask_{sheet}.png")
+            self.assertEqual(sorted(names), [f"{folder}/hd_cells_{sheet}.txt", f"{folder}/hd_lut_03_{sheet}.png",
+                                             f"{folder}/hd_mask_{sheet}.png"])
+            self.assertTrue(all((out / n).is_file() for n in names))
+            self.assertEqual((out / folder / f"hd_cells_{sheet}.txt").read_text(),
+                             f"{spec_c['cell'][0]} {spec_c['cell'][1]}")
+            w, h, _ = art.read_rgba(out / folder / f"hd_lut_03_{sheet}.png")
             self.assertEqual((w, h), (256, 1))
+            w, h, mask = art.read_rgba(out / folder / f"hd_mask_{sheet}.png")
+            self.assertEqual((w, h), (4, 2))
+            self.assertTrue(all(p[0] == p[1] == p[2] == p[3] for p in mask))
 
 
 def _frame_calls_imports(pe: pefile.PE, frame: int, names: list[str]) -> bool:
