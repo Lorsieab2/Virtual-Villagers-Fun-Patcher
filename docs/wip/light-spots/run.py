@@ -1,0 +1,152 @@
+"""Light spots, VV1-VV5 heads: hair first, then a learned skin/hair/eye/lip/line classifier proposes every untoned
+light face pixel.
+    python -B run.py <repo> <out dir> [game ...]
+Writes <out>/<game>_<stem>.npz (add, hold), <out>/list.txt, <out>/report.txt (held-out accuracy, confusion)."""
+import sys
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+from scipy import ndimage
+
+repo, outd = Path(sys.argv[1]).resolve(), Path(sys.argv[2])
+only = set(sys.argv[3:])
+for p in ("src", "scripts", "tests"):
+    sys.path.insert(0, str(repo / p))
+import skin_pixel_classifier as K  # noqa: E402
+import skin_release_gate as G  # noqa: E402
+import skin_marks_audit as M  # noqa: E402
+import vv_skin_tone_art as art  # noqa: E402
+import skin_gate_lips_2026_12_10 as LIPS  # noqa: E402
+import skin_gate_eyes_vv123_2026_12_10 as Y  # noqa: E402
+
+G.S.IMAGES = repo / "research" / "game-images"
+M.S.IMAGES = G.S.IMAGES
+MARKS = repo / "assets" / "skin_tones" / "owner_edits"
+outd.mkdir(parents=True, exist_ok=True)
+LIGHT_L = 0.45      # lighter than this, an untoned pixel shows as a light spot on Ebony
+rng = np.random.default_rng(20261211)
+
+
+def protect(g, stem, a):
+    """Every eye-white rule of the repo, the owner's OUT list and UNTONE (the same guard as the sweep)."""
+    import skin_gate_forehead_2026_12_08 as FH
+    shape = a.shape[:2]
+    out = np.zeros(shape, bool)
+    op = a[..., 3] > 0
+    lc = G.S.lab(a)
+    spec = next(s for s in art.sheets_of(int(g[2])) if Path(s["name"]).stem == stem)
+    cw, ch = spec["cell"]
+    for y0 in range(0, shape[0] - ch + 1, ch):
+        for x0 in range(0, shape[1] - cw + 1, cw):
+            s = (slice(y0, y0 + ch), slice(x0, x0 + cw))
+            out[s] |= M.eye_whites(lc[s], op[s], big=cw >= 80)
+    if g in ("vv1", "vv2", "vv3"):
+        import skin_head_sweep as HS
+        import test_skin_head_sweep as THS
+        out |= HS.eye_whites(lc, op) & ~THS.owner_skin(g, stem, shape)
+    else:
+        import skin_vv45_heads_full as F45
+        out |= F45.eye_whites(lc, op, F45.BIG_PUPIL_MAX if stem.startswith("BigHeads") else F45.PUPIL_MAX)
+    try:
+        out |= FH.release_eye_whites(int(g[2]), stem, a)
+    except Exception:  # noqa: BLE001
+        pass
+    import test_skin_gate_owner_heads as TO
+    for gg, s, r, f, px in TO.OUT:
+        if (f"vv{gg}", s) == (g, stem):
+            for y, x in px:
+                out[r * 65 + y, f * 40 + x] = True
+    out |= LIPS.pixels(Y.UNTONE, g, stem, shape)
+    return out
+
+
+per_game = {}
+for gi in range(1, 6):
+    g = f"vv{gi}"
+    if only and g not in only:
+        continue
+    tr_X, tr_y, te_X, te_y, cands = [], [], [], [], []
+    for spec in art.sheets_of(gi):
+        if spec["kind"] != "heads":
+            continue
+        stem = Path(spec["name"]).stem
+        if not (MARKS / g / stem / "mask.png").exists():
+            continue
+        try:
+            a = G.stock(g, stem).astype(np.uint8)
+        except Exception:  # noqa: BLE001
+            continue
+        mask = np.array(Image.open(MARKS / g / stem / "mask.png").convert("RGBA"))[..., 3] > 0
+        guard = protect(g, stem, a)
+        lips = LIPS.pixels(LIPS.LIPS, g, stem, mask.shape)
+        cw, ch = spec["cell"]
+        for r in range(a.shape[0] // ch):
+            for f in range(a.shape[1] // cw):
+                sl = (slice(r * ch, (r + 1) * ch), slice(f * cw, (f + 1) * cw))
+                rgba = a[sl]
+                op = rgba[..., 3] > 0
+                skin = mask[sl] & op
+                if skin.sum() < 20:
+                    continue
+                eyes = guard[sl] & op
+                X, mass, shape = K.features(rgba, skin, eyes)
+                L = X[..., 0]
+                strong = shape & (X[..., K.FEATURES.index("palette_dist")] < 0.03)
+                y = K.labels(op, skin, mass, L, eyes=eyes, lips=lips[sl], hair_shape=strong)
+                # training / held-out samples: up to 80 pixels per class per frame
+                test = r % 3 == 0
+                for c in range(len(K.NAMES)):
+                    idx = np.flatnonzero(y.ravel() == c)
+                    if len(idx) > 80:
+                        idx = rng.choice(idx, 80, replace=False)
+                    (te_X if test else tr_X).append(X.reshape(-1, X.shape[-1])[idx])
+                    (te_y if test else tr_y).append(np.full(len(idx), c, np.int8))
+                # candidates: untoned light pixels in the face, joined to the skin, never an eye or a lip
+                face = ndimage.binary_dilation(K.face_hull(skin), K.N8)
+                light = op & ~skin & (L >= LIGHT_L) & face & ~eyes & ~lips[sl]
+                comp, n = ndimage.label(light, K.N8)
+                if not n:
+                    continue
+                ok = np.zeros(n + 1, bool)
+                ok[np.unique(comp[light & ndimage.binary_dilation(skin, K.N8)])] = True
+                ok[0] = False
+                cand = ok[comp]
+                for yy, xx in zip(*np.nonzero(cand)):
+                    cands.append((stem, r, f, int(yy), int(xx), bool(shape[yy, xx]), X[yy, xx]))
+        print(g, stem, "frames done", len(cands), "candidates so far", flush=True)
+    Xtr, ytr = np.concatenate(tr_X), np.concatenate(tr_y)
+    Xte, yte = np.concatenate(te_X), np.concatenate(te_y)
+    clf = K.train(Xtr, ytr)
+    pred, _ = K.predict(clf, Xte)
+    conf = K.confusion(yte, pred)
+    acc = float((pred == yte).mean())
+    clf = K.train(np.concatenate([Xtr, Xte]), np.concatenate([ytr, yte]))
+    Xc = np.array([c[6] for c in cands]) if cands else np.zeros((0, len(K.FEATURES)), np.float32)
+    pc, pp = K.predict(clf, Xc)
+    per_game[g] = (acc, conf, len(cands))
+    sheets = {}
+    lines = []
+    for (stem, r, f, yy, xx, inshape, _), c, p in zip(cands, pc, pp):
+        spec = art.spec_named(gi, f"{stem}.png") if hasattr(art, "spec_named") else None
+        if stem not in sheets:
+            a_shape = G.stock(g, stem).shape[:2]
+            sheets[stem] = (np.zeros(a_shape, bool), np.zeros(a_shape, bool))
+        (cw, ch), _ = G.cell_of(g, stem)
+        Y_, X_ = r * ch + yy, f * cw + xx
+        skin_ok = c == K.SKIN and p[K.SKIN] >= 0.5 and not inshape
+        sheets[stem][0 if skin_ok else 1][Y_, X_] = True
+        lines.append(f"{g} {stem} r{r} f{f} y{yy} x{xx} {'add' if skin_ok else 'hold'} {K.NAMES[c]} "
+                     f"p_skin={p[K.SKIN]:.2f} shape={int(inshape)}")
+    for stem, (add, hold) in sheets.items():
+        np.savez_compressed(outd / f"{g}_{stem}.npz", add=add, hold=hold)
+        print(g, stem, "add", int(add.sum()), "hold", int(hold.sum()), flush=True)
+    with open(outd / "list.txt", "a", encoding="utf-8") as fh:
+        fh.write("\n".join(lines) + "\n")
+with open(outd / "report.txt", "a", encoding="utf-8") as fh:
+    for g, (acc, conf, n) in per_game.items():
+        fh.write(f"{g}: held-out accuracy {acc:.4f} (heads of rows 0, 3, 6, ...), candidates {n}\n")
+        fh.write("  truth \\ predicted: " + " ".join(f"{x:>6}" for x in K.NAMES) + "\n")
+        for i, row in enumerate(conf):
+            fh.write(f"  {K.NAMES[i]:>17}: " + " ".join(f"{v:>6}" for v in row) + "\n")
+print(open(outd / "report.txt", encoding="utf-8").read())
