@@ -40,3 +40,4 @@ EXPORTS
     VvfpStoryReviveFromGraves=_VvfpStoryReviveFromGraves@8
     VvfpStoryReviveOffered=_VvfpStoryReviveOffered@4
     VvfpStoryRevivePrice=_VvfpStoryRevivePrice@4
+    VvfpStoryLogPickRefused=_VvfpStoryLogPickRefused@8
