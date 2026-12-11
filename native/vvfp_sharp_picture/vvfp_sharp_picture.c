@@ -21,9 +21,10 @@
        full screen are the screen's real pixels; the game's window opens at 1024x768 times the Windows scaling
        (its SDL_CreateWindow import; New Believers' own size, now for every game), as big on the screen as New
        Believers' window was.
-     * Its SDL_UpdateTexture import also keeps a copy of the finished picture; SDL_RenderClear and SDL_RenderCopy
-       then do nothing and SDL_RenderPresent draws the picture with the kit (sp_ready, sp_upload, sp_render) and
-       presents it.  The style, the Strength and the fit are the Picture tab's and the row's Settings window's, in
+     * Its SDL_UpdateTexture import also copies the finished picture straight into our device's frame texture
+       (the kit's sp_upload; one copy, as in v1.35.103); SDL_RenderClear and SDL_RenderCopy then do nothing and
+       SDL_RenderPresent draws the picture with the kit (sp_ready, sp_render) and presents it.  The style, the
+       Strength and the fit are the Picture tab's and the row's Settings window's, in
        "Sharp Picture.ini" beside this DLL ([Sharp Picture] Style=ai-4k|pixel-sharp, Stretch=0|1, Strength=0..100;
        read by the kit's sp_read_style; missing: the AI 4K Filter with black bars; a missing or bad Strength: 50).
      * A click on a black bar does nothing (SDL's event filter drops the press and its release).  Where the mouse
@@ -34,8 +35,9 @@
 
    ALL OR NONE.  Installed only when SDL2.dll is loaded and reports 2.0.3, the game's frame routine calls its
    SDL_UpdateTexture, SDL_RenderClear, SDL_RenderCopy and SDL_RenderPresent imports in that order, those imports and
-   SDL_CreateWindow still hold SDL2.dll's own addresses.  No byte of the game's code or of SDL2.dll is written; game
-   files, art and saves are untouched.  No debug output. */
+   SDL_CreateWindow still hold SDL2.dll's own addresses; and it draws only when Direct3D 9Ex is there (the d3d9.dll
+   SDL's own Direct3D renderer loaded -- this companion loads no DLL, as in v1.35.103).  No byte of the game's code
+   or of SDL2.dll is written; game files, art and saves are untouched.  No debug output. */
 
 /* The game's picture: its size is known at start (VvfpStartup), so the kit's frame size is these two. */
 static int g_frame_w, g_frame_h;
@@ -87,8 +89,7 @@ static int g_installed;
 static int g_dpi;               /* the system's DPI once the process is DPI aware */
 static HWND g_hwnd;
 static volatile LONG g_active;  /* 1 while our device draws the game's picture */
-static unsigned char *g_picture;     /* the game's last finished picture (g_frame_w x g_frame_h, 32 bits a pixel) */
-static int g_frame_ready;       /* g_picture holds a picture */
+static int g_frame_ready;       /* a picture was uploaded since the device was made */
 static unsigned char g_dropped[8];   /* a press on a bar was dropped: drop its release too (per button) */
 
 /* ---- checks ----------------------------------------------------------------------------------------------------- */
@@ -273,15 +274,36 @@ void __stdcall VvfpSharpPictureTestUseModule(HMODULE module) {
 }
 #endif
 
-/* Draws the game's last picture into the window with the kit and presents it (the kit's sp_show, with the test
-   build's copy taken between drawing and presenting).  0: our device failed. */
+/* Draws the picture SDL_UpdateTexture uploaded into the window with the kit and presents it (v1.35.103's order: the
+   device for this window size, the uploaded picture drawn, the test build's copy taken, presented).  0: our device
+   failed. */
 static int sp_draw(void) {
     int cw, ch, stages = 0, q = -1;
     HRESULT hr;
-    if (IsIconic(g_hwnd) || !sp_client(&cw, &ch) || !g_frame_ready) {
-        return 1;   /* nothing to show yet */
+    if (IsIconic(g_hwnd) || !sp_client(&cw, &ch)) {
+        return 1;   /* nothing to show */
     }
-    if (!sp_ready(g_hwnd, cw, ch) || !sp_upload(g_picture, g_frame_w * 4) || !sp_render(cw, ch, &stages, &q)) {
+    if (sp_dev == NULL || sp_hwnd != g_hwnd || (int)sp_pp.BackBufferWidth != cw || (int)sp_pp.BackBufferHeight != ch) {
+        /* sp_ready makes the device (again): no picture is in its frame texture until the next upload */
+        g_frame_ready = 0;
+        if (sp_create9ex == NULL) {
+            /* Direct3D 9Ex from the d3d9.dll SDL's own Direct3D renderer has already loaded (the system's; this
+               companion never loads a DLL itself).  Not loaded -- SDL chose another renderer -- or no 9Ex: SDL
+               draws. */
+            HMODULE d3d9 = GetModuleHandleW(L"d3d9.dll");
+            sp_create9ex = d3d9 != NULL ? (sp_create9ex_fn)GetProcAddress(d3d9, "Direct3DCreate9Ex") : NULL;
+            if (sp_create9ex == NULL) {
+                return 0;
+            }
+        }
+    }
+    if (!sp_ready(g_hwnd, cw, ch)) {
+        return 0;
+    }
+    if (!g_frame_ready) {
+        return 1;   /* the next frame's picture is not uploaded yet */
+    }
+    if (!sp_render(cw, ch, &stages, &q)) {
         return 0;
     }
 #ifdef VVFP_TEST
@@ -327,20 +349,13 @@ static void *__cdecl sp_create_window(const char *title, int x, int y, int w, in
 
 static int __cdecl sp_update_texture(void *texture, const void *rect, const void *pixels, int pitch) {
     int result = g_update_texture(texture, rect, pixels, pitch);   /* SDL keeps a current picture, always */
-    if (g_active && rect == NULL && pixels != NULL) {
-        int y;
-        if (g_picture == NULL) {
-            g_picture = (unsigned char *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)g_frame_w * g_frame_h * 4);
-        }
-        if (g_picture != NULL) {
-            for (y = 0; y < g_frame_h; ++y) {
-                memcpy(g_picture + (size_t)y * g_frame_w * 4, (const unsigned char *)pixels + (size_t)y * pitch,
-                       (size_t)g_frame_w * 4);
-            }
+    if (g_active && sp_frame != NULL && rect == NULL && pixels != NULL) {
+        /* straight into our frame texture, one copy (v1.35.103) */
+        if (sp_upload(pixels, pitch)) {
             g_frame_ready = 1;
         } else {
-            /* No room for the picture: stop for the session, so SDL draws its own current picture rather than an
-               old frame, or none (Codex, PR #901). */
+            /* The picture could not be uploaded: stop for the session, so SDL draws its own current picture
+               rather than an old frame, or none (Codex, PR #901). */
             vv_fail();
         }
     }
