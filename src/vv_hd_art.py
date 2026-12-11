@@ -38,9 +38,10 @@ def _decode(name: str, data: bytes):
 
 def _premul(a):
     import numpy as np
-    a = a.astype(np.int32)
-    out = a.copy()
-    out[..., :3] = (a[..., :3] * a[..., 3:4] + 127) // 255
+    out = a.astype(np.int32)                            # one copy, worked in place (big pictures, small PCs)
+    out[..., :3] *= out[..., 3:4]
+    out[..., :3] += 127
+    out[..., :3] //= 255
     return out
 
 
@@ -59,7 +60,7 @@ def check_and_fix(src, art):
 
     def averages(big):
         pa = _premul(big).reshape(h, K, w, K, 4)
-        return pa, (pa.sum(axis=(1, 3)) + K * K // 2) // (K * K)
+        return pa, (pa.sum(axis=(1, 3), dtype=np.int32) + K * K // 2) // (K * K)   # int32: half the memory
 
     pa, avg = averages(art)
     off = ((avg < lo) | (avg > hi)).any(axis=2)
