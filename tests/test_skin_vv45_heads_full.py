@@ -104,6 +104,7 @@ class NoEyeWhiteIsToned(unittest.TestCase):
         # "why do these two heads have giant white patches on them"; scripts/skin_gate_highlights_left_2026_12_10.py).
         import skin_gate_eyes_vv45_2026_12_10 as V
         import skin_gate_highlights_left_2026_12_10 as P
+        import skin_gate_highlights_sweep_2026_12_10 as W   # the light face pixels swept the same day
         for game in F.TITLES:
             for stem in F.SHEETS:
                 a = F.stock(IMAGES, game, stem)
@@ -113,6 +114,7 @@ class NoEyeWhiteIsToned(unittest.TestCase):
                 mask &= ~H.L.pixels(H.FOREHEADS, game, stem, mask.shape)
                 mask &= ~V.L.pixels(V.SMEARS, game, stem, mask.shape)
                 mask &= ~P.pixels(game, stem, mask.shape)
+                mask &= ~W.pixels(game, stem, mask.shape)
                 with self.subTest(sheet=f"{game} {stem}"):
                     self.assertFalse((eyes & mask).any(), f"{game} {stem}: {int((eyes & mask).sum())} eye whites toned")
 

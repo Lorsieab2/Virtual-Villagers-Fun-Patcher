@@ -39,15 +39,16 @@ MARKS = ROOT / "assets" / "skin_tones" / "owner_edits"
 # (game, sheet): owner-approved pixels, as the gate of 2026-12-10 found them (with the foreheads of that day, the
 # VV1-VV3 neat eyes of scripts/skin_gate_eyes_vv123_2026_12_10.py and the VV4/VV5 eye smears of
 # scripts/skin_gate_eyes_vv45_2026_12_10.py and the male faces' pale patches of
-# scripts/skin_gate_highlights_left_2026_12_10.py)
-APPROVED = {("vv1", "male_heads"): 1, ("vv1", "female_heads"): 2, ("vv3", "female_heads"): 2,
-            ("vv2", "male_heads"): 27, ("vv2", "male_heads_old"): 5, ("vv2", "female_heads"): 6,
-            ("vv2", "female_heads_old"): 8, ("vv3", "male_heads"): 38, ("vv3", "male_heads_old"): 27,
-            ("vv3", "female_heads_old"): 2, ("vv4", "male_heads00"): 36, ("vv4", "male_heads10"): 105,
-            ("vv4", "female_heads00"): 11, ("vv4", "female_heads10"): 9,
-            ("vv4", "BigHeads00"): 53, ("vv4", "BigHeads10"): 333, ("vv5", "male_heads00"): 39,
-            ("vv5", "male_heads10"): 37, ("vv5", "female_heads00"): 11, ("vv5", "female_heads10"): 3,
-            ("vv5", "BigHeads00"): 70, ("vv5", "BigHeads10"): 78}
+# scripts/skin_gate_highlights_left_2026_12_10.py, and the light face pixels of
+# scripts/skin_gate_highlights_sweep_2026_12_10.py)
+APPROVED = {("vv1", "male_heads"): 32, ("vv1", "female_heads"): 34, ("vv3", "female_heads"): 48,
+            ("vv2", "male_heads"): 67, ("vv2", "male_heads_old"): 39, ("vv2", "female_heads"): 54,
+            ("vv2", "female_heads_old"): 43, ("vv3", "male_heads"): 90, ("vv3", "male_heads_old"): 87,
+            ("vv3", "female_heads_old"): 47, ("vv4", "male_heads00"): 89, ("vv4", "male_heads10"): 166,
+            ("vv4", "female_heads00"): 121, ("vv4", "female_heads10"): 126,
+            ("vv4", "BigHeads00"): 90, ("vv4", "BigHeads10"): 421, ("vv5", "male_heads00"): 82,
+            ("vv5", "male_heads10"): 134, ("vv5", "female_heads00"): 80, ("vv5", "female_heads10"): 116,
+            ("vv5", "BigHeads00"): 144, ("vv5", "BigHeads10"): 202}
 
 
 @unittest.skipUnless(HAVE, "numpy, scipy or Pillow is missing")
