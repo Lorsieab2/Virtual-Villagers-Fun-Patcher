@@ -76,6 +76,8 @@ class HarnessesLeaveLdwAsFound(unittest.TestCase):
                 "native/vvfp_cause_of_death/grave_backfill_harness.c",
                 "native/vvfp_cause_of_death/arrival_harness.c",
                 "native/statistics_export/reconcile_harness.c",
+                # reads Documents itself to check the TEST build's redirect answers the test Documents instead
+                "native/vvfp_sharp_picture/hd_test_documents_harness.c",
             },
         )
 
