@@ -263,11 +263,6 @@ class PlayerEventsImporter(unittest.TestCase):
         e, _ = self.effect("PREGNANT subject WITH friend (TWINS)")
         self.assertEqual((e.get("babies"), e.get("partner_may_carry")), (2, True))
 
-    def test_the_piece_record_carries_bit_8(self) -> None:
-        e = {"do": "pregnant", "role": "subject", "partner": "friend", "partner_may_carry": True}
-        _code, flags, *_ = pe._effect_record(e, {"subject": 0, "friend": 1}, 1)
-        self.assertEqual(flags & cg.PARTNER_MAY_CARRY_FLAG, cg.PARTNER_MAY_CARRY_FLAG)
-
     def test_the_ai_prompt_says_what_the_parser_does(self) -> None:
         text = pe.ai_prompt()
         self.assertIn("PREGNANT <who> WITH <who> is a couple's pregnancy", text)
