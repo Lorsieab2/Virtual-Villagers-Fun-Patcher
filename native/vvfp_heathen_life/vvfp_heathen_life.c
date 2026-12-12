@@ -1244,11 +1244,16 @@ static int building_area(int site) {
     return area;
 }
 
+/* The record the action being started now planned a practice for, else NULL: a child learns only from the outing
+   that practices a skill, never from a later unrelated one before the next life unit (Codex, PR #1011). */
+static unsigned char *g_planned_now;
+
 static void plan_practice(unsigned char *record, int which) {
     int index = rec_index(record);
     if (index >= 0) {
         g_practice[index] = which + 1;
         g_practice_who[index] = identity(record);
+        g_planned_now = record;
     }
 }
 
@@ -3596,6 +3601,7 @@ static int show(unsigned char *record, int out) {
         && try_embrace(record, index, out)) {
         return 1;                                         /* a Parenting pick, made an embrace (THE EMBRACE) */
     }
+    g_planned_now = NULL;
     switch (act) {
     case ACT_NONI: look_harvest(record, L_NONI_GO, area, 0, 0); plan_practice(record, SKILL_FARMING); break;
     case ACT_CROPS: look_harvest(record, L_CROPS_GO, area, 0, 0); plan_practice(record, SKILL_FARMING); break;
@@ -3653,7 +3659,8 @@ static int show(unsigned char *record, int out) {
         break;
     default: look_leisure(record, act - ACT_LEISURE); break;
     }
-    if (index >= 0 && area != A_CAMP && g_practice[index] > 0 && g_practice_who[index] == identity(record)) {
+    if (index >= 0 && area != A_CAMP && g_planned_now == record && g_practice[index] > 0
+        && g_practice_who[index] == identity(record)) {
         take_child(record, area, g_practice[index] - 1);  /* CHILDREN LEARN FROM ADULTS */
     }
     went_out(record, act, area != A_CAMP);

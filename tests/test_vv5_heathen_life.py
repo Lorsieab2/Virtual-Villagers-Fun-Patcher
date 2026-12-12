@@ -3648,6 +3648,31 @@ class Families(_Kin):
         self.assertNotEqual(camp.cstring(stranger + DOING)[:8], "Learning", "only the parent's own child")
         self.assertNotIn(believer, camp.stopped, "never a believer")
 
+    def test_an_outing_that_practices_nothing_teaches_nothing(self):
+        """A practice planned by one job, then an unrelated outing before the next life unit: no lesson on the
+        outing (Codex, PR #1011)."""
+        camp = Camp(options=OUT_FREE)
+        for puzzle in OPEN_ALL:
+            camp.solve(puzzle)
+        self._family(camp, {})
+        parent = camp.villager(3, skills=(80.0, 0, 0, 0, 0, 0))
+        child = self._at_camp(camp, 5, age=200)
+        self._child_of(camp, child, 3)
+        practices = {TEXT_NONI, TEXT_CROPS, TEXT_FISH, TEXT_STATUE, TEXT_LAB, TEXT_LOVE}
+        unrelated = {TEXT_POOLS, TEXT_CLOTHING, "T189"}            # a soak, the Clothing Hut, a swim
+        planned = checked = 0
+        for _ in range(3000):                                     # picks only: no life unit between them
+            self._idle(camp, [child])
+            text, _steps = self.picks(camp, parent, 1, advance=False)[0]
+            planned = planned or text in practices
+            if planned and text in unrelated:
+                checked += 1
+                self.assertFalse(camp.cstring(child + DOING).startswith("Learning from V3"),
+                                 f"no lesson on {text} after an earlier practice")
+            if checked >= 20:
+                break
+        self.assertTrue(checked, "an unrelated outing after a practice, with no unit between")
+
 
 if __name__ == "__main__":
     unittest.main()
