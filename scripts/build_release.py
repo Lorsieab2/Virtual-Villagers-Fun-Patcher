@@ -288,6 +288,9 @@ FILES = [
     "assets/cause_of_death/VVFP Cause of Death.dll",
     # Loads and arms every companion at game start (any build with a companion DLL).
     "assets/startup/VVFP Startup.dll",
+    # The player's own save folder (src/vv_save_folder.py): the companion and its record, read at run time.
+    "assets/save_folder/VVFP Save Folder.dll",
+    "data/save_folder_companion.json",
     "data/builds.json",
     "data/vv1_origins_feature.json",
     "data/vv2_origins_feature.json",
@@ -899,6 +902,8 @@ FILES = [
     "src/vv_answered_questions.py",
     "src/vv_move_old_names.py",
     "src/vv_move_to_save_folders.py",
+    "src/vv_save_folder.py",             # the player's own save folder, and its window
+    "src/vv_save_folder_window.py",
     "src/vv_log_contradictions.py",
     # The always-on read-only reconciliation of records, logs and files, and the pickers' run of it.
     "src/vv_reconcile.py",

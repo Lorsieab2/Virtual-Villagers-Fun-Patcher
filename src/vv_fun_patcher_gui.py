@@ -41,6 +41,8 @@ import vv_number_names
 import vv_reconcile
 import vv_reconcile_view
 import vv_save_backup
+import vv_save_folder
+import vv_save_folder_window
 import vv_startup_questions
 import vv_tribe_rename
 import vv_translations
@@ -3410,6 +3412,11 @@ class App(tk.Tk):
             slot_links, "Game Text...", self._game_text_single
         ).pack(side="left", padx=(18, 0))
         self._help_button(slot_links, "game_text").pack(side="left", padx=(3, 0))
+        # Save Folder (the owner, 2026-12-11): where this patched copy saves (src/vv_save_folder_window.py).
+        self._folder_link(
+            slot_links, "Save Folder...", self._save_folder_single
+        ).pack(side="left", padx=(18, 0))
+        self._help_button(slot_links, "save_folder").pack(side="left", padx=(3, 0))
         box = ttk.LabelFrame(tab, text="Each of the five games (their folders on the All 5 Games tab)", padding=10)
         box.pack(fill="x", pady=(10, 0))
         # The save and log links get a grid of their own below: in one row
@@ -3594,6 +3601,35 @@ class App(tk.Tk):
             command=lambda: self._game_text_tool(None),
         ).pack(side="left", padx=(8, 0))
         self._help_button(slot_tools, "game_text").pack(side="left", padx=(2, 0))
+
+    def _save_folder_single(self) -> None:
+        """Save Folder for the copy the One Game tab's game was patched into (the player may pick another)."""
+        exe = None
+        build = self._single_build()
+        if build is not None:
+            try:
+                exe = self._single_output_exe(build)
+            except Exception:  # noqa: BLE001 -- no patched copy found: the player browses to one
+                exe = None
+        vv_save_folder_window.open_save_folder(self, exe, remember=self._remember_save_root)
+
+    def _single_output_exe(self, build) -> Path | None:
+        """The patched copy of `build` in the output folder the window names, when it is there."""
+        root = self.output_root_var.get().strip()
+        if not root:
+            return None
+        folder = Path(root) / f"{build.title} - Modded"
+        name = get_patch_variant(build, self._mode())["output_name"]
+        for candidate in (folder / name, *sorted(Path(root).glob(f"{build.title} - Modded*/{name}"))):
+            if candidate.is_file():
+                return candidate
+        return None
+
+    def _remember_save_root(self, root: Path) -> None:
+        """Remember a picked save root, so the save tools also search its LDW folder."""
+        roots = [*vv_save_folder.remembered_roots(), root]
+        self.save_roots = [str(path) for path in vv_save_folder.remember_roots(roots)]
+        self._save_settings()
 
     def _unicode_font_single(self) -> None:
         """Unicode Font for the game chosen on the One Game tab."""
@@ -4104,6 +4140,10 @@ class App(tk.Tk):
         self.game_mechanics_exes = ({str(k): v for k, v in saved_exes.items() if isinstance(v, str)}
                                     if isinstance(saved_exes, dict) else {})
         self.game_mechanics_minimum = data.get("game_mechanics_minimum") is True   # Game Mechanics' Minimum Detail
+        # The save roots picked in the Save Folder window: the save tools search their LDW folders too.
+        saved_roots = data.get("save_roots", [])
+        self.save_roots = [str(path) for path in vv_save_folder.remember_roots(
+            [root for root in saved_roots if isinstance(root, str)] if isinstance(saved_roots, list) else [])]
         # Translations: the language each game uses (vv_translations_window; a file name, "" for English).
         saved_translations = data.get(vv_translations_window.SETTINGS_KEY, {})
         self.translation_choices = saved_translations if isinstance(saved_translations, dict) else {}
@@ -4241,6 +4281,7 @@ class App(tk.Tk):
             "tree_style": self.tree_style,
             "game_mechanics_exes": self.game_mechanics_exes,
             "game_mechanics_minimum": getattr(self, "game_mechanics_minimum", False) is True,
+            "save_roots": list(getattr(self, "save_roots", [])),
             vv_translations_window.SETTINGS_KEY: getattr(self, "translation_choices", {}),
             "all_game_folders": {
                 build.id: self.all_folder_vars[build.id].get().strip()
@@ -5427,8 +5468,10 @@ class App(tk.Tk):
                 # Logs\Save N" and "Virtual Villagers Fun Patcher Data" (still read) until the player moves
                 # them with Repair Saves & Logs' "Move Files to Save Folders..."
                 # (src/vv_move_to_save_folders.py); the shared folders older builds wrote stay as they are.
+                # The copy's own save folder: its chosen save root's LDW (src/vv_save_folder.py), else
+                # Documents\LDW; the engine's name ends at the executable's first dot.
                 save_root = (
-                    _documents_folder() / "LDW" / output_exe.stem
+                    vv_save_folder.save_folder_for(output_exe, _documents_folder())
                     / "Virtual Villagers Fun Patcher" / "Save N"
                 )
                 save_folder = save_root / "Logs"
