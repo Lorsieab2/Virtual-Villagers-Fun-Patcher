@@ -595,6 +595,51 @@ class DocExamples(unittest.TestCase):
         self.assertIn("diver", c.graph["roles"])
 
 
+class PiecesBecomeEvents(unittest.TestCase):
+    """Codex on #1004: the conversion keeps each piece's games, merges a role's requirements and carries effect-only
+    roles."""
+
+    SETUP = "Piece: s\nKind: Setup\nFamily: f\nTitle: The Shore\nApplies to: {games}\nRole a: villager\nText: (A) waits.\n\n"
+
+    @staticmethod
+    def path(k: int, games: str = "VV1, VV2", extra: str = "", effect: str = "") -> str:
+        return (f"Piece: a{k}\nKind: Approach\nFamily: f\nLabel: Try Way {k}\nApplies to: {games}\nText: (A) tries.\n\n"
+                f"Piece: o{k}\nKind: Outcome\nAnswers: a{k}\nApplies to: {games}\n{extra}Text: It works.\n{effect}\n")
+
+    def test_a_one_game_path_never_runs_in_another_game(self):
+        text = self.SETUP.format(games="VV1, VV2") + self.path(1) + self.path(2) + self.path(3, "VV2")
+        events = [i for i in pe.parse_text(text, "p.txt") if i.kind == "event"]
+        self.assertEqual(sorted(tuple(e.graph["games"]) for e in events), [(1,), (2,)])
+        for e in events:
+            self.assertFalse([str(p) for p in e.problems])
+            c, probs = pe.compile_item(e, "pl_" + e.meta["id"])
+            self.assertIsNotNone(c, probs)
+            labels = [ch["label"] for ch in c.graph["nodes"][c.graph["start"]]["choices"]]
+            self.assertEqual("Try Way 3" in labels, e.graph["games"] == [2], labels)
+
+    def test_a_roles_requirements_are_merged_and_a_conflict_is_refused(self):
+        adult = self.SETUP.format(games="VV1") + self.path(1, "VV1", "Role a: adult\n") + self.path(2, "VV1")
+        ev = next(i for i in pe.parse_text(adult, "p.txt") if i.kind == "event")
+        self.assertFalse([str(p) for p in ev.problems])
+        c, probs = pe.compile_item(ev, "pl_s")
+        self.assertIsNotNone(c, probs)
+        self.assertGreaterEqual(c.graph["roles"]["a"]["min_age"], 18)
+        child = adult.replace("Role a: villager", "Role a: child")
+        ev = next(i for i in pe.parse_text(child, "p.txt") if i.kind == "event")
+        self.assertTrue(any("role a" in p.text and "no age fits" in p.text for p in ev.problems),
+                        [str(p) for p in ev.problems])
+
+    def test_a_role_only_an_effect_names_reaches_the_event(self):
+        text = (self.SETUP.format(games="VV1") + self.path(1, "VV1", "Role helper: adult\n", "Effect: HEAL helper\n")
+                + self.path(2, "VV1"))
+        ev = next(i for i in pe.parse_text(text, "p.txt") if i.kind == "event")
+        self.assertFalse([str(p) for p in ev.problems])
+        c, probs = pe.compile_item(ev, "pl_s")
+        self.assertIsNotNone(c, probs)
+        self.assertIn("helper", c.graph["roles"])
+        self.assertGreaterEqual(c.graph["roles"]["helper"].get("min_age", 0), 18)
+
+
 class InstallAndRules(unittest.TestCase):
     def test_an_id_and_a_later_number_never_share_a_file(self):
         # Codex P2 (#774): in foo.txt the first event's Id pl_foo_002 is the second event's own number; both once

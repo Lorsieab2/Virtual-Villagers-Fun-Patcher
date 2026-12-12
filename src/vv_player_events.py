@@ -1963,13 +1963,59 @@ def _seed_line(seed: dict, ln: int, raw: str, line: str, it: Item) -> None:
         it.problem(ln, f"{line[:60]!r}: not a mixer seed line (Premise, Roles, Approaches, Outcome pool, Flavour lines)")
 
 
+ROLE_REF_KEYS = ("role", "partner", "with", "copy_of", "who")
+
+
+def merge_role(a: dict, b: dict) -> tuple[dict, str]:
+    """Two pieces' declarations of one role as one (the old composer's pc_merge): the ages intersected, a sex or a
+    special only where both agree or one leaves it open, every other requirement the same in both; else ({}, why)."""
+    if a.get("kind", "villager") != b.get("kind", "villager"):
+        return {}, f"a {a.get('kind', 'villager')} in one piece and a {b.get('kind', 'villager')} in another"
+    out = dict(a)
+    lo = max(a.get("min_age") or 0, b.get("min_age") or 0)
+    his = [x for x in (a.get("max_age"), b.get("max_age")) if x is not None]
+    hi = min(his) if his else None
+    if hi is not None and lo > hi:
+        return {}, f"no age fits both pieces ({lo} or more and {hi} or less)"
+    if lo or "min_age" in a or "min_age" in b:
+        out["min_age"] = lo
+    if hi is not None:
+        out["max_age"] = hi
+    for key in ("sex", "special"):
+        x, y = a.get(key), b.get(key)
+        if x in (None, "any") or y in (None, "any") or x == y:
+            v = y if x in (None, "any") else x
+            if v is not None:
+                out[key] = v
+        else:
+            return {}, f"{key} {x} in one piece and {y} in another"
+    for key in set(a) | set(b):
+        if key in ("kind", "min_age", "max_age", "sex", "special"):
+            continue
+        if key in a and key in b and a[key] != b[key]:
+            return {}, f"{key.replace('_', ' ')} differs between the pieces"
+        out[key] = a[key] if key in a else b[key]
+    return out, ""
+
+
+def _effect_roles(e: dict) -> dict[str, dict]:
+    """The villager roles an effect names (so an effect-only role reaches the event, like a plain-word effect's)."""
+    return {e[k]: {} for k in ROLE_REF_KEYS
+            if isinstance(e.get(k), str) and e[k] and not e[k].startswith(("$", "@"))}
+
+
 def pieces_to_events(items: list[Item]) -> list[Item]:
     """A file's mixer pieces as whole events (the owner, 2026-12-11: the mixer's combinations often did not make
     sense, so a player's pieces are never mixed any more): each Setup becomes one event -- its Title the event's,
     its Text the opening page, every Approach of its Family one choice (the approach's Text the choice's own page),
     and the Outcomes that answer an approach that choice's random endings, weighted as the pieces were.  Flavour lines
-    and frames are left out (they only ever joined pieces at random).  A setup with fewer than two approaches that
-    have an outcome cannot be an event: reported, nothing installed for it."""
+    and frames are left out (they only ever joined pieces at random).
+
+    Each piece keeps its games: where the setup's games would see different approaches or outcomes, the setup makes
+    one event per such group of games (each with only the paths its games have), so a path of one game never runs in
+    another.  A role several pieces declare takes every piece's requirements (merge_role); pieces that cannot agree
+    are a problem.  A setup (or a game group of it) with fewer than two approaches that have an outcome cannot be an
+    event: reported, nothing installed for it."""
     pieces = [it for it in items if it.kind == "piece"]
     out = [it for it in items if it.kind != "piece"]
     if not pieces:
@@ -1984,42 +2030,71 @@ def pieces_to_events(items: list[Item]) -> list[Item]:
     used: set[str] = set()
     for setup in [it for it in usable if it.piece["kind"] == PIECE_KINDS["setup"]]:
         sp = setup.piece
-        ev = Item("event", setup.file, setup.line, setup.last_line, sp["label"], "simple")
-        ev.graph = {"format": cie.FORMAT, "version": cie.VERSION_V6, "title": sp["label"], "games": list(sp["games"]),
-                    "roles": {}, "nodes": {}}
-        ev.meta = {"themes": list(sp["themes"]), "filters": list(sp["filters"]), "role_lines": {}, "choices": [],
-                   "intro": [sp["text"]], "intro_line": setup.line, "pools": {}, "words": {}, "requires": [],
-                   "coda": [], "role_facts": {}, "from_pieces": True}
-        ev.meta["id"] = sp["id"]
         approaches = [it for it in usable if it.piece["kind"] == PIECE_KINDS["approach"]
                       and it.piece["family"] == sp["family"]]
-        games = set(sp["games"])
-        for ap in approaches:
-            outs = [(o, w) for o, w in answers.get(ap.piece["id"], []) if games & set(o.piece["games"])]
-            if not outs:
-                ev.warn(ap.line, f"approach {ap.piece['id']} has no outcome, so it is not one of the choices")
-                continue
-            used.add(ap.piece["id"])
-            ev.meta["choices"].append({
-                "label": ap.piece["label"], "line": ap.line, "lead": [ap.piece["text"]],
-                "outcomes": [{"text": [o.piece["text"]], "line": o.line, "weight": max(1, w), "filters":
-                              list(o.piece["filters"]), "auto": None,
-                              "effects": [(ln, PlainEffect([e], {})) for ln, e in o.piece["effects"]]}
-                             for o, w in outs]})
-            for o, _w in outs:
-                used.add(o.piece["id"])
-        for part in [setup] + approaches + [o for ap in approaches for o, _w in answers.get(ap.piece["id"], [])]:
-            for rid, (role, _words) in part.piece["slots"].items():
-                ev.meta["role_facts"].setdefault(rid, dict(role))
-            ev.warnings += part.warnings
+
+        def paths(game: int) -> tuple[tuple[str, tuple[str, ...]], ...]:
+            """The approaches (each with its outcomes) game `game` has."""
+            got = []
+            for ap in approaches:
+                if game not in ap.piece["games"]:
+                    continue
+                outs = tuple(o.piece["id"] for o, _w in answers.get(ap.piece["id"], []) if game in o.piece["games"])
+                if outs:
+                    got.append((ap.piece["id"], outs))
+            return tuple(got)
+        groups: dict[tuple, list[int]] = {}
+        for game in sorted(sp["games"]):
+            groups.setdefault(paths(game), []).append(game)
+        split = len(groups) > 1
+        for shape, games in groups.items():
+            ev = Item("event", setup.file, setup.line, setup.last_line, sp["label"], "simple")
+            ev.graph = {"format": cie.FORMAT, "version": cie.VERSION_V6, "title": sp["label"], "games": list(games),
+                        "roles": {}, "nodes": {}}
+            ev.meta = {"themes": list(sp["themes"]), "filters": list(sp["filters"]), "role_lines": {}, "choices": [],
+                       "intro": [sp["text"]], "intro_line": setup.line, "pools": {}, "words": {}, "requires": [],
+                       "coda": [], "role_facts": {}, "from_pieces": True}
+            ev.meta["id"] = sp["id"] + ("_" + "".join(map(str, games)) if split else "")
+            parts = [setup]
+            for aid, oids in shape:
+                ap = next(a for a in approaches if a.piece["id"] == aid)
+                outs = [(o, w) for o, w in answers.get(aid, []) if o.piece["id"] in oids]
+                used.add(aid)
+                used.update(oids)
+                parts += [ap] + [o for o, _w in outs]
+                ev.meta["choices"].append({
+                    "label": ap.piece["label"], "line": ap.line, "lead": [ap.piece["text"]],
+                    "outcomes": [{"text": [o.piece["text"]], "line": o.line, "weight": max(1, w), "filters":
+                                  list(o.piece["filters"]), "auto": None,
+                                  "effects": [(ln, PlainEffect([e], _effect_roles(e)))
+                                              for ln, e in o.piece["effects"]]}
+                                 for o, w in outs]})
+            for ap in approaches:
+                if not any(aid == ap.piece["id"] for aid, _o in shape) and set(games) & set(ap.piece["games"]):
+                    ev.warn(ap.line, f"approach {ap.piece['id']} has no outcome in {games_words(games)}, so it is "
+                                     "not one of the choices there")
+            facts = ev.meta["role_facts"]
+            for part in parts:
+                for rid, (role, _words) in part.piece["slots"].items():
+                    if rid not in facts:
+                        facts[rid] = dict(role)
+                        continue
+                    merged, why = merge_role(facts[rid], role)
+                    if why:
+                        ev.problem(part.line, f"role {rid}: {why} (piece {part.piece['id']}); the pieces must agree "
+                                              "on who can be cast")
+                    else:
+                        facts[rid] = merged
+                ev.warnings += part.warnings
+            where = f" in {games_words(games)}" if split else ""
+            if len(ev.meta["choices"]) < 2:
+                ev.problem(setup.line, f"setup {sp['id']} has {len(ev.meta['choices'])} approach(es) with an "
+                                       f"outcome{where}; an event needs at least two choices")
+            else:
+                ev.warn(setup.line, f"setup {sp['id']} and its approaches and outcomes are one event{where} now "
+                                    "(pieces are no longer mixed at random)")
+            out.append(ev)
         used.add(sp["id"])
-        if len(ev.meta["choices"]) < 2:
-            ev.problem(setup.line, f"setup {sp['id']} has {len(ev.meta['choices'])} approach(es) with an outcome; "
-                                   "an event needs at least two choices")
-        else:
-            ev.warn(setup.line, f"setup {sp['id']} and its approaches and outcomes are one event now (pieces are "
-                                "no longer mixed at random)")
-        out.append(ev)
     for it in usable:
         if it.piece["id"] not in used and it.piece["kind"] in (PIECE_KINDS["approach"], PIECE_KINDS["outcome"]):
             it.problem(it.line, f"piece {it.piece['id']} belongs to no setup with two or more answered approaches, "
