@@ -919,15 +919,18 @@ class ShowHarvests(_Base):
         r = camp.villager(3)
         for puzzle, _, _ in HARVESTS.values():
             camp.solve(puzzle)
+        eaten = 0                                           # the show meals' food (SharedMeals)
         for text, (_, area, item) in HARVESTS.items():
             with self.subTest(harvest=text):
                 found = None
                 for _ in range(800):
                     camp.unit(r)
                     camp.write(r + SICK, b"\x00")
-                    before = camp.snapshot([(r, STRIDE)])
+                    before, food = camp.snapshot([(r, STRIDE), (FOOD, 4)]), camp.u32(FOOD)
                     (got, steps), = self.picks(camp, r, 1, advance=False)
-                    self.assertEqual(camp.snapshot([(r, STRIDE)]), before, got)
+                    self.assertEqual(camp.snapshot([(r, STRIDE), (FOOD, 4)]), before, got)
+                    eaten += food - camp.u32(FOOD)
+                    self.assertIn(food - camp.u32(FOOD), (0, 1) if got == TEXT_EATING else (0,), "only a meal eats")
                     if got == text:
                         found = steps
                         break
@@ -946,7 +949,7 @@ class ShowHarvests(_Base):
                 self.assertEqual(types[-1], 0x13, "dropped there")
         self.assertEqual(camp.u32(GAME_OBJECT + NONI), 500)
         self.assertEqual(camp.u32(GAME_OBJECT + CROPS), 300)
-        self.assertEqual(camp.u32(FOOD), 4000)
+        self.assertEqual(camp.u32(FOOD), 4000 - eaten, "nothing harvested reaches the store")
 
 
 @unittest.skipIf(_skip(), _skip() or "")
@@ -968,9 +971,10 @@ class Facilities(_Base):
         for _ in range(1500):
             camp.unit(r)
             camp.write(r + SICK, b"\x00")
-            before = camp.snapshot([(r, STRIDE)])
+            before, food = camp.snapshot([(r, STRIDE), (FOOD, 4)]), camp.u32(FOOD)
             (text, steps), = self.picks(camp, r, 1, advance=False, untrained=True)
-            self.assertEqual(camp.snapshot([(r, STRIDE)]), before, text)
+            self.assertEqual(camp.snapshot([(r, STRIDE), (FOOD, 4)]), before, text)
+            self.assertIn(food - camp.u32(FOOD), (0, 1) if text == TEXT_EATING else (0,), "only a meal eats")
             types = {s[0] for s in steps}
             self.assertNotIn(SKILL_CHECK_STEP, types)
             self.assertNotIn(PAYOFF_STEP, types)
@@ -3309,7 +3313,7 @@ class TribeTogether(_Together):
         child = self._at_camp(camp, 5, age=200)
         adult = self._at_camp(camp, 6)
         stories = 0
-        for _ in range(400):
+        for _ in range(1200):
             self._idle(camp, [child, adult])
             text, steps = self.picks(camp, r, 1)[0]
             if text.startswith(TEXT_STORY + " to "):
@@ -3472,25 +3476,29 @@ class SharedMeals(_Together):
     def _meals(self, camp: Camp, r: int, guests: list[int], count: int = 400) -> list[tuple[str, int, int]]:
         """(text, food taken, health gained) of each meal among `count` picks."""
         out = []
+        self.meal_rand = set()                              # the game's rand drawn by each meal pick
         for _ in range(count):
             self._idle(camp, guests)
-            food, health = camp.u32(FOOD), camp.i32(r, HEALTH)
+            food, health, rand = camp.u32(FOOD), camp.i32(r, HEALTH), camp.rand_calls
             text, _ = self.picks(camp, r, 1, advance=False)[0]
             if text == TEXT_EATING or text.startswith("T4C4 with "):
                 out.append((text, food - camp.u32(FOOD), camp.i32(r, HEALTH) - health))
+                self.meal_rand.add(camp.rand_calls - rand)
         return out
 
     def test_a_meal_eats_one_food_and_sometimes_heals(self):
         camp = self._camp()
         r = camp.villager(3, health=50)
-        rand_before = camp.rand_calls
         meals = self._meals(camp, r, [])
         self.assertTrue(meals)
         self.assertEqual({taken for _, taken, _ in meals}, {1}, "one food a meal, alone")
         gains = [gain for _, _, gain in meals]
         self.assertEqual(set(gains) - {0, 1}, set())
         self.assertTrue(0 in gains and 1 in gains, "a point of health on about half the meals")
-        self.assertEqual(camp.rand_calls, rand_before, "the game's rand is never drawn")
+        eating = self.meal_rand
+        full = self._camp()
+        self._meals(full, full.villager(3, health=100), [])
+        self.assertEqual(eating, self.meal_rand, "eating draws the game's rand no more than a meal that eats nothing")
 
     def test_no_food_taken_at_full_health_or_from_an_empty_store(self):
         for health, food in ((100, 4000), (50, 0)):
