@@ -444,6 +444,9 @@ void __stdcall VvfpStartup(int game, unsigned int shipped) {
                                                "SDL_RenderPresent"};
     int i;
     (void)shipped;
+#ifdef VVFP_TEST
+    hd_test_documents();    /* first: the whole process's Documents is VVFP_TEST_DOCUMENTS, or the process ends */
+#endif
     if (g_installed || game < 1 || game > 5) {
         return;
     }
@@ -491,9 +494,6 @@ void __stdcall VvfpStartup(int game, unsigned int shipped) {
     sp_set(frame_slots[3], (void *)sp_render_present);
     g_installed = 1;
     hd_start(game, module, sdl);
-#ifdef VVFP_TEST
-    hd_test_documents(module);
-#endif
 }
 
 BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID reserved) {
