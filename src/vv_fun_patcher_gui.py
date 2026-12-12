@@ -515,8 +515,9 @@ HEATHEN_KEEP_BLUE_LABEL = "Keep every new Heathen blue (no orange or red masks f
 # Repair Saves & Logs' "Fix the Heathen puzzles" row (src/vv5_heathen_puzzles.py) comes ticked while this is on.
 HEATHEN_FIX_PUZZLES_LABEL = "Repair Saves & Logs fixes the Heathen puzzles (its row comes ticked)"
 # The owner, 2026-11-28: the tribe's size, the room kept for believers and how often the tribe changes.
-# The owner: "heathen tribe growth off = no conceptions (new heathens can still spawn from random island events)".
-HEATHEN_TRIBE_TICK = "Heathen tribe grows (babies are conceived, up to the tribe size)"
+# The owner, 2026-12-11: Heathen babies are "independent of the population growth rules", so the tick only limits
+# the size (unticked, babies still come, within the room kept for believers).
+HEATHEN_TRIBE_TICK = "Limit the Heathen tribe's size (births and arrivals stop at it)"
 HEATHEN_TRIBE_LABEL = "Heathen tribe size (most living Heathens):"
 HEATHEN_ROOM_LABEL = "Room kept for believers (villager records always left free):"
 HEATHEN_CHANGE_LABEL = "0.1-10x How Often the Tribe Changes:"
@@ -2261,7 +2262,7 @@ class App(tk.Tk):
                                           for game, _title in PICTURE_GAMES}
             # ... and HD art (Disabled by default) where HD covers the game.
             self.picture_hd_vars = {game: tk.IntVar(value=0) for game in SHARP_PICTURE_HD_GAMES}
-            # The tribe's growth: a tick "Heathen tribe grows" (off unless chosen: no conceptions at all) and the
+            # The tribe's size: a tick to limit it (off unless chosen: no limit but the room kept for believers) and the
             # tribe size (100 when first ticked), the room kept for believers (20) and how often the tribe changes (1).
             self.heathen_tribe_on_var = tk.BooleanVar(value=HEATHEN_TRIBE_MAX_DEFAULT > 0)
             self.heathen_tribe_var = tk.IntVar(value=HEATHEN_TRIBE_MAX_DEFAULT or HEATHEN_TRIBE_MAX_OWNERS_DEFAULT)
@@ -4596,7 +4597,7 @@ class App(tk.Tk):
             return False
 
     def _heathen_tribe_max(self) -> int:
-        """"Heathen tribe size": 0 (Off: no conceptions) while "Heathen tribe grows" is unticked, else 10 to 246 (100
+        """"Heathen tribe size": 0 (Off: no limit but the room kept) while its tick is unticked, else 10 to 246 (100
         unless moved)."""
         try:
             if not bool(self.heathen_tribe_on_var.get()):
