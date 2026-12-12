@@ -50,6 +50,17 @@ float4 ps_tex(float2 uv : TEXCOORD0, float4 mod : TEXCOORD3, float4 tint : TEXCO
     return float4(c, t.a * mod.a);
 }
 
+// SDL 2.0.3's per-pixel-alpha blit (SDL_BLENDMODE_BLEND, no alpha or color mod: BlitRGBtoRGBPixelAlpha): alpha 255
+// copies, alpha 0 leaves the pixel, else d + ((s - d) * a >> 8).  Drawn ONE / INVSRCALPHA with alpha a / 256, the
+// source term s * a / 256 less half a level, so the blender's rounding lands where the game's shift truncates.
+float4 ps_sdl(float2 uv : TEXCOORD0) : COLOR {
+    float4 t = tex2D(hd_s0, uv);
+    float a = floor(t.a * 255.0 + 0.5);
+    clip(a - 0.5);
+    if (a > 254.5) return float4(t.rgb, 1.0);
+    return float4(t.rgb * (a / 256.0) - 0.5 / 255.0, a / 256.0);
+}
+
 // A fill: the color (a blended rectangle or line comes premultiplied the game's way: rgb = (A * c) >> 8, drawn with
 // ONE / INVSRCALPHA, so only the destination's term is the GPU's rounding).
 float4 ps_color(float4 mod : TEXCOORD3) : COLOR {

@@ -1254,6 +1254,10 @@ FILES += sorted(path.relative_to(ROOT).as_posix() for path in (ROOT / "assets" /
 FILES += sorted(f"assets/skin_tones/owner_edits/{name}" for name in json.loads(
     (ROOT / "assets" / "skin_tones" / "owner_edits" / "manifest.json").read_text(encoding="utf-8")))
 
+# HD art (the HD renderer's pre-made 2x/4x art, scripts/package_hd_art.py): assets/hd_art/<game>/<k>x, shipped when
+# the build has it (the patcher copies a game's scale beside "VVFP Sharp Picture.dll" when HD art is chosen).
+FILES += sorted(path.relative_to(ROOT).as_posix() for path in (ROOT / "assets" / "hd_art").rglob("*")
+                if path.is_file())
 
 def _assert_translations_valid(files: list[str]) -> None:
     """Every shipped translation reads, is for the game its folder names, holds no email address and is not a

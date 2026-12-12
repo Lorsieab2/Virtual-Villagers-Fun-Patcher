@@ -45,3 +45,5 @@ junit-parts/
 # Player Events: the player's own event files, rules and settings (src/vv_player_events.py); the AI prompt and
 # the tone reference beside them ship.
 Player Events/VV*/
+# The HD renderer's packaged art (scripts/package_hd_art.py; hundreds of MB, shipped in builds, not kept in git)
+/assets/hd_art/

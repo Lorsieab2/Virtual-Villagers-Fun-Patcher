@@ -12023,11 +12023,65 @@ def sharp_picture_style(game_id: str) -> str:
     return _sharp_picture_styles.get(game_id, SHARP_PICTURE_STYLE_DEFAULT)
 
 
+# HD art (the owner, 2026-12-11: the Minecraft-style HD renderer, "Disabled / 2x / 4x", Owner's Defaults 4x; A New
+# Home only for now): the HD renderer inside "VVFP Sharp Picture.dll" (native/vvfp_sharp_picture/hd_render.h) draws
+# the game with the packaged art made 2x or 4x (the HD art pipeline), on the GPU.  Written as "HDScale=2" or "=4"
+# into "Sharp Picture.ini" (nothing when Disabled: the AI 4K Filter as released), and the art for that scale is
+# copied into the patcher's files ("HD Art\<k>x", from assets/hd_art/<game>/<k>x when the patcher has it).  With HD
+# on, HD draws the frame alone; the AI 4K Filter draws it only when HD is off or fails.
+SHARP_PICTURE_HD_SCALES = (0, 2, 4)
+SHARP_PICTURE_HD_GAMES = ("vv1",)
+SHARP_PICTURE_HD_DEFAULT, SHARP_PICTURE_HD_OWNERS_DEFAULT = 0, 4
+SHARP_PICTURE_HD_ART = ROOT / "assets" / "hd_art"
+_sharp_picture_hd = {game: SHARP_PICTURE_HD_DEFAULT for game in SHARP_PICTURE_GAMES}
+
+
+def sharp_picture_hd_or_default(value) -> int:
+    """An HD scale as the settings hold it: 0, 2 or 4; anything else is 0 (Disabled)."""
+    if isinstance(value, str) and value.strip().isdigit():
+        value = int(value.strip())
+    return value if isinstance(value, int) and not isinstance(value, bool) and value in SHARP_PICTURE_HD_SCALES else 0
+
+
+def set_sharp_picture_hd(scale, game_id: str | None = None) -> int:
+    """Choose a game's HD art scale (0 Disabled, 2, 4) for the next patch (every HD game's when `game_id` is None)."""
+    if isinstance(scale, bool) or scale not in SHARP_PICTURE_HD_SCALES:
+        raise PatcherError(f"HD art: the scale must be 0 (Disabled), 2 or 4, not {scale!r}. Nothing was written.")
+    if game_id is not None and game_id not in _sharp_picture_hd:
+        raise PatcherError(f"HD art: no game {game_id!r}. Nothing was written.")
+    for game in (SHARP_PICTURE_HD_GAMES if game_id is None else (game_id,)):
+        _sharp_picture_hd[game] = scale if game in SHARP_PICTURE_HD_GAMES else 0
+    return scale
+
+
+def sharp_picture_hd(game_id: str) -> int:
+    """A game's HD art scale now (0 for a game HD does not cover yet)."""
+    return _sharp_picture_hd.get(game_id, 0) if game_id in SHARP_PICTURE_HD_GAMES else 0
+
+
 def sharp_picture_ini_text(game_id: str) -> bytes:
     """The "Sharp Picture.ini" written for `game_id`'s build (the picture kit's styles.ini_text): Style=, Stretch= and
-    Strength=."""
-    return picture_styles.ini_text(sharp_picture_style(game_id), _sharp_picture_fit == "stretch",
+    Strength=, and HDScale= when HD art is on."""
+    text = picture_styles.ini_text(sharp_picture_style(game_id), _sharp_picture_fit == "stretch",
                                    sharp_picture_strength(game_id))
+    hd = sharp_picture_hd(game_id)
+    return text + f"HDScale={hd}\r\n".encode("ascii") if hd else text
+
+
+def _copy_sharp_picture_hd_art(files_folder: Path, game_id: str) -> None:
+    """The packaged HD art for the game's scale into "HD Art/<k>x" (an older scale's folder is removed)."""
+    hd = sharp_picture_hd(game_id)
+    for k in (2, 4):
+        old = files_folder / "HD Art" / f"{k}x"
+        if k != hd and old.is_dir():
+            shutil.rmtree(old)
+    source = SHARP_PICTURE_HD_ART / game_id / f"{hd}x"
+    if hd and (source / "index.txt").is_file():
+        dest = files_folder / "HD Art" / f"{hd}x"
+        dest.mkdir(parents=True, exist_ok=True)
+        for item in source.iterdir():
+            if item.is_file():
+                shutil.copy2(item, dest / item.name)
 
 
 def _write_sharp_picture_choice(output_folder: Path, fun_patches: list[FunPatch]) -> None:
@@ -12040,6 +12094,7 @@ def _write_sharp_picture_choice(output_folder: Path, fun_patches: list[FunPatch]
             dll = patcher_files.long_path(output_folder / _safe_companion_destination(item["destination"]))
             dll.parent.mkdir(parents=True, exist_ok=True)
             (dll.parent / SHARP_PICTURE_INI).write_bytes(sharp_picture_ini_text(str(feature.raw.get("game_id"))))
+            _copy_sharp_picture_hd_art(dll.parent, str(feature.raw.get("game_id")))
 
 
 # Village Solidarity's strength (the row's slider; the owner, 2026-11-17: the new sliders' range, 0.1x to 10x, 1x the

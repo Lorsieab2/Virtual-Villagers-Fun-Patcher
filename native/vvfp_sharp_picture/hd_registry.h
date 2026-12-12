@@ -48,6 +48,7 @@ typedef struct hd_surf {
     unsigned int uploaded_frame;    /* TEMP: the frame its pixels were last uploaded */
     int dead;                       /* the game freed the surface */
     int mutated;                    /* debug: its pixels changed after its upload */
+    int art;                        /* packaged HD art (hd_art.h): 0 not looked up, -1 none, else index + 1 */
     struct hd_surf *hash_next;
     struct hd_surf *lru_prev, *lru_next;   /* records with a texture, most recently used first */
     struct hd_surf *dead_next;

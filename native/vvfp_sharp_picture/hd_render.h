@@ -44,6 +44,7 @@
 #include "hd_ps_color.h"
 #include "hd_ps_box.h"
 #include "hd_ps_tint.h"
+#include "hd_ps_sdl.h"
 
 #if defined(VVFP_TEST) || defined(VVFP_HD_DEBUG)
 #define HD_DEBUG 1
@@ -114,7 +115,8 @@ static struct {
 enum { HD_OP_DRAW = 1, HD_OP_BOX, HD_OP_FILL, HD_OP_POINTS, HD_OP_INIT };
 /* COPY: SDL's NONE and opaque fills; SDL: SDL's BLEND; RGB: the Ex blitter's blend (color only); TRUNC: the game's
    truncating blends (the source's term premultiplied the game's way, ONE / INVSRCALPHA, color only). */
-enum { HD_BLEND_COPY = 0, HD_BLEND_SDL, HD_BLEND_RGB, HD_BLEND_TRUNC };
+enum { HD_BLEND_COPY = 0, HD_BLEND_SDL, HD_BLEND_RGB, HD_BLEND_TRUNC, HD_BLEND_SDL_PIXEL };
+/* SDL_PIXEL: SDL's per-pixel-alpha blit exactly (ps_sdl): ONE / INVSRCALPHA, every channel */
 enum { HD_PS_TEX = 0, HD_PS_TINT };
 
 typedef struct {
@@ -140,7 +142,7 @@ static IDirect3D9Ex *hd_d3d;
 static IDirect3DDevice9Ex *hd_dev;
 static D3DPRESENT_PARAMETERS hd_pp;
 static IDirect3DVertexShader9 *hd_vs;
-static IDirect3DPixelShader9 *hd_ps_tex, *hd_ps_color, *hd_ps_box, *hd_ps_tint;
+static IDirect3DPixelShader9 *hd_ps_tex, *hd_ps_color, *hd_ps_box, *hd_ps_tint, *hd_ps_sdl;
 /* The span table (ps_box, sampler 1): G32R32F, HD_SPANS_W x HD_SPANS_H, rows filled per frame. */
 #define HD_SPANS_W 1024
 #define HD_SPANS_H 256
@@ -203,6 +205,7 @@ static void hd_stop(const char *why) {
     hd_reg_clear(&hd_reg);
     hd_screen = NULL;
     SP_RELEASE(hd_decl);
+    SP_RELEASE(hd_ps_sdl);
     SP_RELEASE(hd_ps_tint);
     SP_RELEASE(hd_spans_tex);
     SP_RELEASE(hd_ps_box);
@@ -252,6 +255,7 @@ static int hd_make_device(int cw, int ch) {
            SUCCEEDED(IDirect3DDevice9_CreatePixelShader(dev, (const DWORD *)g_hd_ps_color, &hd_ps_color)) &&
            SUCCEEDED(IDirect3DDevice9_CreatePixelShader(dev, (const DWORD *)g_hd_ps_box, &hd_ps_box)) &&
            SUCCEEDED(IDirect3DDevice9_CreatePixelShader(dev, (const DWORD *)g_hd_ps_tint, &hd_ps_tint)) &&
+           SUCCEEDED(IDirect3DDevice9_CreatePixelShader(dev, (const DWORD *)g_hd_ps_sdl, &hd_ps_sdl)) &&
            SUCCEEDED(IDirect3DDevice9_CreateTexture(dev, HD_SPANS_W, HD_SPANS_H, 1, D3DUSAGE_DYNAMIC, D3DFMT_G32R32F,
                                                     D3DPOOL_DEFAULT, &hd_spans_tex, NULL)) &&
            SUCCEEDED(IDirect3DDevice9_CreateVertexDeclaration(dev, HD_DECL, &hd_decl));
@@ -329,12 +333,24 @@ static IDirect3DTexture9 *hd_upload_pixels(const void *surface) {
     return t;
 }
 
+static void hd_quad(float x0, float y0, float x1, float y1, float u0, float v0, float u1, float v1, D3DCOLOR mod,
+                    D3DCOLOR tint, const float box[4], const float dk[4]);
+static void hd_set_source(IDirect3DPixelShader9 *ps, IDirect3DTexture9 *tex, int tex_w, int tex_h, int filter);
+#include "hd_art.h"
+
 /* The record's texture for drawing FROM it this frame (made at its first draw; a TEMP's pixels again each frame it is
    drawn).  0: nothing to draw from. */
 static int hd_source_ready(hd_surf *s) {
     if (s->is_target) return s->tex != NULL;
     if (s->kind == HD_KIND_TEMP && s->tex != NULL && s->uploaded_frame != hd_reg.frame) {
         hd_reg_drop_tex(&hd_reg, s);
+    }
+    if (s->tex == NULL && hd_scale > 1 && s->kind == HD_KIND_STATIC && hd_art_upload(s)) {
+        s->uploaded_frame = hd_reg.frame;
+#if HD_DEBUG
+        hd_dbg_uploaded(s);
+#endif
+        return 1;
     }
     if (s->tex == NULL) {
         IDirect3DTexture9 *t = hd_upload_pixels(s->surface);
@@ -500,7 +516,7 @@ static void hd_rec_blit(void *src, const hd_rect *srect, void *dst, const hd_rec
     c->src = s;
     c->srect = *srect;
     c->dst = *drect;
-    c->blend = (unsigned char)blend;
+    c->blend = (unsigned char)(blend == HD_BLEND_SDL && mod == 0xFFFFFFFFu ? HD_BLEND_SDL_PIXEL : blend);
     c->mod = mod;
     HD_COUNT(blits);
 }
@@ -954,9 +970,11 @@ static void hd_set_blend(int blend) {
     }
     IDirect3DDevice9_SetRenderState(dev, D3DRS_ALPHABLENDENABLE, TRUE);
     IDirect3DDevice9_SetRenderState(dev, D3DRS_BLENDOP, D3DBLENDOP_ADD);
-    IDirect3DDevice9_SetRenderState(dev, D3DRS_SRCBLEND, blend == HD_BLEND_TRUNC ? D3DBLEND_ONE : D3DBLEND_SRCALPHA);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_SRCBLEND,
+                                    blend == HD_BLEND_TRUNC || blend == HD_BLEND_SDL_PIXEL ? D3DBLEND_ONE
+                                                                                           : D3DBLEND_SRCALPHA);
     IDirect3DDevice9_SetRenderState(dev, D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
-    if (blend == HD_BLEND_SDL) {   /* SDL's BLEND: dstA = srcA + dstA * (1 - srcA) */
+    if (blend == HD_BLEND_SDL || blend == HD_BLEND_SDL_PIXEL) {   /* SDL's BLEND: dstA = srcA + dstA * (1 - srcA) */
         IDirect3DDevice9_SetRenderState(dev, D3DRS_SEPARATEALPHABLENDENABLE, TRUE);
         IDirect3DDevice9_SetRenderState(dev, D3DRS_SRCBLENDALPHA, D3DBLEND_ONE);
         IDirect3DDevice9_SetRenderState(dev, D3DRS_DESTBLENDALPHA, D3DBLEND_INVSRCALPHA);
@@ -1055,8 +1073,15 @@ static void hd_draw_cmd(const hd_cmd *c) {
         if (s == NULL || s->tex == NULL) return;
         filter = s->tex_k == k ? D3DTEXF_POINT : D3DTEXF_LINEAR;
         hd_src_texels(&c->srect, s->tex_k, s->tex_w, s->tex_h, &t);
-        hd_set_source(c->ps == HD_PS_TINT ? hd_ps_tint : hd_ps_tex, (IDirect3DTexture9 *)s->tex, s->tex_w, s->tex_h,
-                      filter);
+        {
+            IDirect3DPixelShader9 *ps = c->ps == HD_PS_TINT ? hd_ps_tint
+                                      : c->blend == HD_BLEND_SDL_PIXEL ? hd_ps_sdl : hd_ps_tex;
+            if (s->art > 0) {
+                hd_art_draw(c, s, k, ps);
+                break;
+            }
+            hd_set_source(ps, (IDirect3DTexture9 *)s->tex, s->tex_w, s->tex_h, filter);
+        }
         hd_quad((float)(c->dst.x * k), (float)(c->dst.y * k), (float)((c->dst.x + c->dst.w) * k),
                 (float)((c->dst.y + c->dst.h) * k), t.u0, t.v0, t.u1, t.v1, c->mod, c->tint, none, none);
         break;
@@ -1065,6 +1090,10 @@ static void hd_draw_cmd(const hd_cmd *c) {
         const hd_surf *s = c->src;
         float box[4], dk[4];
         if (s == NULL || s->tex == NULL) return;
+        if (s->art > 0) {   /* the HD art: scaled with filtering (its boxes are the 1x art's) */
+            hd_art_draw(c, s, k, hd_ps_tex);
+            break;
+        }
         box[0] = (float)c->srect.x;
         box[1] = (float)c->srect.y;
         box[2] = (float)c->srect.w;
@@ -1256,9 +1285,9 @@ static int hd_present(void) {
    (64-1536, 512 when missing). */
 static void hd_read_settings(const wchar_t *ini) {
     int scale = GetPrivateProfileIntW(L"Sharp Picture", L"HDScale", 0, ini);
-    int budget = GetPrivateProfileIntW(L"Sharp Picture", L"HDBudgetMB", 512, ini);
+    int budget = GetPrivateProfileIntW(L"Sharp Picture", L"HDBudgetMB", scale == 4 ? 1024 : 512, ini);
     hd_scale = (scale == 2 || scale == 4 || (HD_DEBUG && scale == 1)) ? scale : 0;
-    hd_budget_mb = (unsigned int)(budget < 64 ? 64 : (budget > 1536 ? 1536 : budget));
+    hd_budget_mb = (unsigned int)(budget < 64 ? 64 : (budget > 2048 ? 2048 : budget));
 #if HD_DEBUG
     hd_dbg_settings(ini);
 #endif
@@ -1322,6 +1351,10 @@ static void hd_start(int game, HMODULE module, HMODULE sdl) {
     sp_set(create_slot, (void *)hd_create);
     sp_set(convert_slot, (void *)hd_convert);
     hd_hooked = 1;
+    hd_sdl_module = sdl;
+    if (hd_scale > 1 && !hd_art_open(hd_scale)) {
+        HD_NOTE("no HD art for %dx: the original art is drawn, filtered", hd_scale);
+    }
 #if HD_DEBUG
     hd_dbg_started();
 #endif
