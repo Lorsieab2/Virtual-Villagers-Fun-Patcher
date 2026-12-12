@@ -382,6 +382,7 @@ vv1	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s1	content	no	the Eng
 vv1	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s2	content	no	the English repeats vvfp.storybridge/story_bridge.vvfp_story_pick_clicked.s0	Not right now
 vv1	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s3	key	yes		The last island event you picked, %s, did not happen within ten minutes, so it was cancelled.
 vv1	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s4	key	yes		The last island event you picked, %s, could not happen when it was due (it needs %s), so the island event the game chose happened instead.
+vv1	vvfp.story/vvfp_story_upgrades.story_pick_island_event.refunded	key	yes		The %s tech points it cost have been given back.
 vv1	vvfp.story/vvfp_story_upgrades.event_requires.every_event	key	yes		nothing beyond an island event being possible
 vv1	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s5	content	no	the English repeats vvfp.story/story_outcomes_ui.chooser_dialog.s6	Pick Island Event
 vv1	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s6	key	yes		Do you want to buy Pick Island Event (%s) for %s tech points?%s%s\r\n\r\nPress OK to confirm, or Cancel.
@@ -2783,6 +2784,7 @@ vv2	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s1	content	no	the Eng
 vv2	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s2	content	no	the English repeats vvfp.storybridge/story_bridge.vvfp_story_pick_clicked.s0	Not right now
 vv2	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s3	key	yes		The last island event you picked, %s, did not happen within ten minutes, so it was cancelled.
 vv2	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s4	key	yes		The last island event you picked, %s, could not happen when it was due (it needs %s), so the island event the game chose happened instead.
+vv2	vvfp.story/vvfp_story_upgrades.story_pick_island_event.refunded	key	yes		The %s tech points it cost have been given back.
 vv2	vvfp.story/vvfp_story_upgrades.event_requires.every_event	key	yes		nothing beyond an island event being possible
 vv2	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s5	content	no	the English repeats vvfp.story/story_outcomes_ui.chooser_dialog.s6	Pick Island Event
 vv2	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s6	key	yes		Do you want to buy Pick Island Event (%s) for %s tech points?%s%s\r\n\r\nPress OK to confirm, or Cancel.
@@ -5473,6 +5475,7 @@ vv3	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s1	content	no	the Eng
 vv3	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s2	content	no	the English repeats vvfp.storybridge/story_bridge.vvfp_story_pick_clicked.s0	Not right now
 vv3	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s3	key	yes		The last island event you picked, %s, did not happen within ten minutes, so it was cancelled.
 vv3	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s4	key	yes		The last island event you picked, %s, could not happen when it was due (it needs %s), so the island event the game chose happened instead.
+vv3	vvfp.story/vvfp_story_upgrades.story_pick_island_event.refunded	key	yes		The %s tech points it cost have been given back.
 vv3	vvfp.story/vvfp_story_upgrades.event_requires.vv3_science_low	key	yes		a villager the event can be about, and Science technology below level 2
 vv3	vvfp.story/vvfp_story_upgrades.event_requires.vv3_science_high	key	yes		a villager the event can be about, and Science technology level 2 or more
 vv3	vvfp.story/vvfp_story_upgrades.event_requires.vv3_tablet_research	key	yes		a villager the event can be about, Science technology level 2 or more, and Alchemy technology below level 3
@@ -8025,6 +8028,7 @@ vv4	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s1	content	no	the Eng
 vv4	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s2	content	no	the English repeats vvfp.storybridge/story_bridge.vvfp_story_pick_clicked.s0	Not right now
 vv4	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s3	key	yes		The last island event you picked, %s, did not happen within ten minutes, so it was cancelled.
 vv4	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s4	key	yes		The last island event you picked, %s, could not happen when it was due (it needs %s), so the island event the game chose happened instead.
+vv4	vvfp.story/vvfp_story_upgrades.story_pick_island_event.refunded	key	yes		The %s tech points it cost have been given back.
 vv4	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s5	content	no	the English repeats vvfp.story/story_outcomes_ui.chooser_dialog.s6	Pick Island Event
 vv4	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s6	key	yes		Do you want to buy Pick Island Event (%s) for %s tech points?%s%s\r\n\r\nPress OK to confirm, or Cancel.
 vv4	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s7	content	no	the English repeats vvfp.origins/vv4_origins_icons.upgrade_dialog.s13	Origins Upgrades
@@ -10371,6 +10375,7 @@ vv5	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s1	content	no	the Eng
 vv5	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s2	content	no	the English repeats vvfp.storybridge/story_bridge.vvfp_story_pick_clicked.s0	Not right now
 vv5	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s3	key	yes		The last island event you picked, %s, did not happen within ten minutes, so it was cancelled.
 vv5	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s4	key	yes		The last island event you picked, %s, could not happen when it was due (it needs %s), so the island event the game chose happened instead.
+vv5	vvfp.story/vvfp_story_upgrades.story_pick_island_event.refunded	key	yes		The %s tech points it cost have been given back.
 vv5	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s5	content	no	the English repeats vvfp.story/story_outcomes_ui.chooser_dialog.s6	Pick Island Event
 vv5	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s6	key	yes		Do you want to buy Pick Island Event (%s) for %s tech points?%s%s\r\n\r\nPress OK to confirm, or Cancel.
 vv5	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s7	content	no	the English repeats vvfp.origins/vv5_task9_origins.ShowVv5TimeWarp.s0	Origins Upgrades
@@ -12381,11 +12386,11 @@ vv5	vvfp.shared/skin_tone.vvfp_skin_window_keep.s0	content	yes		The skin tone co
 vv5	vvfp.shared/skin_tone.VVFP_SKIN_ALL_FAILED_TEXT.s0	content	yes		The skin tones could not be kept: the patcher's file for this save could not be written. Nothing was changed and no tech points have been deducted.
 vv5	vvfp.shared/skin_tone.VVFP_SKIN_ALL_FREE_TEXT.s0	content	yes		Change Appearance for All applied to every villager. Only skin tones changed, which is free: no tech points have been deducted.
 vv5	vvfp.story/story_revive.rv_missed_note.s1	key	yes		\r\n\r\nSome of what the patcher keeps for them could not be written now (their head look, gender presentation, skin tone, story traits, mask or custom title): every other detail is back. Set it again in Change Appearance or the Custom Island Event.
-vv5	vvfp.recharge/vvfp_recharge_god_powers.bought	key	yes		God Powers recharged: 2,000 tech points spent.
-vv5	vvfp.recharge/vvfp_recharge_god_powers.button	key	yes		Refill
-vv5	vvfp.recharge/vvfp_recharge_god_powers.full	key	yes		Divine Energy is already full: nothing was taken.
-vv5	vvfp.recharge/vvfp_recharge_god_powers.poor	key	yes		Recharging needs 2,000 tech points: nothing was taken.
-vv5	vvfp.recharge/vvfp_recharge_god_powers.refused	key	yes		Divine Energy could not be recharged: nothing was taken.
+vv5	vvfp.recharge/vvfp_recharge_god_powers.button	key	yes		Recharge God Powers
+vv5	vvfp.recharge/vvfp_recharge_god_powers.confirm	key	yes		Buy Recharge God Powers for %s tech points?\r\n\r\nIt fills Divine Energy from %d to its maximum, %d.\r\n\r\nPress OK to confirm, or Cancel.
+vv5	vvfp.recharge/vvfp_recharge_god_powers.full	key	yes		Divine Energy is already full (%d of %d). Nothing was bought, and no tech points were taken.
+vv5	vvfp.recharge/vvfp_recharge_god_powers.poor	key	yes		Recharge God Powers costs %s tech points, and your village has %d. Nothing was bought.
+vv5	vvfp.recharge/vvfp_recharge_god_powers.refused	key	yes		Divine Energy could not be recharged. Nothing was bought, and no tech points were taken.
 vv5	vvfp.gui/rename_tribe.long_name_note	content	yes		Allowed. This name is longer than the game keeps in its save, so the save keeps a short form of it. The game shows the whole name only with "Render Unicode with In-Game Fonts" or "Use Unicode Font" patched in; otherwise it shows the short form (for example "Alexandria Montg...").
 vv5	vvfp.gui/difficulty_sliders.title	content	yes		Difficulty Sliders
 vv5	vvfp.gui/difficulty_sliders.button	content	yes		Difficulty Sliders...
