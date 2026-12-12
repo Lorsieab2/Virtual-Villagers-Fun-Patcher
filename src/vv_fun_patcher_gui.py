@@ -2407,7 +2407,7 @@ class App(tk.Tk):
         picture_tab = ttk.Frame(sections, padding=14)
         sections.add(patches_tab, text="Patches")
         sections.add(tools_tab, text="Tools")
-        sections.add(picture_tab, text="Picture")
+        sections.add(picture_tab, text="Upscaling")
         self._build_tools_tab(tools_tab)
         self._build_picture_tab(picture_tab)
 

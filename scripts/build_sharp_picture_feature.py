@@ -41,7 +41,7 @@ def description(game: int) -> str:
         "screen uses every pixel of the screen. The picture keeps its shape with black bars at the sides (a click "
         "on a bar does nothing), or fills the whole screen if you choose stretch. When the computer's graphics "
         "cannot keep up, it switches to a lighter version of the filter by itself. How the picture looks is chosen "
-        "for each game on the Picture tab: the AI 4K Filter (the default) or Pixel-Sharp (each game pixel a crisp "
+        "for each game on the Upscaling tab: the AI 4K Filter (the default) or Pixel-Sharp (each game pixel a crisp "
         "square block, the original art made big), and the AI 4K Filter's Strength, 0 to 100 (50 unless you move "
         "it): lower keeps the original pixel art; higher is smoother (more AI look). **Use it with Fix Vanilla "
         "Bugs** (its "
@@ -79,7 +79,7 @@ def row(game: int, dll_sha: str) -> dict:
             "(lerp(pixel_sharp, ai4k, Strength / 100); Strength=0..100 in steps of 5, a missing or bad value 50), "
             "with Style=pixel-sharp each game pixel a "
             "whole-number block blended only on its seams; black bars, or stretched with Stretch=1 (Sharp "
-            "Picture.ini, [Sharp Picture], written by the patcher from the Picture tab and the Settings window). The GPU time is measured (timestamp queries); over 20 ms on average "
+            "Picture.ini, [Sharp Picture], written by the patcher from the Upscaling tab and the Settings window). The GPU time is measured (timestamp queries); over 20 ms on average "
             "over 60 frames the filter steps down to 2x for the session.",
             "SDL's event filter (SDL_SetEventFilter) drops a left/right/middle press on a black bar and its release. "
             "VVFP Fullscreen Mouse.dll (Fix Vanilla Bugs) asks VvfpSharpPictureRect for the picture's rectangle while "

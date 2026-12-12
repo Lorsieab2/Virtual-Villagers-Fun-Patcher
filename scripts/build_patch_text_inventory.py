@@ -252,17 +252,17 @@ def add_gui_rows(strings: list[dict]) -> None:
                     "games": ["vv1", "vv2", "vv3", "vv4", "vv5"], "mechanism": "b",
                     "context": "Game Mechanics window (the tick box beside Auto-refresh: show only the vital statistics "
                                "and numbers)", "notes": "a patcher window"})
-    # The Picture tab (all five games): its intro, the two styles, the Strength slider and the picture kit's live
+    # The Upscaling tab (all five games): its intro, the two styles, the Strength slider and the picture kit's live
     # preview (filter_preview.TEXTS, passed through gui_text; Upscaled Art's note is never shown: not offered).
     from picture_kit import filter_preview
-    picture = {"intro": (gui.PICTURE_TAB_INTRO, "the Picture tab (the text at its top)"),
+    picture = {"intro": (gui.PICTURE_TAB_INTRO, "the Upscaling tab (the text at its top)"),
                "strength": (gui.SHARP_PICTURE_STRENGTH_LABEL,
-                            "the Picture tab and Sharp Full Screen Picture's Settings window (beside the slider)")}
+                            "the Upscaling tab and Sharp Full Screen Picture's Settings window (beside the slider)")}
     for value, label, about in gui.PICTURE_STYLES:
-        picture[f"style_{value.replace('-', '_')}"] = (f"{label}: {about}", "the Picture tab (a picture style)")
+        picture[f"style_{value.replace('-', '_')}"] = (f"{label}: {about}", "the Upscaling tab (a picture style)")
     for key, english in filter_preview.TEXTS.items():
         if key != "note_upscaled":
-            picture[f"preview_{key}"] = (english, "the Picture tab's live preview" +
+            picture[f"preview_{key}"] = (english, "the Upscaling tab's live preview" +
                                          (" ({error} is the reason, in English)" if "{error}" in english else ""))
     for name, (english, context) in picture.items():
         strings.append({"stem": f"vvfp.gui/picture.{name}", "english": english,
