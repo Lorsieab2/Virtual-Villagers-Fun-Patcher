@@ -1,5 +1,4 @@
-"""Player Events (v1.35.97; the owner, 2026-11-15): island events and procedural mixer pieces a player writes in plain
-text files, checked and compiled at patch time into the game's "Events" folder (the collection's).
+"""Player Events (v1.35.97; the owner, 2026-11-15): island events a player writes in plain text files, checked and compiled at patch time into the game's "Events" folder (the collection's).
 
 The owner: "if the player wants to add more they add text files to the mixer/additional events folders/sections in
 the patcher in each game. or the event creator there accommodates them." and "in that patcher section, add a default
@@ -14,8 +13,8 @@ The format is docs/player-events-format.md.  In short, one .txt file holds any n
 * a FULL event (any event the engine can play: every page, question, random branch, role, list, game word, variant,
   condition and effect of docs/event-collection/cie-v6-binary.md, one line each).  The built-in collection events
   write out as FULL events and compile back to the same bytes (tests/test_player_events.py);
-* a mixer PIECE (docs/event-collection/procedural-pieces.md: setup, approach, outcome, flavour line, personality
-  frame), compiled into a VPCB v1 file.
+* PIECES (setup, approach, outcome): each setup with its approaches and their outcomes becomes one whole event
+  (pieces_to_events; the owner, 2026-12-11: pieces are never mixed at random any more).
 
 Nothing here touches a save or an exe: the compiled files are written only into the patched game's own
 "Virtual Villagers Fun Patcher Files" folder (outside files, the owner's rule), and the player's source files live in
@@ -24,7 +23,6 @@ the patcher's "Player Events" folder.
 from __future__ import annotations
 
 import copy
-import math
 import json
 import os
 import random
@@ -33,7 +31,6 @@ import shutil
 import struct
 import textwrap
 import zlib
-from fractions import Fraction
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable
@@ -1252,6 +1249,7 @@ def parse_text(text: str, file: str = "events.txt") -> list[Item]:
                 items[-1].problem(ln, f"the effect table names {code}, which no event in this file has")
             continue
         _apply_table_effect(it, ln, letter, num, words, quote)
+    items = pieces_to_events(items)
     for it in items:
         if it.kind == "event" and it.style in ("simple", "owner") and it.graph is not None:
             _finish_simple(it)
@@ -1810,26 +1808,8 @@ def _finish_simple(it: Item) -> None:
 
 # ---- The owner's own layout ("S001. Title [VV..]", src/vv_owner_layout.py) ----------------------------------------
 
-_PRONOUN_WORDS = set(cie.PRONOUNS_V6) | {"name", "name1"}
-
-
-def _slotify(text: str, main: str, second: str | None) -> str:
-    """A seed's text with its unprefixed names and pronouns given to the piece's slots ("(Name)" -> "(Seeker)")."""
-    def ph(m: re.Match) -> str:
-        inner = m.group(1)
-        low = inner.lower()
-        if low in ("name", "name1"):
-            return "(" + (main[0].upper() + main[1:] if inner[0].isupper() else main) + ")"
-        if low == "name2" and second:
-            return "(" + (second[0].upper() + second[1:] if inner[0].isupper() else second) + ")"
-        if low in cie.PRONOUNS_V6:
-            return f"({main}.{inner})"
-        return m.group(0)
-    return re.sub(r"\(([^()\n.]*)\)", ph, text)
-
-
 def _parse_owner(block: list[tuple[int, str]], file: str) -> list[Item]:
-    """One block of the owner's layout: the static event and, after "MIXER SEED", its procedural pieces."""
+    """One block of the owner's layout: the static event (a "MIXER SEED" after it is checked, never built)."""
     ln0, first = block[0]
     m = owner.HEADING.match(first.strip())
     code, title, games_text = m.group(1), plain_typography(m.group(2).strip()), m.group(3)
@@ -1851,7 +1831,6 @@ def _parse_owner(block: list[tuple[int, str]], file: str) -> list[Item]:
     current: dict | None = None
     outcome: dict | None = None
     seed: dict[str, Any] | None = None
-    seed_line = 0
     who_text = ""
 
     def effects_of(ln: int, text: str, target: dict) -> None:
@@ -1878,7 +1857,6 @@ def _parse_owner(block: list[tuple[int, str]], file: str) -> list[Item]:
         if ms:
             seed = {"code": ms.group(1) or code, "premise": "", "roles": [], "approaches": [], "outcomes": [],
                     "flavour": [], "mode": "", "line": ln}
-            seed_line = ln
             continue
         if line.startswith("WHO:"):
             who_text = line[4:].strip()
@@ -1955,10 +1933,9 @@ def _parse_owner(block: list[tuple[int, str]], file: str) -> list[Item]:
         role = owner.role_dict(f)
         for name in ([("subject"), "villager"] if rid == "" else [rid]):
             meta["role_facts"][name] = role
-    items = [it]
-    if seed is not None:
-        items += _seed_pieces(seed, it, games, choices, order, seed_line)
-    return items
+    # A MIXER SEED's lines are checked (_seed_line) but make nothing: the block's own event is that premise already
+    # (the owner, 2026-12-11: the mixer's random combinations often did not make sense).
+    return [it]
 
 
 def _seed_line(seed: dict, ln: int, raw: str, line: str, it: Item) -> None:
@@ -1986,88 +1963,143 @@ def _seed_line(seed: dict, ln: int, raw: str, line: str, it: Item) -> None:
         it.problem(ln, f"{line[:60]!r}: not a mixer seed line (Premise, Roles, Approaches, Outcome pool, Flavour lines)")
 
 
-def _seed_pieces(seed: dict, ev: Item, games: list[int], choices: dict, order: list[str], ln0: int) -> list[Item]:
-    """The seed's pieces: a setup (the premise), an approach per approach, an outcome per pool line, a flavour line
-    per flavour line; the slots from its role lines."""
-    fam = re.sub(r"[^a-z0-9_]+", "_", seed["code"].lower()).strip("_")
-    slots: dict[str, tuple[dict, str]] = {}
-    for ln, whole in seed["roles"]:
-        for text in re.split(r";\s*(?=\()", whole):
-            m = re.match(r"^\(?([A-Za-z][A-Za-z0-9 ]*?)\)?\s*:\s*(.+)$", text.strip())
-            if not m:
-                continue
-            rid = owner.role_of(m.group(1)) or "subject"
-            facts = owner.who_roles("(x) " + m.group(2)).get("x", owner.who_roles(m.group(2)).get("", {}))
-            slots[rid] = (owner.role_dict(facts), m.group(2).lower())
-    if not slots:
-        slots["subject"] = ({"kind": "villager"}, "")
-    main = next(iter(slots))
-    second = list(slots)[1] if len(slots) > 1 else None
-    out: list[Item] = []
+ROLE_REF_KEYS = ("role", "partner", "with", "copy_of", "who")
 
-    def piece(pid: str, kind: int, ln: int, text: str, **kw) -> Item:
-        it = Item("piece", ev.file, ln, ln, pid, "piece")
-        it.piece = {"id": pid, "kind": kind, "mood": kw.get("mood", 1), "games": list(games), "family": kw.get(
-            "family", ""), "text": _slotify(owner.normalize_text(plain_typography(text)), main, second),
-                    "label": kw.get("label", ""), "weight": 1, "tags": [], "never": [], "age_band": 0,
-                    "slots": {k: (dict(v[0]), v[1]) for k, v in slots.items()}, "effects": [], "links": [],
-                    "filters": [], "themes": [], "speaks": []}
-        it.meta = {"phrases": [0, 0]}
-        return it
 
-    moods = [owner.MOODS.get(re.search(r"\[mood:\s*([a-z]+)", t).group(1), 1)
-             for _ln, t in seed["outcomes"] if re.search(r"\[mood:\s*([a-z]+)", t)]
-    mood = max(set(moods), key=moods.count) if moods else 1
-    setup = piece(f"{fam}_setup", 1, seed["line"], seed["premise"] or ev.title, family=fam, label=ev.title, mood=mood)
-    out.append(setup)
-    labels = {}
-    lead_of = {plain_typography(choices[k]["label"]).lower(): " ".join(choices[k]["lead"]) for k in order}
-    for k, (ln, label) in enumerate(seed["approaches"], 1):
-        aid = f"{fam}_a{k}"
-        labels[label.lower()] = aid
-        out.append(piece(aid, 2, ln, lead_of.get(label.lower()) or label + ".", family=fam,
-                         label=plain_typography(label)))
-    for k, (ln, line) in enumerate(seed["outcomes"], 1):
-        tags = dict(re.findall(r"\[(answers|mood|effect):\s*([^\]]*)\]", line, re.I))
-        tags = {a.lower(): b for a, b in tags.items()}
-        text = re.sub(r"\s*\[[a-zA-Z]+:[^\]]*\]", "", line).strip()
-        it = piece(f"{fam}_o{k}", 3, ln, text, mood=owner.MOODS.get(tags.get("mood", "").strip().lower(), 1))
-        for ans in [a.strip() for a in tags.get("answers", "").split(",") if a.strip()]:
-            aid = labels.get(ans.lower())
-            if aid is None:
-                it.problem(ln, f"[answers: {ans}] is not one of the seed's approaches")
+def merge_role(a: dict, b: dict) -> tuple[dict, str]:
+    """Two pieces' declarations of one role as one (the old composer's pc_merge): the ages intersected, a sex or a
+    special only where both agree or one leaves it open, every other requirement the same in both; else ({}, why)."""
+    if a.get("kind", "villager") != b.get("kind", "villager"):
+        return {}, f"a {a.get('kind', 'villager')} in one piece and a {b.get('kind', 'villager')} in another"
+    out = dict(a)
+    lo = max(a.get("min_age") or 0, b.get("min_age") or 0)
+    his = [x for x in (a.get("max_age"), b.get("max_age")) if x is not None]
+    hi = min(his) if his else None
+    if hi is not None and lo > hi:
+        return {}, f"no age fits both pieces ({lo} or more and {hi} or less)"
+    if lo or "min_age" in a or "min_age" in b:
+        out["min_age"] = lo
+    if hi is not None:
+        out["max_age"] = hi
+    for key in ("sex", "special"):
+        x, y = a.get(key), b.get(key)
+        if x in (None, "any") or y in (None, "any") or x == y:
+            v = y if x in (None, "any") else x
+            if v is not None:
+                out[key] = v
+        else:
+            return {}, f"{key} {x} in one piece and {y} in another"
+    for key in set(a) | set(b):
+        if key in ("kind", "min_age", "max_age", "sex", "special"):
+            continue
+        if key in a and key in b and a[key] != b[key]:
+            return {}, f"{key.replace('_', ' ')} differs between the pieces"
+        out[key] = a[key] if key in a else b[key]
+    return out, ""
+
+
+def _effect_roles(e: dict) -> dict[str, dict]:
+    """The villager roles an effect names (so an effect-only role reaches the event, like a plain-word effect's)."""
+    return {e[k]: {} for k in ROLE_REF_KEYS
+            if isinstance(e.get(k), str) and e[k] and not e[k].startswith(("$", "@"))}
+
+
+def pieces_to_events(items: list[Item]) -> list[Item]:
+    """A file's mixer pieces as whole events (the owner, 2026-12-11: the mixer's combinations often did not make
+    sense, so a player's pieces are never mixed any more): each Setup becomes one event -- its Title the event's,
+    its Text the opening page, every Approach of its Family one choice (the approach's Text the choice's own page),
+    and the Outcomes that answer an approach that choice's random endings, weighted as the pieces were.  Flavour lines
+    and frames are left out (they only ever joined pieces at random).
+
+    Each piece keeps its games: where the setup's games would see different approaches or outcomes, the setup makes
+    one event per such group of games (each with only the paths its games have), so a path of one game never runs in
+    another.  A role several pieces declare takes every piece's requirements (merge_role); pieces that cannot agree
+    are a problem.  A setup (or a game group of it) with fewer than two approaches that have an outcome cannot be an
+    event: reported, nothing installed for it."""
+    pieces = [it for it in items if it.kind == "piece"]
+    out = [it for it in items if it.kind != "piece"]
+    if not pieces:
+        return out
+    usable = [it for it in pieces if not it.problems]
+    out += [it for it in pieces if it.problems]
+    answers: dict[str, list[tuple[Item, int]]] = {}
+    for it in usable:
+        if it.piece["kind"] == PIECE_KINDS["outcome"]:
+            for aid, w in it.piece["links"]:
+                answers.setdefault(aid, []).append((it, w))
+    used: set[str] = set()
+    for setup in [it for it in usable if it.piece["kind"] == PIECE_KINDS["setup"]]:
+        sp = setup.piece
+        approaches = [it for it in usable if it.piece["kind"] == PIECE_KINDS["approach"]
+                      and it.piece["family"] == sp["family"]]
+
+        def paths(game: int) -> tuple[tuple[str, tuple[str, ...]], ...]:
+            """The approaches (each with its outcomes) game `game` has."""
+            got = []
+            for ap in approaches:
+                if game not in ap.piece["games"]:
+                    continue
+                outs = tuple(o.piece["id"] for o, _w in answers.get(ap.piece["id"], []) if game in o.piece["games"])
+                if outs:
+                    got.append((ap.piece["id"], outs))
+            return tuple(got)
+        groups: dict[tuple, list[int]] = {}
+        for game in sorted(sp["games"]):
+            groups.setdefault(paths(game), []).append(game)
+        split = len(groups) > 1
+        for shape, games in groups.items():
+            ev = Item("event", setup.file, setup.line, setup.last_line, sp["label"], "simple")
+            ev.graph = {"format": cie.FORMAT, "version": cie.VERSION_V6, "title": sp["label"], "games": list(games),
+                        "roles": {}, "nodes": {}}
+            ev.meta = {"themes": list(sp["themes"]), "filters": list(sp["filters"]), "role_lines": {}, "choices": [],
+                       "intro": [sp["text"]], "intro_line": setup.line, "pools": {}, "words": {}, "requires": [],
+                       "coda": [], "role_facts": {}, "from_pieces": True}
+            ev.meta["id"] = sp["id"] + ("_" + "".join(map(str, games)) if split else "")
+            parts = [setup]
+            for aid, oids in shape:
+                ap = next(a for a in approaches if a.piece["id"] == aid)
+                outs = [(o, w) for o, w in answers.get(aid, []) if o.piece["id"] in oids]
+                used.add(aid)
+                used.update(oids)
+                parts += [ap] + [o for o, _w in outs]
+                ev.meta["choices"].append({
+                    "label": ap.piece["label"], "line": ap.line, "lead": [ap.piece["text"]],
+                    "outcomes": [{"text": [o.piece["text"]], "line": o.line, "weight": max(1, w), "filters":
+                                  list(o.piece["filters"]), "auto": None,
+                                  "effects": [(ln, PlainEffect([e], _effect_roles(e)))
+                                              for ln, e in o.piece["effects"]]}
+                                 for o, w in outs]})
+            for ap in approaches:
+                if not any(aid == ap.piece["id"] for aid, _o in shape) and set(games) & set(ap.piece["games"]):
+                    ev.warn(ap.line, f"approach {ap.piece['id']} has no outcome in {games_words(games)}, so it is "
+                                     "not one of the choices there")
+            facts = ev.meta["role_facts"]
+            for part in parts:
+                for rid, (role, _words) in part.piece["slots"].items():
+                    if rid not in facts:
+                        facts[rid] = dict(role)
+                        continue
+                    merged, why = merge_role(facts[rid], role)
+                    if why:
+                        ev.problem(part.line, f"role {rid}: {why} (piece {part.piece['id']}); the pieces must agree "
+                                              "on who can be cast")
+                    else:
+                        facts[rid] = merged
+                ev.warnings += part.warnings
+            where = f" in {games_words(games)}" if split else ""
+            if len(ev.meta["choices"]) < 2:
+                ev.problem(setup.line, f"setup {sp['id']} has {len(ev.meta['choices'])} approach(es) with an "
+                                       f"outcome{where}; an event needs at least two choices")
             else:
-                it.piece["links"].append((aid, 1))
-        eff = tags.get("effect", "none")
-        phrases = owner.split_top(eff.strip().rstrip("."))
-        it.meta["phrases"][1] += len(phrases)
-        try:
-            effects, roles, notes = owner.owner_effects(eff, games)
-            it.meta["phrases"][0] += len(phrases)
-            for e in effects:
-                if e.pop("_games", None):
-                    continue        # a word only some games have: story only in a piece (no game-gated pieces)
-                for key in ("role", "partner", "with", "copy_of", "who"):
-                    if key in e and e[key] in (None, "@default"):
-                        e[key] = main
-                if "role" not in e and e["do"] not in NO_ROLE_EFFECTS and not e.get("target"):
-                    e["role"] = main
-                for key in ("role", "partner", "with", "copy_of"):
-                    rid = e.get(key)
-                    if isinstance(rid, str) and not rid.startswith("$") and rid not in it.piece["slots"]:
-                        it.piece["slots"][rid] = ({"kind": "villager"}, "")
-                it.piece["effects"].append((ln, e))
-            for n in notes:
-                it.warn(ln, n)
-        except owner.Unmapped as exc:
-            it.problem(ln, f"EFFECT phrase not in the phrase table (docs/player-events-format.md 10): {exc}")
-        out.append(it)
-    for k, (ln, line) in enumerate(seed["flavour"], 1):
-        out.append(piece(f"{fam}_f{k}", 4, ln, line, mood=mood))
-    for it in out:
-        finish_piece(it, it.line, romance_is_error=False)
-        if not it.piece["slots"] or it.piece["kind"] == 4:
-            pass
+                ev.warn(setup.line, f"setup {sp['id']} and its approaches and outcomes are one event{where} now "
+                                    "(pieces are no longer mixed at random)")
+            out.append(ev)
+        used.add(sp["id"])
+    for it in usable:
+        if it.piece["id"] not in used and it.piece["kind"] in (PIECE_KINDS["approach"], PIECE_KINDS["outcome"]):
+            it.problem(it.line, f"piece {it.piece['id']} belongs to no setup with two or more answered approaches, "
+                                "so it is not part of any event")
+            out.append(it)
     return out
 
 
@@ -2552,324 +2584,6 @@ def finish_piece(it: Item, ln0: int, romance_is_error: bool = True) -> Item:
     return it
 
 
-def compile_pieces(items: list[Item], game: int, multiplier: dict[str, int] | None = None) -> tuple[bytes, list]:
-    """The VPCB v2 file of the usable pieces (docs/event-collection/procedural-pieces.md 2, 2.5a: 20-byte effects
-    with group selectors) and the problems (kind "flavor": an effect kept as story text only; kind "note": a role
-    constraint the file cannot hold, reported)."""
-    problems: list[Problem] = []
-    pieces = [it for it in items if it.kind == "piece" and not it.problems and game in it.piece["games"]]
-    if not pieces:
-        return b"", problems
-    strings = bytearray()
-    sidx: dict[str, int] = {}
-
-    def s(text: str | None) -> int:
-        if not text:
-            return 0xFFFFFFFF
-        if text not in sidx:
-            sidx[text] = len(strings)
-            strings.extend(text.encode("ascii", "replace") + b"\0")
-        return sidx[text]
-
-    tag_bits: dict[str, int] = dict(BLOCK_TAGS)
-    free = 5
-    for it in pieces:
-        for t in it.piece["tags"] + it.piece["never"]:
-            if t not in tag_bits:
-                if free > 31:
-                    problems.append(Problem(it.file, it.line, "more than 27 free tags in one game's pieces"))
-                    continue
-                tag_bits[t] = free
-                free += 1
-    topic_bits: dict[str, int] = {}
-    fam_ids: dict[str, int] = {}
-    recs = bytearray()
-    slots_b = bytearray()
-    effects_b = bytearray()
-    links_b = bytearray()
-    n_slot = n_fx = n_link = 0
-    ids = {it.piece["id"] for it in pieces}
-    for it in pieces:
-        p = it.piece
-        names = list(p["slots"])
-        local = {r: k for k, r in enumerate(names)}
-        first_slot, first_fx, first_link = n_slot, n_fx, n_link
-        believers = False
-        deadly = False
-        # Only an outcome's effects are made (story_procedural.inc pc_write); any other piece's are its story only.
-        live = p["effects"] if p["kind"] == PIECE_KINDS["outcome"] else []
-        for ln, e in ([] if live else p["effects"]):
-            problems.append(Problem(it.file, ln, f"{e['do']}: only an outcome's effects happen in the game",
-                                    kind="flavor"))
-        for rid in names:
-            role, words = p["slots"][rid]
-            flags = 0
-            if role.get("optional"):
-                flags |= 1
-            if role.get("believers_only") is True and "believers only" in words:
-                flags |= 2
-                believers = True
-            if rid in p["speaks"]:
-                flags |= 4
-            harm = any(e.get("role", "subject") == rid and e["do"] in DEADLY + ("health_change", "sick")
-                       for _ln, e in live)
-            if harm:
-                flags |= 8
-            if role.get("believers_only") is False:
-                flags |= 16
-            special = {"golden_child": 1, "tribal_chief": 2}.get(role.get("special") or "", 0)
-            carrier = any(e["do"] in ("pregnant", "nursing") and e.get("role", "subject") == rid
-                          for _ln, e in live)
-            if carrier or role.get("special") == "nursing_parent":
-                special = 3
-                if any(e.get("any_birth_sex") for _ln, e in live if e.get("role", "subject") == rid):
-                    flags |= 32
-            sex = {"male": 1, "female": 2}.get(role.get("sex", "any"), 0)
-            # A slot holds kind, sex, ages, special and flags only (procedural-pieces.md 2.4): a skill or a
-            # relation the role asks for cannot be kept, so any villager of its age and sex may be cast.  Reported;
-            # the piece is kept (the owner decides whether such pieces stay).
-            lost = []
-            if role.get("skill"):
-                sk = role["skill"]
-                lost.append(f"{'best at' if sk.get('pick') == 'highest' else 'skill'} {', '.join(sk.get('names', []))}"
-                            + (f" {sk['min']}+" if sk.get("min", 1) > 1 else ""))
-            for rel, other in (role.get("relation") or {}).items():
-                lost.append(f"{rel.replace('_', ' ')} {other}")
-            if lost:
-                problems.append(Problem(it.file, it.line, f"role {rid}: {'; '.join(lost)} cannot be kept in a mixer "
-                                        "piece, so any villager of its age and sex may be cast", kind="note"))
-            # Ages the game can hold (0..120, the engine's pc_validate): one outside them must never make the
-            # engine refuse the whole file, so it is written within them -- a role nobody can fill -- and reported.
-            lo, hi = role.get("min_age", 0) or 0, role.get("max_age") or 0
-            if lo > AGE_LIMIT or hi > AGE_LIMIT or (hi and hi < lo):
-                problems.append(Problem(it.file, it.line, f"role {rid}: ages {lo} to {hi or 'any'} -- no villager "
-                                        f"can ever be cast (a villager is 0 to {AGE_LIMIT}); the piece is kept, "
-                                        "the rest of the file loads", kind="note"))
-                lo, hi = min(lo, AGE_LIMIT), min(hi, AGE_LIMIT)
-                if hi and hi < lo:
-                    lo, hi = AGE_LIMIT, AGE_LIMIT
-            slots_b += struct.pack("<IBBBBBBHI", s(rid), 1 if role.get("kind") == "stranger" else 0, sex,
-                                   lo, hi, special, flags, 0, 0)
-            n_slot += 1
-        for ln, e in live:
-            code, flags, a, b, st, bad = _effect_record(e, local, game)
-            try:
-                role_byte, sel, extra = _piece_effect_target(e, local)
-            except (KeyError, TypeError, ValueError) as exc:
-                bad = bad or f"{e['do']}: {exc} is missing or unknown"
-            if bad:
-                # The owner (2026-11-16): an effect never leaves a piece out; one the pieces file cannot hold is kept
-                # as flavour -- the story text stays, with no effect in the game -- and the report says so.
-                problems.append(Problem(it.file, ln, bad, kind="flavor"))
-                continue
-            deadly |= e["do"] in DEADLY
-            effects_b += struct.pack("<BBBBiiII", code, role_byte, flags, sel, a, b, s(st),
-                                     s(extra) if isinstance(extra, str) else extra)
-            n_fx += 1
-        for aid, w in p["links"]:
-            if aid not in ids:
-                problems.append(Problem(it.file, it.line, f"{p['id']} answers {aid}, which is not a piece here"))
-            # A favoured theme (the player's own setting) makes this outcome more likely for each approach it
-            # answers: the composer draws an outcome by these link weights (story_procedural.inc pc_link_weight).
-            links_b += struct.pack("<II", s(aid), min(1000, max(1, w * (multiplier or {}).get(p["id"], 1))))
-            n_link += 1
-        fam = 0
-        if p["family"]:
-            fam = fam_ids.setdefault(p["family"], len(fam_ids) + 1)
-        topic = 0
-        for t in p["themes"]:
-            if t not in topic_bits and len(topic_bits) < 32:
-                topic_bits[t] = len(topic_bits)
-            if t in topic_bits:
-                topic |= 1 << topic_bits[t]
-        filt = 0
-        for f in p["filters"]:
-            fid = _filter_id(f)
-            if fid:
-                filt |= 1 << (int(fid[1:]) - 1)
-        for e in [e for _ln, e in p["effects"]]:
-            for fid in content.EFFECT_FILTERS.get(e["do"], ()):
-                filt |= 1 << (int(fid[1:]) - 1)
-        notes = 0
-        for k, (label, fs) in enumerate(content.NOTE_LABELS.items()):
-            if any(filt >> (int(f[1:]) - 1) & 1 for f in fs):
-                notes |= 1 << k
-        weight = p["weight"] * (multiplier or {}).get(p["id"], 1)
-        # Bits OR'ed, never added: a tag written twice, or two words for one bit ("lesser"), must not carry into
-        # another bit (a minor piece losing its minor bit could meet romance).
-        tags = never = 0
-        for t in p["tags"]:
-            tags |= 1 << tag_bits[t] if t in tag_bits else 0
-        for t in p["never"]:
-            never |= 1 << tag_bits[t] if t in tag_bits else 0
-        mask = sum(1 << (g - 1) for g in p["games"])
-        recs += struct.pack("<IBBBBIIIIIIIIIHHIHHIHH", s(p["id"]), p["kind"], p["mood"],
-                            (1 if deadly else 0) | (2 if believers else 0), mask, topic, fam, filt, notes, never, tags,
-                            s(p["text"]), s(p["label"] if p["kind"] in (1, 2) else ""), first_slot, n_slot - first_slot,
-                            min(1000, weight), first_fx, n_fx - first_fx, p["age_band"], first_link,
-                            n_link - first_link, 0)
-    header = 64
-    pieces_at = header
-    strings_at = pieces_at + len(recs)
-    effects_at = strings_at + len(strings)
-    effects_at += (-effects_at) % 4
-    slots_at = effects_at + len(effects_b)
-    links_at = slots_at + len(slots_b)
-    size = links_at + len(links_b)
-    body = bytearray(size)
-    body[pieces_at:strings_at] = recs
-    body[strings_at:strings_at + len(strings)] = strings
-    body[effects_at:slots_at] = effects_b
-    body[slots_at:links_at] = slots_b
-    body[links_at:size] = links_b
-    mask_all = 1 << (game - 1)
-    struct.pack_into("<4sHHIIBBHIIIIIIIIIII", body, 0, b"VPCB", 2, 64, size, 0, mask_all, 0, 0, len(pieces),
-                     pieces_at, strings_at, len(strings), effects_at, n_fx, slots_at, n_slot, links_at, n_link, 0)
-    crc = zlib.crc32(bytes(body)) & 0xFFFFFFFF
-    struct.pack_into("<I", body, 12, crc)
-    if size > 0x100000:
-        problems.append(Problem(pieces[0].file, 0, "the pieces file is over its 1 MB limit"))
-    return bytes(body), problems
-
-
-def _piece_slot(local: dict[str, int], name: str) -> int:
-    """A piece effect's villager as its record writes it (procedural-pieces.md 2.5a): the piece's own slot, or the
-    villagers the event made ($newest 0xFD, $previous 0xFC), kept as they are."""
-    return cie.NEW_ROLES[name] if name in cie.NEW_ROLES else local[name]
-
-
-def _piece_effect_target(e: dict, local: dict[str, int]) -> tuple[int, int, int | str]:
-    """(role byte, group selector, extra) of a piece's effect (VPCB v2, procedural-pieces.md 2.5a).  The extra is
-    a group's N, a skill name (a string, written into the strings by the caller) or change_age's cap; else 0."""
-    tg = e.get("target")
-    if tg:
-        if tg.get("all"):
-            return cie.TARGET_ROLE, cie.TARGET_ALL, 0
-        if "skill" in tg:
-            return cie.TARGET_ROLE, cie.TARGET_SKILL, str(tg["skill"])
-        return cie.TARGET_ROLE, cie.TARGET_RANDOM, int(tg["random"])
-    do = e["do"]
-    extra = int(e.get("max_age", 0) or 0) if do == "change_age" else 0
-    if do == "new_villager":
-        return (_piece_slot(local, e["copy_of"]) if e.get("copy_of") else 0xFF), 0, extra
-    if do in ("celebrate", "group"):
-        # vv_cie_graph.effect_role: everyone (0xFF, the whole village) only for who "all"; else that villager
-        who = e.get("who", "all")
-        return (0xFF if who in (None, "all") else _piece_slot(local, who)), 0, extra
-    if do in ("food", "tech", "pay_award", "damage", "repair", "supply", "trade", "village"):
-        return 0xFF, 0, extra
-    return _piece_slot(local, e.get("role", "subject")), 0, extra
-
-
-def _effect_record(e: dict, local: dict[str, int], game: int) -> tuple[int, int, int, int, str, str]:
-    """(code, flags, a, b, string, problem) for a piece's effect, as the .cieg encodes it (cie-v6-binary.md 8)."""
-    do = e["do"]
-    if do not in cie.EFFECT_CODES:
-        return 0, 0, 0, 0, "", f"{do} is not an effect"
-    code = cie.EFFECT_CODES[do]
-    flags = a = b = 0
-    st = ""
-    try:
-        if do in ("food", "tech"):
-            if "size" in e:
-                lo, hi = cie.size_range(do, e["size"], game)
-                a, b = (-hi, -lo) if e.get("loss") else (lo, hi)
-            else:
-                a = e["amount"]
-                b = e.get("max", a)
-            flags = (1 if e.get("scaled") else 0) | (2 if e.get("defer") else 0)
-        elif do == "skill":
-            if "set" in e:
-                code, a = cie.EFFECT_CODES["skill_set"], e["set"]
-            else:
-                lo, hi = cie.SKILL_SIZES[e.get("size", "small")] if "size" in e else (e["min"], e["max"])
-                a, b = (-hi, -lo) if e.get("loss") else (lo, hi)
-            st = "best" if e.get("best") else ",".join(e["skills"])
-        elif do == "preference":
-            word = e.get("like", e.get("dislike", e.get("preference")))
-            flags = (4 if "dislike" in e or e.get("list") == "dislikes" else 0) | \
-                (cie.PREF_RANDOM_FLAG if word == cie.PREF_RANDOM else 0) | (cie.PREF_REMOVE_FLAG if e.get("remove") else 0)
-            st = "" if word == cie.PREF_RANDOM else word
-        elif do == "health_change":
-            a, b = e["min"], e["max"]
-        elif do == "health":
-            a = b = e.get("value", e.get("min"))
-        elif do in ("kill", "birth_then_die"):
-            st = e.get("cause", "custom" if do == "kill" else "unknown")
-        elif do == "die_unrecovered":
-            st = "unknown"
-        elif do == "mood":
-            a = 1 if e["mood"] == "good" else -1
-        elif do == "action":
-            st = e["action"]
-        elif do == "damage":
-            a, b = cie.DAMAGE_SIZES[e.get("size", "normal")]
-            st = e["structures"] if isinstance(e["structures"], str) else ",".join(e["structures"])
-        elif do == "appearance":
-            a = cie.LOOK_KEEP if e.get("head") is None else cie.LOOK_RANDOM if e["head"] == "random" else e["head"]
-            b = cie.LOOK_KEEP if e.get("body") is None else cie.LOOK_RANDOM if e["body"] == "random" else e["body"]
-        elif do == "new_villager":
-            # As vv_cie_graph's compiler: a the age, b the sex (0 random), flags bit 0 a child of the two newest.
-            a = cie.NEW_VILLAGER_AGES[e.get("age", "any")]
-            b = cie.NEW_VILLAGER_SEX[e.get("sex", "random")]
-            flags = cie.CHILD_OF_NEWEST_FLAG if e.get("child_of_newest") else 0
-        elif do in ("pregnant", "nursing"):
-            flags = (cie.ANY_BIRTH_SEX_FLAG if e.get("any_birth_sex") else 0) | cie.BABIES_FLAGS.get(e.get("babies"), 0) \
-                | (cie.PARTNER_MAY_CARRY_FLAG if e.get("partner_may_carry") else 0)
-            a = _piece_slot(local, e["partner"]) if e.get("partner") else 0xFF
-        elif do == "body_swap":
-            a = _piece_slot(local, e["with"])
-        elif do == "change_name":
-            st = e.get("name", "")
-        elif do == "clone":
-            a = 2 if e.get("count") == 2 else 0
-        elif do == "change_age":
-            if "to" in e:
-                flags = cie.CHANGE_AGE_TO[e["to"]]
-            else:
-                flags, (a, b) = cie.CHANGE_AGE_ADD, e["years"]
-        elif do == "status":
-            a = cie.STATUS_CODES[e["status"]]
-        elif do == "trait":
-            a = cie.TRAIT_CODES[e["trait"]]
-        elif do == "faith":
-            a = e["amount"]                      # 1..35 a rise, -35..-1 a loss (cie-v6-binary.md 48)
-        elif do == "presentation":
-            a = 1 if e.get("on", True) else 0      # 1 the other sex's look, 0 the villager's own again
-        elif do == "repair":
-            st = e["structures"] if isinstance(e["structures"], str) else ",".join(e["structures"])
-        elif do == "deliver_early":
-            a, b = (e["min"], e["max"]) if "min" in e else (0, 0)
-        # The trader and Village Moments kinds (cie-v6-binary.md 39-42), as vv_cie_graph's compiler writes them.
-        elif do == "supply":
-            a, b, st = e["min"], e["max"], e["item"]
-        elif do == "trade":
-            a, b, st = e["give_amount"], e["get_amount"], f"{e['give']},{e['get']}"
-        elif do == "group":
-            a, st = e.get("percent") or 0, cie.group_word(e)
-        elif do == "village":
-            a, b, st = cie.village_args(e)
-        elif do not in _EFFECTS_WITHOUT_VALUES:
-            raise _NoPieceLayout(do)
-        if do == "skill" and e.get("best"):
-            flags |= cie.SKILL_BEST_FLAG
-    except _NoPieceLayout:
-        # A kind this encoder has no layout for is never written as zeros (zeros can mean the opposite).
-        return 0, 0, 0, 0, "", f"{do} is not supported in mixer pieces yet (write it in an event)"
-    except (KeyError, TypeError) as exc:
-        return 0, 0, 0, 0, "", f"{do}: {exc} is missing or unknown"
-    return code, flags, a, b, st, ""
-
-
-class _NoPieceLayout(Exception):
-    """An effect kind _effect_record has no layout for."""
-
-
-# The effects whose record carries nothing but the code and the role (vv_cie_graph's compiler writes no value for them).
-_EFFECTS_WITHOUT_VALUES = frozenset({"pay_award", "vanish", "sick", "celebrate", "baby_lost", "old_look", "sex_change",
-                                     "lose_name", "cure", "young_look", "join", "apostasy"})
-
-
 def _filter_id(f: str) -> str | None:
     f = f.strip()
     if re.fullmatch(r"[Ff]\d\d", f) and f.upper() in content.FILTERS:
@@ -3011,9 +2725,8 @@ def _any_loss(e: dict) -> bool:
 
 
 def rule_problem(it: Item, rules: dict[str, bool]) -> str | None:
-    """The first ticked rule the event or piece breaks."""
-    effects = [e for n in (it.graph or {}).get("nodes", {}).values() for e in n.get("effects", []) or []] \
-        if it.kind == "event" else [e for _ln, e in it.piece["effects"]]
+    """The first ticked rule the event breaks."""
+    effects = [e for n in (it.graph or {}).get("nodes", {}).values() for e in n.get("effects", []) or []]
     for key, (words, kinds) in RULES.items():
         if not rules.get(key):
             continue
@@ -3070,7 +2783,6 @@ def manifest_line(game: int, c: Compiled, file: str = "") -> str:
 @dataclass
 class InstallReport:
     installed: list[str] = field(default_factory=list)      # "file: title"
-    pieces: int = 0
     skipped: list[str] = field(default_factory=list)        # "file, line n: why"
     files: list[Path] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)          # e.g. two files' short names met
@@ -3098,8 +2810,6 @@ def compile_folder(game: int, folder: Path, settings: Settings) -> tuple[dict[st
             report.notes.append(note)
         rows = ["# Player Events: " + path.name.replace("\t", " "),
                 "# id\ttitle\tgames\tdraw weight\tseries\tcredit\tdescription\tGuardians title\tGuardians description"]
-        pieces: list[Item] = []
-        mult: dict[str, int] = {}
         k = 0
         for it in items:
             label = f"{path.name}, line {it.line}: {it.title or it.kind}"
@@ -3111,15 +2821,9 @@ def compile_folder(game: int, folder: Path, settings: Settings) -> tuple[dict[st
             if broken:
                 report.skipped.append(f"{label}: {broken}")
                 continue
-            themes = it.meta.get("themes", []) if it.kind == "event" else it.piece["themes"]
-            kept, m = themes_ok(themes, settings)
+            kept, m = themes_ok(it.meta.get("themes", []), settings)
             if not kept:
                 report.skipped.append(f"{label}: not one of your themes (Only my themes)")
-                continue
-            if it.kind == "piece":
-                if game in it.piece["games"]:
-                    pieces.append(it)
-                    mult[it.piece["id"]] = m
                 continue
             if game not in (it.graph or {}).get("games", [1, 2, 3, 4, 5]):
                 continue
@@ -3156,15 +2860,6 @@ def compile_folder(game: int, folder: Path, settings: Settings) -> tuple[dict[st
             report.installed.append(f"{path.name}: {c.title}")
         if len(rows) > 2:
             out[f"{group}{MANIFEST_EXT}"] = ("\n".join(rows) + "\n").encode("utf-8")
-        if pieces:
-            data, probs = compile_pieces(pieces, game, mult)
-            report.skipped += [str(p) for p in probs if p.kind == "problem"]
-            report.notes += [f"{p}: kept as flavor (the story text stays, with no effect in the game)"
-                             for p in probs if p.kind == "flavor"]
-            report.notes += [str(p) for p in probs if p.kind == "note"]
-            if data:
-                out[f"{group}.pcb"] = data
-                report.pieces += len(pieces)
     return out, report
 
 
@@ -3212,7 +2907,7 @@ def install(game: int, game_folder_path: Path, source: Path | None = None, setti
         for p in source.glob("*.txt"):
             shutil.copyfile(p, shown / p.name)
     report_text = "\n".join(["Player Events installed for " + GAME_NAMES[game] + ":"] +
-                            [f"  {x}" for x in report.installed] + [f"  pieces: {report.pieces}"] +
+                            [f"  {x}" for x in report.installed] +
                             (["Left out:"] + [f"  {x}" for x in report.skipped] if report.skipped else []) +
                             (["Notes:"] + [f"  {x}" for x in report.notes] if report.notes else []))
     (shown / "Player Events Report.txt").write_text(report_text + "\n", encoding="utf-8")
@@ -3611,476 +3306,3 @@ def event_file_text(g: dict, description: str = "", themes: Iterable[str] = ()) 
         meta["themes"] = list(themes)
     return ("# Player Events file written by the Custom Island Event Library.\n"
             "# docs/player-events-format.md explains every line.\n\n" + full_text(graph, meta))
-
-
-def pieces_file_text(g: dict, family: str | None = None) -> str:
-    """A Custom Island Event as mixer pieces: its opening question as a setup, each answer as an approach and each of
-    the pages an answer can reach as an outcome (with its effects).  Only the first question is used."""
-    norm, problems = cie.validate(g, scrolling=True, shared_pools=_shared_pools())
-    if problems:
-        norm, _p = cie.normalize(g, _shared_pools())
-    nodes = norm.get("nodes", {})
-    stem = re.sub(r"[^a-z0-9_]+", "_", norm.get("title", "event").lower()).strip("_")[:24] or "event"
-    family = family or stem
-    q_id = next((n for n in [norm.get("start")] + list(nodes) if n in nodes and nodes[n]["type"] == "question"), None)
-    if q_id is None:
-        raise ValueError("the event has no question to make approaches from")
-    q = nodes[q_id]
-    roles = norm.get("roles", {})
-    speaks = set(norm.get("speaking_roles") or [])
-    refusals = _export_refusals(norm, q_id)
-    if norm.get("start") != q_id:
-        # A piece set opens at its question: pages before it (their text and effects) have no piece form (Codex, #774).
-        refusals.append(f"the event opens with page {norm.get('start')} before its first question")
-    out = ["# Mixer pieces written by the Custom Island Event Library from \"" + norm.get("title", "") + "\".",
-           "# docs/player-events-format.md 6 explains every line.", ""]
-    games = games_words(norm.get("games", [1, 2, 3, 4, 5]))
-
-    role_notes: list[str] = []
-
-    def role_lines() -> list[str]:
-        # Every role with all its requirements in the plain role words (_role_words), each read back to the same
-        # requirements; one the words cannot hold is named in the file (role_notes), never changed silently.
-        lines = []
-        for rid, r in roles.items():
-            if r.get("kind") not in ("villager", "stranger"):
-                if f"# role {rid} not kept" not in "".join(role_notes):
-                    role_notes.append(f"# role {rid} not kept (a {r.get('kind')} role has no piece form): "
-                                      f"{json.dumps(r, sort_keys=True)}")
-                continue
-            words, lost = _role_words(r, rid in speaks)
-            lines.append(f"Role {rid}: {', '.join(words) or 'villager'}")
-            if lost and not any(n.startswith(f"# role {rid}:") for n in role_notes):
-                role_notes.append(f"# role {rid}: {', '.join(lost)} not kept in the plain role words")
-        return lines
-
-    def effect_lines(effects: list[dict]) -> list[str]:
-        # Every effect the plain words hold exactly (it reads back to the same piece effect); any other is kept as
-        # flavor -- the text stays, the effect is left out -- and the file says so (the owner's rule).
-        out = []
-        for e in effects:
-            words = _plain_of(e)
-            out.append(f"Effect: {words}" if words else
-                       f"# kept as flavor (no plain words hold it exactly): {json.dumps(e, sort_keys=True)}")
-        return out
-
-    text = q["text"]
-    out += [f"Piece: {stem}_setup", "Kind: Setup", "Mood: social", f"Family: {family}", f"Applies to: {games}",
-            f"Title: {norm.get('title', '')}"] + role_lines() + _text_piece_lines(text) + [""]
-    for k, c in enumerate(q["choices"], 1):
-        aid = f"{stem}_a{k}"
-        first = nodes.get(c["next"], {})
-        paths = _answer_paths(nodes, c["next"])
-        first_text = first.get("text") or c["label"]
-        single = all(len(path) == 1 for path, _p, _n in paths)
-        if single:
-            # One page: the composer shows the approach, then the outcome as the next paragraph, so the page's
-            # paragraphs are split between them -- never the whole page twice.
-            paras = [x for x in first_text.split("\n\n") if x.strip()]
-            if len(paras) < 2:
-                refusals.append(f"the answer \"{c['label']}\" has one page of one paragraph (an approach and an "
-                                "outcome each need their own text)")
-                paras = [first_text, first_text]
-            first_text, single_rest = paras[0], "\n\n".join(paras[1:])
-        out += [f"Piece: {aid}", "Kind: Approach", f"Family: {family}", f"Applies to: {games}",
-                f"Label: {to_title_case(cie.title_case(c['label']))}"] + role_lines() + \
-            _text_piece_lines(first_text) + [""]
-        # Every path an answer can take, page by page to its end: through a random branch (its weights), a later
-        # question (each of its answers) and a page that leads on.  Its outcome holds ALL the effects of its pages,
-        # the answer's own first page included, in order, and the text of the pages after that first one.
-        weights = _link_weights([p for _path, p, _notes in paths])
-        if [Fraction(w, sum(weights)) for w in weights] != [p for _path, p, _notes in paths]:
-            out.append(f"# {aid}: its outcomes' chances are rounded to whole link weights (at most 1000)")
-        for j, ((path, _p, notes), w) in enumerate(zip(paths, weights), 1):
-            later = path[1:]
-            text = single_rest if single else \
-                "\n\n".join(nodes[nid].get("text", "") for nid in later if nodes[nid].get("text"))
-            effects = [e for nid in path for e in nodes[nid].get("effects", [])]
-            out += [f"Piece: {aid}_o{j}", "Kind: Outcome", f"Applies to: {games}",
-                    f"Answers: {aid} ({w})"] + role_lines() + _text_piece_lines(text) + \
-                effect_lines(effects) + [f"# {n}" for n in notes] + [""]
-    out[3:3] = role_notes + ([""] if role_notes else [])
-    # Export only what the pieces carry exactly (the event itself is never changed): anything kept as flavor, a
-    # role requirement, a rounded chance or a path note is a refusal naming it.
-    for line in out:
-        if line.startswith("# kept as flavor"):
-            refusals.append("an effect has no exact plain words: " + line.split(": ", 1)[1])
-        elif line.startswith("# role "):
-            refusals.append(line[2:])
-        elif line.startswith("# ") and ("chances are rounded" in line or "becomes a draw" in line
-                                        or "condition is not kept" in line):
-            refusals.append(line[2:])
-    if refusals:
-        raise ValueError("it cannot be exported as mixer pieces exactly -- " + "; ".join(dict.fromkeys(refusals))
-                         + ". The event itself is unchanged.")
-    return "\n".join(out) + "\n"
-
-
-def _export_refusals(norm: dict, q_id: str) -> list[str]:
-    """What an event uses that mixer pieces cannot carry exactly (pieces_file_text refuses to export it)."""
-    out: list[str] = []
-    nodes = norm.get("nodes", {})
-    texts = [(nid, n.get("text") or "") for nid, n in nodes.items()] + \
-        [(nid, ch.get("label") or "") for nid, n in nodes.items() for ch in n.get("choices") or []]
-    for nid, text in texts:
-        m = re.search(r"\{(?!#)([^}]*)\}", text)
-        if m:
-            out.append(f"page {nid} uses a text pool or pick ({{{m.group(1)}}})")
-    for nid, n in nodes.items():
-        if n.get("variants"):
-            out.append(f"page {nid} has text variants")
-        if n.get("title"):
-            out.append(f"page {nid} has a title of its own")
-        if any(ch.get("if") is not None for ch in n.get("choices") or []):
-            out.append(f"page {nid} has an answer with a condition")
-        if nid != q_id and n.get("type") == "question":
-            out.append(f"page {nid} is a second question (a piece answers only the first)")
-    # The whole requirement: a piece set carries none of it (its roles' own needs are its only gate), so anything
-    # in it but the usual head-count of the required villager roles is a refusal, named.
-    req = norm.get("requirement") or {}
-    needed = sum(1 for r in (norm.get("roles") or {}).values()
-                 if r.get("kind") == "villager" and not r.get("optional"))
-    for key, value in sorted(req.items()):
-        if key == "min_eligible" and value in (None, needed):
-            continue
-        if value in (None, [], {}, False):
-            continue
-        what = {"if": "a condition on when it can happen", "min_eligible": f"a need of {value} villagers",
-                "puzzles": "a puzzle that must be solved first"}.get(key, f"a requirement ({key})")
-        out.append(f"the event has {what}: {json.dumps(value, sort_keys=True)}")
-    for key, words in (("title_variants", "title variants"), ("include_pools", "shared text pools"),
-                       ("pools", "text pools")):
-        if norm.get(key):
-            out.append(f"the event uses {words}")
-    return out
-
-
-_PATHS_MAX = 64
-
-
-def _answer_paths(nodes: dict, start: str) -> list[tuple[list[str], Fraction, list[str]]]:
-    """Every path from an answer's first page to an end, as (its node ids, its overall chance, notes): a random
-    branch forks by its children's weights (each child's share of its siblings'), a later question by each of its
-    answers (the player's choice becomes an equal draw: noted), a page with one way on goes on; a page already on
-    the path (a loop) ends it, and a condition on a way on is noted (pieces have none).  At most _PATHS_MAX paths."""
-    out: list[tuple[list[str], Fraction, list[str]]] = []
-    todo: list[tuple[list[str], Fraction, list[str]]] = [([start], Fraction(1), [])] if start in nodes else []
-    while todo and len(out) < _PATHS_MAX:
-        path, chance, notes = todo.pop(0)
-        nid = path[-1]
-        n = nodes[nid]
-        if n.get("type") == "question":
-            nexts = [(ch.get("next"), 1, None) for ch in n.get("choices") or []]
-        else:
-            nexts = [(ch.get("next"), ch.get("weight", 1) or 1, ch.get("if")) for ch in n.get("children") or []]
-        nexts = [x for x in nexts if x[0] in nodes and x[0] not in path]
-        if not nexts:
-            out.append((path, chance, notes))
-            continue
-        total = sum(w for _x, w, _c in nexts)
-        for x, w, cond in nexts:
-            more = list(notes)
-            if n.get("type") == "question" and len(nexts) > 1:
-                more.append(f"{nid}: the player's answer becomes a draw among its {len(nexts)} answers")
-            if cond is not None:
-                more.append(f"{nid} -> {x}: its condition is not kept {json.dumps(cond, sort_keys=True)}")
-            todo.append((path + [x], chance * Fraction(w, total), more))
-    return out
-
-
-def _link_weights(chances: list[Fraction]) -> list[int]:
-    """Whole link weights (1..1000) in the same ratio as the chances, exactly when that fits, else rounded."""
-    if not chances:
-        return []
-    lcm = 1
-    for c in chances:
-        lcm = lcm * c.denominator // math.gcd(lcm, c.denominator)
-    exact = [int(c * lcm) for c in chances]
-    g = 0
-    for x in exact:
-        g = math.gcd(g, x)
-    exact = [x // g for x in exact]
-    if max(exact) <= 1000:
-        return exact
-    top = max(chances)
-    return [max(1, round(1000 * c / top)) for c in chances]
-
-
-def _role_words(r: dict, speaks: bool = False) -> tuple[list[str], list[str]]:
-    """A role's plain role words (plain_role) and the requirements they could not hold (read back and compared)."""
-    words: list[str] = []
-    if r.get("kind") == "stranger":
-        if r.get("new_name_for"):
-            words.append(f"new name for {r['new_name_for']} {r.get('sex', 'same')} sex "
-                         f"{r.get('last_name', 'same')} last name")
-        else:
-            words.append("named stranger" if r.get("named") else "stranger")
-            if r.get("sex") in ("male", "female"):
-                words.append(r["sex"])
-    else:
-        if r.get("sex") in ("male", "female"):
-            words.append(r["sex"])
-        if r.get("max_age") is not None:
-            words.append(f"{r.get('min_age', 0)} to {r['max_age']}")
-        elif r.get("min_age") is not None:
-            words.append(f"{r['min_age']}+")
-        if r.get("optional"):
-            words.append("optional")
-        special = {"golden_child": "golden child", "tribal_chief": "tribal chief",
-                   "nursing_parent": "nursing parent"}.get(r.get("special") or "")
-        if special:
-            words.append(special)
-        if r.get("believers_only") is True:
-            words.append("believers only")
-        elif r.get("believers_only") is False:
-            words.append("any faith")
-        if r.get("protected") == "allow":
-            words.append("protected allowed")
-        elif r.get("protected") == "exclude":
-            words.append("never protected")
-        sk = r.get("skill")
-        if sk and len(sk.get("names") or []) == 1:
-            words.append(f"{'best at' if sk.get('pick') == 'highest' else 'skill'} {sk['names'][0].lower()}"
-                         + (f" {sk['min']}+" if sk.get("min", 1) > 1 else ""))
-        for rel, other in (r.get("relation") or {}).items():
-            back = {v: k for k, v in reversed(list(_RELATIONS.items()))}.get(rel)
-            if back:
-                words.append(f"{back} {other}")
-        gap = r.get("max_age_gap")
-        if gap:
-            words.append(f"within {gap['years']} years of {gap['role']}")
-    if speaks:
-        words.append("speaks")
-    back, _extras, problems = plain_role(", ".join(words))
-    lost = [] if not problems else ["(" + "; ".join(problems) + ")"]
-    keys = set(r) | set(back)
-    for k in sorted(keys):
-        a, b = r.get(k), back.get(k)
-        if k == "sex" and {a, b} <= {None, "any", "random"}:
-            continue
-        if k == "kind" or a == b:
-            continue
-        if k == "min_age" and a in (None, 0) and b in (None, 0):
-            continue
-        if (k, a, b) in (("optional", False, None), ("optional", None, False), ("protected", "auto", None),
-                         ("protected", None, "auto")):
-            continue                                   # the defaults, written or not
-        lost.append(f"{k} {json.dumps(a, sort_keys=True)}")
-    return words, lost
-
-
-
-def _text_piece_lines(text: str) -> list[str]:
-    first, *rest = (text or "").split("\n")
-    return [f"Text: {first}"] + [f"| {line}" for line in rest]
-
-
-class _Names(dict):
-    """A slot map that answers every role with its own name: an effect's compiled record with names for slots."""
-
-    def __missing__(self, key):
-        return key
-
-
-def _piece_signature(e: dict) -> tuple:
-    """What a piece compiled from this effect holds in every game (procedural-pieces.md 2.5a), with role names for
-    slots: the record's code, flags, values and string, and its role, group selector and extra.  A food or tech
-    effect with each game's own range ("per_game") is compared by those ranges."""
-    out = []
-    for game in range(1, 6):
-        x = copy.deepcopy(e)
-        if x["do"] in ("food", "tech") and "per_game" in x:
-            lo, hi = (x["per_game"].get(str(game)) or x["per_game"].get(game) or [x["amount"], x.get("max", 0)])
-            x["amount"], x["max"] = lo, hi
-            x.pop("per_game")
-        rec = _effect_record(x, _Names(), game)
-        if x["do"] in ("food", "tech") and rec[3] == 0:
-            rec = rec[:3] + (rec[2],) + rec[4:]           # one amount: its range is that amount alone
-        try:
-            target = _piece_effect_target(x, _Names())
-        except (KeyError, TypeError, ValueError):
-            target = None
-        out.append((rec, target))
-    return tuple(out)
-
-
-_GROUP_WORDS = {v: k for k, v in reversed(list(GROUP_SKILLS.items()))}     # Healing -> healer, ...
-
-
-def _plain_words(e: dict) -> str:
-    """An effect in the plain words the importer reads back (plain_effect); "" when the words have no form for it."""
-    tg = e.get("target")
-    if tg:
-        prefix = "EVERYONE: " if tg.get("all") else \
-            f"EVERY {_GROUP_WORDS[tg['skill']].upper()}: " if tg.get("skill") in _GROUP_WORDS else \
-            f"{tg['random']} RANDOM VILLAGERS: " if tg.get("random") else None
-        inner = {k: v for k, v in e.items() if k != "target"}
-        words = _plain_words(inner) if prefix else ""
-        return prefix + words if words else ""
-
-    def who(r) -> str:
-        return {None: "villager", "subject": "villager", "$newest": "newcomer",
-                "$previous": "previous newcomer"}.get(r, r)
-    r = e.get("role")
-    for_who = f" FOR {who(r)}" if r not in (None, "subject") else ""
-    do = e["do"]
-    if do in ("food", "tech"):
-        verb = "AWARD" if e.get("defer") else None
-        per = e.get("per_game")
-        if per:
-            for size in ("small", "normal", "large", "huge"):
-                for loss in (False, True):
-                    try:
-                        same = all(list(cie.size_range(do, size, g) if not loss else
-                                        [-cie.size_range(do, size, g)[1], -cie.size_range(do, size, g)[0]])
-                                   == list(per.get(str(g)) or per.get(g) or []) for g in range(1, 6))
-                    except (KeyError, ValueError, TypeError):
-                        same = False
-                    if same:
-                        return f"{do.upper()} {verb or ('LOSS' if loss else 'GAIN')} {size}"
-            return ""
-        lo, hi = e["amount"], e.get("max") or e["amount"]
-        if lo < 0:
-            return f"{do.upper()} LOSS {abs(hi)}" + (f" TO {abs(lo)}" if hi != lo else "")
-        return f"{do.upper()} GAIN {lo}" + (f" TO {hi}" if hi != lo else "")
-    if do == "pay_award":
-        return "PAY AWARD"
-    if do == "skill":
-        if "set" in e:
-            return f"SKILL SET {e['skills'][0]} {e['set']}{for_who}" if len(e.get("skills") or []) == 1 else ""
-        span = tuple(sorted((abs(e["min"]), abs(e["max"]))))
-        size = next((k for k, v in cie.SKILL_SIZES.items() if tuple(v) == span), None)
-        if size is None or not (e.get("best") or len(e.get("skills") or []) == 1):
-            return ""
-        words = {"small": "a little", "normal": "some", "large": "a lot", "huge": "hugely"}[size]
-        name = "BEST" if e.get("best") else e["skills"][0]
-        return f"SKILL {'-' if e['min'] < 0 else '+'} {name} {words}{for_who}"
-    if do == "preference":
-        word = e.get("preference")
-        return f"{'DISLIKE' if e.get('list') == 'dislikes' else 'LIKE'} {'-' if e.get('remove') else '+'} " \
-               f"{word}{for_who}"
-    if do == "health":
-        return f"HEAL {who(r)}" if e.get("min", e.get("value")) == cie.HEALTH_MAX else ""
-    if do == "health_change":
-        return f"HEALTH {who(r)} {e['min']:+d} TO {e['max']:+d}"
-    if do == "kill":
-        return f"DEATH {who(r)}" + (f" CAUSE \"{e['cause']}\"" if e.get("cause") else "")
-    if do == "birth_then_die":
-        return f"BIRTH THEN DEATH {who(r)}" + (f" CAUSE \"{e['cause']}\"" if e.get("cause") else "")
-    simple = {"vanish": "DISAPPEARS", "die_unrecovered": "LOST FOREVER", "sick": "ILLNESS",
-              "baby_lost": "PREGNANCY LOSS", "deliver_early": "EARLY BIRTH", "old_look": "OLD LOOK",
-              "sex_change": "SEX CHANGE", "lose_name": "LOSE NAME", "cure": "CURE", "young_look": "YOUNG LOOK"}
-    if do in simple:
-        return f"{simple[do]} {who(r)}"
-    if do == "change_name":
-        return f"CHANGE NAME {who(r)}" + (f" TO {e['name']}" if e.get("name") else "")
-    if do == "clone":
-        return ("TWO CLONES OF " if e.get("count") == 2 else "CLONE OF ") + who(r)
-    if do == "body_swap":
-        return f"BODY SWAP {who(r)} WITH {who(e.get('with'))}"
-    if do == "change_age":
-        if "to" in e:
-            return f"CHANGE AGE {who(r)} TO {e['to']}"
-        lo, hi = (e["years"], e["years"]) if isinstance(e["years"], int) else e["years"]
-        if lo < 0 <= hi or hi < 0 < lo:
-            return ""
-        a, b = sorted((abs(lo), abs(hi)))
-        cap = e.get("max_age")
-        return (f"CHANGE AGE {who(r)} {'YOUNGER' if lo < 0 else 'OLDER'} {a}" + (f" TO {b}" if b != a else "")
-                + " YEARS" + (f" (NEVER PAST {cap})" if cap else ""))
-    if do == "mood":
-        return f"MOOD {e['mood'].upper()} {who(r)}"
-    if do == "celebrate":
-        w = e.get("who", "all")
-        return "CELEBRATE" if w in (None, "all") else f"CELEBRATE {who(w)}"
-    if do == "action":
-        return f"ACTION {who(r)} \"{e['action']}\""
-    if do == "damage":
-        size = next((k for k, v in cie.DAMAGE_SIZES.items() if tuple(v) == (e.get("min"), e.get("max"))), None)
-        if size is None:
-            return ""
-        st = e.get("structures")
-        return f"DAMAGE ({size})" + ("" if st in (None, cie.DAMAGE_ANY) else f" ON {', '.join(st)}")
-    if do == "repair":
-        return "REPAIR" if e.get("structures") in (None, cie.DAMAGE_ANY) else ""
-    if do == "supply":
-        if e.get("item") in (None, "food", "tech"):
-            return ""                                   # food and tech are FOOD / TECH GAIN (the owner, 2026-11-20)
-        lo, hi = e["min"], e["max"]
-        a, b = sorted((abs(lo), abs(hi)))
-        return (f"SUPPLY {'LOSS' if hi < 0 else 'GAIN'} {a}" + (f" TO {b}" if b != a else "")
-                + f" {e['item'].replace('_', ' ')}")
-    if do == "trade":
-        return (f"TRADE {e['give_amount']} {e['give'].replace('_', ' ')} FOR {e['get_amount']} "
-                f"{e['get'].replace('_', ' ')}")
-    if do == "group":
-        if e.get("kind") == "work":
-            return f"GROUP WORK {e['skill']}" if e.get("who", "all") == "all" else ""
-        if e.get("kind") not in GROUP_WORD_KINDS:
-            return ""
-        w = e.get("who", "all")
-        return f"GROUP {e['kind']}" + ("" if w in (None, "all") else f" {who(w)}")
-    if do == "village":
-        what = e.get("what")
-        if what == "event_timer":
-            a, b = sorted((abs(e["min"]), abs(e["max"])))
-            return (f"NEXT EVENT {'SOONER' if e['max'] < 0 else 'LATER'} {a}" + (f" TO {b}" if b != a else "")
-                    + " HOURS")
-        if what == "tech_level":
-            return f"TECH LEVEL {'UP' if e.get('step') == 1 else 'DOWN'}" + (f" {e['area']}" if e.get("area") else "")
-        if what == "weather":
-            return f"WEATHER {e['weather']}"
-        return ""
-    if do == "status":
-        return f"BECOMES HEATHEN {who(r)}" if e.get("status") == "heathen" else ""
-    if do == "faith":
-        return f"FAITH {who(r)} {e['amount']:+d}" if isinstance(e.get("amount"), int) else ""
-    if do == "join":
-        return f"JOINS THE TRIBE {who(r)}"
-    if do == "apostasy":
-        return f"LEAVES FOR THE ENCAMPMENT {who(r)}"
-    if do == "trait":
-        return f"STORY MUTE {who(r)}" if e.get("trait") == "mute" else ""
-    if do == "presentation":
-        return f"{'OTHER' if e.get('on', True) else 'OWN'} PRESENTATION {who(r)}"
-    if do == "appearance":
-        head, body = e.get("head"), e.get("body")
-        part = {("random", "random"): "both", ("random", None): "head", (None, "random"): "body"}.get((head, body))
-        return f"NEW LOOK ({part}) {who(r)}" if part else ""
-    if do in ("pregnant", "nursing"):
-        mods = (" (ANY BIRTH SEX)" if e.get("any_birth_sex") else "") + \
-            {"roll": " (TWINS OR TRIPLETS)", 2: " (TWINS)", 3: " (TRIPLETS)"}.get(e.get("babies"), "")
-        return f"{do.upper()} {who(r)}" + (f" WITH {who(e['partner'])}" if e.get("partner") else "") + mods
-    if do == "new_villager":
-        if e.get("copy_of"):
-            age = e.get("age")
-            return f"DUPLICATE OF {who(e['copy_of'])}" + (f" ({age})" if age else "")
-        sex = {"male": " male", "female": " female"}.get(e.get("sex") or "", "")
-        return (f"NEW VILLAGER ({e.get('age') or 'any'}{sex})"
-                + (" CHILD OF THE NEWCOMERS" if e.get("child_of_newest") else ""))
-    return ""
-
-
-def _plain_of(e: dict) -> str:
-    """An effect in the plain words, only when the words read back to the same piece effect in every game
-    (_piece_signature); "" otherwise -- the caller keeps it as flavor and says so, never changes it."""
-    words = _plain_words(e)
-    if not words:
-        return ""
-    back = plain_effect(words)
-    if isinstance(back, str) or len(back.effects) != 1:
-        return ""
-    got = dict(back.effects[0])
-    for key in ("copy_of", "with", "who"):
-        if got.get(key) == "@default":
-            got[key] = "subject"
-    if got.get("role") is None and "target" not in got and got["do"] not in NO_ROLE_EFFECTS:
-        got["role"] = "subject"
-    want = dict(e)
-    if want.get("role") is None and "target" not in want and want["do"] not in NO_ROLE_EFFECTS:
-        want["role"] = "subject"
-    try:
-        same = _piece_signature(got) == _piece_signature(want)
-    except (KeyError, TypeError, ValueError):
-        same = False
-    return words if same else ""

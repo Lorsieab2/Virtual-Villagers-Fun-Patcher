@@ -310,8 +310,7 @@ class PlayerEventsSection:
             if target.resolve() != src.resolve():
                 shutil.copyfile(src, target)
             events = sum(1 for i in items if i.kind == "event")
-            pieces = sum(1 for i in items if i.kind == "piece")
-            lines.append(f"{src.name}: {events} event(s), {pieces} piece(s), {len(problems)} problem(s)")
+            lines.append(f"{src.name}: {events} event(s), {len(problems)} problem(s)")
             lines += [f"  {p}" for p in problems[:60]]
         self.show_themes()
         self.refresh()
@@ -331,9 +330,8 @@ class PlayerEventsSection:
         items, file_problems = pe.parse_file(path)
         problems = file_problems + pe.check_items(items)
         events = [i for i in items if i.kind == "event"]
-        pieces = [i for i in items if i.kind == "piece"]
-        head = f"{path.name}: {len(events)} event(s), {len(pieces)} piece(s).\n"
-        body = ("No problems: every event and piece is ready." if not problems else
+        head = f"{path.name}: {len(events)} event(s).\n"
+        body = ("No problems: every event is ready." if not problems else
                 f"{len(problems)} problem(s) (a bad event is left out at patch time; the rest still install):\n\n"
                 + "\n".join(str(p) for p in problems))
         report_window(self.frame, "Check File", head + "\n" + body)
@@ -415,8 +413,8 @@ def show_patch_reports(parent) -> None:
     lines = []
     for game, r in sorted(reports.items()):
         if r.skipped or r.notes:
-            lines.append(f"{pe.GAME_NAMES[game]}: {len(r.installed)} player event(s) installed, "
-                         f"{r.pieces} piece(s)" + ("; left out:" if r.skipped else ""))
+            lines.append(f"{pe.GAME_NAMES[game]}: {len(r.installed)} player event(s) installed"
+                         + ("; left out:" if r.skipped else ""))
             lines += [f"  {x}" for x in r.skipped]
             lines += [f"  Note: {x}" for x in r.notes]
     if lines:

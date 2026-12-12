@@ -12,8 +12,8 @@ of the built-in events.
 ## 1. Where the files go
 
 - **Your files:** `<patcher folder>\Player Events\VV<n> - <game name>\*.txt` (the section's "Open Player Events
-  Folder"; "Add Event Files..." copies files there). Any number of files; each holds any number of events and
-  pieces. `Your Rules and Themes.txt` and `Player Events Settings.json` in the same folder are the section's own.
+  Folder"; "Add Event Files..." copies files there). Any number of files; each holds any number of events (and
+  pieces, section 6). `Your Rules and Themes.txt` and `Player Events Settings.json` in the same folder are the section's own.
 - **The AI prompt and the tone reference:** `<patcher folder>\Player Events\AI Prompt.txt` and
   `Tone Reference.txt` (the owner's twelve handwritten events, the
   DEFAULT source for event tone; "Choose Reference File..." swaps in your own, Cancel goes back to the owner's), and
@@ -31,8 +31,8 @@ of the built-in events.
   - `Events\pl_<x>.lst`, one per file (the collection's own split-file manifests, `story_collection.inc`), and
     `p<n>.cieg`, one per event (numbered `p1`, `p2`... across your files; the manifest row's file column names it,
     and the event's id stays its identity in picks and logs);
-  - `Events\pl_<x>.pcb`, the file's mixer pieces (VPCB v1,
-    [procedural-pieces.md](event-collection/procedural-pieces.md));
+  - (an older patcher also wrote `Events\pl_<x>.pcb`, a file's mixer pieces; a patch now removes it: pieces are
+    whole events, section 6);
   - every name is short, so a patched game copies and unzips without "Path too long": a file name of up to 6 letters
     and digits as it is (`events.txt`: `pl_events`),
     a longer one its first two and a hash of the whole name (`My Sea Stories.txt`: `pl_my` and four hex digits), the
@@ -222,11 +222,17 @@ Page r2:
 - The built-in collection events written in this form compile to the same bytes as the collection's own build
   (`full_text`; the test round-trips 50 of them across every source).
 
-## 6. Mixer pieces (procedural events)
+## 6. Pieces (each setup becomes one whole event)
 
-A block starting `Piece: <id>` is one piece for the composer of
-[procedural-pieces.md](event-collection/procedural-pieces.md) (a setup, an approach, an outcome, a flavour line or a
-personality frame):
+The owner (2026-12-11): the mixer's random combinations of pieces often did not make sense, so pieces are never
+mixed any more. A block starting `Piece: <id>` is still read, and each **setup** with its approaches and outcomes
+becomes **one whole event**, like a simple event (section 2): the setup's `Title:` is the event's title and its
+`Text:` the opening page; every approach of its `Family:` is one choice (its `Label:` the button, its `Text:` that
+choice's own page); the outcomes that answer an approach are that choice's random endings, at their `Answers:`
+weights. A setup needs at least two approaches that have an outcome (else it is listed as a problem and left out);
+an approach or outcome that belongs to no such setup is listed and left out; flavour lines and frames are left out
+(they only ever joined pieces at random). To write an event this shape from the start, use a simple event (section 2)
+or the Library's "New from The Aspiring Adventurer" / "New from The Cooking Contest" (section 8).
 
 ```
 Piece: reef_setup
@@ -249,28 +255,36 @@ Kind: Outcome
 Answers: reef_ask_elder (20)
 Text: The glow is a harmless algae; the elder shows everyone how to read the tides by it.
 Effect: TECH GAIN (small)
+
+Piece: reef_wait
+Kind: Approach
+Family: reef
+Label: Wait for It to Fade
+Text: (Diver) sits on the beach and watches the glow.
+
+Piece: reef_wait_fades
+Kind: Outcome
+Answers: reef_wait
+Text: By sunset the glow is gone, and so is everyone's worry.
 ```
 
-- `Kind:` Setup, Approach, Outcome, Flavour, Frame. `Mood:` warm, social or serious. `Family:` the question a setup
-  asks / an approach answers. `Title:` a setup's event title, `Label:` an approach's button (both Title Case).
-  `Answers: <approach> (weight), ...` an outcome's links. `Weight:` 1..1000. `Applies to:`, `Themes:`, `Filters:`,
-  `Role <name>:` (section 3 words), `Effect:` (section 4), `Text:` with `|` lines.
-- **The owner's four mixer blocks:** `Tags:` and `Never With:` take `power dynamics`, `invalidating pain`, `portraying
-  anyone as lesser`, `romance`, `minor` and your own words. A piece that reads as romance must say `Tags: romance`; it
-  then never meets a piece about a minor (and its roles are 18 or more unless `Age Band: teen romance`, all 14-17); a
-  role younger than 18 makes the piece `minor`, which never meets romance.
+- `Kind:` Setup, Approach, Outcome (Flavour and Frame are read and left out). `Family:` the question a setup asks /
+  an approach answers. `Title:` a setup's event title, `Label:` an approach's button (both Title Case).
+  `Answers: <approach> (weight), ...` an outcome's choices and weights. `Applies to:`, `Themes:`, `Filters:`,
+  `Role <name>:` (section 3 words), `Effect:` (section 4), `Text:` with `|` lines. `Mood:`, `Weight:`, `Tags:`,
+  `Never With:` and `Age Band:` are still read (a romance piece still needs `Tags: romance`, its roles 18 or more).
 
 ## 7. Your Rules and Themes
 
 - The section's **Your Rules and Themes** box (saved as `Your Rules and Themes.txt`): everything in it goes into the
   AI prompt as a marked section the AI must follow. A line `Themes: sea, festivals` lists your themes.
 - **Rules the patcher enforces** (ticks): no deaths, no disappearances, no pregnancy or births, no lasting changes
-  to a villager, no food or tech losses, no new villagers. An event or piece that breaks a ticked rule is left out
+  to a villager, no food or tech losses, no new villagers. An event that breaks a ticked rule is left out
   (and listed).
 - **Favour these themes** (a list to choose several from: your rules' Themes line and your files' `Themes:` lines
-  first, then every theme of the owner's themes list): a player event or piece with a favoured theme (the same words,
-  or one inside the other: "sea" meets "dolphins and the sea") weighs 3 times as much in the draw. **Only my themes:** player events and pieces
-  without a favoured theme are left out. The built-in events are never changed.
+  first, then every theme of the owner's themes list): a player event with a favoured theme (the same words,
+  or one inside the other: "sea" meets "dolphins and the sea") weighs 3 times as much in the draw. **Only my themes:**
+  player events without a favoured theme are left out. The built-in events are never changed.
 - **Events the prompt asks for:** the number box (1..50).
 
 ## 8. Check File, Preview and the Custom Island Event Library
@@ -279,13 +293,13 @@ Effect: TECH GAIN (small)
 - **Preview...** shows an event as the game would (random villagers, a random answer at each question, random
   outcomes: the patcher's own walk of the compiled event). "Again" draws new ones.
 - **The Custom Island Event Library** (Tools tab): "Save as Player Event..." writes the open event as a FULL player
-  event (section 5); "Export as Mixer Pieces..." writes its first question as a setup, each answer as an approach and
-  the pages each answer reaches as its outcomes (section 6). "Import..." also reads a player .txt file (its first
-  event).
+  event (section 5). "Import..." also reads a player .txt file (its first event). "New from The Aspiring
+  Adventurer", "New from The Cave Explorers" and "New from The Cooking Contest" start a new event from a copy of one
+  of those (The Cooking Contest: VV2's contest, with its pools of contestants, dishes and judges).
 
 ## 9. What a bad file does
 
-A file that cannot be read, an event or piece with a problem, or a line that is not part of the format is left out
+A file that cannot be read, an event with a problem, or a line that is not part of the format is left out
 and listed (Check File, Add Event Files..., the patch's own dialog, `Player Events Report.txt`); every other event of
 the file still installs, and nothing stops the patch.
 
@@ -340,9 +354,8 @@ Flavour lines:
   repaired; pregnant (with a partner, twins or triplets, ANY BIRTH SEX with magic); nursing a foundling. "none",
   "joins the village" and the like add nothing. A phrase not in the table is a line-numbered problem (that event or
   piece is left out).
-- **MIXER SEED** blocks become mixer pieces (section 6): the premise a setup (its title the event's), each approach
-  an approach (its text the matching choice's first popup), each pool line an outcome (its answers, mood and effects),
-  each flavour line a flavour line; the role lines are the slots, and `(name)` in a seed is its first slot.
+- **MIXER SEED** blocks are read (their lines are checked) but make nothing: the block's own event is that premise
+  already (the owner, 2026-12-11: no random mixes).
 - Coverage on the owner's files (2026-11-16, with the engine forms of 5ee2b3dc0): "315 Rewritten Events - Quick
   Draft" 237 of 239 EFFECT phrases (99.2%), 18 of 20 events compile; "Rewritten Events S020 to MY-115" 4,069 of
   4,071 (99.95%), 291 of 296 events compile. The phrases left are not engine effects (a favourite job) or name a like
