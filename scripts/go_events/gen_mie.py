@@ -1,12 +1,12 @@
 """Write the owner's More Island Events (collection_lib.MIE: "Additional Virtual Villagers Events By Lorsieab2.txt")
-as collection events, their pieces as procedural pieces, then format and check them:
+as collection events, then format and check them:
 
     python scripts/go_events/gen_mie.py
 
 THE COORDINATOR (2026-11-16).  The nine events "VVFP More Island Events.dll" runs (The Aspiring Adventurer, The Cave
 Explorers, The Climb, The Troubling Signs, Diving for Treasure, The Mysterious Mask, The Playful Dolphins, The
 Remembrance Ceremony, The Rumblings) become collection events with collection.mixer_only: they compile and validate,
-get mixer versions (scripts/living_from_static.py) and procedural pieces, but their static form is in no manifest:
+get mixer versions (scripts/living_from_static.py), but their static form is in no manifest:
 the originals keep running unchanged from the DLL.
 
 Each event is a small hand-mapped section below (one function each): the owner's text word for word (the
@@ -32,7 +32,6 @@ sys.path.insert(0, str(ROOT / "src"))
 import collection_check as cc  # noqa: E402
 import collection_lib as lib  # noqa: E402
 
-PIECES_OUT = ROOT / "data" / "procedural_pieces" / "mie_seeds.json"
 GRAMMAR_MARK = ("<!-- MIE grammar fixes: written by scripts/go_events/gen_mie.py -->",
                 "<!-- end of MIE grammar fixes -->")
 GUARDIANS_MARK = ("<!-- MIE Guardians wording: written by scripts/go_events/gen_mie.py -->",
@@ -680,63 +679,6 @@ def rumblings() -> Ev:
 EVENTS = (adventurer, cave, climb, troubling, diving, mask, dolphins, remembrance, rumblings)
 
 
-# ---- Procedural pieces -------------------------------------------------------------------------------------------------
-
-def pieces_of(doc: dict) -> list[dict]:
-    """A setup (the first question's text), its approaches (each choice: its label and its answer's first page) and
-    its outcomes (each page that ends a path), as the GO seeds' pieces (data/procedural_pieces/go_seeds.json)."""
-    nodes, eid = doc["nodes"], doc["collection"]["id"]
-    q = next((n for n in nodes.values() if n.get("type") == "question"), None)
-    if q is None:
-        return []
-    fam = eid
-    slots = {r: {k: v for k, v in role.items() if k in ("kind", "min_age", "max_age")}
-             for r, role in doc["roles"].items() if role.get("kind") == "villager"}
-    base = {"age_band": 0, "event": eid, "filters": [], "games": doc["games"], "never": [], "slots": slots,
-            "source": lib.MIE_ID, "speaks": [], "tags": [], "themes": [], "weight": 1}
-    out = [dict(base, id=f"{eid}_setup", kind=1, mood=1, family=fam, label=doc["title"], links=[], effects=[],
-                src=q["src"], text=q["text"])]
-
-    def silent(k):        # a childless branch after a page (its effects belong to that page's outcome)
-        return nodes[k].get("type") == "branch" and not nodes[k].get("children")
-
-    def leaves(nid, seen):
-        n = nodes[nid]
-        kids = [c["next"] for c in n.get("children", []) or []] + [c["else"] for c in n.get("children", []) or []
-                                                                     if c.get("else")]
-        if n.get("type") == "question":
-            return []
-        if n.get("text") and kids and all(silent(k) for k in kids):
-            return [nid]
-        if not kids:
-            return [nid]
-        res = []
-        for k in dict.fromkeys(kids):
-            if k not in seen:
-                res += leaves(k, seen | {k})
-        return res
-    outcomes: dict[str, list] = {}
-    for i, c in enumerate(q["choices"], 1):
-        first = nodes[c["next"]]
-        aid = f"{eid}_a{i}"
-        out.append(dict(base, id=aid, kind=2, mood=1, family=fam, label=c["label"], links=[], effects=[],
-                        src=c["src"], text=first.get("text") or c["label"] + "."))
-        for leaf in dict.fromkeys(leaves(c["next"], {c["next"]})):
-            outcomes.setdefault(leaf, []).append(aid)
-    for k, (leaf, aids) in enumerate(outcomes.items(), 1):
-        n = nodes[leaf]
-        if not n.get("text"):
-            continue
-        after = [x for c in n.get("children", []) or [] if silent(c["next"])
-                 for x in nodes[c["next"]].get("effects", []) or []]
-        effs = [{k2: v for k2, v in x.items() if k2 != "defer"} for x in (n.get("effects", []) or []) + after
-                if x.get("do") != "pay_award"]
-        deadly = any(x.get("do") in ("kill", "vanish", "die_unrecovered") for x in effs)
-        out.append(dict(base, id=f"{eid}_o{k}", kind=3, mood=2 if deadly else 1, family="", label="",
-                        links=[[a, 1] for a in aids], effects=effs, src=n["src"], text=n["text"]))
-    return out
-
-
 # ---- The files ---------------------------------------------------------------------------------------------------------
 
 def write_section(path: Path, marks: tuple[str, str], body: list[str], heading: str) -> None:
@@ -753,7 +695,7 @@ def write_section(path: Path, marks: tuple[str, str], body: list[str], heading: 
 
 def main(argv: list[str]) -> int:
     sys.stdout.reconfigure(encoding="utf-8")
-    docs, pieces, guard = [], [], []
+    docs, guard = [], []
     with lib.use_source(lib.MIE_ID):
         for make in EVENTS:
             ev = make()
@@ -761,7 +703,6 @@ def main(argv: list[str]) -> int:
             start = "start" if "start" in ev.nodes else "intro"
             doc = ev.finish(title_line, start)
             docs.append((lib.MIE_DIR / lib.MIE_SECTION / f"{ev.id}.json", doc))
-            pieces += pieces_of(doc)
             for where, before, after in ev.gpairs:
                 guard.append(f"| `{ev.id}` | {where} | {before} | {after} |")
             for a in ev.approx:
@@ -783,10 +724,7 @@ def main(argv: list[str]) -> int:
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(cc.canonical(doc), encoding="utf-8", newline="\n")
         paths.append(str(p))
-    body = ",\n".join(json.dumps(p, ensure_ascii=False, sort_keys=True) for p in pieces)
-    PIECES_OUT.write_text('{"format": "vvfp-go-pieces", "version": 1, "pieces": [\n' + body + "\n]}\n",
-                          encoding="utf-8", newline="\n")
-    print(f"{len(docs)} events written, {len(pieces)} pieces")
+    print(f"{len(docs)} events written")
     return cc.main(["--format", *paths])
 
 

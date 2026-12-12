@@ -8,7 +8,7 @@
    (native/shared/village_change_log.h, the Parentage Export's village-wide record): held until the next save like
    every record, so the log never runs ahead of the save, and nothing at all without the Parentage Export (its row
    off).  The same in all five games, for every kind of event the picker lists (the game's own, More Island Events',
-   the Isola Grand Event Collection's and the procedural ones):
+   the Isola Grand Event Collection's):
 
      Bought (the purchase confirmed, the event armed, the price taken):
          Village changed
@@ -137,8 +137,7 @@ static void pl_begin(int game) {
     pl_override = 0;
 }
 
-/* The event the player chose: a table event, or one named by its title (More Island Events, the collection, the
-   procedural events). */
+/* The event the player chose: a table event, or one named by its title (More Island Events, the collection). */
 static void pl_chosen_event(int game, const story_event *e) {
     pl_title_of(game, e, pl_title, (int)sizeof pl_title);
 }

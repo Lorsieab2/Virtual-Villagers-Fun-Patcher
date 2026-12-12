@@ -175,11 +175,8 @@ EXPORTS
     VvfpStoryProbeCollectionChoose=_VvfpStoryProbeCollectionChoose@12
     VvfpStoryProbeCollectionTrouble=_VvfpStoryProbeCollectionTrouble@4
     VvfpStoryProbeCollectionPopulation=_VvfpStoryProbeCollectionPopulation@8
-    VvfpStoryProbeProceduralFile=_VvfpStoryProbeProceduralFile@8
     VvfpStoryProbePartnerCarries=_VvfpStoryProbePartnerCarries@4
-    VvfpStoryProbeProceduralHarmful=_VvfpStoryProbeProceduralHarmful@4
     VvfpStoryProbeFaithEffect=_VvfpStoryProbeFaithEffect@12
-    VvfpStoryProbeProceduralCompose=_VvfpStoryProbeProceduralCompose@24
     VvfpStoryProbeCollectionTick=_VvfpStoryProbeCollectionTick@4
     VvfpStoryProbeCollectionState=_VvfpStoryProbeCollectionState@4
     VvfpStoryProbeCollectionCieg=_VvfpStoryProbeCollectionCieg@8
@@ -395,11 +392,8 @@ EXPORTS
     VvfpStoryProbeCollectionChoose=_VvfpStoryProbeCollectionChoose@12
     VvfpStoryProbeCollectionTrouble=_VvfpStoryProbeCollectionTrouble@4
     VvfpStoryProbeCollectionPopulation=_VvfpStoryProbeCollectionPopulation@8
-    VvfpStoryProbeProceduralFile=_VvfpStoryProbeProceduralFile@8
     VvfpStoryProbePartnerCarries=_VvfpStoryProbePartnerCarries@4
-    VvfpStoryProbeProceduralHarmful=_VvfpStoryProbeProceduralHarmful@4
     VvfpStoryProbeFaithEffect=_VvfpStoryProbeFaithEffect@12
-    VvfpStoryProbeProceduralCompose=_VvfpStoryProbeProceduralCompose@24
     VvfpStoryProbeCollectionTick=_VvfpStoryProbeCollectionTick@4
     VvfpStoryProbeCollectionState=_VvfpStoryProbeCollectionState@4
     VvfpStoryProbeCollectionCieg=_VvfpStoryProbeCollectionCieg@8
