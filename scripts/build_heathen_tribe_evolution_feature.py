@@ -271,7 +271,7 @@ def description() -> str:
         "Chief's puzzle is solved; never the puzzle Chief before that) calls the Heathens at the camp together "
         "(\"Gathering the tribe\") for a dance, a story told by the eldest retired Heathen (or the Chief) or a "
         "meal, with two to six of them around the Chief (\"Dancing with <Chief>\", \"Eating with <Chief>\"); a "
-        "Heathen who dislikes dancing is never asked to dance, and nothing is eaten from your food store. Each "
+        "Heathen who dislikes dancing is never asked to dance. Each "
         "gathering and each elder's story is logged in the Births and Conceptions log (\"Tribe gathering\": who "
         "led, the kind, who joined; \"Story told\": the teller and the listeners). Elder "
         "Heathens keep their walking pace; elder "
@@ -283,7 +283,7 @@ def description() -> str:
         "CURE BEFORE TALK: drop a villager on a sick blue-masked Heathen and they cure them first, as a sick "
         "villager is cured; the next drop talks to them. Only by your drop: your healers never go to a Heathen on "
         "their own. DEATHS AND FOOD: an ordinary Heathen falls sick, starves and dies of disease or starvation like "
-        "a villager; the camp has as much food as your village (Heathens never eat from your food store: when your "
+        "a villager; the camp shares your village's food (see SHARED MEALS below; when your "
         "villagers starve, so do they). Their replacements come only once there is food again. **The Chief, the "
         "Masters (real or for show) and every puzzle Heathen die only of old age:** they never starve, the puzzle "
         "Heathens never catch the new sickness, and a protected Heathen who is sick never drops below 21 health. "
@@ -309,7 +309,7 @@ def description() -> str:
         "your villagers have restored it (the same puzzle: the Fence for noni, the Hydroponic Farm for crops, The "
         "Lake for fishing and swimming, the Knowing Totem for the lab, the Rainbow Totem for the hot springs, a "
         "carved Idol, a built hut) and never where a believer is. Never the food bin or the granary (Heathens eat "
-        "at the camp) and never your Mausoleum (they use the Shrine to the Ancestors). At the camp: a meal, devotion "
+        "at the camp) and never your Mausoleum (they use the Shrine to the Ancestors). SHARED MEALS: a Heathen's meal "
         "at the mud hut, practice and chats. A Heathen of any mask color can do any of it. HIGHEST SKILL FIRST: out "
         "of camp a Heathen usually chooses the job of their highest skill (Farming: the harvests; Research: the "
         "research table, the lab and its chalkboard; Devotion: the Idol and the mud hut; Healing: studying medicine; "
@@ -549,7 +549,7 @@ NON_CHANGES = [
     "Heathens never count in the Village Statistics: births, arrivals, cures, deaths and the Shrine's graves are "
     "all left out; Babies Made, People Cured, the twins and triplets counters and the death counter are put back or "
     "never touched.",
-    "Show actions never take from a source, the food store, a building, tech points or a believer's skill.",
+    "Show actions never take from a source, a building, tech points or a believer's skill; a meal takes one food "
     "The puzzle Heathens (roles 12-17) keep their stock behaviour while their puzzles are unsolved.",
 ]
 

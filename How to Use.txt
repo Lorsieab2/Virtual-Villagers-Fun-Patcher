@@ -1882,8 +1882,9 @@ of its own:
   the next drop talks to them. Your healers never go to a Heathen on their
   own.
 - Ordinary Heathens can die of disease and starvation like your villagers.
-  The camp has as much food as your village (they never eat from your food
-  store): when your villagers starve, so do they. Replacements come only
+  The camp shares your village's food: a Heathen's meal at the camp takes
+  one food from your store, as a villager's meal does, and when your
+  villagers starve, so do they. Replacements come only
   once there is food again. The Chief, the Masters (real or for show) and
   the puzzle Heathens die only of old age: they never starve, the puzzle
   Heathens never catch the new sickness, and a protected Heathen who is
