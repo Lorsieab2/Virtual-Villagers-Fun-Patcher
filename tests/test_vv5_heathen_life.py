@@ -54,6 +54,8 @@ PRESENT, HELD, FACTION, ROLE, BEHAVIOUR, DOING, LIKES, DISLIKES = (
     0x1CD4, 0x1CD6, 0x1CEC, 0x1CFC, 0x1D10, 0x1D14, 0x1F5C, 0x1F68)
 FARMING, PARENTING, HEALING, RESEARCH, BUILDING, DEVOTION = range(6)
 LEARNING = 0x27
+WORK = 0x2B                                            # the job chooser 0x46A3C0's work preference
+PROCESSED = 0x1C3C                                     # the processed age: a catch-up is age - processed > 2
 MEDICINE, FOOD, PEOPLE_CURED = 0x51D5D0, 0x51D34C, 0x51D368
 LEARNING_TECH = 0x51D5D4                               # tech 2, Learning
 WEATHER, MAP = 0x718EA0, 0x718EE8
@@ -289,6 +291,7 @@ class Camp(Machine):
         self.write(r, bytes(STRIDE))
         self.write(r + NAME, f"V{index}".encode() + b"\0")
         self.put32(r + AGE, age)
+        self.put32(r + PROCESSED, age)                  # live play: every unit processed (a catch-up lags it)
         self.put32(r + SEX, sex)
         self.put32(r + HEALTH, health)
         self.put32(r + CAUSE, 0xFFFFFFFF)
@@ -1219,6 +1222,94 @@ class Skills(_Base):
         for _ in range(400):
             camp.unit(r)
         self.assertEqual([camp.skill(r, k) for k in range(6)], [10.0, 20.0, 100.0, 30.0, 40.0, 50.0])
+
+
+@unittest.skipIf(_skip(), _skip() or "")
+class CatchUpTurns(_Base):
+    """The owner (2026-12-11): "heathens should be able to practice skills etc during catch up too!! (like
+    believers)".  The believers' unit gives 4 job turns 0x46E8E0 while the record is more than 2 units behind
+    (0x4732EB), to an adult (0x4732FC) not sick or pregnant (0x4732F0, 0x4732F6), each with 20 health or more
+    (0x46E90B); a Heathen's unit now gives the same turns, each a practice by the job chooser 0x46A3C0's odds."""
+
+    def _gain(self, behind: int, units: int = 20, **kw) -> float:
+        """Devotion gained over `units` units by a Heathen whose processed age is `behind` units behind its age.
+        Role 4 (Healing) so the 1-in-20 role practice never touches Devotion: only a job turn can."""
+        camp = Camp()
+        camp.put32(MEDICINE, 3)                              # sickness rare: the turns are not paused by it
+        health = kw.pop("health", 90)
+        r = camp.villager(3, role=4, skills=(0, 0, 0, 0, 0, 34.0), likes=(LEARNING, WORK, 3), **kw)
+        camp.put32(r + PROCESSED, camp.i32(r, AGE) - behind)
+        for _ in range(units):
+            camp.put32(r + HEALTH, health)
+            camp.unit(r)
+            camp.write(r + SICK, b"\x00")
+        self.assertEqual(camp.rand_calls, 0, "the game's rand is never drawn")
+        return camp.skill(r, DEVOTION) - 34.0
+
+    def test_a_catch_up_unit_practises_the_job(self):
+        self.assertEqual(self._gain(2), 0.0, "2 units behind: live play, no job turns (0x4732EB: jle)")
+        self.assertGreater(self._gain(3), 20.0, "more than 2 behind: 4 turns a unit")
+
+    def test_who_gets_no_turns(self):
+        # A child (0x4732FC), a pregnant or nursing Heathen (0x4732F6), one under 20 health at the turn (0x46E90B;
+        # set to 18 so the unit's +1 recovery leaves 19) and a retired elder (the owner, 2026-12-05: no jobs).
+        self.assertEqual(self._gain(10, age=200), 0.0)
+        self.assertEqual(self._gain(10, health=18), 0.0)
+        self.assertEqual(self._gain(10, age=1400), 0.0, "an elder at Medicine 3 (160 x 3 + 840)")
+        camp = Camp()
+        camp.put32(MEDICINE, 3)
+        r = camp.villager(3, role=4, skills=(0, 0, 0, 0, 0, 34.0), likes=(LEARNING, WORK, 3))
+        camp.put32(r + PREGNANT, 500)
+        camp.put32(r + PROCESSED, camp.i32(r, AGE) - 10)
+        for _ in range(20):
+            camp.unit(r)
+        self.assertEqual(camp.skill(r, DEVOTION), 34.0)
+
+    def test_puzzle_heathens_get_no_turns(self):
+        camp = Camp()
+        camp.put32(MEDICINE, 3)
+        for role in (12, 13, 14, 15, 16, 17):              # every puzzle unsolved: "Puzzle heathens = vanilla game"
+            r = camp.villager(3, role=role, skills=(0, 0, 0, 0, 0, 34.0), likes=(LEARNING, WORK, 3))
+            camp.put32(r + PROCESSED, camp.i32(r, AGE) - 10)
+            for _ in range(20):
+                camp.unit(r)
+            self.assertEqual(camp.skill(r, DEVOTION), 34.0, role)
+
+    def test_disliking_work_rests_more(self):
+        def passes(likes, dislikes) -> int:
+            camp = Camp()
+            camp.put32(MEDICINE, 3)
+            r = camp.villager(3, role=4, skills=(0, 0, 0, 0, 0, 34.0), likes=likes, dislikes=dislikes)
+            camp.put32(r + PROCESSED, camp.i32(r, AGE) - 10)
+            got = 0
+            for _ in range(100):
+                # every skill put back, so Devotion stays the highest (the job) whatever role practice did
+                camp.write(r + SKILLS, struct.pack("<6f", 0, 0, 0, 0, 0, 34.0))
+                camp.unit(r)
+                camp.write(r + SICK, b"\x00")
+                got += camp.skill(r, DEVOTION) != 34.0
+            return got
+        # Units with any work: a liker of work never rests (each turn works on rand(100) < 74: about 99 in 100
+        # units), a disliker rests 15 + 85 x 70 in 100 of the turns (about 57 in 100 units).
+        liker, disliker = passes((LEARNING, WORK, 3), (4, 5, 6)), passes((LEARNING, 2, 3), (WORK, 5, 6))
+        self.assertGreater(liker, 90, liker)
+        self.assertTrue(35 <= disliker <= 78, disliker)
+
+    def test_catch_up_changes_only_the_heathens_own_skills(self):
+        camp = Camp()
+        camp.put32(MEDICINE, 3)
+        r = camp.villager(3, role=4, skills=(0, 0, 0, 0, 0, 34.0), likes=(LEARNING, WORK, 3))
+        camp.put32(r + PROCESSED, camp.i32(r, AGE) - 10)
+        before = camp.snapshot([(r, STRIDE)])
+        food, tech, cured = camp.read(FOOD, 4), camp.read(MEDICINE - 4, 24), camp.read(PEOPLE_CURED, 4)
+        for _ in range(10):
+            camp.unit(r)
+            camp.write(r + SICK, b"\x00")
+        self.assertGreater(camp.skill(r, DEVOTION), 34.0)
+        self.assertEqual(camp.snapshot([(r, STRIDE)]), before)
+        self.assertEqual((camp.read(FOOD, 4), camp.read(MEDICINE - 4, 24), camp.read(PEOPLE_CURED, 4)),
+                         (food, tech, cured))
+        self.assertEqual(camp.started, [], "no step queued")
 
 
 @unittest.skipIf(_skip(), _skip() or "")
