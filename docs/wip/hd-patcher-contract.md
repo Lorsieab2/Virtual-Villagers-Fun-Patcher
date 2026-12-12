@@ -80,6 +80,21 @@ The file is `Sharp Picture.ini` beside the DLL (the same file the AI 4K Filter r
 The patcher writes `HDScale=` only when HD is on (`vv_fun_patcher.sharp_picture_ini_text`: the kit's `ini_text`, then
 `HDScale=<k>`); Disabled writes no `HDScale` line. FP writes the same key the same way.
 
+## GPU memory (all of a scale's art resident at once)
+
+| game | 2x | 4x lossless | 4x with BC3 on the big pictures |
+|---|---|---|---|
+| VV1 | 0.21 GB | 1.16 GB | 0.81 GB |
+| VV2 | | 1.57 GB | 1.09 GB |
+| VV3 | | 2.06 GB | 1.45 GB |
+
+The renderer never holds all of it: each picture is uploaded at its first draw and textures are kept under
+`HDBudgetMB` (1024 MB at 4x, 512 MB at 2x), least recently drawn evicted first, so only what the scenes on screen
+draw is resident. A texture that cannot be made (out of video memory) leaves that picture on its original art; a
+device failure stops HD for the session and the filter draws. Integrated GPUs (Iris Xe class) share system memory,
+so the 4x budget there is the open question for the live runs; the BC3 copies matter most there. VV2 and VV3 art is
+committed on `feat/hd-art-pipeline-vv1` but not taken into the renderer branch until their address tables exist.
+
 ## (c) The Upscaling tab control
 
 On each HD game's page of the Upscaling tab (A New Home only for now; the other games follow as their art and
