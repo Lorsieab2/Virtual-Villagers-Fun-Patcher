@@ -374,14 +374,15 @@ class TheDll(unittest.TestCase):
     def test_exports_and_imports(self) -> None:
         pe = pefile.PE(str(DLL))
         self.assertEqual({s.name.decode() for s in pe.DIRECTORY_ENTRY_EXPORT.symbols if s.name},
-                         {"VvfpStartup", "VvfpSharpPictureInstalled", "VvfpSharpPictureRect"})
+                         {"VvfpStartup", "VvfpSharpPictureInstalled", "VvfpSharpPictureRect", "VvfpHdOffscreen"})
         self.assertLessEqual({e.dll.decode().upper() for e in pe.DIRECTORY_ENTRY_IMPORT},
                              {"KERNEL32.DLL", "USER32.DLL", "GDI32.DLL"})
         if TEST_DLL.is_file():
             test = pefile.PE(str(TEST_DLL))
             self.assertEqual({s.name.decode() for s in test.DIRECTORY_ENTRY_EXPORT.symbols if s.name},
                              {"VvfpStartup", "VvfpSharpPictureInstalled", "VvfpSharpPictureRect",
-                              "VvfpSharpPictureTestPicture", "VvfpSharpPictureTestUseModule"})
+                              "VvfpHdOffscreen", "VvfpSharpPictureTestPicture", "VvfpSharpPictureTestUseModule",
+                              "VvfpSharpPictureTestHd"})
 
     def test_the_source(self) -> None:
         text = SOURCE.read_text(encoding="utf-8")

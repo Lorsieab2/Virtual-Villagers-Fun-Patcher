@@ -1,0 +1,361 @@
+/* hd_unit_harness.c -- unit checks of the HD shadow renderer's pure parts (hd_math.h, hd_registry.h); run by
+   tests/test_hd_renderer.py.  Prints "PASS <name>" or "FAIL <name>: why" per check, the largest GPU-versus-game
+   differences as "MAX <name> <value>", and exits 1 when anything failed. */
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "hd_math.h"
+#include "hd_registry.h"
+
+static int failures;
+
+static void check(int ok, const char *name, const char *why) {
+    if (ok) {
+        printf("PASS %s\n", name);
+    } else {
+        printf("FAIL %s: %s\n", name, why);
+        ++failures;
+    }
+}
+
+/* ---- the registry ---------------------------------------------------------------------------------------------- */
+
+static int released;
+static void fake_release(hd_surf *s) {
+    ++released;
+    s->tex = NULL;
+}
+
+static void give_tex(hd_registry *r, hd_surf *s, unsigned int bytes) {
+    s->tex = (void *)0x1;
+    hd_reg_has_tex(r, s, bytes);
+}
+
+static void registry_checks(void) {
+    hd_registry r;
+    hd_surf *a, *b, *c, *v, *again;
+    char surfaces[16];
+    unsigned int gen;
+    released = 0;
+    hd_reg_init(&r, fake_release);
+
+    a = hd_reg_add(&r, &surfaces[0], HD_KIND_STATIC, 10, 20);
+    b = hd_reg_add(&r, &surfaces[1], HD_KIND_TEMP, 3, 4);
+    check(a != NULL && b != NULL && hd_reg_find(&r, &surfaces[0]) == a && hd_reg_find(&r, &surfaces[1]) == b &&
+              hd_reg_find(&r, &surfaces[2]) == NULL && r.live == 2,
+          "registry_add_find", "records not found by their surface");
+
+    /* pointer reuse: the same address registered again is a new record; the old one's texture goes */
+    give_tex(&r, a, 800);
+    gen = a->generation;
+    again = hd_reg_add(&r, &surfaces[0], HD_KIND_STATIC, 5, 5);
+    check(again != NULL && again->generation != gen && hd_reg_find(&r, &surfaces[0]) == again && r.live == 2 &&
+              released == 1 && r.tex_bytes == 0 && r.with_tex == 0,
+          "registry_pointer_reuse", "a reused address kept the old record or its texture");
+
+    /* a record a command of this frame uses survives its free until the frame is drawn */
+    released = 0;
+    give_tex(&r, b, 48);
+    hd_reg_touch(&r, b);
+    hd_reg_free(&r, &surfaces[1]);
+    check(hd_reg_find(&r, &surfaces[1]) == NULL && r.dead == b && b->dead && released == 0 && r.tex_bytes == 48,
+          "registry_pinned_free_deferred", "a pinned record was released during its frame");
+    hd_reg_end_frame(&r);
+    check(r.dead == NULL && released == 1 && r.tex_bytes == 0 && r.frame == 2, "registry_pinned_free_after_frame",
+          "the deferred record was not released after the frame");
+
+    /* an unpinned free goes at once */
+    released = 0;
+    c = hd_reg_add(&r, &surfaces[3], HD_KIND_TEMP, 2, 2);
+    give_tex(&r, c, 16);
+    hd_reg_free(&r, &surfaces[3]);
+    check(released == 1 && r.dead == NULL && r.tex_bytes == 0, "registry_free_now", "an unpinned free was deferred");
+
+    /* a font variant loses its parent when the font goes */
+    a = hd_reg_add(&r, &surfaces[4], HD_KIND_STATIC, 64, 64);
+    v = hd_reg_add(&r, &surfaces[5], HD_KIND_FONT_VARIANT, 64, 64);
+    v->parent = a;
+    hd_reg_free(&r, &surfaces[4]);
+    check(v->parent == NULL, "registry_variant_parent_cleared", "a variant kept a freed parent");
+
+    /* the LRU budget: least recently used first, never a pinned one, never the screen or an offscreen target */
+    hd_reg_clear(&r);
+    hd_reg_init(&r, fake_release);
+    released = 0;
+    {
+        hd_surf *s[6];
+        int i, kinds[6] = {HD_KIND_STATIC, HD_KIND_SCREEN, HD_KIND_STATIC, HD_KIND_OFFSCREEN, HD_KIND_STATIC,
+                           HD_KIND_STATIC};
+        for (i = 0; i < 6; ++i) {
+            s[i] = hd_reg_add(&r, &surfaces[6 + i], kinds[i], 10, 10);
+            give_tex(&r, s[i], 100);
+        }
+        hd_reg_end_frame(&r);          /* frame 2: nothing pinned */
+        hd_reg_touch(&r, s[0]);        /* s[0] most recent and pinned */
+        hd_reg_touch(&r, s[2]);
+        hd_reg_touch(&r, s[0]);
+        /* LRU order now (most recent first): s0, s2, s5, s4, s3, s2.. -> s[5], s[4] the least recently used statics */
+        hd_reg_evict(&r, 400);
+        check(s[5]->tex == NULL && s[4]->tex == NULL && s[0]->tex != NULL && s[2]->tex != NULL && s[1]->tex != NULL &&
+                  s[3]->tex != NULL && r.tex_bytes == 400,
+              "registry_lru_evict", "eviction took the wrong textures");
+        hd_reg_evict(&r, 0);
+        check(s[0]->tex != NULL && s[2]->tex != NULL && s[1]->tex != NULL && s[3]->tex != NULL,
+              "registry_evict_never_pinned_or_targets", "a pinned texture, the screen or an offscreen target went");
+    }
+    hd_reg_clear(&r);
+    check(r.live == 0 && r.with_tex == 0 && r.tex_bytes == 0 && r.lru_head == NULL, "registry_clear",
+          "records left after clear");
+}
+
+/* ---- textures and rectangles ----------------------------------------------------------------------------------- */
+
+static void texel_checks(void) {
+    static const int ks[3] = {1, 2, 4};
+    hd_rect src = {3, 5, 10, 7}, dst = {100, 50, 20, 30}, out;
+    int i, ok = 1;
+    for (i = 0; i < 3; ++i) {
+        int k = ks[i];
+        hd_texels t;
+        hd_src_texels(&src, k, 64 * k, 32 * k, &t);
+        /* the texels are the logical rectangle times K; the UVs are the same at every K */
+        ok &= t.tx == 3 * k && t.ty == 5 * k && t.tw == 10 * k && t.th == 7 * k;
+        ok &= t.u0 == 3.0f / 64.0f && t.v0 == 5.0f / 32.0f && t.u1 == 13.0f / 64.0f && t.v1 == 12.0f / 32.0f;
+        /* the clamp sits half a texel inside the edges */
+        ok &= t.cu0 > t.u0 && t.cu0 < t.u0 + 1.0f / (64.0f * k) && t.cu1 < t.u1 && t.cu1 > t.u1 - 1.0f / (64.0f * k);
+        hd_dst_pixels(&dst, k, &out);
+        ok &= out.x == 100 * k && out.y == 50 * k && out.w == 20 * k && out.h == 30 * k;
+    }
+    check(ok, "texels_k_1_2_4", "source texels or UVs wrong at some K");
+}
+
+/* ---- the game's blends versus the GPU's ------------------------------------------------------------------------ */
+
+static void blend_checks(void) {
+    int s, d, a, af, t, tA, ta, worst, c, r, g, b;
+    /* the Ex blitter: A' = (af * a + 127) >> 8 then a blend; the GPU: alpha a * af / 255, then a blend */
+    worst = 0;
+    for (af = 0; af <= 255; af += 5) {
+        for (a = 0; a <= 255; a += 3) {
+            for (s = 0; s <= 255; s += 17) {
+                for (d = 0; d <= 255; d += 15) {
+                    int e = hd_ref_ex(s, a, d, af) - hd_gpu_blend(s, hd_gpu_alpha(a, af), d);
+                    if (e < 0) e = -e;
+                    if (e > worst) worst = e;
+                }
+            }
+        }
+    }
+    printf("MAX ex %d\n", worst);
+    check(worst <= 2, "blend_ex_within_rounding", "the Ex blend differs by more than 2");
+
+    /* the blended rectangle and the line */
+    worst = 0;
+    for (a = 0; a <= 255; ++a) {
+        for (c = 0; c <= 255; c += 5) {
+            for (d = 0; d <= 255; d += 5) {
+                int e = hd_ref_rect(c, d, a) - hd_gpu_rect(c, d, a);
+                if (e < 0) e = -e;
+                if (e > worst) worst = e;
+            }
+        }
+    }
+    printf("MAX rect %d\n", worst);
+    check(worst <= 2, "blend_rect_within_rounding", "the rectangle blend differs by more than 2");
+
+    /* the tint formula (per pixel tint, every tint alpha, surface alpha) */
+    worst = 0;
+    for (tA = 1; tA <= 255; tA += 2) {
+        for (ta = 0; ta <= 255; ta += 15) {
+            for (a = 0; a <= 255; a += 51) {
+                for (s = 0; s <= 255; s += 51) {
+                    for (t = 0; t <= 255; t += 51) {
+                        for (d = 0; d <= 255; d += 85) {
+                            int e = hd_ref_tint(s, a, t, tA, ta, d) - hd_gpu_tint_px(s, a, t, tA, ta, d);
+                            if (e < 0) e = -e;
+                            if (e > worst) worst = e;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    printf("MAX tint %d\n", worst);
+    check(worst <= 2, "tint_within_rounding", "the tint differs by more than 2");
+
+    /* the colored font copy: the white glyph times the color equals the game's AND, alpha kept, every color */
+    worst = 0;
+    for (r = 0; r <= 255; r += 3) {
+        for (g = 0; g <= 255; g += 5) {
+            for (b = 0; b <= 255; b += 7) {
+                for (a = 0; a <= 255; a += 85) {
+                    unsigned int px = ((unsigned int)a << 24) | 0xFFFFFFu;
+                    unsigned int ref = hd_ref_font_variant(px, r, g, b);
+                    unsigned int gpu = ((unsigned int)hd_gpu_modulate(a, 255) << 24) |
+                                       ((unsigned int)hd_gpu_modulate(255, r) << 16) |
+                                       ((unsigned int)hd_gpu_modulate(255, g) << 8) | (unsigned int)hd_gpu_modulate(255, b);
+                    if (ref != gpu) ++worst;
+                }
+            }
+        }
+    }
+    printf("MAX font_tint %d\n", worst);
+    check(worst == 0, "font_tint_exact", "a white glyph times the color differs from the game's copy");
+
+    /* the color and alpha bytes */
+    check(hd_color_byte(1.0f) == 255 && hd_color_byte(0.5f) == 127 && hd_alpha_byte(0.5f) == 128 &&
+              hd_tint_alpha_byte(0.5f) == 127 && hd_alpha_byte(-1.0f) == 0 && hd_color_byte(2.0f) == 255,
+          "color_alpha_bytes", "the bytes' rounding rules");
+}
+
+/* ---- the Ex blitter's scaled geometry and its spans ------------------------------------------------------------ */
+
+static void span_checks(void) {
+    static float row[2 * 1024];
+    int first, size, n, i, ok = 1, starts[1024], ends[1024];
+    /* the span table's rows: down, boxes that tile the source in order inside it (the game's walk); up, the nearest */
+    for (size = 1; size <= 300 && ok; ++size) {
+        for (n = 1; n <= 600 && ok; ++n) {
+            int prev;
+            first = size % 7;
+            hd_span_row(first, size, n, row, starts, ends);
+            prev = first - 1;
+            for (i = 0; i < n; ++i) {
+                int s = (int)row[2 * i], e = (int)row[2 * i + 1];
+                if (size > n) {
+                    ok &= s == prev + 1 && e >= prev && e <= first + size - 1 && e == ends[i];
+                    prev = e > prev ? e : prev;
+                } else {
+                    ok &= s == e && s == hd_nearest(first, size, n, i);
+                }
+            }
+            if (!ok) printf("  span row size %d n %d wrong\n", size, n);
+        }
+    }
+    check(ok, "span_table_rows", "the span table differs from the game's walk");
+    ok = 1;
+    for (size = 1; size <= 64; ++size) {
+        for (n = size; n <= 4 * size; ++n) {
+            for (i = 0; i < n; ++i) {
+                int p = hd_nearest(2, size, n, i);
+                ok &= p >= 2 && p < 2 + size;
+            }
+        }
+    }
+    check(ok, "nearest_inside_source", "a scaled-up pixel samples outside its source");
+}
+
+static void ex_checks(void) {
+    hd_ex_geom g;
+    int ok;
+    /* scale 2, not centered, inside the screen */
+    ok = hd_ex_scaled(10, 20, 0, 0, 16, 8, 2.0f, 0, 800, 600, &g) && g.dst.x == 10 && g.dst.y == 20 &&
+         g.dst.w == 32 && g.dst.h == 16 && g.src.x == 0 && g.src.y == 0 && g.src.w == 16 && g.src.h == 8;
+    check(ok, "ex_scaled_plain", "scale 2 geometry");
+    /* centered: x moves by -(dw - w) / 2 */
+    ok = hd_ex_scaled(100, 100, 0, 0, 10, 10, 1.5f, 1, 800, 600, &g) && g.dst.w == 15 && g.dst.x == 98 &&
+         g.dst.y == 98;
+    check(ok, "ex_scaled_centered", "centered geometry");
+    /* clipped on the left: the source shortened by trunc(clip / scale) */
+    ok = hd_ex_scaled(-5, 0, 0, 0, 10, 10, 2.0f, 0, 800, 600, &g) && g.dst.x == 0 && g.dst.w == 15 &&
+         g.src.x == 2 && g.src.w == 8;
+    check(ok, "ex_scaled_clip_left", "left clip geometry");
+    /* clipped on the right */
+    ok = hd_ex_scaled(790, 0, 0, 0, 10, 10, 2.0f, 0, 800, 600, &g) && g.dst.w == 10 && g.src.w == 5;
+    check(ok, "ex_scaled_clip_right", "right clip geometry");
+    check(!hd_ex_scaled(800, 0, 0, 0, 10, 10, 2.0f, 0, 800, 600, &g) &&
+              !hd_ex_scaled(0, 0, 0, 0, 1, 1, 0.5f, 0, 800, 600, &g),
+          "ex_scaled_nothing", "off-screen or zero-size draws");
+}
+
+/* ---- clipping -------------------------------------------------------------------------------------------------- */
+
+static void clip_checks(void) {
+    hd_rect clip = {0, 0, 800, 600}, sr = {10, 10, 50, 40}, so, dout;
+    hd_clip gc = {10, 10, 790, 590};
+    int ok, q[4], s4[4], x, y;
+    ok = hd_upper_blit_clip(100, 100, NULL, -20, 590, &clip, &so, &dout) && so.x == 20 && so.y == 0 &&
+         so.w == 80 && so.h == 10 && dout.x == 0 && dout.y == 590 && dout.w == 80 && dout.h == 10;
+    check(ok, "upper_blit_clip_whole", "a whole-surface blit clipped at the corner");
+    ok = hd_upper_blit_clip(40, 40, &sr, 5, 5, &clip, &so, &dout) && so.x == 10 && so.w == 30 && so.h == 30 &&
+         dout.x == 5 && dout.w == 30;
+    check(ok, "upper_blit_clip_source", "a source rectangle past the surface's edge");
+    sr.x = -5;
+    sr.y = 0;
+    sr.w = 20;
+    sr.h = 10;
+    ok = hd_upper_blit_clip(40, 40, &sr, 100, 100, &clip, &so, &dout) && so.x == 0 && so.w == 15 && dout.x == 105;
+    check(ok, "upper_blit_clip_negative_source", "a negative source x moves the destination");
+    check(!hd_upper_blit_clip(40, 40, NULL, 800, 0, &clip, &so, &dout), "upper_blit_clip_outside",
+          "a blit wholly outside");
+
+    q[0] = 0;
+    q[1] = 0;
+    q[2] = 900;
+    q[3] = 50;
+    ok = hd_rect_clip(q, &gc) && q[0] == 10 && q[1] == 10 && q[2] == 790 && q[3] == 50;
+    q[0] = 791;
+    q[1] = 0;
+    q[2] = 900;
+    q[3] = 50;
+    ok &= !hd_rect_clip(q, &gc);
+    check(ok, "rect_clip", "the rectangle fill's clip");
+
+    s4[0] = 0;
+    s4[1] = 0;
+    s4[2] = 40;
+    s4[3] = 40;
+    x = 0;
+    y = 580;
+    ok = hd_game_clip(s4, &x, &y, &gc) && x == 10 && y == 580 && s4[0] == 10 && s4[2] == 40 && s4[3] == 10;
+    check(ok, "game_preclip", "the tinted blitter's pre-clip");
+}
+
+/* ---- lines ----------------------------------------------------------------------------------------------------- */
+
+typedef struct {
+    int n, xs[2048], ys[2048];
+} pts;
+static void put(void *ctx, int x, int y) {
+    pts *p = (pts *)ctx;
+    if (p->n < 2048) {
+        p->xs[p->n] = x;
+        p->ys[p->n] = y;
+    }
+    ++p->n;
+}
+
+static void line_checks(void) {
+    static pts p;
+    hd_clip c = {0, 0, 799, 599};
+    static const int L[][4] = {{0, 0, 10, 3}, {10, 3, 0, 0}, {5, 5, 6, 30}, {100, 200, 40, 170}, {0, 599, 799, 0}};
+    int i, ok = 1;
+    for (i = 0; i < 5; ++i) {
+        int n, j, dx = abs(L[i][2] - L[i][0]), dy = abs(L[i][3] - L[i][1]);
+        p.n = 0;
+        n = hd_line_points(L[i][0], L[i][1], L[i][2], L[i][3], &c, put, &p);
+        ok &= n == p.n && n == (dx > dy ? dx : dy) + 1;
+        ok &= p.xs[0] == L[i][0] && p.ys[0] == L[i][1] && p.xs[n - 1] == L[i][2] && p.ys[n - 1] == L[i][3];
+        for (j = 1; j < n && j < 2048; ++j) ok &= abs(p.xs[j] - p.xs[j - 1]) <= 1 && abs(p.ys[j] - p.ys[j - 1]) <= 1;
+    }
+    check(ok, "line_points", "a diagonal line's pixels");
+    p.n = 0;
+    check(hd_line_points(-1, 0, 10, 10, &c, put, &p) == 0 && p.n == 0, "line_outside_not_drawn",
+          "a diagonal line with an end outside the clip was drawn");
+    check(!hd_line_is_diagonal(0, 5, 10, 5) && !hd_line_is_diagonal(3, 0, 3, 9) && hd_line_is_diagonal(0, 0, 1, 1),
+          "line_straight_is_rect", "straight lines go to the rectangle fill");
+}
+
+int main(void) {
+    registry_checks();
+    texel_checks();
+    blend_checks();
+    span_checks();
+    ex_checks();
+    clip_checks();
+    line_checks();
+    printf(failures ? "FAILED %d\n" : "ALL PASSED\n", failures);
+    return failures ? 1 : 0;
+}

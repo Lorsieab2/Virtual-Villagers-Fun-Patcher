@@ -5,3 +5,5 @@ EXPORTS
     VvfpSharpPictureRect=_VvfpSharpPictureRect@16
     VvfpSharpPictureTestPicture=_VvfpSharpPictureTestPicture@20
     VvfpSharpPictureTestUseModule=_VvfpSharpPictureTestUseModule@4
+    VvfpHdOffscreen=_VvfpHdOffscreen@16
+    VvfpSharpPictureTestHd=_VvfpSharpPictureTestHd@4

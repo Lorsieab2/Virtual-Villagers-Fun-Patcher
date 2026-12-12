@@ -1,0 +1,197 @@
+# HD Graphics: the patcher contract (shared by every LDW patcher)
+
+Status: work in progress, 2026-12-11. Written by the Virtual Villagers (VV) chat for the Fish & Plant Tycoon (FP) and
+Virtual Families (VF) chats, which copy it. VV leads the HD renderer; the others adopt it later (the owner,
+2026-12-11). Where FP's laptop branch differs today, the difference is stated with the reason.
+
+Related: docs/wip/hd-art-pipeline.md on `feat/hd-art-pipeline-vv1` (the art and its `listing.json`), the owner's
+HD renderer spec (Disabled / 2x / 4x; Owner's Defaults 4x).
+
+## 0. Where the art lives in the repository
+
+```
+assets/hd_art/<game>/<k>x/listing.json      format "vvfp-hd-art-listing", version 1
+assets/hd_art/<game>/<k>x/<file>.png        the PNGs the listing names, nothing else
+assets/hd_art/<game>/<k>x/bc3/<file>.dds    made at build time, NOT committed (.gitignore)
+```
+
+- `<game>`: `vv1`..`vv5` here (`ft`, `pt`, `vf1`, `vf2` in their own patchers); `<k>x`: `2x` or `4x`.
+- The PNGs are the one source. `src/package_hd_art.py make_bc3` (run by `scripts/build_release.py` before it packs)
+  makes a BC3 (DXT5) `.dds` of each big environment picture (kind `whole`, both logical sides 512 or more, texture
+  sides multiples of 4) into `bc3/`. Each `.dds` records the `png_sha256` it was made from in its header's reserved
+  bytes (offset 32, 32 bytes); one already made from the same PNG is kept, a changed PNG makes it again.
+- The build ships `listing.json`, every PNG, and the `.dds` files (`package_hd_art.shipped_files`).
+- `src/package_hd_art.py` imports nothing patcher-specific (standard library to install; numpy and Pillow only to
+  make BC3). Another patcher copies it byte for byte.
+
+## (a) Where the art installs in the game copy, and how it is checked
+
+When HD Graphics is 2x or 4x, the patch step installs that one scale into the folder of the renderer's DLL
+("VVFP Sharp Picture.dll", which lives in the patcher's files folder inside the game copy):
+
+```
+<DLL folder>\HD Art\<k>x\listing.json
+<DLL folder>\HD Art\<k>x\<file>.png        lossless pictures (faces, sprite sheets, fonts)
+<DLL folder>\HD Art\<k>x\<file>.dds        the big pictures, BC3 (flat, no bc3\ folder here)
+<DLL folder>\HD Art\<k>x\index.txt         what the DLL reads
+```
+
+The other scale's folder is removed, and the chosen scale's folder is emptied first, so nothing stale stays.
+Disabled removes both.
+
+`package_hd_art.install(art, game_folder, dest, extra_sources)` does it, with these checks:
+
+1. **Source check (patch time).** A picture is installed only when the game copy's own file (`<game>/<source>`; the
+   patcher's own pictures, keys `vvfp/<name>`, map to the patcher's repo files through `extra_sources`) exists and
+   its SHA-256 equals the listing's `source_sha256`. A picture a mod changed, or one the game does not have, is left
+   out: the game keeps its own art for it. The result lists what was left out.
+2. **Art check (patch time).** A `.dds` is used only when the `png_sha256` it records equals the listing's; otherwise
+   the PNG is used, and only when its SHA-256 equals `png_sha256`. Neither: left out.
+3. **Load check (run time, in the DLL).** index.txt carries the FNV-1a 32 of each game file as it was at patch time.
+   When the game first loads that picture, the DLL hashes the file the game opened; if it differs (a mod installed
+   after the patch), that picture keeps its original art for the session. Each picture is loaded once, on its first
+   draw, into one GPU texture; nothing is resized or compared per frame.
+
+index.txt, one tab-separated line a picture, then one line a glyph for fonts:
+
+```
+P  name  file  kind  logical_w  logical_h  texture_w  texture_h  cell_w  cell_h  cols  rows  gutter  fnv
+G  x0  y0  x1  y1  tx  ty
+```
+
+`name`: the picture's file name, lower case; `kind`: 0 whole, 1 grid, 2 glyphs; `fnv`: 8 hex digits.
+
+**Difference from FP's laptop branch today:** FP installs `listing.json` + PNGs only. VV adds `index.txt` and the
+`.dds` files because the renderer is native C in a 32-bit game: it parses a flat text index with no JSON parser and
+no SHA-256 code, and BC3 keeps the 4x set inside the 32-bit process (all 4x art resident: 810 MB of GPU memory with
+BC3, about 4x that for the big pictures without it). The folder name and place are the same as FP's. A patcher that
+adopts VV's renderer runs `install` (or the same steps) so `index.txt` is there.
+
+## (b) The INI file: section, keys, defaults, bad values
+
+The file is `Sharp Picture.ini` beside the DLL (the same file the AI 4K Filter reads), section `[Sharp Picture]`:
+
+| key | values | missing or bad |
+|---|---|---|
+| `HDScale` | `2` or `4`: HD Graphics at that scale | `0`: HD off (the filter as released). Any other value, including `1`, is off in a shipped build (`1` is a 1x GPU check, debug builds only). |
+| `HDBudgetMB` | 64-2048: the art textures' GPU budget, least-recently-drawn evicted past it | 1024 at 4x, 512 at 2x; clamped to 64-2048. The patcher does not write it. |
+| `Style`, `Strength`, `Stretch` | the filter's, unchanged (`Style=ai-4k\|pixel-sharp`, `Strength=0..100`, `Stretch=0\|1`) | as released |
+
+The patcher writes `HDScale=` only when HD is on (`vv_fun_patcher.sharp_picture_ini_text`: the kit's `ini_text`, then
+`HDScale=<k>`); Disabled writes no `HDScale` line. FP writes the same key the same way.
+
+## GPU memory (all of a scale's art resident at once)
+
+| game | 2x | 4x lossless | 4x with BC3 on the big pictures |
+|---|---|---|---|
+| VV1 | 0.21 GB | 1.16 GB | 0.81 GB |
+| VV2 | | 1.57 GB | 1.09 GB |
+| VV3 | | 2.06 GB | 1.45 GB |
+
+The renderer never holds all of it: each picture is uploaded at its first draw and textures are kept under
+`HDBudgetMB` (1024 MB at 4x, 512 MB at 2x), least recently drawn evicted first, so only what the scenes on screen
+draw is resident. A texture that cannot be made (out of video memory) is tried once more after every picture not
+drawn in the current frame is released; if it still fails, that picture stays on its original art for the session;
+a device failure stops HD for the session and the filter draws. Integrated GPUs (Iris Xe class) share system memory;
+the BC3 copies matter most there. Live run 3 (VV1 at 4x on an integrated GPU, title, village, Options dialog,
+Villager Detail, Technologies): peak private bytes 234 MB, virtual size 598 MB, GPU process memory (dedicated plus
+shared) 427 MB.
+
+**The choice is logged** (the shipped DLL, not a debug build): `HD Graphics Log.txt` in the DLL's folder, started
+fresh each session, 200 lines at most, written only when something happens (never per frame): how HD started (scale,
+pictures installed, budget, or "without HD art"); a picture whose HD art was not used (the game's file differs from
+the one the art was made from, the file is missing or damaged, or no graphics memory for it) and that its original
+art is drawn; each time the budget released pictures (budget, MB before, how many; first 20 times); a retry after
+releasing pictures to make room; and why HD stopped (the AI 4K Filter then draws). VV2 and VV3 art is
+committed on `feat/hd-art-pipeline-vv1` but not taken into the renderer branch until their address tables exist.
+
+## (c) The Upscaling tab control
+
+On each HD game's page of the Upscaling tab (A New Home only for now; the other games follow as their art and
+address tables land):
+
+- Label: **HD Graphics:**
+- Choices (radio buttons, one line): **Disabled** / **2x HD Graphics** / **4x HD Graphics**
+- Help text under it: "Draws the game on your graphics card with its art redrawn at 2x or 4x the detail (the same
+  sizes on screen, sharper art). Disabled: the original art, with the AI 4K Filter as set above. With HD Graphics on,
+  the filter is used only if HD cannot start. 4x needs about 1 GB of graphics memory."
+- Saved at once in the patcher's settings under its own key `picture_hd`: `{"vv1": 0|2|4}`; a missing or bad value
+  is 0.
+- Default Patches: **Disabled**. Owner's Defaults: **4x HD Graphics**, with the AI 4K Filter on at Strength 50.
+- The row is self-contained: `build_picture_hd_row(parent, variable, on_change)` in `src/vv_fun_patcher_gui.py`
+  packs it into any frame. The Upscaling tab (feat/upscaling-tab) gives it an empty frame per game
+  (`upscaling_hd_frames[game]`) between the filter box and the preview.
+
+How it combines with the rest of the tab (the owner, 2026-12-11: every picture setting lives only on this tab):
+
+- **HD off:** exactly the released AI 4K Filter at its style and Strength.
+- **HD 2x/4x:** the HD renderer alone draws every frame (the filter's style and Strength are not used), shown with
+  the tab's per-game Picture size (`upscaling_fits`, the same `Stretch=` key). Picture size **Off is never grayed
+  out** (owner ruling, PR #1001): with HD or the filter on, Off keeps the game's shape (`Stretch=0`) and Stretch to
+  Screen fills the window (`Stretch=1`). A saved "bars" value reads as Off.
+- Integration with the Upscaling tab (PR #1001): the row packs into `upscaling_hd_frames[game]`; its scale goes to
+  `upscaling_companion_needed(filter_on, fit, hd_scale)` (also from `_upscaling_fit_only_ids`), so HD alone ships the
+  DLL; `HDScale=` is added in `sharp_picture_ini_text(game)` after the kit's `ini_text` (untouched); the tab's
+  preview reads `App._upscaling_preview_settings(game)`.
+- **Any HD failure** (no Direct3D 9Ex, a device or texture failure, a hook check that does not match the game): HD
+  stops for the session and the filter, as set, draws from the next frame on. A picture with no HD art, or a changed
+  one, is drawn from the game's own picture at k times, so nothing is ever missing.
+- HD needs the renderer's DLL installed: until #1001 merges that comes with the AI 4K Filter row; after it, HD on
+  also installs it.
+
+## (d) How the patcher's own windows pick HD art
+
+Previews, Picture Studio, pickers and popups that show a game picture use the shared picture kit's helper (FP's kit
+7.3, `src/picture_kit/hd_art.py`, copied byte for byte): `open_hd_art(root, game, scale, image_cls)` with `root` the
+patcher's own `assets/hd_art` (never the game copy's `HD Art` folder), returning an `HdArt` or None when HD is
+Disabled or the art is not there. It finds a picture by its `source` key in `listing.json`, refuses one whose game
+bytes differ (`source_sha256`, pass `source_bytes`) and checks each PNG against `png_sha256` before use. Every PNG
+named in the listing ships, so this works for the big pictures too (the `.dds` copies are for the game only).
+
+Speed rule (FP's laptop measurement, 2026-12-11: decoding and shrinking one 4x background in plain Python takes about
+41 s):
+
+- **Do not call `HdArt.picture` (or decode HD PNGs) on a window's thread, and do not use the 4x art in windows.**
+  Windows use the **2x** art (whatever the game's scale), shrunk to the size the window shows.
+- Make each window-size picture **once, off the window's thread**, and **cache it on disk** keyed by
+  `png_sha256` + the target size (FP: `picture_image.hd_picture` / `hd_png`). Later opens read the cached PNG.
+- Until the cached picture is ready, show the original picture; swap when it is.
+
+Note for whoever copies kit 7.3: its `tests/test_filter_preview.py` needs the new `zoom_label` key in its widget list
+and its TEXTS key set (FP commit 2f62709, tests only).
+
+VV's patcher windows do not use HD art yet; when they do, they follow this section.
+
+## (e) Skin tones with HD Graphics on
+
+Owner rules: everyone shows their set tone; a toned villager appears toned at once (no default-then-toned flash).
+
+**Today (VV1 renderer as committed):** a toned villager's head or body is drawn from that tone's own sheet, a picture
+file the patcher makes at patch time (the owner's edited `skin_NN.png` art). That file's name is not in `index.txt`,
+so HD draws it from its own 1x pixels at k times: the tone is right and there is no flash, but toned villagers do not
+get HD detail while Default/Base Game villagers do. (To confirm in the live runs: that the tone sheets reach the
+renderer through the game's load hook as static pictures, not as per-frame uploads.)
+
+**Recommended: (a), done once at patch time, not in the game** (so neither (b) nor a run-time recolor):
+
+1. For each tone sheet the patcher makes at 1x, it also makes that tone's HD sheet for the chosen scale, from the HD
+   base art (`HD Art\<k>x`) and the 1x pair (base sheet, toned sheet) plus the sheet's `mask.png`.
+2. **Color mapping:** per sheet and tone, the masked 1x pixels give (base color, toned color) pairs; fit the tone's
+   mapping from them (in OKLab: toned color as a function of base lightness, the same shape the tone maker uses), and
+   apply it to each HD pixel under the mask. Owner hand edits stay exact at 1x; at HD the mapping reproduces them.
+3. **Mask scaling and cell alignment:** the mask is scaled per cell, never across cells: 1x pixel (x, y) of cell
+   (c, r) covers texels `origin + [k*x, k*x+k) x [k*y, k*y+k)` with `origin = (c*(cell_w*k + 2*gutter) + gutter,
+   r*(cell_h*k + 2*gutter) + gutter)` (the listing's layout); the gutter texels take the toned value of the cell's
+   edge texel they extrude, so filtering never pulls an untoned color in.
+4. **Edges:** the waifu2x art has soft edges that cross the 1x mask's borders. Use a soft weight: the 1x mask
+   scaled up bilinearly within the cell (0..1), and blend `toned * w + base * (1 - w)`; the face exceptions (eyes,
+   brows, lips, hair) stay hard 0 so they are never tinted. Alpha is never changed.
+5. **Install:** each HD tone sheet goes into `HD Art\<k>x` with its own `index.txt` line (name: the 1x tone file's
+   name; fnv: that file's FNV as the patcher wrote it), so the renderer loads it exactly like any other picture:
+   once, at first draw, no change to the DLL.
+6. **Cache:** made once per (base `png_sha256`, toned 1x sheet's SHA-256, mask SHA-256, tone, k) in the patcher's
+   cache; a patch with nothing changed copies from the cache. Only the scale chosen is made; GPU memory holds only the
+   tones on screen (the renderer's lazy load and budget).
+
+Later, if memory needs it: the same mapping as a pixel shader (base HD texture + HD mask + a small per-tone mapping
+texture), which avoids one sheet per tone. Not needed for VV1 at 2x or 4x.

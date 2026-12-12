@@ -1,0 +1,396 @@
+/* hd_art.h -- the packaged HD art (the owner's HD renderer spec, Phase 4; "PACKAGE and cache 4x art"): pictures made
+   once, offline, by the HD art pipeline (waifu2x swin_unet, 2x and 4x), shipped by the patcher in
+   "Virtual Villagers Fun Patcher Files\HD Art\<k>x\" with an index.txt, and loaded ONCE per picture (at its first draw)
+   into a GPU texture.  Nothing is resized or processed in the game: each draw only samples the texture.
+
+   index.txt (written at patch time by src/package_hd_art.py from the art's listing.json), one line a picture, tab-separated:
+     P  name  file  kind  logical_w  logical_h  texture_w  texture_h  cell_w  cell_h  cols  rows  gutter  fnv
+   kind 0 whole (texel = logical * k), 1 grid (cells of cell_w x cell_h, each stored with `gutter` extruded texels
+   around it: cell (c, r) starts at texel (c * (cell_w * k + 2 * gutter) + gutter, r * (...) + gutter)), 2 glyphs
+   (the lines after it: G  x0  y0  x1  y1  tx  ty, each glyph's logical box and its texel origin).  name: the
+   picture's file name, lower case; fnv: FNV-1a 32 of the game's own picture file, so a picture a mod changed (another
+   file with that name) keeps its own 1x art.
+
+   The PNGs are decoded with the game's own SDL2_image (already in the process), converted to ARGB8888 with its SDL2;
+   the biggest pictures come as BC3 (DXT5) .dds files the packager made, copied to the GPU as they are. */
+
+typedef struct {
+    int lx0, ly0, lx1, ly1, tx, ty;
+} hd_glyph;
+
+typedef struct {
+    char name[64];
+    char file[128];
+    int kind, lw, lh, tw, th, cw, ch, cols, rows, gutter;
+    unsigned int fnv;
+    int first_glyph, nglyphs;
+    int state;   /* 0 not checked, 1 the game's file matches, -1 not used (changed, missing or failed) */
+} hd_art_entry;
+
+static hd_art_entry *hd_arts;
+static int hd_narts;
+static hd_glyph *hd_glyphs;
+static int hd_nglyphs;
+static wchar_t hd_art_dir[MAX_PATH];
+static HMODULE hd_sdl_module;
+
+static struct {
+    void *(__cdecl *img_load)(const char *);
+    void *(__cdecl *convert_format)(void *, unsigned int, unsigned int);
+    void(__cdecl *free_surface)(void *);
+} hd_img;
+
+static const char *hd_art_field(const char *p, const char *end, char *out, int cap) {
+    int n = 0;
+    while (p < end && *p != '\t' && *p != '\r' && *p != '\n') {
+        if (n < cap - 1) out[n++] = *p;
+        ++p;
+    }
+    out[n] = 0;
+    if (p < end && *p == '\t') ++p;
+    return p;
+}
+
+static int hd_art_int(const char *s) {
+    int v = 0, neg = *s == '-';
+    if (neg) ++s;
+    while (*s >= '0' && *s <= '9') v = v * 10 + (*s++ - '0');
+    return neg ? -v : v;
+}
+
+static unsigned int hd_art_hex(const char *s) {
+    unsigned int v = 0;
+    for (;; ++s) {
+        int d = *s >= '0' && *s <= '9' ? *s - '0' : *s >= 'a' && *s <= 'f' ? *s - 'a' + 10
+              : *s >= 'A' && *s <= 'F' ? *s - 'A' + 10 : -1;
+        if (d < 0) return v;
+        v = v * 16 + (unsigned int)d;
+    }
+}
+
+/* The whole of a small file into memory (NUL-terminated).  NULL: none. */
+static char *hd_art_read(const wchar_t *path, DWORD *size) {
+    HANDLE f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    DWORD n, got = 0;
+    char *data;
+    if (f == INVALID_HANDLE_VALUE) return NULL;
+    n = GetFileSize(f, NULL);
+    if (n == INVALID_FILE_SIZE || n > (64u << 20) || (data = (char *)malloc((size_t)n + 1)) == NULL) {
+        CloseHandle(f);
+        return NULL;
+    }
+    if (!ReadFile(f, data, n, &got, NULL) || got != n) {
+        CloseHandle(f);
+        free(data);
+        return NULL;
+    }
+    CloseHandle(f);
+    data[n] = 0;
+    if (size != NULL) *size = n;
+    return data;
+}
+
+/* The art for scale k (2 or 4), if the patcher shipped it.  0: none (HD then draws the original art, filtered). */
+static int hd_art_open(int k) {
+    wchar_t index[MAX_PATH + 32];
+    char *data, field[160];
+    const char *p, *end;
+    DWORD size;
+    int cap = 0, gcap = 0;
+    char sub[32];
+    /* the folder as the patcher's own leaf ("HD Art\<k>x"): the path helper refuses an empty leaf */
+    wsprintfA(sub, "HD Art\\%dx", k);
+    if (vvfp_patcher_file_path_w(hd_art_dir, MAX_PATH, sub) == 0) return 0;
+    wsprintfW(index, L"%s\\index.txt", hd_art_dir);
+    if ((data = hd_art_read(index, &size)) == NULL) return 0;
+    end = data + size;
+    for (p = data; p < end;) {
+        char tag = *p;
+        if ((tag == 'P' || tag == 'G') && p + 1 < end && p[1] == '\t') {
+            p += 2;
+            if (tag == 'P') {
+                hd_art_entry *e;
+                if (hd_narts == cap) {
+                    hd_art_entry *grown;
+                    cap = cap ? cap * 2 : 256;
+                    grown = (hd_art_entry *)realloc(hd_arts, (size_t)cap * sizeof *grown);
+                    if (grown == NULL) break;
+                    hd_arts = grown;
+                }
+                e = &hd_arts[hd_narts++];
+                memset(e, 0, sizeof *e);
+                p = hd_art_field(p, end, e->name, sizeof e->name);
+                p = hd_art_field(p, end, e->file, sizeof e->file);
+                p = hd_art_field(p, end, field, sizeof field), e->kind = hd_art_int(field);
+                p = hd_art_field(p, end, field, sizeof field), e->lw = hd_art_int(field);
+                p = hd_art_field(p, end, field, sizeof field), e->lh = hd_art_int(field);
+                p = hd_art_field(p, end, field, sizeof field), e->tw = hd_art_int(field);
+                p = hd_art_field(p, end, field, sizeof field), e->th = hd_art_int(field);
+                p = hd_art_field(p, end, field, sizeof field), e->cw = hd_art_int(field);
+                p = hd_art_field(p, end, field, sizeof field), e->ch = hd_art_int(field);
+                p = hd_art_field(p, end, field, sizeof field), e->cols = hd_art_int(field);
+                p = hd_art_field(p, end, field, sizeof field), e->rows = hd_art_int(field);
+                p = hd_art_field(p, end, field, sizeof field), e->gutter = hd_art_int(field);
+                p = hd_art_field(p, end, field, sizeof field), e->fnv = hd_art_hex(field);
+                e->first_glyph = hd_nglyphs;
+                if (e->lw <= 0 || e->lh <= 0 || e->tw <= 0 || e->th <= 0 || e->cw <= 0 || e->ch <= 0) e->state = -1;
+            } else if (hd_narts > 0) {
+                hd_glyph *g;
+                int v[6], i;
+                if (hd_nglyphs == gcap) {
+                    hd_glyph *grown;
+                    gcap = gcap ? gcap * 2 : 512;
+                    grown = (hd_glyph *)realloc(hd_glyphs, (size_t)gcap * sizeof *grown);
+                    if (grown == NULL) break;
+                    hd_glyphs = grown;
+                }
+                for (i = 0; i < 6; ++i) {
+                    p = hd_art_field(p, end, field, sizeof field);
+                    v[i] = hd_art_int(field);
+                }
+                g = &hd_glyphs[hd_nglyphs++];
+                g->lx0 = v[0];
+                g->ly0 = v[1];
+                g->lx1 = v[2];
+                g->ly1 = v[3];
+                g->tx = v[4];
+                g->ty = v[5];
+                ++hd_arts[hd_narts - 1].nglyphs;
+            }
+        }
+        while (p < end && *p != '\n') ++p;
+        if (p < end) ++p;
+    }
+    free(data);
+    if (hd_sdl_module != NULL) {
+        HMODULE image = GetModuleHandleW(L"SDL2_image.dll");
+        hd_img.img_load = image != NULL ? (void *(__cdecl *)(const char *))GetProcAddress(image, "IMG_Load") : NULL;
+        hd_img.convert_format = (void *(__cdecl *)(void *, unsigned int, unsigned int))GetProcAddress(
+            hd_sdl_module, "SDL_ConvertSurfaceFormat");
+        hd_img.free_surface = (void(__cdecl *)(void *))GetProcAddress(hd_sdl_module, "SDL_FreeSurface");
+    }
+    return hd_narts > 0 && hd_img.img_load != NULL && hd_img.convert_format != NULL && hd_img.free_surface != NULL;
+}
+
+/* The entry for a picture the game loaded as `name` ("Images/x.png", "x.png", ...): by its file name.  -1: none. */
+static int hd_art_find(const char *name) {
+    const char *base = name;
+    char low[64];
+    int i, n;
+    for (; *name; ++name) {
+        if (*name == '/' || *name == '\\') base = name + 1;
+    }
+    for (n = 0; base[n] && n < (int)sizeof low - 1; ++n) {
+        low[n] = (char)(base[n] >= 'A' && base[n] <= 'Z' ? base[n] + 32 : base[n]);
+    }
+    low[n] = 0;
+    for (i = 0; i < hd_narts; ++i) {
+        if (lstrcmpA(hd_arts[i].name, low) == 0) return i;
+    }
+    return -1;
+}
+
+/* FNV-1a 32 of a file the game loaded (its name as the loader had it: from the game's folder, or its Images
+   folder).  0: not found. */
+static unsigned int hd_art_file_fnv(const char *name) {
+    wchar_t path[MAX_PATH], exe[MAX_PATH], *slash = NULL, *w;
+    static const char *const PREFIX[2] = {"", "Images\\"};
+    int attempt;
+    if (GetModuleFileNameW(NULL, exe, MAX_PATH) == 0) return 0;
+    for (w = exe; *w; ++w) {
+        if (*w == '\\' || *w == '/') slash = w;
+    }
+    if (slash == NULL) return 0;
+    slash[1] = 0;
+    for (attempt = 0; attempt < 2; ++attempt) {
+        char rel[MAX_PATH];
+        DWORD size;
+        char *data;
+        wsprintfA(rel, "%s%s", PREFIX[attempt], name);
+        lstrcpynW(path, exe, MAX_PATH);
+        if (MultiByteToWideChar(CP_ACP, 0, rel, -1, path + lstrlenW(path), MAX_PATH - lstrlenW(path)) == 0) continue;
+        for (w = path; *w; ++w) {
+            if (*w == '/') *w = '\\';
+        }
+        if ((data = hd_art_read(path, &size)) != NULL) {
+            unsigned int h = 2166136261u;
+            DWORD i;
+            for (i = 0; i < size; ++i) h = (h ^ (unsigned char)data[i]) * 16777619u;
+            free(data);
+            return h;
+        }
+    }
+    return 0;
+}
+
+/* A static GPU texture of the art: filled through a SYSTEMMEM staging texture that is released at once, so no CPU copy
+   of the art stays in the game's 32-bit address space (the GPU keeps the only one).  rows: pixel rows, or 4x4 block
+   rows for DXT5.  NULL: not made. */
+static IDirect3DTexture9 *hd_art_texture(int w, int h, D3DFORMAT format, const unsigned char *src, int src_pitch,
+                                         int rows) {
+    IDirect3DDevice9 *dev = (IDirect3DDevice9 *)hd_dev;
+    IDirect3DTexture9 *staging = NULL, *t = NULL;
+    D3DLOCKED_RECT locked;
+    int y, row_bytes = format == D3DFMT_DXT5 ? (w + 3) / 4 * 16 : w * 4;
+    if (FAILED(IDirect3DDevice9_CreateTexture(dev, w, h, 1, 0, format, D3DPOOL_SYSTEMMEM, &staging, NULL))) return NULL;
+    if (SUCCEEDED(IDirect3DTexture9_LockRect(staging, 0, &locked, NULL, 0))) {
+        for (y = 0; y < rows; ++y) {
+            memcpy((unsigned char *)locked.pBits + (size_t)y * locked.Pitch, src + (size_t)y * src_pitch,
+                   (size_t)row_bytes);
+        }
+        IDirect3DTexture9_UnlockRect(staging, 0);
+        if (FAILED(IDirect3DDevice9_CreateTexture(dev, w, h, 1, 0, format, D3DPOOL_DEFAULT, &t, NULL)) ||
+            FAILED(IDirect3DDevice9_UpdateTexture(dev, (IDirect3DBaseTexture9 *)staging, (IDirect3DBaseTexture9 *)t))) {
+            if (t != NULL) IDirect3DTexture9_Release(t);
+            t = NULL;
+        }
+    }
+    IDirect3DTexture9_Release(staging);
+    return t;
+}
+
+/* hd_art_texture; when the graphics card has no room for it, once more after every picture not drawn this frame is
+   released (they load again at their next draw). */
+static IDirect3DTexture9 *hd_art_make(int w, int h, D3DFORMAT format, const unsigned char *src, int src_pitch,
+                                      int rows) {
+    IDirect3DTexture9 *t = hd_art_texture(w, h, format, src, src_pitch, rows);
+    if (t == NULL) {
+        unsigned int before = (unsigned int)(hd_reg.tex_bytes >> 20);
+        int released = hd_reg_evict(&hd_reg, 0);
+        if (released > 0) {
+            hd_log("No graphics memory for a %d x %d picture at %u MB: %d pictures not drawn this frame were released "
+                   "to make room.", w, h, before, released);
+            t = hd_art_texture(w, h, format, src, src_pitch, rows);
+        }
+    }
+    return t;
+}
+
+/* The record's HD texture (a STATIC picture with packaged art): 1 made, 0 not (the original art is used). */
+static int hd_art_upload(hd_surf *s) {
+    int idx, n;
+    unsigned int bytes = 0;
+    hd_art_entry *e;
+    char path[MAX_PATH * 3];
+    wchar_t wpath[MAX_PATH + 160];
+    void *loaded, *argb;
+    IDirect3DTexture9 *t = NULL;
+    int read_ok = 0;
+    if (hd_narts == 0 || s->name[0] == 0) return 0;
+    if (s->art == 0) {
+        idx = hd_art_find(s->name);
+        s->art = idx < 0 ? -1 : idx + 1;
+    }
+    if (s->art < 0) return 0;
+    e = &hd_arts[s->art - 1];
+    if (e->state < 0 || e->lw != s->w || e->lh != s->h || (unsigned int)e->tw > hd_max_tex ||
+        (unsigned int)e->th > hd_max_tex) {
+        s->art = -1;
+        return 0;
+    }
+    if (e->state == 0) {
+        unsigned int fnv = hd_art_file_fnv(s->name);
+        e->state = fnv != 0 && fnv == e->fnv ? 1 : -1;
+        if (e->state < 0) {
+            HD_NOTE("HD art for %s not used: the game's file differs (%08X, the art's %08X)", s->name, fnv, e->fnv);
+            hd_log("HD art for %s not used: the game's picture file is not the one the art was made from (another mod "
+                   "changed it?). Its original art is drawn.", s->name);
+            s->art = -1;
+            return 0;
+        }
+    }
+    wsprintfW(wpath, L"%s\\", hd_art_dir);
+    MultiByteToWideChar(CP_UTF8, 0, e->file, -1, wpath + lstrlenW(wpath), 160);
+    n = lstrlenW(wpath);
+    if (n > 4 && lstrcmpiW(wpath + n - 4, L".dds") == 0) {   /* BC3 (DXT5), made by the packager */
+        DWORD size = 0;
+        unsigned char *dds = (unsigned char *)hd_art_read(wpath, &size);
+        int bw = (e->tw + 3) / 4, bh = (e->th + 3) / 4;
+        if (dds != NULL && size >= 128 + (DWORD)bw * (DWORD)bh * 16 && memcmp(dds, "DDS ", 4) == 0 &&
+            *(const int *)(dds + 12) == e->th && *(const int *)(dds + 16) == e->tw && memcmp(dds + 84, "DXT5", 4) == 0) {
+            read_ok = 1;
+            t = hd_art_make(e->tw, e->th, D3DFMT_DXT5, dds + 128, bw * 16, bh);
+            bytes = (unsigned int)(bw * bh * 16);
+        }
+        free(dds);
+    } else if (WideCharToMultiByte(CP_UTF8, 0, wpath, -1, path, sizeof path, NULL, NULL) != 0 &&
+               (loaded = hd_img.img_load(path)) != NULL) {
+        argb = hd_img.convert_format(loaded, HD_PIXELFORMAT_ARGB8888, 0);
+        hd_img.free_surface(loaded);
+        if (argb != NULL && HD_S_W(argb) == e->tw && HD_S_H(argb) == e->th) {
+            read_ok = 1;
+            t = hd_art_make(e->tw, e->th, D3DFMT_A8R8G8B8, (const unsigned char *)HD_S_PIXELS(argb),
+                            HD_S_PITCH(argb), e->th);
+            bytes = (unsigned int)(e->tw * e->th * 4);
+        }
+        if (argb != NULL) hd_img.free_surface(argb);
+    }
+    if (t == NULL) {
+        HD_NOTE("HD art %s could not be read or made", e->file);
+        hd_log("HD art %s (%d x %d) could not be loaded (%s; %u MB of pictures in graphics memory). The original art is "
+               "drawn for it this session.", e->file, e->tw, e->th, read_ok ? "no graphics memory for it" : "its file is missing or damaged",
+               (unsigned int)(hd_reg.tex_bytes >> 20));
+        e->state = -1;
+        s->art = -1;
+        return 0;
+    }
+    s->tex = t;
+    s->tex_w = e->tw;
+    s->tex_h = e->th;
+    s->tex_k = hd_scale;
+    HD_NOTE("HD art %s: %dx%d", s->name, e->tw, e->th);
+    hd_reg_has_tex(&hd_reg, s, bytes);
+    HD_COUNT(uploads);
+    return 1;
+}
+
+/* A draw from a picture with HD art: the source rectangle split by the art's cells (grid) or glyphs, each piece
+   sampled from its own place in the texture (the gutters never read), drawn at its place in the destination. */
+static void hd_art_draw(const hd_cmd *c, const hd_surf *s, int k, IDirect3DPixelShader9 *ps) {
+    static const float none[4] = {0, 0, 0, 0};
+    const hd_art_entry *e = &hd_arts[s->art - 1];
+    int K = s->tex_k, g = e->gutter, n, i, cx0, cx1, cy0, cy1, cx, cy;
+    float sx = (float)c->dst.w / (float)c->srect.w, sy = (float)c->dst.h / (float)c->srect.h;
+    int filter = (K == k && c->dst.w == c->srect.w && c->dst.h == c->srect.h) ? D3DTEXF_POINT : D3DTEXF_LINEAR;
+    hd_set_source(ps, (IDirect3DTexture9 *)s->tex, s->tex_w, s->tex_h, filter);
+#define HD_ART_PIECE(rx, ry, rw, rh, ox, oy)                                                                           \
+    do {                                                                                                               \
+        int ix0 = c->srect.x > (rx) ? c->srect.x : (rx), iy0 = c->srect.y > (ry) ? c->srect.y : (ry);                  \
+        int ix1 = c->srect.x + c->srect.w < (rx) + (rw) ? c->srect.x + c->srect.w : (rx) + (rw);                      \
+        int iy1 = c->srect.y + c->srect.h < (ry) + (rh) ? c->srect.y + c->srect.h : (ry) + (rh);                      \
+        if (ix1 > ix0 && iy1 > iy0) {                                                                                  \
+            float u0 = (float)((ox) + (ix0 - (rx)) * K) / (float)s->tex_w;                                             \
+            float v0 = (float)((oy) + (iy0 - (ry)) * K) / (float)s->tex_h;                                             \
+            float u1 = (float)((ox) + (ix1 - (rx)) * K) / (float)s->tex_w;                                             \
+            float v1 = (float)((oy) + (iy1 - (ry)) * K) / (float)s->tex_h;                                             \
+            float dx0 = ((float)c->dst.x + (float)(ix0 - c->srect.x) * sx) * (float)k;                                 \
+            float dy0 = ((float)c->dst.y + (float)(iy0 - c->srect.y) * sy) * (float)k;                                 \
+            float dx1 = ((float)c->dst.x + (float)(ix1 - c->srect.x) * sx) * (float)k;                                 \
+            float dy1 = ((float)c->dst.y + (float)(iy1 - c->srect.y) * sy) * (float)k;                                 \
+            hd_quad(dx0, dy0, dx1, dy1, u0, v0, u1, v1, c->mod, c->tint, none, none);                                  \
+        }                                                                                                              \
+    } while (0)
+    if (e->kind == 1) {   /* grid */
+        cx0 = c->srect.x / e->cw;
+        cy0 = c->srect.y / e->ch;
+        cx1 = (c->srect.x + c->srect.w - 1) / e->cw;
+        cy1 = (c->srect.y + c->srect.h - 1) / e->ch;
+        if (cx1 >= e->cols) cx1 = e->cols - 1;
+        if (cy1 >= e->rows) cy1 = e->rows - 1;
+        for (cy = cy0; cy <= cy1; ++cy) {
+            for (cx = cx0; cx <= cx1; ++cx) {
+                HD_ART_PIECE(cx * e->cw, cy * e->ch, e->cw, e->ch, cx * (e->cw * K + 2 * g) + g,
+                             cy * (e->ch * K + 2 * g) + g);
+            }
+        }
+    } else if (e->kind == 2) {   /* glyphs */
+        n = e->nglyphs;
+        for (i = 0; i < n; ++i) {
+            const hd_glyph *gl = &hd_glyphs[e->first_glyph + i];
+            HD_ART_PIECE(gl->lx0, gl->ly0, gl->lx1 - gl->lx0, gl->ly1 - gl->ly0, gl->tx, gl->ty);
+        }
+    } else {               /* whole */
+        HD_ART_PIECE(0, 0, e->lw, e->lh, 0, 0);
+    }
+#undef HD_ART_PIECE
+}

@@ -199,3 +199,6 @@ assets/grave_masks/*.txt -text
 # The picture kit (src/picture_kit, copied byte for byte from the Fish & Plant Tycoon Fix Patcher, SHA256SUMS): never
 # convert its line endings.
 src/picture_kit/** -text
+
+# HD art (docs/wip/hd-art-pipeline.md): exact bytes; listing.json records each PNG's sha256.
+assets/hd_art/** -text
