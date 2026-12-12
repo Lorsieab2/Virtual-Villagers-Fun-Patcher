@@ -179,7 +179,7 @@ static int notice_path(int slot, char *out, int make) {
         "\\Virtual Villagers Fun Patcher", "\\Save %d", "\\Data", "\\Faith Notice"
     };
     char docs[MAX_PATH], exe[MAX_PATH], part[64], level[64];
-    char *base = exe, *p;
+    char *base = exe;
     DWORD n;
     int i, length;
     if (slot < 1 || slot > 5 || !SHGetSpecialFolderPathA(NULL, docs, CSIDL_PERSONAL, FALSE)) {

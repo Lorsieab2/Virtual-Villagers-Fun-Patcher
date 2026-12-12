@@ -29,7 +29,7 @@
 static __inline int vv_save_data_path_from(const char *docs, const char *exe, int slot, const char *folder,
                                   const char *file, int reserve, int make, char *out) {
     char path[3 * MAX_PATH];
-    const char *base, *p;
+    const char *base;
     int docs_len, base_len, at, i, levels;
     char part[128];
     if (docs == NULL || exe == NULL || folder == NULL || file == NULL || out == NULL || slot < 1 || slot > 5

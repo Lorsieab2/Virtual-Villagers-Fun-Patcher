@@ -151,7 +151,7 @@ static int key_matches(const gm_key *k, int roster, const char *name, int age, i
 /* "<Documents>\LDW\<the exe's name>", 0 when it does not fit with `room` more. */
 static int base_path(char *out, int room) {
     char docs[MAX_PATH], exe[MAX_PATH];
-    char *base = exe, *p;
+    char *base = exe;
     DWORD n;
     if (!SHGetSpecialFolderPathA(NULL, docs, CSIDL_PERSONAL, FALSE)) {
         return 0;

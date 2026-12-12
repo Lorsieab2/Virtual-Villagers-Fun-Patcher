@@ -196,7 +196,6 @@ static int resolve_folder(void) {
     wchar_t docs[MAX_PATH], exe[MAX_PATH];
     wchar_t *base;
     DWORD n;
-    int i;
     if (folder_state != 0) {
         return folder_state == 1;
     }
