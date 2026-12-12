@@ -3521,10 +3521,8 @@ class SharedMeals(_Together):
         self.assertNotIn(believer, camp.stopped, "never a believer")
 
 
-class Families(_Together):
-    """The owner, 2026-12-12 (docs/wip/heathen-tribe-plan.md gaps 1 and 2): family time at the camp, and a child going
-    along with a parent to a job and slowly learning that skill.  Look-only but for the child's own skill, Heathens
-    only, logged."""
+class _Kin(_Together):
+    """Heathen Aging's couples, Parentage Export's log and the records' parent fields, as the family tests need them."""
 
     def _family(self, camp: Camp, couples: dict[int, int]) -> list[tuple[int, int, str]]:
         """Heathen Aging's couples (record index -> partner's) and Parentage Export's WriteVillageWideRecord, as the
@@ -3547,6 +3545,12 @@ class Families(_Together):
     @staticmethod
     def _child_of(camp: Camp, child: int, parent_index: int, mother: bool = False) -> None:
         camp.write(child + (MOTHER_NAME if mother else FATHER_NAME), f"V{parent_index}".encode() + b"\0")
+
+
+class Families(_Kin):
+    """The owner, 2026-12-12 (docs/wip/heathen-tribe-plan.md gaps 1 and 2): family time at the camp, and a child going
+    along with a parent to a job and slowly learning that skill.  Look-only but for the child's own skill, Heathens
+    only, logged."""
 
     def test_family_time_brings_the_partner_and_the_children_only(self):
         camp = self._camp()
