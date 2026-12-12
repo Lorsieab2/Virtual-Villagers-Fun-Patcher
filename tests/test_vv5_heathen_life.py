@@ -3235,6 +3235,8 @@ class TotemsAndPuzzleReplacements1206(_Base):
 
 
 GATHER = "Gathering the tribe"
+TRIBE_GATHERING, STORY_TOLD = 27, 28                    # parentage_export.c KIND_GATHERING, KIND_STORY
+PARENTAGE_MODULE = 0x72000000
 TEXT_STORY = "T18E"
 
 
@@ -3388,6 +3390,73 @@ class TribeTogether(_Base):
         guests = [self._at_camp(camp, 4)]
         steps, _ = self._gathering(camp, chief, guests)
         self.assertFalse(steps, "one guest is not a gathering")
+
+    def _log(self, camp: Camp) -> list[tuple[int, int, str]]:
+        """"VVFP Parentage Export.dll" as the companion finds it, its WriteVillageWideRecord recorded:
+        (game, kind, lines)."""
+        records: list[tuple[int, int, str]] = []
+        write = camp.alloc(16)
+        camp.write(write, b"\xC3")
+        camp.stub(write, lambda p: (records.append((p.arg(0), p.arg(1), p.cstring(p.arg(2)))), (1, 12))[1])
+        camp.api_handlers["LoadLibraryExW"] = lambda p: (
+            PARENTAGE_MODULE if p.wstring(p.arg(0)).endswith("\\VVFP Parentage Export.dll") else 0, 12)
+        camp.api_handlers["GetProcAddress"] = lambda p: (
+            write if p.arg(0) == PARENTAGE_MODULE and p.cstring(p.arg(1)) == "WriteVillageWideRecord" else 0, 8)
+        return records
+
+    def test_an_elders_story_is_logged(self):
+        camp = self._camp()
+        log = self._log(camp)
+        elder = camp.villager(3, age=1400)
+        child = self._at_camp(camp, 5, age=200)
+        adult = self._at_camp(camp, 6)
+        for _ in range(600):
+            self._idle(camp, [child, adult])
+            text, _steps = self.picks(camp, elder, 1)[0]
+            if text.startswith(TEXT_STORY + " to "):
+                break
+        else:
+            self.fail("no elder's story")
+        listeners = ", ".join(f"V{i}" for i, r in ((5, child), (6, adult)) if camp.cstring(r + DOING) == TEXT_LISTEN)
+        self.assertEqual(log, [(5, STORY_TOLD, "  Faction: Heathen\n  Told by: V3\n  Listened: " + listeners
+                                + "\n  Changed by: Heathen Tribe Expansion and Evolution\n")])
+
+    def test_each_gathering_is_logged_and_an_elders_story_keeps_to_the_cap(self):
+        """One "Tribe gathering" record each: who led, the kind, who joined.  An elder who tells the gathering's
+        story is one of the gathered (Codex, #1005): with 8 Heathens (a quarter is 2), the elder and one listener."""
+        camp = self._camp()
+        log = self._log(camp)
+        camp.solve(16)
+        chief = camp.villager(3, role=13)
+        guests = [self._at_camp(camp, i) for i in (4, 5, 6, 7, 9, 10)]
+        elder = self._at_camp(camp, 8, age=1400)
+        kinds: set[str] = set()
+        for _ in range(12):
+            del log[:]
+            steps, _ = self._gathering(camp, chief, guests + [elder])
+            self.assertTrue(steps, "a gathering within 300 units")
+            self.assertEqual(len(log), 1, log)
+            game, kind, lines = log[0]
+            self.assertEqual((game, kind), (5, TRIBE_GATHERING))
+            fields = dict(line.split(": ", 1) for line in lines.strip("\n").split("\n"))
+            self.assertEqual(fields["  Faction"], "Heathen")
+            self.assertEqual(fields["  Led by"], "V3")
+            self.assertEqual(fields["  Changed by"], "Heathen Tribe Expansion and Evolution")
+            self.assertTrue(lines.endswith("  Changed by: Heathen Tribe Expansion and Evolution\n"))
+            joined = fields["  Joined"].split(", ")
+            self.assertEqual(sorted(joined), sorted(f"V{i}" for i, r in zip((4, 5, 6, 7, 9, 10), guests)
+                                                    if camp.cstring(r + DOING)), "every guest, nobody else")
+            kinds.add(fields["  Kind"])
+            if "  Told by" in fields:
+                self.assertEqual(fields["  Kind"], "Story")
+                self.assertEqual(fields["  Told by"], "V8")
+                self.assertEqual(len(joined), 1, "the elder and one listener: a quarter of 8")
+            else:
+                self.assertLessEqual(len(joined), 2, "a quarter of 8")
+            if "Story" in kinds and len(kinds) >= 2:
+                break
+        self.assertIn("Story", kinds)
+        self.assertLessEqual(kinds, {"Dance", "Story", "Meal"})
 
 
 if __name__ == "__main__":

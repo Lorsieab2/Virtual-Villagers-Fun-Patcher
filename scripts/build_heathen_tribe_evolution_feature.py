@@ -271,7 +271,9 @@ def description() -> str:
         "Chief's puzzle is solved; never the puzzle Chief before that) calls the Heathens at the camp together "
         "(\"Gathering the tribe\") for a dance, a story told by the eldest retired Heathen (or the Chief) or a "
         "meal, with two to six of them around the Chief (\"Dancing with <Chief>\", \"Eating with <Chief>\"); a "
-        "Heathen who dislikes dancing is never asked to dance, and nothing is eaten from your food store. Elder "
+        "Heathen who dislikes dancing is never asked to dance, and nothing is eaten from your food store. Each "
+        "gathering and each elder's story is logged in the Births and Conceptions log (\"Tribe gathering\": who "
+        "led, the kind, who joined; \"Story told\": the teller and the listeners). Elder "
         "Heathens keep their walking pace; elder "
         "believers still slow down as in the game. "
         "SICKNESS AND HEATHEN DOCTORS: Heathens fall sick by the believers' rule; ordinary Heathens with Healing "
@@ -527,8 +529,11 @@ EVOLUTION_CHANGES = [
     "solved): the talk's call gesture, then 2-6 free Heathens at the camp in a ring around the Chief for a dance "
     "(0x4575D0's poses, never a disliker of 0x28), a story (the eldest retired elder telling it when there is "
     "one) or a meal (0x457D30 without its payoff 0x57). Walks, poses, gestures, sound stops and texts only; the "
-    "new Details text \"Gathering the tribe\" is a translatable key row; nothing logged (the believers' stories, "
-    "dances and meals are not).",
+    "new Details text \"Gathering the tribe\" is a translatable key row. Logged (the owner 2026-12-06: everything "
+    "is logged): one \"Tribe gathering\" (Faction, Led by, Kind, Told by for an elder's story, Joined) or \"Story "
+    "told\" (Faction, Told by, Listened) village record each, Parentage Export's WriteVillageWideRecord kinds "
+    "27 and 28, in the Births and Conceptions log at the next save; an elder telling a gathering's story counts "
+    "toward its cap.",
     "People Cured: the drag-a-healer cure's +1 is skipped for a Heathen patient (the Village Statistics row's own "
     "technique; with that row applied its detours are left alone).",
     "Logs: every forced Heathen conception gets its Conception record (WriteParentageRecordWithFather); a couple a "

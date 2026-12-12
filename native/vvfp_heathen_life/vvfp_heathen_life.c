@@ -182,7 +182,8 @@
 
    6. THE TRIBE TOGETHER (the owner, 2026-12-12): retired elders tell stories at the camp to children and adults, and
       the Chief now and then gathers the tribe at the camp for a dance, a story (told by the eldest retired elder when
-      there is one) or a meal -- look-only, Heathens only, the puzzle Chief never (section 6 below).
+      there is one) or a meal -- look-only, Heathens only, the puzzle Chief never (section 6 below).  Each gathering
+      and each elder's story is one compact record in the Births and Conceptions log (THE TRIBE'S LOG, section 6).
 
    NOT LOGGED.  The believers' logs have no sickness, recovery or skill records, so none are written for Heathens.
    Nothing depends on a Heathen's sex.
@@ -2807,19 +2808,83 @@ static int pool_party(int *room) {
      a meal   each with the believers' eating look (0x457D30 without its payoff 0x57: the food store is never
               touched), labeled "Eating with <the Chief>".
    The guests are free Heathens in their camp wander (adults; for a story children too), at random, at most
-   GATHER_MAX and a quarter of the tribe's ordinary Heathens (at least 2).  The Chief first stands and calls (the
+   GATHER_MAX and a quarter of the tribe's ordinary Heathens (at least 2) -- an elder telling the story is one of
+   them (Codex, #1005).  The Chief first stands and calls (the
    talk's four-field gesture, "Gathering the tribe"), then each guest walks to a spot in a ring around the Chief (the
    nearest reachable one) and joins in.  Everything happens at the camp, so nobody counts as out (THE TIME OUT); every
    step is a walk, pose, gesture, sound stop or text, never a skill check, payoff, carry or drop.  A story's teller who
    is not retired practises Parenting, as any story; nothing else is practised.  Never a believer (ONLY HEATHENS
-   TOGETHER); never while it rains (the picker gives the stock AI then).  The believers' stories, dances and meals
-   are not logged, so neither are these. */
+   TOGETHER); never while it rains (the picker gives the stock AI then).
+   THE TRIBE'S LOG (the owner, 2026-12-06: "everything is important and must be logged", even what the believers'
+   own logs leave out).  Each gathering and each elder's story is one village record in the Births and Conceptions
+   log ("VVFP Parentage Export.dll" WriteVillageWideRecord, held until the next save like every change record),
+   kept short because they are frequent:
+       Tribe gathering                                Story told
+         Faction: Heathen                               Faction: Heathen
+         Led by: Mele                                   Told by: Pua
+         Kind: Story                                    Listened: Ana, Kai
+         Told by: Pua        (an elder's story only)    Changed by: Heathen Tribe Expansion and Evolution
+         Joined: Ana, Kai, Lono
+         Changed by: Heathen Tribe Expansion and Evolution
+   ("Isolan" with Guardians of Isola.)  Without the Parentage Export (its row off) nothing is written and the tribe
+   lives as before. */
 #define GROUP_STORY_MAX 3
 #define GATHER_MAX 6
 #define GATHER_MIN 60
 #define GATHER_SPAN 61
+#define HL_KIND_GATHERING 27                          /* village_change_log.h VV_KIND_GATHERING: "Tribe gathering" */
+#define HL_KIND_STORY 28                              /* VV_KIND_STORY: "Story told" */
+#define LOG_CAP 400
 static int g_gather_due[256];
 static unsigned int g_gather_who[256];
+
+typedef int (__stdcall *wide_record_fn)(int, int, const char *);
+
+static void log_add(char *out, const char *text) {
+    size_t n = strlen(out);
+    while (*text != '\0' && n + 1 < LOG_CAP) {
+        out[n++] = *text++;
+    }
+    out[n] = '\0';
+}
+
+/* "<label><name>, <name>...\n" */
+static void log_who(char *out, const char *label, unsigned char *const *who, int n) {
+    char name[R_NAME_CAP + 1];
+    int k;
+    log_add(out, label);
+    for (k = 0; k < n; ++k) {
+        memcpy(name, who[k] + R_NAME, R_NAME_CAP);
+        name[R_NAME_CAP] = '\0';
+        if (k > 0) {
+            log_add(out, ", ");
+        }
+        log_add(out, name);
+    }
+    log_add(out, "\n");
+}
+
+/* The record's first line, "  Faction: Heathen" ("Isolan" with Guardians of Isola). */
+static void log_begin(char *out) {
+    out[0] = '\0';
+    log_add(out, "  Faction: ");
+    log_add(out, vv5_heathen_word());
+    log_add(out, "\n");
+}
+
+static void log_tribe(int kind, char *lines) {
+    static wide_record_fn write;
+    static int looked;
+    if (!looked) {
+        HMODULE module = vvfp_load_patcher_dll("VVFP Parentage Export.dll");
+        looked = 1;
+        write = module != NULL ? (wide_record_fn)(void *)GetProcAddress(module, "WriteVillageWideRecord") : NULL;
+    }
+    log_add(lines, "  Changed by: Heathen Tribe Expansion and Evolution\n");
+    if (write != NULL) {
+        (void)write(HL_GAME, kind, lines);
+    }
+}
 
 /* Free Heathens at the camp for a group: in their camp wander, not `skip`, at random; children only with `children`
    (first when `children_first`), never a dancer who dislikes dancing for a dance.  Up to `max` into `out`. */
@@ -2920,6 +2985,7 @@ static void guests_listen(unsigned char **guests, int n, int x, int y) {
 /* STORYTELLING ELDERS: the elder tells a story where they stand; 1 when queued. */
 static int elder_story(unsigned char *elder) {
     unsigned char *guests[GROUP_STORY_MAX];
+    char lines[LOG_CAP];
     int spot[2], x, y, n = camp_group(guests, 1 + rnd(GROUP_STORY_MAX), elder, NULL, 1, 1, 0);
     int *at;
     if (n == 0) {
@@ -2933,6 +2999,10 @@ static int elder_story(unsigned char *elder) {
     wait_for(elder, 4);                                   /* the listeners walk up */
     teller_steps(elder);
     start(elder);
+    log_begin(lines);
+    log_who(lines, "  Told by: ", &elder, 1);
+    log_who(lines, "  Listened: ", guests, n);
+    log_tribe(HL_KIND_STORY, lines);
     return 1;
 }
 
@@ -2953,7 +3023,9 @@ static int gathering_due(int index, const unsigned char *record) {
 
 /* THE TRIBE GATHERS: 1 when a gathering was queued around the Chief. */
 static int gather(unsigned char *leader, int index) {
+    static const char *const KIND_WORD[3] = { "Dance", "Story", "Meal" };
     unsigned char *guests[GATHER_MAX], *teller = leader, *elder = NULL;
+    char lines[LOG_CAP];
     int tribe, away, same, cap, n, k, kind = rnd(3), spot[2], x, y, gx, gy, eldest = -1, i;
     int *at;
     if (kind == 0 && prefers(leader, R_DISLIKES, DISLIKE_DANCE)) {
@@ -2976,6 +3048,9 @@ static int gather(unsigned char *leader, int index) {
     cap = tribe / 4 < 2 ? 2 : tribe / 4;
     if (cap > GATHER_MAX) {
         cap = GATHER_MAX;
+    }
+    if (elder != NULL) {
+        --cap;                                            /* the elder telling it is one of the gathered */
     }
     n = camp_group(guests, cap, leader, elder, kind == 1, 0, kind == 0);
     if (n < 2 && !(kind == 1 && elder != NULL && n >= 1)) {
@@ -3026,6 +3101,16 @@ static int gather(unsigned char *leader, int index) {
     start(leader);
     went_out(leader, ACT_GATHERING, 0);
     g_gather_due[index] = g_units[index] + GATHER_MIN + rnd(GATHER_SPAN);
+    log_begin(lines);
+    log_who(lines, "  Led by: ", &leader, 1);
+    log_add(lines, "  Kind: ");
+    log_add(lines, KIND_WORD[kind]);
+    log_add(lines, "\n");
+    if (elder != NULL) {
+        log_who(lines, "  Told by: ", &elder, 1);
+    }
+    log_who(lines, "  Joined: ", guests, n);
+    log_tribe(HL_KIND_GATHERING, lines);
     return 1;
 }
 
