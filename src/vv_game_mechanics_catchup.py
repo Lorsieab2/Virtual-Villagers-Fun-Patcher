@@ -194,6 +194,7 @@ VV5_NURSERY = "vv5_vv4_nursery_divisor_parity"
 VV5_STORY = "vv5_story_cheat_upgrades"
 VV5_ORIGINS = "vv5_enable_origins_exclusive_features"
 VV5_BIRTH_CONTROL = "vv5_birth_control"
+VV5_HEATHEN_EVOLUTION = "vv5_heathen_tribe_evolution"
 # Birth Control, in every game: the Children pick's rand(100) <= 5 gate in the catch-up job turn becomes <= 99
 # (A New Home 0x42E7EF, The Lost Children 0x43B53C, The Secret City 0x45BF61, The Tree of Life 0x4657AE, New
 # Believers 0x46E93E), so the pick goes on to the embrace like any other pick goes on to its job.
@@ -326,6 +327,20 @@ def _vv5(village: gm.Village) -> list[gm.Fact]:
     def _patch_vv5(village: gm.Village, feature: str, normal: str, patched: str) -> gm.Fact | None:
         return _patch(village, feature, normal, patched) if village.has(feature) is True else None
 
+    # Heathen Tribe Expansion and Evolution's catch-up job turns (vvfp_heathen_life.c THE CATCH-UP JOB TURNS; the
+    # owner, 2026-12-11: "heathens should be able to practice skills etc during catch up too!! (like believers)").
+    heathens = _patch_vv5(village, VV5_HEATHEN_EVOLUTION, "Normally Heathens get no job turns.",
+                          "Heathens age, eat and fall sick while catching up, and each adult Heathen who is not sick, "
+                          "pregnant or nursing, retired or a puzzle Heathen whose puzzle is unsolved gets 4 job turns "
+                          "for every counted age unit except the last 2, as believers do, each with 20 health or more. "
+                          "A turn is a rest 15 times in 100 (none for one who likes work; 70 more in 100 for one who "
+                          "dislikes it); otherwise a Heathen training a skill practices it on half the turns, and the "
+                          "others practice their job (the tribe's even share, leaning to their highest skill) "
+                          "(skill + 40) times in 100 once it is above 5 and its places are restored. Each practice is "
+                          "the believers' skill check, with the Learning tech. Only the Heathen's own skills change: "
+                          "nothing of your village's food, tech points or buildings.")
+    if heathens:
+        out.append(heathens)
     nursery = _patch_vv5(village, VV5_NURSERY, "Normally a lesson spread over the skills gives each a fifth.",
                          "a sixth instead, one for each of the six skills.")
     if nursery:
