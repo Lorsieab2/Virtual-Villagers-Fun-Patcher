@@ -2083,19 +2083,25 @@ other patch. Not yet seen in a running game.
 ALL CHILDREN COLLECT A DROPPED-ON ITEM (ALL FIVE GAMES)
 
 Drop one child on a mushroom or collectible (A New Home: a mushroom) and
-every child gets one. At that moment the item leaves the island (only that
-one) and every child the game lets pick things up is credited once, exactly
-as the game's own pickup credits it: the food, Mushrooms Found (the golden
-mushroom counts), the collection piece or its tech points, and the tips.
-Then every other child with empty hands runs over and carries it to the
-store. That run is only for show: they already have it, so if it is
-interrupted nothing is lost, and finishing it adds nothing. A child already
+every child gets one. At that moment every child the game lets pick things
+up is credited once, exactly as the game's own pickup credits it: the food,
+Mushrooms Found (the golden mushroom counts), the collection piece or its
+tech points, and the tips. The item stays on the island as in the normal
+game: the child you dropped walks over and picks it up, and it disappears
+then; until then you can drop another child on it as the game allows. No
+child is credited twice for one item: the dropped child's own delivery, a
+later drop on the same item and a later pickup of it pay nothing more.
+Every other child with empty hands runs over and carries one to the store.
+That run is only for show: they already have it, so if it is interrupted
+nothing is lost, and finishing it adds nothing. A child already
 carrying something keeps its own load and is credited too. Dropping an adult
 is the game's own pickup. In The Tree of Life a mushroom the stew quest
 wants is left to the game; in New Believers Heathens and a child on the
-healer's stretcher are left out. With the VV1 Mushroom/Collectible
-Duplication Cheat also ticked, a dropped child takes the item at once, so it
-is not multiplied. Off by default; Owner's Defaults ticks it. Needs no other
+healer's stretcher are left out. In The Lost Children the dropped child's
+pickup stops one other child still on its way, as the game does when two
+children are dropped on one item; that run was only for show. With the VV1
+Mushroom/Collectible Duplication Cheat also ticked, more children dropped on
+the item each pick it up, but it is not multiplied. Off by default; Owner's Defaults ticks it. Needs no other
 patch. Not yet seen in a running game.
 
 CHANGE SEX AND GENDER PRESENTATION (ALL FIVE GAMES)
