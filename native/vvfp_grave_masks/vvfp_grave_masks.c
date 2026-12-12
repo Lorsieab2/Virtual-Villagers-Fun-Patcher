@@ -62,6 +62,7 @@
 #include <shlobj.h>
 #include <string.h>
 #include "../shared/install_sites.h"
+#include "../shared/exe_stem.h"   /* the save folder's name, cut as the engine cuts it */
 #include "../shared/patcher_files.h"
 #include "../shared/sidecar_io.h"
 #include "../shared/save_data_path.h"   /* paths measured, never guessed */
@@ -150,7 +151,7 @@ static int key_matches(const gm_key *k, int roster, const char *name, int age, i
 /* "<Documents>\LDW\<the exe's name>", 0 when it does not fit with `room` more. */
 static int base_path(char *out, int room) {
     char docs[MAX_PATH], exe[MAX_PATH];
-    char *base = exe, *p, *dot = NULL;
+    char *base = exe, *p;
     DWORD n;
     if (!SHGetSpecialFolderPathA(NULL, docs, CSIDL_PERSONAL, FALSE)) {
         return 0;
@@ -159,17 +160,7 @@ static int base_path(char *out, int room) {
     if (n == 0 || n >= MAX_PATH) {
         return 0;
     }
-    for (p = exe; *p != '\0'; ++p) {
-        if (*p == '\\') {
-            base = p + 1;
-            dot = NULL;
-        } else if (*p == '.') {
-            dot = p;
-        }
-    }
-    if (dot != NULL) {
-        *dot = '\0';
-    }
+    base = vv_exe_stem_a(exe);   /* the engine's cut: the first dot (exe_stem.h) */
     if (base[0] == '\0' || lstrlenA(docs) + (int)sizeof("\\LDW\\") - 1 + lstrlenA(base) + room >= MAX_PATH) {
         return 0;
     }

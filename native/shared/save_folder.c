@@ -1,5 +1,6 @@
 /* See save_folder.h for why this exists and what it guarantees. */
 #include "save_folder.h"
+#include "exe_stem.h"   /* the save folder's name, cut as the engine cuts it */
 #include "per_save.h"
 
 #include <shlobj.h>
@@ -17,7 +18,6 @@ int vv_save_folder(char *out, int reserve) {
     char docs[MAX_PATH];
     char exe[MAX_PATH];
     char *base;
-    char *dot;
     DWORD n;
     int docs_len;
     int base_len;
@@ -32,12 +32,7 @@ int vv_save_folder(char *out, int reserve) {
     if (n == 0 || n >= MAX_PATH) {
         return 0;
     }
-    base = strrchr(exe, '\\');
-    base = base ? base + 1 : exe;
-    dot = strrchr(base, '.');
-    if (dot != NULL) {
-        *dot = '\0';                /* basename without ".exe" */
-    }
+    base = vv_exe_stem_a(exe);   /* the engine's cut: the first dot (exe_stem.h) */
     if (base[0] == '\0') {
         return 0;                   /* no basename: refuse rather than guess */
     }
@@ -63,7 +58,6 @@ int vv_save_folder_w(wchar_t *out, int reserve) {
     wchar_t docs[MAX_PATH];
     wchar_t exe[MAX_PATH];
     wchar_t *base;
-    wchar_t *dot;
     DWORD n;
     int docs_len;
     int base_len;
@@ -78,12 +72,7 @@ int vv_save_folder_w(wchar_t *out, int reserve) {
     if (n == 0 || n >= MAX_PATH) {
         return 0;
     }
-    base = wcsrchr(exe, L'\\');
-    base = base ? base + 1 : exe;
-    dot = wcsrchr(base, L'.');
-    if (dot != NULL) {
-        *dot = L'\0';
-    }
+    base = vv_exe_stem_w(exe);   /* the engine's cut: the first dot (exe_stem.h) */
     if (base[0] == L'\0') {
         return 0;
     }

@@ -61,6 +61,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "../shared/install_sites.h"
+#include "../shared/exe_stem.h"   /* the save folder's name, cut as the engine cuts it */
 
 #define ROLL_BYTES (4u * 1024u * 1024u)
 #define REPEAT_SECONDS 60
@@ -207,18 +208,7 @@ static int resolve_folder(void) {
     if (n == 0 || n >= MAX_PATH) {
         return 0;
     }
-    base = exe;
-    for (i = 0; exe[i] != 0; ++i) {
-        if (exe[i] == L'\\') {
-            base = exe + i + 1;
-        }
-    }
-    for (i = 0; base[i] != 0; ++i) {
-        if (base[i] == L'.') {
-            base[i] = 0;
-            break;
-        }
-    }
+    base = vv_exe_stem_w(exe);   /* the engine's cut: the first dot (exe_stem.h) */
     /* The folder and the longest file it holds, measured ("\LDW\" and a rolled log's "\ldwLog <n>.txt"); a fixed
        slack refused legal paths under a long Documents folder. */
     if (base[0] == 0

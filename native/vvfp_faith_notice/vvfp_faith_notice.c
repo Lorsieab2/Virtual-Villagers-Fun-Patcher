@@ -67,6 +67,7 @@
 #include <shlobj.h>
 #include <string.h>
 #include "../shared/install_sites.h"
+#include "../shared/exe_stem.h"   /* the save folder's name, cut as the engine cuts it */
 #include "../shared/sidecar_io.h"
 #include "../shared/game_save_slot.h"
 #include "../shared/heathen_word.h"   /* "Isolan no -> yes" with Guardians of Isola (the owner, 2026-11-23) */
@@ -178,7 +179,7 @@ static int notice_path(int slot, char *out, int make) {
         "\\Virtual Villagers Fun Patcher", "\\Save %d", "\\Data", "\\Faith Notice"
     };
     char docs[MAX_PATH], exe[MAX_PATH], part[64], level[64];
-    char *base = exe, *p, *dot = NULL;
+    char *base = exe, *p;
     DWORD n;
     int i, length;
     if (slot < 1 || slot > 5 || !SHGetSpecialFolderPathA(NULL, docs, CSIDL_PERSONAL, FALSE)) {
@@ -188,17 +189,7 @@ static int notice_path(int slot, char *out, int make) {
     if (n == 0 || n >= MAX_PATH) {
         return 0;
     }
-    for (p = exe; *p != '\0'; ++p) {
-        if (*p == '\\') {
-            base = p + 1;
-            dot = NULL;
-        } else if (*p == '.') {
-            dot = p;
-        }
-    }
-    if (dot != NULL) {
-        *dot = '\0';
-    }
+    base = vv_exe_stem_a(exe);   /* the engine's cut: the first dot (exe_stem.h) */
     /* The whole path's own length, with room for sidecar_io.h's set-aside name (a fixed guess of 160 for the rest
        refused "Virtual Villagers - New Believers - Modded 256" under OneDrive\Documents: no waiting popup was ever
        kept there). */

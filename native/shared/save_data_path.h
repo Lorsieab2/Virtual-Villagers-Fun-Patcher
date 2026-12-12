@@ -17,6 +17,7 @@
 #define VV_SAVE_DATA_PATH_H
 
 #include <stdarg.h>
+#include "exe_stem.h"   /* the save folder's name, cut as the engine cuts it */
 #include <windows.h>
 #include <shlobj.h>
 
@@ -28,22 +29,14 @@
 static __inline int vv_save_data_path_from(const char *docs, const char *exe, int slot, const char *folder,
                                   const char *file, int reserve, int make, char *out) {
     char path[3 * MAX_PATH];
-    const char *base = exe, *p, *dot = NULL;
+    const char *base, *p;
     int docs_len, base_len, at, i, levels;
     char part[128];
     if (docs == NULL || exe == NULL || folder == NULL || file == NULL || out == NULL || slot < 1 || slot > 5
         || reserve < 0) {
         return 0;
     }
-    for (p = exe; *p != '\0'; ++p) {
-        if (*p == '\\' || *p == '/') {
-            base = p + 1;
-            dot = NULL;
-        } else if (*p == '.') {
-            dot = p;
-        }
-    }
-    base_len = dot != NULL ? (int)(dot - base) : lstrlenA(base);
+    base = vv_exe_stem_span_a(exe, &base_len);   /* the engine's cut: the first dot (exe_stem.h) */
     docs_len = lstrlenA(docs);
     if (base_len <= 0 || docs_len <= 0 || docs_len >= MAX_PATH || base_len >= MAX_PATH
         || lstrlenA(folder) >= MAX_PATH || lstrlenA(file) >= (int)sizeof part - 12) {
