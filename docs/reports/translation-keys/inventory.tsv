@@ -12417,7 +12417,7 @@ vv5	vvfp.gui/heathen_evolution.stop_after_last	content	yes		Stop new Heathens ar
 vv5	vvfp.gui/heathen_evolution.show	content	yes		Show actions (% of an idle Heathen's choices):
 vv5	vvfp.gui/heathen_evolution.keep_blue	content	yes		Keep every new Heathen blue (no orange or red masks for arrivals and babies)
 vv5	vvfp.gui/heathen_evolution.fix_puzzles	content	yes		Repair Saves & Logs fixes the Heathen puzzles (its row comes ticked)
-vv5	vvfp.gui/heathen_evolution.tribe_tick	content	yes		Heathen tribe grows (babies are conceived, up to the tribe size)
+vv5	vvfp.gui/heathen_evolution.tribe_tick	content	yes		Limit the Heathen tribe's size (births and arrivals stop at it)
 vv5	vvfp.gui/heathen_evolution.tribe	content	yes		Heathen tribe size (most living Heathens):
 vv5	vvfp.gui/heathen_evolution.room	content	yes		Room kept for believers (villager records always left free):
 vv5	vvfp.gui/heathen_evolution.change	content	yes		0.1-10x How Often the Tribe Changes:
