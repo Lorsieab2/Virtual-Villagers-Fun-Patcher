@@ -79,19 +79,44 @@ PATCHED = ("Stock or patched: no patch changes a power's cost, range, duration, 
 # native/vvfp_recharge_god_powers (the game's adder 0x424F80 up to the cap +0x17D60, then 0x4237B0(-2000)).
 RECHARGE = "vv5_recharge_god_powers"
 RECHARGE_PRICE = 2000
+# Free with Story / Cheat Upgrades (the owner, 2026-12-11: "the recharge god powers thing should cost 0 with the
+# "upgrades cost 0 tech points" patch"): the companion asks "VVFP Story Upgrades.dll"'s VvfpStoryActive(5), 1 while
+# that row is in and its "cost Tech Points" row is off.
+STORY = "vv5_story_cheat_upgrades"
+STORY_CHARGES = "vv5_story_cheat_upgrades_cost_tech_points"
 
 
-def recharge_line(on: bool | None) -> str:
-    """The Recharge God Powers line: on (True), not in this game (False) or not known (None)."""
+def recharge_line(on: bool | None, free: bool | None = None) -> str:
+    """The Recharge God Powers line: on (True), not in this game (False) or not known (None); `free`: whether Story /
+    Cheat Upgrades makes it cost 0 in this game (True), not (False) or not known (None)."""
     name = gm.feature_name(RECHARGE)
+    story, charges = gm.feature_name(STORY), gm.feature_name(STORY_CHARGES)
     if on is False:
         return (f"Without \"{name}\" (not in this game): Divine Energy is only earned in play, as in the normal "
-                f"game; the Tech screen has no \"Refill\" button.")
+                f"game; the Tech screen has no \"{name}\" button.")
     where = "in this game" if on else gm.UNTOLD
-    return (f"With \"{name}\" ({where}): the Tech screen has a \"Refill\" button. It costs {RECHARGE_PRICE:,} tech "
-            f"points and fills Divine Energy right up to the cap, so every power within the cap can be used again at "
-            f"once. It can be bought as often as you like. When Divine Energy is already full, or there are fewer than "
-            f"{RECHARGE_PRICE:,} tech points, nothing is taken. The powers' costs, ranges and effects stay the same.")
+    if free is True:
+        cost = (f"It costs 0 tech points in this game, because \"{story}\" is on and \"{charges}\" is off (without "
+                f"that it costs {RECHARGE_PRICE:,})")
+    else:
+        cost = (f"It costs {RECHARGE_PRICE:,} tech points (0 when \"{story}\" is on and \"{charges}\" is off"
+                + (": not so in this game)" if free is False else ")"))
+    return (f"With \"{name}\" ({where}): the Tech screen has a \"{name}\" button. {cost}, asked for in an OK/Cancel "
+            f"box before anything is bought, and fills Divine Energy right up to the cap, so every power within the "
+            f"cap can be used again at once. It can be bought as often as you like. When Divine Energy is already "
+            f"full, or there are too few tech points, a box says why and nothing is taken. The powers' costs, ranges "
+            f"and effects stay the same.")
+
+
+def recharge_free(village) -> bool | None:
+    """Whether Story / Cheat Upgrades makes Recharge God Powers cost 0 in this game: True, False, or None (not
+    known)."""
+    story, charges = village.has(STORY), village.has(STORY_CHARGES)
+    if story is False or charges is True:
+        return False
+    if story is True and charges is False:
+        return True
+    return None
 
 
 # (power index, main line, sub-lines); every sub-line is from the code cited in it.
@@ -358,7 +383,7 @@ def lines(village: gm.Village) -> list[gm.Fact]:
     for text in RULES:
         add(text, sub=True)
     recharge = village.has(RECHARGE)
-    add(recharge_line(recharge), gm.CODE, True)
+    add(recharge_line(recharge, recharge_free(village) if recharge is not False else None), gm.CODE, True)
     add(PATCHED, gm.CODE, True)
     for index, text, subs in EFFECTS:
         name, cost, _ = TABLE[index]

@@ -1290,6 +1290,12 @@ int main(int argc, char **argv) {
                   "a Village changed record is accepted");
             CHECK(wide(game, 25, "  Time: 3 days\n  World clock: 100 -> 300\n  Changed by: Time Warp\n") == 1,
                   "a Time warp record is accepted");
+            CHECK(wide(game, 27, "  Faction: Heathen\n  Led by: Mele\n  Kind: Dance\n  Joined: Ana, Kai\n"
+                                 "  Changed by: Heathen Tribe Expansion and Evolution\n") == 1,
+                  "a Tribe gathering record is accepted");
+            CHECK(wide(game, 28, "  Faction: Heathen\n  Told by: Pua\n  Listened: Ana\n"
+                                 "  Changed by: Heathen Tribe Expansion and Evolution\n") == 1,
+                  "a Story told record is accepted");
             CHECK(wide(game, 16, "  Title: x\n") == 0 && wide(game, 24, "") == 0,
                   "...a villager's kind, or no lines, is refused");
             CHECK(ensure_village(game, VILLAGE, records) == 1, "...the save");
@@ -1298,6 +1304,12 @@ int main(int argc, char **argv) {
                   != NULL, "Village changed: the heading and the caller's lines");
             CHECK(strstr(text, "\r\nTime warp\r\n  Time: 3 days\r\n  World clock: 100 -> 300\r\n"
                                "  Changed by: Time Warp\r\n\r\n") != NULL, "Time warp: the heading and the caller's lines");
+            CHECK(strstr(text, "\r\nTribe gathering\r\n  Faction: Heathen\r\n  Led by: Mele\r\n  Kind: Dance\r\n"
+                               "  Joined: Ana, Kai\r\n  Changed by: Heathen Tribe Expansion and Evolution\r\n\r\n") != NULL,
+                  "Tribe gathering: the heading and the caller's lines");
+            CHECK(strstr(text, "\r\nStory told\r\n  Faction: Heathen\r\n  Told by: Pua\r\n  Listened: Ana\r\n"
+                               "  Changed by: Heathen Tribe Expansion and Evolution\r\n\r\n") != NULL,
+                  "Story told: the heading and the caller's lines");
             villager(2, "Cala", 300, 1, 2);
         }
 

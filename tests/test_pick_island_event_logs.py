@@ -272,7 +272,7 @@ class ReasonWordingTests(unittest.TestCase):
         text = (SOURCE / "story_pick_log.inc").read_text(encoding="utf-8")
         main = (SOURCE / "vvfp_story_upgrades.c").read_text(encoding="utf-8")
         self.assertIn('"  Reason: It was due, but it could not happen then. It needs %s. "', text)
-        self.assertIn('"  Reason: It did not happen within ten minutes.\\n"', text)
+        self.assertIn('"  Reason: It did not happen within ten minutes.\\n%s"', text)
         self.assertIn('"It can not happen right now. It needs %s."', main)
         self.assertIn('"It can not happen right now, even with the override: %s."', main)
         self.assertNotIn("when it was due (it needs", text)

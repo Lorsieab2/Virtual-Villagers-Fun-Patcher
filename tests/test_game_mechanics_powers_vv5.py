@@ -140,6 +140,30 @@ class GodPowers(unittest.TestCase):
         self.assertIn(gm.UNTOLD, powers.recharge_line(None))
         self.assertIn("not in this game", powers.recharge_line(False))
         self.assertNotIn("2,000", powers.recharge_line(False))
+        self.assertNotIn("Refill", powers.recharge_line(True) + powers.recharge_line(False))
+        self.assertIn('a "Recharge God Powers" button', powers.recharge_line(True))
+        self.assertIn("OK/Cancel box", powers.recharge_line(True))
+        # Free with Story / Cheat Upgrades (the owner, 2026-12-11): the dependency is stated in every case.
+        story = '"Story / Cheat Upgrades" is on and "Story / Cheat Upgrades cost Tech Points" is off'
+        self.assertIn(f"0 when {story}", powers.recharge_line(True))
+        self.assertIn(f"0 when {story}: not so in this game", powers.recharge_line(True, False))
+        self.assertIn(f"It costs 0 tech points in this game, because {story}", powers.recharge_line(True, True))
+
+        class Village:
+            def __init__(self, **has):
+                self.ids = has
+
+            def has(self, feature_id):
+                return self.ids.get(feature_id)
+
+        for story_on, charges, free in ((True, False, True), (True, True, False), (False, None, False),
+                                        (None, None, None), (True, None, None), (None, True, False)):
+            with self.subTest(story=story_on, charges=charges):
+                v = Village(**{powers.STORY: story_on, powers.STORY_CHARGES: charges})
+                self.assertIs(powers.recharge_free(v), free)
+        row = json.loads((ROOT / "data" / f"{powers.RECHARGE}_feature.json").read_text(encoding="utf-8"))
+        self.assertIn('**Costs 0 tech points when "Story / Cheat Upgrades" is on and "Story / Cheat Upgrades cost '
+                      'Tech Points" is off**', row["description"])
         row = json.loads((ROOT / "data" / f"{powers.RECHARGE}_feature.json").read_text(encoding="utf-8"))
         self.assertIn(f"{powers.RECHARGE_PRICE:,} tech points", row["description"])
 
