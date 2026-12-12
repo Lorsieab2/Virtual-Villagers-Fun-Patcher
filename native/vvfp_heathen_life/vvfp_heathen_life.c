@@ -3323,21 +3323,21 @@ static void take_child(unsigned char *parent, int area, int skill) {
     unsigned char *child = NULL;
     char lines[LOG_CAP];
     int i, count = 0, tribe, away, same;
-    if (skill < 0 || skill > 5 || rnd(100) >= LEARN_PERCENT) {
+    if (skill < 0 || skill > 5) {
         return;
     }
-    tally(&tribe, &away, &same, ACT_LEARN);
-    if (away + 2 > away_cap(tribe)) {
-        return;                                           /* the parent and the child would be too many out */
-    }
-    for (i = 0; i < (int)g_slots; ++i) {
+    for (i = 0; i < (int)g_slots; ++i) {                 /* no roll at all without a child at the camp */
         unsigned char *r = rec_at(i);
         if (family_child(r) && at_camp_free(i, r) && parent_of(parent, r) && rnd(++count) == 0) {
             child = r;
         }
     }
-    if (child == NULL) {
+    if (child == NULL || rnd(100) >= LEARN_PERCENT) {
         return;
+    }
+    tally(&tribe, &away, &same, ACT_LEARN);
+    if (away + 2 > away_cap(tribe)) {
+        return;                                           /* the parent and the child would be too many out */
     }
     begin_with(child, join_label(label(L_LEARN), JOIN_FROM, parent));
     walk_area(child, area, 150);
