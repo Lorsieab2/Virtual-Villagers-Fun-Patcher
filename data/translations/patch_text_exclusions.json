@@ -291,6 +291,12 @@
    "reason": "The Heathen Mausoleum's grave words (native/shared/heathen_mausoleum.h HM_GRAVE_*, copied verbatim from feat/heathen-evo-mausoleum for Revive): the Deaths log's \"Grave:\" words, written to the log file only and read back by the log readers, never shown in the game.",
    "files": ["native/shared/heathen_mausoleum.h"],
    "functions": ["HM_GRAVE_*"]
+  },
+  {
+   "reason": "The Heathen tribe's log records (VVFP Heathen Life.dll, New Believers; the owner, 2026-12-06: \"everything must be logged\"): the lines of its Tribe gathering, Story told, Family time, Learned from a parent and Mourned records (\"Faction:\", \"Led by:\", \"Told by:\", \"Joined:\", \"Changed by: Heathen Tribe Expansion and Evolution\" and the like), handed to the Parentage Export's WriteVillageWideRecord for the Births and Conceptions log and never drawn in the game; logs are never translated. The words the Heathens show in the game are in the template and looked up by key.",
+   "files": ["native/vvfp_heathen_life/vvfp_heathen_life.c"],
+   "functions": ["log_begin", "log_tribe", "elder_story", "gather", "family_time", "take_child", "mourn", "family_rest"],
+   "match": "^  [A-Z][a-z]+(?: [a-z]+)?: "
   }
  ]
 }
