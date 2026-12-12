@@ -3646,6 +3646,7 @@ class _Kin(_Together):
         camp.write(child + (MOTHER_NAME if mother else FATHER_NAME), f"V{parent_index}".encode() + b"\0")
 
 
+@unittest.skipIf(_skip(), _skip() or "")
 class Families(_Kin):
     """The owner, 2026-12-12 (docs/wip/heathen-tribe-plan.md gaps 1 and 2): family time at the camp, and a child going
     along with a parent to a job and slowly learning that skill.  Look-only but for the child's own skill, Heathens
