@@ -83,6 +83,23 @@ When a full run ends it prints `summarize()`: sizes on disk, megatexels, and GPU
 
 `<file>` is the source key with "/" turned into "__", plus ".png". For example, `Images/male_heads.png` becomes `Images__male_heads.png.png`.
 
+## Repo layout (decided 2026-12-11; the laptop branch and the renderer use exactly this)
+
+The finished art is committed into the repo, copied unchanged from `<out>/<game>/<scale>/` (never the cache):
+
+```
+assets/hd_art/<game>/<scale>/listing.json
+assets/hd_art/<game>/<scale>/<file>.png
+```
+
+- `<game>` is `vv1` ... `vv5` (later `vf1`, `vf2`, `pt`, `ft` in their own patchers, same shape); `<scale>` is `2x` or `4x`.
+- Nothing else goes in these folders: no cache files, no samples, no scratch.
+- One commit per game and scale. Every file stays under 95 MB (GitHub refuses 100 MB); the largest so far is about 11 MB, so no Git LFS.
+- `.gitattributes` marks `assets/hd_art/**` as `-text`, so the PNGs and `listing.json` keep their exact bytes (`png_sha256` is checked against them).
+- The renderer finds a picture by its `source` key in `listing.json`, never by guessing a file name.
+
+**BC3 (.dds) files are not committed.** The PNGs are the one source. The BC3/DXT5 copies of the big environment pictures (whole pictures with both sides 512 or more at 1x; faces, outlines, fonts and text-heavy help screens stay lossless) are made from these PNGs by one encoder, the renderer's packager on `feat/hd-shadow-renderer-vv1`, when the patcher is built or when the art is first cached on the player's machine. Each made .dds records the `png_sha256` it came from, so a changed PNG makes it again. The 23 VV1 .dds files the renderer helper made with its own encoder are test output only; they are not a second source and are not committed. If shipping ever needs pre-made .dds files, they go beside the PNGs as `assets/hd_art/<game>/<scale>/bc3/<file without .png>.dds`, made by that same packager.
+
 ## listing.json (format "vvfp-hd-art-listing", version 1; stable)
 
 The top level has these keys: `format`, `version`, `game`, `scale`, `model`, `pipeline_version` and `pictures` (a list). Each picture has:
