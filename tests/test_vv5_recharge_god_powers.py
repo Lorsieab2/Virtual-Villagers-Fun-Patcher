@@ -219,9 +219,10 @@ class TheRow(unittest.TestCase):
         self.assertNotIn("Refill", source)
 
     def test_the_wide_picture_is_the_games_answer_button(self):
-        """Image 0x65 of the stock image table (0x4CEFB8, 0x30 bytes a row: id, file, columns) is
+        """Image 0x65 of the stock image table (0x4CEFB8..0x4D3068, 0x30 bytes a row: id, file, columns) is
         ultra_wide_button.png in three columns: the picture New Believers' island-event dialogs make their answer
-        buttons with (native/shared/scroll_popup.h)."""
+        buttons with (native/shared/scroll_popup.h).  The game finds a row by its id (0x44F760: the row of that
+        index when its id matches, else the first row with that id), so the rows are searched the same way."""
         if not stock_path(5).is_file():
             self.skipTest("stock executable not present (inputs/)")
         import struct
@@ -229,8 +230,10 @@ class TheRow(unittest.TestCase):
         pe = pefile.PE(str(stock_path(5)))
         base = pe.OPTIONAL_HEADER.ImageBase
         image = pe.get_memory_mapped_image()
-        row = 0x4CEFB8 + 0x30 * WIDE_IMAGE - base
-        id_, name_va, columns = struct.unpack("<3I", image[row:row + 12])
+        rows = [struct.unpack("<3I", image[row - base:row - base + 12]) for row in range(0x4CEFB8, 0x4D3068, 0x30)]
+        found = [(id_, va, columns) for id_, va, columns in rows if id_ == WIDE_IMAGE]
+        self.assertTrue(found, "no row has the id")
+        id_, name_va, columns = found[0]
         name = image[name_va - base:image.index(b"\0", name_va - base)].decode()
         self.assertEqual((id_, name, columns), (WIDE_IMAGE, "ultra_wide_button.png", 3))
 
@@ -367,7 +370,7 @@ class Recharge(unittest.TestCase):
     def test_the_free_purchase_is_logged_as_free(self):
         source = (ROOT / "native" / "vvfp_recharge_god_powers" / "vvfp_recharge_god_powers.c").read_text(
             encoding="utf-8")
-        self.assertIn('"  Cost: %s tech points%s\\n"', source)
+        self.assertIn('  Cost: %s tech points%s\\n"', source)
         self.assertIn('" (free with Story / Cheat Upgrades)"', source)
 
     def test_again_and_again(self):

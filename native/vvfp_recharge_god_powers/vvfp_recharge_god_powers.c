@@ -75,13 +75,13 @@
 #define RG_BUTTON_LABEL 0x4015D0u       /* thiscall(button; text, color, hover, pressed, 0) ret 0x14 */
 #define RG_LABEL_COLORS 0x4CD2A0u      /* three words: color, hover, pressed (the Back button's) */
 #define RG_ADD_CHILD 0x40C680u          /* thiscall(screen; child) ret 4 */
-#define RG_WIDE_IMAGE 0x65              /* ultra_wide_button.png (the image table 0x4CEFB8: id 0x65, 3 frames) */
+#define RG_WIDE_IMAGE 0x65              /* ultra_wide_button.png (the image table 0x4CEFB8, found by id: 3 frames) */
 #define RG_BUTTON_ID 0x5247             /* 'RG': clear of the screen's own ids (0..13) and Solidarity's 0x534F */
 #define RG_BUTTON_X 562                 /* (515 + 1010) / 2 - 401 / 2: centered under the right-hand panel */
 #define RG_BUTTON_Y 674                 /* 674..716: above the bottom bar (y 722), below the lowest power (y 622) */
 /* WHAT FITS (measured with the game's own glyph table of ldwBurweed27, the renderer's default font that a button's
    label uses: data/font_glyph_tables.json; tests/test_vv5_recharge_god_powers.py).  "Recharge God Powers" is 227
-   pixels on one line; the Back button's 93-pixel stone holds only "Refill" (55; "Recharge" alone is 95), so the
+   pixels on one line; the Back button's 93-pixel stone cannot hold even "Recharge" alone (95 pixels), so the
    button is the game's own wide stone (401 pixels, drawn x 2..398), the label centered on it by the button itself
    (0x4012D0..0x40130E).  x 562..963, y 674..716 is clear of every control of the screen: the technologies' rows
    and their buttons (x < 510), Back (x 40..133, y 722..769), the message line (y 742) and the top frame's Origins
