@@ -33,9 +33,9 @@
      Medicine's other nursing effect is none: the 40 units are fixed (0x4730BA).
 
    WHAT THIS DOES.
-     EMBRACES (in place of the old invisible roll).  Only while "Heathen tribe size" is on (the owner, 2026-11-28:
-     "heathen tribe growth off = no conceptions"; off, babies already on the way are still born and island events
-     still bring Heathens): THE BIRTHS' TIMER (the owner, 2026-12-06: "make it like 4-8 hours. something visibly
+     EMBRACES (in place of the old invisible roll).  With "Heathen tribe size" on or off (the owner, 2026-12-11:
+     "it's independent of the population growth rules"; off, only the room kept for believers bounds them):
+     THE BIRTHS' TIMER (the owner, 2026-12-06: "make it like 4-8 hours. something visibly
      obvious but not explosive"; heathen_evo.h section 2) waits 40-80 units of the village's clock at 1x (10 units an hour), then 1 or
      2 conceptions are due, then it waits again; it stands still in a famine (food 0 or less) and while a
      conception is due.  Each due conception picks, at random (a pair Heathen Life says embraces now first), one
@@ -583,10 +583,12 @@ static unsigned int draw_birth_wait(void) {
                        g_births_tenths);
 }
 
-/* The births' timer runs only with the tribe size on ("heathen tribe growth off = no conceptions") and while the
-   village has food (a famine: no conception, and the timer waits). */
+/* The births' timer runs while the village has food (a famine: no conception, and the timer waits), with the tribe
+   size on or off (the owner, 2026-12-11: "i would like to see actual babies and conceptions made by heathens!!!!!
+   please!!!!! it's independent of the population growth rules", in place of 2026-11-28's "heathen tribe growth off
+   = no conceptions").  Off, the only limit is the records kept free for believers (tribe_fit: heathens_fit). */
 static int births_run(void) {
-    return g_tribe_max > 0 && village_food() > 0;
+    return village_food() > 0;
 }
 
 /* A due conception that was not made after all (its embrace never met, its pair stopped being free, or the tribe

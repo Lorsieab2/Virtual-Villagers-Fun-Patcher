@@ -382,7 +382,7 @@ class GameMechanics(unittest.TestCase):
             (files / "VVFP Heathen Options.txt").write_text("show_percent=40\n", encoding="ascii")
             faith._heathen_evolution_facts(add, types.SimpleNamespace(exe=exe), "in this game")
         text = "\n".join(lines)
-        self.assertIn("Babies (at 2x; the tribe does not grow: none conceived)", text)
+        self.assertIn("Babies (at 2x; no size limit: only the room kept for believers stops them)", text)
         self.assertIn("2 times as often", text)
         self.assertIn("embrace", text)
         self.assertIn("Tribe size (Off)", text)

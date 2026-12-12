@@ -76371,7 +76371,7 @@
   },
   {
    "stem": "vvfp.gui/heathen_evolution.tribe_tick",
-   "english": "Heathen tribe grows (babies are conceived, up to the tribe size)",
+   "english": "Limit the Heathen tribe's size (births and arrivals stop at it)",
    "games": [
     "vv5"
    ],
