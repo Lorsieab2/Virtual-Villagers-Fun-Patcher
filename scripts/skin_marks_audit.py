@@ -30,8 +30,9 @@ guy's eyes. the right one should be like the left. same for all heads"), and the
 made skin so each eye's white is a neat shape like the other eye mirrored (owner_eye_smears; the owner, 2026-12-10:
 "the right eye is not a neat circle like the left one. and the smeared eye too."), and the pale skin patches on two
 VV4/VV5 male faces (owner_highlights_left; the owner, 2026-12-10: "why do these two heads have giant white patches on
-them"), and the sweep of every light face pixel that is not an eye white (owner_highlights_sweep), which are counted
-only there.
+them"), the sweep of every light face pixel that is not an eye white (owner_highlights_sweep), and the light spots
+left on Ebony (owner_light_spots; the owner, 2026-12-11: "Make sure all light spots are covered on the face!!!"),
+which are counted only there.
 
 Hair and cloth of a skin-like color cannot be told from skin by numbers alone; those were checked by eye against
 the owner's descriptions (docs/skin-tones/outfit-and-head-descriptions.md).
@@ -148,6 +149,14 @@ def owner_highlights_sweep(game, stem, shape):
     return W.pixels(game, stem, shape)
 
 
+def owner_light_spots(game, stem, shape):
+    """The light spots left on Ebony that the owner had covered on every head sheet (2026-12-11: "Make sure all light
+    spots are covered on the face!!!"; the reviewed list LIGHT_SPOTS of scripts/skin_gate_light_spots_2026_12_11.py).
+    Marked, they are counted only here."""
+    import skin_gate_light_spots_2026_12_11 as S2
+    return S2.pixels(game, stem, shape)
+
+
 def crown_shares(game, stem, folder, shape, cell, alpha=None):
     """The VV4 bald crowns toned at partial strength on tones 6-10 (the owner, 2026-12-08: "sure A";
     scripts/skin_gate_scalp_2026_12_08.py): the painted crown pixels (its CROWN_PIXELS, and nothing else of the
@@ -218,7 +227,8 @@ def sheet_maps(game, spec, folder):
     out["part shares"] &= ~crowns
     brows = (owner_foreheads(game, stem, A.shape) | owner_eye_smears(game, stem, A.shape)
              | owner_highlights_left(game, stem, A.shape)
-             | owner_highlights_sweep(game, stem, A.shape)) & mask & (A > 0)
+             | owner_highlights_sweep(game, stem, A.shape)
+             | owner_light_spots(game, stem, A.shape)) & mask & (A > 0)
     neat = owner_eyes(game, stem, A.shape) & (A > 0)
     for k in COUNTS:
         out[k] &= ~(brows | neat)

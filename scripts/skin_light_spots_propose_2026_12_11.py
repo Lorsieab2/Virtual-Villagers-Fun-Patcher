@@ -1,6 +1,8 @@
-"""Light spots, VV1-VV5 heads: hair first, then a learned skin/hair/eye/lip/line classifier proposes every untoned
-light face pixel.
-    python -B run.py <repo> <out dir> [game ...]
+"""Light spots, VV1-VV5 heads: the proposal step behind scripts/skin_gate_light_spots_2026_12_11.py.  Hair first, then
+the learned skin/hair/eye/lip/line classifier (scripts/skin_pixel_classifier.py) proposes the untoned light face
+pixels, and anatomy gates keep only warm, skin-like spots away from the hair, the eyes, the brows and the lips.
+The proposals were rendered, checked by eye, and the approved ones written as the reviewed list.
+    python -B scripts/skin_light_spots_propose_2026_12_11.py <repo> <out dir> [game ...]
 Writes <out>/<game>_<stem>.npz (add, hold), <out>/list.txt, <out>/report.txt (held-out accuracy, confusion)."""
 import sys
 from pathlib import Path
