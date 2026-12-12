@@ -84,9 +84,20 @@ Disabled removes both.
    be cut keeps its original art for the session, and the HD Graphics Log says why once. That covers a whole picture
    (one box), a BC3 file, a sheet with a cell or glyph bigger than a tile, or more than 64 tiles a side. A tiled
    picture is logged once too ("drawn from N x M tiles").
-   The packager warns at build time about any texture over 16,384 px (`too_big`). The PNG is still decoded whole
-   once at load. A 32-bit game needs the room for that (4 bytes a texel), so a very big sheet may still fail to
-   load. If it does, it keeps its original art, and the log says so.
+   The packager warns at build time about any texture over 16,384 px (`too_big`).
+5. **Tile files (patch time).** A sheet too big to decode whole in a 32-bit game is installed as tile files. That
+   means a grid or glyph sheet that would tile at 8,192, or whose RGBA is over 128 MB. `install` cuts it by the same
+   rule on the same boxes (`tile_cuts`, `tile_boxes`) into tiles of at most 4,096 a side, so at most 64 MB is decoded
+   at a time and any D3D9 card takes them. The files are `<file stem>.tile<j>_<i>.png`, and no file holds the whole
+   sheet. In index.txt the picture's `file` is `*`, followed by one line a tile:
+
+   ```
+   T  i  j  x0  y0  x1  y1  file      tile (i, j) holds the texels [x0, x1) x [y0, y1)
+   ```
+
+   The DLL decodes one tile file at a time into its own texture. If the files don't make a whole, gapless grid, or
+   a tile is bigger than the card takes, that picture keeps its original art, logged once. A whole picture is never
+   cut and installs as one file. A BC3 picture is a whole picture, so there are no BC3 tiles.
 
 index.txt, one tab-separated line a picture, then one line a glyph for fonts:
 

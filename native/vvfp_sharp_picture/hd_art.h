@@ -14,19 +14,9 @@
    The PNGs are decoded with the game's own SDL2_image (already in the process), converted to ARGB8888 with its SDL2;
    the biggest pictures come as BC3 (DXT5) .dds files the packager made, copied to the GPU as they are. */
 
-typedef struct {
-    int lx0, ly0, lx1, ly1, tx, ty;
-} hd_glyph;
+#include "hd_index.h"   /* index.txt: hd_arts, hd_glyphs, hd_tile_files */
 
-typedef struct {
-    char name[64];
-    char file[128];
-    int kind, lw, lh, tw, th, cw, ch, cols, rows, gutter;
-    unsigned int fnv;
-    int first_glyph, nglyphs;
-    int state;   /* 0 not checked, 1 the game's file matches, -1 not used (changed, missing or failed) */
-    int tiles_logged;
-} hd_art_entry;
+#define hd_art_int hd_index_int
 
 /* A picture bigger than a texture the card takes, as a grid of tiles (hd_math.h, hd_tile_cuts): tile (i, j) holds the
    texels [cx[i], cx[i + 1]) x [cy[j], cy[j + 1]) of the picture. */
@@ -34,6 +24,7 @@ typedef struct {
     int nx, ny;
     int cx[HD_TILES_MAX + 1], cy[HD_TILES_MAX + 1];
     IDirect3DTexture9 *tex[HD_TILES_MAX * HD_TILES_MAX];
+    int file[HD_TILES_MAX * HD_TILES_MAX];   /* tile files cut at patch time: the tile's index in hd_tile_files */
 } hd_art_tiles;
 
 static void hd_art_tiles_free(void *p) {
@@ -46,10 +37,6 @@ static void hd_art_tiles_free(void *p) {
     free(t);
 }
 
-static hd_art_entry *hd_arts;
-static int hd_narts;
-static hd_glyph *hd_glyphs;
-static int hd_nglyphs;
 static wchar_t hd_art_dir[MAX_PATH];
 static HMODULE hd_sdl_module;
 
@@ -58,34 +45,6 @@ static struct {
     void *(__cdecl *convert_format)(void *, unsigned int, unsigned int);
     void(__cdecl *free_surface)(void *);
 } hd_img;
-
-static const char *hd_art_field(const char *p, const char *end, char *out, int cap) {
-    int n = 0;
-    while (p < end && *p != '\t' && *p != '\r' && *p != '\n') {
-        if (n < cap - 1) out[n++] = *p;
-        ++p;
-    }
-    out[n] = 0;
-    if (p < end && *p == '\t') ++p;
-    return p;
-}
-
-static int hd_art_int(const char *s) {
-    int v = 0, neg = *s == '-';
-    if (neg) ++s;
-    while (*s >= '0' && *s <= '9') v = v * 10 + (*s++ - '0');
-    return neg ? -v : v;
-}
-
-static unsigned int hd_art_hex(const char *s) {
-    unsigned int v = 0;
-    for (;; ++s) {
-        int d = *s >= '0' && *s <= '9' ? *s - '0' : *s >= 'a' && *s <= 'f' ? *s - 'a' + 10
-              : *s >= 'A' && *s <= 'F' ? *s - 'A' + 10 : -1;
-        if (d < 0) return v;
-        v = v * 16 + (unsigned int)d;
-    }
-}
 
 /* The whole of a small file into memory (NUL-terminated).  NULL: none. */
 static char *hd_art_read(const wchar_t *path, DWORD *size) {
@@ -112,74 +71,15 @@ static char *hd_art_read(const wchar_t *path, DWORD *size) {
 /* The art for scale k (2 or 4), if the patcher shipped it.  0: none (HD then draws the original art, filtered). */
 static int hd_art_open(int k) {
     wchar_t index[MAX_PATH + 32];
-    char *data, field[160];
-    const char *p, *end;
+    char *data;
     DWORD size;
-    int cap = 0, gcap = 0;
     char sub[32];
     /* the folder as the patcher's own leaf ("HD Art\<k>x"): the path helper refuses an empty leaf */
     wsprintfA(sub, "HD Art\\%dx", k);
     if (vvfp_patcher_file_path_w(hd_art_dir, MAX_PATH, sub) == 0) return 0;
     wsprintfW(index, L"%s\\index.txt", hd_art_dir);
     if ((data = hd_art_read(index, &size)) == NULL) return 0;
-    end = data + size;
-    for (p = data; p < end;) {
-        char tag = *p;
-        if ((tag == 'P' || tag == 'G') && p + 1 < end && p[1] == '\t') {
-            p += 2;
-            if (tag == 'P') {
-                hd_art_entry *e;
-                if (hd_narts == cap) {
-                    hd_art_entry *grown;
-                    cap = cap ? cap * 2 : 256;
-                    grown = (hd_art_entry *)realloc(hd_arts, (size_t)cap * sizeof *grown);
-                    if (grown == NULL) break;
-                    hd_arts = grown;
-                }
-                e = &hd_arts[hd_narts++];
-                memset(e, 0, sizeof *e);
-                p = hd_art_field(p, end, e->name, sizeof e->name);
-                p = hd_art_field(p, end, e->file, sizeof e->file);
-                p = hd_art_field(p, end, field, sizeof field), e->kind = hd_art_int(field);
-                p = hd_art_field(p, end, field, sizeof field), e->lw = hd_art_int(field);
-                p = hd_art_field(p, end, field, sizeof field), e->lh = hd_art_int(field);
-                p = hd_art_field(p, end, field, sizeof field), e->tw = hd_art_int(field);
-                p = hd_art_field(p, end, field, sizeof field), e->th = hd_art_int(field);
-                p = hd_art_field(p, end, field, sizeof field), e->cw = hd_art_int(field);
-                p = hd_art_field(p, end, field, sizeof field), e->ch = hd_art_int(field);
-                p = hd_art_field(p, end, field, sizeof field), e->cols = hd_art_int(field);
-                p = hd_art_field(p, end, field, sizeof field), e->rows = hd_art_int(field);
-                p = hd_art_field(p, end, field, sizeof field), e->gutter = hd_art_int(field);
-                p = hd_art_field(p, end, field, sizeof field), e->fnv = hd_art_hex(field);
-                e->first_glyph = hd_nglyphs;
-                if (e->lw <= 0 || e->lh <= 0 || e->tw <= 0 || e->th <= 0 || e->cw <= 0 || e->ch <= 0) e->state = -1;
-            } else if (hd_narts > 0) {
-                hd_glyph *g;
-                int v[6], i;
-                if (hd_nglyphs == gcap) {
-                    hd_glyph *grown;
-                    gcap = gcap ? gcap * 2 : 512;
-                    grown = (hd_glyph *)realloc(hd_glyphs, (size_t)gcap * sizeof *grown);
-                    if (grown == NULL) break;
-                    hd_glyphs = grown;
-                }
-                for (i = 0; i < 6; ++i) {
-                    p = hd_art_field(p, end, field, sizeof field);
-                    v[i] = hd_art_int(field);
-                }
-                g = &hd_glyphs[hd_nglyphs++];
-                g->lx0 = v[0];
-                g->ly0 = v[1];
-                g->lx1 = v[2];
-                g->ly1 = v[3];
-                g->tx = v[4];
-                g->ty = v[5];
-                ++hd_arts[hd_narts - 1].nglyphs;
-            }
-        }
-        while (p < end && *p != '\n') ++p;
-        if (p < end) ++p;
-    }
+    hd_index_parse(data, size);
     free(data);
     if (hd_sdl_module != NULL) {
         HMODULE image = GetModuleHandleW(L"SDL2_image.dll");
@@ -348,6 +248,60 @@ static hd_art_tiles *hd_art_plan_tiles(const hd_art_entry *e, const char *name, 
     return NULL;
 }
 
+/* A picture installed as tile files (cut at patch time): its grid, or NULL (and the reason logged) when the files do
+   not make the whole picture or a tile is bigger than the card's largest texture. */
+static hd_art_tiles *hd_art_file_tiles(const hd_art_entry *e, const char *name) {
+    hd_art_tiles *t = (hd_art_tiles *)calloc(1, sizeof *t);
+    int i;
+    const char *why = NULL;
+    if (t == NULL) {
+        why = "out of memory";
+    } else if (!hd_index_tile_grid(e, t->cx, t->cy, &t->nx, &t->ny, t->file, HD_TILES_MAX)) {
+        why = "its tile files do not make the whole picture";
+    } else {
+        for (i = 0; i < t->nx && why == NULL; ++i) {
+            if ((unsigned int)(t->cx[i + 1] - t->cx[i]) > hd_max_tex) why = "a tile is bigger than the card takes";
+        }
+        for (i = 0; i < t->ny && why == NULL; ++i) {
+            if ((unsigned int)(t->cy[i + 1] - t->cy[i]) > hd_max_tex) why = "a tile is bigger than the card takes";
+        }
+    }
+    if (why == NULL) return t;
+    free(t);
+    hd_log("HD art for %s not used: %s (%d x %d, %d tile files; this graphics card's largest picture: %u). Its "
+           "original art is drawn.", name, why, e->tw, e->th, e->ntiles, hd_max_tex);
+    return NULL;
+}
+
+/* Each tile file into its own texture, one at a time (the whole picture is never decoded).  0 made; 1 a file missing,
+   damaged or of the wrong size; 2 no graphics memory.  `bytes`: the textures' bytes. */
+static int hd_art_load_tile_files(hd_art_tiles *t, unsigned int *bytes) {
+    int n;
+    for (n = 0; n < t->nx * t->ny; ++n) {
+        const hd_tile_file *f = &hd_tile_files[t->file[n]];
+        wchar_t wpath[MAX_PATH + 160];
+        char path[MAX_PATH * 3];
+        void *loaded, *argb = NULL;
+        int w = f->x1 - f->x0, h = f->y1 - f->y0, result = 1;
+        wsprintfW(wpath, L"%s\\", hd_art_dir);
+        MultiByteToWideChar(CP_UTF8, 0, f->file, -1, wpath + lstrlenW(wpath), 160);
+        if (WideCharToMultiByte(CP_UTF8, 0, wpath, -1, path, sizeof path, NULL, NULL) != 0 &&
+            (loaded = hd_img.img_load(path)) != NULL) {
+            argb = hd_img.convert_format(loaded, HD_PIXELFORMAT_ARGB8888, 0);
+            hd_img.free_surface(loaded);
+        }
+        if (argb != NULL && HD_S_W(argb) == w && HD_S_H(argb) == h) {
+            t->tex[n] = hd_art_make(w, h, D3DFMT_A8R8G8B8, (const unsigned char *)HD_S_PIXELS(argb), HD_S_PITCH(argb),
+                                    h);
+            result = t->tex[n] != NULL ? 0 : 2;
+            if (result == 0) *bytes += (unsigned int)(w * h * 4);
+        }
+        if (argb != NULL) hd_img.free_surface(argb);
+        if (result != 0) return result;
+    }
+    return 0;
+}
+
 /* The record's HD texture (a STATIC picture with packaged art): 1 made, 0 not (the original art is used). */
 static int hd_art_upload(hd_surf *s) {
     int idx, n;
@@ -373,7 +327,11 @@ static int hd_art_upload(hd_surf *s) {
     }
     if (s->art < 0) return 0;
     e = &hd_arts[s->art - 1];
-    if (e->state >= 0 && e->lw == s->w && e->lh == s->h && (e->tw > tile_max || e->th > tile_max)) {
+    if (e->state >= 0 && e->lw == s->w && e->lh == s->h && e->ntiles > 0) {
+        /* installed as tile files (cut at patch time, too big to decode whole): each file its own texture */
+        tiles = hd_art_file_tiles(e, s->name);
+        if (tiles == NULL) e->state = -1;
+    } else if (e->state >= 0 && e->lw == s->w && e->lh == s->h && (e->tw > tile_max || e->th > tile_max)) {
         /* bigger than a texture tile (the card's largest texture, at most HD_TILE_CAP): cut into tiles on its cells'
            edges; when it cannot be, that picture keeps its original art (logged once) */
         tiles = hd_art_plan_tiles(e, s->name, hd_scale, tile_max);
@@ -399,7 +357,17 @@ static int hd_art_upload(hd_surf *s) {
     wsprintfW(wpath, L"%s\\", hd_art_dir);
     MultiByteToWideChar(CP_UTF8, 0, e->file, -1, wpath + lstrlenW(wpath), 160);
     n = lstrlenW(wpath);
-    if (n > 4 && lstrcmpiW(wpath + n - 4, L".dds") == 0) {   /* BC3 (DXT5), made by the packager */
+    if (e->ntiles > 0) {   /* tile files, one decoded at a time */
+        int result = hd_art_load_tile_files(tiles, &bytes);
+        read_ok = result != 1;
+        if (result == 0) {
+            t = tiles->tex[0];
+        } else {
+            hd_art_tiles_free(tiles);
+            tiles = NULL;
+            bytes = 0;
+        }
+    } else if (n > 4 && lstrcmpiW(wpath + n - 4, L".dds") == 0) {   /* BC3 (DXT5), made by the packager */
         DWORD size = 0;
         unsigned char *dds = (unsigned char *)hd_art_read(wpath, &size);
         int bw = (e->tw + 3) / 4, bh = (e->th + 3) / 4;
@@ -449,7 +417,7 @@ static int hd_art_upload(hd_surf *s) {
         hd_art_tiles_free(tiles);
         HD_NOTE("HD art %s could not be read or made", e->file);
         hd_log("HD art %s (%d x %d) could not be loaded (%s; %u MB of pictures in graphics memory). The original art is "
-               "drawn for it this session.", e->file, e->tw, e->th, read_ok ? "no graphics memory for it" : "its file is missing or damaged",
+               "drawn for it this session.", e->ntiles > 0 ? s->name : e->file, e->tw, e->th, read_ok ? "no graphics memory for it" : "its file is missing or damaged",
                (unsigned int)(hd_reg.tex_bytes >> 20));
         e->state = -1;
         s->art = -1;

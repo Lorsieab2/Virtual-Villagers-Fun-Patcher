@@ -30,7 +30,8 @@ else (docs/wip/hd-art-pipeline.md, "Repo layout").  Two steps:
 
 index.txt, one tab-separated line a picture:
     P  name  file  kind  logical_w  logical_h  texture_w  texture_h  cell_w  cell_h  cols  rows  gutter  fnv
-and, for glyph sheets, one line a glyph after it:  G  x0  y0  x1  y1  tx  ty.
+and, for glyph sheets, one line a glyph after it:  G  x0  y0  x1  y1  tx  ty; for a sheet installed as tile files
+("Tile files" below; its file is then "*"), one line a tile:  T  i  j  x0  y0  x1  y1  file.
 name: the picture's file name in lower case; kind 0 whole, 1 grid, 2 glyphs; fnv: FNV-1a 32 of the game's file as it
 was at patch time (8 hex digits), which the DLL checks again when the game loads it, so a picture changed after the
 patch also keeps its own art.
@@ -284,7 +285,90 @@ def shipped_files(art: Path) -> list[Path]:
             + [art / bc3_name(e) for e in listing["pictures"] if uses_bc3(e)])
 
 
-# ---- install (patch time; standard library only) ----------------------------------------------------------------------
+# ---- tile files (patch time; Pillow) ------------------------------------------------------------------------------------
+# A sheet too big to decode whole in a 32-bit game -- one that tiles at the renderer's TILE_CAP, or whose RGBA is over
+# DECODE_LIMIT bytes -- is installed as tile files of at most PATCH_TILE texels a side, cut on its cells' and glyphs'
+# edges by the renderer's own rule (hd_math.h, hd_tile_cuts; the boxes as hd_art.h's hd_art_boxes).  The renderer
+# decodes one tile file at a time.  A whole picture (one box) is never cut: it installs as one file.
+
+TILE_CAP = 8192                 # the renderer's largest tile (HD_TILE_CAP)
+PATCH_TILE = 4096               # the tile files' largest side: at most 64 MB to decode, and any D3D9 card takes it
+DECODE_LIMIT = 128 * 2**20      # RGBA bytes over which a picture is installed as tiles
+TILES_MAX = 64                  # tiles a side (HD_TILES_MAX)
+
+
+def needs_tile_files(entry: dict) -> bool:
+    w, h = entry["texture_w"], entry["texture_h"]
+    return entry["kind"] != "whole" and (w > TILE_CAP or h > TILE_CAP or w * h * 4 > DECODE_LIMIT)
+
+
+def tile_cuts(total: int, maxt: int, boxes: list[tuple[int, int]], cap: int = TILES_MAX) -> list[int]:
+    """hd_tile_cuts: the cuts of one axis [0, total) into tiles of at most `maxt`, never inside a box (lo, hi); a cut
+    as far along as it can go.  [] when it cannot be done."""
+    cuts, start = [0], 0
+    while start < total:
+        c = min(start + maxt, total)
+        moved = True
+        while moved and c > start:
+            moved = False
+            for lo, hi in boxes:
+                if lo < c < hi:
+                    c, moved = lo, True
+        if c <= start or len(cuts) - 1 >= cap:
+            return []
+        cuts.append(c)
+        start = c
+    return cuts
+
+
+def tile_boxes(entry: dict, axis: int, k: int) -> list[tuple[int, int]]:
+    """hd_art_boxes: the boxes of one axis (0 x, 1 y) no cut may go through, in texels -- each cell with its gutters,
+    each glyph with its gutters, or the whole picture."""
+    g = int(entry.get("gutter", 0))
+    if entry["kind"] == "grid":
+        stride = (entry["cell_h"] if axis else entry["cell_w"]) * k + 2 * g
+        return [(i * stride, (i + 1) * stride) for i in range(entry["rows"] if axis else entry["cols"])]
+    if entry["kind"] == "glyphs" and entry.get("glyphs"):
+        out = []
+        for glyph in entry["glyphs"]:
+            x0, y0, x1, y1 = glyph["logical"]
+            t0 = glyph["texels"][axis]
+            out.append((t0 - g, t0 + ((y1 - y0) if axis else (x1 - x0)) * k + g))
+        return out
+    return [(0, entry["texture_h"] if axis else entry["texture_w"])]
+
+
+def write_tile_files(picture, entry: dict, dest: Path, file: str, k: int) -> list[tuple]:
+    """The picture (a PNG's path, or a Pillow image) cut into tile files in `dest` ("<file stem>.tile<j>_<i>.png"):
+    [(i, j, x0, y0, x1, y1, tile file), ...] row by row, or [] when it cannot be cut (installed whole instead)."""
+    from PIL import Image
+    cx = tile_cuts(entry["texture_w"], PATCH_TILE, tile_boxes(entry, 0, k))
+    cy = tile_cuts(entry["texture_h"], PATCH_TILE, tile_boxes(entry, 1, k))
+    if not cx or not cy or (len(cx) == 2 and len(cy) == 2):
+        return []
+    limit, Image.MAX_IMAGE_PIXELS = Image.MAX_IMAGE_PIXELS, None   # the listing's own, checked picture
+    try:
+        whole = picture if isinstance(picture, Image.Image) else Image.open(picture)
+        whole = whole.convert("RGBA") if whole.mode != "RGBA" else whole
+        if whole.size != (entry["texture_w"], entry["texture_h"]):
+            return []
+        tiles = []
+        stem = Path(file).stem
+        for j in range(len(cy) - 1):
+            for i in range(len(cx) - 1):
+                name = f"{stem}.tile{j:02d}_{i:02d}.png"
+                whole.crop((cx[i], cy[j], cx[i + 1], cy[j + 1])).save(dest / name, compress_level=1)
+                tiles.append((i, j, cx[i], cy[j], cx[i + 1], cy[j + 1], name))
+        return tiles
+    except MemoryError:
+        for leftover in dest.glob(f"{Path(file).stem}.tile*.png"):
+            leftover.unlink()
+        return []
+    finally:
+        Image.MAX_IMAGE_PIXELS = limit
+
+
+# ---- install (patch time; standard library, Pillow for split pictures and tile files) ---------------------------------
 
 def install(art: Path, game: Path, dest: Path, extra_sources: dict | None = None) -> dict:
     """Installs one scale's art for the game in `game` into `dest` (see the module's text).  `extra_sources`: the
@@ -303,23 +387,27 @@ def install(art: Path, game: Path, dest: Path, extra_sources: dict | None = None
         if name in names or not source.is_file() or _sha256(source) != e["source_sha256"]:
             skipped.append(key)
             continue
-        file = None
+        file, tiles = None, []
         if uses_bc3(e) and dds_png_sha256(art / bc3_name(e)) == picture_sha256(e):
             file = Path(bc3_name(e)).name
             shutil.copyfile(art / bc3_name(e), dest / file)
             gpu += e["texture_w"] * e["texture_h"]
-        elif "parts" in e:   # split for GitHub's file size limit: checked, stitched and installed whole
+        elif "parts" in e:   # split for GitHub's file size limit: checked, stitched and installed whole (or tiles)
             try:
                 whole = stitch_parts(art, e)
             except ValueError as error:
                 damaged.append(str(error))
             else:
                 file = whole_name(e)
-                whole.save(dest / file)
+                tiles = write_tile_files(whole, e, dest, file, int(listing["scale"])) if needs_tile_files(e) else []
+                if not tiles:
+                    whole.save(dest / file)
                 gpu += e["texture_w"] * e["texture_h"] * 4
         elif (art / e["file"]).is_file() and _sha256(art / e["file"]) == e["png_sha256"]:
             file = e["file"]
-            shutil.copyfile(art / file, dest / file)
+            tiles = write_tile_files(art / file, e, dest, file, int(listing["scale"])) if needs_tile_files(e) else []
+            if not tiles:
+                shutil.copyfile(art / file, dest / file)
             gpu += e["texture_w"] * e["texture_h"] * 4
         else:
             damaged.append(f"{art / e['file']}: missing or damaged (png_sha256 does not match the listing)")
@@ -329,13 +417,15 @@ def install(art: Path, game: Path, dest: Path, extra_sources: dict | None = None
         names.add(name)
         used += 1
         lines.append("\t".join(str(v) for v in (
-            "P", name, file, KINDS[e["kind"]], e["logical_w"], e["logical_h"], e["texture_w"], e["texture_h"],
-            e.get("cell_w", e["logical_w"]), e.get("cell_h", e["logical_h"]), e.get("cols", 1), e.get("rows", 1),
-            e.get("gutter", 0), f"{fnv1a32(source.read_bytes()):08X}")))
+            "P", name, "*" if tiles else file, KINDS[e["kind"]], e["logical_w"], e["logical_h"], e["texture_w"],
+            e["texture_h"], e.get("cell_w", e["logical_w"]), e.get("cell_h", e["logical_h"]), e.get("cols", 1),
+            e.get("rows", 1), e.get("gutter", 0), f"{fnv1a32(source.read_bytes()):08X}")))
         for g in e.get("glyphs", []):
             x0, y0, x1, y1 = g["logical"]
             tx, ty = g["texels"][:2]
             lines.append("\t".join(str(v) for v in ("G", x0, y0, x1, y1, tx, ty)))
+        for i, j, x0, y0, x1, y1, tile in tiles:
+            lines.append("\t".join(str(v) for v in ("T", i, j, x0, y0, x1, y1, tile)))
     shutil.copyfile(art / "listing.json", dest / "listing.json")
     (dest / "index.txt").write_text("\n".join(lines) + "\n", encoding="ascii", newline="\n")
     return {"scale": int(listing["scale"]), "pictures": used, "left_out": skipped, "damaged": damaged,

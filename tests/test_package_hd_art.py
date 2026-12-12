@@ -113,6 +113,49 @@ class TooBigTests(unittest.TestCase):
             self.assertIn("Images/body.png: 11900x18600 is over 16384 px", err.getvalue())
 
 
+class TileFileTests(unittest.TestCase):
+    """Sheets too big to decode whole in a 32-bit game install as tile files (the VF-sized round trip, read by the
+    DLL's own index reader: tests/test_hd_renderer.py)."""
+
+    def test_the_cut_matches_the_renderer(self) -> None:
+        stride = 166 * 4 + 4
+        boxes = [(i * stride, (i + 1) * stride) for i in range(50)]
+        self.assertEqual(package_hd_art.tile_cuts(50 * stride, 8192, boxes)[:2], [0, 12 * stride])   # as the harness
+        self.assertEqual(len(package_hd_art.tile_cuts(50 * stride, 8192, boxes)) - 1, 5)
+        self.assertEqual(len(package_hd_art.tile_cuts(50 * stride, 2048, boxes)) - 1, 17)
+        self.assertEqual(package_hd_art.tile_cuts(50 * stride, 600, boxes), [])
+        self.assertEqual(package_hd_art.tile_cuts(50 * stride, 668, boxes, cap=4), [])
+        self.assertEqual(package_hd_art.tile_cuts(9000, 8192, [(0, 9000)]), [])
+
+    def test_which_pictures_become_tile_files(self) -> None:
+        def entry(kind, w, h):
+            return {"kind": kind, "texture_w": w, "texture_h": h}
+        self.assertTrue(package_hd_art.needs_tile_files(entry("grid", 1328, 33200)))
+        self.assertTrue(package_hd_art.needs_tile_files(entry("glyphs", 14024, 100)))
+        self.assertTrue(package_hd_art.needs_tile_files(entry("grid", 6000, 6000)))       # 137 MB of RGBA
+        self.assertFalse(package_hd_art.needs_tile_files(entry("grid", 5952, 5000)))
+        self.assertFalse(package_hd_art.needs_tile_files(entry("whole", 9000, 9000)))     # never cut: one file
+
+    def test_a_sheet_that_cannot_be_cut_installs_whole(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            art, game, dest = base / "art", base / "game", base / "dest"
+            (game / "Images").mkdir(parents=True)
+            art.mkdir()
+            original = b"original big.png"
+            (game / "Images" / "big.png").write_bytes(original)
+            Image.new("RGBA", (8200, 8), (1, 2, 3, 255)).save(art / "big.png")
+            entry = {"file": "big.png", "source": "Images/big.png", "source_sha256": _sha(original), "scale": 4,
+                     "kind": "grid", "logical_w": 2050, "logical_h": 2, "texture_w": 8200, "texture_h": 8,
+                     "cell_w": 2050, "cell_h": 2, "cols": 1, "rows": 1, "gutter": 0,
+                     "png_sha256": _sha((art / "big.png").read_bytes())}   # one cell wider than a tile file
+            (art / "listing.json").write_text(json.dumps({"format": package_hd_art.FORMAT, "version": 1,
+                                                          "game": "vf1", "scale": 4, "pictures": [entry]}))
+            package_hd_art.install(art, game, dest)
+            self.assertTrue((dest / "big.png").is_file())
+            self.assertEqual((dest / "index.txt").read_text().split("\t")[2], "big.png")
+
+
 class SplitPictureTests(unittest.TestCase):
     """A picture split for GitHub's file size limit ("parts" + "rgba_sha256" instead of "file" + "png_sha256")."""
 

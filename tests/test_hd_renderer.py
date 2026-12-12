@@ -37,19 +37,91 @@ DEBUG_STRINGS = ("HD Debug.txt", "VVFP_HD_SHOTS", "VVFP_TEST_DOCUMENTS", "HDDiff
                  "HD Trace.txt", "VVFP_HD_TRACE", "VVFP_HD_TILE")
 
 
+def _build_harness(test: unittest.TestCase, out: Path) -> Path:
+    exe = out / "hd_unit_harness.exe"
+    build = subprocess.run(
+        [str(CL), "/nologo", f"/Fo{out}\\", "/O2", "/W4", "/WX", "/I", str(VS_TOOLS / "include"),
+         "/I", str(SDK / "Include" / SDK_VERSION / "ucrt"), str(HARNESS), "/link",
+         f"/LIBPATH:{VS_TOOLS / 'lib' / 'x86'}", f"/LIBPATH:{SDK / 'Lib' / SDK_VERSION / 'um' / 'x86'}",
+         f"/LIBPATH:{SDK / 'Lib' / SDK_VERSION / 'ucrt' / 'x86'}", f"/OUT:{exe}"],
+        capture_output=True, text=True, cwd=out, timeout=600)
+    test.assertEqual(build.returncode, 0, build.stdout + build.stderr)
+    return exe
+
+
 @unittest.skipUnless(CL.is_file(), "the 32-bit MSVC toolchain is not installed")
 class UnitHarness(unittest.TestCase):
+    def test_a_vf_sized_sheet_installs_as_tile_files_the_dll_reads_one_at_a_time(self) -> None:
+        """A synthetic 4x sheet the size of VF1's female_bodies (11,904 x 18,600: 16 x 25 cells of 185 x 185 with
+        2-texel gutters) and a 14,024-wide font: the packager installs both as tile files cut on cell and glyph edges,
+        and the DLL's own index reader (hd_index.h, in the 32-bit harness) finds whole grids of tiles of at most
+        4,096 a side -- at most 64 MB decoded at a time, never the 885 MB sheet."""
+        import hashlib
+        import json
+        import sys
+        sys.path.insert(0, str(ROOT / "src"))
+        import package_hd_art
+        from PIL import Image
+        with tempfile.TemporaryDirectory(prefix="vvfp_hd_") as tmp:
+            out = Path(tmp)
+            exe = _build_harness(self, out)
+            art, game, dest = out / "art", out / "game", out / "dest"
+            (game / "Images").mkdir(parents=True)
+            art.mkdir()
+            pictures = []
+            sheet = Image.new("RGBA", (11904, 18600), (120, 80, 40, 255))
+            for c in range(16):                        # each cell's own color, so a wrong crop would show
+                sheet.paste((c * 15, 200, 25 * 4, 255), (c * 744, 0, c * 744 + 744, 744))
+            sheet.save(art / "Images__female_bodies.png.png", compress_level=1)
+            del sheet
+            font = Image.new("RGBA", (14024, 104), (255, 255, 255, 0))
+            font.save(art / "Images__wide_font.png.png", compress_level=1)
+            # a wide strip the shape of VV5's 4x Top-Waterfall.png (42,600 x 1,540): 25 frames of 425 x 384
+            Image.new("RGBA", (42600, 1540), (40, 90, 160, 255)).save(art / "Images__Top-Waterfall.png.png",
+                                                                       compress_level=1)
+            glyphs, x = [], 0
+            for i in range(200):
+                w = 5 + (i * 7) % 26
+                if x + 2 + w * 4 + 2 > 14024:
+                    break
+                glyphs.append({"code": 32 + i, "logical": [x // 4, 0, x // 4 + w, 25],
+                               "texels": [x + 2, 2, x + 2 + w * 4, 102], "advance": w + 1})
+                x += w * 4 + 4
+            for source, file, extra in (
+                    ("Images/female_bodies.png", "Images__female_bodies.png.png",
+                     {"kind": "grid", "logical_w": 2960, "logical_h": 4625, "texture_w": 11904, "texture_h": 18600,
+                      "cell_w": 185, "cell_h": 185, "cols": 16, "rows": 25, "gutter": 2}),
+                    ("Images/wide_font.png", "Images__wide_font.png.png",
+                     {"kind": "glyphs", "logical_w": 3506, "logical_h": 26, "texture_w": 14024, "texture_h": 104,
+                      "cell_w": 3506, "cell_h": 26, "cols": 1, "rows": 1, "gutter": 2, "glyphs": glyphs}),
+                    ("Images/Top-Waterfall.png", "Images__Top-Waterfall.png.png",
+                     {"kind": "grid", "logical_w": 10625, "logical_h": 384, "texture_w": 42600, "texture_h": 1540,
+                      "cell_w": 425, "cell_h": 384, "cols": 25, "rows": 1, "gutter": 2})):
+                original = b"original " + source.encode()
+                (game / source).write_bytes(original)
+                pictures.append(dict(extra, file=file, source=source, scale=4,
+                                     source_sha256=hashlib.sha256(original).hexdigest(),
+                                     png_sha256=package_hd_art._sha256(art / file)))
+            (art / "listing.json").write_text(json.dumps({"format": package_hd_art.FORMAT, "version": 1,
+                                                          "game": "vf1", "scale": 4, "pictures": pictures}))
+            result = package_hd_art.install(art, game, dest)
+            self.assertEqual((result["pictures"], result["damaged"]), (3, []))
+            self.assertFalse((dest / "Images__female_bodies.png.png").exists())    # never the whole sheet
+            self.assertFalse((dest / "Images__wide_font.png.png").exists())
+            self.assertFalse((dest / "Images__Top-Waterfall.png.png").exists())
+            with Image.open(dest / "Images__female_bodies.png.tile00_01.png") as tile:   # cell 5's color, at x 0
+                self.assertEqual(tile.getpixel((0, 0)), (75, 200, 100, 255))
+            run = subprocess.run([str(exe), str(dest)], capture_output=True, text=True, timeout=600)
+        self.assertEqual(run.returncode, 0, run.stdout)
+        self.assertIn("TILED female_bodies.png 11904x18600 4 x 5", run.stdout)
+        self.assertIn("TILED wide_font.png 14024x104 4 x 1", run.stdout)
+        self.assertIn("TILED top-waterfall.png 42600x1540 13 x 1", run.stdout)   # 2 frames (3,408 texels) a tile
+        self.assertLessEqual(int(re.search(r"^MAX tile_decode_bytes (\d+)$", run.stdout, re.M).group(1)), 64 << 20)
+
     def test_the_harness(self) -> None:
         with tempfile.TemporaryDirectory(prefix="vvfp_hd_") as tmp:
             out = Path(tmp)
-            exe = out / "hd_unit_harness.exe"
-            build = subprocess.run(
-                [str(CL), "/nologo", f"/Fo{out}\\", "/O2", "/W4", "/WX", "/I", str(VS_TOOLS / "include"),
-                 "/I", str(SDK / "Include" / SDK_VERSION / "ucrt"), str(HARNESS), "/link",
-                 f"/LIBPATH:{VS_TOOLS / 'lib' / 'x86'}", f"/LIBPATH:{SDK / 'Lib' / SDK_VERSION / 'um' / 'x86'}",
-                 f"/LIBPATH:{SDK / 'Lib' / SDK_VERSION / 'ucrt' / 'x86'}", f"/OUT:{exe}"],
-                capture_output=True, text=True, cwd=out, timeout=600)
-            self.assertEqual(build.returncode, 0, build.stdout + build.stderr)
+            exe = _build_harness(self, out)
             run = subprocess.run([str(exe)], capture_output=True, text=True, timeout=600)
         self.assertEqual(run.returncode, 0, run.stdout)
         self.assertIn("ALL PASSED", run.stdout)
@@ -160,6 +232,10 @@ class TooBigForTheCard(unittest.TestCase):
         self.assertIn("s->tiles = tiles;", art)
         release = RENDER.read_text(encoding="utf-8")
         self.assertIn("hd_art_tiles_free(s->tiles);", release)
+        # tile files cut at patch time: one file decoded at a time, each freed before the next
+        loader = art[art.index("static int hd_art_load_tile_files("):art.index("static int hd_art_upload(")]
+        self.assertIn("hd_img.img_load(path)", loader)
+        self.assertIn("if (argb != NULL) hd_img.free_surface(argb);", loader)
 
     def test_the_draw_picks_the_tile_holding_the_piece(self) -> None:
         art = self.ART.read_text(encoding="utf-8")
