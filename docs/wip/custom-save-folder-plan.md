@@ -15,8 +15,10 @@ to copy it, so sections 1-8 and 10 talk about "the game" and "the engine". What 
 ## Summary
 
 - The player can keep the default folder (`Documents\LDW\<game>`), choose one base folder for all games (each game
-  then gets `<base>\<game>`), or choose an exact folder for one game. Keeping the default writes nothing and
-  changes nothing: the game runs exactly as it does today.
+  then gets `<base>\<game>`), or choose an exact folder for one game. On the default folder the game runs exactly
+  as it does today.
+- Changing the save folder is a **settings-only** change: a fast re-patch rewrites one small settings file per
+  install and nothing else, with no executable re-patch and no companion reinstall (section 2.4).
 - The game is pointed at the chosen folder by a new companion DLL, loaded first by the existing startup loader. It
   never edits an executable.
 - **Recommended: option (b)**, rewriting the game's own file calls so that its save folder becomes exactly the
@@ -37,7 +39,8 @@ to copy it, so sections 1-8 and 10 talk about "the game" and "the engine". What 
 - **Install**: one game executable the patcher manages. Two installs of the same game with different stems already
   have different save folders today.
 - **Default folder**: `<Documents>\LDW\<stem>`, with Documents as Windows reports it (which may be inside OneDrive).
-- **Choice file**: the small file that records an install's custom save folder (section 2.3).
+- **Choice file**: the small per-install settings file that records the install's save folder, "Save Folder.txt" in
+  the patcher's files folder beside the executable (section 2.3).
 
 ## 1. What the games do today (the engine)
 
@@ -112,15 +115,58 @@ the rule.
 
 ### 2.3 Where the choice is kept
 
-- The patcher keeps the rule and the overrides in its own settings, as it keeps every other setting.
-- For each install whose resolved folder is **not** the default, it also writes a **choice file** into the
-  patcher's files folder beside the executable ("Virtual Villagers Fun Patcher Files\Save Folder.txt"): one line,
-  the exact resolved folder, UTF-8. That is what the companion and every native helper read at run time. It is per
-  install, so a renamed or copied install never inherits another's folder by accident, and it travels with the
-  install.
-- An install on the default folder has **no** choice file, ships no save-folder companion, and runs exactly as today.
-- The choice file is written whenever the patcher writes its files beside the executable, and removed when the
-  player returns to the default.
+- **The choice file is the source of truth for each install**: "Virtual Villagers Fun Patcher Files\Save Folder.txt"
+  in the patcher's files folder beside the executable. The companion, every native helper and the Python resolver
+  read it; nothing else decides where an install saves. It is per install, so a renamed or copied install never
+  inherits another's folder by accident, and it travels with the install.
+- Its format is UTF-8 text (a byte-order mark is accepted and ignored), `key=value` lines, `;` comment lines ignored:
+
+  ```
+  ; Virtual Villagers Fun Patcher: this install's save folder. Change it in the patcher.
+  version=1
+  folder=D:\Games\VV Saves\The Lost Children
+  ```
+
+  `folder` is the exact, absolute, resolved save folder (a base-folder rule is already resolved to `<base>\<stem>`).
+  An empty `folder=` means the default folder. An unknown `version`, or a file that cannot be parsed, is reported
+  and never guessed at (section 7.1); a **missing** file means the default.
+- The patcher writes it for every install it patches (with `folder=` empty on the default), atomically: a temporary
+  file in the same folder, then a replace. So the file always exists after a patch, and changing the folder only
+  ever rewrites it.
+- The patcher's own settings cache keeps the rule for all games, the base folder and the per-install overrides,
+  so the GUI can show and edit them and a fast re-patch can tell what changed (section 2.4). The cache is a copy for
+  the GUI; when it and an install's choice file disagree (for example the player restored the install folder from a
+  backup), the choice file wins and the GUI shows what it says.
+
+### 2.4 Changing the folder is a settings-only re-patch
+
+The owner, 2026-12-11 (all chats): "repatching to change settings should be faster than a fresh patch of all games.
+should probably cache the settings somewhere." (The general mechanism is `docs/wip/fast-repatch-plan.md`, being
+written on the main PC; this section is what the save folder needs from it.)
+
+- **The companion ships with every patched build**, whatever folder is chosen, and its startup-loader bit is always
+  set. On the default folder it reads the choice file, finds `folder=` empty (or no file), and does nothing: no hook
+  is installed, and the game runs exactly as today. So switching between the default and a custom folder never
+  changes which DLLs a build has, which bits the loader stub carries, or any byte of the executable.
+- **A save-folder change therefore re-patches by rewriting only the choice file** of each affected install: one
+  install for a per-install override, every install for a change of the rule for all games or of the base folder.
+  No executable is re-patched, no companion DLL is copied again, nothing else beside the executable is touched. The
+  fast re-patch compares the new settings with the cached ones; when the only difference is the save folder, this
+  is all it does.
+- The copy offer (section 6) and the folder checks (section 7) still run first; they read the old folder from the
+  current choice file.
+- The change applies the next time the game starts. If that install's game is running, the patcher asks the player
+  to close it first and writes nothing until then.
+- **How it is read at startup**:
+  - The companion reads the choice file **once**, in its `VvfpStartup`, before `WinMain` (it is started first;
+    section 3), through the shared helper (section 4). It never re-reads it while the game runs, so a change made
+    mid-game cannot split one session's saves between two folders.
+  - Every other companion gets the folder from the same helper, which caches the first read for the whole process,
+    so all of them agree with the companion.
+  - The Python resolver (section 5) reads the choice file of an install each time a tool asks for its folder (it is
+    a few bytes; no cache to go stale), and lists installs from the patcher's settings cache.
+- An install patched by an older patcher build has no save-folder companion. The first save-folder change on such an
+  install needs one ordinary re-patch to add it; from then on, every change is settings-only. The GUI says so.
 
 ## 3. How the game is pointed there (a companion DLL, never an exe edit)
 
@@ -132,8 +178,9 @@ window, the title screen and the first save access.
 - The loader must start **this companion first**, before the Origins companion and every other companion, so that
   everything after it sees the chosen folder. That is a change to `native/vvfp_startup/vvfp_startup.c` (a DLL), plus
   one new bit appended to the companion list (append only, per `startup_companions.h`).
-- A build that keeps the default does not ship it. A build with a custom folder ships it, which also means that
-  build gets the startup loader even when the player chose no other companion.
+- Every patched build ships it, on the default folder too, where it stays idle (section 2.4). So every patched
+  build has the startup loader, even when the player chose no other companion, and changing the folder later never
+  needs an executable re-patch.
 - If the companion is missing or fails to load, the game uses the default folder, exactly as today; the patcher's
   tools then still read the chosen folder, so the patcher's **Check** (or the next patch) must report "the game is
   not using your save folder" rather than leave the two silently apart.
@@ -208,9 +255,9 @@ save", with `vv_save_folder`, `vv_save_folder_w`, `vv_save_subfolder` and `vv_sa
 the **only** place, and teaches it the choice:
 
 1. **Read the choice file once** per process (cached; the companions are single-threaded at start, but an
-   `InitOnceExecuteOnce` keeps it safe): `<exe folder>\Virtual Villagers Fun Patcher Files\Save Folder.txt`, UTF-8,
-   one line. No file, an empty file, or an unreadable file means the default. A choice file that names a folder
-   that cannot be used is **not** silently replaced by the default (section 7.1).
+   `InitOnceExecuteOnce` keeps it safe): `<exe folder>\Virtual Villagers Fun Patcher Files\Save Folder.txt`, in the
+   format of section 2.3. No file, or an empty `folder=`, means the default. A file that cannot be read or parsed,
+   or that names a folder that cannot be used, is **not** silently replaced by the default (section 7.1).
 2. `vv_save_folder_w` returns the chosen folder (or the default) and creates it. `vv_save_folder` (narrow) returns
    it only when it converts to the ANSI code page exactly (no best-fit or default characters); otherwise it fails
    (returns 0), as it already does when a path would not fit. A narrow caller then reports that it could not write,
@@ -233,8 +280,9 @@ the **only** place, and teaches it the choice:
 
 ## 5. Every patcher tool that reads saves follows the choice
 
-One Python resolver answers "the save folder of this install" from the patcher's settings, and "every save folder
-of this game" for the tools that let the player pick a village. The default keeps the tests' existing override
+One Python resolver answers "the save folder of this install" from that install's choice file (section 2.3), and
+"every save folder of this game" for the tools that let the player pick a village (the installs come from the
+patcher's settings cache). The default keeps the tests' existing override
 (`VVFP_LDW_SAVE_ROOT`). Every tool goes through it; none builds `Documents\LDW\...` or scans `Documents\LDW`
 itself. Section 9.4 lists the finders the tools use today; each becomes a call to the resolver. A test greps `src/`
 for any other `LDW` path construction, like the native guard test.
@@ -483,7 +531,8 @@ What changes:
    tests with the five games' import tables.
 4. Move every companion and shared header listed in 9.3 onto the helper; the native guard test.
 5. Move every tool listed in 9.4 onto the resolver; the Python guard test.
-6. The GUI section, the folder checks of section 7, the choice file.
+6. The GUI section, the folder checks of section 7, the choice file, and the settings-only fast re-patch of
+   section 2.4 (with `docs/wip/fast-repatch-plan.md`).
 7. The copy offer and its verification.
 8. Testing in all five games (on copies of saves only): default (unchanged behavior, byte for byte), one folder for
    all, a per-game folder, a non-ASCII folder, a OneDrive folder, a missing drive, a read-only folder, a renamed
