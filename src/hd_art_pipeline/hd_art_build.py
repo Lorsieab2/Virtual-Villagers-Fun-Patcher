@@ -111,7 +111,7 @@ class Upscaler:
         self.model_dir = Path(model_dir)
         self.threads = threads
         self.gpu = gpu
-        self.batch = max(1, batch)   # planes per model call; smaller uses less memory, same pictures
+        self.batch = max(1, batch)   # planes per model call; smaller uses less memory (same pictures within float rounding)
         self._sessions = {}
 
     def session(self, k: int):

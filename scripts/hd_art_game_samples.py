@@ -76,7 +76,9 @@ def main():
     for key, cr in picks:
         e = entries[key]
         base = key.split("#")[0]
-        src = np.asarray(Image.open(a.source / base).convert("RGBA"))
+        if not (a.source / base).is_file():   # patcher art (vvfp/...) is not in the game copy
+            continue
+        src =np.asarray(Image.open(a.source / base).convert("RGBA"))
         if cr == "crop":
             w, h = e["logical_w"], e["logical_h"]
             rect1 = (w // 2 - 80, h // 2 - 60, 160, 120)
