@@ -2764,7 +2764,8 @@
           "mood": "bad"
         }
       ],
-      "auto_text": true
+      "auto_text": true,
+      "solidarity": "neutral"
     },
     "sab1": {
       "popup": "new",
@@ -4021,12 +4022,14 @@
     "a1_27_1": {
       "popup": "append",
       "join": "paragraph",
-      "text": "The two vow to defeat each other at next year's Cooking Contest. Until then, they {practice in secret|refuse to share recipes|keep comparing their dishes at every feast}. The rivalry is far from over!"
+      "text": "The two vow to defeat each other at next year's Cooking Contest. Until then, they {practice in secret|refuse to share recipes|keep comparing their dishes at every feast}. The rivalry is far from over!",
+      "solidarity": "raise"
     },
     "a1_27_2": {
       "popup": "append",
       "join": "paragraph",
-      "text": "They open competing food stalls and spend their days trying to lure away each other's customers. The villagers are {delighted by the variety|exhausted by the arguing|secretly enjoying the free samples}."
+      "text": "They open competing food stalls and spend their days trying to lure away each other's customers. The villagers are {delighted by the variety|exhausted by the arguing|secretly enjoying the free samples}.",
+      "solidarity": "neutral"
     },
     "a1_27_3": {
       "popup": "append",
@@ -4054,12 +4057,14 @@
           "mood": "good"
         }
       ],
-      "auto_text": true
+      "auto_text": true,
+      "solidarity": "neutral"
     },
     "a1_27_5": {
       "popup": "append",
       "join": "paragraph",
-      "text": "{@Chief} orders them to stop fighting and cook a meal together. They {begrudgingly cooperate|argue over every ingredient|produce the best feast the village has ever tasted}. They still can't stand each other, but at least everyone gets dinner!"
+      "text": "{@Chief} orders them to stop fighting and cook a meal together. They {begrudgingly cooperate|argue over every ingredient|produce the best feast the village has ever tasted}. They still can't stand each other, but at least everyone gets dinner!",
+      "solidarity": "raise"
     },
     "a1_27": {
       "type": "branch",
@@ -4169,12 +4174,14 @@
           "set": 100
         }
       ],
-      "auto_text": true
+      "auto_text": true,
+      "solidarity": "raise"
     },
     "a1_29_1_paid": {
       "popup": "append",
       "join": "paragraph",
-      "text": "(Champ) wins by the narrowest margin imaginable! (Champo) {demands a rematch|congratulates (champ.him/her) through gritted teeth|stands in stunned silence}. The winner is crowned the ultimate Culinary Champion of Isola!"
+      "text": "(Champ) wins by the narrowest margin imaginable! (Champo) {demands a rematch|congratulates (champ.him/her) through gritted teeth|stands in stunned silence}. The winner is crowned the ultimate Culinary Champion of Isola!",
+      "solidarity": "neutral"
     },
     "a1_29_2": {
       "type": "branch",
@@ -4236,12 +4243,14 @@
           "set": 100
         }
       ],
-      "auto_text": true
+      "auto_text": true,
+      "solidarity": "raise"
     },
     "a1_29_2_paid": {
       "popup": "append",
       "join": "paragraph",
-      "text": "The judges declare a perfect tie. Again?! (Cook1) and (cook2) {burst out laughing|argue that a tie is impossible|stare at each other in utter disbelief}. The judges declare them joint champions."
+      "text": "The judges declare a perfect tie. Again?! (Cook1) and (cook2) {burst out laughing|argue that a tie is impossible|stare at each other in utter disbelief}. The judges declare them joint champions.",
+      "solidarity": "neutral"
     },
     "a1_29_3": {
       "type": "branch",
@@ -4309,12 +4318,14 @@
           "set": 100
         }
       ],
-      "auto_text": true
+      "auto_text": true,
+      "solidarity": "raise"
     },
     "a1_29_3a_paid": {
       "popup": "append",
       "join": "paragraph",
-      "text": "Both dishes are spectacular, but the judges cannot agree on which is better. Rather than argue all night, they invite the entire village to taste them. The villagers choose (cook1)."
+      "text": "Both dishes are spectacular, but the judges cannot agree on which is better. Rather than argue all night, they invite the entire village to taste them. The villagers choose (cook1).",
+      "solidarity": "neutral"
     },
     "a1_29_3b": {
       "type": "branch",
@@ -4368,12 +4379,14 @@
           "set": 100
         }
       ],
-      "auto_text": true
+      "auto_text": true,
+      "solidarity": "raise"
     },
     "a1_29_3b_paid": {
       "popup": "append",
       "join": "paragraph",
-      "text": "Both dishes are spectacular, but the judges cannot agree on which is better. Rather than argue all night, they invite the entire village to taste them. The villagers choose (cook2)."
+      "text": "Both dishes are spectacular, but the judges cannot agree on which is better. Rather than argue all night, they invite the entire village to taste them. The villagers choose (cook2).",
+      "solidarity": "neutral"
     },
     "a1_29_3c": {
       "type": "branch",
@@ -4435,27 +4448,32 @@
           "set": 100
         }
       ],
-      "auto_text": true
+      "auto_text": true,
+      "solidarity": "raise"
     },
     "a1_29_3c_paid": {
       "popup": "append",
       "join": "paragraph",
-      "text": "Both dishes are spectacular, but the judges cannot agree on which is better. Rather than argue all night, they invite the entire village to taste them. The villagers declare both dishes equally wonderful."
+      "text": "Both dishes are spectacular, but the judges cannot agree on which is better. Rather than argue all night, they invite the entire village to taste them. The villagers declare both dishes equally wonderful.",
+      "solidarity": "neutral"
     },
     "a1_29_4": {
       "popup": "append",
       "join": "paragraph",
-      "text": "The competitors become so obsessed with winning that they forget to enjoy cooking. When the judges ask them to explain their dishes, neither has anything nice to say. {@Chief} {cancels the showdown|orders them to prepare a feast together|tells them to come back when they've learned some humility}."
+      "text": "The competitors become so obsessed with winning that they forget to enjoy cooking. When the judges ask them to explain their dishes, neither has anything nice to say. {@Chief} {cancels the showdown|orders them to prepare a feast together|tells them to come back when they've learned some humility}.",
+      "solidarity": "raise"
     },
     "a1_29_5": {
       "popup": "append",
       "join": "paragraph",
-      "text": "The dishes are both so outrageously terrible that the judges {refuse to take another bite|ask whether this was a practical joke|declare the entire showdown a culinary catastrophe}. The crowd erupts into {laughter|boos|cheers}. Neither competitor wins. Better luck next time!"
+      "text": "The dishes are both so outrageously terrible that the judges {refuse to take another bite|ask whether this was a practical joke|declare the entire showdown a culinary catastrophe}. The crowd erupts into {laughter|boos|cheers}. Neither competitor wins. Better luck next time!",
+      "solidarity": "neutral"
     },
     "a1_29_6": {
       "popup": "append",
       "join": "paragraph",
-      "text": "(Cook1) and (cook2) realize that their best ideas came from watching and challenging each other. They combine their final dishes into one extraordinary feast. The judges {declare them joint champions|award a special prize for teamwork}. Neither will ever admit the other helped, of course!"
+      "text": "(Cook1) and (cook2) realize that their best ideas came from watching and challenging each other. They combine their final dishes into one extraordinary feast. The judges {declare them joint champions|award a special prize for teamwork}. Neither will ever admit the other helped, of course!",
+      "solidarity": "raise"
     },
     "a1_29": {
       "type": "branch",
@@ -5136,7 +5154,8 @@
     "a2_coda_text": {
       "popup": "append",
       "join": "paragraph",
-      "text": "{CODA2}"
+      "text": "{CODA2}",
+      "solidarity": "neutral"
     },
     "a2_none": {
       "type": "branch"

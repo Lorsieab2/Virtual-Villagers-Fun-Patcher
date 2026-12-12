@@ -830,8 +830,12 @@ def mix_sensible(bank: Bank, seed: dict, plan: dict, use: Usage, local: Counter,
                     break
                 notes.append(f"button {ident} ending {cands[0]} -> {repl}")
                 keep = [repl]
-            elif len(keep) < len(cands):
+            elif len(keep) == len(cands):
+                pass
+            elif keep == [cands[0]]:
                 notes.append(f"button {ident} ending alternative {cands[-1]} left out")
+            else:
+                notes.append(f"button {ident} ending {cands[0]} left out (its alternative {keep[0]} kept)")
             used.update(keep)
             slots.append(keep)
         if len(slots) < 2:
