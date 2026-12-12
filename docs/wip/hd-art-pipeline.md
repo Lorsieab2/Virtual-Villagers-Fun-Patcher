@@ -124,6 +124,24 @@ The top level has these keys: `format`, `version`, `game`, `scale`, `model`, `pi
 - A character the font lacks uses the first glyph, as in the game.
 - One white atlas per font: apply text colors at draw time.
 
+## Pictures over 95 MB
+
+GitHub refuses files of 100 MB, and every committed file stays under 95 MB. For a PNG of 95 MB or more:
+
+1. **Try lossless first.** Run oxipng on it (lossless, e.g. `oxipng -o 4 --strip safe <file>`). If it is now under 95 MB, keep it as one file and write its new `png_sha256`.
+2. **Split only if it is still 95 MB or more.** Cut it into full-width horizontal bands, top to bottom, each part under 90 MB, named `<file>.part1.png`, `<file>.part2.png`, ... (`<file>` as in "Output layout").
+3. **List it.** The picture's entry has no `file` and no `png_sha256`. Instead it has:
+
+```
+"parts": [{"file": "<file>.part1.png", "y": 0,  "height": H1, "png_sha256": "..."},
+          {"file": "<file>.part2.png", "y": H1, "height": H2, "png_sha256": "..."}, ...],
+"rgba_sha256": "<SHA-256 of the whole picture's raw RGBA8, row-major, 4 bytes a pixel>"
+```
+
+Every other key stays as for any picture. The parts' heights add up to `texture_h`, and each part is `texture_w` wide.
+
+The renderer's packager (`src/package_hd_art.py`, VV's renderer branch) checks each part's `png_sha256`, stitches the parts, and checks the size and `rgba_sha256`. After that the picture is treated like any other. If anything doesn't match, that picture is refused like a damaged file, and the game keeps its own art. The patcher contract (`docs/wip/hd-patcher-contract.md`, "Pictures over 95 MB") has the install side.
+
 ## How each picture is made (pipeline 1.0)
 
 **Detecting premultiplied (black-matted) edges.** `is_black_matted(picture)` looks at the half-clear pixels, alpha 0.25-0.75. If their color / alpha is within 0.7-1.3 of the nearest solid pixel's brightness, the edges were antialiased against black: their color is already multiplied by alpha. It is decided once per whole picture, never per cell. VV1's heads and bodies are matted; its buttons, huts and glows are not.
