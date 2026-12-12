@@ -18,6 +18,7 @@ from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+import package_hd_art
 import patcher_files
 import vv_village_scores
 from picture_kit import styles as picture_styles
@@ -12033,6 +12034,10 @@ SHARP_PICTURE_HD_SCALES = (0, 2, 4)
 SHARP_PICTURE_HD_GAMES = ("vv1",)
 SHARP_PICTURE_HD_DEFAULT, SHARP_PICTURE_HD_OWNERS_DEFAULT = 0, 4
 SHARP_PICTURE_HD_ART = ROOT / "assets" / "hd_art"
+# The patcher's own pictures in a game's HD art listing ("vvfp/<name>"): the files the art was made from.
+SHARP_PICTURE_HD_PATCHER_ART = {"vv1": {
+    "vvfp/vvfp_grey_male_heads.png": ROOT / "assets" / "vv1_grey_hair" / "vvfp_grey_male_heads.png",
+    "vvfp/vvfp_grey_female_heads.png": ROOT / "assets" / "vv1_grey_hair" / "vvfp_grey_female_heads.png"}}
 _sharp_picture_hd = {game: SHARP_PICTURE_HD_DEFAULT for game in SHARP_PICTURE_GAMES}
 
 
@@ -12068,20 +12073,18 @@ def sharp_picture_ini_text(game_id: str) -> bytes:
     return text + f"HDScale={hd}\r\n".encode("ascii") if hd else text
 
 
-def _copy_sharp_picture_hd_art(files_folder: Path, game_id: str) -> None:
-    """The packaged HD art for the game's scale into "HD Art/<k>x" (an older scale's folder is removed)."""
+def _copy_sharp_picture_hd_art(files_folder: Path, game_id: str, game_folder: Path) -> None:
+    """The HD art for the game's scale into "HD Art/<k>x" (package_hd_art.install: only pictures whose game file is
+    the one the art was made from, plus index.txt for the DLL); an older scale's folder is removed."""
     hd = sharp_picture_hd(game_id)
     for k in (2, 4):
         old = files_folder / "HD Art" / f"{k}x"
         if k != hd and old.is_dir():
             shutil.rmtree(old)
     source = SHARP_PICTURE_HD_ART / game_id / f"{hd}x"
-    if hd and (source / "index.txt").is_file():
-        dest = files_folder / "HD Art" / f"{hd}x"
-        dest.mkdir(parents=True, exist_ok=True)
-        for item in source.iterdir():
-            if item.is_file():
-                shutil.copy2(item, dest / item.name)
+    if hd and (source / "listing.json").is_file():
+        package_hd_art.install(source, game_folder, files_folder / "HD Art" / f"{hd}x",
+                               SHARP_PICTURE_HD_PATCHER_ART.get(game_id, {}))
 
 
 def _write_sharp_picture_choice(output_folder: Path, fun_patches: list[FunPatch]) -> None:
@@ -12094,7 +12097,7 @@ def _write_sharp_picture_choice(output_folder: Path, fun_patches: list[FunPatch]
             dll = patcher_files.long_path(output_folder / _safe_companion_destination(item["destination"]))
             dll.parent.mkdir(parents=True, exist_ok=True)
             (dll.parent / SHARP_PICTURE_INI).write_bytes(sharp_picture_ini_text(str(feature.raw.get("game_id"))))
-            _copy_sharp_picture_hd_art(dll.parent, str(feature.raw.get("game_id")))
+            _copy_sharp_picture_hd_art(dll.parent, str(feature.raw.get("game_id")), output_folder)
 
 
 # Village Solidarity's strength (the row's slider; the owner, 2026-11-17: the new sliders' range, 0.1x to 10x, 1x the

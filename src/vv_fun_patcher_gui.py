@@ -309,14 +309,35 @@ def saved_picture_styles(data: dict) -> dict[str, str]:
 
 # HD art (the owner, 2026-12-11: Disabled / 2x / 4x; Owner's Defaults 4x; A New Home only for now): on the game's
 # page of the tab, saved at once, written as "HDScale=" into "Sharp Picture.ini" with the art for that scale.
-PICTURE_HD_LABEL = "HD art (the game drawn with its art redrawn 2x or 4x, on the graphics card):"
-PICTURE_HD_CHOICES = ((0, "Disabled (the AI 4K Filter as set above)"), (2, "2x"), (4, "4x"))
+# The row is self-contained (build_picture_hd_row into any frame; its own settings key), so the Upscaling tab places
+# it where it likes (docs/wip/hd-patcher-contract.md).
+PICTURE_HD_SETTING_KEY = "picture_hd"
+PICTURE_HD_LABEL = "HD Graphics:"
+PICTURE_HD_CHOICES = ((0, "Disabled"), (2, "2x HD Graphics"), (4, "4x HD Graphics"))
+PICTURE_HD_HELP = ("Draws the game on your graphics card with its art redrawn at 2x or 4x the detail (the same sizes "
+                   "on screen, sharper art). Disabled: the original art, with the AI 4K Filter as set above. With HD "
+                   "Graphics on, the filter is used only if HD cannot start. 4x needs about 1 GB of graphics memory.")
 
 
 def saved_picture_hd(data: dict) -> dict[str, int]:
     """Each HD game's saved HD art scale; anything else (or none) is 0, Disabled."""
-    saved = data.get("picture_hd") if isinstance(data.get("picture_hd"), dict) else {}
+    saved = data.get(PICTURE_HD_SETTING_KEY) if isinstance(data.get(PICTURE_HD_SETTING_KEY), dict) else {}
     return {game: sharp_picture_hd_or_default(saved.get(game)) for game in SHARP_PICTURE_HD_GAMES}
+
+
+def build_picture_hd_row(parent, variable, on_change) -> ttk.Frame:
+    """The HD Graphics choice (Disabled / 2x / 4x) for one game, packed into `parent`; `variable` is the game's
+    tk.IntVar (0, 2 or 4); `on_change` runs after a click (saves the settings)."""
+    row = ttk.Frame(parent)
+    row.pack(fill="x", pady=(6, 0))
+    line = ttk.Frame(row)
+    line.pack(fill="x")
+    ttk.Label(line, text=gui_text(PICTURE_HD_LABEL)).pack(side="left", padx=(0, 6))
+    for value, label in PICTURE_HD_CHOICES:
+        ttk.Radiobutton(line, text=gui_text(label), value=value, variable=variable,
+                        command=on_change).pack(side="left", padx=(0, 6))
+    ttk.Label(row, text=gui_text(PICTURE_HD_HELP), wraplength=560, justify="left").pack(anchor="w", pady=(2, 0))
+    return row
 
 
 def saved_picture_strengths(data: dict) -> dict[str, int]:
@@ -3327,13 +3348,8 @@ class App(tk.Tk):
                  command=lambda _value: self._save_settings()).pack(side="left")
 
     def _build_picture_hd(self, parent, game: str) -> None:
-        """A game's HD art: Disabled, 2x or 4x, saved as chosen."""
-        line = ttk.Frame(parent)
-        line.pack(fill="x", pady=(6, 0))
-        ttk.Label(line, text=gui_text(PICTURE_HD_LABEL), wraplength=420, justify="left").pack(side="left", padx=(0, 6))
-        for value, label in PICTURE_HD_CHOICES:
-            ttk.Radiobutton(line, text=gui_text(label), value=value, variable=self.picture_hd_vars[game],
-                            command=self._save_settings).pack(side="left", padx=(0, 6))
+        """A game's HD Graphics: Disabled, 2x or 4x, saved as chosen."""
+        build_picture_hd_row(parent, self.picture_hd_vars[game], self._save_settings)
 
     def _picture_hd(self) -> dict[str, int]:
         """Each HD game's HD art scale (0, Disabled, when unset)."""
@@ -4284,7 +4300,7 @@ class App(tk.Tk):
             # ... and each game's AI 4K Filter Strength.
             "picture_strengths": App._picture_strengths(self),
             # ... and HD art where HD covers the game.
-            "picture_hd": App._picture_hd(self),
+            PICTURE_HD_SETTING_KEY: App._picture_hd(self),
             "heathen_tribe_max": App._heathen_tribe_max(self),
             "heathen_room_kept": App._heathen_room_kept(self),
             "heathen_change_multiplier": App._heathen_change(self),

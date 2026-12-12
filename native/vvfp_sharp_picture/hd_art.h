@@ -3,7 +3,7 @@
    "Virtual Villagers Fun Patcher Files\HD Art\<k>x\" with an index.txt, and loaded ONCE per picture (at its first draw)
    into a GPU texture.  Nothing is resized or processed in the game: each draw only samples the texture.
 
-   index.txt (written by scripts/package_hd_art.py from the pipeline's listing.json), one line a picture, tab-separated:
+   index.txt (written at patch time by src/package_hd_art.py from the art's listing.json), one line a picture, tab-separated:
      P  name  file  kind  logical_w  logical_h  texture_w  texture_h  cell_w  cell_h  cols  rows  gutter  fnv
    kind 0 whole (texel = logical * k), 1 grid (cells of cell_w x cell_h, each stored with `gutter` extruded texels
    around it: cell (c, r) starts at texel (c * (cell_w * k + 2 * gutter) + gutter, r * (...) + gutter)), 2 glyphs

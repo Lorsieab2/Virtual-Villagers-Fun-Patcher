@@ -856,6 +856,8 @@ FILES = [
     "docs/crash-dump-findings.md",
     "docs/transparency-log.md",
     "src/vv_fun_patcher.py",
+    # The HD art's install step (shared by every LDW patcher; docs/wip/hd-patcher-contract.md).
+    "src/package_hd_art.py",
     # A New Home's window icon, made from its own EXE icon at patch time.
     "src/vv_window_icon.py",
     # The patcher's window and taskbar icon: the chosen game's own EXE icon, read at run time.
@@ -1254,10 +1256,16 @@ FILES += sorted(path.relative_to(ROOT).as_posix() for path in (ROOT / "assets" /
 FILES += sorted(f"assets/skin_tones/owner_edits/{name}" for name in json.loads(
     (ROOT / "assets" / "skin_tones" / "owner_edits" / "manifest.json").read_text(encoding="utf-8")))
 
-# HD art (the HD renderer's pre-made 2x/4x art, scripts/package_hd_art.py): assets/hd_art/<game>/<k>x, shipped when
-# the build has it (the patcher copies a game's scale beside "VVFP Sharp Picture.dll" when HD art is chosen).
-FILES += sorted(path.relative_to(ROOT).as_posix() for path in (ROOT / "assets" / "hd_art").rglob("*")
-                if path.is_file())
+# HD art (the HD renderer's pre-made 2x/4x art; docs/wip/hd-patcher-contract.md): each committed
+# assets/hd_art/<game>/<k>x (listing.json + PNGs) ships as it is (the patcher's own windows read the PNGs), plus the
+# BC3 .dds of each big environment picture, made from its PNG at build time (bc3/, not committed; main() makes them
+# first).  The patcher installs one scale beside "VVFP Sharp Picture.dll" when HD Graphics is chosen.
+sys.path.insert(0, str(ROOT / "src"))
+import package_hd_art  # noqa: E402
+
+HD_ART_FOLDERS = sorted(listing.parent for listing in (ROOT / "assets" / "hd_art").glob("*/*x/listing.json"))
+FILES += sorted(path.relative_to(ROOT).as_posix() for art in HD_ART_FOLDERS
+                for path in package_hd_art.shipped_files(art))
 
 def _assert_translations_valid(files: list[str]) -> None:
     """Every shipped translation reads, is for the game its folder names, holds no email address and is not a
@@ -1468,6 +1476,8 @@ def main() -> int:
     _assert_no_test_translations(FILES)
     # Refuse a dirty tree before anything is written: see _refuse_dirty_tree.
     _refuse_dirty_tree()
+    for art in HD_ART_FOLDERS:   # the BC3 copies of the big HD pictures (made again only when a PNG changed)
+        package_hd_art.make_bc3(art)
     OUTPUTS.mkdir(exist_ok=True)
     target = OUTPUTS / NAME
     temp = OUTPUTS / (NAME + ".tmp")
