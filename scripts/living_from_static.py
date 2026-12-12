@@ -13,7 +13,10 @@ static event itself never changes.  A version is the event's own compiled graph 
   its first page names; personalities the bank's, never one with a risk tag; B's never the same as A's).
 
 The frame fits only where two cast villagers can disagree: at least two villager roles (not a special one), and
-never a catalogue or study entry, a nature report, or a grief, loss, illness or death scene.  Casting is the
+never a catalogue or study entry, a nature report, or a grief, loss, illness or death scene.  Since the owner's
+2026-12-11 "just make the combos make sense" (docs/wip/fix-mixer-events-plan.md, R5 and R6, src/vv_living_sense.py)
+the frame also needs a first page that already shows the two at odds, no emergency on that page and no ending that
+harms a villager; and a question's buttons change order only when none refers to another or to a position.  Casting is the
 engine's at run time (every version recasts), so the event's roles, ages, games, patches, Guardians wording and
 gates are the static event's own.  An event with no choices to reorder and no page the strict frame fits gets its
 versions from quiet_versions (the owner, 2026-11-16): one of its random outcomes left out (a different one each
@@ -113,7 +116,18 @@ def frame_roles(g: dict) -> list[str]:
     return found[:2]
 
 
-def frame_fits(e: dict, g: dict) -> tuple[bool, str]:
+def sense_frame(g: dict) -> str:
+    """R5: '' when the first page shows the two at odds, with no emergency there and no harm anywhere."""
+    import vv_living_sense as ls
+    nid = _first_page(g)
+    return ls.static_frame_fits((g["nodes"][nid].get("text") or "") if nid else "", g)
+
+
+def frame_fits(e: dict, g: dict, old: bool = False) -> tuple[bool, str]:
+    if not old:
+        why = sense_frame(g)
+        if why:
+            return False, why
     if e.get("section") in NO_FRAME_SECTIONS:
         return False, "a catalogue, study or nature entry"
     if len(frame_roles(g)) < 2:
@@ -127,15 +141,23 @@ def frame_fits(e: dict, g: dict) -> tuple[bool, str]:
     return True, ""
 
 
-def reorderable(g: dict) -> list[str]:
-    """The question pages whose buttons may change order (two or more, none of them numbered or ordinal)."""
+def reorderable(g: dict, old: bool = False) -> list[str]:
+    """The question pages whose buttons may change order (two or more, none of them numbered or ordinal; R6: none
+    refers to another button or to a position, none is conditional)."""
+    import vv_living_sense as ls
     out = []
     for nid, n in g["nodes"].items():
         ch = n.get("choices") or []
         if n.get("type") == "question" and len(ch) >= 2 and not any(ORDERED_LABEL.match(c.get("label") or "")
                                                                     for c in ch):
-            out.append(nid)
+            if old or ls.order_free(g, nid):
+                out.append(nid)
     return out
+
+
+# Per static event: 'kept' (its versions were already sensible), 'repaired' (a frame or a reorder taken out), or
+# 'dropped' (no sensible version left: the static event alone is drawn).
+STATIC_REPORT: dict[str, dict] = {}
 
 
 def _orders(g: dict, qs: list[str], rng: random.Random, want: int) -> list[dict[str, tuple[int, ...]]]:
@@ -206,9 +228,27 @@ def versions(e: dict, bank: mx.Bank, pers: list[str]) -> tuple[list[dict], str]:
         out.append({"k": len(out), "graph": g, "frame": frame, "order": order})
     if not out:
         out = quiet_versions(e, g0, rng, pers)        # the owner, 2026-11-16: these events get versions too
+    old_frame = frame_fits(e, g0, old=True)[0] or loose_frame(e, g0, old=True)
+    new_frame = any(v["frame"] for v in out)
+    old_q, new_q = reorderable(g0, old=True), qs
+    changes = []
+    if old_frame and not new_frame:
+        changes.append("frame: " + (sense_frame(g0) or why_not or "no frame"))
+    if len(new_q) < len(old_q):
+        changes.append(f"{len(old_q) - len(new_q)} question(s) keep the author's order")
     if not out:
+        STATIC_REPORT[e["id"]] = {"status": "dropped", "notes": changes}
         return [], ("no choices to reorder and " + (why_not or "no frame"))
+    STATIC_REPORT[e["id"]] = {"status": "repaired" if changes else "kept", "notes": changes}
     return out, ""
+
+
+def loose_frame(e: dict, g0: dict, old: bool = False) -> bool:
+    """Whether quiet_versions may put the frame on an event (its two first villagers; R5 unless `old`)."""
+    two = [rid for rid, r in g0["roles"].items() if r.get("kind") == "villager" and not r.get("special")][:2]
+    return (len(two) == 2 and e.get("section") not in NO_FRAME_SECTIONS and not SERIOUS.search(_texts(g0))
+            and _first_page(g0) is not None and not any(nm in (g0.get("pools") or {}) for nm in (POOL_A, POOL_B))
+            and (old or not sense_frame(g0)))
 
 
 def _reach(g: dict) -> set[str]:
@@ -245,8 +285,7 @@ def quiet_versions(e: dict, g0: dict, rng: random.Random, pers: list[str]) -> li
     branches = [nid for nid, n in g0["nodes"].items() if n.get("type") == "branch"
                 and len(n.get("children") or []) >= 3 and not any(c.get("if") or c.get("else") for c in n["children"])]
     two = [rid for rid, r in g0["roles"].items() if r.get("kind") == "villager" and not r.get("special")][:2]
-    loose_fit = len(two) == 2 and e.get("section") not in NO_FRAME_SECTIONS and not SERIOUS.search(_texts(g0)) \
-        and _first_page(g0) is not None and not any(nm in (g0.get("pools") or {}) for nm in (POOL_A, POOL_B))
+    loose_fit = loose_frame(e, g0)
     plans: list[tuple[int | None, bool]] = []
     if branches:
         n = len(g0["nodes"][branches[0]]["children"])

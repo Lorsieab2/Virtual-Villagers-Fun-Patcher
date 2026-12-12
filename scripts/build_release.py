@@ -1008,11 +1008,12 @@ FILES = [
     "src/vv_stew_recipes.py",
     # Custom Island Event Library (Tools tab): its window, the branching event format with its checks, .cieg
     # compiler and chances, and the shipped examples its "New from The Aspiring Adventurer" / "New from The Cave
-    # Explorers" copy.
+    # Explorers" / "New from The Cooking Contest" copy.
     "src/vv_cie_library_window.py",
     "src/vv_cie_graph.py",
     "data/cie_graphs/the_aspiring_adventurer.json",
     "data/cie_graphs/the_cave_explorers.json",
+    "data/cie_graphs/the_cooking_contest.json",
     # ... the label widths its checks measure labels with, and each game's villager actions (version 6 effects).
     "data/cie_label_widths.json",
     "data/cie_actions.json",

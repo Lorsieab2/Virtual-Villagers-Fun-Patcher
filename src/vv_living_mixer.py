@@ -435,6 +435,29 @@ def solidarity_tag(ident: str) -> str:
     return tag
 
 
+_SENSE: dict = {}
+
+
+def sense(bank: Bank):
+    """The rules that make every combination make sense (src/vv_living_sense.py), read once per bank."""
+    import vv_living_sense as ls
+    if _SENSE.get("bank") is not bank:
+        _SENSE["bank"], _SENSE["sense"] = bank, ls.Sense(bank)
+    return _SENSE["sense"]
+
+
+def sensible_role(bank: Bank, seed_id: str, slot: str, rid: str, spec: dict, a: str, b: str) -> dict:
+    """The role's spec with the premise's own cast rules (R1): its age floor and its relation to the other villager."""
+    s = sense(bank)
+    floor = s.min_age(seed_id, slot)
+    if floor and spec.get("kind") == "villager":
+        spec["min_age"] = max(spec.get("min_age", 0), floor)
+    rel = s.relation(seed_id, a, b)
+    if rel and rel[0] == slot and spec.get("kind") == "villager":
+        spec["relation"] = {rel[1]: rel[2]}
+    return spec
+
+
 def compose_le(bank: Bank, seed: dict, a: str, b: str, pers_a, pers_b, choices: list[tuple[str, str]],
                outcomes: list[tuple[str, str, str]], games: list[int]) -> tuple[dict, list[tuple[str, int, int]]]:
     """The variant's graph.  pers_a / pers_b: a personality id (fixed, a MIX), None (the doubled-word fix: no
@@ -445,8 +468,10 @@ def compose_le(bank: Bank, seed: dict, a: str, b: str, pers_a, pers_b, choices: 
     pools = {}
     for name, rid, pers in (("PA", a, pers_a), ("PB", b, pers_b)):
         if pers == "pool":
+            slot = "first" if name == "PA" else "second"
             pools[name] = {"items": [personality_item(bank, p["id"]) for p in bank.pers
-                                     if bank.role_allows_personality(rid, p["id"])]}
+                                     if bank.role_allows_personality(rid, p["id"])
+                                     and sense(bank).personality_ok(seed["id"], slot, p["id"])]}
         elif isinstance(pers, list):
             pools[name] = {"items": [personality_item(bank, p) for p in pers]}
         else:
@@ -458,7 +483,12 @@ def compose_le(bank: Bank, seed: dict, a: str, b: str, pers_a, pers_b, choices: 
         if pers == "pool" or isinstance(pers, list):
             return frame_part(bank, rid, None, name)
         return frame_part(bank, rid, pers, None)
-    setup = f"{text} (first), {part(a, pers_a, 'PA')}, and (second), {part(b, pers_b, 'PB')}, {FRAME_TAIL}"
+    # R5 (the owner, 2026-12-11): the "disagree" sentence only where the premise is a disagreement; elsewhere the
+    # owner's talk line names the two ("(First), a ..., talks it over with (second), a ....").
+    if sense(bank).dispute(seed["id"]):
+        setup = f"{text} (first), {part(a, pers_a, 'PA')}, and (second), {part(b, pers_b, 'PB')}, {FRAME_TAIL}"
+    else:
+        setup = f"{text} (first), {part(a, pers_a, 'PA')}, {sense(bank).talk_line} (second), {part(b, pers_b, 'PB')}."
     nodes: dict = {}
     q_choices = []
     used_arcs: list[str] = []
@@ -493,8 +523,10 @@ def compose_le(bank: Bank, seed: dict, a: str, b: str, pers_a, pers_b, choices: 
         "format": "vvfp-cie-graph", "version": 6,
         "title": bank.cat[seed["category"]]["title"],
         "games": sorted(games),
-        "roles": {"first": role_spec(bank, a, allow["first"], adult_frame(seed, choices)),
-                  "second": role_spec(bank, b, allow["second"], adult_frame(seed, choices))},
+        "roles": {"first": sensible_role(bank, seed["id"], "first", a,
+                                         role_spec(bank, a, allow["first"], adult_frame(seed, choices)), a, b),
+                  "second": sensible_role(bank, seed["id"], "second", b,
+                                          role_spec(bank, b, allow["second"], adult_frame(seed, choices)), a, b)},
     }
     if words:
         graph["words"] = words_for(words, games)
@@ -614,19 +646,41 @@ def variant_games(bank: Bank, seed: dict, a: str, b: str) -> list[int]:
     return sorted(set(seed["games"]) & role_games(bank, a) & role_games(bank, b))
 
 
-def possible_pair(bank: Bank, seed: dict, a: str, b: str) -> bool:
-    return (a != b and not is_stranger(bank, a) and bank.seed_allows(seed["id"], "role", a)
+def sensible_pair(bank: Bank, seed: dict, a: str, b: str) -> bool:
+    """A cast the premise names (R1) that some game can make: never a stranger first, never a minor in an adults-only
+    premise, the bank's seed x role exclusions."""
+    return (not is_stranger(bank, a) and bank.seed_allows(seed["id"], "role", a)
             and bank.seed_allows(seed["id"], "role", b) and bool(variant_games(bank, seed, a, b))
             and not (adult_seed(seed) and (minor_role(bank, a) or minor_role(bank, b))))
 
 
-def choice_set_choices(bank: Bank, seed: dict) -> list[tuple[str, str]]:
+def fitting_endings(bank: Bank, seed_id: str, a: str, b: str, ident: str) -> list[str]:
+    """The archetypes that may follow button `ident` in this premise with this cast (R3, R4)."""
+    s = sense(bank)
+    return [x["id"] for x in bank.archetypes
+            if archetype_possible(bank, seed_id, x["id"], a, b) and not s.ending_fits(seed_id, a, b, ident, x["id"])]
+
+
+def button_ok(bank: Bank, seed: dict, kind: str, ident: str, a: str, b: str) -> bool:
+    """The bank's own exclusions, the button fits the premise (R2), and it keeps a good and an adverse ending (R7)."""
+    if kind == "approach" and not approach_allowed(bank, seed, ident, a, b):
+        return False
+    if kind == "choice" and not bank.seed_allows(seed["id"], "choice", ident):
+        return False
+    if sense(bank).button_fits(seed["id"], ident):
+        return False
+    groups = {bank.arc[x]["group"] for x in fitting_endings(bank, seed["id"], a, b, ident)}
+    return "good" in groups and bool(groups & {"mixed", "bad"})
+
+
+def choice_set_choices(bank: Bank, seed: dict, a: str, b: str) -> list[tuple[str, str]]:
     cs = bank.choice_sets[bank.cat[seed["category"]]["choice_set"]]
-    out = [("choice", c) for c in cs["choices"] if bank.seed_allows(seed["id"], "choice", c)]
+    out = [("choice", c) for c in cs["choices"] if button_ok(bank, seed, "choice", c, a, b)]
     if seed["consent_choice_required"] and not any("consent" in bank.choice[c]["tags"] or
                                                    bank.choice[c]["text"].startswith("Ask what the person")
                                                    for _k, c in out):
-        out.append(("approach", "le_app_consult_03"))      # Seek the affected person's wishes
+        if button_ok(bank, seed, "approach", "le_app_consult_03", a, b):
+            out.append(("approach", "le_app_consult_03"))      # Seek the affected person's wishes
     return out
 
 
@@ -651,44 +705,56 @@ def approach_choices(bank: Bank, seed: dict, n: int, use: Usage, local: Counter,
                      a: str, b: str):
     by_fam: dict[str, list[str]] = {f: [] for f in FAMILIES}
     for ap in bank.approaches:
-        if approach_allowed(bank, seed, ap["id"], a, b):
+        if button_ok(bank, seed, "approach", ap["id"], a, b):
             by_fam[ap["family"]].append(ap["id"])
     fams = [f for f in FAMILIES if by_fam[f]]
-    n = min(n, len(fams))
-    chosen_fams: list[str] = []
-    for _ in range(n):
-        f = _pick([x for x in fams if x not in chosen_fams], lambda x: use[("fam", x)] + 3 * local[("fam", x)], rng)
-        chosen_fams.append(f)
-    chosen_fams.sort(key=FAMILIES.index)
     out = []
-    for f in chosen_fams:
-        ap = _pick(by_fam[f], lambda x: use[("app", x)] + 4 * local[("app", x)], rng)
-        out.append(ap)
+    if len(fams) < 3:
+        # Fewer than three families fit this premise: take the fitting buttons themselves, least used first (R7).
+        pool = [x for f in fams for x in by_fam[f]]
+        while pool and len(out) < n:
+            ap = _pick(pool, lambda x: use[("app", x)] + 4 * local[("app", x)], rng)
+            out.append(ap)
+            pool.remove(ap)
+        out.sort(key=lambda x: (FAMILIES.index(bank.app[x]["family"]), x))
+    else:
+        n = min(n, len(fams))
+        chosen_fams: list[str] = []
+        for _ in range(n):
+            f = _pick([x for x in fams if x not in chosen_fams],
+                      lambda x: use[("fam", x)] + 3 * local[("fam", x)], rng)
+            chosen_fams.append(f)
+        chosen_fams.sort(key=FAMILIES.index)
+        for f in chosen_fams:
+            out.append(_pick(by_fam[f], lambda x: use[("app", x)] + 4 * local[("app", x)], rng))
     if seed["consent_choice_required"] and not any(bank.app[x]["kind"] == "consent" for x in out):
-        consent = [x for x in ("le_app_consult_03", "le_app_relate_08") if bank.seed_allows(seed["id"], "approach", x)]
+        consent = [x for x in ("le_app_consult_03", "le_app_relate_08") if button_ok(bank, seed, "approach", x, a, b)]
         cons = _pick(consent, lambda x: use[("app", x)] + 4 * local[("app", x)], rng)
-        fam = bank.app[cons]["family"]
-        if fam in chosen_fams:
-            out[chosen_fams.index(fam)] = cons
-        else:
-            out[-1] = cons
-            chosen_fams[-1] = fam
+        if cons is not None:
+            same = [i for i, x in enumerate(out) if bank.app[x]["family"] == bank.app[cons]["family"]]
+            out[same[0] if same else -1] = cons
+            out = list(dict.fromkeys(out))
     return [("approach", x) for x in out]
 
 
 def pick_outcomes(bank: Bank, seed: str, a: str, b: str, choices: list[tuple[str, str]], use: Usage, local: Counter,
                   rng: random.Random, fixed: list[list[str]] | None = None) -> list[tuple[str, str, str]]:
-    ok = [x["id"] for x in bank.archetypes if archetype_possible(bank, seed, x["id"], a, b)]
-    goods = [x for x in ok if bank.arc[x]["group"] == "good"]
-    adverse = [x for x in ok if bank.arc[x]["group"] in ("mixed", "bad")]
-    rares = [x for x in ok if bank.arc[x]["group"] == "rare"]
+    """Each button's good, adverse and rare ending, from the endings that fit that premise, cast and button (R3, R4;
+    a rare one only when one fits, and a death behind one button at most).  `fixed`: the MIX's own good and adverse
+    endings (already made to fit, mix_sensible)."""
+    s = sense(bank)
     out = []
     in_variant: Counter = Counter()
+    death_used = False
 
     def score(x):
         return use[("arc", x)] + 3 * local[("arc", x)] + 50 * in_variant[x]
 
-    for i in range(len(choices)):
+    for i, (_kind, ident) in enumerate(choices):
+        fits = fitting_endings(bank, seed, a, b, ident)
+        goods = [x for x in fits if bank.arc[x]["group"] == "good"]
+        adverse = [x for x in fits if bank.arc[x]["group"] in ("mixed", "bad")]
+        rares = [x for x in fits if bank.arc[x]["group"] == "rare" and not (death_used and s.harm(x) == "death")]
         if fixed is not None:
             g, d = fixed[i]
         else:
@@ -699,13 +765,105 @@ def pick_outcomes(bank: Bank, seed: str, a: str, b: str, choices: list[tuple[str
         r = _pick(rares, score, rng)
         if r:
             in_variant[r] += 1
+            death_used = death_used or s.harm(r) == "death"
         out.append((g, d, r))
     if fixed is None and all(bank.arc[g]["effects"] and bank.arc[d]["effects"] for g, d, _r in out):
-        # At least one path with no effect (quality D): the last choice's adverse page becomes an effect-free one.
-        free = [x for x in adverse if not bank.arc[x]["effects"]]
-        g, d, r = out[-1]
-        out[-1] = (g, _pick(free, score, rng), r)
+        # At least one path with no effect (quality D): the last choice that has a fitting effect-free adverse ending
+        # gets one.
+        for i in range(len(out) - 1, -1, -1):
+            free = [x for x in fitting_endings(bank, seed, a, b, choices[i][1])
+                    if bank.arc[x]["group"] in ("mixed", "bad") and not bank.arc[x]["effects"]]
+            if free:
+                g, d, r = out[i]
+                out[i] = (g, _pick(free, score, rng), r)
+                break
     return out
+
+
+def mix_sensible(bank: Bank, seed: dict, plan: dict, use: Usage, local: Counter,
+                 rng: random.Random) -> tuple[dict | None, str, list[str]]:
+    """The owner's MIX made to fit the rules: (plan, 'kept' | 'repaired' | 'dropped', what changed).  A cast the
+    premise does not name takes the premise's own (R1); an ending that does not fit takes its recorded alternative,
+    or the nearest fitting ending of its group (R3, R4); a button that cannot be made to fit is left out; fewer than
+    three buttons left drops the MIX (R7: variant 0 is then made like the others)."""
+    s = sense(bank)
+    sid = seed["id"]
+    notes: list[str] = []
+    a, b, pa, pb = plan["a"], plan["b"], plan["pa"], plan["pb"]
+    if (a, b) not in s.casts(sid) or not sensible_pair(bank, seed, a, b):
+        new = next((p for p in s.casts(sid) if sensible_pair(bank, seed, *p)), None)
+        if new is None:
+            return None, "dropped", ["no cast the premise names"]
+        notes.append(f"cast {a[8:]} / {b[8:]} -> {new[0][8:]} / {new[1][8:]}")
+        a, b = new
+
+    def pers_fits(slot, role, p):
+        return p is None or p == "pool" or (bank.role_allows_personality(role, p) and s.personality_ok(sid, slot, p))
+    if not pers_fits("first", a, pa):
+        notes.append(f"first personality {pa} -> pool")
+        pa = "pool"
+    if not pers_fits("second", b, pb):
+        notes.append(f"second personality {pb} -> pool")
+        pb = "pool"
+    alt_pers = {}
+    for slot, p in plan["alt_pers"].items():
+        cur = pa if slot == "first" else pb
+        if cur not in (None, "pool") and pers_fits(slot, a if slot == "first" else b, p):
+            alt_pers[slot] = p
+        else:
+            notes.append(f"{slot} personality alternative {p} left out")
+    used = Counter()
+    choices, outs, alt = [], [], {}
+    for i, (kind, ident) in enumerate(plan["choices"]):
+        if not button_ok(bank, seed, kind, ident, a, b):
+            notes.append(f"button {ident} left out")
+            continue
+        fits = set(fitting_endings(bank, sid, a, b, ident))
+        slots = []
+        for j, groups in ((0, ("good",)), (1, ("mixed", "bad"))):
+            cands = [plan["outs"][i][j]] + ([plan["alt_outs"][(i, j)]] if (i, j) in plan["alt_outs"] else [])
+            keep = [x for x in cands if x in fits]
+            if not keep:
+                repl = _pick([x for x in fits if bank.arc[x]["group"] in groups],
+                             lambda x: 50 * used[x] + use[("arc", x)] + 3 * local[("arc", x)], rng)
+                if repl is None:
+                    break
+                notes.append(f"button {ident} ending {cands[0]} -> {repl}")
+                keep = [repl]
+            elif len(keep) < len(cands):
+                notes.append(f"button {ident} ending alternative {cands[-1]} left out")
+            used.update(keep)
+            slots.append(keep)
+        if len(slots) < 2:
+            notes.append(f"button {ident} left out (no fitting ending)")
+            continue
+        for j, keep in enumerate(slots):
+            if len(keep) > 1:
+                alt[(len(choices), j)] = keep[1]
+        choices.append((kind, ident))
+        outs.append([slots[0][0], slots[1][0]])
+    if len(choices) < 3:
+        return None, "dropped", notes + [f"{len(choices)} buttons left"]
+    return ({"a": a, "b": b, "pa": pa, "pb": pb, "choices": choices, "outs": outs, "alt_outs": alt,
+             "alt_pers": alt_pers}, "repaired" if notes else "kept", notes)
+
+
+# The report the build writes (docs/event-collection/mixer-sense-report.md): per premise its variants and its MIX.
+SENSE_REPORT: dict[str, dict] = {}
+
+
+def _sense_check(bank: Bank, v: "Variant") -> None:
+    """Every variant is checked against the rules before it can be packed (a failure is a bug: the build stops)."""
+    s = sense(bank)
+    p = v.plan
+    endings = []
+    for trio in p["shown"]:
+        endings.append([x for slot in trio for x in (slot if isinstance(slot, tuple) else (slot,)) if x])
+    problems = s.check(v.seed, p["roles"][0], p["roles"][1], p["personalities_all"],
+                       [ident for _k, ident in p["choices"]], endings,
+                       "dispute" if s.dispute(v.seed) else "talk")
+    if problems:
+        raise ValueError(f"{v.manifest_id} version {v.k}: " + "; ".join(problems))
 
 
 def le_variants(bank: Bank, seed: dict, k_total: int, use: Usage) -> list[Variant]:
@@ -719,28 +877,38 @@ def le_variants(bank: Bank, seed: dict, k_total: int, use: Usage) -> list[Varian
     out: list[Variant] = []
     limited = 0                      # variants cast with a one-game role (the VV3 chief, the VV5 practitioners)
     mix = bank.mix_by_seed.get(seed["id"])
+    report = SENSE_REPORT.setdefault(seed["id"], {"mix": None, "mix_notes": [], "variants": 0, "skipped": 0})
+    s = sense(bank)
     for k in range(k_total):
+        v = None
         if k == 0 and mix is not None:
-            plan, changes = mix_plan(bank, mix)
-            MIX_CHANGES.extend(changes)
-            a, b = plan["a"], plan["b"]
-            games = variant_games(bank, seed, a, b)
-            outs = pick_outcomes(bank, seed["id"], a, b, plan["choices"], use, local, rng, fixed=plan["outs"])
-            alt = plan["alt_outs"]
-            shown = [tuple((x, alt[(i, j)]) if (i, j) in alt else x for j, x in enumerate((g, d))) + (r,)
-                     for i, (g, d, r) in enumerate(outs)]
-            pers = [[p, plan["alt_pers"][slot]] if slot in plan["alt_pers"] else p
-                    for slot, p in (("first", plan["pa"]), ("second", plan["pb"]))]
-            graph, onodes = compose_le(bank, seed, a, b, pers[0], pers[1], plan["choices"], shown, games)
-            v = Variant(k=k, games=games, flags=FLAG_MIX | FLAG_SET, role_a=bank.role_index[a],
-                        role_b=bank.role_index[b], lens=NONE8, family=FAM_CHOICE_SET, graph=graph, outcomes=onodes,
-                        plan={"roles": [a, b], "personalities": [plan["pa"], plan["pb"]], "choices": plan["choices"],
-                              "outcomes": outs, "alternatives": sorted(set(alt.values())),
-                              "alt_personalities": dict(plan["alt_pers"]), "mix": mix["id"], "changes": changes},
-                        **base)
-        else:
-            pairs = [(x["id"], y["id"]) for x in bank.roles for y in bank.roles
-                     if possible_pair(bank, seed, x["id"], y["id"])]
+            raw, changes = mix_plan(bank, mix)
+            plan, status, notes = mix_sensible(bank, seed, raw, use, local, rng)
+            report["mix"], report["mix_notes"] = status, notes
+            if plan is not None:
+                MIX_CHANGES.extend(changes)
+                a, b = plan["a"], plan["b"]
+                games = variant_games(bank, seed, a, b)
+                outs = pick_outcomes(bank, seed["id"], a, b, plan["choices"], use, local, rng, fixed=plan["outs"])
+                alt = plan["alt_outs"]
+                shown = [tuple((x, alt[(i, j)]) if (i, j) in alt else x for j, x in enumerate((g, d))) + (r,)
+                         for i, (g, d, r) in enumerate(outs)]
+                pers = [[p, plan["alt_pers"][slot]] if slot in plan["alt_pers"] else p
+                        for slot, p in (("first", plan["pa"]), ("second", plan["pb"]))]
+                graph, onodes = compose_le(bank, seed, a, b, pers[0], pers[1], plan["choices"], shown, games)
+                v = Variant(k=len(out), games=games, flags=FLAG_MIX | FLAG_SET, role_a=bank.role_index[a],
+                            role_b=bank.role_index[b], lens=NONE8, family=FAM_CHOICE_SET, graph=graph,
+                            outcomes=onodes,
+                            plan={"roles": [a, b], "personalities": [plan["pa"], plan["pb"]],
+                                  "personalities_all": pers, "choices": plan["choices"], "outcomes": outs,
+                                  "shown": shown, "alternatives": sorted(set(alt.values())),
+                                  "alt_personalities": dict(plan["alt_pers"]), "mix": mix["id"], "changes": changes,
+                                  "sense": status, "sense_notes": notes}, **base)
+        if v is None:
+            pairs = [p for p in s.casts(seed["id"]) if sensible_pair(bank, seed, *p)]
+            if not pairs:
+                report["skipped"] += 1
+                continue
             if limited:
                 pairs = [p for p in pairs if len(variant_games(bank, seed, *p)) == len(seed["games"])] or pairs
 
@@ -750,8 +918,6 @@ def le_variants(bank: Bank, seed: dict, k_total: int, use: Usage) -> list[Varian
                         + 6 * (local[("role", a_)] + local[("role", b_)]))
             a, b = _pick(pairs, pair_score, rng)
             games = variant_games(bank, seed, a, b)
-            if len(games) < len(seed["games"]):
-                limited += 1
             approaches = k % 2 == 1
             if approaches:
                 choices = approach_choices(bank, seed, APPROACH_COUNT.get(k, 4), use, local, rng, a, b)
@@ -760,18 +926,28 @@ def le_variants(bank: Bank, seed: dict, k_total: int, use: Usage) -> list[Varian
                     family |= FAM_BIT[bank.app[ident]["family"]] if kind == "approach" else FAM_CHOICE_SET
                 flags = FLAG_APPROACHES
             else:
-                choices = choice_set_choices(bank, seed)
+                choices = choice_set_choices(bank, seed, a, b)
                 family = FAM_CHOICE_SET | sum({FAM_BIT[bank.app[i]["family"]] for kd, i in choices if kd == "approach"})
                 flags = FLAG_SET
+            if len(choices) < 3:
+                report["skipped"] += 1         # R7: fewer than three buttons fit
+                continue
+            if len(games) < len(seed["games"]):
+                limited += 1
             lens = _pick(range(len(bank.lenses)), lambda x: use[("lens", x)] + 4 * local[("lens", x)], rng)
             outs = pick_outcomes(bank, seed["id"], a, b, choices, use, local, rng)
             graph, onodes = compose_le(bank, seed, a, b, "pool", "pool", choices, outs, games)
-            v = Variant(k=k, games=games, flags=flags, role_a=bank.role_index[a], role_b=bank.role_index[b],
+            pool = [p["id"] for p in bank.pers]
+            v = Variant(k=len(out), games=games, flags=flags, role_a=bank.role_index[a], role_b=bank.role_index[b],
                         lens=lens, family=family, graph=graph, outcomes=onodes,
-                        plan={"roles": [a, b], "personalities": ["pool", "pool"], "choices": choices,
-                              "outcomes": outs, "lens": lens}, **base)
+                        plan={"roles": [a, b], "personalities": ["pool", "pool"],
+                              "personalities_all": [[p for p in pool if bank.role_allows_personality(a, p)
+                                                     and s.personality_ok(seed["id"], "first", p)],
+                                                    [p for p in pool if bank.role_allows_personality(b, p)]],
+                              "choices": choices, "outcomes": outs, "shown": outs, "lens": lens}, **base)
             use.add(("lens", lens))
             local[("lens", lens)] += 1
+        _sense_check(bank, v)
         a, b = v.plan["roles"]
         use.add(("role", a), ("role", b), ("pair", min(a, b), max(a, b)))
         local[("role", a)] += 1
@@ -787,6 +963,7 @@ def le_variants(bank: Bank, seed: dict, k_total: int, use: Usage) -> list[Varian
                     use.add(("arc", x))
                     local[("arc", x)] += 1
         out.append(v)
+    report["variants"] = len(out)
     return out
 
 
