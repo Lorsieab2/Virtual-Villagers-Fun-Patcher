@@ -1,7 +1,15 @@
 """Packages and installs the HD art pipeline's art for the HD renderer (VV's native/vvfp_sharp_picture/hd_art.h).
 
 Shared by every LDW patcher: this file imports nothing patcher-specific, so another patcher copies it byte for byte.
-The standard library is enough to install; numpy and Pillow are needed only to make the BC3 copies (`make_bc3`).
+The standard library is enough to install; numpy and Pillow are needed only to make the BC3 copies (`make_bc3`), and
+Pillow to install a split picture.
+
+A picture of 95 MB or more even after lossless oxipng is split for GitHub's file size limit (docs/wip/hd-art-pipeline.md,
+"Pictures over 95 MB"): its listing entry has, instead of "file" and "png_sha256", "parts" -- [{"file", "y", "height",
+"png_sha256"}, ...], horizontal bands top to bottom, each under 90 MB -- and "rgba_sha256", the SHA-256 of the whole
+picture's raw RGBA (row-major).  Each part is checked, the parts stitched and the whole checked again (size and
+rgba_sha256); then it is a picture like any other (BC3 when big, installed whole as "<source key's name>.png").  A part
+missing or not matching is refused like any damaged file: the game keeps its own art for that picture.
 
 The art in a patcher's repository: <art>/listing.json (format "vvfp-hd-art-listing") and the PNGs it lists, nothing
 else (docs/wip/hd-art-pipeline.md, "Repo layout").  Two steps:
@@ -64,6 +72,45 @@ def read_listing(art: Path) -> dict:
     return listing
 
 
+def picture_sha256(entry: dict) -> str:
+    """What a .dds records of the picture it was made from: png_sha256, or for a split picture its rgba_sha256."""
+    return entry["rgba_sha256"] if "parts" in entry else entry["png_sha256"]
+
+
+def whole_name(entry: dict) -> str:
+    """The picture's file name as installed: its "file", or for a split picture (which has none) its source key's,
+    the pipeline's usual name ("Images/bg.png" -> "Images__bg.png.png")."""
+    return entry.get("file") or entry["source"].replace("/", "__") + ".png"
+
+
+def stitch_parts(art: Path, entry: dict):
+    """(Pillow) A split picture: each part checked (png_sha256), the parts stacked top to bottom at their "y", then
+    the whole checked against texture_w x texture_h and rgba_sha256 (raw RGBA, row-major).  Raises ValueError with
+    the reason on any mismatch."""
+    from PIL import Image
+    w, h = entry["texture_w"], entry["texture_h"]
+    whole = Image.new("RGBA", (w, h))
+    y = 0
+    for part in sorted(entry["parts"], key=lambda p: p["y"]):
+        path = Path(art) / part["file"]
+        if not path.is_file():
+            raise ValueError(f"{path}: part missing")
+        if _sha256(path) != part["png_sha256"]:
+            raise ValueError(f"{path}: damaged part (png_sha256 does not match the listing)")
+        with Image.open(path) as im:
+            piece = im.convert("RGBA")
+        if part["y"] != y or piece.size != (w, part["height"]):
+            raise ValueError(f"{path}: part is {piece.size[0]}x{piece.size[1]} at y {part['y']}, "
+                             f"the listing has {w}x{part['height']} at y {y}")
+        whole.paste(piece, (0, y))
+        y += part["height"]
+    if y != h:
+        raise ValueError(f"{whole_name(entry)}: the parts are {y} rows high, the picture is {h}")
+    if hashlib.sha256(whole.tobytes()).hexdigest() != entry["rgba_sha256"]:
+        raise ValueError(f"{whole_name(entry)}: the stitched parts are not the listing's picture (rgba_sha256)")
+    return whole
+
+
 def uses_bc3(entry: dict) -> bool:
     return (entry["kind"] == "whole" and entry["logical_w"] >= BC3_MIN_LOGICAL and entry["logical_h"] >= BC3_MIN_LOGICAL
             and entry["texture_w"] % 4 == 0 and entry["texture_h"] % 4 == 0)
@@ -71,7 +118,7 @@ def uses_bc3(entry: dict) -> bool:
 
 def bc3_name(entry: dict) -> str:
     """The .dds of a picture, relative to the art folder: bc3/<file without .png>.dds."""
-    return f"{BC3_FOLDER}/{Path(entry['file']).stem}.dds"
+    return f"{BC3_FOLDER}/{Path(whole_name(entry)).stem}.dds"
 
 
 # ---- BC3 (build time; numpy) ------------------------------------------------------------------------------------------
@@ -167,11 +214,12 @@ def dds_png_sha256(dds: Path) -> str | None:
     return head[32:64].hex()
 
 
-def write_dds(png: Path, dds: Path, png_sha256: str) -> float:
-    """The picture as a BC3 .dds recording `png_sha256`; returns the mean absolute error per channel (0-255)."""
+def write_dds(png, dds: Path, png_sha256: str) -> float:
+    """The picture (a PNG's path, or a Pillow image) as a BC3 .dds recording `png_sha256`; returns the mean absolute
+    error per channel (0-255)."""
     import numpy as np
     from PIL import Image
-    rgba = np.asarray(Image.open(png).convert("RGBA"))
+    rgba = np.asarray(png.convert("RGBA") if isinstance(png, Image.Image) else Image.open(png).convert("RGBA"))
     h, w, _ = rgba.shape
     data = bc3_blocks(rgba)
     header = struct.pack("<4s7I", b"DDS ", 124, 0x1 | 0x2 | 0x4 | 0x1000 | 0x80000, h, w, len(data), 0, 0)
@@ -195,22 +243,30 @@ def make_bc3(art: Path) -> dict:
     for e in listing["pictures"]:
         if not uses_bc3(e):
             continue
-        png, dds = art / e["file"], art / bc3_name(e)
-        if dds_png_sha256(dds) == e["png_sha256"]:
+        dds = art / bc3_name(e)
+        if dds_png_sha256(dds) == picture_sha256(e):
             kept += 1
             continue
-        if _sha256(png) != e["png_sha256"]:
-            raise ValueError(f"{png}: not the listing's picture (png_sha256)")
-        worst = max(worst, write_dds(png, dds, e["png_sha256"]))
+        if "parts" in e:
+            png = stitch_parts(art, e)
+        else:
+            png = art / e["file"]
+            if _sha256(png) != e["png_sha256"]:
+                raise ValueError(f"{png}: not the listing's picture (png_sha256)")
+        worst = max(worst, write_dds(png, dds, picture_sha256(e)))
         made += 1
     return {"made": made, "kept": kept, "worst_mean_error": round(worst, 2)}
 
 
 def shipped_files(art: Path) -> list[Path]:
-    """The files a build ships of one art folder: listing.json, every PNG and each big picture's .dds."""
+    """The files a build ships of one art folder: listing.json, every PNG (each part of a split picture) and each big
+    picture's .dds."""
     art = Path(art)
     listing = read_listing(art)
-    return ([art / "listing.json"] + [art / e["file"] for e in listing["pictures"]]
+    pngs = []
+    for e in listing["pictures"]:
+        pngs += [art / p["file"] for p in e["parts"]] if "parts" in e else [art / e["file"]]
+    return ([art / "listing.json"] + pngs
             + [art / bc3_name(e) for e in listing["pictures"] if uses_bc3(e)])
 
 
@@ -225,7 +281,7 @@ def install(art: Path, game: Path, dest: Path, extra_sources: dict | None = None
     if dest.is_dir():
         shutil.rmtree(dest)
     dest.mkdir(parents=True)
-    lines, names, used, skipped, gpu = [], set(), 0, [], 0
+    lines, names, used, skipped, damaged, gpu = [], set(), 0, [], [], 0
     for e in listing["pictures"]:
         key = e["source"]
         name = key.rsplit("/", 1)[-1].lower()
@@ -234,14 +290,25 @@ def install(art: Path, game: Path, dest: Path, extra_sources: dict | None = None
             skipped.append(key)
             continue
         file = None
-        if uses_bc3(e) and dds_png_sha256(art / bc3_name(e)) == e["png_sha256"]:
+        if uses_bc3(e) and dds_png_sha256(art / bc3_name(e)) == picture_sha256(e):
             file = Path(bc3_name(e)).name
             shutil.copyfile(art / bc3_name(e), dest / file)
             gpu += e["texture_w"] * e["texture_h"]
+        elif "parts" in e:   # split for GitHub's file size limit: checked, stitched and installed whole
+            try:
+                whole = stitch_parts(art, e)
+            except ValueError as error:
+                damaged.append(str(error))
+            else:
+                file = whole_name(e)
+                whole.save(dest / file)
+                gpu += e["texture_w"] * e["texture_h"] * 4
         elif (art / e["file"]).is_file() and _sha256(art / e["file"]) == e["png_sha256"]:
             file = e["file"]
             shutil.copyfile(art / file, dest / file)
             gpu += e["texture_w"] * e["texture_h"] * 4
+        else:
+            damaged.append(f"{art / e['file']}: missing or damaged (png_sha256 does not match the listing)")
         if file is None:
             skipped.append(key)
             continue
@@ -257,7 +324,7 @@ def install(art: Path, game: Path, dest: Path, extra_sources: dict | None = None
             lines.append("\t".join(str(v) for v in ("G", x0, y0, x1, y1, tx, ty)))
     shutil.copyfile(art / "listing.json", dest / "listing.json")
     (dest / "index.txt").write_text("\n".join(lines) + "\n", encoding="ascii", newline="\n")
-    return {"scale": int(listing["scale"]), "pictures": used, "left_out": skipped,
+    return {"scale": int(listing["scale"]), "pictures": used, "left_out": skipped, "damaged": damaged,
             "gpu_mb_all_resident": round(gpu / 2**20, 1)}
 
 

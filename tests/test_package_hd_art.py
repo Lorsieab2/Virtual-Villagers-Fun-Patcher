@@ -87,6 +87,88 @@ class PackageHdArtTests(unittest.TestCase):
         result = package_hd_art.install(self.art, self.game, self.dest)
         self.assertIn("Images/face.png", result["left_out"])
         self.assertTrue((self.dest / "Images__bg.png.png").is_file())
+        self.assertTrue(any("Images__face.png.png" in m for m in result["damaged"]))
+
+
+class SplitPictureTests(unittest.TestCase):
+    """A picture split for GitHub's file size limit ("parts" + "rgba_sha256" instead of "file" + "png_sha256")."""
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        base = Path(self._tmp.name)
+        self.art, self.game, self.dest = base / "art", base / "game", base / "dest"
+        (self.game / "Images").mkdir(parents=True)
+        self.art.mkdir()
+        original = b"original map.png"
+        (self.game / "Images" / "map.png").write_bytes(original)
+        self.whole = Image.frombytes("RGBA", (24, 30), os.urandom(24 * 30 * 4))
+        parts, y = [], 0
+        for i, height in enumerate((12, 10, 8), 1):
+            file = f"Images__map.png.part{i}.png"
+            self.whole.crop((0, y, 24, y + height)).save(self.art / file)
+            parts.append({"file": file, "y": y, "height": height, "png_sha256": _sha((self.art / file).read_bytes())})
+            y += height
+        entry = {"source": "Images/map.png", "source_sha256": _sha(original), "scale": 2, "kind": "whole",
+                 "logical_w": 12, "logical_h": 15, "texture_w": 24, "texture_h": 30, "gutter": 0,
+                 "parts": parts, "rgba_sha256": _sha(self.whole.tobytes())}
+        self.listing = {"format": package_hd_art.FORMAT, "version": 1, "game": "vv1", "scale": 2, "pictures": [entry]}
+        self._write()
+
+    def _write(self) -> None:
+        (self.art / "listing.json").write_text(json.dumps(self.listing), encoding="utf-8")
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def test_three_parts_round_trip(self) -> None:
+        result = package_hd_art.install(self.art, self.game, self.dest)
+        self.assertEqual((result["pictures"], result["left_out"], result["damaged"]), (1, [], []))
+        with Image.open(self.dest / "Images__map.png.png") as im:
+            self.assertEqual(im.convert("RGBA").tobytes(), self.whole.tobytes())
+        line = (self.dest / "index.txt").read_text(encoding="ascii").splitlines()[0].split("\t")
+        self.assertEqual(line[:8], ["P", "map.png", "Images__map.png.png", "0", "12", "15", "24", "30"])
+        shipped = {p.relative_to(self.art).as_posix() for p in package_hd_art.shipped_files(self.art)}
+        self.assertEqual(shipped, {"listing.json", "Images__map.png.part1.png", "Images__map.png.part2.png",
+                                   "Images__map.png.part3.png"})
+
+    def test_a_bad_part_hash_refuses_the_picture(self) -> None:
+        self.listing["pictures"][0]["parts"][1]["png_sha256"] = "0" * 64
+        self._write()
+        result = package_hd_art.install(self.art, self.game, self.dest)
+        self.assertEqual((result["pictures"], result["left_out"]), (0, ["Images/map.png"]))
+        self.assertIn("Images__map.png.part2.png: damaged part", result["damaged"][0])
+        self.assertFalse((self.dest / "Images__map.png.png").exists())
+        with self.assertRaisesRegex(ValueError, "damaged part"):
+            package_hd_art.stitch_parts(self.art, self.listing["pictures"][0])
+
+    def test_a_wrong_whole_hash_or_size_refuses_the_picture(self) -> None:
+        entry = self.listing["pictures"][0]
+        entry["rgba_sha256"] = "0" * 64
+        with self.assertRaisesRegex(ValueError, "rgba_sha256"):
+            package_hd_art.stitch_parts(self.art, entry)
+        entry["rgba_sha256"], entry["texture_h"] = _sha(self.whole.tobytes()), 32
+        with self.assertRaisesRegex(ValueError, "30 rows high, the picture is 32"):
+            package_hd_art.stitch_parts(self.art, entry)
+
+    @unittest.skipUnless(HAS_NUMPY, "the BC3 encoder needs numpy")
+    def test_a_big_split_picture_gets_its_bc3_from_the_stitched_whole(self) -> None:
+        big = Image.frombytes("RGBA", (1024, 1024), os.urandom(1024 * 1024 * 4))
+        entry = self.listing["pictures"][0]
+        parts, y = [], 0
+        for i, height in enumerate((400, 400, 224), 1):
+            file = f"Images__map.png.part{i}.png"
+            big.crop((0, y, 1024, y + height)).save(self.art / file)
+            parts.append({"file": file, "y": y, "height": height, "png_sha256": _sha((self.art / file).read_bytes())})
+            y += height
+        entry.update(logical_w=512, logical_h=512, texture_w=1024, texture_h=1024, parts=parts,
+                     rgba_sha256=_sha(big.tobytes()))
+        self._write()
+        self.assertEqual(package_hd_art.make_bc3(self.art)["made"], 1)
+        self.assertEqual(package_hd_art.dds_png_sha256(self.art / "bc3" / "Images__map.png.dds"), entry["rgba_sha256"])
+        self.assertEqual(package_hd_art.make_bc3(self.art)["kept"], 1)
+        result = package_hd_art.install(self.art, self.game, self.dest)
+        self.assertEqual(sorted(p.name for p in self.dest.iterdir()), ["Images__map.png.dds", "index.txt", "listing.json"])
+        self.assertEqual(result["pictures"], 1)
 
 
 if __name__ == "__main__":
