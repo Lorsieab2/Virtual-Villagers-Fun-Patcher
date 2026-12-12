@@ -208,6 +208,13 @@ def _heathen_evolution_facts(add, village, where: str) -> None:
         "never retires, nor a puzzle Heathen before the puzzle is solved. With nobody younger the elder keeps the "
         "role. Elder Heathens walk at their normal pace; elder believers walk at "
         "the slow pace (40) as in the game.", sub=True)
+    # vvfp_heathen_life.c section 6: elder_story(), gather(); GATHER_MIN 60 + rand(61) units, GATHER_MAX 6.
+    add("The tribe together: a retired Heathen elder tells stories at the camp to one to three Heathens there, "
+        "children first, who walk up and listen; the elder gains no skill. About every 6 to 12 hours of village time "
+        "the Chief (the Chief for show, or one in the Chief's role once the Chief's puzzle is solved; never the "
+        "puzzle Chief before that) gathers two to six Heathens at the camp, at most a quarter of the tribe, for a "
+        "dance (never a Heathen who dislikes dancing), a story told by the eldest retired Heathen (else the Chief) "
+        "or a meal; nothing is eaten from the food store and only Heathens take part.", sub=True)
     # Heathen Life's unit (vvfp_heathen_life.c): onset 0x465F50; damage 60 in 100, floor 21; recovery +1 (elders 20%);
     # doctors by the skill check 0x46B270's rule; no healer: 1 in 240 a unit.
     add("Sickness: an ordinary Heathen falls sick by the believers' own rule (Medicine 1: 4 in 1,440 a unit; "

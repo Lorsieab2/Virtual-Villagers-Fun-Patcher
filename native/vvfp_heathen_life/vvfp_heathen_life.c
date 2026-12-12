@@ -180,6 +180,10 @@
         Once The Last Heathen (25) is solved, every orange or red Heathen behaves as a blue one, its mask still worn
         (MASKS AFTER THE LAST HEATHEN, below): no chase or fright, the blue rain shelter, bath and drop.
 
+   6. THE TRIBE TOGETHER (the owner, 2026-12-12): retired elders tell stories at the camp to children and adults, and
+      the Chief now and then gathers the tribe at the camp for a dance, a story (told by the eldest retired elder when
+      there is one) or a meal -- look-only, Heathens only, the puzzle Chief never (section 6 below).
+
    NOT LOGGED.  The believers' logs have no sickness, recovery or skill records, so none are written for Heathens.
    Nothing depends on a Heathen's sex.
 
@@ -704,7 +708,9 @@ enum {
     L_MEDICINE_GO, L_MEDICINE_AT, L_EXERCISE_GO, L_EXERCISE_AT,
     /* the owner's rules of 2026-12-05 (Part 2 of the follow-up to PR #926) */
     L_HUT, L_MUD_HUT_FIX, L_TOTEM_FIX, L_CHALKBOARD, L_EMBRACE, L_WAIT_EMBRACE, L_STORY, L_LISTEN, L_CHANT,
-    L_DEVOUR, L_HEATHEN_BATH, L_POOL_PARTY
+    L_DEVOUR, L_HEATHEN_BATH, L_POOL_PARTY,
+    /* the owner, 2026-12-12: the Chief's gatherings (THE TRIBE GATHERS) */
+    L_GATHER
 };
 
 /* THE LABELS (the owner, 2026-12-04: "heathens doig jobs should preferably have the same labels as villagers doing
@@ -837,6 +843,8 @@ static const char *label(int which) {
     case L_BACK: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.back", "Going back to the camp", R_DOING_CAP);
     case L_LOVE_GO: case L_LOVE_AT: case L_LOVE_LOOK_AT:
         return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.love_look_at", "Looking at the love shack", R_DOING_CAP);
+    case L_GATHER:                                        /* the believers have no gathering of their own */
+        return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.gather", "Gathering the tribe", R_DOING_CAP);
     default: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.statue_look", "Looking at the unfinished statue", R_DOING_CAP);
     }
 }
@@ -2328,7 +2336,7 @@ static int training(const unsigned char *record) {
 enum { ACT_NONE, ACT_NONI, ACT_CROPS, ACT_FISH, ACT_POOLS, ACT_STATUE, ACT_LAB, ACT_LOVE, ACT_CLOTHING, ACT_MEAL,
        ACT_MUD_HUT, ACT_CHAT, ACT_BUILD, ACT_LEISURE, ACT_TRAINING = ACT_LEISURE + LEISURE_COUNT,
        ACT_FIND, ACT_NURSERY, ACT_SWIM, ACT_MEDICINE, ACT_EXERCISE, ACT_CHALKBOARD, ACT_EMBRACE, ACT_STORY,
-       ACT_LISTEN, ACT_TOTEM, ACT_PARTY, ACT_COUNT };
+       ACT_LISTEN, ACT_TOTEM, ACT_PARTY, ACT_ELDER_STORY, ACT_GATHERING, ACT_COUNT };
 
 static int g_option_away_max, g_option_same_max, g_option_cooldown, g_option_out_percent;
 
@@ -2777,6 +2785,250 @@ static int pool_party(int *room) {
     return party;
 }
 
+/* ---- section 6: the tribe together (the owner, 2026-12-12, from docs/wip/heathen-tribe-plan.md gaps 5 and 9) ----
+
+   STORYTELLING ELDERS.  A retired elder (who does no job: retired_elder) may tell a story at the camp to one to
+   GROUP_STORY_MAX free Heathens there -- children first, then adults -- one of the camp's show actions (same_cap()
+   holds).  The elder takes the believers' storyteller look (0x457190's gestures and waits, as look_story) where they
+   stand, labeled "Telling a story to <the first listener>"; each listener walks up beside them (their spot +-0x30 x,
+   +0x30 y, at distance 150, the nearest reachable spot) and listens: a child with the believers' listening poses
+   (0x4572E0, as look_story), an adult with the chat partner's listening pose (gesture 0x1E of animation 0x10), each
+   labeled "Listening to a story" (0x18F).  A story at the camp is what any adult may do (the talk's "Telling a story",
+   0x4598A0); the elder practises nothing (no job), and nobody else's anything changes.
+   THE TRIBE GATHERS.  The Chief calls the tribe together now and then: the Chief for show while the Chief's own
+   puzzle (16) is unsolved (HE_LIFE_HELD from Heathen Aging), or one in the Chief's role (13) once it is solved -- the
+   puzzle Chief before the solve keeps the stock life and never reaches here (ordinary()).  Once every GATHER_MIN to
+   GATHER_MIN + GATHER_SPAN life units of the Chief's (6 to 12 hours of village time at 1x), at the Chief's next pick
+   at the camp, with at least two free adult Heathens at the camp: one of
+     a dance  (not for a Chief or a guest who dislikes dancing, 0x28: 0x46A93E), each with the believers' dancing
+              poses (0x4575D0: the talking pose or pose 0x24), labeled "Dancing with <the Chief>";
+     a story  told by the eldest free retired elder at the camp if there is one, else by the Chief (STORYTELLING
+              ELDERS' looks), children listening too;
+     a meal   each with the believers' eating look (0x457D30 without its payoff 0x57: the food store is never
+              touched), labeled "Eating with <the Chief>".
+   The guests are free Heathens in their camp wander (adults; for a story children too), at random, at most
+   GATHER_MAX and a quarter of the tribe's ordinary Heathens (at least 2).  The Chief first stands and calls (the
+   talk's four-field gesture, "Gathering the tribe"), then each guest walks to a spot in a ring around the Chief (the
+   nearest reachable one) and joins in.  Everything happens at the camp, so nobody counts as out (THE TIME OUT); every
+   step is a walk, pose, gesture, sound stop or text, never a skill check, payoff, carry or drop.  A story's teller who
+   is not retired practises Parenting, as any story; nothing else is practised.  Never a believer (ONLY HEATHENS
+   TOGETHER); never while it rains (the picker gives the stock AI then).  The believers' stories, dances and meals
+   are not logged, so neither are these. */
+#define GROUP_STORY_MAX 3
+#define GATHER_MAX 6
+#define GATHER_MIN 60
+#define GATHER_SPAN 61
+static int g_gather_due[256];
+static unsigned int g_gather_who[256];
+
+/* Free Heathens at the camp for a group: in their camp wander, not `skip`, at random; children only with `children`
+   (first when `children_first`), never a dancer who dislikes dancing for a dance.  Up to `max` into `out`. */
+static int camp_group(unsigned char **out, int max, const unsigned char *skip, const unsigned char *skip2,
+                      int children, int children_first, int dance) {
+    int n = 0, pass, i, start = rnd((int)g_slots > 0 ? (int)g_slots : 1);
+    for (pass = 0; pass < 2 && n < max; ++pass) {
+        for (i = 0; i < (int)g_slots && n < max; ++i) {
+            int k = (start + i) % (int)g_slots, child;
+            unsigned char *r = rec_at(k);
+            if (r == skip || r == skip2 || !free_heathen(k, r) || !ordinary(r) || i32(r, R_BEHAVIOUR) != CAMP_WANDER
+                || g_flavour_item[k] != 0) {
+                continue;
+            }
+            child = i32(r, R_AGE) < ADULT;
+            if ((child && !children) || (dance && prefers(r, R_DISLIKES, DISLIKE_DANCE))) {
+                continue;
+            }
+            if (children_first ? (pass == 0) != child : pass != 0) {
+                continue;                                 /* children on the first pass, adults on the second */
+            }
+            out[n++] = r;
+        }
+    }
+    return n;
+}
+
+/* A guest's spot: `k` of `n` in a ring of radius about 60 around (x, y), the nearest reachable spot. */
+static void ring_spot(unsigned char *guest, int x, int y, int k, int n, int *gx, int *gy) {
+    static const int DX[8] = { 60, 42, 0, -42, -60, -42, 0, 42 }, DY[8] = { 0, 30, 42, 30, 0, -30, -42, -30 };
+    int at = n > 0 ? (k * 8) / n : k;
+    *gx = x + DX[at & 7];
+    *gy = y + DY[at & 7];
+    rg_reachable_goal(&RG_VV5, guest, gx, gy);
+}
+
+static void listen_steps(unsigned char *listener) {
+    int k;
+    if (i32(listener, R_AGE) < ADULT) {
+        for (k = 0; k < 10; ++k) {                        /* the believers' listening (0x4572E0), as look_story */
+            switch (rnd(5)) {
+            case 0: gesture4(listener, rnd(10) + 8, 0, 0, -2); break;
+            case 1: pose(listener, G_HOP, -1); pose(listener, G_HOP, -1); gesture4(listener, rnd(5) + 5, 0, 0, -2);
+                    break;
+            case 2: gesture(listener, rnd(5) + 5, 0xA); break;
+            case 3: gesture(listener, rnd(3) + 2, 2); break;
+            default: gesture(listener, rnd(5) + 5, 0xF); break;
+            }
+        }
+    } else {
+        gesture(listener, 0x1E, 0x10);                    /* the chat partner's listening pose */
+        wait_for(listener, rnd(8) + 6);
+        gesture(listener, 0x1E, 0x10);
+    }
+}
+
+static void teller_steps(unsigned char *teller) {         /* 0x457190's gestures and waits, as look_story */
+    gesture(teller, 3, 2);
+    gesture(teller, 3, 0xE);
+    wait_for(teller, rnd(8) + 3);
+    gesture(teller, rnd(3) + 1, 0xC);
+    gesture(teller, rnd(3) + 1, 0xB);
+    gesture(teller, rnd(3) + 1, 0xE);
+    gesture(teller, rnd(3) + 1, 0xB);
+    wait_for(teller, rnd(8) + 3);
+    gesture(teller, rnd(5) + 3, 0);
+}
+
+static void dance_steps(unsigned char *dancer) {          /* 0x4575D0, as look_leisure's dance */
+    pose(dancer, rnd(2) == 0 ? G_POSE_TALK : G_POSE_24, rnd(10) + 5);
+    sound_end(dancer);
+}
+
+static void meal_steps(unsigned char *eater) {            /* 0x457D30 without its payoff 0x57, as look_meal */
+    animate(eater, 0x6F);
+    wait_for(eater, rnd(2) + 2);
+    sound_end(eater);
+    gesture(eater, 1, 5);
+    animate(eater, 0x6F);
+    wait_for(eater, rnd(2) + 2);
+    sound_end(eater);
+    gesture(eater, 1, 5);
+}
+
+/* Each guest walks to the ring around (x, y) with `words` and listens to the story. */
+static void guests_listen(unsigned char **guests, int n, int x, int y) {
+    int k, gx, gy;
+    for (k = 0; k < n; ++k) {
+        begin(guests[k], L_LISTEN);
+        ring_spot(guests[k], x, y, k, n, &gx, &gy);
+        walk_point(guests[k], gx, gy, 150);
+        listen_steps(guests[k]);
+        start(guests[k]);
+        went_out(guests[k], ACT_LISTEN, 0);
+    }
+}
+
+/* STORYTELLING ELDERS: the elder tells a story where they stand; 1 when queued. */
+static int elder_story(unsigned char *elder) {
+    unsigned char *guests[GROUP_STORY_MAX];
+    int spot[2], x, y, n = camp_group(guests, 1 + rnd(GROUP_STORY_MAX), elder, NULL, 1, 1, 0);
+    int *at;
+    if (n == 0) {
+        return 0;
+    }
+    at = ((position_fn)(UINT_PTR)G_POSITION)(elder, NULL, spot);
+    x = at[0];
+    y = at[1];
+    guests_listen(guests, n, x, y);
+    begin_with(elder, social_label(0x18E, JOIN_TO, guests[0]));
+    wait_for(elder, 4);                                   /* the listeners walk up */
+    teller_steps(elder);
+    start(elder);
+    return 1;
+}
+
+/* The Chief: the for-show Chief while puzzle 16 is unsolved (held), or the Chief's role once it is solved. */
+static int chief(int index, const unsigned char *record) {
+    return held(index, record) || (i32(record, R_ROLE) == 13 && ordinary(record));
+}
+
+/* 1 when this Chief's gathering is due (a new Chief's first is GATHER_MIN to GATHER_MIN + GATHER_SPAN units off). */
+static int gathering_due(int index, const unsigned char *record) {
+    if (g_gather_who[index] != identity(record)) {
+        g_gather_who[index] = identity(record);
+        g_gather_due[index] = g_units[index] + GATHER_MIN + rnd(GATHER_SPAN);
+        return 0;
+    }
+    return g_units[index] >= g_gather_due[index];
+}
+
+/* THE TRIBE GATHERS: 1 when a gathering was queued around the Chief. */
+static int gather(unsigned char *leader, int index) {
+    unsigned char *guests[GATHER_MAX], *teller = leader, *elder = NULL;
+    int tribe, away, same, cap, n, k, kind = rnd(3), spot[2], x, y, gx, gy, eldest = -1, i;
+    int *at;
+    if (kind == 0 && prefers(leader, R_DISLIKES, DISLIKE_DANCE)) {
+        kind = 1 + rnd(2);                                /* SHOW DISLIKES: not a dance for this Chief */
+    }
+    if (kind == 1) {                                      /* a story: the eldest free retired elder tells it */
+        for (i = 0; i < (int)g_slots; ++i) {
+            unsigned char *r = rec_at(i);
+            if (r != leader && free_heathen(i, r) && ordinary(r) && retired_elder(i, r)
+                && i32(r, R_BEHAVIOUR) == CAMP_WANDER && i32(r, R_AGE) > eldest) {
+                eldest = i32(r, R_AGE);
+                elder = r;
+            }
+        }
+        if (elder != NULL) {
+            teller = elder;
+        }
+    }
+    tally(&tribe, &away, &same, ACT_NONE);
+    cap = tribe / 4 < 2 ? 2 : tribe / 4;
+    if (cap > GATHER_MAX) {
+        cap = GATHER_MAX;
+    }
+    n = camp_group(guests, cap, leader, elder, kind == 1, 0, kind == 0);
+    if (n < 2 && !(kind == 1 && elder != NULL && n >= 1)) {
+        return 0;                                         /* too few at the camp: another time */
+    }
+    at = ((position_fn)(UINT_PTR)G_POSITION)(leader, NULL, spot);
+    x = at[0];
+    y = at[1];
+    begin(leader, L_GATHER);
+    gesture4(leader, 4, 0, 3, 0);                         /* the call: the talk's four-field gesture */
+    wait_for(leader, 4);
+    if (kind == 1) {
+        guests_listen(guests, n, x, y);
+        if (teller == leader) {
+            then_say(leader, label(L_STORY));
+            teller_steps(leader);
+            plan_practice(leader, SKILL_PARENTING);
+        } else {
+            begin_with(elder, label(L_STORY));
+            ring_spot(elder, x, y, 0, 1, &gx, &gy);
+            walk_point(elder, gx, gy, 150);
+            teller_steps(elder);
+            start(elder);
+            went_out(elder, ACT_GATHERING, 0);
+            then(leader, L_LISTEN);
+            listen_steps(leader);
+        }
+    } else {
+        for (k = 0; k < n; ++k) {
+            begin_with(guests[k], social_label(kind == 0 ? 0x4BB : 0x4C4, JOIN_WITH, leader));
+            ring_spot(guests[k], x, y, k, n, &gx, &gy);
+            walk_point(guests[k], gx, gy, 150);
+            if (kind == 0) {
+                dance_steps(guests[k]);
+            } else {
+                meal_steps(guests[k]);
+            }
+            start(guests[k]);
+            went_out(guests[k], ACT_GATHERING, 0);
+        }
+        then(leader, kind == 0 ? L_DANCE_AT : L_MEAL_AT);
+        if (kind == 0) {
+            dance_steps(leader);
+        } else {
+            meal_steps(leader);
+        }
+    }
+    start(leader);
+    went_out(leader, ACT_GATHERING, 0);
+    g_gather_due[index] = g_units[index] + GATHER_MIN + rnd(GATHER_SPAN);
+    return 1;
+}
+
 /* An adult's show action (the age rules: see the header's AGE RULES; the caller has checked the adult test).
    `out` 1: the Heathen is going out (THE TIME OUT): only what leaves the encampment is offered, while fewer than
    away_cap() are out; 0: staying at the camp, only what is done there.  Every place is open only once the believers
@@ -2955,6 +3207,9 @@ static int show(unsigned char *record, int out) {
     }
     if (!out) {
         OFFER(ACT_MEAL, A_CAMP);
+        if (retired) {
+            OFFER(ACT_ELDER_STORY, A_CAMP);               /* STORYTELLING ELDERS */
+        }
         if (!retired) {
             OFFER(ACT_MUD_HUT, A_CAMP);                   /* Devotion practiced: a job's */
         }
@@ -3040,6 +3295,11 @@ static int show(unsigned char *record, int out) {
         break;
     case ACT_CLOTHING: look_visit(record, L_CLOTHING_GO, 0, area); break;
     case ACT_MEAL: look_meal(record); break;
+    case ACT_ELDER_STORY:
+        if (!elder_story(record)) {
+            return 0;                                     /* nobody at the camp to listen: the stock Heathen AI */
+        }
+        break;
     case ACT_MUD_HUT: look_devotion(record); plan_practice(record, SKILL_DEVOTION); break;
     case ACT_TRAINING: look_training(record, best); plan_practice(record, best); break;
     case ACT_CHAT:
@@ -3120,6 +3380,11 @@ static int __cdecl pick(unsigned char *record) {
                 went_out(record, ACT_TOTEM, 1);
                 return 1;
             }
+        }
+        /* THE TRIBE GATHERS: the Chief's gathering, when due, before anything else of the Chief's. */
+        if (chief(index, record) && !retired_elder(index, record) && gathering_due(index, record)
+            && gather(record, index)) {
+            return 1;
         }
         if (out && show(record, 1)) {
             return 1;

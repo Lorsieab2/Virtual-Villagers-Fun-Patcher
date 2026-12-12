@@ -3232,5 +3232,161 @@ class TotemsAndPuzzleReplacements1206(_Base):
                     self.assertEqual((died, camp.i32(r, HEALTH)), (0, 25), "immune")
 
 
+GATHER = "Gathering the tribe"
+TEXT_STORY = "T18E"
+
+
+@unittest.skipIf(_skip(), _skip() or "")
+class TribeTogether(_Base):
+    """The owner, 2026-12-12 (docs/wip/heathen-tribe-plan.md gaps 5 and 9): retired elders tell stories at the camp,
+    and the Chief now and then gathers the tribe at the camp for a dance, a story or a meal.  Look-only, Heathens
+    only, the puzzle Chief never."""
+
+    def _camp(self) -> Camp:
+        camp = Camp(options=FREE)
+        for puzzle in OPEN_ALL:
+            camp.solve(puzzle)
+        return camp
+
+    def _at_camp(self, camp: Camp, index: int, **kw) -> int:
+        r = camp.villager(index, **kw)
+        camp.put32(r + BEHAVIOUR, 0x9C)                      # in their camp wander
+        return r
+
+    def _look_only(self, steps: list, what: str) -> None:
+        types = [s[0] for s in steps]
+        for kind in LOOK_ONLY_NEVER:
+            self.assertNotIn(kind, types, what)
+
+    def _idle(self, camp: Camp, records: list[int]) -> None:
+        """Each record's look has ended and it is back in its camp wander: its own pick in the rain (the picker
+        forgets its last outing, then gives the stock AI) with an empty queue."""
+        camp.put32(WEATHER, 2)
+        for r in records:
+            camp.write(r, bytes(STEP * STEPS))
+            camp.pick(r)
+            camp.put32(r + BEHAVIOUR, 0x9C)
+            camp.write(r + DOING, bytes(0x27))
+        camp.put32(WEATHER, 0)
+
+    def test_a_retired_elder_tells_a_story_at_the_camp(self):
+        camp = self._camp()
+        elder = camp.villager(3, age=1400, skills=(50.0,) * 6)
+        child = self._at_camp(camp, 5, age=200)
+        adult = self._at_camp(camp, 6)
+        believer = self._at_camp(camp, 7, heathen=False, age=200)
+        before = camp.snapshot([(elder, STRIDE), (child, STRIDE), (adult, STRIDE)])
+        for _ in range(600):
+            self._idle(camp, [child, adult])
+            text, steps = self.picks(camp, elder, 1)[0]
+            if text.startswith(TEXT_STORY + " to "):
+                break
+        else:
+            self.fail("no elder's story")
+        self.assertEqual(text, TEXT_STORY + " to V5", "Telling a story to the first listener: a child first")
+        self._look_only(steps, "the teller")
+        self.assertFalse(self.walks(steps), "told where the elder stands: at the camp")
+        self.assertEqual(camp.cstring(child + DOING), TEXT_LISTEN)
+        listeners = [r for r in (child, adult) if camp.cstring(r + DOING) == TEXT_LISTEN]
+        for r in listeners:
+            self._look_only(camp.steps(r), "a listener")
+            self.assertEqual(len(self.walks(camp.steps(r))), 1, "one walk up beside the elder")
+        self.assertNotIn(believer, camp.stopped, "never a believer")
+        self.assertEqual([camp.skill(elder, k) for k in range(6)], [50.0] * 6, "a retired elder practises nothing")
+        self.assertEqual(camp.snapshot([(elder, STRIDE), (child, STRIDE), (adult, STRIDE)]), before)
+
+    def test_a_younger_adult_never_takes_the_elders_story(self):
+        camp = self._camp()
+        r = camp.villager(3, age=600)
+        child = self._at_camp(camp, 5, age=200)
+        adult = self._at_camp(camp, 6)
+        stories = 0
+        for _ in range(400):
+            self._idle(camp, [child, adult])
+            text, steps = self.picks(camp, r, 1)[0]
+            if text.startswith(TEXT_STORY + " to "):
+                stories += 1
+                # a younger adult's story is the Parenting story at the story spot, or the talk: each walks there
+                self.assertTrue(self.walks(steps), "only a retired elder tells a story where they stand")
+        self.assertTrue(stories)
+
+    def _gathering(self, camp: Camp, chief: int, guests: list[int], count: int = 300,
+                   flags: int = HE_LIFE_UNIT | HE_LIFE_ROW) -> tuple[list, int]:
+        """Picks of the Chief (one unit with `flags` before each) until a gathering; (its steps, picks taken)."""
+        for n in range(count):
+            camp.unit(chief, flags)
+            camp.write(chief + SICK, b"\x00")
+            camp.clock += PICK_GAP_MS
+            camp.write(chief, bytes(STEP * STEPS))
+            camp.write(chief + DOING, bytes(0x27))
+            self._idle(camp, guests)
+            camp.pick(chief)
+            if camp.cstring(chief + DOING) == GATHER:
+                return camp.steps(chief), n + 1
+        return [], count
+
+    def test_a_solved_chief_gathers_the_tribe_for_a_dance_a_story_or_a_meal(self):
+        kinds = set()
+        camp = self._camp()
+        camp.solve(16)
+        chief = camp.villager(3, role=13)
+        guests = [self._at_camp(camp, i) for i in (4, 5, 6)]
+        elder = self._at_camp(camp, 8, age=1400)
+        believer = self._at_camp(camp, 9, heathen=False)
+        before = camp.snapshot([(r, STRIDE) for r in [chief, elder] + guests])
+        for _ in range(6):
+            steps, taken = self._gathering(camp, chief, guests + [elder])
+            self.assertTrue(steps, "a gathering within 300 units")
+            if not kinds:
+                self.assertGreaterEqual(taken, 60, "the first not before 60 units (6 hours) of the Chief's")
+            self._look_only(steps, "the Chief")
+            self.assertFalse(self.walks(steps), "the Chief calls where they stand")
+            joined = {camp.cstring(r + DOING) for r in guests if camp.cstring(r + DOING)}
+            self.assertTrue(joined, "guests joined")
+            if joined <= {"T4BB with V3"}:
+                kinds.add("dance")
+            elif joined <= {"T4C4 with V3"}:
+                kinds.add("meal")
+            else:
+                self.assertEqual(joined, {TEXT_LISTEN}, joined)
+                self.assertEqual(camp.cstring(elder + DOING), "T18E", "the eldest retired elder tells it")
+                kinds.add("story")
+            for r in guests:
+                if camp.cstring(r + DOING):
+                    self._look_only(camp.steps(r), "a guest")
+            self.assertNotIn(believer, camp.stopped, "never a believer")
+            self.assertEqual(camp.snapshot([(r, STRIDE) for r in [chief, elder] + guests]), before)
+            # the next gathering is again 60 units or more away
+            steps, taken = self._gathering(camp, chief, guests + [elder], count=59)
+            self.assertFalse(steps, "a second gathering too soon")
+        self.assertGreaterEqual(len(kinds), 2, kinds)
+
+    def test_the_chief_for_show_gathers_and_the_puzzle_chief_never(self):
+        camp = self._camp()
+        show = camp.villager(3)                               # held: the Chief for show (HE_LIFE_HELD)
+        guests = [self._at_camp(camp, i) for i in (4, 5, 6)]
+        steps, _ = self._gathering(camp, show, guests, flags=HE_LIFE_UNIT | HE_LIFE_ROW | HE_LIFE_HELD)
+        self.assertTrue(steps, "the Chief for show gathers the tribe")
+        camp = self._camp()                                   # puzzle 16 unsolved: the stock Chief
+        real = camp.villager(3, role=13)
+        guests = [self._at_camp(camp, i) for i in (4, 5, 6)]
+        steps, _ = self._gathering(camp, real, guests)
+        self.assertFalse(steps, "the puzzle Chief keeps the stock life")
+        self.assertTrue(all(camp.u32(r + BEHAVIOUR) == 0x9C for r in guests), "nobody called")
+
+    def test_an_ordinary_heathen_never_gathers_and_too_few_wait(self):
+        camp = self._camp()
+        r = camp.villager(3)
+        guests = [self._at_camp(camp, i) for i in (4, 5, 6)]
+        steps, _ = self._gathering(camp, r, guests)
+        self.assertFalse(steps, "only the Chief gathers")
+        camp = self._camp()
+        camp.solve(16)
+        chief = camp.villager(3, role=13)
+        guests = [self._at_camp(camp, 4)]
+        steps, _ = self._gathering(camp, chief, guests)
+        self.assertFalse(steps, "one guest is not a gathering")
+
+
 if __name__ == "__main__":
     unittest.main()
