@@ -357,6 +357,22 @@ class LaterGames(unittest.TestCase):
                 self.assertEqual(self.credits(lab, "mushroom", item), 3)
                 self.assertEqual(lab.active()[:2], [0, 1])
 
+    def test_a_credited_child_taking_another_item_is_paid_for_it(self) -> None:
+        for game in LATER:
+            with self.subTest(game=game):
+                lab, kids, item = self.island(game, "mushroom", 3)
+                G = lab.G
+                lab.drop(kids[0])
+                self.assertEqual(self.credits(lab, "mushroom", item), 3)
+                lab.m.write(G["manager"] + 4, b"\0")                # the item dropped on goes some other way
+                self.assertEqual(lab.pickup(kids[0], item), 1)
+                self.assertEqual(lab.active()[:2], [0, 0], "the stock pickup took the neighbor instead")
+                lab.m.put32(kids[0] + G["x"], POINT[0] - (20 if game != 5 else 0))
+                lab.m.put32(kids[0] + G["y"], POINT[1] - (55 if game != 5 else 0))
+                lab.m.put32(kids[0] + lab.v.L["age"], 0x118)
+                lab.release(kids[0], item)
+                self.assertEqual(self.credits(lab, "mushroom", item), 1, "another item: the game's own load")
+
     def test_with_the_duplication_cheat_more_drops_pay_nothing_more(self) -> None:
         if not _rows_exist():
             self.skipTest("rows not present")
@@ -365,6 +381,7 @@ class LaterGames(unittest.TestCase):
                 exe = render(game, with_requirements(game, _with_item_rows(game)), "stock")
                 lab, kids, item = self.island(game, "mushroom", 3, exe=exe)
                 G = lab.G
+                lab.item(1, item, 3000, 3000)                       # the neighbor far away: only the one item
                 lab.drop(kids[0])
                 self.assertEqual(self.credits(lab, "mushroom", item), 3)
                 lab.m.put32(kids[1] + G["x"], lab.m.u32(kids[0] + G["x"]))

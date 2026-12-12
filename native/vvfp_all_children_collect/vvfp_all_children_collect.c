@@ -510,10 +510,11 @@ static int __fastcall new_drop(void *registry, void *edx, int villager) {
 }
 
 /* vf0, the pickup: a run's cosmetic pick removes nothing; the game's own pick by a credited child dropped on that
-   item, or of a credited item by a child it credited, marks the load paid. */
+   item, or of a credited item by a child it credited, marks the load paid -- unless the game's pickup took another
+   item (its own was gone; the stock pickup takes the nearest of the kind), which is the game's own load. */
 static char __fastcall new_pick(void *mgr, void *edx, void *villager, int id) {
     int i = new_index(villager), s, n = g_new->slots < AC_SLOTS ? g_new->slots : AC_SLOTS;
-    unsigned char held[AC_SLOTS];
+    unsigned char held[AC_SLOTS], up[AC_SLOTS];
     char result;
     (void)edx;
     if (i >= 0) {
@@ -528,8 +529,14 @@ static char __fastcall new_pick(void *mgr, void *edx, void *villager, int id) {
     }
     for (s = 0; s < n; ++s) {
         held[s] = (unsigned char)(g_items[s].id == id && slot_holds(s, &g_items[s]));
+        up[s] = ((const unsigned char *)mgr)[4 + 0x1C * s];
     }
     result = ((vf0_fn)g_prev[0])(mgr, NULL, villager, id);
+    for (s = 0; s < n; ++s) {
+        if (up[s] && ((const unsigned char *)mgr)[4 + 0x1C * s] == 0 && !held[s] && i >= 0) {
+            g_paid[i] = -1;                                    /* it took another item: the game's own load */
+        }
+    }
     for (s = 0; s < n; ++s) {
         if (held[s] && !slot_holds(s, &g_items[s])) {
             if (i >= 0 && credited_has(&g_items[s], i)) {
