@@ -56,6 +56,9 @@
                           straight into the Heathen's own skill float, clamped to 0..100: never the adder 0x475730
                           (mastery trophies) or the check itself (messages, the activity stop), so nothing reaches
                           the village.  Devotion is practised at the statue and at the mud hut (below).
+                          In a catch-up the unit also gives the believers' 4 job turns (THE CATCH-UP JOB TURNS, at
+                          life_unit), each a practice of the Heathen's job or training skill by the believers'
+                          job chooser's own odds.
       It answers HE_LIFE_KEEP_SICK while the Heathen is sick (Heathen Aging then keeps the byte the stock skip would
       clear) and HE_LIFE_HANDLED.
 
@@ -191,10 +194,12 @@
       below).
 
    8. MOURNING AND RESTING PLACES (the owner, 2026-12-12): a dead Heathen's partner, children and parents (adults)
-      each mourn them once at the Shrine to the Ancestors over the next game day; each family has its own resting
-      place at the camp, where they relax together -- look-only, Heathens only, logged (section 8 below).
+      each mourn them once at the Shrine to the Ancestors over the next game day; any adult now and then relaxes at
+      the camp, alone or with family ("Anyone, now and then") -- look-only, Heathens only, logged (section 8 below).
 
-   NOT LOGGED.  The believers' logs have no sickness, recovery or skill records, so none are written for Heathens.
+   LOGGED ELSEWHERE.  Apart from THE TRIBE'S LOG (families', mourning and resting records included), nothing here
+   writes a log: a Heathen's skills, health and sickness go in the Cause of Death companion's "Daily changes"
+   record, as a believer's do (native/vvfp_cause_of_death/cod_daily.inc).
    Nothing depends on a Heathen's sex.
 
    SAFETY.  Eight splices (0x46F0BA, 8 bytes; the carry setter's two listener calls 0x466434 and 0x466464, 5 each,
@@ -1252,11 +1257,16 @@ static int building_area(int site) {
     return area;
 }
 
+/* The record the action being started now planned a practice for, else NULL: a child learns only from the outing
+   that practices a skill, never from a later unrelated one before the next life unit (Codex, PR #1011). */
+static unsigned char *g_planned_now;
+
 static void plan_practice(unsigned char *record, int which) {
     int index = rec_index(record);
     if (index >= 0) {
         g_practice[index] = which + 1;
         g_practice_who[index] = identity(record);
+        g_planned_now = record;
     }
 }
 
@@ -3793,6 +3803,7 @@ static int show(unsigned char *record, int out) {
         && try_embrace(record, index, out)) {
         return 1;                                         /* a Parenting pick, made an embrace (THE EMBRACE) */
     }
+    g_planned_now = NULL;
     switch (act) {
     case ACT_NONI: look_harvest(record, L_NONI_GO, area, 0, 0); plan_practice(record, SKILL_FARMING); break;
     case ACT_CROPS: look_harvest(record, L_CROPS_GO, area, 0, 0); plan_practice(record, SKILL_FARMING); break;
@@ -3851,7 +3862,8 @@ static int show(unsigned char *record, int out) {
         break;
     default: look_leisure(record, act - ACT_LEISURE); break;
     }
-    if (index >= 0 && area != A_CAMP && g_practice[index] > 0 && g_practice_who[index] == identity(record)) {
+    if (index >= 0 && area != A_CAMP && g_planned_now == record && g_practice[index] > 0
+        && g_practice_who[index] == identity(record)) {
         take_child(record, area, g_practice[index] - 1);  /* CHILDREN LEARN FROM ADULTS */
     }
     went_out(record, act, area != A_CAMP);
@@ -4076,6 +4088,68 @@ static int hardest(void) {
     return game != NULL && *(const int *)(game + G_DIFFICULTY) == HARDEST;
 }
 
+/* THE CATCH-UP JOB TURNS (the owner, 2026-12-11: "heathens should be able to practice skills etc during catch up
+   too!! (like believers)").  A catch-up (the load-time catch-up, a Time Warp) never runs the picker, so no show
+   action is planned there.  The believers' unit gives job turns instead (0x4732E1..0x473326): while the record is
+   still more than 2 units behind (age - processed age > 2, 0x4732EB; Heathen Aging has already advanced the processed
+   age, as the stock unit has by then), an adult (280, 0x4732FC) who is not sick (0x4732F0) and not pregnant or
+   nursing (0x4732F6) gets 4 turns of 0x46E8E0, each only with 20 health or more (0x46E90B).  A turn is the job
+   chooser 0x46A3C0 and its job run at once (0x46E020), whose skill-check step is the practice.  A Heathen's turn is
+   the same chooser's rule with the Heathen's own job in place of the believers' highest skill and checkmark:
+     rest     rand(100) < 15 unless the Heathen likes work (preference 0x2B, 0x46A3D4..0x46A3EE), then 70 in 100 for
+              one who dislikes it (0x46A3F4..0x46A418): no practice;
+     training an untrained Heathen (TRAINING) practises the skill they train on half the turns, as on half their show
+              actions live;
+     the job  the job held (THE EVEN SHARE OF JOBS) or, for one who holds none, the highest skill; only while its
+              places are open (job_open) and above 5 (0x46A594), and then on rand(100) < skill + 40 (0x46A599..0x46A5A8);
+              the practice is this companion's practise() (the believers' skill check with the Learning tech).
+   A retired elder does leisure, never a job (the owner, 2026-12-05), and a doctor on a visit is busy, as live.  Only
+   skills change: nothing of the believers' (food, tech points, Divine Energy, buildings, People Cured) is touched,
+   no step is queued, and the game's rand is never drawn.  The skills these turns raise are logged as a believer's
+   are: the Cause of Death companion's "Daily changes" record (cod_daily.inc) covers every Heathen, one record for
+   the whole catch-up ("Changed by: Everyday life"). */
+#define R_PROCESSED 0x1C3Cu
+#define CATCH_UP_BEHIND 2
+#define CATCH_UP_TURNS 4
+#define TURN_HEALTH 20
+#define PREF_WORK 0x2B
+#define TURN_REST 15
+#define TURN_REST_DISLIKE 70
+#define TURN_SKILL_MIN 5
+#define TURN_SKILL_ODDS 40
+
+static void catch_up_turns(int index, unsigned char *record) {
+    int turn, trains, job;
+    if (i32(record, R_AGE) - i32(record, R_PROCESSED) <= CATCH_UP_BEHIND || i32(record, R_PREGNANT) != 0
+        || retired_elder(index, record) || visiting(index)) {
+        return;
+    }
+    for (turn = 0; turn < CATCH_UP_TURNS; ++turn) {
+        if (i32(record, R_HEALTH) < TURN_HEALTH || record[R_SICK] != 0) {
+            return;
+        }
+        if (rnd(100) < TURN_REST && !prefers(record, R_LIKES, PREF_WORK)) {
+            continue;
+        }
+        if (prefers(record, R_DISLIKES, PREF_WORK) && rnd(100) < TURN_REST_DISLIKE) {
+            continue;
+        }
+        trains = training(record);
+        if (trains >= 0 && rnd(2) == 0) {
+            practise(record, trains);
+            continue;
+        }
+        job = best_skill(record);
+        if (job_holder(index, record)) {
+            job = choose_job(record, index, job);
+        }
+        if (job >= 0 && job_open(job) && (int)skill(record, job) > TURN_SKILL_MIN
+            && rnd(100) < (int)skill(record, job) + TURN_SKILL_ODDS) {
+            practise(record, job);
+        }
+    }
+}
+
 static int life_unit(int index, unsigned char *record) {
     int health = i32(record, R_HEALTH), was = health, sick = record[R_SICK] != 0 && ordinary(record);
     int mortal = ordinary(record) && !held(index, record), cause = -1;
@@ -4134,6 +4208,7 @@ static int life_unit(int index, unsigned char *record) {
         } else if (rnd(PRACTICE_ROLL) == 0) {
             practise(record, role_skill(record));
         }
+        catch_up_turns(index, record);
     } else if (record[R_SICK] == 0 && ordinary(record) && g_practice[index] > 0
                && g_practice_who[index] == identity(record) && rnd(LEARN_ODDS) == 0) {
         practise(record, g_practice[index] - 1);          /* a child who watched a parent (section 7) */
