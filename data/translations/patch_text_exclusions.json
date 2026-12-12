@@ -293,8 +293,14 @@
    "functions": ["HM_GRAVE_*"]
   },
   {
-   "reason": "The HD renderer (native/vvfp_sharp_picture/hd_*.h): its notes (HD_NOTE, hd_stop's reasons) compile to nothing in the shipped DLL and are written only by the debug build's log; \"Sharp Picture\" is the INI section name and \"DDS \" a file signature. Nothing here is ever shown in the game.",
+   "reason": "The HD renderer (native/vvfp_sharp_picture/hd_*.h): its notes (HD_NOTE, hd_stop's reasons) compile to nothing in the shipped DLL and are written only by the debug build's log; the HD Graphics Log's lines (hd_log) go to a log file, and logs are never translated; \"Sharp Picture\" is the INI section name and \"DDS \" a file signature. Nothing here is ever shown in the game.",
    "files": ["native/vvfp_sharp_picture/hd_*.h"]
+  },
+  {
+   "reason": "The Heathen tribe's log records (VVFP Heathen Life.dll, New Believers; the owner, 2026-12-06: \"everything must be logged\"): the lines of its Tribe gathering, Story told, Family time, Learned from a parent and Mourned records (\"Faction:\", \"Led by:\", \"Told by:\", \"Joined:\", \"Changed by: Heathen Tribe Expansion and Evolution\" and the like), handed to the Parentage Export's WriteVillageWideRecord for the Births and Conceptions log and never drawn in the game; logs are never translated. The words the Heathens show in the game are in the template and looked up by key.",
+   "files": ["native/vvfp_heathen_life/vvfp_heathen_life.c"],
+   "functions": ["log_begin", "log_tribe", "elder_story", "gather", "family_time", "take_child", "mourn", "family_rest"],
+   "match": "^  [A-Z][a-z]+(?: [a-z]+)?: "
   }
  ]
 }
