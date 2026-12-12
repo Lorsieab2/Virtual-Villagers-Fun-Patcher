@@ -1,0 +1,5448 @@
+{
+ "format": "vvfp-hd-art-listing",
+ "version": 1,
+ "game": "vv1",
+ "scale": 2,
+ "model": "waifu2x/swin_unet/art/scale2x",
+ "pipeline_version": "1.0",
+ "pictures": [
+  {
+   "file": "Images__arrowglow.png.png",
+   "source": "Images/arrowglow.png",
+   "source_sha256": "0641bb904815bf07a4dde8e03189061862f35939fa2edcbb3e3a990df5b951ae",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "efb1c3c99a393f047ac01855a688d555",
+   "logical_w": 100,
+   "logical_h": 100,
+   "kind": "whole",
+   "edge_unmatted": false,
+   "texture_w": 200,
+   "texture_h": 200,
+   "gutter": 0,
+   "cell_w": 100,
+   "cell_h": 100,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "796878a60a6754a8adea1b23ffc3bc75df05f89cd4f0a9e52a470a5f612efa2b"
+  },
+  {
+   "file": "Images__arrowglowdown.png.png",
+   "source": "Images/arrowglowdown.png",
+   "source_sha256": "35f03f9fd3870183b7fdeb7e930ce7f2b57aebca40e198420164781ab8f2d30e",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "c2e23b5003985acc4602fc7b944c418d",
+   "logical_w": 100,
+   "logical_h": 100,
+   "kind": "whole",
+   "edge_unmatted": false,
+   "texture_w": 200,
+   "texture_h": 200,
+   "gutter": 0,
+   "cell_w": 100,
+   "cell_h": 100,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "c97a9d48a549d38882fef5acfe0d8ed370c1bb1a81e29795c5cee66473b8be09"
+  },
+  {
+   "file": "Images__arrowleftglow.png.png",
+   "source": "Images/arrowleftglow.png",
+   "source_sha256": "38daa88e7cadb883c0037420c0142549a02103eab9d7ef31b558b5ee90bcb677",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "667ae6df23cd627f9c4f2fdc812b6519",
+   "logical_w": 100,
+   "logical_h": 100,
+   "kind": "whole",
+   "edge_unmatted": false,
+   "texture_w": 200,
+   "texture_h": 200,
+   "gutter": 0,
+   "cell_w": 100,
+   "cell_h": 100,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "9d41914bffd67eb306f16097df4afcd0580379f9851bc7286056ae4f0d52cf41"
+  },
+  {
+   "file": "Images__arrowrightglow.png.png",
+   "source": "Images/arrowrightglow.png",
+   "source_sha256": "40ac7699ab8c26307dca774b2e5cb63360c98108ce0efc643004d96cc40b734a",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "3d7f106636f96c3478690913239051d3",
+   "logical_w": 100,
+   "logical_h": 100,
+   "kind": "whole",
+   "edge_unmatted": false,
+   "texture_w": 200,
+   "texture_h": 200,
+   "gutter": 0,
+   "cell_w": 100,
+   "cell_h": 100,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "132205bce5688c2a4ac29cee851901d1cb111d1a2efb5859460ccc93a7010bd8"
+  },
+  {
+   "file": "Images__BambooMeterFrame1.png.png",
+   "source": "Images/BambooMeterFrame1.png",
+   "source_sha256": "817204d9ef6a046af4501200905e39cda9df5b90d7e597cda3a1673b1daff7f8",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "997d2c443abdf230dcb43af8c6068047",
+   "logical_w": 320,
+   "logical_h": 30,
+   "kind": "whole",
+   "edge_unmatted": false,
+   "texture_w": 640,
+   "texture_h": 60,
+   "gutter": 0,
+   "cell_w": 320,
+   "cell_h": 30,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "564e7ff8fdd65d5fd8241fe12d7208c3c50e46e30a9375955e58f46679350174"
+  },
+  {
+   "file": "Images__berry1.png.png",
+   "source": "Images/berry1.png",
+   "source_sha256": "66d8d8ceb9222eefe784a87c3fb00e902e38a70ad18b26d80e18b3d178a41210",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "c3f3e00491ec7a555d621194d187ea51",
+   "logical_w": 29,
+   "logical_h": 64,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 58,
+   "texture_h": 128,
+   "gutter": 0,
+   "cell_w": 29,
+   "cell_h": 64,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "97c2e4317fe8d3f46fe00dc684430750d82e6459ce4c3d74c0cae7fc323b95e1"
+  },
+  {
+   "file": "Images__berry2.png.png",
+   "source": "Images/berry2.png",
+   "source_sha256": "20a67496f9d9e1aa24d7714c6242003b54847f94b4553c5d05752f6741cd0c65",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "db87bfc82b287b547119621a55ed0d0b",
+   "logical_w": 72,
+   "logical_h": 39,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 144,
+   "texture_h": 78,
+   "gutter": 0,
+   "cell_w": 72,
+   "cell_h": 39,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "06d105cdb08e68d8a307b2d303a5bb48b56fd067d986584dd3199c3c89eb36f9"
+  },
+  {
+   "file": "Images__berry3.png.png",
+   "source": "Images/berry3.png",
+   "source_sha256": "c8e555ae014c301de10f0e6d24ec1d9e8a24319d3e3bd1fb9643025b60e5cb2d",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "29f4c7e8344be6694aacde3d022fef83",
+   "logical_w": 53,
+   "logical_h": 52,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 106,
+   "texture_h": 104,
+   "gutter": 0,
+   "cell_w": 53,
+   "cell_h": 52,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "f44c2134a1e094caa43532ee6ae344402714fc4ef4442a00c89f2de97f50d1f6"
+  },
+  {
+   "file": "Images__berry4.png.png",
+   "source": "Images/berry4.png",
+   "source_sha256": "88310560e7c1c7a524cc498b1476fb9ccf7383c7a2f2a0192b8a0d0f14e2a379",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "d30d3a4ef29a9b17f10fbb7bd16cee9d",
+   "logical_w": 35,
+   "logical_h": 76,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 70,
+   "texture_h": 152,
+   "gutter": 0,
+   "cell_w": 35,
+   "cell_h": 76,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "5006086a69fa20ecc99ad9d0148e8e9b9695c84eefd112f402ee2c006b598ae0"
+  },
+  {
+   "file": "Images__berry5.png.png",
+   "source": "Images/berry5.png",
+   "source_sha256": "8179a3353e28598c5726b1c7ddcdd02a54ce9416ee207be1fcd7ff2eb01d71a4",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "34529be8d2f39ed479c88442b48abcba",
+   "logical_w": 51,
+   "logical_h": 61,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 102,
+   "texture_h": 122,
+   "gutter": 0,
+   "cell_w": 51,
+   "cell_h": 61,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "9f3e069b26695e9f227f768bf37223b4799a089965246b286288bfe529663b53"
+  },
+  {
+   "file": "Images__berry6.png.png",
+   "source": "Images/berry6.png",
+   "source_sha256": "235ae59af2adc08d30c8707724bae3d95b62ebb210684ea64ad904e8a2b5768b",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "a770580fe4eca7359638994cd64e5cf6",
+   "logical_w": 41,
+   "logical_h": 51,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 82,
+   "texture_h": 102,
+   "gutter": 0,
+   "cell_w": 41,
+   "cell_h": 51,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "1d658854e7a8a6ec4fa392ce9012ae39cf74f8409d821589266c81f6811d5cb5"
+  },
+  {
+   "file": "Images__berry7.png.png",
+   "source": "Images/berry7.png",
+   "source_sha256": "a37621d2a13c20444826a896d5494a5cb50c692ca38837db59235580782059a0",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "c5e92f93d2b7018f447d01d9b4588253",
+   "logical_w": 48,
+   "logical_h": 43,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 96,
+   "texture_h": 86,
+   "gutter": 0,
+   "cell_w": 48,
+   "cell_h": 43,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "1c6471db764ae5be9a4fdc9e57559790248fb05f020a4299beafcf3061053597"
+  },
+  {
+   "file": "Images__berry8.png.png",
+   "source": "Images/berry8.png",
+   "source_sha256": "67c2fbba0943715b43086e2b3a39a69f74779a5da6bb575333357324ff8ca0c1",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "4d7792da4686ad57edd29fa5e62fc379",
+   "logical_w": 36,
+   "logical_h": 27,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 72,
+   "texture_h": 54,
+   "gutter": 0,
+   "cell_w": 36,
+   "cell_h": 27,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "c6e64e02446472c54ebececc9ba5f641725607289ba7869e6264f056de29e32f"
+  },
+  {
+   "file": "Images__berry9.png.png",
+   "source": "Images/berry9.png",
+   "source_sha256": "9fc2bd11f75f24629410d60fb1497ed4f01a1266a66d5226b8f499be31b2ea76",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "0f80fa783f5c4ae8e5d0f9f3122979ee",
+   "logical_w": 32,
+   "logical_h": 23,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 64,
+   "texture_h": 46,
+   "gutter": 0,
+   "cell_w": 32,
+   "cell_h": 23,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "240e83c51a6374f3e72cba9f56e93b9a4dbb65ea318cfbc0b71d7a139bbcc63a"
+  },
+  {
+   "file": "Images__blink.png.png",
+   "source": "Images/blink.png",
+   "source_sha256": "f36c8515c17ab2c87e2adc2ac422b127086f5fcca32b4946f6241f19f5b6b4e7",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "d7e841dd8d5a4c451322f4d26c63708c",
+   "logical_w": 100,
+   "logical_h": 10,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 240,
+   "texture_h": 24,
+   "gutter": 2,
+   "cell_w": 10,
+   "cell_h": 10,
+   "cols": 10,
+   "rows": 1,
+   "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
+   "png_sha256": "ce4bbe787010d21c022fbacf4c80129ef2d62c3f1e11ea750bdfc52574459beb"
+  },
+  {
+   "file": "Images__blockage.png.png",
+   "source": "Images/blockage.png",
+   "source_sha256": "99b3351d01650786eb7c23e8857eebdfede71ce495b7ee70bcc1006530fa432e",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "67578e3be0bbc8f113b8f4c29b75758e",
+   "logical_w": 132,
+   "logical_h": 59,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 264,
+   "texture_h": 118,
+   "gutter": 0,
+   "cell_w": 132,
+   "cell_h": 59,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "b7b760632f30051b376fbad6c1637e31297bef4fb725da6f017580c34d4d7533"
+  },
+  {
+   "file": "Images__boulder.png.png",
+   "source": "Images/boulder.png",
+   "source_sha256": "ca063fb3f42069dc2378998bb5ac63d16e427af1646524f095a401d6d13d1ca9",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "54b59c874507b7045c4914e04b0890cd",
+   "logical_w": 158,
+   "logical_h": 108,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 316,
+   "texture_h": 216,
+   "gutter": 0,
+   "cell_w": 158,
+   "cell_h": 108,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "29dfb5a9792dc6495c17964354adc30cda217262eecedd6101fc47b81d049c22"
+  },
+  {
+   "file": "Images__Boxshtfeat.png.png",
+   "source": "Images/Boxshtfeat.png",
+   "source_sha256": "31b70ce0c988c17d321cbfa164fc77394f5d9aaf1524b42d4f1b050d1ab86045",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "6bd2fae3766c848d11411bf1e3ea152a",
+   "logical_w": 800,
+   "logical_h": 600,
+   "kind": "whole",
+   "edge_unmatted": false,
+   "texture_w": 1600,
+   "texture_h": 1200,
+   "gutter": 0,
+   "cell_w": 800,
+   "cell_h": 600,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "3a911e523e411b0ea944f86469f447ee338b3d30ca679daa83484d9664958874"
+  },
+  {
+   "file": "Images__breeding.jpg.png",
+   "source": "Images/breeding.jpg",
+   "source_sha256": "442acccdbcc435f32282a39e6909e05f2eff762e427408467cb8c733bb901329",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "3f54fede1172c19dd7474a4d71ef5c74",
+   "logical_w": 288,
+   "logical_h": 80,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 588,
+   "texture_h": 164,
+   "gutter": 2,
+   "cell_w": 96,
+   "cell_h": 80,
+   "cols": 3,
+   "rows": 1,
+   "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
+   "png_sha256": "18286560eac9e6af0c9267afb97c916577f5c7546cae00f43a1a8ac87eb0622b"
+  },
+  {
+   "file": "Images__bubble.png.png",
+   "source": "Images/bubble.png",
+   "source_sha256": "4dac7d0f017ade4c3feafb9cce27247517536d13f451a98354fe00db41fbade9",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "832b09004435bfe619e2d0cd4f5dfd95",
+   "logical_w": 200,
+   "logical_h": 20,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 440,
+   "texture_h": 44,
+   "gutter": 2,
+   "cell_w": 20,
+   "cell_h": 20,
+   "cols": 10,
+   "rows": 1,
+   "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
+   "png_sha256": "514de9738d89b1be6612c7e43c06f543f893fe58fd3c74bb7518a0a0abef2c15"
+  },
+  {
+   "file": "Images__building.jpg.png",
+   "source": "Images/building.jpg",
+   "source_sha256": "2ab3948a1da550d37f0733ba8b6921a5e7693b77a369c3bc3e6c795c8d5dc1a1",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "1dffbe0d4a67aecc0b97b7db121d61ed",
+   "logical_w": 288,
+   "logical_h": 80,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 588,
+   "texture_h": 164,
+   "gutter": 2,
+   "cell_w": 96,
+   "cell_h": 80,
+   "cols": 3,
+   "rows": 1,
+   "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
+   "png_sha256": "ae45197ac8c8317d72eb6e08ac7062939fb40199bb0d598398ec70f861bae888"
+  },
+  {
+   "file": "Images__butterflygreen.png.png",
+   "source": "Images/butterflygreen.png",
+   "source_sha256": "f8c2098effddea5752d16f168be43f1d9fd5f9201328e1adff732309f8504bd8",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "39b47609f2fbe60726cafd31e865f1ce",
+   "logical_w": 100,
+   "logical_h": 125,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 216,
+   "texture_h": 270,
+   "gutter": 2,
+   "cell_w": 25,
+   "cell_h": 25,
+   "cols": 4,
+   "rows": 5,
+   "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
+   "png_sha256": "84828e9c2712fd8dc2850f448a40c1bf28fc0f146de42f70da4972181eda3777"
+  },
+  {
+   "file": "Images__bxshtBG.png.png",
+   "source": "Images/bxshtBG.png",
+   "source_sha256": "270b8f8ef7c6b34fa858d88f82ff4fba3051e901c005959f630e92417c092b2c",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "18d7f8ccc4f01f91f3e1b4fe4c5bc44a",
+   "logical_w": 800,
+   "logical_h": 600,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 1600,
+   "texture_h": 1200,
+   "gutter": 0,
+   "cell_w": 800,
+   "cell_h": 600,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "8eda4dcd24fdb65bcb9a2f99e994b7372488d52674466558e8ec417eba3a49da"
+  },
+  {
+   "file": "Images__carrying.png.png",
+   "source": "Images/carrying.png",
+   "source_sha256": "9797c22822308de709bf57e6c0eb7caa3c5b8f2b7d79a6a8766c5c57254f968c",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "6124cd8d1ac6e3d682db5287b5b00550",
+   "logical_w": 600,
+   "logical_h": 25,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 1260,
+   "texture_h": 54,
+   "gutter": 2,
+   "cell_w": 40,
+   "cell_h": 25,
+   "cols": 15,
+   "rows": 1,
+   "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
+   "png_sha256": "6b8ebe0522f522fc6b4c62ac6a9442ad82bd25ad4ca95f9e377ca2f3232476fe"
+  },
+  {
+   "file": "Images__checkmark.png.png",
+   "source": "Images/checkmark.png",
+   "source_sha256": "7fe014d841422884dad73811d5b32e6d62ec1d01cfc87fe1e86a4897c0a4c7d6",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "0d31b1d3c4e69a9f2e0480a044479516",
+   "logical_w": 32,
+   "logical_h": 32,
+   "kind": "whole",
+   "edge_unmatted": true,
+   "texture_w": 64,
+   "texture_h": 64,
+   "gutter": 0,
+   "cell_w": 32,
+   "cell_h": 32,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "f4d8852c3f58a80e157caf08a8ac8cf3f46180a4ba8e2fd18c1157995f09dfd6"
+  },
+  {
+   "file": "Images__CloudBack.png.png",
+   "source": "Images/CloudBack.png",
+   "source_sha256": "1effe0327e2d3fae8a8768c89be24b4193e9dfdd1b677166a189e60cf23bc4cf",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "0806349f5e5b03879f98d651e266a89d",
+   "logical_w": 264,
+   "logical_h": 20,
+   "kind": "whole",
+   "edge_unmatted": false,
+   "texture_w": 528,
+   "texture_h": 40,
+   "gutter": 0,
+   "cell_w": 264,
+   "cell_h": 20,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "140e4943092ae4dffe298204f8cce9e942300fe75db4973b42203eaa0eaa2ba2"
+  },
+  {
+   "file": "Images__Cloudfront.png.png",
+   "source": "Images/Cloudfront.png",
+   "source_sha256": "92613f4949a895ec989b30069e8454a03251757ffebeb08f0058a1486722d9ae",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "9dc8dd4e918dede9bb24aafa42454623",
+   "logical_w": 228,
+   "logical_h": 48,
+   "kind": "whole",
+   "edge_unmatted": false,
+   "texture_w": 456,
+   "texture_h": 96,
+   "gutter": 0,
+   "cell_w": 228,
+   "cell_h": 48,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "a6552f6a281d67859d75e345ba5ada45224126ee935a55e67f9d0bbbbc9a2638"
+  },
+  {
+   "file": "Images__CloudMiddle.png.png",
+   "source": "Images/CloudMiddle.png",
+   "source_sha256": "6cfffd42c787fd230b2b2f414aab885892ac89737e526bee35289de17185aff2",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "b07d632da345772e1b5d8ee2bc07c6e0",
+   "logical_w": 264,
+   "logical_h": 24,
+   "kind": "whole",
+   "edge_unmatted": false,
+   "texture_w": 528,
+   "texture_h": 48,
+   "gutter": 0,
+   "cell_w": 264,
+   "cell_h": 24,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "2562d9a4d4d58fb677bf1b687166774052a07c1a020f475c1046ae62ba7bf5b4"
+  },
+  {
+   "file": "Images__credits.jpg.png",
+   "source": "Images/credits.jpg",
+   "source_sha256": "8727caa621ec3e7b8089f7ebd3a63ad885e121f67886de7cd7ca5dec97997829",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "2efbde5ff48a0cd19d19c3a96d44deaa",
+   "logical_w": 639,
+   "logical_h": 472,
+   "kind": "whole",
+   "edge_unmatted": false,
+   "texture_w": 1278,
+   "texture_h": 944,
+   "gutter": 0,
+   "cell_w": 639,
+   "cell_h": 472,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "0c234526e5c235eac699b080687d8234d766d81b2fb8407a7eb39427520dd36e"
+  },
+  {
+   "file": "Images__crops_planted.png.png",
+   "source": "Images/crops_planted.png",
+   "source_sha256": "c3f373f3273e04efc14c4b0252c06bffd495bf841a6c306c89a2aa026c702c45",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "6e8f9f950ce104eebc62b02894a789e3",
+   "logical_w": 40,
+   "logical_h": 23,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 88,
+   "texture_h": 50,
+   "gutter": 2,
+   "cell_w": 20,
+   "cell_h": 23,
+   "cols": 2,
+   "rows": 1,
+   "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
+   "png_sha256": "08de990b59b6b28b0505641cb6fa722f2942bfad57303af03984df4392f41c0f"
+  },
+  {
+   "file": "Images__debris.png.png",
+   "source": "Images/debris.png",
+   "source_sha256": "e7c0cb1fd9c9e3834ddbd8b6386a8e9e06366a6bff4d38687513050b940681eb",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "1a2486b729f2b20ebd506a2c3ea31c9d",
+   "logical_w": 200,
+   "logical_h": 20,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 416,
+   "texture_h": 44,
+   "gutter": 2,
+   "cell_w": 50,
+   "cell_h": 20,
+   "cols": 4,
+   "rows": 1,
+   "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
+   "png_sha256": "6221a2f3895e8c86d31b426f3ff96b06d8900076e310b827ee6972130c5e8734"
+  },
+  {
+   "file": "Images__drum.png.png",
+   "source": "Images/drum.png",
+   "source_sha256": "ccf6951e60e967ac4d92f09d3e5c32f1c09be2cfa48ef23474fee66d2d4cc82d",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "7e40dbdb3121150958f5b35936b66948",
+   "logical_w": 23,
+   "logical_h": 34,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 46,
+   "texture_h": 68,
+   "gutter": 0,
+   "cell_w": 23,
+   "cell_h": 34,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "63a6a6172ef6260ef2d24fab74ff52ee8753141069fb9fecfc4b4a3092cbe205"
+  },
+  {
+   "file": "Images__dust2.png.png",
+   "source": "Images/dust2.png",
+   "source_sha256": "d76d2cee0971af048a08af95e7c9df5595e9fee7e843eb19146c7b18ee852432",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "9cdd47be3a642b71eabc09985daedb60",
+   "logical_w": 270,
+   "logical_h": 30,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 576,
+   "texture_h": 64,
+   "gutter": 2,
+   "cell_w": 30,
+   "cell_h": 30,
+   "cols": 9,
+   "rows": 1,
+   "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
+   "png_sha256": "5fb56b3e1bc48408e07eade99ddb5db6710282c20b5085eb640210c4fcacad76"
+  },
+  {
+   "file": "Images__empty1.png.png",
+   "source": "Images/empty1.png",
+   "source_sha256": "be951fdc711df9b237652d3eea72de0f169bfeabc1fd37861a1743a40582f238",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "16470f10cb02eb0aee51fb4e83d5e9b9",
+   "logical_w": 388,
+   "logical_h": 32,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "unused_remainder": [
+    1,
+    0
+   ],
+   "texture_w": 786,
+   "texture_h": 68,
+   "gutter": 2,
+   "cell_w": 129,
+   "cell_h": 32,
+   "cols": 3,
+   "rows": 1,
+   "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
+   "png_sha256": "9aef6c27818485ca0b96043e2ec05ebba8dc0afe1a022d371b17619bfcb04f34",
+   "note": "button: up, over, down"
+  },
+  {
+   "file": "Images__farm_after.png.png",
+   "source": "Images/farm_after.png",
+   "source_sha256": "151e07e91876969e5b28400f81fdbd22918f081e900dfc51ee39c4c0a889ae12",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "8b81371a38bb758ae7fb256c4da9ae3e",
+   "logical_w": 437,
+   "logical_h": 192,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 874,
+   "texture_h": 384,
+   "gutter": 0,
+   "cell_w": 437,
+   "cell_h": 192,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "1c8c8a2248ed5dec438ddf342b8b4456a781bc30a552570ea083afad2e4c6adf"
+  },
+  {
+   "file": "Images__farming.jpg.png",
+   "source": "Images/farming.jpg",
+   "source_sha256": "aa36b40e55e80b07930365c4ae05bbb3a1fca55bd504f10053b9958333b2da3a",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "496e68b13fcf44520c8c528f2920081f",
+   "logical_w": 288,
+   "logical_h": 80,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 588,
+   "texture_h": 164,
+   "gutter": 2,
+   "cell_w": 96,
+   "cell_h": 80,
+   "cols": 3,
+   "rows": 1,
+   "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
+   "png_sha256": "94ff42a137dee9eff8d27bded6ef82662ec0694c84906605b73412065af8acd5"
+  },
+  {
+   "file": "Images__female_actions00.png.png",
+   "source": "Images/female_actions00.png",
+   "source_sha256": "b57b002c14978c3aa7b4c8c1d8662f1341ecf68dbdf6f9e0565672a721a8d7d2",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "25dec558ae3e3c8acba392925bd9a993",
+   "logical_w": 360,
+   "logical_h": 650,
+   "kind": "grid",
+   "edge_unmatted": true,
+   "texture_w": 756,
+   "texture_h": 1340,
+   "gutter": 2,
+   "cell_w": 40,
+   "cell_h": 65,
+   "cols": 9,
+   "rows": 10,
+   "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
+   "png_sha256": "cba12e8203cd45dcf25f4ad3bd78626fc3743337ede9810ce3f8c1e144580492",
+   "note": "part of the female_actions grid (1 x 2 files)"
+  },
+  {
+   "file": "Images__female_actions01.png.png",
+   "source": "Images/female_actions01.png",
+   "source_sha256": "7a3cdbac5e81ceda3f8769db33501e12d0cbc14998dcdf91a79518081d7f5571",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "a1ff00b880ee6de00ed06e6582cd7c49",
+   "logical_w": 360,
+   "logical_h": 650,
+   "kind": "grid",
+   "edge_unmatted": true,
+   "texture_w": 756,
+   "texture_h": 1340,
+   "gutter": 2,
+   "cell_w": 40,
+   "cell_h": 65,
+   "cols": 9,
+   "rows": 10,
+   "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
+   "png_sha256": "7a76b4a2ccf266a9e57fdc3915ba077847ff8ba21d2c8e58ce63803facba0bef",
+   "note": "part of the female_actions grid (1 x 2 files)"
+  },
+  {
+   "file": "Images__female_bodies00.png.png",
+   "source": "Images/female_bodies00.png",
+   "source_sha256": "658e0a668107a01967a2422158efdb3a774477b3fb32b974828bdcda116964d0",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "386d594ff3a00c3681d759c2f6a0898a",
+   "logical_w": 640,
+   "logical_h": 650,
+   "kind": "grid",
+   "edge_unmatted": true,
+   "texture_w": 1344,
+   "texture_h": 1340,
+   "gutter": 2,
+   "cell_w": 40,
+   "cell_h": 65,
+   "cols": 16,
+   "rows": 10,
+   "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
+   "png_sha256": "911773192d82f88143ed3bc8249326e97bc93b9b525981ba6beda3c14b2a87b9",
+   "note": "part of the female_bodies grid (2 x 2 files)"
+  },
+  {
+   "file": "Images__female_bodies01.png.png",
+   "source": "Images/female_bodies01.png",
+   "source_sha256": "a652211da04bda22527582f3250bfb6110de80faaf67def090635f07c793be19",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "17f203d1a5a254860a2289949e1d8a88",
+   "logical_w": 640,
+   "logical_h": 650,
+   "kind": "grid",
+   "edge_unmatted": true,
+   "texture_w": 1344,
+   "texture_h": 1340,
+   "gutter": 2,
+   "cell_w": 40,
+   "cell_h": 65,
+   "cols": 16,
+   "rows": 10,
+   "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
+   "png_sha256": "980cf6c9160f0c7bcabfbcd9278dedbe0658d095137077a52ec36f43c8f42d6c",
+   "note": "part of the female_bodies grid (2 x 2 files)"
+  },
+  {
+   "file": "Images__female_bodies10.png.png",
+   "source": "Images/female_bodies10.png",
+   "source_sha256": "1ec7b353d46d8f366117fe256e797f005e232a716d80c662667451bb89df3029",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "aee36e898ade2c7810113345f74c0935",
+   "logical_w": 640,
+   "logical_h": 650,
+   "kind": "grid",
+   "edge_unmatted": true,
+   "texture_w": 1344,
+   "texture_h": 1340,
+   "gutter": 2,
+   "cell_w": 40,
+   "cell_h": 65,
+   "cols": 16,
+   "rows": 10,
+   "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
+   "png_sha256": "9e1f9f8aaca92c7d3c76c1f980a27439696ac20b77f3a846f188dcf94a81c9df",
+   "note": "part of the female_bodies grid (2 x 2 files)"
+  },
+  {
+   "file": "Images__female_bodies11.png.png",
+   "source": "Images/female_bodies11.png",
+   "source_sha256": "04006588e79f1d146bd870f015ce4a7e07705dd75c2b3cc86551e30bb90fecde",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "449bda7530aa8872560e40faf0f8e72b",
+   "logical_w": 640,
+   "logical_h": 650,
+   "kind": "grid",
+   "edge_unmatted": true,
+   "texture_w": 1344,
+   "texture_h": 1340,
+   "gutter": 2,
+   "cell_w": 40,
+   "cell_h": 65,
+   "cols": 16,
+   "rows": 10,
+   "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
+   "png_sha256": "17a4520e49e2504857eeeabd93ffde699dd60560c453ff96ae8b7e3a9a51301e",
+   "note": "part of the female_bodies grid (2 x 2 files)"
+  },
+  {
+   "file": "Images__female_heads.png.png",
+   "source": "Images/female_heads.png",
+   "source_sha256": "e19b5c8b8fb55266d61688fdd4ce9a23de612ebfd4601e943e102a1fc1dc2556",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "3234894c4ffea86a1c397dcb09c30d82",
+   "logical_w": 280,
+   "logical_h": 1300,
+   "kind": "grid",
+   "edge_unmatted": true,
+   "texture_w": 588,
+   "texture_h": 2680,
+   "gutter": 2,
+   "cell_w": 40,
+   "cell_h": 65,
+   "cols": 7,
+   "rows": 20,
+   "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
+   "png_sha256": "685afa8511e5cc5f643138c7113bc374f83cc948b3bb6f104339f87debe8383f"
+  },
+  {
+   "file": "Images__focus_circle.png.png",
+   "source": "Images/focus_circle.png",
+   "source_sha256": "f21462a9a2e4c381da40827573c0302af66bd987592e3fb483e165548719aabb",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "e1d37cd03f3b8079fabcd344b425ebee",
+   "logical_w": 68,
+   "logical_h": 64,
+   "kind": "whole",
+   "edge_unmatted": true,
+   "texture_w": 136,
+   "texture_h": 128,
+   "gutter": 0,
+   "cell_w": 68,
+   "cell_h": 64,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "aa1120b9055bf072fc6b107c9af9f001afedd7dd45adf0c1322ec039dcc4afac"
+  },
+  {
+   "file": "Images__food1.png.png",
+   "source": "Images/food1.png",
+   "source_sha256": "e9b3e362063db3cba695192ba74fe9a47f835ce74c4c08259b52afd399168f7a",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "542d3737dfc84f5feafbf1253a489470",
+   "logical_w": 61,
+   "logical_h": 17,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 122,
+   "texture_h": 34,
+   "gutter": 0,
+   "cell_w": 61,
+   "cell_h": 17,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "81295e876c370ec2900ed49cfa141c40525a6dbf9fd606c4fcb5a76a7b98968d"
+  },
+  {
+   "file": "Images__food2.png.png",
+   "source": "Images/food2.png",
+   "source_sha256": "d91450059c16212c917ab4fbadf795db3fd459f11a8493d91a90df4c11e63925",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "59834391a8feaf489d99c3f246057d52",
+   "logical_w": 80,
+   "logical_h": 40,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 160,
+   "texture_h": 80,
+   "gutter": 0,
+   "cell_w": 80,
+   "cell_h": 40,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "9d2acc367b922c74c6698b551be9c911190486f2da466f4f74ecf5155bceab3c"
+  },
+  {
+   "file": "Images__food3.png.png",
+   "source": "Images/food3.png",
+   "source_sha256": "3c868168a35f2f9403d4c92cd80908b505930e29b1f3769f416658efdf0de916",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "0248fe39eef8e0a4bfdd446e18070c31",
+   "logical_w": 79,
+   "logical_h": 52,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 158,
+   "texture_h": 104,
+   "gutter": 0,
+   "cell_w": 79,
+   "cell_h": 52,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "48f57ac8512a41b7d93b0c859be75d43f9ba37398dec1608eb2175758bfd2220"
+  },
+  {
+   "file": "Images__gamewin_bg.jpg.png",
+   "source": "Images/gamewin_bg.jpg",
+   "source_sha256": "233e778dd016646f005f590e389aa77f5ec3323b31ca6612fe4d4395b0bc2670",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "160fc6cd3c6b5ac6c46f56783de0612a",
+   "logical_w": 800,
+   "logical_h": 600,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 1600,
+   "texture_h": 1200,
+   "gutter": 0,
+   "cell_w": 800,
+   "cell_h": 600,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "8f8694a84ced2cadda7b0515e48c1dcc426862a7fb91fb9da0263150d43fef5c"
+  },
+  {
+   "file": "Images__garden_restored.png.png",
+   "source": "Images/garden_restored.png",
+   "source_sha256": "9313669468f39769a03ac669bddb3fdf50743f54c67fe55946e8f81a1404ba0e",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "254b0260da72dd5b4e0688d3d4409ec2",
+   "logical_w": 355,
+   "logical_h": 347,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 710,
+   "texture_h": 694,
+   "gutter": 0,
+   "cell_w": 355,
+   "cell_h": 347,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "8878f928e6a3d8af084ea8d3f7d6de11afc460a7aad8cd8fe3255eb33fb267c9"
+  },
+  {
+   "file": "Images__graveflowers.png.png",
+   "source": "Images/graveflowers.png",
+   "source_sha256": "eb046cbc2bf601156b3b97efbcdda353a4513e3fede167a1d81b56ca59cd9485",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "5c052f26998f2df29c57fec2294b818d",
+   "logical_w": 201,
+   "logical_h": 46,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 414,
+   "texture_h": 96,
+   "gutter": 2,
+   "cell_w": 67,
+   "cell_h": 46,
+   "cols": 3,
+   "rows": 1,
+   "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
+   "png_sha256": "3a144f6ba2b805e548d9c21b15672e4e9fb7153075de99f971e594165e6dc7d6"
+  },
+  {
+   "file": "Images__graves.png.png",
+   "source": "Images/graves.png",
+   "source_sha256": "ede6a8d6b1eac18efdbf5ac391ff24494f880b1a51b865de875823a66cbca352",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "fcb7ccc338c1604c887913fb5b784f7a",
+   "logical_w": 220,
+   "logical_h": 44,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 456,
+   "texture_h": 92,
+   "gutter": 2,
+   "cell_w": 55,
+   "cell_h": 44,
+   "cols": 4,
+   "rows": 1,
+   "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
+   "png_sha256": "ebaebab087e5e8aecc17a85d8a2186455cfe5c006e8efc13a10f6886757e91f3"
+  },
+  {
+   "file": "Images__GreenDlgTileGrid.png.png",
+   "source": "Images/GreenDlgTileGrid.png",
+   "source_sha256": "03723f27639f8dfe981dcefde6231fa09cee186a2f9c6703f4cd8e36000803c6",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "eabd466b9e4bf5d8f963e92f1d04bd2d",
+   "logical_w": 576,
+   "logical_h": 64,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 1188,
+   "texture_h": 132,
+   "gutter": 2,
+   "cell_w": 64,
+   "cell_h": 64,
+   "cols": 9,
+   "rows": 1,
+   "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
+   "png_sha256": "e05e3235caa13bfe0dfce893e135f9d0b1eacb765befde5359565089427b6b0c"
+  },
+  {
+   "file": "Images__hand.png.png",
+   "source": "Images/hand.png",
+   "source_sha256": "5a64429e2e208fc414ff74f7c4d7e3d8c31c373608887d67405525b78bf84f10",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "bc4761b245396871052cf3c79f570cee",
+   "logical_w": 54,
+   "logical_h": 54,
+   "kind": "whole",
+   "edge_unmatted": false,
+   "texture_w": 108,
+   "texture_h": 108,
+   "gutter": 0,
+   "cell_w": 54,
+   "cell_h": 54,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "da605c2dfbc293656d45302cfabed223bc7d147cbfd4086184584159b82a8a6a"
+  },
+  {
+   "file": "Images__hand_open.png.png",
+   "source": "Images/hand_open.png",
+   "source_sha256": "d408dec181be7dccab7642bed61f46da69854f32a40a04d97182e8b51f9c9a0e",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "ba84d7cbbaba0ddbb0be0a0f23c147da",
+   "logical_w": 54,
+   "logical_h": 54,
+   "kind": "whole",
+   "edge_unmatted": true,
+   "texture_w": 108,
+   "texture_h": 108,
+   "gutter": 0,
+   "cell_w": 54,
+   "cell_h": 54,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "2dcaaeae94bb25bd8285e5e515fe75fbca63fa56f9689fa16fb96282bc72c160"
+  },
+  {
+   "file": "Images__healthBarbulb.png.png",
+   "source": "Images/healthBarbulb.png",
+   "source_sha256": "55d6ac4c709fe74b77b0b59ed756a7f9a21c3e763b557e0e676df817fc34fa69",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "5edce855f353c9c249aaaab69e12700f",
+   "logical_w": 28,
+   "logical_h": 28,
+   "kind": "whole",
+   "edge_unmatted": false,
+   "texture_w": 56,
+   "texture_h": 56,
+   "gutter": 0,
+   "cell_w": 28,
+   "cell_h": 28,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "1968ccc4aea188408087490ca93488c7157ee5388fa9859421cd1037209756bb"
+  },
+  {
+   "file": "Images__help1.jpg.png",
+   "source": "Images/help1.jpg",
+   "source_sha256": "ee33dc224297ea53adf597d0f950b5424bb8805c929d4dd934bad39031c22386",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "a8d8dee705aebbaddf812bbd3fc2db40",
+   "logical_w": 639,
+   "logical_h": 472,
+   "kind": "whole",
+   "edge_unmatted": false,
+   "texture_w": 1278,
+   "texture_h": 944,
+   "gutter": 0,
+   "cell_w": 639,
+   "cell_h": 472,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "4ded6f9f3f4fccda10c96d49d30fad86b6318792febd6a5765b3437a82558779"
+  },
+  {
+   "file": "Images__help2.jpg.png",
+   "source": "Images/help2.jpg",
+   "source_sha256": "6eceefb86d11633c31196251da0a08602fc0e8cccc54c9dfd2f0fc2cca41063b",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "598a45cc50ab4496b995347c556a4933",
+   "logical_w": 639,
+   "logical_h": 472,
+   "kind": "whole",
+   "edge_unmatted": false,
+   "texture_w": 1278,
+   "texture_h": 944,
+   "gutter": 0,
+   "cell_w": 639,
+   "cell_h": 472,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "6395154597ae049a93e2424841573bf955e63aa09ff0249d6234c7f084bdc6b6"
+  },
+  {
+   "file": "Images__help3.jpg.png",
+   "source": "Images/help3.jpg",
+   "source_sha256": "ee26728626c23d56ff0c84b4455cca8ceea35446bbcd43f1cfef4a9eeaabec20",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "0a9af870fb4abdc776c015e1ba31a00e",
+   "logical_w": 639,
+   "logical_h": 472,
+   "kind": "whole",
+   "edge_unmatted": false,
+   "texture_w": 1278,
+   "texture_h": 944,
+   "gutter": 0,
+   "cell_w": 639,
+   "cell_h": 472,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "cb7f004ec1b767a774026d139c92786b5ba67be6a8b1b5b6e35db85b24e0f7c6"
+  },
+  {
+   "file": "Images__help4.jpg.png",
+   "source": "Images/help4.jpg",
+   "source_sha256": "62382ec41a19f16b7ebcb15a41dc196d440658017192458ea0d9f22e6a5a02e9",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "81a433714ad66f5022a0e3a3a2829320",
+   "logical_w": 639,
+   "logical_h": 472,
+   "kind": "whole",
+   "edge_unmatted": false,
+   "texture_w": 1278,
+   "texture_h": 944,
+   "gutter": 0,
+   "cell_w": 639,
+   "cell_h": 472,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "1832bd8c79a455d74da95e239ca18686217e6a013ed3af4f067f4c6113ea3e28"
+  },
+  {
+   "file": "Images__idol_uncarved.png.png",
+   "source": "Images/idol_uncarved.png",
+   "source_sha256": "457cea8611642b6639ac2871f4f267b6aa0805fff99c1d73d1a8ab1a868ebdf2",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "2fce838697b229841c44873ed2b7f4bb",
+   "logical_w": 98,
+   "logical_h": 145,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 196,
+   "texture_h": 290,
+   "gutter": 0,
+   "cell_w": 98,
+   "cell_h": 145,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "f9754851167b8353c3d04f7bd633a731c0ee750e8bdac55e6d6a6706f817ef83"
+  },
+  {
+   "file": "Images__info_button.png.png",
+   "source": "Images/info_button.png",
+   "source_sha256": "afc2e20702ed4cf4fb0a9d6ea5347f62c014a7135f08aa85cabe5f1cf198a8f9",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "45de730a07fe2bf29adfc535b986bdcf",
+   "logical_w": 112,
+   "logical_h": 28,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "unused_remainder": [
+    1,
+    0
+   ],
+   "texture_w": 234,
+   "texture_h": 60,
+   "gutter": 2,
+   "cell_w": 37,
+   "cell_h": 28,
+   "cols": 3,
+   "rows": 1,
+   "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
+   "png_sha256": "a8070baa06dc6ba6b10280f815f17836a2453bbf1db01e8511e490e201075a19",
+   "note": "button: up, over, down"
+  },
+  {
+   "file": "Images__intro1_bg.png.png",
+   "source": "Images/intro1_bg.png",
+   "source_sha256": "61c866431c26aec2f9ecff80c1b00794ba5601364dbac4be548c3fc6f807127b",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "819cf63f5acaa938a105280297459228",
+   "logical_w": 800,
+   "logical_h": 600,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 1600,
+   "texture_h": 1200,
+   "gutter": 0,
+   "cell_w": 800,
+   "cell_h": 600,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "9c0c9acde4421778e5f69722d770d0d86aaea05bf3c20c81662bf95098253c3e"
+  },
+  {
+   "file": "Images__intro2_bg.png.png",
+   "source": "Images/intro2_bg.png",
+   "source_sha256": "8a23c9a1637d71fe15edca70539d60ebdeceb0c63f2b53b14b1a4b9bfe1efc87",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "c768d540a42cad34818ffa02c533d676",
+   "logical_w": 800,
+   "logical_h": 600,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 1600,
+   "texture_h": 1200,
+   "gutter": 0,
+   "cell_w": 800,
+   "cell_h": 600,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "4279afb721d9bac7b7814dba9f28f8e747a366a4ebc4bc9a2a93987ea41989e4"
+  },
+  {
+   "file": "Images__lagoon_restored.jpg.png",
+   "source": "Images/lagoon_restored.jpg",
+   "source_sha256": "246f1a15d62b7a9af19ced14551ba03e1d3310b8dd93e3a4e44405cea445872b",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "71a51abbe2cd68b510b8adbfbb5e58eb",
+   "logical_w": 297,
+   "logical_h": 530,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 594,
+   "texture_h": 1060,
+   "gutter": 0,
+   "cell_w": 297,
+   "cell_h": 530,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "1d5c3339a4ba6134a6c03c65cb7603024377dcfa479b099b70c4ad05bbe86481"
+  },
+  {
+   "file": "Images__Lavaglow.png.png",
+   "source": "Images/Lavaglow.png",
+   "source_sha256": "9bd52ccdd7d77cdee9ad3772fb708f0ad8b18b25583f3742c1c16022fd180961",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "f2ce4a80281404f825da11da8816584c",
+   "logical_w": 152,
+   "logical_h": 268,
+   "kind": "whole",
+   "edge_unmatted": false,
+   "texture_w": 304,
+   "texture_h": 536,
+   "gutter": 0,
+   "cell_w": 152,
+   "cell_h": 268,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "ebbda9d41e661f27eca57752291bda3a1b44e86ecc5a13eeea80d25ab8f33630"
+  },
+  {
+   "file": "Images__ldwarialbold.png.png",
+   "source": "Images/ldwarialbold.png",
+   "source_sha256": "d4613634324e45943bd4056a2e8f7e358771dab6a15367c168cc4939007a66fb",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "da5b3ce25dd93511c7ecbed0a5ed51d7",
+   "logical_w": 728,
+   "logical_h": 40,
+   "kind": "glyphs",
+   "edge_unmatted": false,
+   "texture_w": 1498,
+   "texture_h": 94,
+   "gutter": 2,
+   "spacing": 1,
+   "glyphs": [
+    {
+     "code": 65,
+     "logical": [
+      4,
+      0,
+      17,
+      20
+     ],
+     "texels": [
+      2,
+      2,
+      28,
+      42
+     ],
+     "advance": 14
+    },
+    {
+     "code": 66,
+     "logical": [
+      20,
+      0,
+      32,
+      20
+     ],
+     "texels": [
+      32,
+      2,
+      56,
+      42
+     ],
+     "advance": 13
+    },
+    {
+     "code": 67,
+     "logical": [
+      34,
+      0,
+      45,
+      20
+     ],
+     "texels": [
+      60,
+      2,
+      82,
+      42
+     ],
+     "advance": 12
+    },
+    {
+     "code": 68,
+     "logical": [
+      48,
+      0,
+      60,
+      20
+     ],
+     "texels": [
+      86,
+      2,
+      110,
+      42
+     ],
+     "advance": 13
+    },
+    {
+     "code": 69,
+     "logical": [
+      62,
+      0,
+      72,
+      20
+     ],
+     "texels": [
+      114,
+      2,
+      134,
+      42
+     ],
+     "advance": 11
+    },
+    {
+     "code": 70,
+     "logical": [
+      74,
+      0,
+      83,
+      20
+     ],
+     "texels": [
+      138,
+      2,
+      156,
+      42
+     ],
+     "advance": 10
+    },
+    {
+     "code": 71,
+     "logical": [
+      84,
+      0,
+      97,
+      20
+     ],
+     "texels": [
+      160,
+      2,
+      186,
+      42
+     ],
+     "advance": 14
+    },
+    {
+     "code": 72,
+     "logical": [
+      98,
+      0,
+      109,
+      20
+     ],
+     "texels": [
+      190,
+      2,
+      212,
+      42
+     ],
+     "advance": 12
+    },
+    {
+     "code": 73,
+     "logical": [
+      110,
+      0,
+      114,
+      20
+     ],
+     "texels": [
+      216,
+      2,
+      224,
+      42
+     ],
+     "advance": 5
+    },
+    {
+     "code": 74,
+     "logical": [
+      116,
+      0,
+      125,
+      20
+     ],
+     "texels": [
+      228,
+      2,
+      246,
+      42
+     ],
+     "advance": 10
+    },
+    {
+     "code": 75,
+     "logical": [
+      126,
+      0,
+      138,
+      20
+     ],
+     "texels": [
+      250,
+      2,
+      274,
+      42
+     ],
+     "advance": 13
+    },
+    {
+     "code": 76,
+     "logical": [
+      140,
+      0,
+      150,
+      20
+     ],
+     "texels": [
+      278,
+      2,
+      298,
+      42
+     ],
+     "advance": 11
+    },
+    {
+     "code": 77,
+     "logical": [
+      152,
+      0,
+      166,
+      20
+     ],
+     "texels": [
+      302,
+      2,
+      330,
+      42
+     ],
+     "advance": 15
+    },
+    {
+     "code": 78,
+     "logical": [
+      168,
+      0,
+      179,
+      20
+     ],
+     "texels": [
+      334,
+      2,
+      356,
+      42
+     ],
+     "advance": 12
+    },
+    {
+     "code": 79,
+     "logical": [
+      180,
+      0,
+      193,
+      20
+     ],
+     "texels": [
+      360,
+      2,
+      386,
+      42
+     ],
+     "advance": 14
+    },
+    {
+     "code": 80,
+     "logical": [
+      194,
+      0,
+      204,
+      20
+     ],
+     "texels": [
+      390,
+      2,
+      410,
+      42
+     ],
+     "advance": 11
+    },
+    {
+     "code": 81,
+     "logical": [
+      206,
+      0,
+      220,
+      20
+     ],
+     "texels": [
+      414,
+      2,
+      442,
+      42
+     ],
+     "advance": 15
+    },
+    {
+     "code": 82,
+     "logical": [
+      222,
+      0,
+      235,
+      20
+     ],
+     "texels": [
+      446,
+      2,
+      472,
+      42
+     ],
+     "advance": 14
+    },
+    {
+     "code": 83,
+     "logical": [
+      236,
+      0,
+      247,
+      20
+     ],
+     "texels": [
+      476,
+      2,
+      498,
+      42
+     ],
+     "advance": 12
+    },
+    {
+     "code": 84,
+     "logical": [
+      248,
+      0,
+      258,
+      20
+     ],
+     "texels": [
+      502,
+      2,
+      522,
+      42
+     ],
+     "advance": 11
+    },
+    {
+     "code": 85,
+     "logical": [
+      260,
+      0,
+      272,
+      20
+     ],
+     "texels": [
+      526,
+      2,
+      550,
+      42
+     ],
+     "advance": 13
+    },
+    {
+     "code": 86,
+     "logical": [
+      274,
+      0,
+      287,
+      20
+     ],
+     "texels": [
+      554,
+      2,
+      580,
+      42
+     ],
+     "advance": 14
+    },
+    {
+     "code": 87,
+     "logical": [
+      288,
+      0,
+      305,
+      20
+     ],
+     "texels": [
+      584,
+      2,
+      618,
+      42
+     ],
+     "advance": 18
+    },
+    {
+     "code": 88,
+     "logical": [
+      306,
+      0,
+      318,
+      20
+     ],
+     "texels": [
+      622,
+      2,
+      646,
+      42
+     ],
+     "advance": 13
+    },
+    {
+     "code": 89,
+     "logical": [
+      320,
+      0,
+      332,
+      20
+     ],
+     "texels": [
+      650,
+      2,
+      674,
+      42
+     ],
+     "advance": 13
+    },
+    {
+     "code": 90,
+     "logical": [
+      334,
+      0,
+      346,
+      20
+     ],
+     "texels": [
+      678,
+      2,
+      702,
+      42
+     ],
+     "advance": 13
+    },
+    {
+     "code": 97,
+     "logical": [
+      348,
+      0,
+      357,
+      20
+     ],
+     "texels": [
+      706,
+      2,
+      724,
+      42
+     ],
+     "advance": 10
+    },
+    {
+     "code": 98,
+     "logical": [
+      358,
+      0,
+      368,
+      20
+     ],
+     "texels": [
+      728,
+      2,
+      748,
+      42
+     ],
+     "advance": 11
+    },
+    {
+     "code": 99,
+     "logical": [
+      370,
+      0,
+      379,
+      20
+     ],
+     "texels": [
+      752,
+      2,
+      770,
+      42
+     ],
+     "advance": 10
+    },
+    {
+     "code": 100,
+     "logical": [
+      380,
+      0,
+      390,
+      20
+     ],
+     "texels": [
+      774,
+      2,
+      794,
+      42
+     ],
+     "advance": 11
+    },
+    {
+     "code": 101,
+     "logical": [
+      392,
+      0,
+      401,
+      20
+     ],
+     "texels": [
+      798,
+      2,
+      816,
+      42
+     ],
+     "advance": 10
+    },
+    {
+     "code": 102,
+     "logical": [
+      402,
+      0,
+      409,
+      20
+     ],
+     "texels": [
+      820,
+      2,
+      834,
+      42
+     ],
+     "advance": 8
+    },
+    {
+     "code": 103,
+     "logical": [
+      410,
+      0,
+      420,
+      20
+     ],
+     "texels": [
+      838,
+      2,
+      858,
+      42
+     ],
+     "advance": 11
+    },
+    {
+     "code": 104,
+     "logical": [
+      422,
+      0,
+      431,
+      20
+     ],
+     "texels": [
+      862,
+      2,
+      880,
+      42
+     ],
+     "advance": 10
+    },
+    {
+     "code": 105,
+     "logical": [
+      432,
+      0,
+      435,
+      20
+     ],
+     "texels": [
+      884,
+      2,
+      890,
+      42
+     ],
+     "advance": 4
+    },
+    {
+     "code": 106,
+     "logical": [
+      436,
+      0,
+      441,
+      20
+     ],
+     "texels": [
+      894,
+      2,
+      904,
+      42
+     ],
+     "advance": 6
+    },
+    {
+     "code": 107,
+     "logical": [
+      442,
+      0,
+      452,
+      20
+     ],
+     "texels": [
+      908,
+      2,
+      928,
+      42
+     ],
+     "advance": 11
+    },
+    {
+     "code": 108,
+     "logical": [
+      454,
+      0,
+      458,
+      20
+     ],
+     "texels": [
+      932,
+      2,
+      940,
+      42
+     ],
+     "advance": 5
+    },
+    {
+     "code": 109,
+     "logical": [
+      460,
+      0,
+      475,
+      20
+     ],
+     "texels": [
+      944,
+      2,
+      974,
+      42
+     ],
+     "advance": 16
+    },
+    {
+     "code": 110,
+     "logical": [
+      476,
+      0,
+      485,
+      20
+     ],
+     "texels": [
+      978,
+      2,
+      996,
+      42
+     ],
+     "advance": 10
+    },
+    {
+     "code": 111,
+     "logical": [
+      486,
+      0,
+      496,
+      20
+     ],
+     "texels": [
+      1000,
+      2,
+      1020,
+      42
+     ],
+     "advance": 11
+    },
+    {
+     "code": 112,
+     "logical": [
+      498,
+      0,
+      508,
+      20
+     ],
+     "texels": [
+      1024,
+      2,
+      1044,
+      42
+     ],
+     "advance": 11
+    },
+    {
+     "code": 113,
+     "logical": [
+      510,
+      0,
+      520,
+      20
+     ],
+     "texels": [
+      1048,
+      2,
+      1068,
+      42
+     ],
+     "advance": 11
+    },
+    {
+     "code": 114,
+     "logical": [
+      522,
+      0,
+      528,
+      20
+     ],
+     "texels": [
+      1072,
+      2,
+      1084,
+      42
+     ],
+     "advance": 7
+    },
+    {
+     "code": 115,
+     "logical": [
+      530,
+      0,
+      539,
+      20
+     ],
+     "texels": [
+      1088,
+      2,
+      1106,
+      42
+     ],
+     "advance": 10
+    },
+    {
+     "code": 116,
+     "logical": [
+      540,
+      0,
+      547,
+      20
+     ],
+     "texels": [
+      1110,
+      2,
+      1124,
+      42
+     ],
+     "advance": 8
+    },
+    {
+     "code": 117,
+     "logical": [
+      548,
+      0,
+      558,
+      20
+     ],
+     "texels": [
+      1128,
+      2,
+      1148,
+      42
+     ],
+     "advance": 11
+    },
+    {
+     "code": 118,
+     "logical": [
+      560,
+      0,
+      570,
+      20
+     ],
+     "texels": [
+      1152,
+      2,
+      1172,
+      42
+     ],
+     "advance": 11
+    },
+    {
+     "code": 119,
+     "logical": [
+      572,
+      0,
+      586,
+      20
+     ],
+     "texels": [
+      1176,
+      2,
+      1204,
+      42
+     ],
+     "advance": 15
+    },
+    {
+     "code": 120,
+     "logical": [
+      588,
+      0,
+      598,
+      20
+     ],
+     "texels": [
+      1208,
+      2,
+      1228,
+      42
+     ],
+     "advance": 11
+    },
+    {
+     "code": 121,
+     "logical": [
+      600,
+      0,
+      609,
+      20
+     ],
+     "texels": [
+      1232,
+      2,
+      1250,
+      42
+     ],
+     "advance": 10
+    },
+    {
+     "code": 122,
+     "logical": [
+      610,
+      0,
+      619,
+      20
+     ],
+     "texels": [
+      1254,
+      2,
+      1272,
+      42
+     ],
+     "advance": 10
+    },
+    {
+     "code": 48,
+     "logical": [
+      622,
+      0,
+      631,
+      20
+     ],
+     "texels": [
+      1276,
+      2,
+      1294,
+      42
+     ],
+     "advance": 10
+    },
+    {
+     "code": 49,
+     "logical": [
+      632,
+      0,
+      639,
+      20
+     ],
+     "texels": [
+      1298,
+      2,
+      1312,
+      42
+     ],
+     "advance": 8
+    },
+    {
+     "code": 50,
+     "logical": [
+      640,
+      0,
+      649,
+      20
+     ],
+     "texels": [
+      1316,
+      2,
+      1334,
+      42
+     ],
+     "advance": 10
+    },
+    {
+     "code": 51,
+     "logical": [
+      650,
+      0,
+      660,
+      20
+     ],
+     "texels": [
+      1338,
+      2,
+      1358,
+      42
+     ],
+     "advance": 11
+    },
+    {
+     "code": 52,
+     "logical": [
+      662,
+      0,
+      672,
+      20
+     ],
+     "texels": [
+      1362,
+      2,
+      1382,
+      42
+     ],
+     "advance": 11
+    },
+    {
+     "code": 53,
+     "logical": [
+      674,
+      0,
+      684,
+      20
+     ],
+     "texels": [
+      1386,
+      2,
+      1406,
+      42
+     ],
+     "advance": 11
+    },
+    {
+     "code": 54,
+     "logical": [
+      686,
+      0,
+      695,
+      20
+     ],
+     "texels": [
+      1410,
+      2,
+      1428,
+      42
+     ],
+     "advance": 10
+    },
+    {
+     "code": 55,
+     "logical": [
+      696,
+      0,
+      705,
+      20
+     ],
+     "texels": [
+      1432,
+      2,
+      1450,
+      42
+     ],
+     "advance": 10
+    },
+    {
+     "code": 56,
+     "logical": [
+      706,
+      0,
+      716,
+      20
+     ],
+     "texels": [
+      1454,
+      2,
+      1474,
+      42
+     ],
+     "advance": 11
+    },
+    {
+     "code": 57,
+     "logical": [
+      718,
+      0,
+      727,
+      20
+     ],
+     "texels": [
+      1478,
+      2,
+      1496,
+      42
+     ],
+     "advance": 10
+    },
+    {
+     "code": 32,
+     "logical": [
+      610,
+      19,
+      616,
+      20
+     ],
+     "texels": [
+      2,
+      46,
+      14,
+      48
+     ],
+     "advance": 7
+    },
+    {
+     "code": 33,
+     "logical": [
+      0,
+      20,
+      4,
+      40
+     ],
+     "texels": [
+      2,
+      52,
+      10,
+      92
+     ],
+     "advance": 5
+    },
+    {
+     "code": 39,
+     "logical": [
+      6,
+      20,
+      10,
+      40
+     ],
+     "texels": [
+      14,
+      52,
+      22,
+      92
+     ],
+     "advance": 5
+    },
+    {
+     "code": 34,
+     "logical": [
+      12,
+      20,
+      20,
+      40
+     ],
+     "texels": [
+      26,
+      52,
+      42,
+      92
+     ],
+     "advance": 9
+    },
+    {
+     "code": 44,
+     "logical": [
+      22,
+      20,
+      25,
+      40
+     ],
+     "texels": [
+      46,
+      52,
+      52,
+      92
+     ],
+     "advance": 4
+    },
+    {
+     "code": 46,
+     "logical": [
+      26,
+      20,
+      29,
+      40
+     ],
+     "texels": [
+      56,
+      52,
+      62,
+      92
+     ],
+     "advance": 4
+    },
+    {
+     "code": 63,
+     "logical": [
+      30,
+      20,
+      40,
+      40
+     ],
+     "texels": [
+      66,
+      52,
+      86,
+      92
+     ],
+     "advance": 11
+    },
+    {
+     "code": 47,
+     "logical": [
+      41,
+      20,
+      51,
+      40
+     ],
+     "texels": [
+      90,
+      52,
+      110,
+      92
+     ],
+     "advance": 11
+    },
+    {
+     "code": 96,
+     "logical": [
+      52,
+      20,
+      55,
+      40
+     ],
+     "texels": [
+      114,
+      52,
+      120,
+      92
+     ],
+     "advance": 4
+    },
+    {
+     "code": 58,
+     "logical": [
+      56,
+      20,
+      60,
+      40
+     ],
+     "texels": [
+      124,
+      52,
+      132,
+      92
+     ],
+     "advance": 5
+    },
+    {
+     "code": 45,
+     "logical": [
+      61,
+      20,
+      66,
+      40
+     ],
+     "texels": [
+      136,
+      52,
+      146,
+      92
+     ],
+     "advance": 6
+    }
+   ],
+   "mapping": "glyph logical box -> its 'texels' box (k times its size, gutter around it); advance and line layout stay logical",
+   "png_sha256": "d114ee6609b3baba31a8646c9466614952c5b9f30d4e567b174e08bbb5da772a",
+   "note": "bitmap font"
+  },
+  {
+   "file": "Images__ldwBurweed27.png.png",
+   "source": "Images/ldwBurweed27.png",
+   "source_sha256": "64a09c2879ec59af42571ae8574723ffb2d8400e3bba8dda8db4752e0269083e",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "c9ee5164452aa73220c302d8a9f53f88",
+   "logical_w": 793,
+   "logical_h": 54,
+   "kind": "glyphs",
+   "edge_unmatted": false,
+   "texture_w": 1628,
+   "texture_h": 122,
+   "gutter": 2,
+   "spacing": 0,
+   "glyphs": [
+    {
+     "code": 65,
+     "logical": [
+      0,
+      0,
+      18,
+      27
+     ],
+     "texels": [
+      2,
+      2,
+      38,
+      56
+     ],
+     "advance": 18
+    },
+    {
+     "code": 66,
+     "logical": [
+      20,
+      0,
+      33,
+      27
+     ],
+     "texels": [
+      42,
+      2,
+      68,
+      56
+     ],
+     "advance": 13
+    },
+    {
+     "code": 67,
+     "logical": [
+      34,
+      0,
+      46,
+      27
+     ],
+     "texels": [
+      72,
+      2,
+      96,
+      56
+     ],
+     "advance": 12
+    },
+    {
+     "code": 68,
+     "logical": [
+      48,
+      0,
+      61,
+      27
+     ],
+     "texels": [
+      100,
+      2,
+      126,
+      56
+     ],
+     "advance": 13
+    },
+    {
+     "code": 69,
+     "logical": [
+      62,
+      0,
+      73,
+      27
+     ],
+     "texels": [
+      130,
+      2,
+      152,
+      56
+     ],
+     "advance": 11
+    },
+    {
+     "code": 70,
+     "logical": [
+      74,
+      0,
+      85,
+      27
+     ],
+     "texels": [
+      156,
+      2,
+      178,
+      56
+     ],
+     "advance": 11
+    },
+    {
+     "code": 71,
+     "logical": [
+      86,
+      0,
+      100,
+      27
+     ],
+     "texels": [
+      182,
+      2,
+      210,
+      56
+     ],
+     "advance": 14
+    },
+    {
+     "code": 72,
+     "logical": [
+      102,
+      0,
+      118,
+      27
+     ],
+     "texels": [
+      214,
+      2,
+      246,
+      56
+     ],
+     "advance": 16
+    },
+    {
+     "code": 73,
+     "logical": [
+      120,
+      0,
+      128,
+      27
+     ],
+     "texels": [
+      250,
+      2,
+      266,
+      56
+     ],
+     "advance": 8
+    },
+    {
+     "code": 74,
+     "logical": [
+      130,
+      0,
+      140,
+      27
+     ],
+     "texels": [
+      270,
+      2,
+      290,
+      56
+     ],
+     "advance": 10
+    },
+    {
+     "code": 75,
+     "logical": [
+      142,
+      0,
+      155,
+      27
+     ],
+     "texels": [
+      294,
+      2,
+      320,
+      56
+     ],
+     "advance": 13
+    },
+    {
+     "code": 76,
+     "logical": [
+      156,
+      0,
+      168,
+      27
+     ],
+     "texels": [
+      324,
+      2,
+      348,
+      56
+     ],
+     "advance": 12
+    },
+    {
+     "code": 77,
+     "logical": [
+      170,
+      0,
+      192,
+      27
+     ],
+     "texels": [
+      352,
+      2,
+      396,
+      56
+     ],
+     "advance": 22
+    },
+    {
+     "code": 78,
+     "logical": [
+      194,
+      0,
+      211,
+      27
+     ],
+     "texels": [
+      400,
+      2,
+      434,
+      56
+     ],
+     "advance": 17
+    },
+    {
+     "code": 79,
+     "logical": [
+      212,
+      0,
+      225,
+      27
+     ],
+     "texels": [
+      438,
+      2,
+      464,
+      56
+     ],
+     "advance": 13
+    },
+    {
+     "code": 80,
+     "logical": [
+      226,
+      0,
+      240,
+      27
+     ],
+     "texels": [
+      468,
+      2,
+      496,
+      56
+     ],
+     "advance": 14
+    },
+    {
+     "code": 81,
+     "logical": [
+      242,
+      0,
+      256,
+      27
+     ],
+     "texels": [
+      500,
+      2,
+      528,
+      56
+     ],
+     "advance": 14
+    },
+    {
+     "code": 82,
+     "logical": [
+      258,
+      0,
+      274,
+      27
+     ],
+     "texels": [
+      532,
+      2,
+      564,
+      56
+     ],
+     "advance": 16
+    },
+    {
+     "code": 83,
+     "logical": [
+      276,
+      0,
+      288,
+      27
+     ],
+     "texels": [
+      568,
+      2,
+      592,
+      56
+     ],
+     "advance": 12
+    },
+    {
+     "code": 84,
+     "logical": [
+      290,
+      0,
+      306,
+      27
+     ],
+     "texels": [
+      596,
+      2,
+      628,
+      56
+     ],
+     "advance": 16
+    },
+    {
+     "code": 85,
+     "logical": [
+      308,
+      0,
+      324,
+      27
+     ],
+     "texels": [
+      632,
+      2,
+      664,
+      56
+     ],
+     "advance": 16
+    },
+    {
+     "code": 86,
+     "logical": [
+      326,
+      0,
+      344,
+      27
+     ],
+     "texels": [
+      668,
+      2,
+      704,
+      56
+     ],
+     "advance": 18
+    },
+    {
+     "code": 87,
+     "logical": [
+      346,
+      0,
+      371,
+      27
+     ],
+     "texels": [
+      708,
+      2,
+      758,
+      56
+     ],
+     "advance": 25
+    },
+    {
+     "code": 88,
+     "logical": [
+      372,
+      0,
+      387,
+      27
+     ],
+     "texels": [
+      762,
+      2,
+      792,
+      56
+     ],
+     "advance": 15
+    },
+    {
+     "code": 89,
+     "logical": [
+      388,
+      0,
+      403,
+      27
+     ],
+     "texels": [
+      796,
+      2,
+      826,
+      56
+     ],
+     "advance": 15
+    },
+    {
+     "code": 90,
+     "logical": [
+      404,
+      0,
+      419,
+      27
+     ],
+     "texels": [
+      830,
+      2,
+      860,
+      56
+     ],
+     "advance": 15
+    },
+    {
+     "code": 97,
+     "logical": [
+      422,
+      0,
+      432,
+      27
+     ],
+     "texels": [
+      864,
+      2,
+      884,
+      56
+     ],
+     "advance": 10
+    },
+    {
+     "code": 98,
+     "logical": [
+      434,
+      0,
+      447,
+      27
+     ],
+     "texels": [
+      888,
+      2,
+      914,
+      56
+     ],
+     "advance": 13
+    },
+    {
+     "code": 99,
+     "logical": [
+      448,
+      0,
+      457,
+      27
+     ],
+     "texels": [
+      918,
+      2,
+      936,
+      56
+     ],
+     "advance": 9
+    },
+    {
+     "code": 100,
+     "logical": [
+      458,
+      0,
+      470,
+      27
+     ],
+     "texels": [
+      940,
+      2,
+      964,
+      56
+     ],
+     "advance": 12
+    },
+    {
+     "code": 101,
+     "logical": [
+      472,
+      0,
+      483,
+      27
+     ],
+     "texels": [
+      968,
+      2,
+      990,
+      56
+     ],
+     "advance": 11
+    },
+    {
+     "code": 102,
+     "logical": [
+      484,
+      0,
+      493,
+      27
+     ],
+     "texels": [
+      994,
+      2,
+      1012,
+      56
+     ],
+     "advance": 9
+    },
+    {
+     "code": 103,
+     "logical": [
+      494,
+      0,
+      506,
+      27
+     ],
+     "texels": [
+      1016,
+      2,
+      1040,
+      56
+     ],
+     "advance": 12
+    },
+    {
+     "code": 104,
+     "logical": [
+      508,
+      0,
+      520,
+      27
+     ],
+     "texels": [
+      1044,
+      2,
+      1068,
+      56
+     ],
+     "advance": 12
+    },
+    {
+     "code": 105,
+     "logical": [
+      522,
+      0,
+      527,
+      27
+     ],
+     "texels": [
+      1072,
+      2,
+      1082,
+      56
+     ],
+     "advance": 5
+    },
+    {
+     "code": 106,
+     "logical": [
+      528,
+      0,
+      535,
+      27
+     ],
+     "texels": [
+      1086,
+      2,
+      1100,
+      56
+     ],
+     "advance": 7
+    },
+    {
+     "code": 107,
+     "logical": [
+      536,
+      0,
+      547,
+      27
+     ],
+     "texels": [
+      1104,
+      2,
+      1126,
+      56
+     ],
+     "advance": 11
+    },
+    {
+     "code": 108,
+     "logical": [
+      550,
+      0,
+      556,
+      27
+     ],
+     "texels": [
+      1130,
+      2,
+      1142,
+      56
+     ],
+     "advance": 6
+    },
+    {
+     "code": 109,
+     "logical": [
+      558,
+      0,
+      580,
+      27
+     ],
+     "texels": [
+      1146,
+      2,
+      1190,
+      56
+     ],
+     "advance": 22
+    },
+    {
+     "code": 110,
+     "logical": [
+      582,
+      0,
+      596,
+      27
+     ],
+     "texels": [
+      1194,
+      2,
+      1222,
+      56
+     ],
+     "advance": 14
+    },
+    {
+     "code": 111,
+     "logical": [
+      598,
+      0,
+      610,
+      27
+     ],
+     "texels": [
+      1226,
+      2,
+      1250,
+      56
+     ],
+     "advance": 12
+    },
+    {
+     "code": 112,
+     "logical": [
+      612,
+      0,
+      625,
+      27
+     ],
+     "texels": [
+      1254,
+      2,
+      1280,
+      56
+     ],
+     "advance": 13
+    },
+    {
+     "code": 113,
+     "logical": [
+      626,
+      0,
+      638,
+      27
+     ],
+     "texels": [
+      1284,
+      2,
+      1308,
+      56
+     ],
+     "advance": 12
+    },
+    {
+     "code": 114,
+     "logical": [
+      640,
+      0,
+      649,
+      27
+     ],
+     "texels": [
+      1312,
+      2,
+      1330,
+      56
+     ],
+     "advance": 9
+    },
+    {
+     "code": 115,
+     "logical": [
+      650,
+      0,
+      659,
+      27
+     ],
+     "texels": [
+      1334,
+      2,
+      1352,
+      56
+     ],
+     "advance": 9
+    },
+    {
+     "code": 116,
+     "logical": [
+      660,
+      0,
+      670,
+      27
+     ],
+     "texels": [
+      1356,
+      2,
+      1376,
+      56
+     ],
+     "advance": 10
+    },
+    {
+     "code": 117,
+     "logical": [
+      672,
+      0,
+      686,
+      27
+     ],
+     "texels": [
+      1380,
+      2,
+      1408,
+      56
+     ],
+     "advance": 14
+    },
+    {
+     "code": 118,
+     "logical": [
+      688,
+      0,
+      703,
+      27
+     ],
+     "texels": [
+      1412,
+      2,
+      1442,
+      56
+     ],
+     "advance": 15
+    },
+    {
+     "code": 119,
+     "logical": [
+      704,
+      0,
+      726,
+      27
+     ],
+     "texels": [
+      1446,
+      2,
+      1490,
+      56
+     ],
+     "advance": 22
+    },
+    {
+     "code": 120,
+     "logical": [
+      728,
+      0,
+      740,
+      27
+     ],
+     "texels": [
+      1494,
+      2,
+      1518,
+      56
+     ],
+     "advance": 12
+    },
+    {
+     "code": 121,
+     "logical": [
+      742,
+      0,
+      758,
+      27
+     ],
+     "texels": [
+      1522,
+      2,
+      1554,
+      56
+     ],
+     "advance": 16
+    },
+    {
+     "code": 122,
+     "logical": [
+      760,
+      0,
+      771,
+      27
+     ],
+     "texels": [
+      1558,
+      2,
+      1580,
+      56
+     ],
+     "advance": 11
+    },
+    {
+     "code": 48,
+     "logical": [
+      772,
+      0,
+      784,
+      27
+     ],
+     "texels": [
+      1584,
+      2,
+      1608,
+      56
+     ],
+     "advance": 12
+    },
+    {
+     "code": 49,
+     "logical": [
+      786,
+      0,
+      793,
+      27
+     ],
+     "texels": [
+      1612,
+      2,
+      1626,
+      56
+     ],
+     "advance": 7
+    },
+    {
+     "code": 32,
+     "logical": [
+      760,
+      26,
+      771,
+      27
+     ],
+     "texels": [
+      2,
+      60,
+      24,
+      62
+     ],
+     "advance": 11
+    },
+    {
+     "code": 50,
+     "logical": [
+      0,
+      27,
+      11,
+      54
+     ],
+     "texels": [
+      2,
+      66,
+      24,
+      120
+     ],
+     "advance": 11
+    },
+    {
+     "code": 51,
+     "logical": [
+      13,
+      27,
+      23,
+      54
+     ],
+     "texels": [
+      28,
+      66,
+      48,
+      120
+     ],
+     "advance": 10
+    },
+    {
+     "code": 52,
+     "logical": [
+      25,
+      27,
+      38,
+      54
+     ],
+     "texels": [
+      52,
+      66,
+      78,
+      120
+     ],
+     "advance": 13
+    },
+    {
+     "code": 53,
+     "logical": [
+      39,
+      27,
+      50,
+      54
+     ],
+     "texels": [
+      82,
+      66,
+      104,
+      120
+     ],
+     "advance": 11
+    },
+    {
+     "code": 54,
+     "logical": [
+      51,
+      27,
+      62,
+      54
+     ],
+     "texels": [
+      108,
+      66,
+      130,
+      120
+     ],
+     "advance": 11
+    },
+    {
+     "code": 55,
+     "logical": [
+      63,
+      27,
+      75,
+      54
+     ],
+     "texels": [
+      134,
+      66,
+      158,
+      120
+     ],
+     "advance": 12
+    },
+    {
+     "code": 56,
+     "logical": [
+      77,
+      27,
+      88,
+      54
+     ],
+     "texels": [
+      162,
+      66,
+      184,
+      120
+     ],
+     "advance": 11
+    },
+    {
+     "code": 57,
+     "logical": [
+      89,
+      27,
+      100,
+      54
+     ],
+     "texels": [
+      188,
+      66,
+      210,
+      120
+     ],
+     "advance": 11
+    },
+    {
+     "code": 33,
+     "logical": [
+      101,
+      27,
+      107,
+      54
+     ],
+     "texels": [
+      214,
+      66,
+      226,
+      120
+     ],
+     "advance": 6
+    },
+    {
+     "code": 39,
+     "logical": [
+      109,
+      27,
+      113,
+      54
+     ],
+     "texels": [
+      230,
+      66,
+      238,
+      120
+     ],
+     "advance": 4
+    },
+    {
+     "code": 34,
+     "logical": [
+      117,
+      27,
+      125,
+      54
+     ],
+     "texels": [
+      242,
+      66,
+      258,
+      120
+     ],
+     "advance": 8
+    },
+    {
+     "code": 44,
+     "logical": [
+      127,
+      27,
+      133,
+      54
+     ],
+     "texels": [
+      262,
+      66,
+      274,
+      120
+     ],
+     "advance": 6
+    },
+    {
+     "code": 46,
+     "logical": [
+      135,
+      27,
+      138,
+      54
+     ],
+     "texels": [
+      278,
+      66,
+      284,
+      120
+     ],
+     "advance": 3
+    },
+    {
+     "code": 63,
+     "logical": [
+      139,
+      27,
+      149,
+      54
+     ],
+     "texels": [
+      288,
+      66,
+      308,
+      120
+     ],
+     "advance": 10
+    },
+    {
+     "code": 47,
+     "logical": [
+      150,
+      27,
+      159,
+      54
+     ],
+     "texels": [
+      312,
+      66,
+      330,
+      120
+     ],
+     "advance": 9
+    },
+    {
+     "code": 96,
+     "logical": [
+      160,
+      27,
+      163,
+      54
+     ],
+     "texels": [
+      334,
+      66,
+      340,
+      120
+     ],
+     "advance": 3
+    },
+    {
+     "code": 58,
+     "logical": [
+      164,
+      27,
+      167,
+      54
+     ],
+     "texels": [
+      344,
+      66,
+      350,
+      120
+     ],
+     "advance": 3
+    },
+    {
+     "code": 45,
+     "logical": [
+      168,
+      27,
+      174,
+      54
+     ],
+     "texels": [
+      354,
+      66,
+      366,
+      120
+     ],
+     "advance": 6
+    }
+   ],
+   "mapping": "glyph logical box -> its 'texels' box (k times its size, gutter around it); advance and line layout stay logical",
+   "png_sha256": "c4ee426db5f141468d0990d4c6212d717287ef6b25d3317623eb98a73d9f7fb0",
+   "note": "bitmap font"
+  },
+  {
+   "file": "Images__ldwLogo.png.png",
+   "source": "Images/ldwLogo.png",
+   "source_sha256": "f84f928cfe304b1f7ca60506f58c458dbe7ef0ac83c58748291c482c38fa8a95",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "5c7742700e6734781b45b53d9bb4273d",
+   "logical_w": 168,
+   "logical_h": 178,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 336,
+   "texture_h": 356,
+   "gutter": 0,
+   "cell_w": 168,
+   "cell_h": 178,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "c442e0413f1d27a4e22f44c87ac78fe5a53add905ecffdc0a9d61ddcac083fb6"
+  },
+  {
+   "file": "Images__leftarrow.png.png",
+   "source": "Images/leftarrow.png",
+   "source_sha256": "4537fdc1cbe69fc957f28f2fa4109b8f79e79a4dc91065c97f0aea15d15d7fb9",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "9b92856578dfc5eb77ab74e67b412a48",
+   "logical_w": 120,
+   "logical_h": 36,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 252,
+   "texture_h": 76,
+   "gutter": 2,
+   "cell_w": 40,
+   "cell_h": 36,
+   "cols": 3,
+   "rows": 1,
+   "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
+   "png_sha256": "cd3cb79ea5ea919836344736ceb568f71591bbaa0376e15da53067a39743be22",
+   "note": "button: up, over, down"
+  },
+  {
+   "file": "Images__LoadColor.png.png",
+   "source": "Images/LoadColor.png",
+   "source_sha256": "3ddb3c2f5783fbe46f4fc2b44ba7e5da8fe4519e241aba6a75e263b6d0054f9a",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "7d8c8b05a289536cfb6f292a29be3b63",
+   "logical_w": 8,
+   "logical_h": 30,
+   "kind": "whole",
+   "edge_unmatted": false,
+   "texture_w": 16,
+   "texture_h": 60,
+   "gutter": 0,
+   "cell_w": 8,
+   "cell_h": 30,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "e7b4bfd07c35998b3de4c9d9770346962e8c6a22017533101f227210c26ce984"
+  },
+  {
+   "file": "Images__logo1.png.png",
+   "source": "Images/logo1.png",
+   "source_sha256": "3fac4f0a04d91bf88847f27fa04dce2793c5764f2d9e6b17cbdf245d23f65665",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "336ca9f4e6c3af1daec711b85376cea3",
+   "logical_w": 300,
+   "logical_h": 172,
+   "kind": "grid",
+   "edge_unmatted": true,
+   "texture_w": 600,
+   "texture_h": 344,
+   "gutter": 0,
+   "cell_w": 300,
+   "cell_h": 172,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "1b329af0db97deb0ce98d1bc9359b439a377cd55f386d67b1da4d0d935c67bfc"
+  },
+  {
+   "file": "Images__main_BG.png.png",
+   "source": "Images/main_BG.png",
+   "source_sha256": "b56dfa253f606dbdd85ef9399265ec0b3c49410cf9da7b5ac26542417f5a393c",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "71d21499dd9c42aa5c4eefc008f94822",
+   "logical_w": 800,
+   "logical_h": 600,
+   "kind": "whole",
+   "edge_unmatted": false,
+   "texture_w": 1600,
+   "texture_h": 1200,
+   "gutter": 0,
+   "cell_w": 800,
+   "cell_h": 600,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "f72479f261fc32d95d1ef372ac9aac09e5ae9f7c8463426a612aec694b644cda"
+  },
+  {
+   "file": "Images__main_detail_button.png.png",
+   "source": "Images/main_detail_button.png",
+   "source_sha256": "ef21dafa62f8c0ab61f00ebfc5198604c9059c81921224bc51017a6b4247fbc0",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "c0b7ed0d5479cafbf9d8f8f8657b1409",
+   "logical_w": 345,
+   "logical_h": 52,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 702,
+   "texture_h": 108,
+   "gutter": 2,
+   "cell_w": 115,
+   "cell_h": 52,
+   "cols": 3,
+   "rows": 1,
+   "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
+   "png_sha256": "6c684cfc39f4c0479926ec0cef72db2c962ac364a1230aa187f2df67e6eeba0b",
+   "note": "button: up, over, down"
+  },
+  {
+   "file": "Images__main_wide_button2.png.png",
+   "source": "Images/main_wide_button2.png",
+   "source_sha256": "09d29bb5075051cfc63cf7a7cd3c900367387817d4a95f9ea2fb5d9ca327c8a0",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "18613a5db1f7956ed6ffb0f6eaed1c54",
+   "logical_w": 388,
+   "logical_h": 32,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "unused_remainder": [
+    1,
+    0
+   ],
+   "texture_w": 786,
+   "texture_h": 68,
+   "gutter": 2,
+   "cell_w": 129,
+   "cell_h": 32,
+   "cols": 3,
+   "rows": 1,
+   "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
+   "png_sha256": "8d526e039920ecb48d4fb7afb3ed2bcc186cc4f69483acb9c9b87a33d155735c",
+   "note": "button: up, over, down"
+  },
+  {
+   "file": "Images__male_actions00.png.png",
+   "source": "Images/male_actions00.png",
+   "source_sha256": "21b024543e81907a2218f678f2c6ae8676b225ff93301d26e5b6e54b46e5efa1",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "08f695aec257982b262f20a67363ad35",
+   "logical_w": 360,
+   "logical_h": 650,
+   "kind": "grid",
+   "edge_unmatted": true,
+   "texture_w": 756,
+   "texture_h": 1340,
+   "gutter": 2,
+   "cell_w": 40,
+   "cell_h": 65,
+   "cols": 9,
+   "rows": 10,
+   "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
+   "png_sha256": "c38b9fa5ad591a4fa77ca7da657f374fc78f9d2e636e48542b9b3075618d9b9f",
+   "note": "part of the male_actions grid (1 x 2 files)"
+  },
+  {
+   "file": "Images__male_actions01.png.png",
+   "source": "Images/male_actions01.png",
+   "source_sha256": "4e97be5a8189f0ae8897d4cc9a81abad60200318806c81497f0872e9c7b6a9ee",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "8845efd85444e6b6fc953074059143c0",
+   "logical_w": 360,
+   "logical_h": 650,
+   "kind": "grid",
+   "edge_unmatted": true,
+   "texture_w": 756,
+   "texture_h": 1340,
+   "gutter": 2,
+   "cell_w": 40,
+   "cell_h": 65,
+   "cols": 9,
+   "rows": 10,
+   "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
+   "png_sha256": "2f218cd807c030cef9b5a9ad05d20c3e7c9bc8cab7a2667170d35ca71c8f0e6c",
+   "note": "part of the male_actions grid (1 x 2 files)"
+  },
+  {
+   "file": "Images__male_bodies00.png.png",
+   "source": "Images/male_bodies00.png",
+   "source_sha256": "bbaf1d336e85b4786e37f4f008db34833c8b670ae2c2c215d6d616a2ace27c73",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "bd18876d39d10d3246b6a13752da8b96",
+   "logical_w": 640,
+   "logical_h": 650,
+   "kind": "grid",
+   "edge_unmatted": true,
+   "texture_w": 1344,
+   "texture_h": 1340,
+   "gutter": 2,
+   "cell_w": 40,
+   "cell_h": 65,
+   "cols": 16,
+   "rows": 10,
+   "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
+   "png_sha256": "53a04adc9dde1302702398bf925c6b341bcbc35c36f8cec72b79b8bed792dee0",
+   "note": "part of the male_bodies grid (2 x 2 files)"
+  },
+  {
+   "file": "Images__male_bodies01.png.png",
+   "source": "Images/male_bodies01.png",
+   "source_sha256": "60dce230d7c69a6513c5431acfa9a4c676a8ba44c38cad5204dbbc63f9abca41",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "cbc18f25324ea1e79c39beea7a6b185a",
+   "logical_w": 640,
+   "logical_h": 650,
+   "kind": "grid",
+   "edge_unmatted": true,
+   "texture_w": 1344,
+   "texture_h": 1340,
+   "gutter": 2,
+   "cell_w": 40,
+   "cell_h": 65,
+   "cols": 16,
+   "rows": 10,
+   "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
+   "png_sha256": "9716613606d8bdeb0f5e2088c8d890af38b38a0ade2f7e7d5e5d86b2afd5b8f0",
+   "note": "part of the male_bodies grid (2 x 2 files)"
+  },
+  {
+   "file": "Images__male_bodies10.png.png",
+   "source": "Images/male_bodies10.png",
+   "source_sha256": "bf33af32725682e88f62ea2548a45efb5c2e8eb3c5472ad5632be3de9d166df0",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "10646d2a54a1ec067a8702b0be69f1fc",
+   "logical_w": 640,
+   "logical_h": 650,
+   "kind": "grid",
+   "edge_unmatted": true,
+   "texture_w": 1344,
+   "texture_h": 1340,
+   "gutter": 2,
+   "cell_w": 40,
+   "cell_h": 65,
+   "cols": 16,
+   "rows": 10,
+   "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
+   "png_sha256": "56a24bbbbac9ca89a7ab9cd81c5846f6f8fc8ac84ea00569bc639c5d2e966991",
+   "note": "part of the male_bodies grid (2 x 2 files)"
+  },
+  {
+   "file": "Images__male_bodies11.png.png",
+   "source": "Images/male_bodies11.png",
+   "source_sha256": "920b0aeaba2b181d4ce74e7fbb7d40478867de86d27f531c0d5ecda78897e81d",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "1cda7dcd11678a0fa80f089e18533399",
+   "logical_w": 640,
+   "logical_h": 650,
+   "kind": "grid",
+   "edge_unmatted": true,
+   "texture_w": 1344,
+   "texture_h": 1340,
+   "gutter": 2,
+   "cell_w": 40,
+   "cell_h": 65,
+   "cols": 16,
+   "rows": 10,
+   "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
+   "png_sha256": "7af88af90c218d7a510ef8be34c166bed60de5b17cac16e42510b60b3f5be978",
+   "note": "part of the male_bodies grid (2 x 2 files)"
+  },
+  {
+   "file": "Images__male_heads.png.png",
+   "source": "Images/male_heads.png",
+   "source_sha256": "cdd230e4279c3e17822c47b862f14f26fa0daee459c0b5b8e2e0c206fdf89e01",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "5f6b9eea2b41df0b94bbbc244d4f749d",
+   "logical_w": 280,
+   "logical_h": 1300,
+   "kind": "grid",
+   "edge_unmatted": true,
+   "texture_w": 588,
+   "texture_h": 2680,
+   "gutter": 2,
+   "cell_w": 40,
+   "cell_h": 65,
+   "cols": 7,
+   "rows": 20,
+   "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
+   "png_sha256": "9b2525fa5c27fc8e823ba3279c39ba6746a5abc7d7421fe57cb5fc6ec48922e3"
+  },
+  {
+   "file": "Images__MapX0Y0.jpg.png",
+   "source": "Images/MapX0Y0.jpg",
+   "source_sha256": "a981de6813e1a112d9a652719fca57a3a7f25d7035cf0fdd7d142fe351f84ae8",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "a3435dd5092c081af6c8c582bc742386",
+   "logical_w": 512,
+   "logical_h": 512,
+   "kind": "whole",
+   "edge_unmatted": false,
+   "texture_w": 1024,
+   "texture_h": 1024,
+   "gutter": 0,
+   "cell_w": 512,
+   "cell_h": 512,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "caa3e0fcc4c81cae150b5720e3ad0bdf49b58bc7b50824e9b60754411ca0b6e2",
+   "note": "island tile"
+  },
+  {
+   "file": "Images__MapX0Y1.jpg.png",
+   "source": "Images/MapX0Y1.jpg",
+   "source_sha256": "636f91187720769ce250025ba4359bbc1abd32447f530e142b805cb2a15bf2ae",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "1b42623d4e40d6aea601c0633fb245c7",
+   "logical_w": 512,
+   "logical_h": 512,
+   "kind": "whole",
+   "edge_unmatted": false,
+   "texture_w": 1024,
+   "texture_h": 1024,
+   "gutter": 0,
+   "cell_w": 512,
+   "cell_h": 512,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "f2b62863d37a9eda0330ba097d16640343830316f788f65ec894d59cd96b6d74",
+   "note": "island tile"
+  },
+  {
+   "file": "Images__MapX0Y2.jpg.png",
+   "source": "Images/MapX0Y2.jpg",
+   "source_sha256": "6724a28e0fc956e694f9bad2f22ef20e9b7517c90e6ef3c9d50508bebd44f093",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "fb434de618a98d8fccbc5202ff4038d8",
+   "logical_w": 512,
+   "logical_h": 512,
+   "kind": "whole",
+   "edge_unmatted": false,
+   "texture_w": 1024,
+   "texture_h": 1024,
+   "gutter": 0,
+   "cell_w": 512,
+   "cell_h": 512,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "225508aef144b41401c615a7e17cab252894bb60b68a612be31b1eca56e1e2dc",
+   "note": "island tile"
+  },
+  {
+   "file": "Images__MapX0Y3.jpg.png",
+   "source": "Images/MapX0Y3.jpg",
+   "source_sha256": "6842383b9e8fdc8ea70834a1f0e7420c667d7ecf13f65da73e5b054421b51722",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "84444530d82f4540eb9c41f1c3e3b547",
+   "logical_w": 512,
+   "logical_h": 512,
+   "kind": "whole",
+   "edge_unmatted": false,
+   "texture_w": 1024,
+   "texture_h": 1024,
+   "gutter": 0,
+   "cell_w": 512,
+   "cell_h": 512,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "b03435fd56e49ebc4df31c2226be78f5ac7f9915ecc1aa4d330b2e043ffa41e4",
+   "note": "island tile"
+  },
+  {
+   "file": "Images__MapX1Y0.jpg.png",
+   "source": "Images/MapX1Y0.jpg",
+   "source_sha256": "ea3a2f7d7c890ad249ff4d1b1bca4f0c3eda18f774923833b25c2269d4eb78cf",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "fe44cf865c8d423e415d4dc56d1c5609",
+   "logical_w": 512,
+   "logical_h": 512,
+   "kind": "whole",
+   "edge_unmatted": false,
+   "texture_w": 1024,
+   "texture_h": 1024,
+   "gutter": 0,
+   "cell_w": 512,
+   "cell_h": 512,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "1a9e4403ae0d861d847df467da32c87fb387ad41b397210af7ef52f36908900b",
+   "note": "island tile"
+  },
+  {
+   "file": "Images__MapX1Y1.jpg.png",
+   "source": "Images/MapX1Y1.jpg",
+   "source_sha256": "9fdff45070e4ab6dae8c17f4785aec7aec766ce21da64342b11a0380542d1d13",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "5f1429fcc07976af73ad214ec1e3f2ca",
+   "logical_w": 512,
+   "logical_h": 512,
+   "kind": "whole",
+   "edge_unmatted": false,
+   "texture_w": 1024,
+   "texture_h": 1024,
+   "gutter": 0,
+   "cell_w": 512,
+   "cell_h": 512,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "f4e869a19f51bcbfacbab41320f91d47bd7a7ec4ea147aca13749a712b3fd7ab",
+   "note": "island tile"
+  },
+  {
+   "file": "Images__MapX1Y2.jpg.png",
+   "source": "Images/MapX1Y2.jpg",
+   "source_sha256": "47e4ba41096424db50d8c1928352b05d7ae0fb978488cca5b393752398ad4e35",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "86ad9cef56fd2e219528a3ec2128f197",
+   "logical_w": 512,
+   "logical_h": 512,
+   "kind": "whole",
+   "edge_unmatted": false,
+   "texture_w": 1024,
+   "texture_h": 1024,
+   "gutter": 0,
+   "cell_w": 512,
+   "cell_h": 512,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "c74e0e80e5046174c28e382e7705d564e1a982aa40c45502e59368a6253ec108",
+   "note": "island tile"
+  },
+  {
+   "file": "Images__MapX1Y3.jpg.png",
+   "source": "Images/MapX1Y3.jpg",
+   "source_sha256": "2d57a4047f1f93aea637d251d9e4794f4e2c828f1acdaa1c1b2285a48ae972eb",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "0a35301b27dc79221bedd82917667533",
+   "logical_w": 512,
+   "logical_h": 512,
+   "kind": "whole",
+   "edge_unmatted": false,
+   "texture_w": 1024,
+   "texture_h": 1024,
+   "gutter": 0,
+   "cell_w": 512,
+   "cell_h": 512,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "9e78e9411a59ab08684742d2cece55dcdefdf4044deda6e39bdebc3f350ae752",
+   "note": "island tile"
+  },
+  {
+   "file": "Images__MapX2Y0.jpg.png",
+   "source": "Images/MapX2Y0.jpg",
+   "source_sha256": "01efe4e761f3e0636d6fc6203d8713f588ac11f6c044596595c48a006f3d5aac",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "6863536544a51060194fab65ee8c6321",
+   "logical_w": 512,
+   "logical_h": 512,
+   "kind": "whole",
+   "edge_unmatted": false,
+   "texture_w": 1024,
+   "texture_h": 1024,
+   "gutter": 0,
+   "cell_w": 512,
+   "cell_h": 512,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "7d83c85dedd8652dc547319012963d96188c5a246026efa6bd1e601ea764fcee",
+   "note": "island tile"
+  },
+  {
+   "file": "Images__MapX2Y1.jpg.png",
+   "source": "Images/MapX2Y1.jpg",
+   "source_sha256": "12ab125c1d4deb0ca5290d4f6917e0a3dd3beb2000549e5de57625ed181dbf73",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "aaeff01872899b114d1ac7dbbbc67253",
+   "logical_w": 512,
+   "logical_h": 512,
+   "kind": "whole",
+   "edge_unmatted": false,
+   "texture_w": 1024,
+   "texture_h": 1024,
+   "gutter": 0,
+   "cell_w": 512,
+   "cell_h": 512,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "8d8790c39b5f9daac83cc871ee960d49b48e72bfb63a07716f59d0db34f6029c",
+   "note": "island tile"
+  },
+  {
+   "file": "Images__MapX2Y2.jpg.png",
+   "source": "Images/MapX2Y2.jpg",
+   "source_sha256": "6f4b611b202d55979e3d12a094a11dbc9cb740c7d5e8305ab697d1293ed86179",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "69d1f52fdadd4c070916bb972497e1bf",
+   "logical_w": 512,
+   "logical_h": 512,
+   "kind": "whole",
+   "edge_unmatted": false,
+   "texture_w": 1024,
+   "texture_h": 1024,
+   "gutter": 0,
+   "cell_w": 512,
+   "cell_h": 512,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "66d268939b3902fb0af0960c190d60c894444dc7577c65abf95fb9695f15b48d",
+   "note": "island tile"
+  },
+  {
+   "file": "Images__MapX2Y3.jpg.png",
+   "source": "Images/MapX2Y3.jpg",
+   "source_sha256": "0d3d82ed31db48cd3571aac64636a224d8d79aac1ac92e24192e92865e03ad6d",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "c5bec2d748c7c8f064c19725264e03da",
+   "logical_w": 512,
+   "logical_h": 512,
+   "kind": "whole",
+   "edge_unmatted": false,
+   "texture_w": 1024,
+   "texture_h": 1024,
+   "gutter": 0,
+   "cell_w": 512,
+   "cell_h": 512,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "4defb4a89bddcadfd809417c73f1f681e38d6f55e53e0571cc80e0c25ae49ce3",
+   "note": "island tile"
+  },
+  {
+   "file": "Images__MapX3Y0.jpg.png",
+   "source": "Images/MapX3Y0.jpg",
+   "source_sha256": "a3c2ccacd3118e625b14f80063bbe143fd9027a8895cdf9d461ca0796a1a5de8",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "fe37707e5e87ca7893de677c114592dd",
+   "logical_w": 512,
+   "logical_h": 512,
+   "kind": "whole",
+   "edge_unmatted": false,
+   "texture_w": 1024,
+   "texture_h": 1024,
+   "gutter": 0,
+   "cell_w": 512,
+   "cell_h": 512,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "9bafb96aa86fce2e372e25eabdba2ea75d60c6ceee444522fcc4706bc9cd4bf8",
+   "note": "island tile"
+  },
+  {
+   "file": "Images__MapX3Y1.jpg.png",
+   "source": "Images/MapX3Y1.jpg",
+   "source_sha256": "6f2e97c620c31b85f539b74ccc4e71d744b4b101f2005eda5a76570e081f8f4c",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "0e4484a59e5a1e20126725d40282a5fc",
+   "logical_w": 512,
+   "logical_h": 512,
+   "kind": "whole",
+   "edge_unmatted": false,
+   "texture_w": 1024,
+   "texture_h": 1024,
+   "gutter": 0,
+   "cell_w": 512,
+   "cell_h": 512,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "9c78ac1f335f30f0f3932ffcbb2b05187bf487eea95716be267f1f196e92f8d4",
+   "note": "island tile"
+  },
+  {
+   "file": "Images__MapX3Y2.jpg.png",
+   "source": "Images/MapX3Y2.jpg",
+   "source_sha256": "f86078b4c2f99e74415a7bb52656f50281a177c8a47f00f949091b7c1b5d4e6d",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "540b8f16db78240f47c0f4e8c1eeca72",
+   "logical_w": 512,
+   "logical_h": 512,
+   "kind": "whole",
+   "edge_unmatted": false,
+   "texture_w": 1024,
+   "texture_h": 1024,
+   "gutter": 0,
+   "cell_w": 512,
+   "cell_h": 512,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "be17984dd0d51de8cd75e8d3461538f240dcc62b2c3bfb2be44035577955fde4",
+   "note": "island tile"
+  },
+  {
+   "file": "Images__MapX3Y3.jpg.png",
+   "source": "Images/MapX3Y3.jpg",
+   "source_sha256": "f4a7e9bfb7a1868378321b2e95cb12a7a13bb9972c35f579ec2a964f3984ae18",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "9ff1b7dfea4222afa988fc53b3ad4da1",
+   "logical_w": 512,
+   "logical_h": 512,
+   "kind": "whole",
+   "edge_unmatted": false,
+   "texture_w": 1024,
+   "texture_h": 1024,
+   "gutter": 0,
+   "cell_w": 512,
+   "cell_h": 512,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "05c8dda565f6c216c17bf43df0feb44efe9db6b18541e7f7c8f5be816bc7e9ce",
+   "note": "island tile"
+  },
+  {
+   "file": "Images__medicine.jpg.png",
+   "source": "Images/medicine.jpg",
+   "source_sha256": "8205d360acda8802e9bbbf8c4befeb62323d349a13d528ce3b08bc7c9c0e4f2c",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "0121bf05a9014fe161da56455a83c8bf",
+   "logical_w": 288,
+   "logical_h": 80,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 588,
+   "texture_h": 164,
+   "gutter": 2,
+   "cell_w": 96,
+   "cell_h": 80,
+   "cols": 3,
+   "rows": 1,
+   "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
+   "png_sha256": "3cd007993ee01123ed51b024973ca7cdf47532237eeb7f4fc0d938e16b028735"
+  },
+  {
+   "file": "Images__MS_Button_01.png.png",
+   "source": "Images/MS_Button_01.png",
+   "source_sha256": "e1f6ed03478fee4edd18c2122459c70641939b408bf46e690e27111e1e9e9da5",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "97a09d3473b5e7205a0538fc04a7a38b",
+   "logical_w": 364,
+   "logical_h": 52,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "unused_remainder": [
+    1,
+    0
+   ],
+   "texture_w": 738,
+   "texture_h": 108,
+   "gutter": 2,
+   "cell_w": 121,
+   "cell_h": 52,
+   "cols": 3,
+   "rows": 1,
+   "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
+   "png_sha256": "3075a985b487d453f7dbe8d937ff910396ba4f39917e7f6a67b9b30599194c4f",
+   "note": "button: up, over, down"
+  },
+  {
+   "file": "Images__MS_Button_02.png.png",
+   "source": "Images/MS_Button_02.png",
+   "source_sha256": "d31b9393f18a0aa7f7609d02ff40b3471d593a7d3d9680b71ea8601d222fc7f2",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "03baae72519bf78814b51ae3f47bd7f4",
+   "logical_w": 256,
+   "logical_h": 50,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "unused_remainder": [
+    1,
+    0
+   ],
+   "texture_w": 522,
+   "texture_h": 104,
+   "gutter": 2,
+   "cell_w": 85,
+   "cell_h": 50,
+   "cols": 3,
+   "rows": 1,
+   "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
+   "png_sha256": "898b8ffce89d9f48072d1b57f730bf641f5657ffdca21dd9faee6596217e2ebf",
+   "note": "button: up, over, down"
+  },
+  {
+   "file": "Images__MS_Button_03.png.png",
+   "source": "Images/MS_Button_03.png",
+   "source_sha256": "b194dd90602795daa7b8f25378bba7d7be86e3b276f5802d9d02fd8975ade56c",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "50437bd2032e7d94a46200586f87daa0",
+   "logical_w": 300,
+   "logical_h": 60,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 612,
+   "texture_h": 124,
+   "gutter": 2,
+   "cell_w": 100,
+   "cell_h": 60,
+   "cols": 3,
+   "rows": 1,
+   "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
+   "png_sha256": "88261ef6f745d2cc8b51a1fc1caa0557766fde7ff8f3af6098701977fba22814",
+   "note": "button: up, over, down"
+  },
+  {
+   "file": "Images__MS_Button_04.png.png",
+   "source": "Images/MS_Button_04.png",
+   "source_sha256": "ade9615378a17dc30dc192753bfe589be392149a7b68afc9ee946b5d3a064859",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "be1ef006a83bc4bdcbf326ab96fc1aa0",
+   "logical_w": 288,
+   "logical_h": 40,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 588,
+   "texture_h": 84,
+   "gutter": 2,
+   "cell_w": 96,
+   "cell_h": 40,
+   "cols": 3,
+   "rows": 1,
+   "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
+   "png_sha256": "21bd2c3956585727398340d273f766d025843e0a048bf458c226df3fc753db21",
+   "note": "button: up, over, down"
+  },
+  {
+   "file": "Images__OrangeDlgTileGrid.png.png",
+   "source": "Images/OrangeDlgTileGrid.png",
+   "source_sha256": "8a96c8253b5ca22538bc08c786eb0a2a5dc9770b4ff786dcb5e0803ba4c0dfcc",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "f4297bbd2b250b59bd777296fa9a53a6",
+   "logical_w": 576,
+   "logical_h": 64,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 1188,
+   "texture_h": 132,
+   "gutter": 2,
+   "cell_w": 64,
+   "cell_h": 64,
+   "cols": 9,
+   "rows": 1,
+   "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
+   "png_sha256": "0f57b98fec2470ceddbafd1d372894b715f51d43dd563a949b8c8d9e0fa11747"
+  },
+  {
+   "file": "Images__overview_bg.jpg.png",
+   "source": "Images/overview_bg.jpg",
+   "source_sha256": "471b769d98b59de988f48a4b2d9635692580d8b51aca44d2239fe86a19de74bb",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "5ba8fa8c616c2e3dfcd1791bc6f5758b",
+   "logical_w": 800,
+   "logical_h": 600,
+   "kind": "whole",
+   "edge_unmatted": false,
+   "texture_w": 1600,
+   "texture_h": 1200,
+   "gutter": 0,
+   "cell_w": 800,
+   "cell_h": 600,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "bd2dc1ceb42c360cce25b669ac5d4152b9a585eb184be0fd1ebcfd3c202afe86"
+  },
+  {
+   "file": "Images__peep_shadow1.png.png",
+   "source": "Images/peep_shadow1.png",
+   "source_sha256": "8f662391fb3572948e9f21029e1b3132b3d8d5721c7255148a904328608567c7",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "1eaf27162da310d9d372f5b17f53011a",
+   "logical_w": 68,
+   "logical_h": 64,
+   "kind": "whole",
+   "edge_unmatted": false,
+   "texture_w": 136,
+   "texture_h": 128,
+   "gutter": 0,
+   "cell_w": 68,
+   "cell_h": 64,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "898d407219f41d4563e8f372e608bd2f296ce47bbaf2298f6b659d5fa35a8fe0"
+  },
+  {
+   "file": "Images__puzzle_covers.jpg.png",
+   "source": "Images/puzzle_covers.jpg",
+   "source_sha256": "a4516dcec08dcad55d61392a5736b4c1b6d11d25108a3e46ad9bedb7d48dbf0c",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "728f3779e36cadf51219e5bb83e557ec",
+   "logical_w": 640,
+   "logical_h": 472,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 1296,
+   "texture_h": 960,
+   "gutter": 2,
+   "cell_w": 160,
+   "cell_h": 118,
+   "cols": 4,
+   "rows": 4,
+   "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
+   "png_sha256": "88479b6c5ff970255f6f41bb8a0aa6560aaa1a48fd5f732c2701b04b19b0abb5"
+  },
+  {
+   "file": "Images__puzzle_solved.jpg.png",
+   "source": "Images/puzzle_solved.jpg",
+   "source_sha256": "803e86eb8a0950fbe30318cabc8bca19efd1d344a53cfad519a949755aecb385",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "037ccf47845ccdd29b5d8bd47b8e8e5a",
+   "logical_w": 640,
+   "logical_h": 472,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 1296,
+   "texture_h": 960,
+   "gutter": 2,
+   "cell_w": 160,
+   "cell_h": 118,
+   "cols": 4,
+   "rows": 4,
+   "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
+   "png_sha256": "2ef21d1b25b7f560927b80773e4ac1bcf6f9307aff4b0736e997c098b540f09c"
+  },
+  {
+   "file": "Images__puzzles_bg.png.png",
+   "source": "Images/puzzles_bg.png",
+   "source_sha256": "470285201ca98fafd0c8c83547409c6111649e3519b254dc7d0a79a5e7efc4e5",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "b8d7cb94adeaad7dd2e1a2b52638a07c",
+   "logical_w": 800,
+   "logical_h": 600,
+   "kind": "whole",
+   "edge_unmatted": false,
+   "texture_w": 1600,
+   "texture_h": 1200,
+   "gutter": 0,
+   "cell_w": 800,
+   "cell_h": 600,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "c67510ccaf4e010ea93460e0a7fe895b7c6fc3f6b2db6935ba1fd5e45957561b"
+  },
+  {
+   "file": "Images__radioblank.png.png",
+   "source": "Images/radioblank.png",
+   "source_sha256": "0b697ce23082f12c23f25fa47d59dadae08a490be9283f71e637d4c090cd4885",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "28878a90c48c439eae022a0f3c517b41",
+   "logical_w": 32,
+   "logical_h": 32,
+   "kind": "whole",
+   "edge_unmatted": false,
+   "texture_w": 64,
+   "texture_h": 64,
+   "gutter": 0,
+   "cell_w": 32,
+   "cell_h": 32,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "9dcd13d438fd4a643de5e8f8b1bd46d243ae12bdc9c89bf171c5228d2758676e"
+  },
+  {
+   "file": "Images__radioselected.png.png",
+   "source": "Images/radioselected.png",
+   "source_sha256": "17aba2a6cd957e44ac908569767a9b7955fe837805281d76d57c60736c3566b5",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "645b9fa2b3f4cb78575e24addda6d3b0",
+   "logical_w": 32,
+   "logical_h": 32,
+   "kind": "whole",
+   "edge_unmatted": false,
+   "texture_w": 64,
+   "texture_h": 64,
+   "gutter": 0,
+   "cell_w": 32,
+   "cell_h": 32,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "b350d56b9c3b85c33418faf6583261297f4e7c7bd813d47edce07256fd70fae5"
+  },
+  {
+   "file": "Images__rainbow.png.png",
+   "source": "Images/rainbow.png",
+   "source_sha256": "e9cecb06d8a584f5e2408253256895189b160938f2dcaab7ca2f1372e9fc01e9",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "bf431c59480afc2230a6ff5e81ef5f6b",
+   "logical_w": 500,
+   "logical_h": 25,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 1040,
+   "texture_h": 54,
+   "gutter": 2,
+   "cell_w": 50,
+   "cell_h": 25,
+   "cols": 10,
+   "rows": 1,
+   "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
+   "png_sha256": "709148d76ed24b86ce6e5f6656cf06c9449032603f449b49564b625cf5d1b6fc"
+  },
+  {
+   "file": "Images__research_button.png.png",
+   "source": "Images/research_button.png",
+   "source_sha256": "c8793d33ede8a4df1c0b3e2b4e7aecfd7f7025c2f65df3f917e72934ff7d4f6c",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "1bdb020da83a0ac3a9b6cf564c696f15",
+   "logical_w": 172,
+   "logical_h": 28,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "unused_remainder": [
+    1,
+    0
+   ],
+   "texture_w": 354,
+   "texture_h": 60,
+   "gutter": 2,
+   "cell_w": 57,
+   "cell_h": 28,
+   "cols": 3,
+   "rows": 1,
+   "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
+   "png_sha256": "6d34c25d934fc99b652c2e4995c421694a812c9dde413d9a3ba648f2291e6f5a",
+   "note": "button: up, over, down"
+  },
+  {
+   "file": "Images__rightarrow.png.png",
+   "source": "Images/rightarrow.png",
+   "source_sha256": "619436054df92548824ad1993235f50107d2c95ab8a915d93bc869748e5df6ea",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "725bb59bc8e9904f9401a6a0795b673f",
+   "logical_w": 120,
+   "logical_h": 36,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 252,
+   "texture_h": 76,
+   "gutter": 2,
+   "cell_w": 40,
+   "cell_h": 36,
+   "cols": 3,
+   "rows": 1,
+   "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
+   "png_sha256": "fca5bee7220e7ec147fc082a50f039e998156fee8b6541c75d499aaa9c0c0a44",
+   "note": "button: up, over, down"
+  },
+  {
+   "file": "Images__ripple.png.png",
+   "source": "Images/ripple.png",
+   "source_sha256": "7b9f540ab2935b5fb2d5200d6a8ec41d352f6490f7f3ff63fae98e782e224c99",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "7a28c11c76bb9a21f60ca9437b7ab7ca",
+   "logical_w": 260,
+   "logical_h": 65,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 536,
+   "texture_h": 134,
+   "gutter": 2,
+   "cell_w": 65,
+   "cell_h": 65,
+   "cols": 4,
+   "rows": 1,
+   "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
+   "png_sha256": "d839d859321dcab2f0cd0046b471e1490ce91ce60854e24f08a533220adf713a"
+  },
+  {
+   "file": "Images__scaffolding.png.png",
+   "source": "Images/scaffolding.png",
+   "source_sha256": "0a454b1e2a240e91ae9086aeafdb8569d0d1449838e06762d6bae5a2bdc579c0",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "d1ea42c1befc18b05a01ea2d9c7d5487",
+   "logical_w": 97,
+   "logical_h": 45,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 194,
+   "texture_h": 90,
+   "gutter": 0,
+   "cell_w": 97,
+   "cell_h": 45,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "6b58e3e34e12757097119c01e6edd464b2fb2ab5f5bebf397258d8b76fc8ec2d"
+  },
+  {
+   "file": "Images__science.jpg.png",
+   "source": "Images/science.jpg",
+   "source_sha256": "93e2af2029b9819fb4fb4730be47f6c76cd10f38f553a8ce49caf655905feb3f",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "323c33e7422310fcf946b98b0c67aa04",
+   "logical_w": 288,
+   "logical_h": 80,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 588,
+   "texture_h": 164,
+   "gutter": 2,
+   "cell_w": 96,
+   "cell_h": 80,
+   "cols": 3,
+   "rows": 1,
+   "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
+   "png_sha256": "08fc26daab8cfd2fbca47d65b6ce262c967b2052c7df97888eac4f314ded180e"
+  },
+  {
+   "file": "Images__skelly.png.png",
+   "source": "Images/skelly.png",
+   "source_sha256": "fea155336afbcf2b7a9e484349931c03580f9f7505e4140af790ca892e58c8b4",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "fa7f30f5767230fe166408b5f13e9a5b",
+   "logical_w": 240,
+   "logical_h": 65,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 496,
+   "texture_h": 134,
+   "gutter": 2,
+   "cell_w": 60,
+   "cell_h": 65,
+   "cols": 4,
+   "rows": 1,
+   "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
+   "png_sha256": "59dcf40b2d13bb822ad228bffe04541c73a67516bf4e9dfef599c690ce95708f"
+  },
+  {
+   "file": "Images__sliderhandle.png.png",
+   "source": "Images/sliderhandle.png",
+   "source_sha256": "abbfa1e7386ffb0058dbbc53ed365386725928619f9e31e48fbf58ca3f71be53",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "a495196929c6a4bd8c8d1f17be567ba3",
+   "logical_w": 16,
+   "logical_h": 32,
+   "kind": "whole",
+   "edge_unmatted": true,
+   "texture_w": 32,
+   "texture_h": 64,
+   "gutter": 0,
+   "cell_w": 16,
+   "cell_h": 32,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "03805ba455caaf718f747c6ada84d2de80b69a6ed0dbb17fe33ecddca71fcd73"
+  },
+  {
+   "file": "Images__smallHut.png.png",
+   "source": "Images/smallHut.png",
+   "source_sha256": "f0e732664c9e40d8686e21d1fbe53c11a4a47959fa070d06a8c109b200ddf10f",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "c6b2979388ec1788f5e67c8cb192ebdc",
+   "logical_w": 179,
+   "logical_h": 151,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 358,
+   "texture_h": 302,
+   "gutter": 0,
+   "cell_w": 179,
+   "cell_h": 151,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "13c932e23cdd46bd0edbe5bd188f65a151d4b1470d6566d2ae1f9fedeb3a5b8f"
+  },
+  {
+   "file": "Images__sparklestrip.png.png",
+   "source": "Images/sparklestrip.png",
+   "source_sha256": "3a88f53a73efdb26bea109799489381faed91d24a4c212116f49063d80cd4140",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "ea15b27b1517ce412b2ec18292448998",
+   "logical_w": 250,
+   "logical_h": 25,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 540,
+   "texture_h": 54,
+   "gutter": 2,
+   "cell_w": 25,
+   "cell_h": 25,
+   "cols": 10,
+   "rows": 1,
+   "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
+   "png_sha256": "0cec52b8de3c110229cf4c80b7e786fb6e78f0caf5015a09d8fe749219d746ee"
+  },
+  {
+   "file": "Images__sparklestrip2.png.png",
+   "source": "Images/sparklestrip2.png",
+   "source_sha256": "1742652d8b99f7f57adea03c31b99abd62fa1f357a05bcd93e88ea350e3e42c6",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "5d2814e001fa949b05cb5780559e97e4",
+   "logical_w": 120,
+   "logical_h": 12,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 280,
+   "texture_h": 28,
+   "gutter": 2,
+   "cell_w": 12,
+   "cell_h": 12,
+   "cols": 10,
+   "rows": 1,
+   "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
+   "png_sha256": "10464f0bdcffc504aadfda388333e9f2bfc3ae67181bc63ecddf7fe2fe42e96b"
+  },
+  {
+   "file": "Images__spirituality.jpg.png",
+   "source": "Images/spirituality.jpg",
+   "source_sha256": "e7a2717e1b565734560b715c73a36b8c8217caa882f851a6e9d45b4d57edc2d9",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "f1f26b4d6d629e56f4fdc91821fa78d2",
+   "logical_w": 288,
+   "logical_h": 80,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 588,
+   "texture_h": 164,
+   "gutter": 2,
+   "cell_w": 96,
+   "cell_h": 80,
+   "cols": 3,
+   "rows": 1,
+   "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
+   "png_sha256": "14e78933f5edf9994ccfb2ce54ff0e75e5b90368cce5431bb31be5abc7241fb9"
+  },
+  {
+   "file": "Images__SPLASH_BG.jpg.png",
+   "source": "Images/SPLASH_BG.jpg",
+   "source_sha256": "6ae3c0abaf239f921c0a35230471494bbe016978f1dd6febbe152d6fa8ff6252",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "b0bf9c29f29ca1bcefba811105ce2e05",
+   "logical_w": 800,
+   "logical_h": 600,
+   "kind": "whole",
+   "edge_unmatted": false,
+   "texture_w": 1600,
+   "texture_h": 1200,
+   "gutter": 0,
+   "cell_w": 800,
+   "cell_h": 600,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "73c25e3ec9894fd26de64e9f8e73a53538616e35ffcf25e148e9bb615e5cb1d8"
+  },
+  {
+   "file": "Images__StatusBarSliceB.png.png",
+   "source": "Images/StatusBarSliceB.png",
+   "source_sha256": "4de009285d7d1a1b224f5033657e2b386418686a87a74cc78ec73ad3778cb091",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "374ae004704f974a214e1b5c07883917",
+   "logical_w": 16,
+   "logical_h": 16,
+   "kind": "whole",
+   "edge_unmatted": false,
+   "texture_w": 32,
+   "texture_h": 32,
+   "gutter": 0,
+   "cell_w": 16,
+   "cell_h": 16,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "460c8f666258c3a81c9c4bdec560fd7f182d13ad3229f154072f330965eb2c46"
+  },
+  {
+   "file": "Images__StatusBarSliceR.png.png",
+   "source": "Images/StatusBarSliceR.png",
+   "source_sha256": "ef63ef2c0079bb46ee0a3ea2989d2b1f791eb0a0fc4f0a64b424c1ae06240225",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "5d8cf88b6e651d2b8a7bf9df056e3807",
+   "logical_w": 16,
+   "logical_h": 16,
+   "kind": "whole",
+   "edge_unmatted": false,
+   "texture_w": 32,
+   "texture_h": 32,
+   "gutter": 0,
+   "cell_w": 16,
+   "cell_h": 16,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "ede408575571602a0670e856e6bd7dae260ab69939295c629572c19784c6bb8f"
+  },
+  {
+   "file": "Images__stoolfood.png.png",
+   "source": "Images/stoolfood.png",
+   "source_sha256": "c9f5671f56b5497a1cb2f70a16eccd057dd11eaa45dd5f9ef7bd7ce8e2e54bd2",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "02b894cd9ad6aa93ac10ab1b92a554b0",
+   "logical_w": 35,
+   "logical_h": 8,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 70,
+   "texture_h": 16,
+   "gutter": 0,
+   "cell_w": 35,
+   "cell_h": 8,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "0559ac3c63324e64d52f80cee6ef08916f169589d3f00aaef6707ea1b32d3f11"
+  },
+  {
+   "file": "Images__tchest.png.png",
+   "source": "Images/tchest.png",
+   "source_sha256": "46782809c3d467c0bf26cbb0151a3a54e3546214e78d0fc28ab9df082ecec24c",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "499ed103ef7f1b08d81a70fc188581f0",
+   "logical_w": 71,
+   "logical_h": 59,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 142,
+   "texture_h": 118,
+   "gutter": 0,
+   "cell_w": 71,
+   "cell_h": 59,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "37dec7f53b8ef133f7d8c022f1cf3a7773d89ce6472627dc258701e41e0f2181"
+  },
+  {
+   "file": "Images__tech_bg.png.png",
+   "source": "Images/tech_bg.png",
+   "source_sha256": "49b0289f2250904f0b760d6cbe940f0af1991e157abd9f37e542bf34c63e784f",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "4a9fcba6fb82e8dca97c1a894fba5534",
+   "logical_w": 800,
+   "logical_h": 600,
+   "kind": "whole",
+   "edge_unmatted": false,
+   "texture_w": 1600,
+   "texture_h": 1200,
+   "gutter": 0,
+   "cell_w": 800,
+   "cell_h": 600,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "2485b4b10e6bc2dc6fd0bf35d156711c88b50b473cfb92788553d693bfe38622"
+  },
+  {
+   "file": "Images__temple_rebuilt.jpg.png",
+   "source": "Images/temple_rebuilt.jpg",
+   "source_sha256": "aaa46beab747af148776fb0bd7bfdfba462d21122d587857948cada0b1b82826",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "26188e12e668505f49bec4f3f8353b2a",
+   "logical_w": 303,
+   "logical_h": 241,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 606,
+   "texture_h": 482,
+   "gutter": 0,
+   "cell_w": 303,
+   "cell_h": 241,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "3aba51d5463fef19850e60815485c8a28d269ea5298cf61deca3035b0af91c52"
+  },
+  {
+   "file": "Images__tools2.png.png",
+   "source": "Images/tools2.png",
+   "source_sha256": "35949ca271b84f92ab23112c45d6551afb6f253e4bc7400e3a005df6ce77f93d",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "2c626b70f895e3e703e96cc447764d70",
+   "logical_w": 49,
+   "logical_h": 38,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 98,
+   "texture_h": 76,
+   "gutter": 0,
+   "cell_w": 49,
+   "cell_h": 38,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "084292a9664b723bbe8e811f1dfea299179ae701e9061f4aeab34caa1cf5684f"
+  },
+  {
+   "file": "Images__tools3.png.png",
+   "source": "Images/tools3.png",
+   "source_sha256": "726178be5e4d557d48b371cca945c0b1dce2dda8ce6cc1d87f48d8bf6ede1885",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "d592394fcc8884a93fd20fa15d32964f",
+   "logical_w": 89,
+   "logical_h": 47,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 178,
+   "texture_h": 94,
+   "gutter": 0,
+   "cell_w": 89,
+   "cell_h": 47,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "5497b14fa5b93b69a4cedc0234a03ca94cca57f67ed75239f794b1f8cef902cb"
+  },
+  {
+   "file": "Images__ultra_wide_button.png.png",
+   "source": "Images/ultra_wide_button.png",
+   "source_sha256": "9fdd40c73f1151a381a71ad9ef9ee71ebc5f70d0f531384e2c84102970fda2ef",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "b08cc560bc3f8e07ac98644c60a512d9",
+   "logical_w": 1170,
+   "logical_h": 32,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 2352,
+   "texture_h": 68,
+   "gutter": 2,
+   "cell_w": 390,
+   "cell_h": 32,
+   "cols": 3,
+   "rows": 1,
+   "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
+   "png_sha256": "45048cabb91f066674186f0c0e3b21be49e1ec712646471dbfaa7cdc822a5d9d",
+   "note": "button: up, over, down"
+  },
+  {
+   "file": "Images__VD_BG.png.png",
+   "source": "Images/VD_BG.png",
+   "source_sha256": "2ce166d02a5ad8233f87f3f6c4770147a2c68c2e2a1f2613912eee077d68da7f",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "80bfdd2c36a9631e1813d0802303f83e",
+   "logical_w": 800,
+   "logical_h": 600,
+   "kind": "whole",
+   "edge_unmatted": false,
+   "texture_w": 1600,
+   "texture_h": 1200,
+   "gutter": 0,
+   "cell_w": 800,
+   "cell_h": 600,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "dd6bb0c0d4d78e1c287f1cf54d0b2e12d17b3ce78beb92091df7c74d3399566b"
+  },
+  {
+   "file": "Images__waves_proto.png.png",
+   "source": "Images/waves_proto.png",
+   "source_sha256": "f19a1918c8288b65e5674e8c3f646fe6dc4007bfa90af59338d9f2d97f3401d6",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "d6b7ae538d0cf7c6819507bb4418db14",
+   "logical_w": 500,
+   "logical_h": 50,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 1040,
+   "texture_h": 104,
+   "gutter": 2,
+   "cell_w": 50,
+   "cell_h": 50,
+   "cols": 10,
+   "rows": 1,
+   "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
+   "png_sha256": "b6d02f52beb4e3f2046c78c5e3ca471ef530c7565b70d61285a8c3be321de6ab"
+  },
+  {
+   "file": "Images__WideSlider2.png.png",
+   "source": "Images/WideSlider2.png",
+   "source_sha256": "3f4aecf7c6e028ce38d20ba9a09f71abd328768caa475abc3ad07be25c13220e",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "b0207b04153f747fa3163a8d067cdfa5",
+   "logical_w": 260,
+   "logical_h": 32,
+   "kind": "whole",
+   "edge_unmatted": false,
+   "texture_w": 520,
+   "texture_h": 64,
+   "gutter": 0,
+   "cell_w": 260,
+   "cell_h": 32,
+   "cols": 1,
+   "rows": 1,
+   "mapping": "texel = logical * k",
+   "png_sha256": "1cae9027a3e24fc0f9b2b5138bafe488c73d28b2e8fef31ee755cfa71cfd0899"
+  },
+  {
+   "file": "Images__yellow_sparkle.png.png",
+   "source": "Images/yellow_sparkle.png",
+   "source_sha256": "9ca5acb1003e315c5b69a7d3a15def8a282d7c398bca13e814616e92622681fd",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "1b4e1c2500c3574247feb2c55ffefa9b",
+   "logical_w": 300,
+   "logical_h": 30,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 640,
+   "texture_h": 64,
+   "gutter": 2,
+   "cell_w": 30,
+   "cell_h": 30,
+   "cols": 10,
+   "rows": 1,
+   "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
+   "png_sha256": "ad664c01505e958de49ba5cf41c30cc66bb1568e57a381098f55c0682ab43872"
+  },
+  {
+   "file": "vvfp__vvfp_grey_male_heads.png.png",
+   "source": "vvfp/vvfp_grey_male_heads.png",
+   "source_sha256": "13d39e40fc0adef8357845126aad37be7ae2c4fe41282da082ee194b2c81b075",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "88c47be8334c0e719debaeb3d0aea385",
+   "logical_w": 280,
+   "logical_h": 1300,
+   "kind": "grid",
+   "edge_unmatted": true,
+   "texture_w": 588,
+   "texture_h": 2680,
+   "gutter": 2,
+   "cell_w": 40,
+   "cell_h": 65,
+   "cols": 7,
+   "rows": 20,
+   "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
+   "png_sha256": "d1f04f2e0a4f4d446a366311e5bfbf144b6463febdd975997afa1ca1b2d4cdf1",
+   "note": "patcher art"
+  },
+  {
+   "file": "vvfp__vvfp_grey_female_heads.png.png",
+   "source": "vvfp/vvfp_grey_female_heads.png",
+   "source_sha256": "7d42da8f7016ed628963bc027ac21a9159d4e9cd90e4e03232ef1a81bb198c0e",
+   "scale": 2,
+   "model": "waifu2x/swin_unet/art/scale2x",
+   "pipeline_version": "1.0",
+   "cache_key": "e5365a895c942d11474121a43afcfeaf",
+   "logical_w": 280,
+   "logical_h": 1300,
+   "kind": "grid",
+   "edge_unmatted": false,
+   "texture_w": 588,
+   "texture_h": 2680,
+   "gutter": 2,
+   "cell_w": 40,
+   "cell_h": 65,
+   "cols": 7,
+   "rows": 20,
+   "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
+   "png_sha256": "7c5a80b23f28d485bf3d63ed7a6887623d33dcf282e1b64d2971783142e25f47",
+   "note": "patcher art"
+  }
+ ]
+}
