@@ -3379,7 +3379,8 @@ static void take_child(unsigned char *parent, int area, int skill) {
    FAMILY RESTING PLACES (gap 4A; no new art: New Believers has no night or sleeping to follow, so the family's place
    is used when they relax at the camp).  Each family -- a couple, or one adult -- has its own place, one of the
    REST_SPOTS camp cells (the camp's own walk area 0x39 cells on the walk map, spread around the fire), the same for
-   both partners (by the lower identity of the two).  An adult who does not dislike relaxing sometimes rests there
+   both partners (by the lower identity of the two).  An adult who does not dislike relaxing, with family at the
+   camp, sometimes rests there
    (the believers' relaxing gestures, 0x459790: "Resting at their family's place"), and each of their family at the
    camp (FAMILY TIME's) comes to rest beside them on REST_JOIN_PERCENT.
    THE LOG: each mourning is one "Mourned" record (Faction, Mourner, For); a rest that family joined, a "Family time"
@@ -3719,10 +3720,10 @@ static int show(unsigned char *record, int out) {
             unsigned char *family[1];
             if (family_at_camp(record, index, family, 1) > 0) {
                 OFFER(ACT_FAMILY, A_CAMP);                /* FAMILY TIME */
+                if (!prefers(record, R_DISLIKES, DISLIKE_RELAX)) {
+                    OFFER(ACT_REST, A_CAMP);              /* FAMILY RESTING PLACES */
+                }
             }
-        }
-        if (!prefers(record, R_DISLIKES, DISLIKE_RELAX)) {
-            OFFER(ACT_REST, A_CAMP);                      /* FAMILY RESTING PLACES */
         }
         if (!retired) {
             OFFER(ACT_MUD_HUT, A_CAMP);                   /* Devotion practiced: a job's */

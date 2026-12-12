@@ -3711,19 +3711,22 @@ class MourningAndResting(_Kin):
         log = self._family(camp, {3: 4, 4: 3})
         a = camp.villager(3)
         b = camp.villager(4, sex=1)
+        texts = [t for t, _ in self.picks(camp, a, 400)]
+        self.assertNotIn(REST, texts, "no family at the camp: no family rest")
         spots = {}
         for r in (a, b):
+            self._idle(camp, [a, b])                        # the other partner at the camp
             seen = self.picks(camp, r, 600, want=REST)
             text, steps = seen[-1]
             self.assertEqual(text, REST)
             self._look_only(steps, "resting")
             walks = self.walks(steps)
-            self.assertEqual(len(walks), 1)
             spots[r] = walks[0][1:]
         self.assertEqual(spots[a], spots[b], "one place for the couple")
         x, y = spots[a]
         self.assertTrue(any(abs(x - sx) <= 24 and abs(y - sy) <= 24 for sx, sy in REST_SPOTS), spots[a])
-        self.assertFalse(log, "a rest alone is not logged")
+        for _game, _kind, lines in log:
+            self.assertIn("\n  Joined: ", lines, "only a rest someone joined is logged")
         child = self._at_camp(camp, 5, age=200)
         self._child_of(camp, child, 3)
         for _ in range(600):
