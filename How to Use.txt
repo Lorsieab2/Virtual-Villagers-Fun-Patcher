@@ -1791,15 +1791,18 @@ changes. Not yet seen in a running game.
 
 RECHARGE GOD POWERS (NEW BELIEVERS)
 
-On by default and in Owner's Defaults. Open the Tech screen: a "Refill"
-button sits at the bottom right, across from Back. Click it to pay 2,000 tech
-points and fill Divine Energy right up to its maximum (also the higher maximum
-of Max Divine Energy Continues to Increase). Buy it again whenever you have
-2,000 tech points and Divine Energy is not full. When Divine Energy is
-already full, or you have fewer than 2,000 tech points, nothing is taken and
-the message line at the bottom of the Tech screen says why. Each purchase is
-logged as a "Village changed" record when the Parentage Export has the
-village-wide record. Not yet seen in a running game.
+On by default and in Owner's Defaults. Open the Tech screen: a "Recharge God
+Powers" button sits under the God Powers panel on the right. Click it and a
+Windows box asks "Buy Recharge God Powers for 2,000 tech points?" (the game
+waits while it is open): OK fills Divine Energy right up to its maximum (also
+the higher maximum of Max Divine Energy Continues to Increase) and takes the
+tech points; Cancel changes nothing. It costs 0 tech points when Story / Cheat
+Upgrades is on and Story / Cheat Upgrades cost Tech Points is off. Buy it
+again whenever you have the tech points and Divine Energy is not full. When
+Divine Energy is already full, or you have too few tech points, a Windows box
+says why and nothing is taken. Each purchase is logged as a "Village changed"
+record (with what it cost) when the Parentage Export has the village-wide
+record. Not yet seen in a running game.
 
 POLISH THE TRIBUTE STATUE (NEW BELIEVERS)
 

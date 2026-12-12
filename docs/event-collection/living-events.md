@@ -30,6 +30,23 @@ The only words that are not the owner's are listed in [grammar-fixes.md](grammar
 - the role without its own article (`master parent`, not `a master parent`), from the role bank (L23980);
 - the frame's own `and`, now with a comma before it because the second name follows.
 
+**Since 2026-12-11** (the owner: "just make the combos make sense"; the rules R1-R8 in
+`docs/wip/fix-mixer-events-plan.md`, as data in `data/living_events/sense_rules.json`, read by `src/vv_living_sense.py`):
+
+- the frame above is used only on a premise that is a disagreement; any other premise names the two with the owner's
+  words `(first), <a/an> <personality> <role>, talks it over with (second), <a/an> <personality> <role>.`;
+- each premise casts only the people it is about (a child's parent, two siblings, a healer and an elder ...), with
+  their age floors and family relations (CIE v6 kinship roles: such a variant is drawn only when the village has them);
+- a button is offered only where it fits the premise, and an ending only where it fits the premise, the cast and that
+  button; a light premise never has an injury, a disappearance or a death;
+- an elder's peaceful death (`le_arc_rare_02`) only on the five end-of-life premises (ART-03, ART-09, EMO-10,
+  RES-05, RES-09), only with a villager of 55 or more cast, behind one "support" or "give them space" button of a
+  variant, and only as that button's rare ending (logged like every death);
+- every variant keeps at least three buttons, each with a good and an adverse ending; the owner's MIX examples are
+  kept or repaired to fit (`docs/event-collection/mixer-sense-report.md` lists every change);
+- `scripts/mixer_sense_check.py` checks every variant before a pack is written, and `tests/test_mixer_sense.py` plants
+  one bad combination per rule.
+
 **Names and pronouns** (owner, 2026-11-14): the names appear once, in the frame. Any later reference to the two villagers uses the role pronoun tokens `(first.he/she)`, `(first.him/her)`, `(first.his/her)`, or the name where a pronoun would be ambiguous (for example when both villagers are the same sex), as in the owner's own events (The Aspiring Adventurer, `Additional Virtual Villagers Events By Lorsieab2.txt` L82-83, mixes names and pronouns). Where an archetype says "the central villager", "the novice" or "the master", the owner's words stay. The archetype lines today contain no reference to the two villagers, so no pronoun is substituted yet.
 
 ## 2. Seeds (120)
