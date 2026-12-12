@@ -168,18 +168,22 @@ def find_save_folders(title: str, documents: Path | None) -> list[Path]:
     patched games' saves. Any other folder whose name starts with
     "<title> - Modded" -- a copy the player made, a renamed test build -- is
     listed too, because a game run from such an exe saves there.
+
+    A copy given its own save root (src/vv_save_folder.py) saves in <root>\\LDW instead: every save root the
+    patcher window remembers is searched after Documents.
     """
-    if documents is None:
-        return []
-    ldw = documents / "LDW"
-    if not ldw.is_dir():
-        return []
+    import vv_save_folder
+
     prefix = f"{title} - Modded".casefold()
-    found = [
-        entry
-        for entry in ldw.iterdir()
-        if entry.name.casefold().startswith(prefix) and entry.is_dir()
-    ]
+    found = []
+    for ldw in vv_save_folder.ldw_folders(documents):
+        if not ldw.is_dir():
+            continue
+        found.extend(
+            entry
+            for entry in ldw.iterdir()
+            if entry.name.casefold().startswith(prefix) and entry.is_dir()
+        )
 
     def order(path: Path) -> tuple[int, int, str]:
         names = [f"{title} - {suffix}".casefold() for suffix in PATCHER_SUFFIXES]

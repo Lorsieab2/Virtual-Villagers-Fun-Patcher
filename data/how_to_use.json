@@ -2108,6 +2108,17 @@
         "The pictures come from your own game folder (click Find game... the first time if asked). Saves are only read, never changed."
       ]
     },
+    "save_folder": {
+      "title": "Save Folder",
+      "guide": [
+        "Chooses where one patched copy of a game saves. Nothing chosen means Documents, as the unpatched game.",
+        "The folder you pick stands in for Documents: the game makes LDW and its own folder inside it, so the saves are in <your folder>\\LDW\\<game name>.",
+        "Each patched copy has its own choice. Patch the copy with this version first; after that a change needs no new patch.",
+        "Your saves are never moved. You can copy them to the new folder (each file is checked and nothing is overwritten); the originals stay where they were.",
+        "If the folder cannot be reached when the game starts (a drive that is not plugged in), the game saves in Documents instead.",
+        "A OneDrive folder works, but cloud syncing can lock a save file for a moment while it uploads."
+      ]
+    },
     "unicode_font_tool": {
       "title": "Unicode Font",
       "guide": [

@@ -11319,6 +11319,7 @@ def _copy_companion_files(
                 if generated_temp is not None:
                     generated_temp.cleanup()
     _write_unicode_font_choice(output_folder, fun_patches)
+    _write_save_folder_choice(output_folder, fun_patches)
     _write_louder_flutes_choice(output_folder, fun_patches)
     _write_island_frequency_choice(output_folder, fun_patches)
     _write_runtime_slider_choices(output_folder, fun_patches)
@@ -12131,6 +12132,9 @@ def _remove_unselected_companions(
     # The third word's chain companion is shipped by the patcher with the rows that need it, never by a record.
     more = _safe_companion_destination(MORE_COMPANIONS_DLL)
     candidates.setdefault(more.as_posix().casefold(), _more_companions_companion())
+    # So is the save root companion, with every build that ships a companion.
+    save_folder = _safe_companion_destination(SAVE_FOLDER_DLL)
+    candidates.setdefault(save_folder.as_posix().casefold(), _save_folder_companion())
     removed: list[dict[str, str]] = []
     long_staging = patcher_files.long_path(staging_folder)
 
@@ -12304,6 +12308,7 @@ def _patcher_owned_companion_keys(build: Build, output_folder: Path) -> set[str]
     # _attach_more_companions), as _remove_unselected_companions counts them.
     own(NO_SAFEGUARDS_DLL)
     own(MORE_COMPANIONS_DLL)
+    own(SAVE_FOLDER_DLL)
     # Player Events' own files (vv_player_events.install / install_references): the patcher writes them every time,
     # so the earlier build's are never the player's.  (Copies of the player's own event files there keep their
     # names and are not claimed: the originals are elsewhere and the next install copies them again.)
@@ -14285,6 +14290,79 @@ def _attach_more_companions(fun_patches: list[FunPatch]) -> list[FunPatch]:
     return [Record(raw) if feature is carrier else feature for feature in fun_patches]
 
 
+# The player's save root (docs/wip/custom-save-folder-plan.md, option (a); the owner, 2026-12-11: "Custom Save Folder
+# Location for each of the games or all of them"): "VVFP Save Folder.dll" makes the folder the player picked for a
+# copy stand in for Documents, so the game saves in <root>\LDW\<exe name>.  It ships with every build that ships a
+# companion and does nothing until "VVFP Save Folder.txt" is beside it (VVFP Startup.dll starts it only then), so a
+# later change of folder is only that file (src/vv_save_folder.py write_choice): no re-patch.
+SAVE_FOLDER_DLL = "VVFP Save Folder.dll"
+SAVE_FOLDER_RECORD = ROOT / "data" / "save_folder_companion.json"
+SAVE_FOLDER_CHOICE_FILE = "VVFP Save Folder.txt"
+# What the next patch writes: None keeps the copy's own choice (the file is the player's and is carried over by a
+# re-patch like any file the patcher does not own); "" writes the default (Documents); a folder writes that folder.
+_save_folder_choice: str | None = None
+
+
+def set_save_folder_choice(root: str | os.PathLike[str] | None) -> str | None:
+    """Choose the save root the next patch writes (None: keep each copy's own; "": Documents)."""
+    global _save_folder_choice
+    if root is None:
+        _save_folder_choice = None
+    elif str(root).strip() == "":
+        _save_folder_choice = ""
+    else:
+        import vv_save_folder
+        try:
+            _save_folder_choice = str(vv_save_folder.normalize_root(str(root).strip()))
+        except vv_save_folder.SaveRootError as exc:
+            raise PatcherError(str(exc)) from exc
+    return _save_folder_choice
+
+
+def save_folder_choice() -> str | None:
+    return _save_folder_choice
+
+
+def _save_folder_companion() -> dict[str, str]:
+    """The save root companion's record (data/save_folder_companion.json)."""
+    return dict(json.loads(SAVE_FOLDER_RECORD.read_text(encoding="utf-8")))
+
+
+def _attach_save_folder(build_id: str, fun_patches: list[FunPatch]) -> list[FunPatch]:
+    """Ship "VVFP Save Folder.dll" with the first row that ships a companion DLL, once; nothing when none does (then
+    there is no loader to start it).  The carrier is a copy marked `_save_folder_carrier`; no catalog record
+    changes."""
+    fun_patches = list(fun_patches)
+    if build_id not in STARTUP_LOADER_WINMAIN_CALL or not _ships_companion_dll(fun_patches) or any(
+        str(item.get("destination", "")).casefold() == SAVE_FOLDER_DLL.casefold()
+        for feature in fun_patches
+        for item in feature.raw.get("companion_files", [])
+    ):
+        return fun_patches
+    carrier = next(feature for feature in fun_patches
+                   if any(str(item.get("destination", "")).lower().endswith(".dll")
+                          and item.get("destination") != STARTUP_LOADER_DLL
+                          for item in feature.raw.get("companion_files", [])))
+    raw = dict(carrier.raw)
+    raw["companion_files"] = [*raw.get("companion_files", []), _save_folder_companion()]
+    raw["_save_folder_carrier"] = True
+    return [Record(raw) if feature is carrier else feature for feature in fun_patches]
+
+
+def _write_save_folder_choice(output_folder: Path, fun_patches: list[FunPatch]) -> None:
+    """The chosen save root beside the companion, when this patch was given one (set_save_folder_choice); with
+    none, nothing is written and the copy keeps its own file."""
+    if _save_folder_choice is None:
+        return
+    import vv_save_folder
+    for feature in fun_patches:
+        for item in feature.raw.get("companion_files", []):
+            if str(item.get("destination", "")).casefold() != SAVE_FOLDER_DLL.casefold():
+                continue
+            dll = patcher_files.long_path(output_folder / _safe_companion_destination(item["destination"]))
+            vv_save_folder.write_choice(dll.parent, _save_folder_choice or None)
+
+
 def _write_more_companions_choice(output_folder: Path, fun_patches: list[FunPatch]) -> None:
     """The third word beside the chain companion, when the build ships it."""
     for feature in fun_patches:
@@ -14302,10 +14380,11 @@ def _attach_automatic_companions(
 ) -> list[FunPatch]:
     """The companions the patcher adds on its own: the Start Over reset
     (with its hooks), No Safeguards' companion (with its row), the third
-    word's chain companion and the game-start loader."""
+    word's chain companion, the save root companion and the game-start
+    loader."""
     return _attach_startup_loader(
-        build_id, _attach_more_companions(
-            _attach_no_safeguards(build_id, _attach_start_over_reset(build_id, fun_patches)))
+        build_id, _attach_save_folder(build_id, _attach_more_companions(
+            _attach_no_safeguards(build_id, _attach_start_over_reset(build_id, fun_patches))))
     )
 
 
@@ -14723,6 +14802,8 @@ def _game_opened_relatives(
                     relatives.append(str(installed.parent / slider.choice_file))
             if str(item.get("destination", "")).casefold() == MORE_COMPANIONS_DLL.casefold():
                 relatives.append(str(installed.parent / MORE_COMPANIONS_CHOICE_FILE))
+            if str(item.get("destination", "")).casefold() == SAVE_FOLDER_DLL.casefold():
+                relatives.append(str(installed.parent / SAVE_FOLDER_CHOICE_FILE))
             if feature.id.endswith("_unicode_font"):
                 relatives.append(str(installed.parent / UNICODE_FONT_CHOICE_FILE))
                 if _unicode_font_file is not None:

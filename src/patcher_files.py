@@ -255,6 +255,9 @@ PATCHER_SETTINGS: frozenset[str] = frozenset({
     # ...and its Twins and triplets sliders ("<same> <inherit> <random>"), beside it too
     # (native/vvfp_skin_tones/skin_tone_rules.h VVFP_SKIN_TONE_TWINS_FILE).
     "VVFP Skin Tones Twins.txt",
+    # The copy's save root (src/vv_save_folder.py), beside "VVFP Save Folder.dll": written for every build that ships
+    # it, and rewritten in place when only the folder changes.
+    "VVFP Save Folder.txt",
 })
 
 # Files the patcher MAKES at patch time from the player's own game art, so no manifest names them one by one:

@@ -78,6 +78,13 @@ static const char *const ORIGINS[VVFP_STARTUP_GAMES + 1] = {
    companion without ordinal 2 answers NULL there and nothing is called. */
 static const char GOLDEN_MUSHROOM[] = "VVFP Golden Mushroom.dll";
 
+/* The player's save root (native/vvfp_save_folder, docs/wip/custom-save-folder-plan.md): started before every
+   other companion, so that each of them, and the game, sees the chosen folder as Documents.  It is not in the
+   companion bits: the patcher ships it with "VVFP Save Folder.txt", and that file -- written for every build that
+   ships it, removed with it -- is what starts it.  Without the file nothing is loaded. */
+static const char SAVE_FOLDER[] = "VVFP Save Folder.dll";
+static const char SAVE_FOLDER_CHOICE[] = "VVFP Save Folder.txt";
+
 typedef void (__stdcall *vvfp_startup_fn)(int game, unsigned int shipped);
 typedef int (__stdcall *vvfp_golden_install_fn)(void);
 
@@ -121,6 +128,9 @@ static void start(int game, unsigned int shipped, const char *name) {
    executable's own game number (1-5) and this build's companion bits. */
 void __stdcall VvfpStartup(int game, unsigned int shipped) {
     size_t i;
+    if (vvfp_patcher_file_exists(SAVE_FOLDER_CHOICE)) {
+        start(game, shipped, SAVE_FOLDER);
+    }
     if (shipped & 1u) {
         start(game, shipped, ORIGINS[game]);
     }
