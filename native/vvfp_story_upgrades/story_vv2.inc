@@ -201,6 +201,7 @@ static int vv2_event_roll(int family, int bound) {
         /* A lore page: case 4 (accepted by the row's table), then its page. */
         vv2_page_pick = VV2_SLOT_INDEX(slot) - VV2_LORE_FIRST;
         pick_slot = -1;
+        pick_paid = 0;                  /* it came: nothing to give back */
         STORY_COUNT(delivered);
         last_failed_event = NULL;
         oc_delivered(2, NULL);
@@ -219,6 +220,7 @@ static int vv2_event_roll(int family, int bound) {
     }
     pick_slot = -1;
     pick_override_event = NULL;
+    pick_paid = 0;                      /* it came: nothing to give back */
     STORY_COUNT(delivered);
     last_failed_event = NULL;
     oc_delivered(2, NULL);

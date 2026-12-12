@@ -11969,6 +11969,7 @@ static int cg_library_purchase(int game, HWND owner) {
         return 0;
     }
     lv_library_armed(game);
+    lstrcpynA(ce_bought_title, cg.title, (int)sizeof ce_bought_title);   /* its record (VvfpStoryCustomIslandEvent) */
     wsprintfA(prompt, "\"%s\" is on its way.", cg.title);
     ui_message(owner, prompt);
     return 1;
