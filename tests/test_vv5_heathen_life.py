@@ -1298,9 +1298,11 @@ class Labels(_Base):
         text = SOURCE.read_text(encoding="utf-8")
         labels = re.findall(r'vvfp_trf?\("vvfp\.heathen_life/[^"]+", "([^"]+)"', text)
         # (with Guardians of Isola Rewrite the walk to the mud hut keeps PR #925's "their village" words)
+        # (the owner, 2026-12-12: the Chief's "Gathering the tribe")
         # (the owner, 2026-12-05: "they can say Practicing X instead of X (heathens)": the camp practice; "with" and
         # "to" join a two-person action to the partner's name)
-        self.assertEqual(sorted(labels), ["Going back to the camp", "Going to the heart of their village",
+        self.assertEqual(sorted(labels), ["Gathering the tribe", "Going back to the camp",
+                                          "Going to the heart of their village",
                                           "Looking at the love shack", "Looking at the unfinished statue",
                                           "Practicing Building", "Practicing Farming", "Practicing Healing",
                                           "Practicing Parenting", "to", "with"],
@@ -1336,7 +1338,7 @@ class StockLabels(unittest.TestCase):
         stems = sorted(r["stem"].rsplit(".", 1)[1] for r in rows
                        if r.get("stem", "").startswith("vvfp.heathen_life/vvfp_heathen_life.label."))
         # camp_heart_go: the walk to the mud hut with Guardians of Isola Rewrite ("their village", PR #925)
-        self.assertEqual(stems, ["back", "camp_heart_go", "love_look_at", "practice_building", "practice_farming",
+        self.assertEqual(stems, ["back", "camp_heart_go", "gather", "love_look_at", "practice_building", "practice_farming",
                                  "practice_healing", "practice_parenting", "statue_look", "to", "with"])
 
 
