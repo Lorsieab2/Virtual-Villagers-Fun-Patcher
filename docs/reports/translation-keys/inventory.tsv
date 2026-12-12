@@ -382,6 +382,7 @@ vv1	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s1	content	no	the Eng
 vv1	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s2	content	no	the English repeats vvfp.storybridge/story_bridge.vvfp_story_pick_clicked.s0	Not right now
 vv1	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s3	key	yes		The last island event you picked, %s, did not happen within ten minutes, so it was cancelled.
 vv1	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s4	key	yes		The last island event you picked, %s, could not happen when it was due (it needs %s), so the island event the game chose happened instead.
+vv1	vvfp.story/vvfp_story_upgrades.story_pick_island_event.refunded	key	yes		The %s tech points it cost have been given back.
 vv1	vvfp.story/vvfp_story_upgrades.event_requires.every_event	key	yes		nothing beyond an island event being possible
 vv1	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s5	content	no	the English repeats vvfp.story/story_outcomes_ui.chooser_dialog.s6	Pick Island Event
 vv1	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s6	key	yes		Do you want to buy Pick Island Event (%s) for %s tech points?%s%s\r\n\r\nPress OK to confirm, or Cancel.
@@ -2779,6 +2780,7 @@ vv2	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s1	content	no	the Eng
 vv2	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s2	content	no	the English repeats vvfp.storybridge/story_bridge.vvfp_story_pick_clicked.s0	Not right now
 vv2	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s3	key	yes		The last island event you picked, %s, did not happen within ten minutes, so it was cancelled.
 vv2	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s4	key	yes		The last island event you picked, %s, could not happen when it was due (it needs %s), so the island event the game chose happened instead.
+vv2	vvfp.story/vvfp_story_upgrades.story_pick_island_event.refunded	key	yes		The %s tech points it cost have been given back.
 vv2	vvfp.story/vvfp_story_upgrades.event_requires.every_event	key	yes		nothing beyond an island event being possible
 vv2	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s5	content	no	the English repeats vvfp.story/story_outcomes_ui.chooser_dialog.s6	Pick Island Event
 vv2	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s6	key	yes		Do you want to buy Pick Island Event (%s) for %s tech points?%s%s\r\n\r\nPress OK to confirm, or Cancel.
@@ -5465,6 +5467,7 @@ vv3	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s1	content	no	the Eng
 vv3	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s2	content	no	the English repeats vvfp.storybridge/story_bridge.vvfp_story_pick_clicked.s0	Not right now
 vv3	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s3	key	yes		The last island event you picked, %s, did not happen within ten minutes, so it was cancelled.
 vv3	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s4	key	yes		The last island event you picked, %s, could not happen when it was due (it needs %s), so the island event the game chose happened instead.
+vv3	vvfp.story/vvfp_story_upgrades.story_pick_island_event.refunded	key	yes		The %s tech points it cost have been given back.
 vv3	vvfp.story/vvfp_story_upgrades.event_requires.vv3_science_low	key	yes		a villager the event can be about, and Science technology below level 2
 vv3	vvfp.story/vvfp_story_upgrades.event_requires.vv3_science_high	key	yes		a villager the event can be about, and Science technology level 2 or more
 vv3	vvfp.story/vvfp_story_upgrades.event_requires.vv3_tablet_research	key	yes		a villager the event can be about, Science technology level 2 or more, and Alchemy technology below level 3
@@ -8013,6 +8016,7 @@ vv4	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s1	content	no	the Eng
 vv4	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s2	content	no	the English repeats vvfp.storybridge/story_bridge.vvfp_story_pick_clicked.s0	Not right now
 vv4	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s3	key	yes		The last island event you picked, %s, did not happen within ten minutes, so it was cancelled.
 vv4	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s4	key	yes		The last island event you picked, %s, could not happen when it was due (it needs %s), so the island event the game chose happened instead.
+vv4	vvfp.story/vvfp_story_upgrades.story_pick_island_event.refunded	key	yes		The %s tech points it cost have been given back.
 vv4	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s5	content	no	the English repeats vvfp.story/story_outcomes_ui.chooser_dialog.s6	Pick Island Event
 vv4	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s6	key	yes		Do you want to buy Pick Island Event (%s) for %s tech points?%s%s\r\n\r\nPress OK to confirm, or Cancel.
 vv4	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s7	content	no	the English repeats vvfp.origins/vv4_origins_icons.upgrade_dialog.s13	Origins Upgrades
@@ -10355,6 +10359,7 @@ vv5	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s1	content	no	the Eng
 vv5	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s2	content	no	the English repeats vvfp.storybridge/story_bridge.vvfp_story_pick_clicked.s0	Not right now
 vv5	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s3	key	yes		The last island event you picked, %s, did not happen within ten minutes, so it was cancelled.
 vv5	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s4	key	yes		The last island event you picked, %s, could not happen when it was due (it needs %s), so the island event the game chose happened instead.
+vv5	vvfp.story/vvfp_story_upgrades.story_pick_island_event.refunded	key	yes		The %s tech points it cost have been given back.
 vv5	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s5	content	no	the English repeats vvfp.story/story_outcomes_ui.chooser_dialog.s6	Pick Island Event
 vv5	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s6	key	yes		Do you want to buy Pick Island Event (%s) for %s tech points?%s%s\r\n\r\nPress OK to confirm, or Cancel.
 vv5	vvfp.story/vvfp_story_upgrades.story_pick_island_event.s7	content	no	the English repeats vvfp.origins/vv5_task9_origins.ShowVv5TimeWarp.s0	Origins Upgrades

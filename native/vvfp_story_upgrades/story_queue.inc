@@ -76,7 +76,12 @@
    faith_notice_log), follows the record -- an armed popup put back after a quit logs its names, never "Changes:
    none".  Version 2's record is this one's beginning, up to `log_len` (SQ_V2_BYTES): a version 2 file is still read,
    with no entry. */
-#define SQ_VERSION 3u
+/* Version 4 (the owner, 2026-12-11: "sure go ahead and refund"): what the pick's purchase took (pick_paid) follows
+   the record, so a paid pick put back after a quit and then not coming -- or one that can not be put back at all --
+   gives back exactly that (story_pick_log.inc pl_give_back).  Version 3's record is this one's beginning, up to
+   `pick_paid` (SQ_V3_BYTES): a version 3 file is still read, with no price (nothing given back for it). */
+#define SQ_VERSION 4u
+#define SQ_VERSION_3 3u
 #define SQ_VERSION_2 2u
 #define SQ_VERSION_1 1u
 #define SQ_PICK   1u
@@ -128,10 +133,14 @@ typedef struct {
     /* Version 3: with an armed Breaking Point (SQ_CUSTOM, ce_is_notice), its log entry (0: none) */
     unsigned int log_len;
     char log[FAITH_LOG_BYTES];
+    /* Version 4: with the pick's item, the tech points its purchase took (0: free, or not the player's) */
+    int pick_paid;
 } sq_file;
 
 /* Version 2's record: this one up to log_len, padded as that struct was (it ended with ints after 8-byte fields). */
 #define SQ_V2_BYTES ((unsigned int)((offsetof(sq_file, log_len) + 7u) & ~(size_t)7u))
+/* Version 3's record: this one up to pick_paid, padded the same way. */
+#define SQ_V3_BYTES ((unsigned int)((offsetof(sq_file, pick_paid) + 7u) & ~(size_t)7u))
 
 /* ---- Version 1 (read only) ----------------------------------------------------------------------------------
    The layout before the simple editor's text grew: ce_event's text was CE_TEXT_BYTES (600) bytes and ce_choice's
@@ -275,6 +284,35 @@ static int sq_parse(const unsigned char *data, unsigned int size, sq_file *f, ce
             return 2;
         }
         if ((f->have & SQ_CUSTOM) && f->ce_is_choice && size != SQ_V2_BYTES + sizeof *choice) {
+            return 2;
+        }
+        {
+            unsigned int magic = f->magic;
+            sq_header(f, (int)f->game, (int)f->slot);
+            if (magic != SQ_MAGIC) {
+                f->magic = 0u;              /* (refused by the caller's header check) */
+            }
+        }
+        return 1;
+    }
+    if (version == SQ_VERSION_3) {
+        /* Version 3: this record's beginning, with no price kept for the pick; its header made this build's. */
+        const sq_file *old = (const sq_file *)data;
+        if (size < SQ_V3_BYTES || old->layout[0] != sizeof(oc_settings) || old->layout[1] != sizeof(ce_event)
+            || old->layout[2] != sizeof(ce_choice) || old->layout[3] != SQ_V3_BYTES) {
+            return 2;
+        }
+        memset(f, 0, sizeof *f);
+        memcpy(f, data, offsetof(sq_file, pick_paid));
+        if (size == SQ_V3_BYTES + sizeof *choice) {
+            memcpy(choice, data + SQ_V3_BYTES, sizeof *choice);
+        } else if (size != SQ_V3_BYTES) {
+            return 2;
+        }
+        if (f->log_len >= sizeof f->log || f->log[f->log_len] != '\0') {
+            return 2;
+        }
+        if ((f->have & SQ_CUSTOM) && f->ce_is_choice && size != SQ_V3_BYTES + sizeof *choice) {
             return 2;
         }
         {
@@ -516,10 +554,12 @@ static void sq_capture(int game, sq_file *f) {
             f->pick_outcome = 1;
             f->pick_settings = oc.set;
         }
+        f->pick_paid = pick_natural ? 0 : pick_paid;
     } else if (sm_armed(game) >= 0 && story_village_is(game, &pick_village)) {
         f->have |= SQ_PICK;                 /* a More Island Events event (story_more_events.inc) */
         f->pick_slot = pick_slot;
         f->pick_index = sm_queue_index(game);
+        f->pick_paid = pick_natural ? 0 : pick_paid;
     }
     /* A branching event's page or question is never written here: its own file keeps the whole run
        (story_graph.inc), so this file's layout is unchanged. */
@@ -583,7 +623,7 @@ static int sq_item_differs(const sq_file *a, const sq_file *b, unsigned int bit)
     case SQ_PICK:
         return a->pick_slot != b->pick_slot || a->pick_index != b->pick_index
             || (a->have & SQ_PICK_OVERRIDE) != (b->have & SQ_PICK_OVERRIDE)
-            || a->pick_outcome != b->pick_outcome
+            || a->pick_outcome != b->pick_outcome || a->pick_paid != b->pick_paid
             || memcmp(&a->pick_settings, &b->pick_settings, sizeof a->pick_settings) != 0;
     case SQ_CUSTOM:
         return (a->have & SQ_ASKED) != (b->have & SQ_ASKED)
@@ -657,6 +697,14 @@ static unsigned int sq_restore(int game, int slot, sq_file *f, const ce_choice *
     } else if ((f->have & SQ_PICK) && pick_slot < 0 && f->pick_index <= SM_QUEUE_BASE
                && sm_queue_restore(game, f->pick_index, f->pick_slot)) {
         restored |= SQ_PICK;                /* a More Island Events event (story_more_events.inc) */
+    }
+    if (restored & SQ_PICK) {
+        pick_paid = f->pick_paid > 0 ? f->pick_paid : 0;   /* given back if it still never comes */
+    } else if ((f->have & SQ_PICK) && pick_slot < 0 && f->pick_paid > 0) {
+        /* The save paid for it, and it can not be put back (its event is gone from this build, or More Island
+           Events is off): what it took is given back now, once (story_pick_log.inc). */
+        pick_paid = f->pick_paid;
+        (void)pl_not_restored(game);
     }
     if ((f->have & SQ_CUSTOM) && !ce_armed && f->ce.game == game
         && (!f->ce_is_choice || choice != NULL)) {
@@ -978,8 +1026,9 @@ __declspec(dllexport) unsigned int __stdcall VvfpStoryProbeQueueRestored(void) {
 
 /* The layout the file is written in: out[0] sizeof(sq_file), out[1]
    offsetof have, out[2] offsetof when, out[3] offsetof pick_slot, out[4]
-   offsetof ce, out[5] offsetof skip_remaining, out[6] sizeof ce_choice. */
+   offsetof ce, out[5] offsetof skip_remaining, out[6] sizeof ce_choice, out[7] offsetof pick_paid. */
 __declspec(dllexport) void __stdcall VvfpStoryProbeQueueLayout(int *out) {
+    out[7] = (int)offsetof(sq_file, pick_paid);
     out[0] = (int)sizeof(sq_file);
     out[1] = (int)offsetof(sq_file, have);
     out[2] = (int)offsetof(sq_file, when);
