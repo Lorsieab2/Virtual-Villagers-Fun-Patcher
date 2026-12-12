@@ -3575,7 +3575,7 @@ class Families(_Kin):
             self._child_of(camp, r, 3)
         self._child_of(camp, daughter, 4, mother=True)
         everyone = [partner, son, daughter, other, baby, grown, believer]
-        before = camp.snapshot([(r, STRIDE) for r in [parent] + everyone])
+        before = camp.snapshot([(r, STRIDE) for r in [parent] + everyone] + [(FOOD, 4)])
         for _ in range(600):
             self._idle(camp, everyone[:-1])
             text, steps = self.picks(camp, parent, 1)[0]
@@ -3592,7 +3592,7 @@ class Families(_Kin):
         for r in (other, baby, grown):
             self.assertNotEqual(camp.cstring(r + DOING), FAMILY, "not this family, a nursed baby, or grown")
         self.assertNotIn(believer, camp.stopped, "never a believer")
-        self.assertEqual(camp.snapshot([(r, STRIDE) for r in [parent] + everyone]), before)
+        self.assertEqual(camp.snapshot([(r, STRIDE) for r in [parent] + everyone] + [(FOOD, 4)]), before)
         self.assertEqual(log, [(5, FAMILY_TIME, "  Faction: Heathen\n  With: V3\n  Joined: V4, V5, V6\n"
                                 "  Changed by: Heathen Tribe Expansion and Evolution\n")])
 
