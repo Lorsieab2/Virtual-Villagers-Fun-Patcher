@@ -9540,6 +9540,21 @@
    "route": "key"
   },
   {
+   "stem": "vvfp.story/vvfp_story_upgrades.story_pick_island_event.refunded",
+   "english": "The %s tech points it cost have been given back.",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "VVFP Story Upgrades.dll",
+   "notes": "a patcher window; %1 = number (tech points, with a thousands comma)",
+   "route": "key"
+  },
+  {
    "stem": "vvfp.story/vvfp_story_upgrades.event_requires.every_event",
    "english": "nothing beyond an island event being possible",
    "games": [
