@@ -257,7 +257,8 @@ PATCHER_SETTINGS: frozenset[str] = frozenset({
     "VVFP Skin Tones Twins.txt",
     # The copy's save root (src/vv_save_folder.py), beside "VVFP Save Folder.dll": written when a folder is picked,
     # and rewritten in place when only the folder changes.  (The companion's own "VVFP Save Folder Log.txt", beside
-    # it, is written only when the folder could not be used.)
+    # it, is written only when the folder could not be used; the patcher's "VVFP Save Folder Switch Log.txt" records
+    # every switch of folders.)
     "VVFP Save Folder.txt",
 })
 

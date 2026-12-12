@@ -183,6 +183,7 @@ def find_save_folders(title: str, documents: Path | None) -> list[Path]:
             entry
             for entry in ldw.iterdir()
             if entry.name.casefold().startswith(prefix) and entry.is_dir()
+            and not vv_save_folder.is_backup_folder(entry)    # never LDW\Save Folder Backups
         )
 
     def order(path: Path) -> tuple[int, int, str]:

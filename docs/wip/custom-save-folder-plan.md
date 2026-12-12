@@ -86,9 +86,15 @@ and Fish/Plant Tycoon patchers copy PR #994 (phase 1) and PR #996 (phase 2) as t
    `choice_text`, `normalize_root`, `save_root_for`, `save_folder_for`, `remember_roots` / `ldw_folders` (every save
    tool searches Documents' LDW **and** every picked root's), `check_root` (the checks when a folder is picked:
    refused when the game could not write it, or when its name has no exact ANSI spelling and no 8.3 short name;
-   the one-line OneDrive note), `copy_saves` (copy, check each copy's SHA-256, never overwrite; saves are never
-   moved or deleted) and `last_problem` (the companion log's last line, shown in the window). The window is
-   `src/vv_save_folder_window.py`.
+   the one-line OneDrive note), `plan_switch` / `clash_lines` / `apply_switch` / `switch_log` (item 6),
+   `is_backup_folder` (every scan skips Save Folder Backups) and `last_problem` (the companion log's last line,
+   shown in the window). The window is `src/vv_save_folder_window.py`.
+6. **The switch** (section 6 is the whole rule): only while the game is closed; everything in the folder in use is
+   copied to the new one automatically; same-named files in the new folder get ONE question per switch (use the
+   ones being copied / keep the ones already there / Cancel), and are first backed up to
+   `<new root>\LDW\Save Folder Backups\<game> <yyyy-mm-dd hh-mm>\` and verified; every copy is verified (size and
+   SHA-256); the choice file is written only after all of it verified; nothing is ever deleted or moved; every
+   step is logged; every scan skips Save Folder Backups.
 
 What each patcher changes in its own code:
 
@@ -100,6 +106,7 @@ What each patcher changes in its own code:
 - The patcher ships the companion with every build that has the loader, writes the choice file only when a folder
   is given (a re-patch keeps the copy's own file), and lists it among its setting files.
 - It copies `native/vvfp_save_folder/` byte for byte and only names the DLL `<its prefix> Save Folder.dll`.
+- Its save-folder window switches folders as in item 6, and its save tools skip `LDW\Save Folder Backups`.
 - First check that the game finds Documents through one of the eight lookups (section 8).
 
 ## Terms
@@ -180,7 +187,8 @@ choice):
 2. A problem is shown in plain words and the choice is not saved. A removable or network drive gets no warning
    when it is picked (if it is not connected when the game starts, section 7.1 applies). OneDrive folders are
    allowed, with the owner's one-line note that cloud syncing can briefly lock save files.
-3. If the old save folder holds saves, the copy offer appears (section 6).
+3. Everything in the folder in use is copied and verified (section 6), with one question when the new folder
+   already holds files of the same name.
 4. The choice is saved, and it applies the next time the game starts. If the game is running, the patcher says so
    and asks the player to close it first (the same check the patcher already does before writing files beside the
    executable).
@@ -225,7 +233,7 @@ written on the main PC; this section is what the save folder needs from it.)
   No executable is re-patched, no companion DLL is copied again, nothing else beside the executable is touched. The
   fast re-patch compares the new settings with the cached ones; when the only difference is the save folder, this
   is all it does.
-- The copy offer (section 6) and the folder checks (section 7) still run first; they read the old folder from the
+- The switch's copy (section 6) and the folder checks (section 7) still run first; they read the old folder from the
   current choice file.
 - The change applies the next time the game starts. If that install's game is running, the patcher asks the player
   to close it first and writes nothing until then.
@@ -305,27 +313,39 @@ remembers). `vv_save_backup.find_save_folders`, which Back Up Saves, Restore Sav
 save tools use, searches all of them; so do the Picture tools and the VV2 totem store. The patcher's older
 `VVFP_LDW_SAVE_ROOT` test override is unchanged.
 
-## 6. Existing saves: copy, never move
+## 6. Switching folders: everything is copied, verified, and nothing is deleted
 
-- Nothing is ever moved or deleted automatically, at any point: not when the setting changes, not when the game
-  starts, not when the patcher is updated, not when the player returns to the default.
-- When the player changes a copy's save root, the save folder moves from `<old root>\LDW\<stem>` to
-  `<new root>\LDW\<stem>`. When the **old** save folder holds anything of that copy (the slot
-  files `<prefix><N>.ldw` including the slot + 20 backups, `ldwLog.txt`, the patcher's "Virtual Villagers Fun
-  Patcher" folder and the older-layout patcher folders), the patcher shows:
+The owner, 2026-12-11 (every patcher): "anything that normally goes in the default saves folder gets copied to the
+"custom" one", and, for files already there, "Ask each time". A switch is picking a folder, going back to the
+default, or going from one folder to another; each works the same way, from the folder in use to the new one.
 
-  > Your saves for The Lost Children are in Documents\LDW\Virtual Villagers - The Lost Children.
-  > [Copy them to the new folder] [Start with an empty folder] [Cancel]
-  > The originals stay where they are.
+1. **Only while the game is closed.** The patcher refuses while the copy's executable is running.
+2. **Everything is copied.** Every file and subfolder of the folder in use (`<root in use>\LDW\<stem>`): the slots
+   and their backups, the game's `ldwLog.txt`, the patcher's data folders. They go to `<new root>\LDW\<stem>`
+   automatically; there is no Yes/No offer.
+3. **Files of the same name already in the new folder: ONE question per switch**, never one per file. It is a
+   Windows message box that lists the files, grouped (a top-level file, or a folder with its file count), with the
+   dates of both copies where they can be read. It offers:
+   - **Yes**: use the saves being copied from the folder in use (they replace those files);
+   - **No**: keep the ones already in the new folder;
+   - **Cancel**: switch nothing.
+4. **Either way, the new folder's files of the same name are first copied** to
+   `<new root>\LDW\Save Folder Backups\<stem> <yyyy-mm-dd hh-mm>\` (a second backup in the same minute gets
+   " (2)"), and each copy is verified (size and SHA-256).
+5. **Then every file is copied and verified** (size and SHA-256), through a temporary file and a replace, either
+   replacing the same-named files or skipping them, as answered.
+6. **Only then is the choice file written.** Any failure (a backup or a copy that cannot be made or does not
+   verify) stops the switch: the choice file is not written, the game keeps the folder in use, and the patcher lists
+   what failed and where the backups are.
+7. **Nothing is ever deleted or moved.** The folder in use is only read and stays as a backup; a replaced file's
+   older copy is in Save Folder Backups. The patcher says plainly where the originals and the older copies are.
+8. **Everything is logged** in `VVFP Save Folder Switch Log.txt` in the copy's patcher files folder (each switch,
+   the counts, the backup folder, the answer, every failure, a cancel).
+9. **Save Folder Backups is never a save folder.** It sits in `LDW` beside the games' folders, not inside one, and
+   every resolver scan skips it (`is_backup_folder`).
 
-- **Copy** copies the whole tree with long-path-safe calls (`src/vv_long_paths.py`), then checks every file's size
-  and hash before reporting success. It never overwrites: if the new folder already holds a file of the same name,
-  the copy stops before writing anything and lists the clashes, and the player chooses another folder or empties it
-  themselves.
-- After copying, the message says where the originals still are and that they are no longer used by the game.
-- The same offer appears when going back to the default (copy from the custom folder to the default).
-- **Restore Original Game** (or anything else that returns the install to vanilla) warns that the vanilla game will
-  use the default folder again, and offers the same copy back.
+Restore Original Game (or anything else that returns the install to vanilla) makes the vanilla game use Documents
+again; the player can switch back to the default first, the same way.
 
 ## 7. Edge cases
 
@@ -405,7 +425,7 @@ The engine family is shared, but each game is checked on its own:
 3. Are the eight shell32 entries hot-patchable on the 32-bit shell32 the game loads (the `mov edi, edi` entry after
    five padding bytes)? On Windows 11 they all are; `tests/test_save_folder_companion.py` checks it on the machine
    that runs it.
-4. Which files live in the save folder (slots, backups, logs, photos, screenshots), for the copy offer.
+4. Which files live in the save folder (slots, backups, logs, photos, screenshots): all of them are copied.
 5. Which companions and tools cut the executable's name themselves (they move onto `exe_stem.h` and the resolver).
 
 ## 9. Virtual Villagers 1-5 findings
@@ -434,7 +454,7 @@ The same in all five:
   reaches the Documents branch.
 - The save manager: load `fopen(name, "rb")` and a check of the "ldwg" magic; save `remove(slot + 20)`,
   `rename(slot, slot + 20)`, `fopen(name, "wb")`; delete `remove(slot)`. So a slot N also has a one-deep backup
-  `<prefix><N + 20>.ldw`, which the copy offer must include.
+  `<prefix><N + 20>.ldw`, which the switch copies too.
 - Imports that touch files: `CreateFileA` (the C runtime's `_sopen`, plus two zip-to-file paths of the bundled
   XUnzip that the game does not use: it only unzips to memory), `CreateDirectoryA` (`SavePath` and the XUnzip
   folder helper), `DeleteFileA` (`remove`), `MoveFileA` (`rename`), `GetFileAttributesA`, `SetFileTime` and
@@ -546,7 +566,7 @@ Phase 1 (this branch): everything the player sees, working end to end.
 3. The patcher: ship the companion with every build that has the loader, write "VVFP Save Folder.txt" when a
    folder is given, keep the copy's own file on a re-patch; the settings-only change of section 2.4 (the Save Folder
    window writes the file directly).
-4. The GUI picker, the folder checks of section 7, the OneDrive note, the copy offer.
+4. The GUI picker, the folder checks of section 7, the OneDrive note, the switch's verified copy (section 6).
 
 Phase 2 (branch `laptop/save-folder-native`, its own draft PR): the native first-dot fix in `save_folder.c` and
 `save_data_path.h`, and moving the 15 path builders of 9.3 onto the helper, with the native guard test. Under
@@ -581,4 +601,9 @@ name with a dot.
    one notice at start (this replaces the earlier "a drive that is not connected: like stock, with no notice");
    the patcher refuses a folder with no ANSI form and no short name, or one that is not writable; the companion's
    source is patcher-neutral, so the other patchers copy it byte for byte.
+7. **The switch copies everything**: "anything that normally goes in the default saves folder gets copied to the
+   "custom" one" (no Yes/No offer; every file verified; the choice file written only after all verified; the
+   originals never moved or deleted). Then **"Ask each time"** for files already in the new folder: one question per
+   switch, a verified backup to `LDW\Save Folder Backups` first, and scans that skip it (section 6). Both
+   2026-12-11, every patcher, relayed from the main VV chat.
 

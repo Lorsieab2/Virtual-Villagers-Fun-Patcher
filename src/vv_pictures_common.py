@@ -333,7 +333,8 @@ def save_folders(game: int, documents: Path | None = None) -> list[Path]:
     entries = []
     for ldw in vv_save_folder.ldw_folders(Path(documents)):     # Documents' LDW, then each chosen save root's
         try:
-            entries += [e for e in ldw.iterdir() if e.is_dir() and e.name.casefold().startswith(title(game).casefold())]
+            entries += [e for e in ldw.iterdir() if e.is_dir() and e.name.casefold().startswith(title(game).casefold())
+                        and not vv_save_folder.is_backup_folder(e)]          # never the Save Folder Backups
         except OSError:
             continue
     modded = vv_save_backup.find_save_folders(title(game), documents)

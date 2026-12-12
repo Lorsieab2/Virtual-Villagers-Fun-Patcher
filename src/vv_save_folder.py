@@ -292,7 +292,7 @@ def check_root(root: str | os.PathLike[str], game_folders=()) -> tuple[Path, lis
 
 
 # ---------------------------------------------------------------------------
-# Copying a copy's saves to its new folder (plan section 6: copy, never move)
+# Switching folders: everything is copied and verified (plan section 6: copy, never move)
 # ---------------------------------------------------------------------------
 
 def _digest(path: Path) -> tuple[int, str]:
@@ -319,24 +319,172 @@ def files_in(folder: Path) -> list[Path]:
     return sorted(found)
 
 
-def copy_saves(source: Path, destination: Path) -> list[Path]:
-    """Copy every file of the save folder `source` into `destination`, then check each copy's size and SHA-256.
-    Nothing is overwritten: when `destination` already holds a file of the same name, nothing is copied and
-    SaveRootError names the clashes.  The originals are never changed.  Returns the files copied (relative)."""
-    import shutil
-    relatives = files_in(source)
+BACKUPS = "Save Folder Backups"
+SWITCH_LOG = "VVFP Save Folder Switch Log.txt"
+KEEP_COPIED = "copied"          # the files being copied from the folder in use replace the target's
+KEEP_EXISTING = "existing"      # the target's own files stay; those are not copied
+
+
+class SwitchError(SaveRootError):
+    """A switch that could not finish: the choice file must not be written, and nothing is switched."""
+
+
+def is_backup_folder(path: Path) -> bool:
+    """Whether `path` is (or is inside) an LDW\\Save Folder Backups folder: never a live save folder."""
+    parts = [part.casefold() for part in Path(path).parts]
+    return any(a == LDW.casefold() and b == BACKUPS.casefold() for a, b in zip(parts, parts[1:]))
+
+
+@dataclass
+class SwitchPlan:
+    """Moving a copy from the save folder in use to another one (plan section 6): what is copied, and which
+    files of the same name the target already holds."""
+    source: Path                # the folder in use: <root>\LDW\<stem>
+    destination: Path           # the new one: <new root>\LDW\<stem>
+    files: list[Path]           # every file under `source`, relative
+    clashes: list[Path]         # those the target already holds, relative
+    backup: Path                # <new root>\LDW\Save Folder Backups\<stem> <yyyy-mm-dd hh-mm>
+
+
+@dataclass
+class SwitchResult:
+    copied: list[Path]
+    kept: list[Path]            # the target's own files, kept (KEEP_EXISTING)
+    backed_up: list[Path]       # the target's files of the same name, copied to `backup` first
+    backup: Path | None
+
+
+def _stamp(now) -> str:
+    return now.strftime("%Y-%m-%d %H-%M")
+
+
+def plan_switch(source: Path, destination: Path, now=None) -> SwitchPlan:
+    """Everything in the folder in use is copied to the new one (the owner, 2026-12-11: "anything that normally goes
+    in the default saves folder gets copied to the "custom" one"): the saves, the game's log, the patcher's data
+    folders, every file and subfolder."""
+    import datetime
+    now = now or datetime.datetime.now()
+    files = files_in(source) if Path(source).is_dir() else []
     target = patcher_files.long_path(destination)
-    clashes = [relative for relative in relatives if (target / relative).exists()]
-    if clashes:
-        shown = ", ".join(str(p) for p in clashes[:5]) + (" ..." if len(clashes) > 5 else "")
-        raise SaveRootError(f"The new folder already holds {len(clashes)} file(s) of the same name ({shown}). "
-                            "Nothing was copied: pick another folder, or empty that one yourself.")
-    base = patcher_files.long_path(source)
-    for relative in relatives:
-        (target / relative).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(base / relative, target / relative)
-    for relative in relatives:
-        if _digest(base / relative) != _digest(target / relative):
-            raise SaveRootError(f"The copy of {relative} does not match the original; the originals are "
-                                "unchanged.")
-    return relatives
+    clashes = [relative for relative in files if (target / relative).exists()]
+    backups = Path(destination).parent / BACKUPS
+    backup = backups / f"{Path(destination).name} {_stamp(now)}"
+    n = 2
+    while patcher_files.long_path(backup).exists():
+        backup = backups / f"{Path(destination).name} {_stamp(now)} ({n})"
+        n += 1
+    return SwitchPlan(Path(source), Path(destination), files, clashes, backup)
+
+
+def _when(path: Path) -> str:
+    import datetime
+    try:
+        return datetime.datetime.fromtimestamp(patcher_files.long_path(path).stat().st_mtime).strftime(
+            "%Y-%m-%d %H:%M")
+    except (OSError, ValueError, OverflowError):
+        return "date unknown"
+
+
+def clash_lines(plan: SwitchPlan, limit: int = 12) -> list[str]:
+    """The files the target already holds, grouped by what they are (a top-level file, or a folder of files), with
+    the dates of both copies where they can be read."""
+    groups: dict[str, list[Path]] = {}
+    for relative in plan.clashes:
+        key = relative.parts[0] if len(relative.parts) > 1 else str(relative)
+        groups.setdefault(key, []).append(relative)
+    lines = []
+    for key, members in groups.items():
+        if len(members) == 1 and str(members[0]) == key:
+            lines.append(f"{key}: being copied {_when(plan.source / key)}, already there {_when(plan.destination / key)}")
+        else:
+            lines.append(f"{key}\\ ({len(members)} file{'s' if len(members) != 1 else ''})")
+    if len(lines) > limit:
+        lines = lines[:limit] + [f"...and {len(lines) - limit} more"]
+    return lines
+
+
+def _copy_verified(source: Path, destination: Path) -> None:
+    """Copy one file through a temporary file beside the destination, then replace; the copy's size and SHA-256
+    must match the source's."""
+    import shutil
+    source = patcher_files.long_path(source)
+    destination = patcher_files.long_path(destination)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    temporary = destination.with_name(destination.name + ".vvfp-copy.tmp")
+    try:
+        shutil.copy2(source, temporary)
+        os.replace(temporary, destination)
+    finally:
+        if temporary.exists():
+            temporary.unlink()          # only ever our own half-written temporary file
+    if _digest(source) != _digest(destination):
+        raise OSError(f"the copy does not match the original ({destination.name})")
+
+
+def switch_log(exe: str | os.PathLike[str], lines: list[str]) -> None:
+    """Append to the copy's switch log in its patcher files folder (every switch, what was copied and kept)."""
+    import datetime
+    log = patcher_files.long_path(Path(exe).parent / patcher_files.PATCHER_FILES_FOLDER / SWITCH_LOG)
+    stamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    try:
+        log.parent.mkdir(parents=True, exist_ok=True)
+        with open(log, "a", encoding="utf-8", newline="\r\n") as handle:
+            for line in lines:
+                handle.write(f"{stamp}  {line}\n")
+    except OSError:
+        pass
+
+
+def apply_switch(plan: SwitchPlan, keep: str = KEEP_COPIED, log=None) -> SwitchResult:
+    """Copy the folder in use to the new one (the owner's "Ask each time", 2026-12-11):
+
+    1. The target's files of the same name are first copied to `plan.backup` and verified (size and SHA-256).
+    2. Every file is copied and verified; a file of the same name is replaced (KEEP_COPIED) or left as it is
+       (KEEP_EXISTING).
+    3. Only when everything verified may the caller write the choice file.  Any failure raises SwitchError naming
+       what failed; the caller then writes nothing, so the game keeps the folder in use.
+
+    Nothing is ever deleted: the folder in use is only read, and a replaced file's older copy is in the backup."""
+    if keep not in (KEEP_COPIED, KEEP_EXISTING):
+        raise ValueError(keep)
+    log = log if log is not None else (lambda lines: None)
+    log([f"Switch: {plan.source} -> {plan.destination}: {len(plan.files)} file(s), {len(plan.clashes)} already "
+         f"there ({'replaced by the copied ones' if keep == KEEP_COPIED else 'kept'})."])
+    failed: list[str] = []
+    backed_up: list[Path] = []
+    for relative in plan.clashes:
+        try:
+            _copy_verified(plan.destination / relative, plan.backup / relative)
+            backed_up.append(relative)
+        except OSError as exc:
+            failed.append(f"{relative} (backup: {exc.strerror or exc})")
+    if failed:
+        log([f"Switch stopped: the backup of {len(failed)} file(s) failed: " + "; ".join(failed)])
+        raise SwitchError(_failure("backing up the files already in the new folder", failed, plan))
+    if backed_up:
+        log([f"Backed up {len(backed_up)} file(s) of the new folder to {plan.backup}."])
+    clashes = {os.path.normcase(str(p)) for p in plan.clashes}
+    copied: list[Path] = []
+    kept: list[Path] = []
+    for relative in plan.files:
+        if os.path.normcase(str(relative)) in clashes and keep == KEEP_EXISTING:
+            kept.append(relative)
+            continue
+        try:
+            _copy_verified(plan.source / relative, plan.destination / relative)
+            copied.append(relative)
+        except OSError as exc:
+            failed.append(f"{relative} ({exc.strerror or exc})")
+    if failed:
+        log([f"Switch stopped: {len(failed)} file(s) failed to copy: " + "; ".join(failed)])
+        raise SwitchError(_failure("copying", failed, plan))
+    log([f"Copied and verified {len(copied)} file(s); kept {len(kept)} already there."])
+    return SwitchResult(copied, kept, backed_up, plan.backup if backed_up else None)
+
+
+def _failure(what: str, failed: list[str], plan: SwitchPlan) -> str:
+    shown = "\n".join(failed[:8]) + ("\n..." if len(failed) > 8 else "")
+    return (f"The switch stopped while {what}, so the save folder was NOT changed: the game keeps using "
+            f"{plan.source}.\n\n{shown}\n\nThe originals are untouched."
+            + (f" The older copies of the files already in the new folder are in {plan.backup}."
+               if patcher_files.long_path(plan.backup).exists() else ""))

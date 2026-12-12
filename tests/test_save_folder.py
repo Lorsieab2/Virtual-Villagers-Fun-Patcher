@@ -141,6 +141,201 @@ class CompanionLogTests(unittest.TestCase):
             self.assertEqual([p.name for p in found], ["Virtual Villagers - Modded 1.5.exe"])
 
 
+def _tree(base: Path, files: dict[str, bytes]) -> None:
+    for name, data in files.items():
+        path = base / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+
+
+def _read(base: Path) -> dict[str, bytes]:
+    return {str(p.relative_to(base)): p.read_bytes() for p in sorted(base.rglob("*")) if p.is_file()}
+
+
+class SwitchTests(unittest.TestCase):
+    """A switch copies everything and verifies it; files already in the target are backed up first and then
+    replaced or kept, as the player answers; nothing is ever deleted (the owner, 2026-12-11)."""
+
+    GAME = "Virtual Villagers - Modded"
+    IN_USE = {
+        "Virtual Villagers0.ldw": b"slot zero, in use",
+        "Virtual Villagers1.ldw": b"slot one, in use",
+        "ldwLog.txt": b"the game's log",
+        "Virtual Villagers Fun Patcher/Save 1/Data/notes.dat": b"patcher data",
+    }
+
+    def setUp(self) -> None:
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        base = Path(self.temp.name)
+        self.source = base / "Documents" / "LDW" / self.GAME
+        self.destination = base / "D" / "My Saves" / "LDW" / self.GAME
+        _tree(self.source, self.IN_USE)
+
+    def test_everything_is_copied_and_verified_and_the_originals_stay(self) -> None:
+        plan = sf.plan_switch(self.source, self.destination)
+        self.assertEqual(plan.clashes, [])
+        result = sf.apply_switch(plan)
+        self.assertEqual(_read(self.destination), _read(self.source))
+        self.assertEqual(_read(self.source), {k.replace("/", "\\"): v for k, v in self.IN_USE.items()})
+        self.assertEqual(len(result.copied), 4)
+        self.assertIsNone(result.backup)
+        self.assertFalse((self.destination.parent / sf.BACKUPS).exists())
+
+    def test_files_already_there_are_backed_up_then_replaced(self) -> None:
+        _tree(self.destination, {"Virtual Villagers0.ldw": b"slot zero, already there", "other.txt": b"theirs"})
+        now = __import__("datetime").datetime(2026, 12, 11, 9, 5)
+        plan = sf.plan_switch(self.source, self.destination, now=now)
+        self.assertEqual([str(p) for p in plan.clashes], ["Virtual Villagers0.ldw"])
+        self.assertEqual(plan.backup, self.destination.parent / "Save Folder Backups"
+                         / f"{self.GAME} 2026-12-11 09-05")
+        result = sf.apply_switch(plan, sf.KEEP_COPIED)
+        self.assertEqual((plan.backup / "Virtual Villagers0.ldw").read_bytes(), b"slot zero, already there")
+        self.assertEqual((self.destination / "Virtual Villagers0.ldw").read_bytes(), b"slot zero, in use")
+        self.assertEqual((self.destination / "other.txt").read_bytes(), b"theirs")
+        self.assertEqual(result.backup, plan.backup)
+        self.assertEqual(result.kept, [])
+
+    def test_keeping_the_ones_already_there_still_backs_them_up(self) -> None:
+        _tree(self.destination, {"Virtual Villagers0.ldw": b"slot zero, already there"})
+        plan = sf.plan_switch(self.source, self.destination)
+        result = sf.apply_switch(plan, sf.KEEP_EXISTING)
+        self.assertEqual((self.destination / "Virtual Villagers0.ldw").read_bytes(), b"slot zero, already there")
+        self.assertEqual((plan.backup / "Virtual Villagers0.ldw").read_bytes(), b"slot zero, already there")
+        self.assertEqual((self.destination / "Virtual Villagers1.ldw").read_bytes(), b"slot one, in use")
+        self.assertEqual([str(p) for p in result.kept], ["Virtual Villagers0.ldw"])
+
+    def test_a_second_backup_in_the_same_minute_gets_its_own_folder(self) -> None:
+        _tree(self.destination, {"Virtual Villagers0.ldw": b"x"})
+        now = __import__("datetime").datetime(2026, 12, 11, 9, 5)
+        first = sf.plan_switch(self.source, self.destination, now=now)
+        sf.apply_switch(first)
+        second = sf.plan_switch(self.source, self.destination, now=now)
+        self.assertEqual(second.backup.name, f"{self.GAME} 2026-12-11 09-05 (2)")
+
+    def test_a_file_that_does_not_verify_stops_the_switch(self) -> None:
+        plan = sf.plan_switch(self.source, self.destination)
+        real = sf._digest
+
+        def digest(path):
+            size, value = real(path)
+            return (size, "different") if Path(path).name == "ldwLog.txt" and "My Saves" in str(path) else (size, value)
+
+        logged: list[str] = []
+        with mock.patch.object(sf, "_digest", side_effect=digest):
+            with self.assertRaises(sf.SwitchError) as caught:
+                sf.apply_switch(plan, log=logged.extend)
+        self.assertIn("NOT changed", str(caught.exception))
+        self.assertIn("ldwLog.txt", str(caught.exception))
+        self.assertTrue(any("failed to copy" in line for line in logged))
+        self.assertEqual(_read(self.source), {k.replace("/", "\\"): v for k, v in self.IN_USE.items()})
+
+    def test_the_question_lists_each_family_with_dates(self) -> None:
+        _tree(self.destination, {"Virtual Villagers0.ldw": b"x",
+                                 "Virtual Villagers Fun Patcher/Save 1/Data/notes.dat": b"y"})
+        lines = sf.clash_lines(sf.plan_switch(self.source, self.destination))
+        self.assertEqual(len(lines), 2)
+        self.assertTrue(any(line.startswith("Virtual Villagers0.ldw: being copied 20") and "already there 20" in line
+                            for line in lines), lines)
+        self.assertIn("Virtual Villagers Fun Patcher\\ (1 file)", lines)
+
+    def test_the_backups_are_never_a_save_folder(self) -> None:
+        backup = self.destination.parent / sf.BACKUPS / f"{self.GAME} 2026-12-11 09-05"
+        self.assertTrue(sf.is_backup_folder(backup))
+        self.assertTrue(sf.is_backup_folder(self.destination.parent / sf.BACKUPS))
+        self.assertFalse(sf.is_backup_folder(self.destination))
+        _tree(backup, {"Virtual Villagers0.ldw": b"old"})
+        sf.remember_roots([self.destination.parent.parent])
+        self.addCleanup(sf.remember_roots, [])
+        import vv_save_backup
+        found = vv_save_backup.find_save_folders("Virtual Villagers", self.source.parent.parent)
+        self.assertTrue(found)
+        self.assertFalse(any(sf.is_backup_folder(f) for f in found))
+
+    def test_the_switch_log_keeps_every_line(self) -> None:
+        exe = Path(self.temp.name) / "Game" / "Virtual Villagers - Modded.exe"
+        sf.switch_log(exe, ["one", "two"])
+        sf.switch_log(exe, ["three"])
+        log = exe.parent / patcher_files.PATCHER_FILES_FOLDER / sf.SWITCH_LOG
+        self.assertEqual([line.split("  ", 1)[1] for line in log.read_text(encoding="utf-8").splitlines()],
+                         ["one", "two", "three"])
+
+
+class WindowSwitchTests(unittest.TestCase):
+    """The choice file is written only after the copy verified; Cancel and failures switch nothing."""
+
+    def setUp(self) -> None:
+        import vv_save_folder_window as window
+        self.window = window
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        base = Path(self.temp.name)
+        self.exe = base / "Game" / "Virtual Villagers - Modded.exe"
+        (self.exe.parent / patcher_files.PATCHER_FILES_FOLDER).mkdir(parents=True)
+        self.exe.write_bytes(b"")
+        self.documents = base / "Documents"
+        _tree(self.documents / "LDW" / "Virtual Villagers - Modded", {"Virtual Villagers0.ldw": b"in use"})
+        self.root = base / "Picked"
+        patches = [mock.patch.object(window, "ships_companion", return_value=True),
+                   mock.patch.object(window, "game_running", return_value=False),
+                   mock.patch.object(sf, "documents_folder", return_value=self.documents),
+                   mock.patch.object(window.messagebox, "showinfo"),
+                   mock.patch.object(window.messagebox, "showerror"),
+                   mock.patch.object(window.messagebox, "askokcancel", return_value=True),
+                   mock.patch.object(window.messagebox, "askyesnocancel",
+                                     side_effect=AssertionError("an unexpected question"))]
+        for patch in patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def choice(self) -> Path:
+        return self.exe.parent / patcher_files.PATCHER_FILES_FOLDER / sf.CHOICE_FILE
+
+    def test_a_switch_copies_then_writes_the_choice(self) -> None:
+        remembered: list[Path] = []
+        self.assertTrue(self.window.change(None, self.exe, str(self.root), remembered.append))
+        self.assertEqual((self.root / "LDW" / "Virtual Villagers - Modded" / "Virtual Villagers0.ldw").read_bytes(),
+                         b"in use")
+        self.assertEqual(sf.read_choice(self.exe).root, self.root)
+        self.assertEqual(remembered, [self.root])
+        # And back to Documents: the folder in use (the picked one) is copied back the same way.
+        (self.root / "LDW" / "Virtual Villagers - Modded" / "Virtual Villagers1.ldw").write_bytes(b"new slot")
+        # Documents still holds the original slot 0: one question, answered "use the ones being copied".
+        with mock.patch.object(self.window.messagebox, "askyesnocancel", return_value=True) as asked:
+            self.assertTrue(self.window.change(None, self.exe, None, remembered.append))
+        self.assertEqual(asked.call_count, 1)
+        self.assertEqual((self.documents / "LDW" / "Virtual Villagers - Modded" / "Virtual Villagers1.ldw")
+                         .read_bytes(), b"new slot")
+        backups = list((self.documents / "LDW" / sf.BACKUPS).iterdir())
+        self.assertEqual(len(backups), 1)
+        self.assertEqual((backups[0] / "Virtual Villagers0.ldw").read_bytes(), b"in use")
+        self.assertIsNone(sf.read_choice(self.exe).root)
+
+    def test_cancel_at_the_question_switches_nothing(self) -> None:
+        _tree(self.root / "LDW" / "Virtual Villagers - Modded", {"Virtual Villagers0.ldw": b"already there"})
+        with mock.patch.object(self.window.messagebox, "askyesnocancel", return_value=None) as asked:
+            self.assertFalse(self.window.change(None, self.exe, str(self.root), lambda root: None))
+        self.assertEqual(asked.call_count, 1)
+        self.assertFalse(self.choice().exists())
+        self.assertFalse((self.root / "LDW" / sf.BACKUPS).exists())
+
+    def test_one_question_per_switch_and_a_failure_writes_no_choice(self) -> None:
+        _tree(self.root / "LDW" / "Virtual Villagers - Modded",
+              {"Virtual Villagers0.ldw": b"already there", "ldwLog.txt": b"theirs"})
+        _tree(self.documents / "LDW" / "Virtual Villagers - Modded", {"ldwLog.txt": b"ours"})
+        with mock.patch.object(self.window.messagebox, "askyesnocancel", return_value=True) as asked, \
+                mock.patch.object(sf, "_copy_verified", side_effect=OSError("disk full")):
+            self.assertFalse(self.window.change(None, self.exe, str(self.root), lambda root: None))
+        self.assertEqual(asked.call_count, 1)
+        self.assertFalse(self.choice().exists())
+
+    def test_a_running_game_switches_nothing(self) -> None:
+        with mock.patch.object(self.window, "game_running", return_value=True):
+            self.assertFalse(self.window.change(None, self.exe, str(self.root), lambda root: None))
+        self.assertFalse(self.choice().exists())
+        self.assertFalse(self.root.exists())
+
+
 class CheckRootTests(unittest.TestCase):
     def test_a_missing_folder_is_made_and_an_ldw_folder_is_refused(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
