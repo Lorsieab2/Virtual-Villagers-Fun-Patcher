@@ -91,8 +91,8 @@
           area field the walk picker 0x477B90 reads: cell >> 4 & 0x7FF), so a walk never aims at a spot the game
           has not drawn;
         a meal, at the encampment: the believers' eating look (0x457D30: animation 0x6F, gestures) and its payoff
-        0x57 done by the game's own routines (THE MEAL EATS THE ISLAND'S FOOD: one food off the village's store, as a
-        believer's meal, pending the owner's answer), often shared with one or two Heathens at the camp (SHARED MEALS);
+        0x57's health point by the game's own routine (THE MEAL: never any food: the owner, 2026-12-12, "Heathen
+        meals = 0 food"), often shared with one or two Heathens at the camp (SHARED MEALS);
         devotion at the mud hut: the believers' praising pose (gesture 0x1E of animation 0x10, as 0x4598A0's) on the walkable ground
         in front of the hovel (2176..2271 x 1576..1599, the Memorial Actions at the Heathen Hovel row's points);
         Devotion practised.
@@ -1153,17 +1153,17 @@ static void look_visit(unsigned char *record, int going, int going_text, int are
     start(record);
 }
 
-/* THE MEAL EATS THE ISLAND'S FOOD (the owner, 2026-12-12: shared meals with "the island's food, the game's way",
-   not a camp store of their own).  The believers' meal 0x457D30 ends with its payoff step 0x57, which the work
+/* THE MEAL (the owner, 2026-12-12: shared meals "the game's way", not a camp store of their own; and "Heathen
+   meals = 0 food", "Everything heathens do never takes any resource").  The believers' meal 0x457D30 ends with its payoff step 0x57, which the work
    dispatcher 0x46CE60 runs (its jump table 0x46DEB0, case 0x57 at 0x46CEF6): nothing at all at 100 health or with
    the food store at 0 or below (0x46CEFC, 0x46CF09); else on rand(100) < 50 one point of health (0x4758F0(1, -1)
    on the record's +0x1C34) and the Meals statistic (0x44EF60(0x59) on 0x520F68), then one food off the store
-   (0x41EB40(-1) on 0x51D34C).  A Heathen's meal does the same, by the game's own two routines, as the meal is
-   queued -- except the statistic (Heathens never count in statistics) and the roll, drawn from this companion's
-   own generator (the game's rand is never drawn more often).  Never for a puzzle Heathen (they never reach here).
-   MEAL_FOOD is the food one Heathen meal takes: 1 = a believer's meal, pending the owner's answer (0 makes meals
-   free). */
-#define MEAL_FOOD 1
+   (0x41EB40(-1) on 0x51D34C).  A Heathen's meal gives the same health point, by the game's own routine, as the
+   meal is queued -- never the food (no Heathen action takes any of the village's resources), never the statistic
+   (Heathens never count in statistics), and the roll drawn from this companion's own generator (the game's rand is
+   never drawn more often).  Never for a puzzle Heathen (they never reach here).
+   MEAL_FOOD is the food one Heathen meal takes -- 0: the owner, 2026-12-12: "Heathen meals = 0 food". */
+#define MEAL_FOOD 0
 static void eat(unsigned char *record) {
     if (i32(record, R_HEALTH) >= 100 || *(const volatile int *)(UINT_PTR)G_FOOD <= 0) {
         return;
@@ -2859,15 +2859,15 @@ static int pool_party(int *room) {
               poses (0x4575D0: the talking pose or pose 0x24), labeled "Dancing with <the Chief>";
      a story  told by the eldest free retired elder at the camp if there is one, else by the Chief (STORYTELLING
               ELDERS' looks), children listening too;
-     a meal   each with the believers' eating look (0x457D30, its payoff by eat(): one food each off the store,
-              as a believer's meal), labeled "Eating with <the Chief>".
+     a meal   each with the believers' eating look (0x457D30, its health point by eat(), never any food),
+              labeled "Eating with <the Chief>".
    The guests are free Heathens in their camp wander (adults; for a story children too), at random, at most
    GATHER_MAX and a quarter of the tribe's ordinary Heathens (at least 2) -- an elder telling the story is one of
    them (Codex, #1005).  The Chief first stands and calls (the
    talk's four-field gesture, "Gathering the tribe"), then each guest walks to a spot in a ring around the Chief (the
    nearest reachable one) and joins in.  Everything happens at the camp, so nobody counts as out (THE TIME OUT); every
-   step is a walk, pose, gesture, sound stop or text, never a skill check, payoff, carry or drop (a meal's food and
-   health are eat()'s, as the meal is queued).  A story's teller who
+   step is a walk, pose, gesture, sound stop or text, never a skill check, payoff, carry or drop (a meal's health
+   point is eat()'s, as the meal is queued).  A story's teller who
    is not retired practises Parenting, as any story; nothing else is practised.  Never a believer (ONLY HEATHENS
    TOGETHER); never while it rains (the picker gives the stock AI then).
    THE TRIBE'S LOG (the owner, 2026-12-06: "everything is important and must be logged", even what the believers'
@@ -2885,7 +2885,7 @@ static int pool_party(int *room) {
    lives as before. */
 #define GROUP_STORY_MAX 3
 #define GATHER_MAX 6
-#define GATHER_MIN 60                                  /* the pace (6 to 12 hours): pending the owner's answer */
+#define GATHER_MIN 60                                  /* the pace (6 to 12 hours): the owner, 2026-12-12: OK */
 #define GATHER_SPAN 61
 #define HL_KIND_GATHERING 27                          /* village_change_log.h VV_KIND_GATHERING: "Tribe gathering" */
 #define HL_KIND_STORY 28                              /* VV_KIND_STORY: "Story told" */
@@ -3080,8 +3080,7 @@ static int gathering_due(int index, const unsigned char *record) {
 /* SHARED MEALS (the owner, 2026-12-12, gap 3A): a Heathen's meal at the camp is shared on SHARE_MEAL picks in 100,
    when one or two free adult Heathens are at the camp: the Heathen eats where they stand ("Eating with <the first
    guest>") and each guest walks up beside them (the ring, as a gathering) and eats ("Eating with <the Heathen>"),
-   each meal the believers' own with its payoff by eat() -- one food each off the village's store, as a believer's
-   meal.  With nobody free, or on the other picks, the meal is eaten alone (look_meal).  1 when shared. */
+   each meal the believers' own with its health point by eat() and never any food.  With nobody free, or on the other picks, the meal is eaten alone (look_meal).  1 when shared. */
 #define SHARE_MEAL 50
 #define SHARE_MEAL_GUESTS 2
 static int shared_meal(unsigned char *record) {
@@ -3853,8 +3852,8 @@ static void heal(int index, unsigned char *patient) {
    A MORTAL Heathen is an ordinary one (role 0..11) who holds no Chief's or Master's role, real or for show
    (HE_LIFE_HELD); every other Heathen is protected and keeps the life below as before (no starvation, a sick one
    never below the floor, no new sickness for a show role).  A mortal Heathen's unit is the believers' own
-   (0x472C90), reading the village's food store [0x51D34C] and never changing it (only a meal takes food from it, as
-   a believer's meal: THE MEAL EATS THE ISLAND'S FOOD):
+   (0x472C90), reading the village's food store [0x51D34C] and never changing it (nothing a Heathen does takes any
+   of it: THE MEAL):
      low food     0x472D66..0x472D97: at 500 or less, on rand(100) >= 50 (no meal) then rand(100) < 30, one point
                   (cause 1, Starvation);
      no food      0x472DFB..0x472E4B: at 0 or less, on rand(100) <= 75, on the hardest difficulty (+0x17D54 = 2),
