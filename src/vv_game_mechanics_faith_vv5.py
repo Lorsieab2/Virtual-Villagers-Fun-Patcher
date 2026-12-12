@@ -216,9 +216,13 @@ def _heathen_evolution_facts(add, village, where: str) -> None:
         "clock the Chief (the Chief for show, or one in the Chief's role once the Chief's puzzle is solved; never the "
         "puzzle Chief before that) gathers two to six Heathens at the camp, at most a quarter of the tribe, for a "
         "dance (never a Heathen who dislikes dancing), a story told by the eldest retired Heathen (else the Chief) "
-        "or a meal; nothing is eaten from the food store and only Heathens take part. Each gathering (who led, "
-        "the kind, who joined) and each elder's story (the teller, the listeners) is logged in the Births and "
-        "Conceptions log.", sub=True)
+        "or a meal; only Heathens take part. Each gathering (who led, the kind, who joined) and each elder's "
+        "story (the teller, the listeners) is logged in the Births and Conceptions log.", sub=True)
+    # vvfp_heathen_life.c eat(): the payoff 0x57 (0x46CEF6) by its own two routines; shared_meal(): SHARE_MEAL 50.
+    add("Meals: a Heathen's meal at the camp eats the island's food as a villager's meal does: one food off the "
+        "food store, and on 1 roll in 2 a point of health (nothing at full health or with the store empty; the "
+        "Meals statistic never counts it). About half the meals are shared: one or two Heathens at the camp walk up "
+        "and eat too.", sub=True)
     # Heathen Life's unit (vvfp_heathen_life.c): onset 0x465F50; damage 60 in 100, floor 21; recovery +1 (elders 20%);
     # doctors by the skill check 0x46B270's rule; no healer: 1 in 240 a unit.
     add("Sickness: an ordinary Heathen falls sick by the believers' own rule (Medicine 1: 4 in 1,440 a unit; "
@@ -227,8 +231,7 @@ def _heathen_evolution_facts(add, village, where: str) -> None:
         "of it; one who is not sick gains 1 a unit (an elder on 1 roll in 5). The camp's doctor is the ordinary adult "
         "Heathen with the best Healing (never the puzzle's Heathen Doctor): they walk to the patient and the "
         "believers' Healing check decides (a roll of 0 to 99 at or under Healing + 33); with nobody able, a sick "
-        "Heathen gets well on their own on 1 unit in 240. Heathen cures never count in People Cured. Heathens never "
-        "eat from the food store and never starve.", sub=True)
+        "Heathen gets well on their own on 1 unit in 240. Heathen cures never count in People Cured.", sub=True)
     show_words = "a share set in the row's Settings window" if show is None else f"{show}%"
     add(f"Show actions ({show_words} of an idle ordinary adult Heathen's choices, when it is not raining; the rest "
         "are the game's own Heathen life): harvesting noni once the Fence is built, crops once the Hydroponic Farm is "
