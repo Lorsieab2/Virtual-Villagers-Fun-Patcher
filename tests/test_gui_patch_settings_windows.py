@@ -246,17 +246,17 @@ class PatchSettingsWindows(unittest.TestCase):
         self.assertEqual(self.set["windows"], sorted([f"vv{g}_mie" for g in games]
                                                      + [f"vv{g}_unicode_font" for g in games]
                                                      + ["vv5_heathen_tribe_evolution"]
-                                                     + [f"vv{g}_sharp_picture" for g in games]
                                                      + [f"vv{g}_skin_tones" for g in games]))
         self.assertEqual(self.set["settings_beside"]["vv5_heathen_tribe_evolution"], ["Settings..."])
         self.assertEqual(self.set["mie_buttons"], [f"vv{g}_mie" for g in games])
         for g in games:
             with self.subTest(game=g):
                 self.assertEqual(self.set["settings_beside"][f"vv{g}_unicode_font"], ["Settings..."])
-                # Sharp Full Screen Picture (AI 4K Filter), all five games: black bars or stretch (the owner, 2026-11-28).
-                self.assertEqual(self.set["settings_beside"][f"vv{g}_sharp_picture"], ["Settings..."])
+                # Sharp Full Screen Picture (AI 4K Filter): no row and no Settings window, all on the Upscaling tab
+                # (the owner, 2026-12-11).
+                self.assertNotIn(f"vv{g}_sharp_picture", self.set["settings_beside"])
         others = {pid: b for pid, b in self.set["settings_beside"].items()
-                  if not pid.endswith(("_unicode_font", "_skin_tones", "_sharp_picture"))
+                  if not pid.endswith(("_unicode_font", "_skin_tones"))
                   and pid not in ("vv5_heathen_tribe_evolution",)}
         self.assertEqual({pid: b for pid, b in others.items() if b}, {}, "Settings... only beside a patch with some")
 
@@ -279,10 +279,6 @@ class PatchSettingsWindows(unittest.TestCase):
                     # Heathen, keep blue, Repair fixes the Heathen puzzles, the tribe grows)
                     self.assertEqual((window["scales"], window["spinboxes"], window["fonts"]), (6, 3, 0))
                     self.assertEqual(len(window["ticks"]), 5)
-                elif key.endswith("_sharp_picture"):
-                    # the AI 4K Filter: bars or stretch, and the game's Strength slider (the owner, 2026-12-09); no
-                    # number box or font box
-                    self.assertEqual((window["scales"], window["spinboxes"], window["fonts"]), (1, 0, 0))
                 elif key.endswith("_skin_tones"):
                     # the Preferred skin tone list, Random inheritance's "Chance of random skin tone" slider and the
                     # three Twins and triplets sliders (the owner, 2026-12-08)

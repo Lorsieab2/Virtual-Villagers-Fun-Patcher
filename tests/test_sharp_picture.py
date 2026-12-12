@@ -3,9 +3,10 @@
 
 * The rows vv1..vv5_sharp_picture: off by default (Owner's Defaults ticks them, the AI 4K Filter at Strength 50), say
   to use them with Fix Vanilla Bugs, ship the one DLL pinned, started from the third word (bit 24; bit 23 is #898's
-  Statue Honoring); their Settings window: black bars (default) or stretch, and the game's Strength.
+  Statue Honoring); their switch is on the Upscaling tab (the owner, 2026-12-11), not on the Patches tab, with each
+  game's Fit to screen (Off, black bars or stretch -- also without the filter, in the plain Pixel-Sharp style).
 * "Sharp Picture.ini" (the picture kit's text): Style=, Stretch= and Strength= (0-100 in steps of 5; missing or bad:
-  50); the Picture tab, the command line, Default Patches and Owner's Defaults; the release script's defaults check.
+  50); the Upscaling tab, the command line, Default Patches and Owner's Defaults; the release script's defaults check.
 * Each game's stock executable (when present): the frame routine calls SDL_UpdateTexture, SDL_RenderClear,
   SDL_RenderCopy and SDL_RenderPresent through its imports, in that order, as the DLL checks; the window is made by
   one SDL_CreateWindow call; a stock-mode build with the row ships the DLL, the third word's bit 24 and the settings
@@ -162,25 +163,97 @@ class TheSettings(unittest.TestCase):
         patcher.set_sharp_picture_style(patcher.SHARP_PICTURE_STYLE_DEFAULT)
         patcher.set_sharp_picture_strength(patcher.SHARP_PICTURE_STRENGTH_DEFAULT)
 
-    def test_the_settings_window(self) -> None:
+    def test_only_on_the_upscaling_tab(self) -> None:
+        """The owner (2026-12-11): the fit and the filter's switch live ONLY on the Upscaling tab -- no Settings
+        window, no row on the Patches tab; the tab's words are in the translation template."""
         import vv_fun_patcher_gui as gui
-        self.assertEqual(gui.PATCH_SETTINGS_ROWS["sharp_picture"], ("_fill_sharp_picture_settings",
-                                                                     ("sharp_picture_fit", "picture_styles")))
-        self.assertTrue(callable(getattr(gui.App, "_fill_sharp_picture_settings")))
+        self.assertNotIn("sharp_picture", gui.PATCH_SETTINGS_ROWS)
+        self.assertNotIn("sharp_picture", gui.PATCH_SETTINGS_IMPORTANT)
+        self.assertFalse(hasattr(gui.App, "_fill_sharp_picture_settings"))
+        source = (ROOT / "src" / "vv_fun_patcher_gui.py").read_text(encoding="utf-8")
+        self.assertIn("if patch.id in SHARP_PICTURE_IDS:\n                    continue", source)
         rows = json.loads((ROOT / "data" / "translations" / "patcher_strings.json").read_text(encoding="utf-8"))
         english = {r["stem"]: r["english"] for r in rows["strings"]}
         games = {r["stem"]: r["games"] for r in rows["strings"]}
-        for name, text in zip(("intro", "bars", "stretch"), gui.SHARP_PICTURE_SETTINGS_TEXTS):
-            self.assertEqual(english[f"vvfp.gui/sharp_picture.{name}"], text)
-            self.assertEqual(games[f"vvfp.gui/sharp_picture.{name}"], [f"vv{game}" for game in GAMES])
+        self.assertFalse([stem for stem in english if stem.startswith("vvfp.gui/sharp_picture.")])
+        for name, text in zip(gui.UPSCALING_TEXT_NAMES, gui.UPSCALING_TEXTS, strict=True):
+            self.assertEqual(english[f"vvfp.gui/upscaling.{name}"], text)
+            self.assertEqual(games[f"vvfp.gui/upscaling.{name}"], [f"vv{game}" for game in GAMES])
+        self.assertEqual(gui.UPSCALING_FIT_KEYS, ("off", "bars", "stretch"))
         import vv_how_to_use
-        self.assertIn("Black bars (the default)", " ".join(vv_how_to_use.guide("sharp_picture_fit").lines))
+        guide = " ".join(vv_how_to_use.guide("sharp_picture_fit").lines)
+        for words in ("Off:", "Fit with black bars", "Stretch to fill", "With the AI 4K Filter off"):
+            self.assertIn(words, guide)
+
+    def test_fit_without_the_filter(self) -> None:
+        """The owner (2026-12-11): Fit to screen works with the filter off -- the companion ships with the kit's
+        plain Pixel-Sharp style; Off with the filter off ships nothing; the filter on never goes with Off."""
+        import vv_fun_patcher_gui as gui
+        self.assertFalse(gui.upscaling_companion_needed(False, "off"))
+        self.assertTrue(gui.upscaling_companion_needed(False, "bars"))
+        self.assertTrue(gui.upscaling_companion_needed(False, "stretch"))
+        self.assertTrue(gui.upscaling_companion_needed(True, "off"))
+        self.assertTrue(gui.upscaling_companion_needed(False, "off", hd_scale=2))
+        self.assertEqual(gui.upscaling_style(False, "ai-4k"), "pixel-sharp")
+        self.assertEqual(gui.upscaling_style(True, "ai-4k"), "ai-4k")
+        self.assertEqual(gui.upscaling_style(True, "pixel-sharp"), "pixel-sharp")
+
+        class Var:
+            def __init__(self, value):
+                self.value = value
+
+            def set(self, value):
+                self.value = value
+
+            def get(self):
+                return self.value
+
+        fake = types.SimpleNamespace(
+            fun_patch_vars={f"vv{g}_sharp_picture": Var(g == 2) for g in GAMES},
+            upscaling_fit_vars={"vv1": Var("stretch"), "vv2": Var("bars"), "vv3": Var("off"), "vv4": Var("bars"),
+                                "vv5": Var("zoom")},
+            picture_style_vars={f"vv{g}": Var("ai-4k") for g in GAMES})
+        # a patch adds the row for vv1 and vv4 (fit, filter off), never for vv2 (ticked already), vv3 (Off) or vv5
+        self.assertEqual(gui.App._upscaling_fit_only_ids(fake, ["vv2_sharp_picture"]),
+                         ["vv1_sharp_picture", "vv4_sharp_picture"])
+        self.assertEqual(gui.App._upscaling_fit_only_ids(fake, [], "vv4"), ["vv4_sharp_picture"])
+        self.assertEqual(gui.App._upscaling_fit_only_ids(fake, [], "vv3"), [])
+        gui.App._picture_styles_changed(fake)
+        self.assertEqual(patcher.sharp_picture_ini_text("vv1"), (
+            b"; Written by the patcher for Sharp Full Screen Picture (the Picture tab).\r\n[Sharp Picture]\r\n"
+            b"Style=pixel-sharp\r\nStretch=1\r\nStrength=50\r\n"))
+        self.assertIn(b"Style=ai-4k\r\nStretch=0\r\n", patcher.sharp_picture_ini_text("vv2"))
+        self.assertEqual(gui.App._upscaling_preview_settings(
+            types.SimpleNamespace(**vars(fake), picture_strength_vars={f"vv{g}": Var(50) for g in GAMES}), "vv1"),
+            ("pixel-sharp", 50, True))
+
+    def test_saved_fits_and_older_settings(self) -> None:
+        """"upscaling_fits" per game; an older settings file's one "sharp_picture_fit" goes to the games whose
+        filter is ticked (the same build as before); the filter on is never Off."""
+        import vv_fun_patcher_gui as gui
+        on = {"vv1": True, "vv2": False, "vv3": True, "vv4": False, "vv5": False}
+        self.assertEqual(gui.saved_upscaling_fits({"sharp_picture_fit": "stretch"}, on),
+                         {"vv1": "stretch", "vv2": "off", "vv3": "stretch", "vv4": "off", "vv5": "off"})
+        self.assertEqual(gui.saved_upscaling_fits({}, on),
+                         {"vv1": "bars", "vv2": "off", "vv3": "bars", "vv4": "off", "vv5": "off"})
+        self.assertEqual(gui.saved_upscaling_fits({"upscaling_fits": {"vv1": "off", "vv2": "stretch", "vv3": "x",
+                                                                      "vv4": "bars"}}, on),
+                         {"vv1": "bars", "vv2": "stretch", "vv3": "bars", "vv4": "bars", "vv5": "off"})
+        source = (ROOT / "src" / "vv_fun_patcher_gui.py").read_text(encoding="utf-8")
+        self.assertIn('"fun_patches": self._selected_fun_patch_ids(ticked_only=True),', source)
+        self.assertIn('"upscaling_fits": App._upscaling_fits(self),', source)
 
     def test_the_choice_and_the_file(self) -> None:
         self.assertEqual(patcher.SHARP_PICTURE_FIT_DEFAULT, "bars")
         self.assertEqual(patcher.sharp_picture_fit(), "bars")
         with self.assertRaises(patcher.PatcherError):
             patcher.set_sharp_picture_fit("zoom")
+        with self.assertRaises(patcher.PatcherError):
+            patcher.set_sharp_picture_fit("bars", "vv9")
+        patcher.set_sharp_picture_fit("stretch", "vv3")
+        self.assertEqual([patcher.sharp_picture_fit(f"vv{g}") for g in GAMES],
+                         ["bars", "bars", "stretch", "bars", "bars"])
+        patcher.set_sharp_picture_fit("bars")
         rows = {p.id: p for p in patcher.load_public_fun_patches() if p.id.endswith("_sharp_picture")}
         cases = [(fit, style, strength, game) for fit in ("bars", "stretch") for style in ("ai-4k", "pixel-sharp")
                  for strength in (0, 50, 100) for game in GAMES]
@@ -292,7 +365,8 @@ class TheStrength(unittest.TestCase):
             body = source[source.index(f"def {method}("):]
             body = body[:body.index("\n    def ")]
             with self.subTest(method):
-                self.assertIn('self.sharp_picture_fit_var.set("bars")', body)
+                self.assertIn("App._set_upscaling_fits(self, {" + ("})" if method == "_default_fun_patches"
+                                                                   else 'game: "bars"'), body)
                 self.assertIn("App._set_picture_styles(self, {})", body)
                 self.assertIn("App._set_picture_strengths(self, {})", body)
         for game in GAMES:

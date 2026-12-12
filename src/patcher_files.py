@@ -240,7 +240,7 @@ PATCHER_SETTINGS: frozenset[str] = frozenset({
     "VVFP Heathen Tribe Births.txt",
     "VVFP Heathen Arrivals.txt",
     "VVFP Heathen Options.txt",
-    # Sharp Full Screen Picture (AI 4K Filter): the Picture tab's style and the Settings window's fit (src/
+    # Sharp Full Screen Picture (AI 4K Filter): the Upscaling tab's style and fit (src/
     # vv_fun_patcher.py _write_sharp_picture_choice; the picture kit's styles.ini_text), beside "VVFP Sharp
     # Picture.dll".
     "Sharp Picture.ini",

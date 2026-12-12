@@ -11913,33 +11913,38 @@ def _write_heathen_evolution_choices(output_folder: Path, fun_patches: list[FunP
             (dll.parent / HEATHEN_OPTIONS_FILE).write_text(heathen_options_text(), encoding="ascii", newline="\n")
 
 
-# Sharp Full Screen Picture (AI 4K Filter)'s Settings window (the owner, 2026-11-27: "bars AND stretch, both as a
-# setting"; black bars the default): "bars" or "stretch", written as "Stretch=0|1" into "Sharp Picture.ini" beside
-# "VVFP Sharp Picture.dll" (SHARP_PICTURE_INI below), which the companion reads at start (missing: bars).  The
-# command line's --sharp-picture-fit sets it too.
+# The fit (the owner, 2026-11-27: "bars AND stretch, both as a setting"; black bars the default; 2026-12-11: on the
+# Upscaling tab, for each game, and with the filter off too): "bars" or "stretch", written as "Stretch=0|1" into
+# "Sharp Picture.ini" beside "VVFP Sharp Picture.dll" (SHARP_PICTURE_INI below), which the companion reads at start
+# (missing: bars).  With the filter off the Upscaling tab ships the companion with Style=pixel-sharp (the plain game
+# picture made big).  The command line's --sharp-picture-fit sets every game's fit.
 SHARP_PICTURE_DLL = "VVFP Sharp Picture.dll"
 # An older patcher's settings file ("bars" or "stretch"): no longer written, still the patcher's own, so a re-patch
 # drops it.
 SHARP_PICTURE_FILE = "VVFP Sharp Picture.txt"
 SHARP_PICTURE_FITS = ("bars", "stretch")
 SHARP_PICTURE_FIT_DEFAULT = "bars"
-_sharp_picture_fit = SHARP_PICTURE_FIT_DEFAULT
+# Each game's fit (the Upscaling tab, the owner 2026-12-11: "size game to fit to screen (with/without black bars)",
+# one choice for each game, like the style and the Strength).
+_sharp_picture_fits = {game: SHARP_PICTURE_FIT_DEFAULT for game in ("vv1", "vv2", "vv3", "vv4", "vv5")}
 
 
-def set_sharp_picture_fit(fit) -> str:
-    """Choose how the AI 4K Filter fits the picture for the next patch: "bars" (the picture's shape, black bars at the
-    sides) or "stretch" (the whole screen)."""
-    global _sharp_picture_fit
+def set_sharp_picture_fit(fit, game_id: str | None = None) -> str:
+    """Choose how the picture fits the window or screen for the next patch of `game_id` (every game's when None):
+    "bars" (the picture's shape, black bars at the sides) or "stretch" (the whole screen)."""
     if fit not in SHARP_PICTURE_FITS:
         raise PatcherError(f"Sharp Full Screen Picture (AI 4K Filter): the fit must be \"bars\" or \"stretch\", not {fit!r}. "
                            "Nothing was written.")
-    _sharp_picture_fit = fit
-    return _sharp_picture_fit
+    if game_id is not None and game_id not in _sharp_picture_fits:
+        raise PatcherError(f"Sharp Full Screen Picture (AI 4K Filter): no game {game_id!r}. Nothing was written.")
+    for game in (tuple(_sharp_picture_fits) if game_id is None else (game_id,)):
+        _sharp_picture_fits[game] = fit
+    return fit
 
 
-def sharp_picture_fit() -> str:
-    """The AI 4K Filter's fit now (set_sharp_picture_fit)."""
-    return _sharp_picture_fit
+def sharp_picture_fit(game_id: str = "vv5") -> str:
+    """A game's fit now (set_sharp_picture_fit)."""
+    return _sharp_picture_fits.get(game_id, SHARP_PICTURE_FIT_DEFAULT)
 
 
 def _ships_sharp_picture(fun_patches: list[FunPatch]) -> bool:
@@ -11954,11 +11959,11 @@ def _sharp_picture_in(fun_patches: list[FunPatch]) -> dict:
              if any(item.get("destination") == SHARP_PICTURE_DLL for item in patch.raw.get("companion_files", []))]
     if not games:
         return {}
-    return {"sharp_picture_fit": _sharp_picture_fit, "sharp_picture_style": sharp_picture_style(games[0]),
+    return {"sharp_picture_fit": sharp_picture_fit(games[0]), "sharp_picture_style": sharp_picture_style(games[0]),
             "sharp_picture_strength": sharp_picture_strength(games[0])}
 
 
-# The Picture tab (the owner, 2026-12-08/09: three picture styles with the Fish & Plant Tycoon Fix Patcher's names, in
+# The Upscaling tab (the owner, 2026-12-08/09: three picture styles with the Fish & Plant Tycoon Fix Patcher's names, in
 # a new tab, separate settings for each game): how each game's picture looks when Sharp Full Screen Picture (AI 4K
 # Filter) is ticked.  The styles and the ini text are the picture kit's (src/picture_kit/styles.py, copied byte for
 # byte).  "Sharp Picture.ini" ([Sharp Picture] Style=..., Stretch=0|1) is written beside "VVFP Sharp Picture.dll"
@@ -12026,7 +12031,7 @@ def sharp_picture_style(game_id: str) -> str:
 def sharp_picture_ini_text(game_id: str) -> bytes:
     """The "Sharp Picture.ini" written for `game_id`'s build (the picture kit's styles.ini_text): Style=, Stretch= and
     Strength=."""
-    return picture_styles.ini_text(sharp_picture_style(game_id), _sharp_picture_fit == "stretch",
+    return picture_styles.ini_text(sharp_picture_style(game_id), sharp_picture_fit(game_id) == "stretch",
                                    sharp_picture_strength(game_id))
 
 
@@ -15707,7 +15712,8 @@ def _add_fun_patch_args(parser: argparse.ArgumentParser) -> None:
         choices=SHARP_PICTURE_FITS,
         default=None,
         help=("Sharp Full Screen Picture (AI 4K Filter): the picture's shape kept with black bars at the sides (bars, the "
-              "default) or the whole screen filled (stretch)"),
+              "default) or the whole screen filled (stretch); with --sharp-picture-style pixel-sharp it fits the plain "
+              "game picture to the screen without the AI 4K Filter"),
     )
     parser.add_argument(
         "--sharp-picture-style",
