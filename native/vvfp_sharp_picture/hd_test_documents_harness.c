@@ -65,6 +65,7 @@ static int list_path(HMODULE shell, void *list, wchar_t *out) {
 }
 
 int main(int argc, char **argv) {
+    harness_ldw_tree_begin();
     wchar_t real_docs[MAX_PATH], test_w[MAX_PATH], got[MAX_PATH];
     char got_a[MAX_PATH], path[MAX_PATH];
     unsigned char before[7];
@@ -73,7 +74,6 @@ int main(int argc, char **argv) {
     startup_fn startup;
     state_fn state;
     int on;
-    harness_ldw_tree_begin();
     if (argc < 3 || (strcmp(argv[2], "on") == 0 && argc < 4)) {
         printf("usage: hd_test_documents_harness <test dll> off | on <test Documents>\n");
         return 2;
