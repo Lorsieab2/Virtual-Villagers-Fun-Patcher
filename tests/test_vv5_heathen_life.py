@@ -919,18 +919,16 @@ class ShowHarvests(_Base):
         r = camp.villager(3)
         for puzzle, _, _ in HARVESTS.values():
             camp.solve(puzzle)
-        eaten = 0                                           # the show meals' food (SharedMeals)
         for text, (_, area, item) in HARVESTS.items():
             with self.subTest(harvest=text):
                 found = None
                 for _ in range(800):
                     camp.unit(r)
                     camp.write(r + SICK, b"\x00")
-                    before, food = camp.snapshot([(r, STRIDE), (FOOD, 4)]), camp.u32(FOOD)
+                    before, food = camp.snapshot([(r, STRIDE)]), camp.u32(FOOD)
                     (got, steps), = self.picks(camp, r, 1, advance=False)
-                    self.assertEqual(camp.snapshot([(r, STRIDE), (FOOD, 4)]), before, got)
-                    eaten += food - camp.u32(FOOD)
-                    self.assertIn(food - camp.u32(FOOD), (0, 1) if got == TEXT_EATING else (0,), "only a meal eats")
+                    self.assertEqual(camp.snapshot([(r, STRIDE)]), before, got)
+                    self.assertEqual(camp.u32(FOOD), food, "no Heathen pick ever takes food")
                     if got == text:
                         found = steps
                         break
@@ -949,7 +947,7 @@ class ShowHarvests(_Base):
                 self.assertEqual(types[-1], 0x13, "dropped there")
         self.assertEqual(camp.u32(GAME_OBJECT + NONI), 500)
         self.assertEqual(camp.u32(GAME_OBJECT + CROPS), 300)
-        self.assertEqual(camp.u32(FOOD), 4000 - eaten, "nothing harvested reaches the store")
+        self.assertEqual(camp.u32(FOOD), 4000, "nothing harvested reaches the store, nothing is taken")
 
 
 @unittest.skipIf(_skip(), _skip() or "")
@@ -971,10 +969,10 @@ class Facilities(_Base):
         for _ in range(1500):
             camp.unit(r)
             camp.write(r + SICK, b"\x00")
-            before, food = camp.snapshot([(r, STRIDE), (FOOD, 4)]), camp.u32(FOOD)
+            before, food = camp.snapshot([(r, STRIDE)]), camp.u32(FOOD)
             (text, steps), = self.picks(camp, r, 1, advance=False, untrained=True)
-            self.assertEqual(camp.snapshot([(r, STRIDE), (FOOD, 4)]), before, text)
-            self.assertIn(food - camp.u32(FOOD), (0, 1) if text == TEXT_EATING else (0,), "only a meal eats")
+            self.assertEqual(camp.snapshot([(r, STRIDE)]), before, text)
+            self.assertEqual(camp.u32(FOOD), food, "no Heathen pick ever takes food")
             types = {s[0] for s in steps}
             self.assertNotIn(SKILL_CHECK_STEP, types)
             self.assertNotIn(PAYOFF_STEP, types)
@@ -3356,7 +3354,7 @@ class TribeTogether(_Together):
         guests = [self._at_camp(camp, i) for i in (4, 5, 6)]
         elder = self._at_camp(camp, 8, age=1400)
         believer = self._at_camp(camp, 9, heathen=False)
-        before = camp.snapshot([(r, STRIDE) for r in [chief, elder] + guests] + [(FOOD, 4)])
+        before = camp.snapshot([(r, STRIDE) for r in [chief, elder] + guests])
         for _ in range(6):
             steps, taken = self._gathering(camp, chief, guests + [elder])
             self.assertTrue(steps, "a gathering within 300 units")
@@ -3378,7 +3376,7 @@ class TribeTogether(_Together):
                 if camp.cstring(r + DOING):
                     self._look_only(camp.steps(r), "a guest")
             self.assertNotIn(believer, camp.stopped, "never a believer")
-            self.assertEqual(camp.snapshot([(r, STRIDE) for r in [chief, elder] + guests] + [(FOOD, 4)]), before)
+            self.assertEqual(camp.snapshot([(r, STRIDE) for r in [chief, elder] + guests]), before)
             # the next gathering is again 60 units or more away
             steps, taken = self._gathering(camp, chief, guests + [elder], count=59)
             self.assertFalse(steps, "a second gathering too soon")
@@ -3480,9 +3478,10 @@ class TribeTogether(_Together):
 
 @unittest.skipIf(_skip(), _skip() or "")
 class SharedMeals(_Together):
-    """The owner, 2026-12-12 (plan gap 3A): shared meals with "the island's food, the game's way" -- the believers'
-    meal payoff 0x57 (0x46CEF6): nothing at 100 health or with no food; else a point of health on 1 roll in 2 and one
-    food off the store.  Never the Meals statistic, never the game's rand."""
+    """The owner, 2026-12-12 (plan gap 3A): shared meals "the game's way" -- of the believers' meal payoff 0x57
+    (0x46CEF6) only the health: nothing at 100 health or with no food; else a point of health on 1 roll in 2.  Never
+    any food (the owner, 2026-12-12: "Heathen meals = 0 food", "Everything heathens do never takes any resource"),
+    never the Meals statistic, never more of the game's rand."""
 
     def _meals(self, camp: Camp, r: int, guests: list[int], count: int = 400) -> list[tuple[str, int, int]]:
         """(text, food taken, health gained) of each meal among `count` picks."""
@@ -3497,12 +3496,12 @@ class SharedMeals(_Together):
                 self.meal_rand.add(camp.rand_calls - rand)
         return out
 
-    def test_a_meal_eats_one_food_and_sometimes_heals(self):
+    def test_a_meal_never_takes_food_and_sometimes_heals(self):
         camp = self._camp()
         r = camp.villager(3, health=50)
         meals = self._meals(camp, r, [])
         self.assertTrue(meals)
-        self.assertEqual({taken for _, taken, _ in meals}, {1}, "one food a meal, alone")
+        self.assertEqual({taken for _, taken, _ in meals}, {0}, "no food, ever")
         gains = [gain for _, _, gain in meals]
         self.assertEqual(set(gains) - {0, 1}, set())
         self.assertTrue(0 in gains and 1 in gains, "a point of health on about half the meals")
@@ -3522,7 +3521,7 @@ class SharedMeals(_Together):
                 self.assertEqual(camp.u32(FOOD), food)
                 self.assertEqual(camp.i32(r, HEALTH), health)
 
-    def test_a_shared_meal_feeds_each_guest_from_the_store(self):
+    def test_a_shared_meal_takes_no_food_for_any_guest(self):
         camp = self._camp()
         r = camp.villager(3, health=100)                      # full: the host takes nothing
         guests = [self._at_camp(camp, i, health=50) for i in (4, 5)]
@@ -3531,7 +3530,8 @@ class SharedMeals(_Together):
         self.assertTrue(shared, "a shared meal")
         text, taken, _ = shared[0]
         self.assertIn(text, ("T4C4 with V4", "T4C4 with V5"))
-        self.assertIn(taken, (1, 2), "one food for each guest who ate")
+        self.assertEqual(taken, 0, "no food for any guest")
+        self.assertEqual(camp.u32(FOOD), 4000)
         self.assertNotIn(believer, camp.stopped, "never a believer")
 
 
@@ -3581,7 +3581,7 @@ class Families(_Kin):
             self._child_of(camp, r, 3)
         self._child_of(camp, daughter, 4, mother=True)
         everyone = [partner, son, daughter, other, baby, grown, believer]
-        before = camp.snapshot([(r, STRIDE) for r in [parent] + everyone] + [(FOOD, 4)])
+        before = camp.snapshot([(r, STRIDE) for r in [parent] + everyone])
         for _ in range(600):
             self._idle(camp, everyone[:-1])
             text, steps = self.picks(camp, parent, 1)[0]
@@ -3598,7 +3598,7 @@ class Families(_Kin):
         for r in (other, baby, grown):
             self.assertNotEqual(camp.cstring(r + DOING), FAMILY, "not this family, a nursed baby, or grown")
         self.assertNotIn(believer, camp.stopped, "never a believer")
-        self.assertEqual(camp.snapshot([(r, STRIDE) for r in [parent] + everyone] + [(FOOD, 4)]), before)
+        self.assertEqual(camp.snapshot([(r, STRIDE) for r in [parent] + everyone]), before)
         self.assertEqual(log, [(5, FAMILY_TIME, "  Faction: Heathen\n  With: V3\n  Joined: V4, V5, V6\n"
                                 "  Changed by: Heathen Tribe Expansion and Evolution\n")])
 

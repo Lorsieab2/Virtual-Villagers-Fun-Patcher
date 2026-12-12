@@ -271,7 +271,7 @@ def description() -> str:
         "Chief's puzzle is solved; never the puzzle Chief before that) calls the Heathens at the camp together "
         "(\"Gathering the tribe\") for a dance, a story told by the eldest retired Heathen (or the Chief) or a "
         "meal, with two to six of them around the Chief (\"Dancing with <Chief>\", \"Eating with <Chief>\"); a "
-        "Heathen who dislikes dancing is never asked to dance. Each "
+        "Heathen who dislikes dancing is never asked to dance, and nothing is eaten from your food store. Each "
         "gathering and each elder's story is logged in the Births and Conceptions log (\"Tribe gathering\": who "
         "led, the kind, who joined; \"Story told\": the teller and the listeners). FAMILIES: an adult Heathen "
         "sometimes calls their partner and their children (2 years old until grown) together at the camp (\"Time "
@@ -290,7 +290,7 @@ def description() -> str:
         "CURE BEFORE TALK: drop a villager on a sick blue-masked Heathen and they cure them first, as a sick "
         "villager is cured; the next drop talks to them. Only by your drop: your healers never go to a Heathen on "
         "their own. DEATHS AND FOOD: an ordinary Heathen falls sick, starves and dies of disease or starvation like "
-        "a villager; the camp shares your village's food (see SHARED MEALS below; when your "
+        "a villager; the camp has as much food as your village (Heathens never eat from your food store: when your "
         "villagers starve, so do they). Their replacements come only once there is food again. **The Chief, the "
         "Masters (real or for show) and every puzzle Heathen die only of old age:** they never starve, the puzzle "
         "Heathens never catch the new sickness, and a protected Heathen who is sick never drops below 21 health. "
@@ -316,8 +316,9 @@ def description() -> str:
         "your villagers have restored it (the same puzzle: the Fence for noni, the Hydroponic Farm for crops, The "
         "Lake for fishing and swimming, the Knowing Totem for the lab, the Rainbow Totem for the hot springs, a "
         "carved Idol, a built hut) and never where a believer is. Never the food bin or the granary (Heathens eat "
-        "at the camp) and never your Mausoleum (they use the Shrine to the Ancestors). SHARED MEALS: a Heathen's meal "
-        "at the mud hut, practice and chats. A Heathen of any mask color can do any of it. HIGHEST SKILL FIRST: out "
+        "at the camp) and never your Mausoleum (they use the Shrine to the Ancestors). At the camp: a meal (about "
+        "half of them shared with one or two Heathens, \"Eating with <name>\"; it can give the eater a point of "
+        "health, as a villager's meal, but never takes any food), devotion at the mud hut, practice and chats. A Heathen of any mask color can do any of it. HIGHEST SKILL FIRST: out "
         "of camp a Heathen usually chooses the job of their highest skill (Farming: the harvests; Research: the "
         "research table, the lab and its chalkboard; Devotion: the Idol and the mud hut; Healing: studying medicine; "
         "Building: the huts, the mud hut, the totems and exercise; Parenting: the Love Shack, a story to a Heathen "
@@ -555,7 +556,7 @@ EVOLUTION_CHANGES = [
     "every 60-120 of the Chief's life units (the Chief for show, HE_LIFE_HELD, or role 13 once puzzle 16 is "
     "solved): the talk's call gesture, then 2-6 free Heathens at the camp in a ring around the Chief for a dance "
     "(0x4575D0's poses, never a disliker of 0x28), a story (the eldest retired elder telling it when there is "
-    "one) or a meal (0x457D30 without its payoff 0x57). Walks, poses, gestures, sound stops and texts only; the "
+    "one) or a meal (0x457D30; of its payoff 0x57 only the eater's health point, never the food or the statistic). Walks, poses, gestures, sound stops and texts only; the "
     "new Details text \"Gathering the tribe\" is a translatable key row. Logged (the owner 2026-12-06: everything "
     "is logged): one \"Tribe gathering\" (Faction, Led by, Kind, Told by for an elder's story, Joined) or \"Story "
     "told\" (Faction, Told by, Listened) village record each, Parentage Export's WriteVillageWideRecord kinds "
@@ -576,7 +577,9 @@ NON_CHANGES = [
     "Heathens never count in the Village Statistics: births, arrivals, cures, deaths and the Shrine's graves are "
     "all left out; Babies Made, People Cured, the twins and triplets counters and the death counter are put back or "
     "never touched.",
-    "Show actions never take from a source, a building, tech points or a believer's skill; a meal takes one food "
+    "No Heathen action ever takes food, tech points or any other resource of the village (the owner, 2026-12-12: "
+    "\"Everything heathens do never takes any resource\"); show actions never take from a source, a building or a "
+    "believer's skill.",
     "The puzzle Heathens (roles 12-17) keep their stock behaviour while their puzzles are unsolved.",
 ]
 
