@@ -24,10 +24,10 @@ New-Item -ItemType Directory -Path $outputRoot -Force | Out-Null
 $work = Join-Path ([System.IO.Path]::GetTempPath()) ("vvfp_sharp_picture_" + [guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Path $work -Force | Out-Null
 
-function Invoke-Shader([string]$entry, [string]$profile) {
+function Invoke-Shader([string]$entry, [string]$profile, [string]$source = (Join-Path $commonRoot "sharp_picture.hlsl")) {
     & $fxc /nologo /T $profile /E $entry /O3 `
         /Vn ("g_sp_" + $entry) /Fh (Join-Path $work ("sharp_picture_" + $entry + ".h")) `
-        (Join-Path $commonRoot "sharp_picture.hlsl") | Out-Null
+        $source | Out-Null
     if ($LASTEXITCODE -ne 0) {
         throw "Shader compilation failed ($entry)."
     }
@@ -68,6 +68,8 @@ try {
     foreach ($entry in @("ed_step1", "ed_step2", "fit_rows", "fit_columns", "pixel_sharp")) {
         Invoke-Shader $entry "ps_3_0"
     }
+    # VV's own last pass (the kit's fit_columns with a one-fetch Strength), from VV's file that includes the kit's
+    Invoke-Shader "fit_columns_vv" "ps_3_0" (Join-Path $nativeRoot "vv_fit_columns.hlsl")
     Invoke-Build @() "vvfp_sharp_picture.def" (Join-Path $outputRoot "VVFP Sharp Picture.dll")
 
     # The TEST build: the same source compiled with VVFP_TEST, which adds the exports the harness uses (the last
