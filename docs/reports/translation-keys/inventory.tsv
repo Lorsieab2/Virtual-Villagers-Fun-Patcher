@@ -2307,11 +2307,13 @@ vv1	vvfp.gui/difficulty_sliders.guide_1	content	yes		Opens the page with every s
 vv1	vvfp.gui/difficulty_sliders.guide_2	content	yes		They are grouped by game, with each patch's name beside its slider. A slider is used only while its patch is ticked on the main page.
 vv1	vvfp.gui/difficulty_sliders.guide_3	content	yes		Each reads -10 to 10: 10 is 10 times, -10 a tenth, -2 half, and 1, the middle, the normal game. A number saved above 10 is 10.
 vv1	vvfp.gui/difficulty_sliders.guide_4	content	yes		One number is shared by every game that has the patch. Patch again after changing a slider.
-vv1	vvfp.gui/sharp_picture.intro	content	yes		How the AI 4K Filter fills a screen wider than the game. Patch again after a change.
-vv1	vvfp.gui/sharp_picture.bars	content	yes		Keep the picture's shape: black bars at the sides (a click on a bar does nothing)
-vv1	vvfp.gui/sharp_picture.stretch	content	yes		Stretch the picture to fill the whole screen
 vv1	vvfp.gui/game_mechanics.minimum_detail	content	yes		Minimal Detail
-vv1	vvfp.gui/picture.intro	content	yes		How each game's picture looks when Sharp Full Screen Picture is ticked and the window is bigger than the game. Patch again after a change.
+vv1	vvfp.gui/upscaling.intro	content	yes		How each game's picture fills your window or screen, and how it is drawn. Each game has its own settings. Patch again after a change.
+vv1	vvfp.gui/upscaling.fit	content	yes		Picture size:
+vv1	vvfp.gui/upscaling.fit_off	content	yes		Off (the game keeps its own shape)
+vv1	vvfp.gui/upscaling.fit_stretch	content	yes		Stretch to Screen
+vv1	vvfp.gui/upscaling.filter	content	yes		AI 4K Filter (Sharp Full Screen Picture)
+vv1	vvfp.gui/upscaling.filter_note	content	yes		With the filter on, Off keeps the picture's shape with black bars at the sides; Stretch to Screen fills the whole screen.
 vv1	vvfp.gui/picture.strength	content	yes		Strength: lower keeps the original pixel art; higher is smoother (more AI look)
 vv1	vvfp.gui/picture.style_ai_4k	content	yes		AI 4K Filter: The game's picture redrawn sharp and smooth by the AI 4K Filter as you play (the default).
 vv1	vvfp.gui/picture.style_pixel_sharp	content	yes		Pixel-Sharp: Each game pixel a crisp square block, only the seams softened: the original art, big.
@@ -5059,11 +5061,13 @@ vv2	vvfp.gui/difficulty_sliders.guide_1	content	yes		Opens the page with every s
 vv2	vvfp.gui/difficulty_sliders.guide_2	content	yes		They are grouped by game, with each patch's name beside its slider. A slider is used only while its patch is ticked on the main page.
 vv2	vvfp.gui/difficulty_sliders.guide_3	content	yes		Each reads -10 to 10: 10 is 10 times, -10 a tenth, -2 half, and 1, the middle, the normal game. A number saved above 10 is 10.
 vv2	vvfp.gui/difficulty_sliders.guide_4	content	yes		One number is shared by every game that has the patch. Patch again after changing a slider.
-vv2	vvfp.gui/sharp_picture.intro	content	yes		How the AI 4K Filter fills a screen wider than the game. Patch again after a change.
-vv2	vvfp.gui/sharp_picture.bars	content	yes		Keep the picture's shape: black bars at the sides (a click on a bar does nothing)
-vv2	vvfp.gui/sharp_picture.stretch	content	yes		Stretch the picture to fill the whole screen
 vv2	vvfp.gui/game_mechanics.minimum_detail	content	yes		Minimal Detail
-vv2	vvfp.gui/picture.intro	content	yes		How each game's picture looks when Sharp Full Screen Picture is ticked and the window is bigger than the game. Patch again after a change.
+vv2	vvfp.gui/upscaling.intro	content	yes		How each game's picture fills your window or screen, and how it is drawn. Each game has its own settings. Patch again after a change.
+vv2	vvfp.gui/upscaling.fit	content	yes		Picture size:
+vv2	vvfp.gui/upscaling.fit_off	content	yes		Off (the game keeps its own shape)
+vv2	vvfp.gui/upscaling.fit_stretch	content	yes		Stretch to Screen
+vv2	vvfp.gui/upscaling.filter	content	yes		AI 4K Filter (Sharp Full Screen Picture)
+vv2	vvfp.gui/upscaling.filter_note	content	yes		With the filter on, Off keeps the picture's shape with black bars at the sides; Stretch to Screen fills the whole screen.
 vv2	vvfp.gui/picture.strength	content	yes		Strength: lower keeps the original pixel art; higher is smoother (more AI look)
 vv2	vvfp.gui/picture.style_ai_4k	content	yes		AI 4K Filter: The game's picture redrawn sharp and smooth by the AI 4K Filter as you play (the default).
 vv2	vvfp.gui/picture.style_pixel_sharp	content	yes		Pixel-Sharp: Each game pixel a crisp square block, only the seams softened: the original art, big.
@@ -7611,11 +7615,13 @@ vv3	vvfp.gui/difficulty_sliders.guide_1	content	yes		Opens the page with every s
 vv3	vvfp.gui/difficulty_sliders.guide_2	content	yes		They are grouped by game, with each patch's name beside its slider. A slider is used only while its patch is ticked on the main page.
 vv3	vvfp.gui/difficulty_sliders.guide_3	content	yes		Each reads -10 to 10: 10 is 10 times, -10 a tenth, -2 half, and 1, the middle, the normal game. A number saved above 10 is 10.
 vv3	vvfp.gui/difficulty_sliders.guide_4	content	yes		One number is shared by every game that has the patch. Patch again after changing a slider.
-vv3	vvfp.gui/sharp_picture.intro	content	yes		How the AI 4K Filter fills a screen wider than the game. Patch again after a change.
-vv3	vvfp.gui/sharp_picture.bars	content	yes		Keep the picture's shape: black bars at the sides (a click on a bar does nothing)
-vv3	vvfp.gui/sharp_picture.stretch	content	yes		Stretch the picture to fill the whole screen
 vv3	vvfp.gui/game_mechanics.minimum_detail	content	yes		Minimal Detail
-vv3	vvfp.gui/picture.intro	content	yes		How each game's picture looks when Sharp Full Screen Picture is ticked and the window is bigger than the game. Patch again after a change.
+vv3	vvfp.gui/upscaling.intro	content	yes		How each game's picture fills your window or screen, and how it is drawn. Each game has its own settings. Patch again after a change.
+vv3	vvfp.gui/upscaling.fit	content	yes		Picture size:
+vv3	vvfp.gui/upscaling.fit_off	content	yes		Off (the game keeps its own shape)
+vv3	vvfp.gui/upscaling.fit_stretch	content	yes		Stretch to Screen
+vv3	vvfp.gui/upscaling.filter	content	yes		AI 4K Filter (Sharp Full Screen Picture)
+vv3	vvfp.gui/upscaling.filter_note	content	yes		With the filter on, Off keeps the picture's shape with black bars at the sides; Stretch to Screen fills the whole screen.
 vv3	vvfp.gui/picture.strength	content	yes		Strength: lower keeps the original pixel art; higher is smoother (more AI look)
 vv3	vvfp.gui/picture.style_ai_4k	content	yes		AI 4K Filter: The game's picture redrawn sharp and smooth by the AI 4K Filter as you play (the default).
 vv3	vvfp.gui/picture.style_pixel_sharp	content	yes		Pixel-Sharp: Each game pixel a crisp square block, only the seams softened: the original art, big.
@@ -9977,11 +9983,13 @@ vv4	vvfp.gui/difficulty_sliders.guide_1	content	yes		Opens the page with every s
 vv4	vvfp.gui/difficulty_sliders.guide_2	content	yes		They are grouped by game, with each patch's name beside its slider. A slider is used only while its patch is ticked on the main page.
 vv4	vvfp.gui/difficulty_sliders.guide_3	content	yes		Each reads -10 to 10: 10 is 10 times, -10 a tenth, -2 half, and 1, the middle, the normal game. A number saved above 10 is 10.
 vv4	vvfp.gui/difficulty_sliders.guide_4	content	yes		One number is shared by every game that has the patch. Patch again after changing a slider.
-vv4	vvfp.gui/sharp_picture.intro	content	yes		How the AI 4K Filter fills a screen wider than the game. Patch again after a change.
-vv4	vvfp.gui/sharp_picture.bars	content	yes		Keep the picture's shape: black bars at the sides (a click on a bar does nothing)
-vv4	vvfp.gui/sharp_picture.stretch	content	yes		Stretch the picture to fill the whole screen
 vv4	vvfp.gui/game_mechanics.minimum_detail	content	yes		Minimal Detail
-vv4	vvfp.gui/picture.intro	content	yes		How each game's picture looks when Sharp Full Screen Picture is ticked and the window is bigger than the game. Patch again after a change.
+vv4	vvfp.gui/upscaling.intro	content	yes		How each game's picture fills your window or screen, and how it is drawn. Each game has its own settings. Patch again after a change.
+vv4	vvfp.gui/upscaling.fit	content	yes		Picture size:
+vv4	vvfp.gui/upscaling.fit_off	content	yes		Off (the game keeps its own shape)
+vv4	vvfp.gui/upscaling.fit_stretch	content	yes		Stretch to Screen
+vv4	vvfp.gui/upscaling.filter	content	yes		AI 4K Filter (Sharp Full Screen Picture)
+vv4	vvfp.gui/upscaling.filter_note	content	yes		With the filter on, Off keeps the picture's shape with black bars at the sides; Stretch to Screen fills the whole screen.
 vv4	vvfp.gui/picture.strength	content	yes		Strength: lower keeps the original pixel art; higher is smoother (more AI look)
 vv4	vvfp.gui/picture.style_ai_4k	content	yes		AI 4K Filter: The game's picture redrawn sharp and smooth by the AI 4K Filter as you play (the default).
 vv4	vvfp.gui/picture.style_pixel_sharp	content	yes		Pixel-Sharp: Each game pixel a crisp square block, only the seams softened: the original art, big.
@@ -12372,6 +12380,7 @@ vv5	vvfp.story/story_revive.rv_missed_note.s0	content	yes		\r\n\r\nSome of what 
 vv5	vvfp.heathen_life/vvfp_heathen_life.label.back	key	yes		Going back to the camp
 vv5	vvfp.heathen_life/vvfp_heathen_life.label.camp_heart_go	key	yes		Going to the heart of their village
 vv5	vvfp.heathen_life/vvfp_heathen_life.label.love_look_at	key	yes		Looking at the love shack
+vv5	vvfp.heathen_life/vvfp_heathen_life.label.gather	key	yes		Gathering the tribe
 vv5	vvfp.heathen_life/vvfp_heathen_life.label.practice_building	key	yes		Practicing Building
 vv5	vvfp.heathen_life/vvfp_heathen_life.label.practice_farming	key	yes		Practicing Farming
 vv5	vvfp.heathen_life/vvfp_heathen_life.label.practice_healing	key	yes		Practicing Healing
@@ -12416,11 +12425,13 @@ vv5	vvfp.gui/heathen_evolution.busy	content	yes		How busy the Heathens are:
 vv5	vvfp.gui/heathen_evolution.busy_quiet	content	yes		Quiet
 vv5	vvfp.gui/heathen_evolution.busy_normal	content	no	the English equals a string of the game itself	Normal
 vv5	vvfp.gui/heathen_evolution.busy_lively	content	yes		Lively
-vv5	vvfp.gui/sharp_picture.intro	content	yes		How the AI 4K Filter fills a screen wider than the game. Patch again after a change.
-vv5	vvfp.gui/sharp_picture.bars	content	yes		Keep the picture's shape: black bars at the sides (a click on a bar does nothing)
-vv5	vvfp.gui/sharp_picture.stretch	content	yes		Stretch the picture to fill the whole screen
 vv5	vvfp.gui/game_mechanics.minimum_detail	content	yes		Minimal Detail
-vv5	vvfp.gui/picture.intro	content	yes		How each game's picture looks when Sharp Full Screen Picture is ticked and the window is bigger than the game. Patch again after a change.
+vv5	vvfp.gui/upscaling.intro	content	yes		How each game's picture fills your window or screen, and how it is drawn. Each game has its own settings. Patch again after a change.
+vv5	vvfp.gui/upscaling.fit	content	yes		Picture size:
+vv5	vvfp.gui/upscaling.fit_off	content	yes		Off (the game keeps its own shape)
+vv5	vvfp.gui/upscaling.fit_stretch	content	yes		Stretch to Screen
+vv5	vvfp.gui/upscaling.filter	content	yes		AI 4K Filter (Sharp Full Screen Picture)
+vv5	vvfp.gui/upscaling.filter_note	content	yes		With the filter on, Off keeps the picture's shape with black bars at the sides; Stretch to Screen fills the whole screen.
 vv5	vvfp.gui/picture.strength	content	yes		Strength: lower keeps the original pixel art; higher is smoother (more AI look)
 vv5	vvfp.gui/picture.style_ai_4k	content	yes		AI 4K Filter: The game's picture redrawn sharp and smooth by the AI 4K Filter as you play (the default).
 vv5	vvfp.gui/picture.style_pixel_sharp	content	yes		Pixel-Sharp: Each game pixel a crisp square block, only the seams softened: the original art, big.
