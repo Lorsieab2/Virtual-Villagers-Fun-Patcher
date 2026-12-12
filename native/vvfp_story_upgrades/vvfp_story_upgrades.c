@@ -137,6 +137,10 @@ static story_village pick_village;
 /* 1 while the armed pick is the Isola Grand Event Collection's rare roll's (story_collection.inc): it was never the
    player's, so its lapse or refusal is never told to the player. */
 static int pick_natural;
+/* What the player paid for the armed pick (the Origins price while the upgrades cost Tech Points; 0 when free, for a
+   natural pick, or none): given back if the pick never comes (story_pick_log.inc pl_give_back), and cleared there so
+   it is given back once.  Every arming clears it; VvfpStoryPickIslandEvent sets it once the price is taken. */
+static int pick_paid;
 /* The armed pick when the player bought it with the picker's override ticked (story_override.inc), else NULL: the
    override holds only while pick_event is still this event (every arming sets pick_event; arm_pick clears this). */
 static const story_event *pick_override_event;
@@ -149,6 +153,8 @@ static int ov_pass(int game, int slot);
 /* The outcome of the last pick, shown the next time the chooser opens when
    the game could not run it. */
 static const story_event *last_failed_event;
+/* ...and the tech points given back for it (0: none taken). */
+static int last_failed_refund;
 
 #ifdef VVFP_TEST
 /* Counters the tests read.  Compiled only into the TEST build. */
@@ -397,14 +403,16 @@ static void sq_village_reset(int game, int slot);
 static void sq_tick(int game);
 
 /* Pick Island Event's records in the Births and Conceptions log (story_pick_log.inc). */
-static void pl_lapsed(int game, const story_event *e);
-static void pl_undelivered(int game, const story_event *e);
+static int pl_lapsed(int game, const story_event *e);
+static int pl_undelivered(int game, const story_event *e);
 
 static int drop_lapsed_pick(void) {
     sq_lazy();
     if (pick_slot >= 0 && !story_village_is(pick_game, &pick_village)) {
-        /* Another village: the pick was for the one the player left. */
+        /* Another village: the pick was for the one the player left (it waits in that village's queue file, paid
+           and all: story_queue.inc). */
         pick_slot = -1;
+        pick_paid = 0;
         STORY_COUNT(discarded);
         return 1;
     }
@@ -413,10 +421,12 @@ static int drop_lapsed_pick(void) {
         oc_lapsed();
         last_failed_event = pick_natural ? NULL : pick_event;
         last_failed_lapsed = 1;
+        last_failed_refund = 0;
         STORY_COUNT(lapsed);
         if (!pick_natural) {
-            pl_lapsed(pick_game, pick_event);   /* "Pick Island Event: cancelled" */
+            last_failed_refund = pl_lapsed(pick_game, pick_event);   /* "Pick Island Event: cancelled", refunded */
         }
+        pick_paid = 0;
         return 1;
     }
     return 0;
@@ -463,6 +473,7 @@ static int choose_from_table(int game, unsigned int table, int current) {
                            || (over && ov_cast(game, slot, object)))) {
         STORY_COUNT(delivered);
         last_failed_event = NULL;
+        pick_paid = 0;                  /* it came: nothing to give back */
         oc_delivered(game, object);
         return slot;
     }
@@ -473,9 +484,11 @@ static int choose_from_table(int game, unsigned int table, int current) {
     oc_refused(game);
     last_failed_event = pick_natural ? NULL : event;
     last_failed_lapsed = 0;
+    last_failed_refund = 0;
     if (!pick_natural) {
-        pl_undelivered(game, event);    /* "Pick Island Event: could not happen" */
+        last_failed_refund = pl_undelivered(game, event);   /* "Pick Island Event: could not happen", refunded */
     }
+    pick_paid = 0;
     return current;
 }
 
@@ -1277,12 +1290,15 @@ static int ce_barrel_waiting(int game);
    command says an event (or outcome) is now on its way.  A refusal for the
    price leaves what the player was told in story_charge_refusal ("" otherwise). */
 static char story_charge_refusal[160];
+/* What the last story_charged took (0: nothing, the upgrades free or the command refused). */
+static int story_charged_price;
 
 static int story_charged(int game, HWND owner, story_command_fn command) {
     const ce_adapter *a = ce_adapter_for(game);
     int price = VvfpStoryEventPrice(game);
     int done;
     story_charge_refusal[0] = '\0';
+    story_charged_price = 0;
     if (price == 0 || a == NULL) {
         return command(game, owner);
     }
@@ -1295,6 +1311,7 @@ static int story_charged(int game, HWND owner, story_command_fn command) {
     done = command(game, owner);
     if (done) {
         a->change_tech(CE_AMOUNT_SUBTRACT, price);
+        story_charged_price = price;
     }
     return done;
 }
@@ -1450,6 +1467,7 @@ static int arm_pick(int game, const story_event *event) {
     pick_event = event;
     pick_village = story_village_now(game);
     pick_natural = 0;
+    pick_paid = 0;                      /* VvfpStoryPickIslandEvent sets it once the price is taken */
     return 1;
 }
 
@@ -1480,6 +1498,9 @@ __declspec(dllexport) int __stdcall VvfpStoryPickIslandEvent(int game, HWND owne
     pl_begin(game);
     done = story_charged(game, owner, story_pick_island_event);
     if (done) {
+        if (pick_slot >= 0 && pick_game == game && !pick_natural) {
+            pick_paid = story_charged_price;                 /* given back if it never comes (pl_give_back) */
+        }
         pl_bought(before, a != NULL ? a->tech() : 0);       /* "Pick Island Event: on its way" */
     } else if (story_charge_refusal[0] != '\0') {
         pl_refused(story_charge_refusal);                    /* not enough tech points */
@@ -1533,6 +1554,18 @@ static int story_pick_island_event(int game, HWND owner) {
                               600),
                       label, event_requires(last_failed_event));
         }
+        if (last_failed_refund > 0) {
+            /* Its price was given back when it was known not to come (story_pick_log.inc pl_give_back). */
+            char amount[24], refunded[300];
+            int n = lstrlenA(message);
+            pl_amount_text(last_failed_refund, amount);
+            wsprintfA(refunded, vvfp_tr("vvfp.story/vvfp_story_upgrades.story_pick_island_event.refunded",
+                                        "The %s tech points it cost have been given back.", 200), amount);
+            if (n + lstrlenA(refunded) + 2 < (int)sizeof message) {
+                wsprintfA(message + n, " %s", refunded);
+            }
+        }
+        last_failed_refund = 0;
         vvfp_message_box(owner, message, "Pick Island Event",
                          MB_OK | MB_ICONINFORMATION | MB_TOPMOST | MB_SETFOREGROUND);
         last_failed_event = NULL;
@@ -1726,6 +1759,7 @@ __declspec(dllexport) int __stdcall VvfpStoryProbeSetPick(int game, int position
     pick_event = &g->events[position];
     pick_village = story_village_now(game);
     pick_override_event = NULL;
+    pick_paid = 0;
     return pick_slot;
 }
 
@@ -1852,7 +1886,26 @@ __declspec(dllexport) int __stdcall VvfpStoryProbeMoreArm(int game, int k, DWORD
     pick_more = k;
     pick_more_override = sc_pick_override;   /* VvfpStoryProbeMoreOverride sets it first, as the ticked box does */
     pick_natural = 0;
+    pick_paid = 0;
     return pick_slot;
+}
+
+/* What the armed pick's purchase took (VvfpStoryProbeSetPick / VvfpStoryProbeMoreArm arm one for nothing), as
+   VvfpStoryPickIslandEvent records it; returns what it was. */
+__declspec(dllexport) int __stdcall VvfpStoryProbePickPaid(int paid) {
+    int was = pick_paid;
+    if (paid >= 0) {
+        pick_paid = paid;
+    }
+    return was;
+}
+
+/* The Custom Island Event editor left holding `event` (a ce_event, no question): the next VvfpStoryCustomIslandEvent
+   whose dialog answers OK buys it. */
+__declspec(dllexport) void __stdcall VvfpStoryProbeCustomDraft(int game, const void *event) {
+    memcpy(&ui.draft, event, sizeof ui.draft);
+    memset(&ui.choice, 0, sizeof ui.choice);
+    ui.draft_game = game;
 }
 
 /* The picker's override as the box leaves it for a purchase (1 ticked, 0 not): the next VvfpStoryProbeMoreArm is

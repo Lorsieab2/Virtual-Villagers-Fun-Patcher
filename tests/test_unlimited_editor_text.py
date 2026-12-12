@@ -246,7 +246,7 @@ class TheQueueFile(unittest.TestCase):
                                          "Stay on the warm dry beach")
                         tick(again)
                         now = q.queue_file(again)
-                        self.assertEqual(struct.unpack_from("<I", now, 4)[0], 3, "rewritten as version 3")
+                        self.assertEqual(struct.unpack_from("<I", now, 4)[0], 4, "rewritten as the current version, 4")
                         self.assertEqual(q.have(now, again) & (SQ_CUSTOM | SQ_ASKED), SQ_CUSTOM | SQ_ASKED)
 
     def test_a_long_question_survives_a_quit_whole(self):
@@ -266,7 +266,7 @@ class TheQueueFile(unittest.TestCase):
                 self.assertEqual(p.export("VvfpStoryProbeSetChoice", story.n, EVENT_BUF, at, p.tick), 1)
                 tick(story)
                 data = q.queue_file(story)
-                self.assertEqual(struct.unpack_from("<I", data, 4)[0], 3)
+                self.assertEqual(struct.unpack_from("<I", data, 4)[0], 4)
                 p.export("VvfpStoryProbeQueueSaved")
                 again = q.fresh(game)
                 again.proc.export("VvfpStoryProbeChoiceCap", 1)
