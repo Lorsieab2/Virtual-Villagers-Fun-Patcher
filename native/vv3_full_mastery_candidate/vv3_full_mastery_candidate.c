@@ -1,5 +1,6 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include "../shared/exe_stem.h"   /* the save folder's name, cut as the engine cuts it */
 #include <shlobj.h>   /* SHGetSpecialFolderPathA for the mask-sidecar path */
 #include <string.h>
 #include "../shared/sidecar_io.h" /* atomic mask-sidecar publish; invalid files set aside */
@@ -1771,11 +1772,7 @@ static int vv3_mask_sidecar_path(char *out, int cap, int slot) {
     if (!SHGetSpecialFolderPathA(NULL, docs, CSIDL_PERSONAL, FALSE)) return 0;
     n = GetModuleFileNameA(NULL, exe, MAX_PATH);           /* the GAME exe */
     if (n == 0 || n >= MAX_PATH) return 0;
-    base = exe;
-    for (p = exe; *p; ++p) if (*p == '\\' || *p == '/') base = p + 1;
-    dot = NULL;
-    for (p = base; *p; ++p) if (*p == '.') dot = p;
-    if (dot) *dot = '\0';                                  /* strip extension */
+    base = vv_exe_stem_a(exe);                             /* the engine's cut: the first dot (exe_stem.h) */
     if (lstrlenA(docs) + lstrlenA(base) + (int)sizeof("\\" VV_DATA_FOLDER "\\Village Masks - Save 00.dat") + 8 >= cap) return 0;
     wsprintfA(dir, "%s\\LDW", docs);                       CreateDirectoryA(dir, NULL);
     wsprintfA(dir, "%s\\LDW\\%s", docs, base);             CreateDirectoryA(dir, NULL);

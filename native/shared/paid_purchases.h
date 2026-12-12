@@ -43,6 +43,7 @@
 #include <shlobj.h>
 #include <string.h>
 #include "per_save.h"
+#include "exe_stem.h"   /* the save folder's name, cut as the engine cuts it */
 #include "save_data_path.h"
 
 #define VV_PAID_MAGIC    0x31505056u          /* 'V' 'P' 'P' '1' */
@@ -103,7 +104,7 @@ static int vv_paid_dirty;                      /* the roster changed since the f
 static int vv_paid_save_folder(char *out) {
     char docs[MAX_PATH];
     char exe[MAX_PATH];
-    char *base, *dot;
+    char *base;
     DWORD n;
     if (FAILED(SHGetFolderPathA(NULL, CSIDL_PERSONAL, NULL, 0, docs))) {
         return 0;
@@ -112,12 +113,7 @@ static int vv_paid_save_folder(char *out) {
     if (n == 0 || n >= MAX_PATH) {
         return 0;
     }
-    base = strrchr(exe, '\\');
-    base = base != NULL ? base + 1 : exe;
-    dot = strrchr(base, '.');
-    if (dot != NULL) {
-        *dot = '\0';
-    }
+    base = vv_exe_stem_a(exe);   /* the engine's cut: the first dot (exe_stem.h) */
     /* Only the folder itself must fit here: each file's whole path is measured where it is built
        (save_data_path.h).  A fixed 160 characters of slack refused a long OneDrive Documents folder with a
        long executable name although every real path fit. */

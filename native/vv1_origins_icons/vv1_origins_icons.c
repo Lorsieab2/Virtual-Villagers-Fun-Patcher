@@ -2,6 +2,7 @@
 /* The Golden Child may change sex: his draws stay a boy's (native/shared/sex_change.h, option 1). */
 #define VV_SEX_GC_OPTION1 1
 #include <windows.h>
+#include "../shared/exe_stem.h"   /* the save folder's name, cut as the engine cuts it */
 #include <shlobj.h>   /* SHGetFolderPathA / CSIDL_PERSONAL (mask sidecar path) */
 #include <string.h>   /* strrchr / memcpy for the sidecar */
 #include "vv1_mask_distribute.h"  /* Change Appearance for All distribution modes */
@@ -506,7 +507,6 @@ static int vv1_mask_sidecar_path(char *out, size_t n, int slot) {
     char docs[MAX_PATH];
     char exe[MAX_PATH];
     char *base;
-    char *dot;
     DWORD exelen;
     if (slot < VV_MASK_FIRST_SAVE_SLOT || slot > VV_MASK_LAST_SAVE_SLOT) {
         return 0;
@@ -522,12 +522,7 @@ static int vv1_mask_sidecar_path(char *out, size_t n, int slot) {
     if (exelen == 0 || exelen >= MAX_PATH) {
         return 0;
     }
-    base = strrchr(exe, '\\');
-    base = base ? base + 1 : exe;
-    dot = strrchr(base, '.');
-    if (dot != NULL) {
-        *dot = '\0';  /* strip ".exe" -> the save-folder basename */
-    }
+    base = vv_exe_stem_a(exe);   /* the engine's cut: the first dot (exe_stem.h) */
     /* Make sure the folder chain exists (the game normally makes it already;
        CreateDirectory is a harmless no-op when it does). wsprintfA (user32,
        already linked) is used instead of the CRT's snprintf because this DLL
@@ -1259,7 +1254,6 @@ static int vv1_doubler_sidecar_path(char *out, size_t n, int slot) {
     char docs[MAX_PATH];
     char exe[MAX_PATH];
     char *base;
-    char *dot;
     DWORD exelen;
     if (slot < VV_MASK_FIRST_SAVE_SLOT || slot > VV_MASK_LAST_SAVE_SLOT) {
         return 0;
@@ -1271,12 +1265,7 @@ static int vv1_doubler_sidecar_path(char *out, size_t n, int slot) {
     if (exelen == 0 || exelen >= MAX_PATH) {
         return 0;
     }
-    base = strrchr(exe, '\\');
-    base = base ? base + 1 : exe;
-    dot = strrchr(base, '.');
-    if (dot != NULL) {
-        *dot = '\0';  /* strip ".exe" -> the save-folder basename */
-    }
+    base = vv_exe_stem_a(exe);   /* the engine's cut: the first dot (exe_stem.h) */
     /* Same bound as the mask sidecar: wsprintfA takes no destination size, so
        check the longest string this writes before writing any of it. */
     if ((size_t)lstrlenA(docs) + (size_t)lstrlenA(base)

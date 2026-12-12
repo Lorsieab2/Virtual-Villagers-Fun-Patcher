@@ -154,7 +154,6 @@ static int vv1_xc_game_folder(char *out, size_t n, size_t reserve) {
     char docs[MAX_PATH];
     char exe[MAX_PATH];
     char *base;
-    char *dot;
     DWORD exelen;
     if (FAILED(SHGetFolderPathA(NULL, CSIDL_PERSONAL, NULL, 0, docs))) {
         return 0;
@@ -163,12 +162,7 @@ static int vv1_xc_game_folder(char *out, size_t n, size_t reserve) {
     if (exelen == 0 || exelen >= MAX_PATH) {
         return 0;
     }
-    base = strrchr(exe, '\\');
-    base = base ? base + 1 : exe;
-    dot = strrchr(base, '.');
-    if (dot != NULL) {
-        *dot = '\0';
-    }
+    base = vv_exe_stem_a(exe);   /* the engine's cut: the first dot (exe_stem.h) */
     if ((size_t)lstrlenA(docs) + (size_t)lstrlenA(base) + sizeof("\\LDW\\") + reserve > n) {
         return 0;
     }

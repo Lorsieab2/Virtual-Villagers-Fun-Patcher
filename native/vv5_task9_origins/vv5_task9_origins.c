@@ -1,5 +1,6 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include "../shared/exe_stem.h"   /* the save folder's name, cut as the engine cuts it */
 #include <shlobj.h>   /* SHGetSpecialFolderPathA, CSIDL_PERSONAL */
 #include <string.h>   /* strrchr */
 #include "../shared/sidecar_io.h" /* atomic mask-sidecar publish; invalid files set aside */
@@ -266,7 +267,6 @@ static int build_mask_sidecar_path(char *out) {
     char docs[MAX_PATH];
     char exe[MAX_PATH];
     char *base;
-    char *dot;
     int slot = VV5_MASK_SLOT_NOW;
     DWORD n;
     int docs_len, base_len;
@@ -280,12 +280,7 @@ static int build_mask_sidecar_path(char *out) {
     if (n == 0 || n >= MAX_PATH) {
         return 0;
     }
-    base = strrchr(exe, '\\');
-    base = base ? base + 1 : exe;   /* basename incl. ".exe" */
-    dot = strrchr(base, '.');
-    if (dot) {
-        *dot = '\0';                /* strip the extension */
-    }
+    base = vv_exe_stem_a(exe);   /* the engine's cut: the first dot (exe_stem.h) */
     /* The longest valid output is the numbered form with slot 5.  Include
        the terminating NUL: the helper's callers provide char path[MAX_PATH],
        and wsprintfA/lstrcatA do not perform destination-size checks. */
