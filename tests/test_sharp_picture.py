@@ -195,7 +195,7 @@ class TheSettings(unittest.TestCase):
                 written = list(Path(folder).rglob("*.ini"))
                 self.assertEqual([p.name for p in written], ["Sharp Picture.ini"])
                 self.assertEqual(written[0].read_bytes(), (
-                    "; Written by the patcher for Sharp Full Screen Picture (the Picture tab).\r\n[Sharp Picture]\r\n"
+                    "; Written by the patcher for Sharp Full Screen Picture (the Upscaling tab).\r\n[Sharp Picture]\r\n"
                     f"Style={style}\r\nStretch={1 if fit == 'stretch' else 0}\r\nStrength={strength}\r\n"
                 ).encode("ascii"))
                 self.assertEqual(written[0].parent.name, "Virtual Villagers Fun Patcher Files")
@@ -511,7 +511,7 @@ class BuildAndUnpatch(unittest.TestCase):
                 files_folder = "Virtual Villagers Fun Patcher Files"
                 self.assertEqual(hashlib.sha256(files[f"{files_folder}/{DLL_NAME}"]).hexdigest().upper(), sha)
                 self.assertEqual(files[f"{files_folder}/{patcher.SHARP_PICTURE_INI}"],
-                                 b"; Written by the patcher for Sharp Full Screen Picture (the Picture tab).\r\n"
+                                 b"; Written by the patcher for Sharp Full Screen Picture (the Upscaling tab).\r\n"
                                  b"[Sharp Picture]\r\nStyle=ai-4k\r\nStretch=0\r\nStrength=50\r\n")
                 self.assertNotIn(f"{files_folder}/{patcher.SHARP_PICTURE_FILE}", files)
                 word = int(files[f"{files_folder}/{patcher.MORE_COMPANIONS_CHOICE_FILE}"].decode("ascii"))
