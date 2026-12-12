@@ -2845,8 +2845,22 @@ static void tell_babies_lost(const unsigned char *record, int how) {
     }
 }
 
+/* MOURNING (the owner, 2026-12-12): Heathen Life hears of a death as it is made, with the partner still known. */
+static void tell_life_died(const unsigned char *record) {
+    HMODULE life = GetModuleHandleA(HE_LIFE_DLL);
+    he_life_died_fn died = life != NULL ? (he_life_died_fn)(void *)GetProcAddress(life, HE_LIFE_DIED_EXPORT) : NULL;
+    const unsigned char *partner;
+    if (died != NULL) {
+        partner = partner_of(record);
+        died(record, partner != NULL ? rec_index(partner) : -1);
+    }
+}
+
 static int gone(unsigned char *record, int how, int cause) {
     tell_babies_lost(record, how);         /* before anything of hers is cleared */
+    if (how == HA_DIED || how == HA_TAKEN_DIED) {
+        tell_life_died(record);            /* before the partner is forgotten */
+    }
     known_drop(identity(record), KIND_EXPECTING);
     forget_partner(rec_index(record));     /* before a replacement can take the record */
     if (rec_index(record) >= 0 && rec_index(record) < 256) {
