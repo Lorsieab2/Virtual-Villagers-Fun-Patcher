@@ -1298,9 +1298,11 @@ class Labels(_Base):
         text = SOURCE.read_text(encoding="utf-8")
         labels = re.findall(r'vvfp_trf?\("vvfp\.heathen_life/[^"]+", "([^"]+)"', text)
         # (with Guardians of Isola Rewrite the walk to the mud hut keeps PR #925's "their village" words)
+        # (the owner, 2026-12-12: the Chief's "Gathering the tribe")
         # (the owner, 2026-12-05: "they can say Practicing X instead of X (heathens)": the camp practice; "with" and
         # "to" join a two-person action to the partner's name)
-        self.assertEqual(sorted(labels), ["Going back to the camp", "Going to the heart of their village",
+        self.assertEqual(sorted(labels), ["Gathering the tribe", "Going back to the camp",
+                                          "Going to the heart of their village",
                                           "Looking at the love shack", "Looking at the unfinished statue",
                                           "Practicing Building", "Practicing Farming", "Practicing Healing",
                                           "Practicing Parenting", "to", "with"],
@@ -1336,7 +1338,7 @@ class StockLabels(unittest.TestCase):
         stems = sorted(r["stem"].rsplit(".", 1)[1] for r in rows
                        if r.get("stem", "").startswith("vvfp.heathen_life/vvfp_heathen_life.label."))
         # camp_heart_go: the walk to the mud hut with Guardians of Isola Rewrite ("their village", PR #925)
-        self.assertEqual(stems, ["back", "camp_heart_go", "love_look_at", "practice_building", "practice_farming",
+        self.assertEqual(stems, ["back", "camp_heart_go", "gather", "love_look_at", "practice_building", "practice_farming",
                                  "practice_healing", "practice_parenting", "statue_look", "to", "with"])
 
 
@@ -3236,11 +3238,8 @@ GATHER = "Gathering the tribe"
 TEXT_STORY = "T18E"
 
 
-@unittest.skipIf(_skip(), _skip() or "")
-class TribeTogether(_Base):
-    """The owner, 2026-12-12 (docs/wip/heathen-tribe-plan.md gaps 5 and 9): retired elders tell stories at the camp,
-    and the Chief now and then gathers the tribe at the camp for a dance, a story or a meal.  Look-only, Heathens
-    only, the puzzle Chief never."""
+class _Together(_Base):
+    """The helpers of the tribe-together tests (section 6)."""
 
     def _camp(self) -> Camp:
         camp = Camp(options=FREE)
@@ -3268,6 +3267,13 @@ class TribeTogether(_Base):
             camp.put32(r + BEHAVIOUR, 0x9C)
             camp.write(r + DOING, bytes(0x27))
         camp.put32(WEATHER, 0)
+
+
+@unittest.skipIf(_skip(), _skip() or "")
+class TribeTogether(_Together):
+    """The owner, 2026-12-12 (docs/wip/heathen-tribe-plan.md gaps 5 and 9): retired elders tell stories at the camp,
+    and the Chief now and then gathers the tribe at the camp for a dance, a story or a meal.  Look-only, Heathens
+    only, the puzzle Chief never."""
 
     def test_a_retired_elder_tells_a_story_at_the_camp(self):
         camp = self._camp()
@@ -3333,7 +3339,7 @@ class TribeTogether(_Base):
         guests = [self._at_camp(camp, i) for i in (4, 5, 6)]
         elder = self._at_camp(camp, 8, age=1400)
         believer = self._at_camp(camp, 9, heathen=False)
-        before = camp.snapshot([(r, STRIDE) for r in [chief, elder] + guests])
+        before = camp.snapshot([(r, STRIDE) for r in [chief, elder] + guests] + [(FOOD, 4)])
         for _ in range(6):
             steps, taken = self._gathering(camp, chief, guests + [elder])
             self.assertTrue(steps, "a gathering within 300 units")
@@ -3355,7 +3361,7 @@ class TribeTogether(_Base):
                 if camp.cstring(r + DOING):
                     self._look_only(camp.steps(r), "a guest")
             self.assertNotIn(believer, camp.stopped, "never a believer")
-            self.assertEqual(camp.snapshot([(r, STRIDE) for r in [chief, elder] + guests]), before)
+            self.assertEqual(camp.snapshot([(r, STRIDE) for r in [chief, elder] + guests] + [(FOOD, 4)]), before)
             # the next gathering is again 60 units or more away
             steps, taken = self._gathering(camp, chief, guests + [elder], count=59)
             self.assertFalse(steps, "a second gathering too soon")
@@ -3386,6 +3392,59 @@ class TribeTogether(_Base):
         guests = [self._at_camp(camp, 4)]
         steps, _ = self._gathering(camp, chief, guests)
         self.assertFalse(steps, "one guest is not a gathering")
+
+
+@unittest.skipIf(_skip(), _skip() or "")
+class SharedMeals(_Together):
+    """The owner, 2026-12-12 (plan gap 3A): shared meals with "the island's food, the game's way" -- the believers'
+    meal payoff 0x57 (0x46CEF6): nothing at 100 health or with no food; else a point of health on 1 roll in 2 and one
+    food off the store.  Never the Meals statistic, never the game's rand."""
+
+    def _meals(self, camp: Camp, r: int, guests: list[int], count: int = 400) -> list[tuple[str, int, int]]:
+        """(text, food taken, health gained) of each meal among `count` picks."""
+        out = []
+        for _ in range(count):
+            self._idle(camp, guests)
+            food, health = camp.u32(FOOD), camp.i32(r, HEALTH)
+            text, _ = self.picks(camp, r, 1, advance=False)[0]
+            if text == TEXT_EATING or text.startswith("T4C4 with "):
+                out.append((text, food - camp.u32(FOOD), camp.i32(r, HEALTH) - health))
+        return out
+
+    def test_a_meal_eats_one_food_and_sometimes_heals(self):
+        camp = self._camp()
+        r = camp.villager(3, health=50)
+        rand_before = camp.rand_calls
+        meals = self._meals(camp, r, [])
+        self.assertTrue(meals)
+        self.assertEqual({taken for _, taken, _ in meals}, {1}, "one food a meal, alone")
+        gains = [gain for _, _, gain in meals]
+        self.assertEqual(set(gains) - {0, 1}, set())
+        self.assertTrue(0 in gains and 1 in gains, "a point of health on about half the meals")
+        self.assertEqual(camp.rand_calls, rand_before, "the game's rand is never drawn")
+
+    def test_no_food_taken_at_full_health_or_from_an_empty_store(self):
+        for health, food in ((100, 4000), (50, 0)):
+            with self.subTest(health=health, food=food):
+                camp = self._camp()
+                camp.put32(FOOD, food)
+                r = camp.villager(3, health=health)
+                meals = self._meals(camp, r, [])
+                self.assertTrue(meals)
+                self.assertEqual(camp.u32(FOOD), food)
+                self.assertEqual(camp.i32(r, HEALTH), health)
+
+    def test_a_shared_meal_feeds_each_guest_from_the_store(self):
+        camp = self._camp()
+        r = camp.villager(3, health=100)                      # full: the host takes nothing
+        guests = [self._at_camp(camp, i, health=50) for i in (4, 5)]
+        believer = self._at_camp(camp, 7, heathen=False)
+        shared = [m for m in self._meals(camp, r, guests) if m[0].startswith("T4C4 with ")]
+        self.assertTrue(shared, "a shared meal")
+        text, taken, _ = shared[0]
+        self.assertIn(text, ("T4C4 with V4", "T4C4 with V5"))
+        self.assertIn(taken, (1, 2), "one food for each guest who ate")
+        self.assertNotIn(believer, camp.stopped, "never a believer")
 
 
 if __name__ == "__main__":
