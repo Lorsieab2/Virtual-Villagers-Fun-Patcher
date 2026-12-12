@@ -183,7 +183,8 @@
         Once The Last Heathen (25) is solved, every orange or red Heathen behaves as a blue one, its mask still worn
         (MASKS AFTER THE LAST HEATHEN, below): no chase or fright, the blue rain shelter, bath and drop.
 
-   NOT LOGGED.  The believers' logs have no sickness, recovery or skill records, so none are written for Heathens.
+   LOGGED ELSEWHERE.  Nothing here writes a log: a Heathen's skills, health and sickness go in the Cause of Death
+   companion's "Daily changes" record, as a believer's do (native/vvfp_cause_of_death/cod_daily.inc).
    Nothing depends on a Heathen's sex.
 
    SAFETY.  Eight splices (0x46F0BA, 8 bytes; the carry setter's two listener calls 0x466434 and 0x466464, 5 each,
@@ -3286,8 +3287,9 @@ static int hardest(void) {
               the practice is this companion's practise() (the believers' skill check with the Learning tech).
    A retired elder does leisure, never a job (the owner, 2026-12-05), and a doctor on a visit is busy, as live.  Only
    skills change: nothing of the believers' (food, tech points, Divine Energy, buildings, People Cured) is touched,
-   no step is queued, and the game's rand is never drawn.  Nothing is logged: a believer's practice has no log
-   record either. */
+   no step is queued, and the game's rand is never drawn.  The skills these turns raise are logged as a believer's
+   are: the Cause of Death companion's "Daily changes" record (cod_daily.inc) covers every Heathen, one record for
+   the whole catch-up ("Changed by: Everyday life"). */
 #define R_PROCESSED 0x1C3Cu
 #define CATCH_UP_BEHIND 2
 #define CATCH_UP_TURNS 4
