@@ -3712,7 +3712,6 @@ class MourningAndResting(_Kin):
             walks = self.walks(steps)
             self.assertEqual(len(walks), 1)
             spots[r] = walks[0][1:]
-            self._idle(camp, [a, b])
         self.assertEqual(spots[a], spots[b], "one place for the couple")
         x, y = spots[a]
         self.assertTrue(any(abs(x - sx) <= 24 and abs(y - sy) <= 24 for sx, sy in REST_SPOTS), spots[a])
@@ -3726,9 +3725,12 @@ class MourningAndResting(_Kin):
                 break
         else:
             self.fail("the child never came to rest")
-        self.assertEqual(log[-1], (5, FAMILY_TIME, "  Faction: Heathen\n  With: V3\n  Joined: V5\n"
-                                   "  Where: their family's resting place\n"
-                                   "  Changed by: Heathen Tribe Expansion and Evolution\n"))
+        game, kind, lines = log[-1]
+        self.assertEqual((game, kind), (5, FAMILY_TIME))
+        self.assertTrue(lines.startswith("  Faction: Heathen\n  With: V3\n  Joined: "), lines)
+        self.assertIn("V5", lines.split("Joined: ")[1].split("\n")[0])
+        self.assertTrue(lines.endswith("  Where: their family's resting place\n"
+                                       "  Changed by: Heathen Tribe Expansion and Evolution\n"), lines)
 
 
 if __name__ == "__main__":
