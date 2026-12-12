@@ -949,6 +949,7 @@ static const char *const TR_KEY_STEMS[] = {
     "vvfp.story/vvfp_story_upgrades.event_requires.vv3_science_high",
     "vvfp.story/vvfp_story_upgrades.event_requires.vv3_science_low",
     "vvfp.story/vvfp_story_upgrades.event_requires.vv3_tablet_research",
+    "vvfp.story/vvfp_story_upgrades.story_pick_island_event.refunded",
     "vvfp.story/vvfp_story_upgrades.story_pick_island_event.s3",
     "vvfp.story/vvfp_story_upgrades.story_pick_island_event.s4",
     "vvfp.story/vvfp_story_upgrades.story_pick_island_event.s6",
