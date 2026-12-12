@@ -365,8 +365,7 @@ class SourceTests(unittest.TestCase):
     def test_every_purchase_refusal_is_logged(self):
         for path, start in (("vvfp_story_upgrades.c", "static int story_pick_island_event(int game, HWND owner) {"),
                             ("story_more_events.inc", "static int sm_buy("),
-                            ("story_collection.inc", "static int sc_pick_buy("),
-                            ("story_procedural.inc", "static int pc_pick_buy(")):
+                            ("story_collection.inc", "static int sc_pick_buy(")):
             with self.subTest(path=path):
                 body = self._body(path, start)
                 refusals = 0

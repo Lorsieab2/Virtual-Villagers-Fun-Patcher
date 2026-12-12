@@ -26,14 +26,11 @@ import collection_check as cc  # noqa: E402
 import vv_cie_graph as cg  # noqa: E402
 import vv_owner_layout as owner  # noqa: E402
 import vv_player_events as pe  # noqa: E402
-import vv_procedural as vp  # noqa: E402
 
 COLLECTION = ROOT / "data" / "event_collection"
 MASK = COLLECTION / "mie" / "mie" / "mie_mysterious_mask.json"
 MASK_CIEG = ROOT / "assets" / "event_collection" / "mie_mysterious_mask.cieg"
 OWNER_FILE = ROOT / "docs" / "more-island-events" / "Additional Virtual Villagers Events By Lorsieab2.txt"
-GO_SEEDS = ROOT / "data" / "procedural_pieces" / "go_seeds.json"
-PIECES = ROOT / "assets" / "event_collection" / "pieces"
 LAST = "The other villagers rally behind them, and hope for an end to the madness."
 GO_SOURCES = ("balance", "rewrites")
 
@@ -176,13 +173,6 @@ class EveryCouplePregnancyIsFlagged(unittest.TestCase):
             if '"pregnant"' in t or '"nursing"' in t:
                 self.check(births(json.loads(t)), p.name)
 
-    def test_the_go_seeds(self) -> None:
-        pieces = json.loads(GO_SEEDS.read_text(encoding="utf-8"))["pieces"]
-        f, others = self.check([e for p in pieces for e in p["effects"] if e.get("do") in ("pregnant", "nursing")],
-                               "go_seeds")
-        self.assertEqual(f, 63)
-        self.assertGreater(others, 0, "single parents, foundlings and reason-based ones stay unflagged")
-
     def test_the_built_collection_files(self) -> None:
         n = 0
         for sid in GO_SOURCES:
@@ -194,18 +184,6 @@ class EveryCouplePregnancyIsFlagged(unittest.TestCase):
                 back = births(cg.decompile_graph(cieg.read_bytes()))
                 n += self.check(back, cieg.name)[0]
         self.assertEqual(n, 67)
-
-    def test_the_procedural_pieces(self) -> None:
-        flagged = 0
-        for p in sorted(PIECES.glob("*.pcb")):
-            for piece in vp.read_pcb(p.read_bytes(), p.stem).pieces:
-                for e in piece.effects:
-                    if e.code != cg.EFFECT_CODES["pregnant"] and e.code != cg.EFFECT_CODES["nursing"]:
-                        continue
-                    j = vp.effect_json(e, [s.name for s in piece.slots])
-                    j["do"] = "pregnant" if e.code == cg.EFFECT_CODES["pregnant"] else "nursing"
-                    flagged += self.check([j], f"{p.name} {piece.id}")[0]
-        self.assertGreater(flagged, 0)
 
     def test_b260_and_b336_one_of_the_couple_carries(self) -> None:
         """The owner (2026-11-18): the two hand-mapped couples are flagged, and nothing of theirs says the carrier

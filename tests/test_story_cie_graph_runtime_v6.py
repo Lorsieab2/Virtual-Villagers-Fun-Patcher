@@ -739,16 +739,10 @@ class Casting(unittest.TestCase):
                 r.walk_through()
                 self.assertIn(r.state()["records"][0], (1, 2), "only the villagers with the top value")
 
-    def test_a_procedural_apostasy_is_harmful(self):
-        # Codex P2 (PR #771): a composed event's apostasy (40) takes the harm guard and the protected flag, as the
-        # engine's own cg_effect_harmful counts it -- never a nursing parent with the safeguards on.
-        game = self.run_game()
-        r = V6(game, [(0, "m", 30, "Adam", 0, False)])
-        at = r.p.alloc(32)
-        for code, harmful in ((40, 1), (39, 0), (38, 0), (4, 1)):   # apostasy, join, faith, kill
-            r.p.write(at, bytes([code, 0, 0, 0]) + bytes(16))
-            self.assertEqual(r.p.export("VvfpStoryProbeProceduralHarmful", at), harmful, code)
-        self.assertTrue(cg._harmful({"do": "apostasy", "role": "subject"}, [5]), "the compiler's guard too")
+    def test_an_apostasy_is_harmful_to_the_compiler(self):
+        # Codex P2 (PR #771): an apostasy takes the harm guard and the protected flag -- never a nursing parent with
+        # the safeguards on.
+        self.assertTrue(cg._harmful({"do": "apostasy", "role": "subject"}, [5]))
 
     def test_a_heathen_reached_through_an_alias_keeps_vanillas_list(self):
         # Codex P2 (PR #771): an alias standing for a heathen_ok role resolves to a Heathen -- an effect off the

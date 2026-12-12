@@ -2417,9 +2417,9 @@ def full_text(graph: dict, meta: dict | None = None) -> str:
 
 # ---- Mixer pieces --------------------------------------------------------------------------------------------------
 
-AGE_LIMIT = 120                     # the oldest a piece's role may ask (the engine's pc_validate and cg_load)
-# The most roles one piece may have: the engine's pc_check (story_procedural.inc PC_MAX_SLOTS) refuses the WHOLE
-# pieces file when one piece has more, so such a piece is reported and left out instead (Codex on #774).
+AGE_LIMIT = 120                     # the oldest a piece's role may ask (the engine's cg_load)
+# The most roles one piece may have (the limit the in-game composer had, kept for players' files written to it): a
+# piece with more is reported and left out (Codex on #774).
 PIECE_MAX_SLOTS = 64
 PIECE_KINDS = {"setup": 1, "approach": 2, "outcome": 3, "flavour": 4, "flavor": 4, "opening": 4,
                "flavour line": 4, "frame": 5, "personality frame": 5}
@@ -2556,7 +2556,7 @@ def finish_piece(it: Item, ln0: int, romance_is_error: bool = True) -> Item:
         if not re.fullmatch(r"[a-z0-9 _-]{1,40}", t):
             it.problem(ln0, f"{t!r} is not a tag (letters, digits, spaces)")
     # The owner's four mixer blocks: a romance piece is tagged romance and never meets a minor; a piece centred on a
-    # minor is tagged minor and never meets romance (docs/event-collection/procedural-pieces.md 2.3).
+    # minor is tagged minor and never meets romance (docs/player-events-format.md 6).
     minor = any(r[0].get("kind") == "villager" and r[0].get("max_age") is not None and r[0]["max_age"] < 18
                 for r in p["slots"].values())
     if minor and "minor" not in p["tags"]:
