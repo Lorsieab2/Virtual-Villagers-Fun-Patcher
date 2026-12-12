@@ -214,7 +214,8 @@ def _heathen_evolution_facts(add, village, where: str) -> None:
         "the Chief (the Chief for show, or one in the Chief's role once the Chief's puzzle is solved; never the "
         "puzzle Chief before that) gathers two to six Heathens at the camp, at most a quarter of the tribe, for a "
         "dance (never a Heathen who dislikes dancing), a story told by the eldest retired Heathen (else the Chief) "
-        "or a meal; only Heathens take part.", sub=True)
+        "or a meal; only Heathens take part. Each gathering (who led, the kind, who joined) and each elder's "
+        "story (the teller, the listeners) is logged in the Births and Conceptions log.", sub=True)
     # vvfp_heathen_life.c eat(): the payoff 0x57 (0x46CEF6) by its own two routines; shared_meal(): SHARE_MEAL 50.
     add("Meals: a Heathen's meal at the camp eats the island's food as a villager's meal does: one food off the "
         "food store, and on 1 roll in 2 a point of health (nothing at full health or with the store empty; the "

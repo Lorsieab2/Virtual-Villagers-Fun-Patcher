@@ -30,6 +30,7 @@ KINDS = {
     "FAITH": (18, "Faith changed"), "AGE": (19, "Age changed"), "SKILLS": (20, "Skills changed"),
     "PREFERENCES": (21, "Likes and dislikes changed"), "HEALTH": (22, "Health changed"), "JOB": (23, "Job changed"),
     "VILLAGE": (24, "Village changed"), "TIME_WARP": (25, "Time warp"),
+    "GATHERING": (27, "Tribe gathering"), "STORY": (28, "Story told"),
 }
 
 
@@ -65,6 +66,7 @@ class TheKindsAreOneList(unittest.TestCase):
         body = source[source.index("static int kind_waits_for_save(int kind)"):]
         body = body[:body.index("\n}\n")]
         self.assertIn("kind >= KIND_COUPLE_ENDED && kind <= KIND_TIME_WARP", body)
+        self.assertIn("kind == KIND_GATHERING || kind == KIND_STORY", body)
         self.assertEqual(source.count("kind_waits_for_save("), 3, "defined once, asked by emit_record and flush_pending")
 
     def test_the_identity_lines_are_the_same_in_every_game(self):
@@ -87,7 +89,8 @@ class TheReadersKnowThem(unittest.TestCase):
         for heading in ("Age changed", "Skills changed", "Likes and dislikes changed", "Health changed",
                         "Job changed", "Faith changed"):
             self.assertTrue(vv_reconcile.CHANGE_RECORD.match(heading), heading)
-        for heading in ("Village changed", "Time warp", "Title earned", "Couple ended", "Grave removed"):
+        for heading in ("Village changed", "Time warp", "Title earned", "Couple ended", "Grave removed",
+                        "Tribe gathering", "Story told"):
             self.assertIsNone(vv_reconcile.CHANGE_RECORD.match(heading), heading)
 
     def test_the_change_lines_are_read_as_changes(self):
