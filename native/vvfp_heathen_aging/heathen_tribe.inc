@@ -569,10 +569,12 @@ static void embraces_follow(void) {
 
 /* ---- the births' timer (heathen_evo.h section 2; the owner, 2026-12-05) --------------------------------------- */
 
-/* `base` units at 1x, scaled by a slider's tenths and by "How often the tribe changes" (2x: half as long), at
-   least one unit. */
+/* `base` units at 1x, scaled by a slider's tenths and, while the tribe size is on, by "How often the tribe changes"
+   (2x: half as long), at least one unit.  With the size off that control is grayed out in Settings and its kept
+   value never counts (only the births reach here then: arrivals roll instead). */
 static unsigned int scaled_wait(unsigned int base, unsigned int tenths) {
-    unsigned int scale = tenths * g_change_tenths;          /* 100 at 1x of both */
+    unsigned int change = g_tribe_max > 0 ? g_change_tenths : HE_CHANGE_DEFAULT;
+    unsigned int scale = tenths * change;                   /* 100 at 1x of both */
     unsigned int wait = scale == 0u ? base : (base * 100u + scale / 2u) / scale;
     return wait < 1u ? 1u : wait;
 }

@@ -668,6 +668,27 @@ class Embraces(unittest.TestCase):
                 v.credit(v.record(1), 600)
                 self.assertEqual(len(v.conceived), conceived)
 
+    def test_off_the_change_control_never_scales_the_births(self):
+        """Off, "How often the tribe changes" is grayed out in Settings: a kept 10x never shortens the births' wait
+        (40 + rand(41) units at 1x of the births slider)."""
+        for options, draw, wait in ((None, 0, 40), ("change_tenths=100\n", 0, 40), ("change_tenths=100\n", 40, 80)):
+            with self.subTest(options=options, draw=draw):
+                v = Evo(options=options)
+                v.put32(FOOD, 1000)
+                _tribe_file(v, birth_wait=0)
+                v.villager(1, heathen=True, sex=0, name="Kalo")
+                v.villager(2, heathen=True, sex=1, name="Mele")
+                _preset(v, [(1, 2)])
+                v.seed(first_output((41, draw)))
+                v.look(1)                                 # the first wait is drawn
+                v.seed(first_output((2, 0), (2, 1)))
+                v.credit(v.record(1), wait - 1)
+                v.look(1)
+                self.assertEqual((v.conceived, v.behaviours), ([], []), "not before the wait runs out")
+                v.seed(first_output((2, 0), (2, 1)))
+                v.credit(v.record(1), 1)
+                self.assertTrue(v.conceived or v.behaviours, f"{wait} units: due")
+
     @staticmethod
     def _off(free: int = 0) -> Evo:
         """Tribe size off (no options), food in the store, a couple (the couples file; the man the clock's first
