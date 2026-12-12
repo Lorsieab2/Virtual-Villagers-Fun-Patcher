@@ -12133,8 +12133,9 @@ def _remove_unselected_companions(
     more = _safe_companion_destination(MORE_COMPANIONS_DLL)
     candidates.setdefault(more.as_posix().casefold(), _more_companions_companion())
     # So is the save root companion, with every build that ships a companion.
-    save_folder = _safe_companion_destination(SAVE_FOLDER_DLL)
-    candidates.setdefault(save_folder.as_posix().casefold(), _save_folder_companion())
+    if SAVE_FOLDER_RECORD.is_file():
+        save_folder = _safe_companion_destination(SAVE_FOLDER_DLL)
+        candidates.setdefault(save_folder.as_posix().casefold(), _save_folder_companion())
     removed: list[dict[str, str]] = []
     long_staging = patcher_files.long_path(staging_folder)
 
@@ -14333,6 +14334,10 @@ def _attach_save_folder(build_id: str, fun_patches: list[FunPatch]) -> list[FunP
     there is no loader to start it).  The carrier is a copy marked `_save_folder_carrier`; no catalog record
     changes."""
     fun_patches = list(fun_patches)
+    # Until the main PC builds the DLL and writes its record (shipped binaries are built there, with the pinned
+    # toolchain), there is nothing to ship: the build is exactly as before.
+    if not SAVE_FOLDER_RECORD.is_file():
+        return fun_patches
     if build_id not in STARTUP_LOADER_WINMAIN_CALL or not _ships_companion_dll(fun_patches) or any(
         str(item.get("destination", "")).casefold() == SAVE_FOLDER_DLL.casefold()
         for feature in fun_patches

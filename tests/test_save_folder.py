@@ -139,6 +139,10 @@ class CheckRootTests(unittest.TestCase):
             self.assertFalse(any("Cloud syncing" in w for w in warnings))
 
 
+RECORD = ROOT / "data" / "save_folder_companion.json"
+
+
+@unittest.skipUnless(RECORD.is_file(), "VVFP Save Folder.dll and its record are built and pinned on the main PC")
 class PatcherTests(unittest.TestCase):
     """The patcher ships the companion with every build that ships a companion, and writes the choice only when
     the patch was given one."""

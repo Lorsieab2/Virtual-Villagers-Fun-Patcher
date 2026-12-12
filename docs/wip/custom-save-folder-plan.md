@@ -103,9 +103,10 @@ choice):
 1. The folder is checked (section 7): it exists or can be created, it can be written, it is not inside a game
    install, it is not itself an `LDW` folder or inside one, its path is short enough, and the game can reach it
    through its ANSI calls (section 7.4).
-2. A problem is shown in plain words and the choice is not saved. A folder that might not be there when the game
-   starts (a removable or network drive) gets a warning that the game will then save in Documents, as the stock game
-   does. OneDrive folders are allowed, with a short note that cloud syncing can briefly lock save files.
+2. A problem is shown in plain words and the choice is not saved. A removable or network drive gets no warning
+   (the main VV chat, 2026-12-11: a drive that is not connected is handled like the stock game, with no extra
+   notice). OneDrive folders are allowed, with the owner's one-line note that cloud syncing can briefly lock save
+   files.
 3. If the old save folder holds saves, the copy offer appears (section 6).
 4. The choice is saved, and it applies the next time the game starts. If the game is running, the patcher says so
    and asks the player to close it first (the same check the patcher already does before writing files beside the
@@ -337,8 +338,9 @@ A removable or network drive is not connected, or the folder was renamed or dele
   the save root with any missing parents, and the game then makes `LDW\<game>` inside it and starts fresh, exactly as
   the stock game does when its own folder is gone. No prompt.
 - If it truly cannot be created (the drive is gone, or there is no write permission), the companion answers with the
-  real Documents, so the game saves where the stock game would. The patcher warns about this when such a folder is
-  picked (section 2.2), and its tools say "The save folder D:\... can't be reached" (section 5).
+  real Documents, so the game saves where the stock game would, with no notice (the main VV chat, 2026-12-11).
+  The one exception: when Windows cannot report Documents either, the stock game would silently save in its install
+  folder; then the companion shows one notice at start, naming the folder that could not be reached.
 
 ### 7.2 No permission to write
 
@@ -381,7 +383,7 @@ there. Also refused, for the same reason: inside any other install the patcher k
 
 - **Several copies or games, one save root**: fine. Each copy's saves are in `<root>\LDW\<stem>`, and different
   copies have different stems (two copies with the same executable name already share a save folder today, in
-  Documents too; the patcher warns when the picked root would make two of its patched copies share one).
+  Documents too, and it stays that way).
 - **An `LDW` folder (or a folder inside one) as the save root**: refused; it would make `...\LDW\LDW\<game>`.
 - **A drive root** (`D:\`): allowed with a warning (it works, but it scatters files at the top of the drive).
 - **Path length**: the chosen folder plus the longest path the patcher writes under it must fit `MAX_PATH` for the
@@ -549,10 +551,14 @@ Phase 1 (this branch): everything the player sees, working end to end.
    window writes the file directly).
 4. The GUI picker, the folder checks of section 7, the OneDrive note, the copy offer.
 
-Phase 2: the native first-dot fix in `save_folder.c` and `save_data_path.h`, and moving the 15 path builders of 9.3
-onto the helper, with the native guard test. It rebuilds about 25 committed companion DLLs, so it is built with the
-toolchain the build scripts name. Under option (a) phase 1 does not depend on it: every companion already follows
-the save root.
+Phase 2 (branch `laptop/save-folder-native`, its own draft PR): the native first-dot fix in `save_folder.c` and
+`save_data_path.h`, and moving the 15 path builders of 9.3 onto the helper, with the native guard test. Under
+option (a) phase 1 does not depend on it: every companion already follows the save root.
+
+Binaries (the owner's two-computer rule, 2026-12-11): the laptop commits source only, compile-checked with its own
+MSVC; the shipped DLLs ("VVFP Save Folder.dll", the rebuilt "VVFP Startup.dll" and phase 2's companions) are built
+on the main PC with the pinned toolchain, which also writes `data/save_folder_companion.json` and re-pins
+`STARTUP_LOADER_COMPANION`. Until then the patcher ships nothing new and builds exactly as before.
 
 Testing in all five games (on copies of saves only, never the player's): default (unchanged behavior), a custom
 root, a non-ASCII root, a OneDrive root, a missing drive, a read-only folder, a renamed executable, an executable

@@ -223,17 +223,6 @@ def _ansi_spellable(path: Path) -> bool:
     return 0 < n < 260 and exact(buffer.value)
 
 
-def _drive_type(path: Path) -> int:
-    if sys.platform != "win32":
-        return 3
-    anchor = path.anchor or str(path)
-    return int(ctypes.windll.kernel32.GetDriveTypeW(anchor if anchor.endswith("\\") else anchor + "\\"))
-
-
-DRIVE_REMOVABLE = 2
-DRIVE_REMOTE = 4
-
-
 def _is_cloud_synced(path: Path) -> bool:
     text = os.path.normcase(str(path))
     for variable in ("OneDrive", "OneDriveConsumer", "OneDriveCommercial"):
@@ -245,7 +234,9 @@ def _is_cloud_synced(path: Path) -> bool:
 
 def check_root(root: str | os.PathLike[str], game_folders=()) -> tuple[Path, list[str]]:
     """Check a folder the player picked.  Returns the normalized root and the warnings to show; raises
-    SaveRootError for a folder the patcher refuses (the message says why).  The folder is made when missing, the
+    SaveRootError for a folder the patcher refuses (the message says why).  A removable or network drive gets no
+    warning (the main VV chat, 2026-12-11: like the stock game, a drive that is not connected sends the saves to
+    Documents with no extra notice); a OneDrive folder gets the owner's one-line note.  The folder is made when missing, the
     way the game would make it, and a test file is written and removed to be sure it can be written."""
     path = normalize_root(root)
     warnings: list[str] = []
@@ -278,16 +269,8 @@ def check_root(root: str | os.PathLike[str], game_folders=()) -> tuple[Path, lis
         raise SaveRootError("The game cannot use that folder's name: it has letters outside your Windows "
                             "language's code page, and that drive keeps no short names.  Pick another folder, "
                             "or rename it.")
-    drive = _drive_type(path)
-    if drive == DRIVE_REMOVABLE:
-        warnings.append("That folder is on a removable drive: when the drive is not plugged in, the game saves in "
-                        "Documents instead.")
-    elif drive == DRIVE_REMOTE or str(path).startswith("\\\\"):
-        warnings.append("That folder is on a network drive: when it cannot be reached, the game saves in Documents "
-                        "instead.")
     if _is_cloud_synced(path):
-        warnings.append("Cloud syncing (OneDrive and the like) can lock a save file for a moment while it uploads; "
-                        "if the game ever fails to save, pause syncing while you play.")
+        warnings.append("Cloud syncing (OneDrive and the like) can lock a save file for a moment while it uploads.")
     if path.parent == path:
         warnings.append("That is the top of a drive: the game's LDW folder will be made there.")
     return path, warnings

@@ -19,7 +19,8 @@
      * the ANSI API can spell it: exactly in the ANSI code page (no best-fit letters), or as its 8.3 short name.
    When it can, the wide API answers the root as picked and the ANSI API its ANSI spelling; when it cannot (a
    missing drive, a folder that cannot be made, a non-ANSI name on a volume without short names), both go to
-   Windows and the game saves in Documents, exactly as the stock game would.
+   Windows and the game saves in Documents, exactly as the stock game would, with no notice.  Only when Windows
+   cannot report Documents either (the stock game would then save in its install folder) is the player told once.
 
    HOW.  32-bit system functions begin with the hot-patch point "mov edi, edi" after five bytes of padding: the
    padding becomes "jmp handler" and the two bytes "jmp $-5"; the original is entered past them (the same technique
@@ -229,12 +230,48 @@ static int install(void) {
     return 1;
 }
 
+typedef int(WINAPI *message_box_fn)(HWND, LPCWSTR, LPCWSTR, UINT);
+
+/* The one notice (the main VV chat, 2026-12-11): a save root that cannot be reached is handled like the stock game,
+   silently, by saving in Documents.  Only when Windows cannot report Documents either -- so the stock game would
+   quietly save in its own install folder -- is the player told, once, at start. */
+static void notice_if_install_folder(void) {
+    char ansi[MAX_PATH];
+    wchar_t documents[MAX_PATH];
+    wchar_t text[MAX_PATH + 320];
+    HMODULE user;
+    message_box_fn message_box;
+    if (use_root(CSIDL_PERSONAL_ID, NULL, ansi)) {
+        return;
+    }
+    documents[0] = L'\0';
+    if (real_special_w(NULL, documents, CSIDL_PERSONAL_ID, FALSE) && documents[0] != L'\0') {
+        return;
+    }
+    user = LoadLibraryExW(L"user32.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (user == NULL) {
+        user = LoadLibraryW(L"user32.dll");
+    }
+    message_box = user != NULL ? (message_box_fn)GetProcAddress(user, "MessageBoxW") : NULL;
+    if (message_box == NULL) {
+        return;
+    }
+    lstrcpyW(text, L"The save folder chosen for this game cannot be reached:\n\n");
+    lstrcatW(text, save_root);
+    lstrcatW(text, L"\n\nWindows did not report a Documents folder either, so this time the game saves in its own "
+                   L"folder, as the unpatched game would. Connect the drive, or choose another save folder in the "
+                   L"Virtual Villagers Fun Patcher.");
+    message_box(NULL, text, L"Save Folder", MB_OK | MB_ICONWARNING | MB_SETFOREGROUND);
+}
+
 /* Called by VVFP Startup.dll first, before every other companion and before WinMain. */
 void __stdcall VvfpStartup(int game, unsigned int shipped) {
     (void)game;
     (void)shipped;
     __try {
-        (void)install();
+        if (install()) {
+            notice_if_install_folder();
+        }
     } __except (EXCEPTION_EXECUTE_HANDLER) {
     }
 }

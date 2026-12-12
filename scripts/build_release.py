@@ -220,9 +220,6 @@ FILES = [
     # meal companion for a multiplier that is not whole food (the owner, 2026-11-17: every slider goes less as well).
     "assets/more_companions/VVFP More Companions.dll",
     "data/more_companions_companion.json",
-    # The player's save root (all five games; the owner, 2026-12-11): shipped with every build that ships a companion.
-    "assets/save_folder/VVFP Save Folder.dll",
-    "data/save_folder_companion.json",
     "assets/meal_scale/VVFP Meal Scale.dll",
     # The 0.1x-10x sliders (all five games; the owner, 2026-11-17): one third-word companion each.
     "assets/collectible_frequency/VVFP Collectible Frequency.dll",
