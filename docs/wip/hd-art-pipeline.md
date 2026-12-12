@@ -69,7 +69,7 @@ A rerun reuses everything in `<out>/cache` whose key still matches, so only chan
 
 Samples: `python scripts/hd_art_samples.py --images <copy>/Images --models <onnx folder> --out <folder>` (VV1 sample choices), and `scripts/hd_font_sample.py` for fonts.
 
-When a full run ends it prints `summarize()`: sizes on disk, megatexels, and GPU memory with every picture resident, both lossless RGBA8 and with BC3/DXT5 for the big environment pictures only (whole pictures of 512x512 or more at 1x). Faces, outlines and fonts always stay lossless.
+When a full run ends it prints `summarize()`: sizes on disk, megatexels, and GPU memory with every picture resident, both lossless RGBA8 and with BC3/DXT5 for the big environment pictures only (whole pictures with both sides 512 or more at 1x, the same rule the renderer's packager uses; text-heavy help screens stay lossless). Faces, outlines and fonts always stay lossless.
 
 ## Output layout
 

@@ -529,7 +529,7 @@ def build_game(game: str, pictures: list, scales: list, up: Upscaler, out_dir: P
     return summary
 
 
-ENVIRONMENT_MIN_TEXELS = 512 * 512     # at 1x: big pictures (backgrounds, island tiles) are BC3 candidates
+ENVIRONMENT_MIN_SIDE = 512     # at 1x, both sides: big pictures (backgrounds, island tiles) are BC3 candidates
 
 
 def summarize(out_dir: Path, game: str, scales) -> dict:
@@ -546,7 +546,8 @@ def summarize(out_dir: Path, game: str, scales) -> dict:
             n = tw * th
             texels += n
             lossless += 4 * n
-            big = e["kind"] == "whole" and e["logical_w"] * e["logical_h"] >= ENVIRONMENT_MIN_TEXELS
+            # both sides 512+ at 1x, as the renderer's packager decides (text-heavy 639x472 help screens stay lossless)
+            big = e["kind"] == "whole" and min(e["logical_w"], e["logical_h"]) >= ENVIRONMENT_MIN_SIDE
             if big:
                 env += 1
                 mixed += (-(-tw // 4) * 4) * (-(-th // 4) * 4)
