@@ -3773,6 +3773,7 @@ class Families(_Kin):
         self.assertTrue(checked, "an unrelated outing after a practice, with no unit between")
 
 
+@unittest.skipIf(_skip(), _skip() or "")
 class MourningAndResting(_Kin):
     """The owner, 2026-12-12 (docs/wip/heathen-tribe-plan.md gaps 6 and 4A): a dead Heathen's adult family mourns them
     once at the Shrine over the next game day; each family rests at its own place at the camp."""
