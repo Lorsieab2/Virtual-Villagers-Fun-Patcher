@@ -6,7 +6,7 @@ Documents\\LDW\\(Game Name) but I would like players to have the ability to sele
 "save root"); the game keeps making LDW\\<stem> inside it.  Nothing picked = Documents, as the stock game.
 
 The choice is one file in the patcher's files folder beside the executable, "VVFP Save Folder.txt"
-(native/shared/save_root.h reads the same format; "VVFP Save Folder.dll" applies it in the game):
+(native/vvfp_save_folder/save_root.h reads the same format; "VVFP Save Folder.dll" applies it in the game):
 
     version=1
     folder=D:\\My Saves
@@ -29,7 +29,7 @@ import patcher_files
 CHOICE_FILE = "VVFP Save Folder.txt"
 CHOICE_VERSION = 1
 # The longest save root: room under MAX_PATH for "\LDW\<stem>\<the game's and the patcher's files>"
-# (native/shared/save_root.h VV_SAVE_ROOT_LIMIT is the same number).
+# (native/vvfp_save_folder/save_root.h SAVE_ROOT_LIMIT is the same number).
 ROOT_LIMIT = 150
 LDW = "LDW"
 
@@ -62,7 +62,7 @@ def choice_path(exe: str | os.PathLike[str]) -> Path:
 
 
 def parse_choice(data: bytes) -> Choice:
-    """Read the file's bytes as native/shared/save_root.h does."""
+    """Read the file's bytes as native/vvfp_save_folder/save_root.h does."""
     if data.startswith(b"\xef\xbb\xbf"):
         data = data[3:]
     try:
@@ -232,11 +232,26 @@ def _is_cloud_synced(path: Path) -> bool:
     return any(part.casefold().startswith("onedrive") for part in path.parts[1:])
 
 
+LOG_FILE = "VVFP Save Folder Log.txt"
+
+
+def last_problem(exe: str | os.PathLike[str]) -> str | None:
+    """The last line of the companion's log beside it (written only when the save root could not be used: at the
+    game's start, or during play), or None."""
+    log = patcher_files.long_path(Path(exe).parent / patcher_files.PATCHER_FILES_FOLDER / LOG_FILE)
+    try:
+        lines = [line for line in log.read_text(encoding="utf-8", errors="replace").splitlines() if line.strip()]
+    except OSError:
+        return None
+    return lines[-1] if lines else None
+
+
 def check_root(root: str | os.PathLike[str], game_folders=()) -> tuple[Path, list[str]]:
     """Check a folder the player picked.  Returns the normalized root and the warnings to show; raises
-    SaveRootError for a folder the patcher refuses (the message says why).  A removable or network drive gets no
-    warning (the main VV chat, 2026-12-11: like the stock game, a drive that is not connected sends the saves to
-    Documents with no extra notice); a OneDrive folder gets the owner's one-line note.  The folder is made when missing, the
+    SaveRootError for a folder the patcher refuses (the message says why): one the game could not write, or one
+    whose name the game's ANSI calls cannot spell with no 8.3 short name either (the owner, 2026-12-11).  A
+    removable or network drive gets no warning when it is picked (if it is not connected when the game starts, the
+    companion uses Documents for that session and says so once); a OneDrive folder gets the owner's one-line note.  The folder is made when missing, the
     way the game would make it, and a test file is written and removed to be sure it can be written."""
     path = normalize_root(root)
     warnings: list[str] = []
@@ -266,9 +281,9 @@ def check_root(root: str | os.PathLike[str], game_folders=()) -> tuple[Path, lis
     except OSError as exc:
         raise SaveRootError(f"The game could not save in that folder: {exc.strerror or exc}.") from exc
     if not _ansi_spellable(path):
-        raise SaveRootError("The game cannot use that folder's name: it has letters outside your Windows "
-                            "language's code page, and that drive keeps no short names.  Pick another folder, "
-                            "or rename it.")
+        raise SaveRootError("The game cannot use that folder's name: the games spell folder names in your "
+                            "Windows language's code page, that name has letters outside it, and the drive "
+                            "keeps no short (8.3) names to use instead.  Pick another folder, or rename it.")
     if _is_cloud_synced(path):
         warnings.append("Cloud syncing (OneDrive and the like) can lock a save file for a moment while it uploads.")
     if path.parent == path:

@@ -392,7 +392,7 @@ class PictureStudio:
                 problems.append(self.renderer.problem)
         self.grey_hair = grey_hair_patched(folders) if game == 1 else None
         save = (f"{self.folder_var.get()}, {self.slot_var.get()}." if self.current_slot() is not None
-                else "No save of this game was found in Documents\\LDW.")
+                else "No save of this game was found in Documents\\LDW or in a chosen save folder's LDW.")
         self.status_var.set(" ".join(x for x in (save, " ".join(problems)) if x))
         self._refresh()
 

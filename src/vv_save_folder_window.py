@@ -40,7 +40,8 @@ def describe(exe: Path, documents: Path | None) -> str:
                 "or Use Default to write it again.)")
     if choice.root is None:
         return f"{where}\n(the default: Documents)"
-    return where
+    problem = sf.last_problem(exe)
+    return f"{where}\nLast problem: {problem}" if problem else where
 
 
 def change(app, exe: Path, root: str | None, remember: Callable[[Path], None]) -> bool:
@@ -108,7 +109,9 @@ def open_save_folder(app, exe: Path | None = None, remember: Callable[[Path], No
         text=("Where this patched copy of the game saves. The folder you choose stands in for Documents: the game "
               "makes LDW\\<game name> inside it, as it does in Documents. Each patched copy has its own choice; "
               "nothing chosen means Documents, as the unpatched game. Your saves are never moved: you can copy "
-              "them to the new folder, and the originals stay where they are.\n\n"
+              "them to the new folder, and the originals stay where they are. If the folder cannot be used when the "
+              "game starts (a drive that is not plugged in), the game saves in Documents for that session and says "
+              "so once.\n\n"
               "A OneDrive folder works too, but cloud syncing can lock a save file for a moment while it uploads."),
         wraplength=560, justify="left",
     ).pack(anchor="w")

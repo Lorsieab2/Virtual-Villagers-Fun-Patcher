@@ -7,6 +7,7 @@ from __future__ import annotations
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -78,10 +79,9 @@ class ChoiceFileTests(unittest.TestCase):
                 self.assertFalse(sf.parse_choice(data).usable)
 
     def test_the_root_limit_matches_the_native_header(self) -> None:
-        header = (ROOT / "native" / "shared" / "save_root.h").read_text(encoding="utf-8")
-        self.assertIn(f"#define VV_SAVE_ROOT_LIMIT {sf.ROOT_LIMIT}\n", header)
-        self.assertIn(f'#define VV_SAVE_ROOT_FILE "{sf.CHOICE_FILE}"\n', header)
-        self.assertIn(f"#define VV_SAVE_ROOT_VERSION {sf.CHOICE_VERSION}\n", header)
+        header = (ROOT / "native" / "vvfp_save_folder" / "save_root.h").read_text(encoding="utf-8")
+        self.assertIn(f"#define SAVE_ROOT_LIMIT {sf.ROOT_LIMIT}\n", header)
+        self.assertIn(f"#define SAVE_ROOT_VERSION {sf.CHOICE_VERSION}\n", header)
         loader = (ROOT / "native" / "vvfp_startup" / "vvfp_startup.c").read_text(encoding="utf-8")
         self.assertIn(f'SAVE_FOLDER_CHOICE[] = "{sf.CHOICE_FILE}";', loader)
 
@@ -116,6 +116,31 @@ class FindersTests(unittest.TestCase):
                                                     custom / "LDW" / "Virtual Villagers - Modded 256"]))
 
 
+class CompanionLogTests(unittest.TestCase):
+    def test_the_last_problem_is_the_logs_last_line(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            exe = Path(temp) / "Game" / "Virtual Villagers.exe"
+            files = exe.parent / patcher_files.PATCHER_FILES_FOLDER
+            files.mkdir(parents=True)
+            self.assertIsNone(sf.last_problem(exe))
+            (files / sf.LOG_FILE).write_text("2026-12-11 10:00:00  first\r\n2026-12-11 11:00:00  second\r\n\r\n",
+                                             encoding="utf-8")
+            self.assertEqual(sf.last_problem(exe), "2026-12-11 11:00:00  second")
+
+    def test_the_log_is_named_after_the_companion(self) -> None:
+        self.assertEqual(sf.LOG_FILE, Path(sf.CHOICE_FILE).stem + " Log.txt")
+
+    def test_a_save_folder_finds_its_exe_by_the_engines_cut(self) -> None:
+        import vv_game_mechanics
+        with tempfile.TemporaryDirectory() as temp:
+            game = Path(temp) / "Virtual Villagers - Modded 1"
+            game.mkdir()
+            (game / "Virtual Villagers - Modded 1.5.exe").write_bytes(b"")
+            (game / "Other.exe").write_bytes(b"")
+            found = vv_game_mechanics._game_exes(Path(temp) / "LDW" / "Virtual Villagers - Modded 1", [game])
+            self.assertEqual([p.name for p in found], ["Virtual Villagers - Modded 1.5.exe"])
+
+
 class CheckRootTests(unittest.TestCase):
     def test_a_missing_folder_is_made_and_an_ldw_folder_is_refused(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
@@ -130,6 +155,40 @@ class CheckRootTests(unittest.TestCase):
         if os.environ.get("ProgramFiles"):
             with self.assertRaises(sf.SaveRootError):
                 sf.check_root(Path(os.environ["ProgramFiles"]) / "Virtual Villagers Saves")
+
+    def test_a_folder_the_game_cannot_spell_is_refused(self) -> None:
+        # No exact ANSI spelling and no 8.3 short name: the game's ANSI calls could not reach it.
+        with tempfile.TemporaryDirectory() as temp, \
+                mock.patch.object(sf, "_ansi_spellable", return_value=False):
+            with self.assertRaises(sf.SaveRootError) as caught:
+                sf.check_root(Path(temp) / "Saves")
+            self.assertIn("short (8.3) names", str(caught.exception))
+            self.assertIn("code page", str(caught.exception))
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows only")
+    def test_the_ansi_test_takes_an_exact_spelling_or_a_short_name(self) -> None:
+        import ctypes
+        with tempfile.TemporaryDirectory() as temp:
+            self.assertTrue(sf._ansi_spellable(Path(temp)))
+            name = Path(temp) / "\u6751\u4eba\u305f\u3061"
+            try:
+                name.name.encode("mbcs", "strict")
+                self.skipTest("this Windows' code page spells the name exactly")
+            except UnicodeEncodeError:
+                pass
+            # A folder that does not exist has no short name either.
+            self.assertFalse(sf._ansi_spellable(name))
+            name.mkdir()
+            short = ctypes.create_unicode_buffer(1024)
+            n = ctypes.windll.kernel32.GetShortPathNameW(str(name), short, 1024)
+            self.assertEqual(sf._ansi_spellable(name), 0 < n < 1024 and short.value.isascii())
+
+    def test_a_folder_that_cannot_be_written_is_refused(self) -> None:
+        with tempfile.TemporaryDirectory() as temp, \
+                mock.patch.object(Path, "write_bytes", side_effect=PermissionError(13, "Access is denied")):
+            with self.assertRaises(sf.SaveRootError) as caught:
+                sf.check_root(Path(temp) / "Saves")
+            self.assertIn("could not save in that folder", str(caught.exception))
 
     def test_a_onedrive_folder_is_allowed_with_a_note(self) -> None:
         with tempfile.TemporaryDirectory() as temp:

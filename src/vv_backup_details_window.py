@@ -153,7 +153,7 @@ def show_backup_details(parent, game=None, save_folder: Path | None = None, back
         state["backups"] = []
         index = folder_box.current()
         if index < 0 or not state["folders"]:
-            show(["No save folder of this game was found in Documents\\LDW."
+            show(["No save folder of this game was found in Documents\\LDW or in a chosen save folder's LDW."
                   if documents is not None else
                   "Windows did not report where your Documents folder is, so the save folders cannot be found."])
             return
