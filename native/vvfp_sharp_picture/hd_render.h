@@ -34,6 +34,7 @@
    Filter draws the game's own picture as before (hd_failed; the test build says why in "HD Debug.txt"). */
 
 #include <intrin.h>
+#include <stdarg.h>
 #include "hd_math.h"
 #include "hd_registry.h"
 #include "../shared/install_sites.h"
@@ -181,6 +182,41 @@ static const D3DVERTEXELEMENT9 HD_DECL[] = {
 #define HD_COUNT(what) ((void)0)
 #endif
 
+/* ---- the log ------------------------------------------------------------------------------------------------------ */
+
+/* "HD Graphics Log.txt" beside the DLL (started fresh each session, 200 lines at most): how HD started, which art it
+   could not load and why, when the graphics memory budget made it release pictures, and why HD stopped.  Written
+   only when one of those happens (never per frame). */
+static int hd_log_lines = -1;
+
+static void hd_log(const char *fmt, ...) {
+    wchar_t path[VVFP_PATCHER_FILES_PATH_CAP];
+    char text[1100];
+    HANDLE f;
+    DWORD wrote;
+    SYSTEMTIME now;
+    va_list args;
+    int len;
+    if (hd_log_lines >= 200) return;
+    if (vvfp_patcher_file_path_w(path, VVFP_PATCHER_FILES_PATH_CAP, "HD Graphics Log.txt") == 0) return;
+    f = CreateFileW(path, FILE_APPEND_DATA | (hd_log_lines < 0 ? GENERIC_WRITE : 0), FILE_SHARE_READ, NULL,
+                    hd_log_lines < 0 ? CREATE_ALWAYS : OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (f == INVALID_HANDLE_VALUE) return;
+    if (hd_log_lines < 0) hd_log_lines = 0;
+    ++hd_log_lines;
+    GetLocalTime(&now);
+    len = wsprintfA(text, "%04u-%02u-%02u %02u:%02u:%02u  ", now.wYear, now.wMonth, now.wDay, now.wHour, now.wMinute,
+                    now.wSecond);
+    va_start(args, fmt);
+    len += wvsprintfA(text + len, fmt, args);   /* the callers' text stays far under wvsprintfA's 1024 */
+    va_end(args);
+    text[len++] = '\r';
+    text[len++] = '\n';
+    SetFilePointer(f, 0, NULL, FILE_END);
+    WriteFile(f, text, (DWORD)len, &wrote, NULL);
+    CloseHandle(f);
+}
+
 /* ---- the registry's GPU side ----------------------------------------------------------------------------------------- */
 
 static void hd_release_surf(hd_surf *s) {
@@ -197,6 +233,7 @@ static void hd_stop(const char *why) {
     int i;
     (void)why;
     HD_NOTE("HD stopped: %s", why);
+    hd_log("HD Graphics stopped for this session: %s. The AI 4K Filter draws the game instead.", why);
     hd_failed = 1;
     for (i = 0; i < hd_ncmds; ++i) {
         if (hd_cmds[i].snap != NULL) IDirect3DTexture9_Release(hd_cmds[i].snap);
@@ -1179,7 +1216,16 @@ static void hd_frame_end(void) {
     hd_nspan_rows = 0;
     hd_uploads = 0;
     hd_reg_end_frame(&hd_reg);
-    hd_reg_evict(&hd_reg, (unsigned long long)hd_budget_mb << 20);
+    {
+        static int logged;
+        unsigned int before = (unsigned int)(hd_reg.tex_bytes >> 20);
+        int released = hd_reg_evict(&hd_reg, (unsigned long long)hd_budget_mb << 20);
+        if (released > 0 && logged < 20) {
+            ++logged;
+            hd_log("Graphics memory budget (%u MB) reached at %u MB: %d pictures not drawn lately were released; they load "
+                   "again when the game next draws them.", hd_budget_mb, before, released);
+        }
+    }
 }
 
 /* The screen's target shown in the window (cw x ch): fitted like the filter (black bars, or stretched). */
@@ -1341,6 +1387,11 @@ static void hd_start(int game, HMODULE module, HMODULE sdl) {
     hd_sdl_module = sdl;
     if (hd_scale > 1 && !hd_art_open(hd_scale)) {
         HD_NOTE("no HD art for %dx: the original art is drawn, filtered", hd_scale);
+        hd_log("HD Graphics %dx started without HD art (none installed for %dx): the original art is drawn, smoothed.",
+               hd_scale, hd_scale);
+    } else if (hd_scale > 1) {
+        hd_log("HD Graphics %dx started: %d HD pictures installed; graphics memory budget %u MB (pictures not drawn "
+               "lately are released past it and load again when drawn).", hd_scale, hd_narts, hd_budget_mb);
     }
 #if HD_DEBUG
     hd_dbg_started();

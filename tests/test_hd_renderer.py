@@ -33,7 +33,8 @@ if not VS_TOOLS.is_dir():
 CL = VS_TOOLS / "bin" / "Hostx64" / "x86" / "cl.exe"
 SDK = Path(r"C:\Program Files (x86)\Windows Kits\10")
 SDK_VERSION = "10.0.26100.0"
-DEBUG_STRINGS = ("HD Debug.txt", "VVFP_HD_SHOTS", "VVFP_TEST_DOCUMENTS", "HDDiffEvery", "HD renderer started")
+DEBUG_STRINGS = ("HD Debug.txt", "VVFP_HD_SHOTS", "VVFP_TEST_DOCUMENTS", "HDDiffEvery", "HD renderer started",
+                 "HD Trace.txt", "VVFP_HD_TRACE")
 
 
 @unittest.skipUnless(CL.is_file(), "the 32-bit MSVC toolchain is not installed")
@@ -99,10 +100,31 @@ class NoDebugShips(unittest.TestCase):
             test = TEST_DLL.read_bytes()
             self.assertTrue(any(t.encode("ascii") in test or t.encode("utf-16-le") in test for t in DEBUG_STRINGS))
 
+    def test_the_log_ships(self) -> None:
+        # The owner's "log the choice": the shipped DLL writes HD Graphics Log.txt (start, art not loaded, budget).
+        self.assertIn(b"HD Graphics Log.txt", DLL.read_bytes())
+
     def test_the_test_exports_only_in_the_test_build(self) -> None:
         names = {s.name.decode() for s in pefile.PE(str(DLL)).DIRECTORY_ENTRY_EXPORT.symbols if s.name}
         self.assertIn("VvfpHdOffscreen", names)
         self.assertNotIn("VvfpSharpPictureTestHd", names)
+
+
+class PatcherPaths(unittest.TestCase):
+    """The shared path helper (native/shared/patcher_files.h) refuses an empty leaf: a folder asked for that way was
+    never found, so the HD art was never opened (every HD frame drew the original art, smoothed; seams between the
+    dialogs' tiles).  The renderer's files are asked for by their own leaf."""
+
+    def test_no_empty_leaf(self) -> None:
+        for source in sorted(NATIVE.glob("*.[ch]")):
+            text = source.read_text(encoding="utf-8", errors="replace")
+            with self.subTest(source=source.name):
+                self.assertNotRegex(text, r'vvfp_(patcher|game)_file_path_w\([^;]*,\s*""\s*\)')
+
+    def test_the_art_folder_is_its_own_leaf(self) -> None:
+        art = (NATIVE / "hd_art.h").read_text(encoding="utf-8")
+        self.assertIn('wsprintfA(sub, "HD Art\\\\%dx", k);', art)
+        self.assertIn("vvfp_patcher_file_path_w(hd_art_dir, MAX_PATH, sub)", art)
 
 
 if __name__ == "__main__":

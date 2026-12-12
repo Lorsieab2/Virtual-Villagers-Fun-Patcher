@@ -316,7 +316,9 @@ PICTURE_HD_LABEL = "HD Graphics:"
 PICTURE_HD_CHOICES = ((0, "Disabled"), (2, "2x HD Graphics"), (4, "4x HD Graphics"))
 PICTURE_HD_HELP = ("Draws the game on your graphics card with its art redrawn at 2x or 4x the detail (the same sizes "
                    "on screen, sharper art). Disabled: the original art, with the AI 4K Filter as set above. With HD "
-                   "Graphics on, the filter is used only if HD cannot start. 4x needs about 1 GB of graphics memory.")
+                   "Graphics on, the filter is used only if HD cannot start. 4x needs about 1 GB of graphics memory. "
+                   "**Use it with Fix Vanilla Bugs** (its full screen mouse fix puts clicks on the right spot of the "
+                   "HD picture; without it, clicks in full screen or a bigger window land in the wrong place).")
 
 
 def saved_picture_hd(data: dict) -> dict[str, int]:
@@ -336,7 +338,14 @@ def build_picture_hd_row(parent, variable, on_change) -> ttk.Frame:
     for value, label in PICTURE_HD_CHOICES:
         ttk.Radiobutton(line, text=gui_text(label), value=value, variable=variable,
                         command=on_change).pack(side="left", padx=(0, 6))
-    ttk.Label(row, text=gui_text(PICTURE_HD_HELP), wraplength=560, justify="left").pack(anchor="w", pady=(2, 0))
+    # The dependency in **bold**, as in the patch descriptions (stated, not forced).
+    bold_font = tkfont.nametofont("TkDefaultFont").copy()
+    bold_font.configure(weight="bold")
+    background = ttk.Style().lookup("TFrame", "background") or parent.winfo_toplevel().cget("background")
+    help_text = RichDescription(row, gui_text(PICTURE_HD_HELP), 560, bold_font, tkfont.nametofont("TkDefaultFont"),
+                                background)
+    help_text.bold_font = bold_font   # kept alive with the widget
+    help_text.pack(anchor="w", fill="x", pady=(2, 0))
     return row
 
 

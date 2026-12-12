@@ -90,9 +90,19 @@ The patcher writes `HDScale=` only when HD is on (`vv_fun_patcher.sharp_picture_
 
 The renderer never holds all of it: each picture is uploaded at its first draw and textures are kept under
 `HDBudgetMB` (1024 MB at 4x, 512 MB at 2x), least recently drawn evicted first, so only what the scenes on screen
-draw is resident. A texture that cannot be made (out of video memory) leaves that picture on its original art; a
-device failure stops HD for the session and the filter draws. Integrated GPUs (Iris Xe class) share system memory,
-so the 4x budget there is the open question for the live runs; the BC3 copies matter most there. VV2 and VV3 art is
+draw is resident. A texture that cannot be made (out of video memory) is tried once more after every picture not
+drawn in the current frame is released; if it still fails, that picture stays on its original art for the session;
+a device failure stops HD for the session and the filter draws. Integrated GPUs (Iris Xe class) share system memory;
+the BC3 copies matter most there. Live run 3 (VV1 at 4x on an integrated GPU, title, village, Options dialog,
+Villager Detail, Technologies): peak private bytes 234 MB, virtual size 598 MB, GPU process memory (dedicated plus
+shared) 427 MB.
+
+**The choice is logged** (the shipped DLL, not a debug build): `HD Graphics Log.txt` in the DLL's folder, started
+fresh each session, 200 lines at most, written only when something happens (never per frame): how HD started (scale,
+pictures installed, budget, or "without HD art"); a picture whose HD art was not used (the game's file differs from
+the one the art was made from, the file is missing or damaged, or no graphics memory for it) and that its original
+art is drawn; each time the budget released pictures (budget, MB before, how many; first 20 times); a retry after
+releasing pictures to make room; and why HD stopped (the AI 4K Filter then draws). VV2 and VV3 art is
 committed on `feat/hd-art-pipeline-vv1` but not taken into the renderer branch until their address tables exist.
 
 ## (c) The Upscaling tab control

@@ -97,10 +97,10 @@ static int hd_art_open(int k) {
     const char *p, *end;
     DWORD size;
     int cap = 0, gcap = 0;
-    wchar_t sub[32];
-    wsprintfW(sub, L"HD Art\\%dx", k);
-    if (vvfp_patcher_file_path_w(hd_art_dir, MAX_PATH, "") == 0) return 0;
-    lstrcatW(hd_art_dir, sub);
+    char sub[32];
+    /* the folder as the patcher's own leaf ("HD Art\<k>x"): the path helper refuses an empty leaf */
+    wsprintfA(sub, "HD Art\\%dx", k);
+    if (vvfp_patcher_file_path_w(hd_art_dir, MAX_PATH, sub) == 0) return 0;
     wsprintfW(index, L"%s\\index.txt", hd_art_dir);
     if ((data = hd_art_read(index, &size)) == NULL) return 0;
     end = data + size;
@@ -249,6 +249,23 @@ static IDirect3DTexture9 *hd_art_texture(int w, int h, D3DFORMAT format, const u
     return t;
 }
 
+/* hd_art_texture; when the graphics card has no room for it, once more after every picture not drawn this frame is
+   released (they load again at their next draw). */
+static IDirect3DTexture9 *hd_art_make(int w, int h, D3DFORMAT format, const unsigned char *src, int src_pitch,
+                                      int rows) {
+    IDirect3DTexture9 *t = hd_art_texture(w, h, format, src, src_pitch, rows);
+    if (t == NULL) {
+        unsigned int before = (unsigned int)(hd_reg.tex_bytes >> 20);
+        int released = hd_reg_evict(&hd_reg, 0);
+        if (released > 0) {
+            hd_log("No graphics memory for a %d x %d picture at %u MB: %d pictures not drawn this frame were released "
+                   "to make room.", w, h, before, released);
+            t = hd_art_texture(w, h, format, src, src_pitch, rows);
+        }
+    }
+    return t;
+}
+
 /* The record's HD texture (a STATIC picture with packaged art): 1 made, 0 not (the original art is used). */
 static int hd_art_upload(hd_surf *s) {
     int idx, n;
@@ -258,6 +275,7 @@ static int hd_art_upload(hd_surf *s) {
     wchar_t wpath[MAX_PATH + 160];
     void *loaded, *argb;
     IDirect3DTexture9 *t = NULL;
+    int read_ok = 0;
     if (hd_narts == 0 || s->name[0] == 0) return 0;
     if (s->art == 0) {
         idx = hd_art_find(s->name);
@@ -275,6 +293,8 @@ static int hd_art_upload(hd_surf *s) {
         e->state = fnv != 0 && fnv == e->fnv ? 1 : -1;
         if (e->state < 0) {
             HD_NOTE("HD art for %s not used: the game's file differs (%08X, the art's %08X)", s->name, fnv, e->fnv);
+            hd_log("HD art for %s not used: the game's picture file is not the one the art was made from (another mod "
+                   "changed it?). Its original art is drawn.", s->name);
             s->art = -1;
             return 0;
         }
@@ -288,7 +308,8 @@ static int hd_art_upload(hd_surf *s) {
         int bw = (e->tw + 3) / 4, bh = (e->th + 3) / 4;
         if (dds != NULL && size >= 128 + (DWORD)bw * (DWORD)bh * 16 && memcmp(dds, "DDS ", 4) == 0 &&
             *(const int *)(dds + 12) == e->th && *(const int *)(dds + 16) == e->tw && memcmp(dds + 84, "DXT5", 4) == 0) {
-            t = hd_art_texture(e->tw, e->th, D3DFMT_DXT5, dds + 128, bw * 16, bh);
+            read_ok = 1;
+            t = hd_art_make(e->tw, e->th, D3DFMT_DXT5, dds + 128, bw * 16, bh);
             bytes = (unsigned int)(bw * bh * 16);
         }
         free(dds);
@@ -297,14 +318,18 @@ static int hd_art_upload(hd_surf *s) {
         argb = hd_img.convert_format(loaded, HD_PIXELFORMAT_ARGB8888, 0);
         hd_img.free_surface(loaded);
         if (argb != NULL && HD_S_W(argb) == e->tw && HD_S_H(argb) == e->th) {
-            t = hd_art_texture(e->tw, e->th, D3DFMT_A8R8G8B8, (const unsigned char *)HD_S_PIXELS(argb),
-                               HD_S_PITCH(argb), e->th);
+            read_ok = 1;
+            t = hd_art_make(e->tw, e->th, D3DFMT_A8R8G8B8, (const unsigned char *)HD_S_PIXELS(argb),
+                            HD_S_PITCH(argb), e->th);
             bytes = (unsigned int)(e->tw * e->th * 4);
         }
         if (argb != NULL) hd_img.free_surface(argb);
     }
     if (t == NULL) {
         HD_NOTE("HD art %s could not be read or made", e->file);
+        hd_log("HD art %s (%d x %d) could not be loaded (%s; %u MB of pictures in graphics memory). The original art is "
+               "drawn for it this session.", e->file, e->tw, e->th, read_ok ? "no graphics memory for it" : "its file is missing or damaged",
+               (unsigned int)(hd_reg.tex_bytes >> 20));
         e->state = -1;
         s->art = -1;
         return 0;

@@ -166,6 +166,41 @@ static const hd_cmd *hd_dbg_last_at(int x, int y) {
     return NULL;
 }
 
+/* With VVFP_HD_TRACE set: every 200th frame (40 at most) every command of the frame, one line each, in
+   "HD Trace.txt" beside the DLL (what drew where, from which picture, at which scale). */
+static void hd_dbg_trace(void) {
+    static int on = -1, dumps;
+    static const char *const KINDS[] = {"?", "STATIC", "FONT_VARIANT", "SCREEN", "TEMP", "OFFSCREEN", "PLACEHOLDER"};
+    wchar_t path[VVFP_PATCHER_FILES_PATH_CAP];
+    char text[512];
+    HANDLE f;
+    DWORD wrote;
+    int i, len;
+    if (on < 0) on = GetEnvironmentVariableW(L"VVFP_HD_TRACE", NULL, 0) > 0;
+    if (!on || dumps >= 40 || hd_dbg.frames % 200 != 0) return;
+    if (vvfp_patcher_file_path_w(path, VVFP_PATCHER_FILES_PATH_CAP, "HD Trace.txt") == 0) return;
+    f = CreateFileW(path, FILE_APPEND_DATA, FILE_SHARE_READ, NULL, dumps == 0 ? CREATE_ALWAYS : OPEN_ALWAYS,
+                    FILE_ATTRIBUTE_NORMAL, NULL);
+    if (f == INVALID_HANDLE_VALUE) return;
+    ++dumps;
+    len = wsprintfA(text, "frame %u: %d commands\r\n", hd_dbg.frames, hd_ncmds);
+    WriteFile(f, text, (DWORD)len, &wrote, NULL);
+    for (i = 0; i < hd_ncmds; ++i) {
+        const hd_cmd *c = &hd_cmds[i];
+        const hd_surf *s = c->src, *t = c->target;
+        len = wsprintfA(text, "%d %s %p into %s k%d %dx%d from %s %s k%d art%d ps%d blend %d src %d,%d %dx%d "
+                              "dst %d,%d %dx%d mod %08X\r\n",
+                        i, hd_dbg_op(c->op), c->site, t != NULL ? KINDS[t->kind >= 0 && t->kind <= 6 ? t->kind : 0] : "-",
+                        t != NULL ? t->tex_k : 0, t != NULL ? t->w : 0, t != NULL ? t->h : 0,
+                        s != NULL ? KINDS[s->kind >= 0 && s->kind <= 6 ? s->kind : 0] : "-",
+                        s != NULL && s->name[0] ? s->name : "-", s != NULL ? s->tex_k : 0, s != NULL ? s->art : 0,
+                        c->ps, c->blend, c->srect.x, c->srect.y, c->srect.w, c->srect.h, c->dst.x, c->dst.y, c->dst.w,
+                        c->dst.h, c->mod);
+        WriteFile(f, text, (DWORD)len, &wrote, NULL);
+    }
+    CloseHandle(f);
+}
+
 /* After the replay (before the present): the 1x reference check. */
 static void hd_dbg_frame(void) {
     IDirect3DDevice9 *dev = (IDirect3DDevice9 *)hd_dev;
@@ -177,6 +212,7 @@ static void hd_dbg_frame(void) {
     char text[1024];
     int len;
     ++hd_dbg.frames;
+    hd_dbg_trace();
     if (hd_scale != 1 || hd_dbg.every <= 0 || hd_screen == NULL || hd_screen->tex == NULL || hd_frame_pixels == NULL ||
         hd_dbg.frames % (unsigned int)hd_dbg.every != 0) {
         hd_dbg.blits = hd_dbg.ex = hd_dbg.ex_scaled = hd_dbg.tints = hd_dbg.rects = hd_dbg.lines = 0;
