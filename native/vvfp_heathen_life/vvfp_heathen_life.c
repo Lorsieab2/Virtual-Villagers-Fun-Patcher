@@ -92,7 +92,7 @@
           has not drawn;
         a meal, at the encampment: the believers' eating look (0x457D30: animation 0x6F, gestures) and its payoff
         0x57 done by the game's own routines (THE MEAL EATS THE ISLAND'S FOOD: one food off the village's store, as a
-        believer's meal; the owner, 2026-12-12), often shared with one or two Heathens at the camp (SHARED MEALS);
+        believer's meal, pending the owner's answer), often shared with one or two Heathens at the camp (SHARED MEALS);
         devotion at the mud hut: the believers' praising pose (gesture 0x1E of animation 0x10, as 0x4598A0's) on the walkable ground
         in front of the hovel (2176..2271 x 1576..1599, the Memorial Actions at the Heathen Hovel row's points);
         Devotion practised.
@@ -1169,7 +1169,8 @@ static void look_visit(unsigned char *record, int going, int going_text, int are
    (0x41EB40(-1) on 0x51D34C).  A Heathen's meal does the same, by the game's own two routines, as the meal is
    queued -- except the statistic (Heathens never count in statistics) and the roll, drawn from this companion's
    own generator (the game's rand is never drawn more often).  Never for a puzzle Heathen (they never reach here).
-   MEAL_FOOD is the food one Heathen meal takes: the believers' one (0 would take none; the owner confirms, 2026-12-12). */
+   MEAL_FOOD is the food one Heathen meal takes: 1 = a believer's meal, pending the owner's answer (0 makes meals
+   free). */
 #define MEAL_FOOD 1
 static void eat(unsigned char *record) {
     if (i32(record, R_HEALTH) >= 100 || *(const volatile int *)(UINT_PTR)G_FOOD <= 0) {
@@ -2893,7 +2894,7 @@ static int pool_party(int *room) {
    lives as before. */
 #define GROUP_STORY_MAX 3
 #define GATHER_MAX 6
-#define GATHER_MIN 60
+#define GATHER_MIN 60                                  /* the pace (6 to 12 hours): pending the owner's answer */
 #define GATHER_SPAN 61
 #define HL_KIND_GATHERING 27                          /* village_change_log.h VV_KIND_GATHERING: "Tribe gathering" */
 #define HL_KIND_STORY 28                              /* VV_KIND_STORY: "Story told" */
@@ -3331,21 +3332,21 @@ static void take_child(unsigned char *parent, int area, int skill) {
     unsigned char *child = NULL;
     char lines[LOG_CAP];
     int i, count = 0, tribe, away, same;
-    if (skill < 0 || skill > 5 || rnd(100) >= LEARN_PERCENT) {
+    if (skill < 0 || skill > 5) {
         return;
     }
-    tally(&tribe, &away, &same, ACT_LEARN);
-    if (away + 2 > away_cap(tribe)) {
-        return;                                           /* the parent and the child would be too many out */
-    }
-    for (i = 0; i < (int)g_slots; ++i) {
+    for (i = 0; i < (int)g_slots; ++i) {                 /* no roll at all without a child at the camp */
         unsigned char *r = rec_at(i);
         if (family_child(r) && at_camp_free(i, r) && parent_of(parent, r) && rnd(++count) == 0) {
             child = r;
         }
     }
-    if (child == NULL) {
+    if (child == NULL || rnd(100) >= LEARN_PERCENT) {
         return;
+    }
+    tally(&tribe, &away, &same, ACT_LEARN);
+    if (away + 2 > away_cap(tribe)) {
+        return;                                           /* the parent and the child would be too many out */
     }
     begin_with(child, join_label(label(L_LEARN), JOIN_FROM, parent));
     walk_area(child, area, 150);
