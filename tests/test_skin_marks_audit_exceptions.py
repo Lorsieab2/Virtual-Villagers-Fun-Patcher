@@ -40,15 +40,16 @@ MARKS = ROOT / "assets" / "skin_tones" / "owner_edits"
 # VV1-VV3 neat eyes of scripts/skin_gate_eyes_vv123_2026_12_10.py and the VV4/VV5 eye smears of
 # scripts/skin_gate_eyes_vv45_2026_12_10.py and the male faces' pale patches of
 # scripts/skin_gate_highlights_left_2026_12_10.py, and the light face pixels of
-# scripts/skin_gate_highlights_sweep_2026_12_10.py)
-APPROVED = {("vv1", "male_heads"): 32, ("vv1", "female_heads"): 34, ("vv3", "female_heads"): 48,
-            ("vv2", "male_heads"): 67, ("vv2", "male_heads_old"): 39, ("vv2", "female_heads"): 54,
-            ("vv2", "female_heads_old"): 43, ("vv3", "male_heads"): 90, ("vv3", "male_heads_old"): 87,
-            ("vv3", "female_heads_old"): 47, ("vv4", "male_heads00"): 89, ("vv4", "male_heads10"): 166,
-            ("vv4", "female_heads00"): 121, ("vv4", "female_heads10"): 126,
-            ("vv4", "BigHeads00"): 90, ("vv4", "BigHeads10"): 421, ("vv5", "male_heads00"): 82,
-            ("vv5", "male_heads10"): 134, ("vv5", "female_heads00"): 80, ("vv5", "female_heads10"): 116,
-            ("vv5", "BigHeads00"): 144, ("vv5", "BigHeads10"): 202}
+# scripts/skin_gate_highlights_sweep_2026_12_10.py, and the light spots of
+# scripts/skin_gate_light_spots_2026_12_11.py)
+APPROVED = {("vv1", "male_heads"): 59, ("vv1", "female_heads"): 73, ("vv3", "female_heads"): 98,
+            ("vv2", "male_heads"): 111, ("vv2", "male_heads_old"): 84, ("vv2", "female_heads"): 92,
+            ("vv2", "female_heads_old"): 74, ("vv3", "male_heads"): 173, ("vv3", "male_heads_old"): 159,
+            ("vv3", "female_heads_old"): 90, ("vv4", "male_heads00"): 150, ("vv4", "male_heads10"): 246,
+            ("vv4", "female_heads00"): 186, ("vv4", "female_heads10"): 222,
+            ("vv4", "BigHeads00"): 179, ("vv4", "BigHeads10"): 521, ("vv5", "male_heads00"): 142,
+            ("vv5", "male_heads10"): 213, ("vv5", "female_heads00"): 129, ("vv5", "female_heads10"): 172,
+            ("vv5", "BigHeads00"): 252, ("vv5", "BigHeads10"): 308}
 
 
 @unittest.skipUnless(HAVE, "numpy, scipy or Pillow is missing")
