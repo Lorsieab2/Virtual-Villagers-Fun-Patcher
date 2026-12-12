@@ -22,7 +22,31 @@ assets/hd_art/<game>/<k>x/bc3/<file>.dds    made at build time, NOT committed (.
   bytes (offset 32, 32 bytes); one already made from the same PNG is kept, a changed PNG makes it again.
 - The build ships `listing.json`, every PNG, and the `.dds` files (`package_hd_art.shipped_files`).
 - `src/package_hd_art.py` imports nothing patcher-specific (standard library to install; numpy and Pillow only to
-  make BC3). Another patcher copies it byte for byte.
+  make BC3, Pillow to install a split picture). Another patcher copies it byte for byte.
+
+### Pictures over 95 MB
+
+GitHub refuses files of 100 MB, and the repo keeps every file under 95 MB. For a PNG of 95 MB or more:
+
+1. **Try lossless first.** Run oxipng (lossless; for example `oxipng -o 4 --strip safe`) on it. If it is now under
+   95 MB, commit it as usual (and update its `png_sha256`).
+2. **Split only if it is still 95 MB or more.** Cut it into horizontal bands, top to bottom, full width, each part
+   under 90 MB: `<file>.part1.png`, `<file>.part2.png`, ... The listing entry then has no `file` or `png_sha256`.
+   Instead it has:
+
+   ```
+   "parts": [{"file": "<file>.part1.png", "y": 0, "height": H1, "png_sha256": "..."},
+             {"file": "<file>.part2.png", "y": H1, "height": H2, "png_sha256": "..."}, ...],
+   "rgba_sha256": "<SHA-256 of the whole picture's raw RGBA, row-major, 4 bytes a pixel>"
+   ```
+
+   Every other key (`source`, `source_sha256`, `kind`, the sizes and cells) stays as for any picture.
+3. **The packager stitches it.** `package_hd_art` checks each part's `png_sha256`, stacks the parts top to bottom
+   (each must be `texture_w` wide, at its `y`, `height` rows; together `texture_h` rows), and checks `rgba_sha256`.
+   Then it is a picture like any other: a big one gets its BC3 `.dds` (which records `rgba_sha256` instead of
+   `png_sha256`), and otherwise it installs as one whole PNG named after its source key (`Images/map.png` ->
+   `Images__map.png.png`). Any part missing or not matching refuses that picture, like any damaged file: the game
+   keeps its own art for it, and `install`'s result names the reason under `damaged`.
 
 ## (a) Where the art installs in the game copy, and how it is checked
 
@@ -46,7 +70,8 @@ Disabled removes both.
    its SHA-256 equals the listing's `source_sha256`. A picture a mod changed, or one the game does not have, is left
    out: the game keeps its own art for it. The result lists what was left out.
 2. **Art check (patch time).** A `.dds` is used only when the `png_sha256` it records equals the listing's; otherwise
-   the PNG is used, and only when its SHA-256 equals `png_sha256`. Neither: left out.
+   the PNG is used, and only when its SHA-256 equals `png_sha256` (a split picture: its parts, checked and stitched
+   as in "Pictures over 95 MB"). Neither: left out, and named under `damaged` in the result.
 3. **Load check (run time, in the DLL).** index.txt carries the FNV-1a 32 of each game file as it was at patch time.
    When the game first loads that picture, the DLL hashes the file the game opened; if it differs (a mod installed
    after the patch), that picture keeps its original art for the session. Each picture is loaded once, on its first
