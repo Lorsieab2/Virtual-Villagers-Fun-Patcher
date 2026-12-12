@@ -115,13 +115,14 @@ def _heathen_evolution_facts(add, village, where: str) -> None:
         "(the save folder is backed up first).", sub=True)
     tribe = _option(village, "tribe_max", 0) if getattr(village, "exe", None) is not None else None
     room = _option(village, "room_kept", 20) if getattr(village, "exe", None) is not None else None
-    # Embraces: only with a tribe size (tribe_max 0: no conceptions); the births' timer (heathen_evo.h section 2:
-    # HE_BIRTH_WAIT_MIN..MAX units at 1x, then 1 or 2 due); the litter by Medicine.
+    # Embraces: with a tribe size or without (the owner, 2026-12-11: "independent of the population growth rules";
+    # tribe_max 0: no limit but the room kept); the births' timer (heathen_evo.h section 2: HE_BIRTH_WAIT_MIN..MAX
+    # units at 1x, then 1 or 2 due); the litter by Medicine.
     births_words = ("set by its slider" if births is None else f"at {births}x")
     if tribe == 0:
-        births_words += "; the tribe does not grow: none conceived"
-    add(f"Babies ({births_words}): only while \"Heathen tribe grows\" is ticked (unticked, no Heathen is conceived; "
-        "babies already on the way are still born, and island events and arrivals can still bring Heathens). A "
+        births_words += "; no size limit: only the room kept for believers stops them"
+    add(f"Babies ({births_words}): whether or not the tribe's size is limited, and apart from your villagers' own "
+        "population rules (the room kept for believers always stays free). A "
         "Heathen couple of a woman and a man -- or a Heathen whose title says Parent with any Heathen of the other "
         "sex who is not kin -- walk together and embrace as believers do (into the Love Shack once it is built, else "
         "where they stand), and the baby is conceived then. The tribe has 1 or 2 babies every 4 to 8 hours on "
@@ -137,7 +138,8 @@ def _heathen_evolution_facts(add, village, where: str) -> None:
         "children of their own. Births go on after The Last Heathen while a Heathen woman and man are alive.", sub=True)
     tribe_words = ("set in its Settings" if tribe is None else "Off" if tribe == 0 else f"at most {tribe} Heathens")
     room_words = "the room kept for believers" if room is None else f"{max(10, min(100, room))} villager records"
-    add(f"Tribe size ({tribe_words}): Off, the tribe does not grow by births. With a tribe size, conceptions and "
+    add(f"Tribe size ({tribe_words}): Off, there is no size limit: births go on while the room kept for believers "
+        "stays free. With a tribe size, conceptions and "
         "arrivals add Heathens only while the living "
         "Heathens and the babies on the way are under it; a group is cut to the places left and none comes at the "
         "limit, and nobody is removed. \"How often the tribe changes\" then paces the growth: at 1x with births and arrivals "
