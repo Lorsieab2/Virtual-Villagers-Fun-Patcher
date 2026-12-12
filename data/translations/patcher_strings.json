@@ -76450,48 +76450,6 @@
    "notes": "a patcher window"
   },
   {
-   "stem": "vvfp.gui/sharp_picture.intro",
-   "english": "How the AI 4K Filter fills a screen wider than the game. Patch again after a change.",
-   "games": [
-    "vv1",
-    "vv2",
-    "vv3",
-    "vv4",
-    "vv5"
-   ],
-   "mechanism": "b",
-   "context": "Sharp Full Screen Picture (AI 4K Filter)'s Settings window",
-   "notes": "a patcher window"
-  },
-  {
-   "stem": "vvfp.gui/sharp_picture.bars",
-   "english": "Keep the picture's shape: black bars at the sides (a click on a bar does nothing)",
-   "games": [
-    "vv1",
-    "vv2",
-    "vv3",
-    "vv4",
-    "vv5"
-   ],
-   "mechanism": "b",
-   "context": "Sharp Full Screen Picture (AI 4K Filter)'s Settings window",
-   "notes": "a patcher window"
-  },
-  {
-   "stem": "vvfp.gui/sharp_picture.stretch",
-   "english": "Stretch the picture to fill the whole screen",
-   "games": [
-    "vv1",
-    "vv2",
-    "vv3",
-    "vv4",
-    "vv5"
-   ],
-   "mechanism": "b",
-   "context": "Sharp Full Screen Picture (AI 4K Filter)'s Settings window",
-   "notes": "a patcher window"
-  },
-  {
    "stem": "vvfp.gui/game_mechanics.minimum_detail",
    "english": "Minimal Detail",
    "games": [
@@ -76506,8 +76464,8 @@
    "notes": "a patcher window"
   },
   {
-   "stem": "vvfp.gui/picture.intro",
-   "english": "How each game's picture looks when Sharp Full Screen Picture is ticked and the window is bigger than the game. Patch again after a change.",
+   "stem": "vvfp.gui/upscaling.intro",
+   "english": "How each game's picture fills your window or screen, and how it is drawn. Each game has its own settings. Patch again after a change.",
    "games": [
     "vv1",
     "vv2",
@@ -76517,6 +76475,76 @@
    ],
    "mechanism": "b",
    "context": "the Upscaling tab (the text at its top)",
+   "notes": "a patcher window"
+  },
+  {
+   "stem": "vvfp.gui/upscaling.fit",
+   "english": "Picture size:",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "the Upscaling tab",
+   "notes": "a patcher window"
+  },
+  {
+   "stem": "vvfp.gui/upscaling.fit_off",
+   "english": "Off (the game keeps its own shape)",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "the Upscaling tab",
+   "notes": "a patcher window"
+  },
+  {
+   "stem": "vvfp.gui/upscaling.fit_stretch",
+   "english": "Stretch to Screen",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "the Upscaling tab",
+   "notes": "a patcher window"
+  },
+  {
+   "stem": "vvfp.gui/upscaling.filter",
+   "english": "AI 4K Filter (Sharp Full Screen Picture)",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "the Upscaling tab",
+   "notes": "a patcher window"
+  },
+  {
+   "stem": "vvfp.gui/upscaling.filter_note",
+   "english": "With the filter on, Off keeps the picture's shape with black bars at the sides; Stretch to Screen fills the whole screen.",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "the Upscaling tab",
    "notes": "a patcher window"
   },
   {
@@ -76530,7 +76558,7 @@
     "vv5"
    ],
    "mechanism": "b",
-   "context": "the Upscaling tab and Sharp Full Screen Picture's Settings window (beside the slider)",
+   "context": "the Upscaling tab (beside the Strength slider)",
    "notes": "a patcher window"
   },
   {

@@ -1448,6 +1448,14 @@ def _assert_picture_defaults() -> None:
         for call in ("App._set_picture_styles(self, {})", "App._set_picture_strengths(self, {})"):
             if call not in body:
                 problems.append(f"{method} does not call {call}")
+    # the Upscaling tab's Picture size (the owner, 2026-12-12: "i want stretch to screen off in owners defaults"):
+    # Stretch to Screen off in Default Patches, Select All and Owner's Defaults
+    for method, call in (("_default_fun_patches", "App._set_upscaling_fits(self, {})"),
+                         ("_select_all_fun_patches", "App._set_upscaling_fits(self, {})"),
+                         ("_owners_default_fun_patches",
+                          "App._set_upscaling_fits(self, {})")):
+        if call not in (methods.get(method) or ""):
+            problems.append(f"{method} does not call {call}")
     expected = (b"; Written by the patcher for Sharp Full Screen Picture (the Picture tab).\r\n[Sharp Picture]\r\n"
                 b"Style=ai-4k\r\nStretch=0\r\nStrength=50\r\n")
     if patcher.picture_styles.ini_text(patcher.SHARP_PICTURE_STYLE_DEFAULT, False,
