@@ -1,5 +1,7 @@
 """New Believers' "Recharge God Powers" (the owner, 2026-12-07: "please add an upgrade for 1,000 tech points to recharge
-God Powers in the tech screen menu", then "or make it 2,000").
+God Powers in the tech screen menu", then "or make it 2,000"; 2026-12-11: the button "should probably be renamed
+"Recharge God Powers"", "should cost 0 with the "upgrades cost 0 tech points" patch" and "pressing the recharge god
+powers button should bring up a windows confirmation prompt ... instead of a message in the game messages bar").
 
 EMULATED, on the executable the patcher renders for the row, in each of the three public modes and with 256 Villagers
 (Experimental):
@@ -10,7 +12,9 @@ EMULATED, on the executable the patcher renders for the row, in each of the thre
   0x4015D0, the attach 0x40C680: each recorded);
 * the Tech screen's click handler 0x4415F0 runs, whole, with its message 8 and the button's id; the game's own Divine
   Energy adder 0x424F80 and tech point adder 0x4237B0 run; stood in for: the screen refresh 0x450D40, the adder's
-  display refresh 0x450530 / 0x4500D0, the sound 0x44C440, the clock 0x4036E0 and the statistics call 0x413450.
+  display refresh 0x450530 / 0x4500D0, the sound 0x44C440, the clock 0x4036E0 and the statistics call 0x413450;
+* its Windows boxes are recorded (their text) and answered (OK or Cancel); "VVFP Story Upgrades.dll" is stood in for
+  by a module whose VvfpStoryActive answers 1 (the upgrades free) or 0 (they cost tech points).
 """
 from __future__ import annotations
 
@@ -42,19 +46,38 @@ SITES = {0x440738: bytes.fromhex("6A14E89DB40300"),
 MAKE_SITE, MAKE_BACK, CLICK = 0x440738, 0x44073F, 0x4415F0
 MANAGER_WORD, ENERGY, CAP, TECH, MESSAGE = 0x4DACE0, 0x17D64, 0x17D60, 0x51D5F8, 0x520F68
 BUTTON_ID, PRICE = 0x5247, 2000
-BOUGHT, FULL, POOR, NO_VILLAGE = 1, 2, 3, 4
+BOUGHT, FULL, POOR, NO_VILLAGE, REFUSED, CANCELLED = 1, 2, 3, 4, 5, 6
+WIDE_IMAGE, BUTTON_X, BUTTON_Y = 0x65, 562, 674     # ultra_wide_button.png, three 401 x 42 frames
+LABEL = "Recharge God Powers"
+GAME_WINDOW, STORY_MODULE = 0x00C0FFEE, 0x6F000000
+IDOK, IDCANCEL = 1, 2
+MB_OKCANCEL, MB_ICONQUESTION, MB_ICONINFORMATION = 0x1, 0x20, 0x40
 
 
 class TechScreen(Machine):
     """The rendered game and the companion; the Tech screen's button allocation and click handler."""
 
-    def __init__(self, exe: bytes):
+    def __init__(self, exe: bytes, *, story_free: bool | None = None):
         super().__init__(exe, DLL)
         self.manager = self.alloc(0x18000)
         self.screen = self.alloc(0x200)
         self.made: list[tuple] = []
         self.sounds: list[int] = []
         self.news: list[int] = []
+        self.boxes: list[tuple[int, str, str, int]] = []      # (owner, text, title, type)
+        self.answers: list[int] = []                           # the boxes' answers, in order (then OK)
+        # "VVFP Story Upgrades.dll": not loaded (None), or loaded with VvfpStoryActive(5) answering 1 / 0.
+        self.story_free = story_free
+        self.story_asked: list[int] = []
+        active = self.alloc(0x10)
+        self.stub(active, lambda p: (self.story_asked.append(p.arg(0)), (1 if self.story_free else 0, 4))[1])
+        self.story_active = active
+        self.api_handlers["GetModuleHandleA"] = lambda p: (
+            STORY_MODULE if self.story_free is not None and p.cstring(p.arg(0)) == "VVFP Story Upgrades.dll"
+            else 0, 4)
+        self.api_handlers["GetProcAddress"] = lambda p: (
+            self.story_active if p.arg(0) == STORY_MODULE and p.cstring(p.arg(1)) == "VvfpStoryActive" else 0, 8)
+        self.api_handlers["MessageBoxW"] = self._box
         self.stub(0x47BBDC, lambda p: (self.news.append(p.arg(0)), (self.alloc(max(p.arg(0), 4)), 0))[1])
         self.stub(0x44FBB0, lambda p: (0x7700, 0))
         self.stub(0x44FA20, lambda p: (0x7800 + p.arg(0), 4))
@@ -70,6 +93,23 @@ class TechScreen(Machine):
         self.stub(0x4036E0, lambda p: (1000, 0))
         self.stub(0x413450, lambda p: (0, 8))
 
+    def _box(self, p) -> tuple[int, int]:
+        self.boxes.append((p.arg(0), p.wstring(p.arg(1)), p.wstring(p.arg(2)), p.arg(3)))
+        return (self.answers.pop(0) if self.answers else IDOK), 16
+
+    # The game's window: the foreground window, on the game's own thread.
+    def _api_GetForegroundWindow(self):
+        return GAME_WINDOW, 0
+
+    def _api_GetWindowThreadProcessId(self):
+        return 0x1234, 8                                       # Machine's GetCurrentThreadId: the game's thread
+
+    def _api_EnumThreadWindows(self):
+        return 1, 12
+
+    def texts(self) -> list[str]:
+        return [b[1] for b in self.boxes]
+
     def village(self, *, energy: int, cap: int, tech: int, there: bool = True) -> None:
         self.put32(MANAGER_WORD, self.manager if there else 0)
         self.put32(self.manager + ENERGY, energy)
@@ -78,6 +118,7 @@ class TechScreen(Machine):
         self.write(MESSAGE, b"\0")
         self.put32(MESSAGE + 0x100, 0)
         self.sounds = []
+        self.boxes = []
 
     def i32(self, va: int) -> int:
         value = self.u32(va)
@@ -109,9 +150,12 @@ class TheRow(unittest.TestCase):
         self.assertEqual((row["id"], row["name"], row["game_id"]), (ROW, NAME, "vv5"))
         self.assertEqual((row["dependencies"], row["patches"]), ([], []))
         self.assertIn("It costs 2,000 tech points and fills Divine Energy", row["description"])
+        self.assertIn('Adds a "Recharge God Powers" button', row["description"])
+        self.assertNotIn("Refill", row["description"])
         for bold in ("**Each purchase is logged**",
-                     "**Needs no other patch; works the same with every other patch and in every population mode.**",
-                     "**Not yet seen in a running game**"):
+                     "**Costs 0 tech points when \"Story / Cheat Upgrades\" is on and \"Story / Cheat Upgrades cost "
+                     "Tech Points\" is off**",
+                     "**Needs no other patch; works in every population mode.**"):
             self.assertIn(bold, row["description"])
         self.assertEqual([c["destination"] for c in row["companion_files"]], [DLL_NAME])
         self.assertEqual([(int(d["va"], 16), bytes.fromhex(d["stock_bytes"])) for d in row["runtime_detours"]],
@@ -144,25 +188,51 @@ class TheRow(unittest.TestCase):
         self.assertIn(NAME.upper() + " (NEW BELIEVERS)", how)
         self.assertIn(f"#### {NAME} (`{ROW}`)", log)
 
-    def test_the_label_and_messages_fit(self):
-        """The label fits the 93-pixel btn_done frame, and the longest message, centered at x 500 on the message
-        line (y 742), stays clear of Back (x 40..133) and of the button (x 891..984), in the game's own
-        ldwBurweed27 (the renderer's default font, glyph widths x2 - x1, spacing 0)."""
+    def test_the_whole_label_fits_on_one_line(self):
+        """"Recharge God Powers", whole, on one line in the game's own ldwBurweed27 (the renderer's default font a
+        button's label is drawn in; glyph widths x2 - x1, spacing 0, 27 high) inside the drawn stone of the game's
+        wide answer button (ultra_wide_button.png, image 0x65: three 401 x 42 frames, drawn x 2..398, y 2..41), and
+        the button on the screen, clear of the Tech screen's other controls."""
         import re
         import vv_font_glyphs as glyphs
-        width = {e[0]: e[3] - e[1] for e in glyphs.entries("vv5", "ldwBurweed27")}
+        entries = glyphs.entries("vv5", "ldwBurweed27")
+        width = {e[0]: e[3] - e[1] for e in entries}
         self.assertEqual(glyphs.spacing("vv5", "ldwBurweed27"), 0)
         measure = lambda text: sum(width[ord(c)] for c in text)  # noqa: E731
+        self.assertEqual(measure(LABEL), 227)
+        self.assertGreater(measure("Recharge"), 93, "why the Back button's 93-pixel stone cannot hold it")
+        self.assertLessEqual(measure(LABEL), 398 - 2 - 2 * 8, "with room at both ends of the stone")
+        self.assertLessEqual(max(e[4] - e[2] for e in entries), 42 - 2 * 2)
+        frame_w, frame_h = 401, 42
+        # On the 1024 x 768 screen, inside the right-hand panel (x 515..1010), above the bottom bar (y 722: Back
+        # x 40..133 and the message line at y 742), below the panel's lowest power circle (y 622), and right of the
+        # technologies' rows and their buttons (x < 510).
+        self.assertTrue(515 <= BUTTON_X and BUTTON_X + frame_w <= 1010)
+        self.assertTrue(622 < BUTTON_Y and BUTTON_Y + frame_h < 722)
+        self.assertLessEqual(abs((BUTTON_X - 515) - (1010 - (BUTTON_X + frame_w))), 1, "centered under the panel")
         source = (ROOT / "native" / "vvfp_recharge_god_powers" / "vvfp_recharge_god_powers.c").read_text(
             encoding="utf-8")
-        self.assertLessEqual(measure("Refill"), 93)
-        self.assertGreater(measure("Recharge"), 93, "why the label is Refill")
-        messages = re.findall(r'"([^"\n]*(?:nothing was taken|points spent)\.)"', source)
-        self.assertEqual(len(messages), 4, messages)
-        for text in messages:
-            half = (measure(text) + 1) // 2
-            self.assertGreater(500 - half, 133, text)
-            self.assertLess(500 + half, 891, text)
+        self.assertIn(f"#define RG_BUTTON_X {BUTTON_X} ", source)
+        self.assertIn(f"#define RG_BUTTON_Y {BUTTON_Y} ", source)
+        self.assertIn(f"#define RG_WIDE_IMAGE 0x{WIDE_IMAGE:X} ", source)
+        self.assertEqual(re.findall(r'\.button", "([^"]*)"', source), [LABEL])
+        self.assertNotIn("Refill", source)
+
+    def test_the_wide_picture_is_the_games_answer_button(self):
+        """Image 0x65 of the stock image table (0x4CEFB8, 0x30 bytes a row: id, file, columns) is
+        ultra_wide_button.png in three columns: the picture New Believers' island-event dialogs make their answer
+        buttons with (native/shared/scroll_popup.h)."""
+        if not stock_path(5).is_file():
+            self.skipTest("stock executable not present (inputs/)")
+        import struct
+        import pefile
+        pe = pefile.PE(str(stock_path(5)))
+        base = pe.OPTIONAL_HEADER.ImageBase
+        image = pe.get_memory_mapped_image()
+        row = 0x4CEFB8 + 0x30 * WIDE_IMAGE - base
+        id_, name_va, columns = struct.unpack("<3I", image[row:row + 12])
+        name = image[name_va - base:image.index(b"\0", name_va - base)].decode()
+        self.assertEqual((id_, name, columns), (WIDE_IMAGE, "ultra_wide_button.png", 3))
 
     def test_the_dll_exports_imports_and_shows_no_debug_text(self):
         try:
@@ -174,8 +244,10 @@ class TheRow(unittest.TestCase):
         self.assertEqual(names, ["VvfpRechargeGodPowersInstalled", "VvfpRechargeGodPowersState", "VvfpStartup"])
         imports = {i.name.decode() for e in pe.DIRECTORY_ENTRY_IMPORT for i in e.imports if i.name}
         self.assertEqual(imports & {"LoadLibraryA", "LoadLibraryW", "OutputDebugStringA", "OutputDebugStringW",
-                                    "MessageBoxA", "MessageBoxW", "CreateFileA", "DeleteFileW",
+                                    "MessageBoxA", "CreateFileA", "DeleteFileW",
                                     "MoveFileW", "RegSetValueExW", "Sleep", "CreateThread"}, set())
+        # Its boxes are MessageBoxW (vvfp_message_box: a translation is never read in the ANSI code page).
+        self.assertIn("MessageBoxW", imports)
         source = (ROOT / "native" / "vvfp_recharge_god_powers" / "vvfp_recharge_god_powers.c").read_text(
             encoding="utf-8")
         self.assertNotIn("OutputDebugString", source)
@@ -202,31 +274,35 @@ class TheRow(unittest.TestCase):
 class Recharge(unittest.TestCase):
     maxDiff = None
 
-    def screen(self, mode="collection_progression", *, big=False, start=True, rows=None) -> TechScreen:
+    def screen(self, mode="collection_progression", *, big=False, start=True, rows=None,
+               story_free: bool | None = None, made: bool = True) -> TechScreen:
         rows = [ROW] + (["vv5_population_256"] if big else []) if rows is None else rows
-        v = TechScreen(render(5, with_requirements(5, rows), mode))
+        v = TechScreen(render(5, with_requirements(5, rows), mode), story_free=story_free)
         if start:
             v.export("VvfpStartup", 5, 0)
             self.assertEqual(v.export("VvfpRechargeGodPowersInstalled"), 1)
+            if made:
+                # the Tech screen is built (the button and its label) before any click
+                v.call(MAKE_SITE, [], regs={"esi": v.screen}, until=MAKE_BACK)
         return v
 
     def test_the_button_is_made_as_the_back_button_is(self):
         for mode in MODES:
             with self.subTest(mode=mode):
-                v = self.screen(mode)
+                v = self.screen(mode, made=False)
                 v.call(MAKE_SITE, [], regs={"esi": v.screen}, until=MAKE_BACK)
-                self.assertEqual(v.news, [0x14, 0x14], "the Refill button, then the stock Back button")
+                self.assertEqual(v.news, [0x14, 0x14], "the Recharge God Powers button, then the stock Back button")
                 kinds = [m[0] for m in v.made]
                 self.assertEqual(kinds, ["button", "label", "attach"])
                 button = v.made[0]
-                self.assertEqual(button[2:], (BUTTON_ID, 0x7800 + 0x48, 891, 722, v.screen, 0))
-                self.assertEqual(v.made[1][2], "Refill")
+                self.assertEqual(button[2:], (BUTTON_ID, 0x7800 + WIDE_IMAGE, BUTTON_X, BUTTON_Y, v.screen, 0))
+                self.assertEqual(v.made[1][2], LABEL)
                 colors = tuple(v.u32(0x4CD2A0 + 4 * i) for i in range(3))
                 self.assertEqual(v.made[1][3:], colors, "the Back button's label colors")
                 self.assertEqual(v.made[2], ("attach", v.screen, button[1]))
                 self.assertNotEqual(v.reg("eax"), button[1], "eax is the Back button's memory, as stock")
 
-    def test_a_purchase_fills_to_the_cap_and_takes_2000(self):
+    def test_a_purchase_asks_first_then_fills_to_the_cap_and_takes_2000(self):
         cases = [(mode, False) for mode in MODES] + [("immediate_fixed", True)]
         for mode, big in cases:
             for energy, cap, tech in ((0, 1000, 2000), (250, 1000, 5000), (999, 1000, 2001), (10, 1680, 123456)):
@@ -237,8 +313,62 @@ class Recharge(unittest.TestCase):
                     self.assertEqual(v.export("VvfpRechargeGodPowersState", 1), BOUGHT)
                     self.assertEqual(v.state(), (cap, tech - PRICE))
                     self.assertEqual(v.sounds, [0x62, 0x60])
-                    self.assertIn("God Powers recharged", v.message())
-                    self.assertEqual(v.u32(MESSAGE + 0x100), 1005)
+                    self.assertEqual(len(v.boxes), 1, v.boxes)
+                    owner, text, title, kind = v.boxes[0]
+                    self.assertEqual((owner, title), (GAME_WINDOW, LABEL), "owned by the game's window")
+                    self.assertEqual(kind & 0xF, MB_OKCANCEL)
+                    self.assertTrue(kind & MB_ICONQUESTION)
+                    self.assertEqual(text, f"Buy Recharge God Powers for 2,000 tech points?\r\n\r\nIt fills Divine "
+                                           f"Energy from {energy} to its maximum, {cap}.\r\n\r\nPress OK to "
+                                           f"confirm, or Cancel.")
+                    self.assertEqual(v.message(), "", "never the Tech screen's message line")
+
+    def test_cancel_changes_nothing(self):
+        v = self.screen()
+        v.village(energy=100, cap=1000, tech=9000)
+        v.answers = [IDCANCEL]
+        v.click(BUTTON_ID)
+        self.assertEqual(v.export("VvfpRechargeGodPowersState", 1), CANCELLED)
+        self.assertEqual(v.export("VvfpRechargeGodPowersState", 0), 0)
+        self.assertEqual(v.state(), (100, 9000))
+        self.assertEqual(v.sounds, [0x62])
+        self.assertEqual(len(v.boxes), 1)
+        self.assertEqual(v.message(), "")
+
+    def test_free_with_story_cheat_upgrades(self):
+        """With "Story / Cheat Upgrades" making the Origins upgrades free (its VvfpStoryActive(5) answers 1), the
+        prompt names 0 tech points, nothing is taken (even with no tech points at all) and it still fills to the
+        cap; with the row charging (VvfpStoryActive 0) or not loaded, the price is 2,000."""
+        for tech in (0, 1999, 50000):
+            with self.subTest(tech=tech):
+                v = self.screen(story_free=True)
+                v.village(energy=40, cap=1000, tech=tech)
+                v.click(BUTTON_ID)
+                self.assertEqual(v.export("VvfpRechargeGodPowersState", 1), BOUGHT)
+                self.assertEqual(v.state(), (1000, tech), "0 tech points taken")
+                self.assertEqual(v.story_asked, [5])
+                self.assertEqual(len(v.boxes), 1)
+                self.assertTrue(v.boxes[0][1].startswith("Buy Recharge God Powers for 0 tech points?"),
+                                v.boxes[0][1])
+                self.assertEqual(v.sounds, [0x62, 0x60])
+        for story_free in (False, None):
+            with self.subTest(story_free=story_free):
+                v = self.screen(story_free=story_free)
+                v.village(energy=40, cap=1000, tech=5000)
+                v.click(BUTTON_ID)
+                self.assertEqual(v.state(), (1000, 3000))
+                self.assertIn("for 2,000 tech points?", v.boxes[0][1])
+                v = self.screen(story_free=story_free)
+                v.village(energy=40, cap=1000, tech=1999)
+                v.click(BUTTON_ID)
+                self.assertEqual(v.export("VvfpRechargeGodPowersState", 1), POOR)
+                self.assertEqual(v.state(), (40, 1999))
+
+    def test_the_free_purchase_is_logged_as_free(self):
+        source = (ROOT / "native" / "vvfp_recharge_god_powers" / "vvfp_recharge_god_powers.c").read_text(
+            encoding="utf-8")
+        self.assertIn('"  Cost: %s tech points%s\\n"', source)
+        self.assertIn('" (free with Story / Cheat Upgrades)"', source)
 
     def test_again_and_again(self):
         v = self.screen()
@@ -254,11 +384,18 @@ class Recharge(unittest.TestCase):
         self.assertEqual(v.state(), (100, 1000), "too few tech points: nothing taken")
 
     def test_nothing_is_taken_when_full_or_poor(self):
-        for energy, cap, tech, answer, words in ((1000, 1000, 9000, FULL, "already full"),
-                                                 (1680, 1680, 9000, FULL, "already full"),
-                                                 (1200, 1000, 9000, FULL, "already full"),
-                                                 (0, 1000, 1999, POOR, "2,000 tech points"),
-                                                 (0, 1000, 0, POOR, "2,000 tech points")):
+        """A Windows box (OK only) says why, never the message line; no OK/Cancel prompt."""
+        for energy, cap, tech, answer, text in (
+                (1000, 1000, 9000, FULL, "Divine Energy is already full (1000 of 1000). Nothing was bought, and no "
+                                         "tech points were taken."),
+                (1680, 1680, 9000, FULL, "Divine Energy is already full (1680 of 1680). Nothing was bought, and no "
+                                         "tech points were taken."),
+                (1200, 1000, 9000, FULL, "Divine Energy is already full (1200 of 1000). Nothing was bought, and no "
+                                         "tech points were taken."),
+                (0, 1000, 1999, POOR, "Recharge God Powers costs 2,000 tech points, and your village has 1999. "
+                                      "Nothing was bought."),
+                (0, 1000, 0, POOR, "Recharge God Powers costs 2,000 tech points, and your village has 0. Nothing "
+                                   "was bought.")):
             with self.subTest(energy=energy, cap=cap, tech=tech):
                 v = self.screen()
                 v.village(energy=energy, cap=cap, tech=tech)
@@ -266,7 +403,11 @@ class Recharge(unittest.TestCase):
                 self.assertEqual(v.export("VvfpRechargeGodPowersState", 1), answer)
                 self.assertEqual(v.state(), (energy, tech))
                 self.assertEqual(v.sounds, [0x62])
-                self.assertIn(words, v.message())
+                self.assertEqual(v.texts(), [text])
+                self.assertEqual(v.boxes[0][3] & 0xF, 0, "OK only")
+                self.assertTrue(v.boxes[0][3] & MB_ICONINFORMATION)
+                self.assertEqual(v.boxes[0][:1], (GAME_WINDOW,))
+                self.assertEqual(v.message(), "")
 
     def test_no_village_no_purchase(self):
         v = self.screen()

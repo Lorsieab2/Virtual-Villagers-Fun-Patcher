@@ -27,12 +27,13 @@ PRICE = 2000
 SITES = (
     (0x440738, "6A14E89DB40300",
      "the Tech screen constructor 0x4405F0's allocation of its Back button (`push 0x14 / call 0x47BBDC`): the "
-     "companion first makes and attaches a \"Refill\" button exactly as the Back button is made (operator new "
-     "0x47BBDC, picture 0x44FA20(0x48) of the image manager 0x44FBB0, constructor 0x401BD0 at x 891, y 722, label "
-     "0x4015D0 in the colors 0x4CD2A0..0x4CD2A8, attach 0x40C680), then does the stock allocation and returns to "
-     "0x44073F"),
+     "companion first makes and attaches a \"Recharge God Powers\" button as the Back button is made (operator new "
+     "0x47BBDC, picture 0x44FA20(0x65: ultra_wide_button.png, the island-event answer button) of the image manager "
+     "0x44FBB0, constructor 0x401BD0 at x 562, y 674, label 0x4015D0 in the colors 0x4CD2A0..0x4CD2A8, attach "
+     "0x40C680), then does the stock allocation and returns to 0x44073F"),
     (0x441608, "83FE0C0F87D6000000",
-     "the Tech screen click handler 0x4415F0's id test (`cmp esi, 0xC / ja 0x4416E7`): the Refill button's id "
+     "the Tech screen click handler 0x4415F0's id test (`cmp esi, 0xC / ja 0x4416E7`): the Recharge God Powers "
+     "button's id "
      "0x5247 buys the recharge and returns through 0x4416E7; every other id goes on exactly as stock (0..12 to "
      "0x441611, the rest to 0x4416E7)"),
 )
@@ -40,18 +41,21 @@ SITES = (
 
 def description() -> str:
     return (
-        "Adds a \"Refill\" button to the Tech screen, at the bottom right (across from Back). It costs 2,000 "
-        "tech points and fills Divine Energy (your God Powers) right up to its maximum: 1,000 in the normal game, or "
-        "the higher maximum \"Max Divine Energy Continues to Increase\" gives. You can buy it again and again, "
-        "whenever you have 2,000 tech points and Divine Energy is not already full. When Divine Energy is already "
-        "full, or you have fewer than 2,000 tech points, nothing is taken and the Tech screen's message line says "
-        "why. The button is the game's own (the Back button's picture) with its label in the game's own font. "
-        "**Each purchase is logged** as a \"Village changed\" record in the Births and Conceptions log (Divine "
-        "Energy and tech points before and after) **when \"Parentage Export\" is on and has the village-wide "
-        "record**; without it the purchase works the same and is not logged. **Needs no other patch; works the "
-        "same with every other patch and in every population mode.** **Not yet seen in a running game** (checked "
-        "by emulation of the stock executable). The companion is \"VVFP Recharge God Powers.dll\"; it never writes "
-        "a save or a file."
+        "Adds a \"Recharge God Powers\" button to the Tech screen, under the God Powers panel on the right. It "
+        "costs 2,000 tech points and fills Divine Energy (your God Powers) right up to its maximum: 1,000 in the "
+        "normal game, or the higher maximum \"Max Divine Energy Continues to Increase\" gives. Clicking it asks "
+        "first, in a Windows box (\"Buy Recharge God Powers for 2,000 tech points?\", OK or Cancel); the game waits "
+        "while the box is open, and Cancel changes nothing. You can buy it again and again, whenever you have the "
+        "tech points and Divine Energy is not already full. When Divine Energy is already full, or you have too "
+        "few tech points, a Windows box says why and nothing is taken. **Costs 0 tech points when \"Story / Cheat "
+        "Upgrades\" is on and \"Story / Cheat Upgrades cost Tech Points\" is off** (the same rule that makes the "
+        "Origins upgrades free). The button is the game's own (the wide stone of its island-event answer buttons) "
+        "with its whole label on one line in the game's own font. **Each purchase is logged** as a \"Village "
+        "changed\" record in the Births and Conceptions log (Divine Energy and tech points before and after, and "
+        "what it cost, free or not) **when \"Parentage Export\" is on and has the village-wide record**; without it "
+        "the purchase works the same and is not logged. **Needs no other patch; works in every population mode.** "
+        "**Not yet seen in a running game** (checked by emulation of the stock executable). The companion is "
+        "\"VVFP Recharge God Powers.dll\"; it never writes a save or a file."
     )
 
 
@@ -68,17 +72,26 @@ def row(dll_sha: str) -> dict:
         "dependencies": [],
         "behavior_changes": [
             "The Tech screen (vtable 0x49A20C, constructor 0x4405F0) gets one more button of the game's own, id "
-            "0x5247, made as its Back button is (image 0x48 btn_done.png at x 891, y 722: Back's x 40 mirrored), "
-            "labeled \"Refill\" (translated through VVFP Translations.dll; \"Recharge\" is 95 px in the game's font, wider than the 93-px button).",
+            "0x5247, made as its Back button is but with the picture of the island-event answer buttons (image 0x65 "
+            "ultra_wide_button.png, three 401 x 42 frames) at x 562, y 674 (centered under the right-hand panel, "
+            "x 515..1010, above the bottom bar), labeled \"Recharge God Powers\" on one line (227 px in the game's "
+            "ldwBurweed27; translated through VVFP Translations.dll).",
             f"Clicking it, with the village manager (the word 0x4DACE0; the getter 0x425950 is never called) "
-            f"there: the click sound 0x62 (0x44C440 on 0x51F440); Divine Energy (+0x17D64) at or above its cap "
-            f"(+0x17D60) -> nothing is charged and the message line 0x520F68 says it is full; tech points "
-            f"(0x51D5F8) under {PRICE} -> nothing is charged and the message line says so; else the game's own "
+            f"there: the click sound 0x62 (0x44C440 on 0x51F440); then Windows boxes owned by the game's window "
+            f"(modal: the game's loop waits and its window takes no input until a box is closed), never the "
+            f"message line 0x520F68. Divine Energy (+0x17D64) at or above its cap (+0x17D60) -> a box says it is "
+            f"full, nothing is charged; tech points (0x51D5F8) under the price -> a box says so, nothing is "
+            f"charged; else an OK/Cancel box asks to buy for the price. Cancel: nothing changes. OK: the game's own "
             f"adder 0x424F80(cap - energy) fills it (kept 0..cap by the game), and only when it then reads the cap "
-            f"are {PRICE} tech points taken through the game's own 0x4237B0(-{PRICE}) (as the stock purchase "
-            f"0x44169F does; never below 0), the message line says it is done and the purchase sound 0x60 plays.",
+            f"is the price taken through the game's own 0x4237B0(-price) (as the stock purchase 0x44169F does; "
+            f"never below 0) and the purchase sound 0x60 plays.",
+            f"The price is {PRICE:,} tech points, or 0 while \"VVFP Story Upgrades.dll\" (loaded by the Origins "
+            "companion) answers VvfpStoryActive(5) = 1: Story / Cheat Upgrades in and its \"cost Tech Points\" row "
+            "off, the answer the Origins companion shows and charges 0 by. The Story DLL is only looked for "
+            "(GetModuleHandleA), never loaded by this companion.",
             "Each purchase calls WriteVillageWideRecord(5, 24, ...) of VVFP Parentage Export.dll when that export "
-            "is there: a \"Village changed\" record with \"Divine Energy: a -> b\", \"Tech points: x -> y\" and "
+            "is there: a \"Village changed\" record with \"Divine Energy: a -> b\", \"Tech points: x -> y\", "
+            "\"Cost: 2,000 tech points\" (or \"Cost: 0 tech points (free with Story / Cheat Upgrades)\") and "
             "\"Changed by: Recharge God Powers\".",
         ],
         "explicit_non_changes": [

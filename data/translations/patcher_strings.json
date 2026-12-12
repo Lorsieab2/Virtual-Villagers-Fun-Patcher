@@ -76109,58 +76109,58 @@
    "route": "key"
   },
   {
-   "stem": "vvfp.recharge/vvfp_recharge_god_powers.bought",
-   "english": "God Powers recharged: 2,000 tech points spent.",
+   "stem": "vvfp.recharge/vvfp_recharge_god_powers.button",
+   "english": "Recharge God Powers",
    "games": [
     "vv5"
    ],
    "mechanism": "a",
    "context": "Recharge God Powers: the Tech screen (\"VVFP Recharge God Powers.dll\")",
-   "notes": "the Tech screen's message line, drawn by the game's text routine; at most 254 bytes",
+   "notes": "the Tech screen button's label, drawn on one line by the game's button in its own font (ldwBurweed27); the button is the game's wide answer-button stone (401 pixels; the English is 227), also the title of its Windows boxes; at most 63 bytes",
    "route": "key"
   },
   {
-   "stem": "vvfp.recharge/vvfp_recharge_god_powers.button",
-   "english": "Refill",
+   "stem": "vvfp.recharge/vvfp_recharge_god_powers.confirm",
+   "english": "Buy Recharge God Powers for %s tech points?\r\n\r\nIt fills Divine Energy from %d to its maximum, %d.\r\n\r\nPress OK to confirm, or Cancel.",
    "games": [
     "vv5"
    ],
-   "mechanism": "a",
+   "mechanism": "b",
    "context": "Recharge God Powers: the Tech screen (\"VVFP Recharge God Powers.dll\")",
-   "notes": "the Tech screen button's label, drawn by the game's button in its own font; the button is the Back button's picture (93 pixels wide; \"Recharge\" is 95 in that font, so the label is \"Refill\")",
+   "notes": "a Windows OK/Cancel box; %s the price (\"2,000\", or \"0\" with Story / Cheat Upgrades), then the Divine Energy now and its maximum; at most 399 bytes",
    "route": "key"
   },
   {
    "stem": "vvfp.recharge/vvfp_recharge_god_powers.full",
-   "english": "Divine Energy is already full: nothing was taken.",
+   "english": "Divine Energy is already full (%d of %d). Nothing was bought, and no tech points were taken.",
    "games": [
     "vv5"
    ],
-   "mechanism": "a",
+   "mechanism": "b",
    "context": "Recharge God Powers: the Tech screen (\"VVFP Recharge God Powers.dll\")",
-   "notes": "the Tech screen's message line, drawn by the game's text routine; at most 254 bytes",
+   "notes": "a Windows box; the Divine Energy now, then its maximum; at most 299 bytes",
    "route": "key"
   },
   {
    "stem": "vvfp.recharge/vvfp_recharge_god_powers.poor",
-   "english": "Recharging needs 2,000 tech points: nothing was taken.",
+   "english": "Recharge God Powers costs %s tech points, and your village has %d. Nothing was bought.",
    "games": [
     "vv5"
    ],
-   "mechanism": "a",
+   "mechanism": "b",
    "context": "Recharge God Powers: the Tech screen (\"VVFP Recharge God Powers.dll\")",
-   "notes": "the Tech screen's message line, drawn by the game's text routine; at most 254 bytes",
+   "notes": "a Windows box; %s the price (\"2,000\"), then the village's tech points; at most 299 bytes",
    "route": "key"
   },
   {
    "stem": "vvfp.recharge/vvfp_recharge_god_powers.refused",
-   "english": "Divine Energy could not be recharged: nothing was taken.",
+   "english": "Divine Energy could not be recharged. Nothing was bought, and no tech points were taken.",
    "games": [
     "vv5"
    ],
-   "mechanism": "a",
+   "mechanism": "b",
    "context": "Recharge God Powers: the Tech screen (\"VVFP Recharge God Powers.dll\")",
-   "notes": "the Tech screen's message line, drawn by the game's text routine; at most 254 bytes",
+   "notes": "a Windows box; at most 299 bytes",
    "route": "key"
   },
   {
