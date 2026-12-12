@@ -1,7 +1,7 @@
 # Custom save folder location: plan
 
-Status: **plan only, for review.** Nothing is built until the owner (or the main VV chat) approves it. The owner
-answered the open questions on 2026-12-11; section 11 records the answers, and the sections they touch follow them.
+Status: **approved for building, option (a).** The owner answered the open questions on 2026-12-11 (section 11).
+The first build (phase 1, section 10) is on branch `laptop/custom-save-folder`.
 
 The owner, 2026-12-11:
 
@@ -14,18 +14,17 @@ to copy it, so sections 1-8 and 10 talk about "the game" and "the engine". What 
 
 ## Summary
 
-- The player can keep the default folder (`Documents\LDW\<game>`), choose one base folder for all games (each game
-  then gets `<base>\<game>`), or choose an exact folder for one game. On the default folder the game runs exactly
-  as it does today.
+- Setting a save folder is optional, per patched copy of a game. With nothing set, the game saves where it always
+  has (`Documents\LDW\<game>`) and runs exactly as it does today.
+- **Option (a)**: the player picks a folder, and the game makes its usual `LDW\<game>` folders **inside** it: pick
+  `D:\My Saves`, and the saves go to `D:\My Saves\LDW\<game>`. The picked folder only replaces the "Documents" part.
+  One folder can serve every game, because each game keeps its own `LDW\<game>` folder inside it.
+- A new companion DLL, started first by the existing startup loader, answers Windows' "where is Documents?" with the
+  picked folder for the whole game process. The game and every patcher companion follow it. No executable is edited.
 - Changing the save folder is a **settings-only** change: a fast re-patch rewrites one small settings file per
-  install and nothing else, with no executable re-patch and no companion reinstall (section 2.4).
-- The game is pointed at the chosen folder by a new companion DLL, loaded first by the existing startup loader. It
-  never edits an executable.
-- **Option (b)**, rewriting the game's own file calls so that its save folder becomes exactly the chosen folder
-  (the owner's answer, section 11). Option (a), replacing "Documents" for the whole process, is smaller but cannot do what the owner
-  asked for (an exact folder per game), and it puts the chosen path through the game's ANSI buffer.
-- Every companion DLL and every patcher tool finds the save folder through **one** resolver: one native helper
-  (`native/shared/save_folder.c`, extended) and one Python function. Nothing else may build the path.
+  patched copy and nothing else, with no executable re-patch and no companion reinstall (section 2.4).
+- Every patcher tool finds the save folders through **one** Python resolver, and the companions through one native
+  helper (`native/shared/save_folder.c`). Both cut the executable's name at its **first** dot, as the game does.
 - Existing saves are never moved or deleted automatically. When the folder changes, the patcher offers to **copy**
   them, and the originals stay where they were.
 
@@ -39,7 +38,9 @@ to copy it, so sections 1-8 and 10 talk about "the game" and "the engine". What 
 - **Install**: one game executable the patcher manages. Two installs of the same game with different stems already
   have different save folders today.
 - **Default folder**: `<Documents>\LDW\<stem>`, with Documents as Windows reports it (which may be inside OneDrive).
-- **Choice file**: the small per-install settings file that records the install's save folder, "Save Folder.txt" in
+- **Save root**: the folder the player picked, standing in for Documents. The save folder is
+  `<save root>\LDW\<stem>`.
+- **Choice file**: the small per-install settings file that records the install's save root, "Save Folder.txt" in
   the patcher's files folder beside the executable (section 2.3).
 
 ## 1. What the games do today (the engine)
@@ -81,33 +82,30 @@ What follows from this:
 
 ### 2.1 The setting
 
-A **Save Folder** section in the patcher, with one row per install it manages:
+A **Save Folder** setting in the patcher, for each patched copy it makes (each patched executable keeps its own
+choice):
 
-| Game (install) | Save folder | |
+| Game (patched copy) | Saves go to | |
 |---|---|---|
-| A New Home | Default: Documents\LDW\Virtual Villagers | [Change...] [Open] |
-| The Lost Children - Modded | D:\Games\VV Saves\The Lost Children (custom) | [Change...] [Open] [Use Default] |
+| A New Home - Modded | Documents\LDW\Virtual Villagers - Modded (default) | [Change...] [Open] |
+| The Lost Children - Modded | D:\My Saves\LDW\Virtual Villagers - The Lost Children - Modded | [Change...] [Open] [Use Default] |
 
-and above the rows one choice for all games:
-
-- **Each game in the default folder** (Documents\LDW\<game>), the default.
-- **All games under one folder**: the player picks a base folder once; each install then uses `<base>\<stem>`,
-  mirroring the LDW layout, so games and renamed installs never share a folder. (Different games' slot files have
-  different names, but `ldwLog.txt` and the patcher's own folders would collide.)
-- A row's **Change...** overrides the rule for that install with an **exact** folder: the folder the player picks
-  *is* the save folder (the saves go straight into it, not into a subfolder of it).
-
-Each row shows the folder that will be used, in full, and **Open** opens it in File Explorer. **Use Default**
-removes the override. The rule for all games and each row's override are both kept; a row with no override follows
-the rule.
+- **Change...** opens a folder picker. The player picks the folder that stands in for Documents (`D:\My Saves`), and
+  the row shows where the saves will actually go (`D:\My Saves\LDW\<game>`), so nobody is surprised by the `LDW`
+  level.
+- **Use Default** clears the choice: the copy saves in Documents again.
+- **Open** opens the save folder in File Explorer (creating nothing).
+- Picking the same folder for several games is fine, and is the way to keep "all my games" in one place: each game
+  still has its own `LDW\<game>` folder inside it.
 
 ### 2.2 When the player picks a folder
 
 1. The folder is checked (section 7): it exists or can be created, it can be written, it is not inside a game
-   install, it is not another install's save folder, it is not under the Documents\LDW folder of another game, its
-   path is short enough, and (option (a) only) it can be written in the ANSI code page.
-2. A problem is shown in plain words and the choice is not saved. OneDrive folders are fine and get no warning (the
-   owner uses them); a network folder or a removable drive gets a short note and the player can go on.
+   install, it is not itself an `LDW` folder or inside one, its path is short enough, and the game can reach it
+   through its ANSI calls (section 7.4).
+2. A problem is shown in plain words and the choice is not saved. A folder that might not be there when the game
+   starts (a removable or network drive) gets a warning that the game will then save in Documents, as the stock game
+   does. OneDrive folders are allowed, with a short note that cloud syncing can briefly lock save files.
 3. If the old save folder holds saves, the copy offer appears (section 6).
 4. The choice is saved, and it applies the next time the game starts. If the game is running, the patcher says so
    and asks the player to close it first (the same check the patcher already does before writing files beside the
@@ -124,17 +122,17 @@ the rule.
   ```
   ; Virtual Villagers Fun Patcher: this install's save folder. Change it in the patcher.
   version=1
-  folder=D:\Games\VV Saves\The Lost Children
+  folder=D:\My Saves
   ```
 
-  `folder` is the exact, absolute, resolved save folder (a base-folder rule is already resolved to `<base>\<stem>`).
-  An empty `folder=` means the default folder. An unknown `version`, or a file that cannot be parsed, is reported
+  `folder` is the absolute save root (the folder that stands in for Documents; the game adds `\LDW\<stem>`). An
+  empty `folder=` means the default (Documents). An unknown `version`, or a file that cannot be parsed, is reported
   and never guessed at (section 7.1); a **missing** file means the default.
 - The patcher writes it for every install it patches (with `folder=` empty on the default), atomically: a temporary
   file in the same folder, then a replace. So the file always exists after a patch, and changing the folder only
   ever rewrites it.
-- The patcher's own settings cache keeps the rule for all games, the base folder and the per-install overrides,
-  so the GUI can show and edit them and a fast re-patch can tell what changed (section 2.4). The cache is a copy for
+- The patcher's own settings cache keeps each patched copy's choice, so the GUI can show and edit it and a fast
+  re-patch can tell what changed (section 2.4). The cache is a copy for
   the GUI; when it and an install's choice file disagree (for example the player restored the install folder from a
   backup), the choice file wins and the GUI shows what it says.
 
@@ -144,12 +142,12 @@ The owner, 2026-12-11 (all chats): "repatching to change settings should be fast
 should probably cache the settings somewhere." (The general mechanism is `docs/wip/fast-repatch-plan.md`, being
 written on the main PC; this section is what the save folder needs from it.)
 
-- **The companion ships with every patched build**, whatever folder is chosen, and its startup-loader bit is always
-  set. On the default folder it reads the choice file, finds `folder=` empty (or no file), and does nothing: no hook
+- **The companion ships with every patched build**, whatever folder is chosen, together with the startup loader and
+  "Save Folder.txt". On the default folder it reads the choice file, finds `folder=` empty (or no file), and does nothing: no hook
   is installed, and the game runs exactly as today. So switching between the default and a custom folder never
-  changes which DLLs a build has, which bits the loader stub carries, or any byte of the executable.
+  changes which DLLs a build has, what the loader stub carries, or any byte of the executable.
 - **A save-folder change therefore re-patches by rewriting only the choice file** of each affected install: one
-  install for a per-install override, every install for a change of the rule for all games or of the base folder.
+  install for each patched copy whose choice changed.
   No executable is re-patched, no companion DLL is copied again, nothing else beside the executable is touched. The
   fast re-patch compares the new settings with the cached ones; when the only difference is the save folder, this
   is all it does.
@@ -176,8 +174,10 @@ from the patcher's files folder and calls their `VvfpStartup(game, shipped)` bef
 window, the title screen and the first save access.
 
 - The loader must start **this companion first**, before the Origins companion and every other companion, so that
-  everything after it sees the chosen folder. That is a change to `native/vvfp_startup/vvfp_startup.c` (a DLL), plus
-  one new bit appended to the companion list (append only, per `startup_companions.h`).
+  everything after it sees the chosen folder. That is a change to `native/vvfp_startup/vvfp_startup.c` (a DLL): it
+  starts "VVFP Save Folder.dll" first whenever "Save Folder.txt" is in the patcher's files folder. No companion bit
+  is used (the words are full or nearly full); the settings file the patcher writes for every patched copy is the
+  gate, and it travels with the copy.
 - Every patched build ships it, on the default folder too, where it stays idle (section 2.4). So every patched
   build has the startup loader, even when the player chose no other companion, and changing the folder later never
   needs an executable re-patch.
@@ -185,10 +185,10 @@ window, the title screen and the first save access.
   tools then still read the chosen folder, so the patcher's **Check** (or the next patch) must report "the game is
   not using your save folder" rather than leave the two silently apart.
 
-The two ways to do the redirect. The owner's answer (section 11: the player sets the save location itself) is (b);
-(a) stays here for the patchers that copy this plan:
+The two ways to do the redirect were weighed; the owner chose **(a)** (section 11). (b) stays described here for
+the patchers that copy this plan, and for a later reason to revisit it.
 
-### Option (a): replace "Documents"
+### Option (a): replace "Documents" (chosen)
 
 The companion hooks `SHGetSpecialFolderPathA` so that `CSIDL_PERSONAL` answers with the folder the player picked;
 the game still appends `\LDW\<stem>`.
@@ -210,7 +210,7 @@ the game still appends `\LDW\<stem>`.
     under Documents for another reason.
   - The Python tools still need the resolver (section 5), so the "no per-tool work" advantage is only native.
 
-### Option (b): rewrite the save-folder prefix (chosen)
+### Option (b): rewrite the save-folder prefix (not chosen)
 
 The companion hooks the game's file calls and rewrites the prefix `<Documents>\LDW\<stem>` to exactly the chosen
 folder.
@@ -232,7 +232,7 @@ folder.
 - **The player's choice means**: "this is the game's save folder". It also covers one-folder-for-all-games, because
   the patcher resolves the base folder to `<base>\<stem>` for each install before writing the choice file.
 - For it:
-  - It is what the owner asked for: the exact folder for each game, or one base for all.
+  - The player picks the game's folder itself, not a folder two levels above it.
   - The game's ANSI buffer still holds the real Documents path, so the chosen folder can have any characters
     (it is only ever used with the wide API) and its length never touches the game's 512-byte buffer.
   - Only the game's own save-folder accesses change; nothing else in the process is redirected.
@@ -244,10 +244,21 @@ folder.
     resolve the folder through the shared helper (section 4). That migration is needed under option (a) too for the
     Python side and for correctness when the companion is absent, so it is not extra work in practice.
 
-**Chosen: (b).** It matches the owner's words (pick the whole game folder), it is the only option that
-works for non-ANSI and long folder names, and it confines the change to the game's own save files. The extra hooks
-are mechanical and the import list is short and known for every game. The one-helper rule of section 4 is worth
-doing under either option.
+**Chosen: (a)** (the owner, section 11). How phase 1 builds it:
+
+- The companion hot-patches shell32's own `SHGetSpecialFolderPathA/W` and `SHGetFolderPathA/W` at `VvfpStartup`,
+  the technique `harness_redirect_documents.h` already uses (5-byte padding plus the 2-byte `mov edi, edi` entry).
+  Every module in the process, the game and every companion, then gets the save root for `CSIDL_PERSONAL` (any
+  flags); every other folder goes to the real function. If a function's entry is not patchable, the companion
+  patches that import in the game executable's import table instead (the game is what matters most), and patches
+  nothing for the others.
+- The **W** answers are the save root as picked, any characters. The **A** answers are the save root when it
+  converts to the ANSI code page exactly; otherwise its 8.3 short name when that converts exactly (8.3 names are
+  ASCII); otherwise the real Documents (section 7.4: the patcher does not let such a folder be picked).
+- `fCreate` (the game passes TRUE) and `CSIDL_FLAG_CREATE` create the save root, with any missing parents. If the
+  save root cannot be created or written, the call goes to the real function: the game saves in Documents, exactly
+  as the stock game does (section 7.1).
+- The companion does nothing (installs no hook) when the choice file is missing or `folder=` is empty.
 
 ## 4. One shared native helper
 
@@ -259,7 +270,7 @@ the **only** place, and teaches it the choice:
    `InitOnceExecuteOnce` keeps it safe): `<exe folder>\Virtual Villagers Fun Patcher Files\Save Folder.txt`, in the
    format of section 2.3. No file, or an empty `folder=`, means the default. A file that cannot be read or parsed,
    or that names a folder that cannot be used, is **not** silently replaced by the default (section 7.1).
-2. `vv_save_folder_w` returns the chosen folder (or the default) and creates it. `vv_save_folder` (narrow) returns
+2. `vv_save_folder_w` returns `<save root>\LDW\<stem>` (or the default) and creates it. `vv_save_folder` (narrow) returns
    it only when it converts to the ANSI code page exactly (no best-fit or default characters); otherwise it fails
    (returns 0), as it already does when a path would not fit. A narrow caller then reports that it could not write,
    instead of writing to a `?`-mangled path. The narrow callers that matter are moved to the wide form.
@@ -295,7 +306,8 @@ offer **Open settings**, rather than showing an empty village list (which looks 
 
 - Nothing is ever moved or deleted automatically, at any point: not when the setting changes, not when the game
   starts, not when the patcher is updated, not when the player returns to the default.
-- When the player changes an install's folder and the **old** folder holds anything of that install (the slot
+- When the player changes a copy's save root, the save folder moves from `<old root>\LDW\<stem>` to
+  `<new root>\LDW\<stem>`. When the **old** save folder holds anything of that copy (the slot
   files `<prefix><N>.ldw` including the slot + 20 backups, `ldwLog.txt`, the patcher's "Virtual Villagers Fun
   Patcher" folder and the older-layout patcher folders), the patcher shows:
 
@@ -318,47 +330,42 @@ offer **Open settings**, rather than showing an empty village list (which looks 
 
 A removable or network drive is not connected, or the folder was renamed or deleted.
 
-- **The missing folder is made again**, the way the stock game already re-makes `Documents\LDW\<stem>` on every save
-  (the owner's answer, section 11). The companion creates the chosen folder, with any missing parent folders, at
-  start, and its `CreateDirectoryA` hook does it again on every save-folder access, exactly where the game itself
-  would. No prompt, and no switch to the default folder: the player would otherwise see empty slots, start a new
-  village, and later have two diverging sets of saves.
-- If it cannot be made at all (the drive or network share is not connected), the game behaves as the stock game does
-  when it cannot write its save folder. Proposed on top of that, so the player knows why: one short notice at start
-  naming the folder, and the patcher's tools say "The save folder D:\... can't be reached" (section 5).
+- **It is made again, with new saves in it, like the stock game does** (the owner, section 11): the companion creates
+  the save root with any missing parents, and the game then makes `LDW\<game>` inside it and starts fresh, exactly as
+  the stock game does when its own folder is gone. No prompt.
+- If it truly cannot be created (the drive is gone, or there is no write permission), the companion answers with the
+  real Documents, so the game saves where the stock game would. The patcher warns about this when such a folder is
+  picked (section 2.2), and its tools say "The save folder D:\... can't be reached" (section 5).
 
 ### 7.2 No permission to write
 
 - The patcher checks when the player picks the folder: create a uniquely named probe file, write, read back, delete.
   A folder that fails is refused with the reason.
 - The companion checks the same at start (the folder can change permissions between the two) and shows the same
-  kind of notice as 7.1, because the game ignores write failures and would lose progress silently.
+  and, as in 7.1, falls back to the real Documents rather than let the game lose progress silently.
 - Folders under `Program Files` (or any folder Windows virtualizes for non-administrators) are refused: Windows
   would quietly redirect the writes to the VirtualStore, and the player would never find the saves.
 
 ### 7.3 OneDrive and other synced folders
 
 - Documents itself may already be in OneDrive (Known Folder Move). That changes nothing in this plan: the default
-  is still whatever Windows reports, and option (b)'s prefix is computed from exactly what the game's own call
-  returns.
-- A chosen folder under OneDrive is **accepted without a warning** (the owner's answer, section 11; the owner uses
-  OneDrive). Known risks for the test list, not for a dialog: files that are "online-only" make the game wait while
-  they download, and playing on two computers at once can create conflict copies of a slot file. The GUI's help text
-  may mention "Always keep on this device" for the folder.
+  is still whatever Windows reports, and the companion's fallback is exactly what the real call returns.
+- A chosen folder under OneDrive is **allowed, with a short note** in the picker that cloud syncing can briefly lock
+  save files (the owner, section 11). Known risks for the test list: files that are "online-only" make the game wait
+  while they download, and playing on two computers at once can create conflict copies of a slot file.
 - The patcher's atomic writes (write a temporary file, then replace) already retry when another process holds the
   file; sync clients do that briefly. Nothing new is needed, but the OneDrive case goes into the test list.
 
 ### 7.4 Non-ASCII paths (the games use ANSI "A" APIs)
 
-- Option (b): any folder name works. The game only ever sees the real Documents path; the hooks open the rewritten
-  path with the wide API. The choice file is UTF-8 and read with `MultiByteToWideChar(CP_UTF8, ...)`.
-- Option (a): the chosen folder must convert to the player's ANSI code page exactly
-  (`WideCharToMultiByte(CP_ACP, WC_NO_BEST_FIT_CHARS, ...)` with no default character used); otherwise the patcher
-  refuses it and says why.
-- Either way: narrow companion code that cannot represent the folder fails cleanly (section 4.2) and is moved to the
-  wide API.
-- A Documents path that is itself not ANSI-representable is a pre-existing problem of the vanilla game; under (b),
-  choosing an ASCII folder is a way for such a player to get working saves.
+- The choice file is UTF-8 and read with `MultiByteToWideChar(CP_UTF8, ...)`; the companion keeps the save root in
+  UTF-16, and the W hooks return it as is, so wide-API companions and tools work with any folder name.
+- The game asks through `SHGetSpecialFolderPathA`. The A hooks return the save root when it converts to the ANSI code
+  page exactly (`WC_NO_BEST_FIT_CHARS`, no default character), else its 8.3 short name when that converts exactly
+  (`GetShortPathNameW`; 8.3 names are ASCII), else the real Documents.
+- The patcher runs the same test when the folder is picked, and refuses a folder that has neither form (for example
+  a Japanese folder name on a drive with 8.3 names turned off), naming a nearby folder that would work.
+- Narrow companion code that cannot represent the folder fails cleanly (section 4.2).
 
 ### 7.5 A folder inside the game's install
 
@@ -368,11 +375,10 @@ there. Also refused, for the same reason: inside any other install the patcher k
 
 ### 7.6 Other cases
 
-- **Two installs, one folder**: refused (two installs of the same game would overwrite each other's slots; two
-  different games would share `ldwLog.txt` and the patcher's folders). One-folder-for-all-games avoids this by
-  construction (`<base>\<stem>`).
-- **The LDW folder itself, or another game's LDW folder** as an exact folder: refused (it would mix with the other
-  games' folders).
+- **Several copies or games, one save root**: fine. Each copy's saves are in `<root>\LDW\<stem>`, and different
+  copies have different stems (two copies with the same executable name already share a save folder today, in
+  Documents too; the patcher warns when the picked root would make two of its patched copies share one).
+- **An `LDW` folder (or a folder inside one) as the save root**: refused; it would make `...\LDW\LDW\<game>`.
 - **A drive root** (`D:\`): allowed with a warning (it works, but it scatters files at the top of the drive).
 - **Path length**: the chosen folder plus the longest path the patcher writes under it must fit `MAX_PATH` for the
   native companions (`save_data_path.h` measures this; its reserve, plus the deepest patcher layout). The patcher
@@ -484,9 +490,9 @@ Some legacy-file readers in the Origins companions (`vv1_doublers_<N>.dat`, `vv1
 `v2_masks_<N>.dat`) build paths in the save folder root; they move too. Test harnesses (`*_harness.c`,
 `harness_*.h`) keep calling the Documents functions; the guard test of section 4 exempts them.
 
-Under option (b), the Game Log companion matters most: it reads the game's own `ldwLog.txt`, which the redirect
-moves into the chosen folder. Under option (a) every row of this table would follow automatically, but only because
-the redirect is process-wide.
+Under option (a) every row of this table follows the save root without any change, because the companion
+redirects Documents for the whole process. Moving them onto the helper is for the first-dot fix and for one rule
+everywhere (phase 2, section 10), not for the redirect itself.
 
 The stem rule is not consistent today: `vvfp_game_log.c` cuts at the first dot (like the game); `save_folder.c`
 and `save_data_path.h` cut at the last dot.
@@ -524,33 +530,41 @@ What changes:
   `harness_redirect_documents.h` and `VVFP_HARNESS_LDW_DOCS`. There is no `VVFP_TEST_DOCUMENTS` on `main`.
 - A guard test fails when any module other than the resolver calls the Documents APIs or joins `"LDW"` itself.
 
-## 10. Build order (after approval)
+## 10. Build order
 
-1. The shared helper: choice file, default, first-dot stem, wide and narrow forms; harness tests.
-2. The Python resolver and its tests; `VVFP_LDW_SAVE_ROOT` keeps working.
-3. The companion (`native/vvfp_save_folder/`), the loader change (load it first) and the new companion bit; harness
-   tests with the five games' import tables.
-4. Move every companion and shared header listed in 9.3 onto the helper; the native guard test.
-5. Move every tool listed in 9.4 onto the resolver; the Python guard test.
-6. The GUI section, the folder checks of section 7, the choice file, and the settings-only fast re-patch of
-   section 2.4 (with `docs/wip/fast-repatch-plan.md`).
-7. The copy offer and its verification.
-8. Testing in all five games (on copies of saves only): default (unchanged behavior, byte for byte), one folder for
-   all, a per-game folder, a non-ASCII folder, a OneDrive folder, a missing drive, a read-only folder, a renamed
-   executable, an executable name with a dot.
+Phase 1 (this branch): everything the player sees, working end to end.
+
+1. The companion (`native/vvfp_save_folder/`, "VVFP Save Folder.dll") and the loader change ("VVFP Startup.dll"
+   starts it first); a harness test that loads it with a choice file and checks the four Documents calls (default,
+   custom, non-ANSI with and without a short name, a root that cannot be created).
+2. The Python resolver (`src/vv_save_folder.py`): the choice file, the first-dot stem, the save folder of a patched
+   copy, and every save folder of a game for the tools; `VVFP_LDW_SAVE_ROOT` keeps working. Every finder of 9.4 goes
+   through it, and the first-dot fix with a test.
+3. The patcher: ship the companion, the loader and "Save Folder.txt" with every patched build; the settings-only
+   fast re-patch of section 2.4.
+4. The GUI picker, the folder checks of section 7, the OneDrive note, the copy offer.
+
+Phase 2: the native first-dot fix in `save_folder.c` and `save_data_path.h`, and moving the 15 path builders of 9.3
+onto the helper, with the native guard test. It rebuilds about 25 committed companion DLLs, so it is built with the
+toolchain the build scripts name. Under option (a) phase 1 does not depend on it: every companion already follows
+the save root.
+
+Testing in all five games (on copies of saves only, never the player's): default (unchanged behavior), a custom
+root, a non-ASCII root, a OneDrive root, a missing drive, a read-only folder, a renamed executable, an executable
+name with a dot.
 
 ## 11. The owner's answers (2026-12-11)
 
-1. **How the player picks**: "the player should optionally set the save location if they want it to be different;
-   if nothing is set it goes to the game's defaults." So the setting is optional and empty by default (an empty
-   `folder=`, section 2.3), and what the player sets is the save location itself: **option (b)**.
-2. **Per install or per game**: "per patched exe". One choice per patched executable (section 2.1's rows), as this
-   plan keys it.
-3. **The first-dot bug**: "sure fix the first dot bug". Section 4.4: the helper, `save_data_path.h` and the Python
-   side cut the stem at the first dot, as the game does.
-4. **A missing folder at game start**: "the game should remake the missing folder if it cannot be found (like the
-   stock game already does)". Section 7.1.
-5. **OneDrive**: "onedrive folders are acceptable (i personally use them)". Accepted without a warning; section 7.3.
+1. **Option (a)**: the player picks a folder, and the game makes its usual `LDW\<game name>` folders inside it (pick
+   `D:\My Saves`, saves go to `D:\My Saves\LDW\<game name>`); the companion only replaces the Documents part, keeping
+   wide-API handling so non-ANSI folders still work. (Relayed from the main VV chat; confirmed by the owner in the
+   laptop chat: "follow whatever the main vv chat says". An earlier revision of this plan read a looser answer as
+   (b); that reading is withdrawn.) Setting a folder is optional: "if nothing is set it goes to the game's defaults."
+2. **Per patched copy**: "per patched exe". Each patched copy keeps its own choice.
+3. **The first-dot bug**: "sure fix the first dot bug". Every resolver cuts the executable's name at the first dot,
+   as the game does, with a test.
+4. **A missing folder at game start**: "it remakes the folder with new saves in it like the stock game does now".
+   Section 7.1.
+5. **OneDrive**: allowed, with a short note in the picker that cloud syncing can briefly lock save files ("short
+   note; tell vv chat and all chats too").
 
-Still open (small): what the player sees when the folder cannot be re-made because its drive is not connected.
-Section 7.1 proposes one notice at start, otherwise the stock game's behavior.
