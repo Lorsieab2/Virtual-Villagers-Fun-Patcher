@@ -210,8 +210,8 @@ def _heathen_evolution_facts(add, village, where: str) -> None:
         "the slow pace (40) as in the game.", sub=True)
     # vvfp_heathen_life.c section 6: elder_story(), gather(); GATHER_MIN 60 + rand(61) units, GATHER_MAX 6.
     add("The tribe together: a retired Heathen elder tells stories at the camp to one to three Heathens there, "
-        "children first, who walk up and listen; the elder gains no skill. About every 6 to 12 hours of village time "
-        "the Chief (the Chief for show, or one in the Chief's role once the Chief's puzzle is solved; never the "
+        "children first, who walk up and listen; the elder gains no skill. About every 6 to 12 hours on the game's "
+        "clock the Chief (the Chief for show, or one in the Chief's role once the Chief's puzzle is solved; never the "
         "puzzle Chief before that) gathers two to six Heathens at the camp, at most a quarter of the tribe, for a "
         "dance (never a Heathen who dislikes dancing), a story told by the eldest retired Heathen (else the Chief) "
         "or a meal; only Heathens take part. Each gathering (who led, the kind, who joined) and each elder's "
