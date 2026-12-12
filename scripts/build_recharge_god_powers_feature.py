@@ -54,7 +54,8 @@ def description() -> str:
         "changed\" record in the Births and Conceptions log (Divine Energy and tech points before and after, and "
         "what it cost, free or not) **when \"Parentage Export\" is on and has the village-wide record**; without it "
         "the purchase works the same and is not logged. **Needs no other patch; works in every population mode.** "
-        "**Not yet seen in a running game** (checked by emulation of the stock executable). The companion is "
+        "Seen working in a running game: the button, the boxes, a 2,000-point purchase, Cancel, and a free one with "
+        "Story / Cheat Upgrades; the log record is checked by emulation of the stock executable. The companion is "
         "\"VVFP Recharge God Powers.dll\"; it never writes a save or a file."
     )
 
