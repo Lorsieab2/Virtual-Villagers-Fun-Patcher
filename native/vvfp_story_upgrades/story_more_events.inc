@@ -259,6 +259,9 @@ __declspec(dllexport) void __stdcall VvfpStoryMoreEventDone(int game, int delive
         STORY_COUNT(refused);
         last_failed_event = pick_natural ? NULL : &sm_event;
         last_failed_lapsed = 0;
+        if (!pick_natural) {
+            pl_undelivered(game, &sm_event);   /* "Pick Island Event: could not happen" */
+        }
     }
 }
 
@@ -280,6 +283,8 @@ static int sm_buy(int game, HWND owner, int k) {
               vvfp_tr("vvfp.story/vvfp_story_upgrades.story_pick_island_event.s6",
                       "Do you want to buy Pick Island Event (%s) for %s tech points?%s%s\r\n\r\nPress OK to confirm, or Cancel.",
                       400), sm_title, story_price_text(game), "", "");
+    pl_chosen(sm_title);
+    pl_chosen_settings(NULL, sc_pick_override);
     if (vvfp_message_box(owner, message, "Origins Upgrades",
                          MB_OKCANCEL | MB_ICONQUESTION | MB_TOPMOST | MB_SETFOREGROUND) != IDOK) {
         return 0;
@@ -289,11 +294,14 @@ static int sm_buy(int game, HWND owner, int k) {
     if (state != 1) {
         sm_refusal(sm_title, sm_needs, message, sizeof message);
         vvfp_message_box(owner, message, "Pick Island Event", MB_OK | MB_ICONINFORMATION | MB_TOPMOST | MB_SETFOREGROUND);
+        pl_refused(message);
         return 0;
     }
     if (ce_armed || GAMES[game].island_pending() || !sm_arm(game, k)) {
         MessageBoxA(owner, "That island event can not happen right now. No tech points have been deducted.",
                     "Origins Upgrades", MB_OK | MB_ICONINFORMATION | MB_TOPMOST | MB_SETFOREGROUND);
+        pl_refused(ce_armed || GAMES[game].island_pending() ? "An island event is already queued and on its way."
+                                                            : "That island event can not happen right now.");
         return 0;
     }
     wsprintfA(message, vvfp_tr("vvfp.story/vvfp_story_upgrades.story_pick_island_event.s9", "%s is on its way.", 200),

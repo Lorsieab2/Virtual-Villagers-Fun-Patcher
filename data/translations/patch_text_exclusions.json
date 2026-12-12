@@ -30,6 +30,16 @@
    "match": "\\(at the encampment\\)$"
   },
   {
+   "reason": "Pick Island Event in the logs (story_pick_log.inc; the owner, 2026-12-06: \"everything is important and must be logged\"): the lines of its \"Village changed\" record (\"Pick Island Event: on its way / not bought / cancelled / could not happen\", \"Event\", \"Setting\", \"Override\", \"Tech points\", \"Reason\", \"Changed by: Pick Island Event\"), handed to the Parentage Export's WriteVillageWideRecord for the Births and Conceptions log and never drawn in the game; logs are never translated.",
+   "files": ["native/vvfp_story_upgrades/story_pick_log.inc"]
+  },
+  {
+   "reason": "Pick Island Event in the logs: the short reasons a refused purchase writes into its \"Village changed\" record's Reason line (pl_refused), where the box the player saw has its own longer translated text; logs are never translated.",
+   "files": ["native/vvfp_story_upgrades/vvfp_story_upgrades.c", "native/vvfp_story_upgrades/story_more_events.inc"],
+   "functions": ["story_pick_island_event", "sm_buy"],
+   "match": "^(An island event or a barrel of babies is already queued and on its way\\.|It can not happen right now, even with the override: %s\\.|It can not happen right now\\. It needs %s\\.|That island event can not happen right now\\.)$"
+  },
+  {
    "reason": "Revive's Grave removed record (story_revive.inc rv_log_grave_removed): the Grave and Where lines written into the Deaths log when Revive brings back a buried villager; logs are never translated.",
    "files": ["native/vvfp_story_upgrades/story_revive.inc"],
    "functions": ["rv_log_grave_removed"]

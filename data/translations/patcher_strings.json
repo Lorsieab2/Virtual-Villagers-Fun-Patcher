@@ -76010,6 +76010,160 @@
    "route": "key"
   },
   {
+   "stem": "vvfp.shared/skin_tone.VVFP_SKIN_LABEL_TEXT.s0",
+   "english": "Skin tone:",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "shared",
+   "notes": "a patcher window"
+  },
+  {
+   "stem": "vvfp.shared/skin_tone.VVFP_SKIN_RESET_TEXT.s0",
+   "english": "Reset to birth tone",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "shared",
+   "notes": "a patcher window"
+  },
+  {
+   "stem": "vvfp.shared/skin_tone.VVFP_SKIN_TITLE.s0",
+   "english": "Skin tone",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "shared",
+   "notes": "a patcher window"
+  },
+  {
+   "stem": "vvfp.shared/skin_tone.vvfp_skin_window_keep.s0",
+   "english": "The skin tone could not be kept: the patcher's file for this save could not be written. Nothing was changed.",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "shared",
+   "notes": "a patcher window"
+  },
+  {
+   "stem": "vvfp.shared/skin_tone.VVFP_SKIN_ALL_FAILED_TEXT.s0",
+   "english": "The skin tones could not be kept: the patcher's file for this save could not be written. Nothing was changed and no tech points have been deducted.",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "shared",
+   "notes": "a patcher window"
+  },
+  {
+   "stem": "vvfp.shared/skin_tone.VVFP_SKIN_ALL_FREE_TEXT.s0",
+   "english": "Change Appearance for All applied to every villager. Only skin tones changed, which is free: no tech points have been deducted.",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "shared",
+   "notes": "a patcher window"
+  },
+  {
+   "stem": "vvfp.story/story_revive.rv_missed_note.s1",
+   "english": "\r\n\r\nSome of what the patcher keeps for them could not be written now (their head look, gender presentation, skin tone, story traits, mask or custom title): every other detail is back. Set it again in Change Appearance or the Custom Island Event.",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "VVFP Story Upgrades.dll",
+   "notes": "a patcher window",
+   "route": "key"
+  },
+  {
+   "stem": "vvfp.recharge/vvfp_recharge_god_powers.bought",
+   "english": "God Powers recharged: 2,000 tech points spent.",
+   "games": [
+    "vv5"
+   ],
+   "mechanism": "a",
+   "context": "Recharge God Powers: the Tech screen (\"VVFP Recharge God Powers.dll\")",
+   "notes": "the Tech screen's message line, drawn by the game's text routine; at most 254 bytes",
+   "route": "key"
+  },
+  {
+   "stem": "vvfp.recharge/vvfp_recharge_god_powers.button",
+   "english": "Refill",
+   "games": [
+    "vv5"
+   ],
+   "mechanism": "a",
+   "context": "Recharge God Powers: the Tech screen (\"VVFP Recharge God Powers.dll\")",
+   "notes": "the Tech screen button's label, drawn by the game's button in its own font; the button is the Back button's picture (93 pixels wide; \"Recharge\" is 95 in that font, so the label is \"Refill\")",
+   "route": "key"
+  },
+  {
+   "stem": "vvfp.recharge/vvfp_recharge_god_powers.full",
+   "english": "Divine Energy is already full: nothing was taken.",
+   "games": [
+    "vv5"
+   ],
+   "mechanism": "a",
+   "context": "Recharge God Powers: the Tech screen (\"VVFP Recharge God Powers.dll\")",
+   "notes": "the Tech screen's message line, drawn by the game's text routine; at most 254 bytes",
+   "route": "key"
+  },
+  {
+   "stem": "vvfp.recharge/vvfp_recharge_god_powers.poor",
+   "english": "Recharging needs 2,000 tech points: nothing was taken.",
+   "games": [
+    "vv5"
+   ],
+   "mechanism": "a",
+   "context": "Recharge God Powers: the Tech screen (\"VVFP Recharge God Powers.dll\")",
+   "notes": "the Tech screen's message line, drawn by the game's text routine; at most 254 bytes",
+   "route": "key"
+  },
+  {
+   "stem": "vvfp.recharge/vvfp_recharge_god_powers.refused",
+   "english": "Divine Energy could not be recharged: nothing was taken.",
+   "games": [
+    "vv5"
+   ],
+   "mechanism": "a",
+   "context": "Recharge God Powers: the Tech screen (\"VVFP Recharge God Powers.dll\")",
+   "notes": "the Tech screen's message line, drawn by the game's text routine; at most 254 bytes",
+   "route": "key"
+  },
+  {
    "stem": "vvfp.gui/rename_tribe.long_name_note",
    "english": "Allowed. This name is longer than the game keeps in its save, so the save keeps a short form of it. The game shows the whole name only with \"Render Unicode with In-Game Fonts\" or \"Use Unicode Font\" patched in; otherwise it shows the short form (for example \"Alexandria Montg...\").",
    "games": [
@@ -76362,7 +76516,7 @@
     "vv5"
    ],
    "mechanism": "b",
-   "context": "the Picture tab (the text at its top)",
+   "context": "the Upscaling tab (the text at its top)",
    "notes": "a patcher window"
   },
   {
@@ -76376,7 +76530,7 @@
     "vv5"
    ],
    "mechanism": "b",
-   "context": "the Picture tab and Sharp Full Screen Picture's Settings window (beside the slider)",
+   "context": "the Upscaling tab and Sharp Full Screen Picture's Settings window (beside the slider)",
    "notes": "a patcher window"
   },
   {
@@ -76390,7 +76544,7 @@
     "vv5"
    ],
    "mechanism": "b",
-   "context": "the Picture tab (a picture style)",
+   "context": "the Upscaling tab (a picture style)",
    "notes": "a patcher window"
   },
   {
@@ -76404,7 +76558,7 @@
     "vv5"
    ],
    "mechanism": "b",
-   "context": "the Picture tab (a picture style)",
+   "context": "the Upscaling tab (a picture style)",
    "notes": "a patcher window"
   },
   {
@@ -76418,7 +76572,7 @@
     "vv5"
    ],
    "mechanism": "b",
-   "context": "the Picture tab's live preview",
+   "context": "the Upscaling tab's live preview",
    "notes": "a patcher window"
   },
   {
@@ -76432,7 +76586,7 @@
     "vv5"
    ],
    "mechanism": "b",
-   "context": "the Picture tab's live preview",
+   "context": "the Upscaling tab's live preview",
    "notes": "a patcher window"
   },
   {
@@ -76446,7 +76600,7 @@
     "vv5"
    ],
    "mechanism": "b",
-   "context": "the Picture tab's live preview",
+   "context": "the Upscaling tab's live preview",
    "notes": "a patcher window"
   },
   {
@@ -76460,7 +76614,7 @@
     "vv5"
    ],
    "mechanism": "b",
-   "context": "the Picture tab's live preview",
+   "context": "the Upscaling tab's live preview",
    "notes": "a patcher window"
   },
   {
@@ -76474,7 +76628,7 @@
     "vv5"
    ],
    "mechanism": "b",
-   "context": "the Picture tab's live preview",
+   "context": "the Upscaling tab's live preview",
    "notes": "a patcher window"
   },
   {
@@ -76488,162 +76642,8 @@
     "vv5"
    ],
    "mechanism": "b",
-   "context": "the Picture tab's live preview ({error} is the reason, in English)",
+   "context": "the Upscaling tab's live preview ({error} is the reason, in English)",
    "notes": "a patcher window"
-  },
-  {
-   "stem": "vvfp.shared/skin_tone.VVFP_SKIN_LABEL_TEXT.s0",
-   "english": "Skin tone:",
-   "games": [
-    "vv1",
-    "vv2",
-    "vv3",
-    "vv4",
-    "vv5"
-   ],
-   "mechanism": "b",
-   "context": "shared",
-   "notes": "a patcher window"
-  },
-  {
-   "stem": "vvfp.shared/skin_tone.VVFP_SKIN_RESET_TEXT.s0",
-   "english": "Reset to birth tone",
-   "games": [
-    "vv1",
-    "vv2",
-    "vv3",
-    "vv4",
-    "vv5"
-   ],
-   "mechanism": "b",
-   "context": "shared",
-   "notes": "a patcher window"
-  },
-  {
-   "stem": "vvfp.shared/skin_tone.VVFP_SKIN_TITLE.s0",
-   "english": "Skin tone",
-   "games": [
-    "vv1",
-    "vv2",
-    "vv3",
-    "vv4",
-    "vv5"
-   ],
-   "mechanism": "b",
-   "context": "shared",
-   "notes": "a patcher window"
-  },
-  {
-   "stem": "vvfp.shared/skin_tone.vvfp_skin_window_keep.s0",
-   "english": "The skin tone could not be kept: the patcher's file for this save could not be written. Nothing was changed.",
-   "games": [
-    "vv1",
-    "vv2",
-    "vv3",
-    "vv4",
-    "vv5"
-   ],
-   "mechanism": "b",
-   "context": "shared",
-   "notes": "a patcher window"
-  },
-  {
-   "stem": "vvfp.shared/skin_tone.VVFP_SKIN_ALL_FAILED_TEXT.s0",
-   "english": "The skin tones could not be kept: the patcher's file for this save could not be written. Nothing was changed and no tech points have been deducted.",
-   "games": [
-    "vv1",
-    "vv2",
-    "vv3",
-    "vv4",
-    "vv5"
-   ],
-   "mechanism": "b",
-   "context": "shared",
-   "notes": "a patcher window"
-  },
-  {
-   "stem": "vvfp.shared/skin_tone.VVFP_SKIN_ALL_FREE_TEXT.s0",
-   "english": "Change Appearance for All applied to every villager. Only skin tones changed, which is free: no tech points have been deducted.",
-   "games": [
-    "vv1",
-    "vv2",
-    "vv3",
-    "vv4",
-    "vv5"
-   ],
-   "mechanism": "b",
-   "context": "shared",
-   "notes": "a patcher window"
-  },
-  {
-   "stem": "vvfp.story/story_revive.rv_missed_note.s1",
-   "english": "\r\n\r\nSome of what the patcher keeps for them could not be written now (their head look, gender presentation, skin tone, story traits, mask or custom title): every other detail is back. Set it again in Change Appearance or the Custom Island Event.",
-   "games": [
-    "vv1",
-    "vv2",
-    "vv3",
-    "vv4",
-    "vv5"
-   ],
-   "mechanism": "b",
-   "context": "VVFP Story Upgrades.dll",
-   "notes": "a patcher window",
-   "route": "key"
-  },
-  {
-   "stem": "vvfp.recharge/vvfp_recharge_god_powers.bought",
-   "english": "God Powers recharged: 2,000 tech points spent.",
-   "games": [
-    "vv5"
-   ],
-   "mechanism": "a",
-   "context": "Recharge God Powers: the Tech screen (\"VVFP Recharge God Powers.dll\")",
-   "notes": "the Tech screen's message line, drawn by the game's text routine; at most 254 bytes",
-   "route": "key"
-  },
-  {
-   "stem": "vvfp.recharge/vvfp_recharge_god_powers.button",
-   "english": "Refill",
-   "games": [
-    "vv5"
-   ],
-   "mechanism": "a",
-   "context": "Recharge God Powers: the Tech screen (\"VVFP Recharge God Powers.dll\")",
-   "notes": "the Tech screen button's label, drawn by the game's button in its own font; the button is the Back button's picture (93 pixels wide; \"Recharge\" is 95 in that font, so the label is \"Refill\")",
-   "route": "key"
-  },
-  {
-   "stem": "vvfp.recharge/vvfp_recharge_god_powers.full",
-   "english": "Divine Energy is already full: nothing was taken.",
-   "games": [
-    "vv5"
-   ],
-   "mechanism": "a",
-   "context": "Recharge God Powers: the Tech screen (\"VVFP Recharge God Powers.dll\")",
-   "notes": "the Tech screen's message line, drawn by the game's text routine; at most 254 bytes",
-   "route": "key"
-  },
-  {
-   "stem": "vvfp.recharge/vvfp_recharge_god_powers.poor",
-   "english": "Recharging needs 2,000 tech points: nothing was taken.",
-   "games": [
-    "vv5"
-   ],
-   "mechanism": "a",
-   "context": "Recharge God Powers: the Tech screen (\"VVFP Recharge God Powers.dll\")",
-   "notes": "the Tech screen's message line, drawn by the game's text routine; at most 254 bytes",
-   "route": "key"
-  },
-  {
-   "stem": "vvfp.recharge/vvfp_recharge_god_powers.refused",
-   "english": "Divine Energy could not be recharged: nothing was taken.",
-   "games": [
-    "vv5"
-   ],
-   "mechanism": "a",
-   "context": "Recharge God Powers: the Tech screen (\"VVFP Recharge God Powers.dll\")",
-   "notes": "the Tech screen's message line, drawn by the game's text routine; at most 254 bytes",
-   "route": "key"
   }
  ]
 }

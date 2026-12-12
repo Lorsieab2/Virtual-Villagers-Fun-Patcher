@@ -3,7 +3,7 @@
    rendering with the original art).  OFF unless "Sharp Picture.ini" says HDScale=2 or 4 (HDScale=1, the 1x GPU
    reference, only in the TEST build or one compiled with VVFP_HD_DEBUG).
 
-   Included by vvfp_sharp_picture.c after its own helpers (sp_import, sp_set, sp_client, g_hwnd, g_picture) and the
+   Included by vvfp_sharp_picture.c after its own helpers (sp_import, sp_set, sp_client, g_hwnd) and the
    picture kit (sp_fit, sp_stretch).  The kit's files are not changed, and this renderer calls none of the kit's
    drawing: it has a Direct3D 9Ex device of its own, so the filter's frame ring (sp_frame / sp_frames) is never
    shared and its sizes never matter here.
@@ -1229,7 +1229,7 @@ static int hd_take_frame(const void *pixels, int pitch) {
 }
 
 /* Called from the filter's SDL_RenderPresent hook.  1: HD drew and presented the frame; 0: HD is off or just failed
-   (the filter then draws the game's own picture, copied into g_picture here). */
+   (the filter then makes its device and shows the game's pictures from the next upload on). */
 static int hd_present(void) {
     int cw, ch, ok = 0;
     HRESULT hr;
@@ -1260,19 +1260,6 @@ static int hd_present(void) {
     }
     if (!ok) {
         if (!hd_failed) hd_stop("the device failed while drawing a frame");
-        /* the filter shows the game's own picture from now on: this frame's, copied for it */
-        if (hd_frame_pixels != NULL) {
-            if (g_picture == NULL) g_picture = (unsigned char *)HeapAlloc(GetProcessHeap(), 0,
-                                                                         (SIZE_T)g_frame_w * g_frame_h * 4);
-            if (g_picture != NULL) {
-                int y;
-                for (y = 0; y < g_frame_h; ++y) {
-                    memcpy(g_picture + (size_t)y * g_frame_w * 4,
-                           (const unsigned char *)hd_frame_pixels + (size_t)y * hd_frame_pitch, (size_t)g_frame_w * 4);
-                }
-                g_frame_ready = 1;
-            }
-        }
         return 0;
     }
     return 1;
@@ -1280,9 +1267,9 @@ static int hd_present(void) {
 
 /* ---- start ------------------------------------------------------------------------------------------------------ */
 
-/* "Sharp Picture.ini": HDScale=0 (off, the default), 2 or 4 (K screen pixels a logical one; the packaged HD art is
-   Phase 4: until then the original art); 1 the 1x GPU reference, debug builds only.  HDBudgetMB: the textures' budget
-   (64-1536, 512 when missing). */
+/* "Sharp Picture.ini": HDScale=0 (off, the default; also any other value), 2 or 4 (K screen pixels a logical one,
+   drawn with the packaged HD art for that scale, or the original art where there is none); 1 the 1x GPU reference,
+   debug builds only.  HDBudgetMB: the textures' budget (64-2048; 1024 at 4x, else 512, when missing). */
 static void hd_read_settings(const wchar_t *ini) {
     int scale = GetPrivateProfileIntW(L"Sharp Picture", L"HDScale", 0, ini);
     int budget = GetPrivateProfileIntW(L"Sharp Picture", L"HDBudgetMB", scale == 4 ? 1024 : 512, ini);
