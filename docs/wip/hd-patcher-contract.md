@@ -116,8 +116,9 @@ How it combines with the rest of the tab (the owner, 2026-12-11: every picture s
 
 - **HD off:** exactly the released AI 4K Filter at its style and Strength.
 - **HD 2x/4x:** the HD renderer alone draws every frame (the filter's style and Strength are not used), shown with
-  the tab's per-game fit (`upscaling_fits`: black bars or stretch, the same `Stretch=` key). As with the filter, the
-  fit's **Off** choice is grayed out while HD is on (HD always fills the window); a saved Off counts as black bars.
+  the tab's per-game Picture size (`upscaling_fits`, the same `Stretch=` key). Picture size **Off is never grayed
+  out** (owner ruling, PR #1001): with HD or the filter on, Off keeps the game's shape (`Stretch=0`) and Stretch to
+  Screen fills the window (`Stretch=1`). A saved "bars" value reads as Off.
 - Integration with the Upscaling tab (PR #1001): the row packs into `upscaling_hd_frames[game]`; its scale goes to
   `upscaling_companion_needed(filter_on, fit, hd_scale)` (also from `_upscaling_fit_only_ids`), so HD alone ships the
   DLL; `HDScale=` is added in `sharp_picture_ini_text(game)` after the kit's `ini_text` (untouched); the tab's
