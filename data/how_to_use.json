@@ -1237,10 +1237,11 @@
     {
       "ids": ["vv5_recharge_god_powers"],
       "guide": [
-        "On by default and in Owner's Defaults. Open the Tech screen and click \"Refill\" (bottom right, across from Back).",
-        "For 2,000 tech points Divine Energy fills right up to its maximum (also the higher maximum of Max Divine Energy",
-        "Continues to Increase). Buy it again whenever you have 2,000 tech points and Divine Energy is not full.",
-        "Already full, or fewer than 2,000 tech points: nothing is taken and the Tech screen says why.",
+        "On by default and in Owner's Defaults. Open the Tech screen and click \"Recharge God Powers\" (under the God",
+        "Powers panel on the right). A Windows box asks first: OK pays 2,000 tech points and fills Divine Energy right up",
+        "to its maximum (also the higher maximum of Max Divine Energy Continues to Increase); Cancel changes nothing.",
+        "It costs 0 tech points when Story / Cheat Upgrades is on and Story / Cheat Upgrades cost Tech Points is off.",
+        "Already full, or too few tech points: nothing is taken and a Windows box says why.",
         "Each purchase is logged when the Parentage Export has the village-wide record. Not yet seen in a running game."
       ]
     },
