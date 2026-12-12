@@ -43,7 +43,35 @@
    Nothing is written for what did not happen: the player closing the picker or answering Cancel (nothing was bought
    or refused), a natural island event the collection put in a natural one's place (pick_natural: not the player's
    pick), a pick set aside while another village is loaded (it waits for its own village: story_queue.inc), or one
-   thrown away by Start Over or a deleted tribe (that village and its logs are gone). */
+   thrown away by Start Over or a deleted tribe (that village and its logs are gone).
+
+   A PAID PICK THAT NEVER COMES IS REFUNDED (the owner, 2026-12-11: "sure go ahead and refund", as Virtual Families
+   does).  What the purchase took (pick_paid: the Origins price while the upgrades cost Tech Points, 0 when they were
+   free) is added back to the same village's tech points the moment the pick is known not to come -- cancelled,
+   could not happen, or (story_queue.inc) a paid pick kept across a quit that can no longer be put back -- and
+   pick_paid is cleared first, so it is never given back twice.  The record says so:
+           Pick Island Event: could not happen
+           Event: The Strange Berries
+           Reason: ...
+           Refund: The Strange Berries could not happen; the 30,000 tech points were given back.
+           Tech points: 1234 -> 31234
+           Changed by: Pick Island Event
+   A free pick gives nothing back and its record has no Refund line.  A purchase refused before it is armed (not
+   bought, the Origins lock) never took anything: the price is taken only once the pick is on its way
+   (story_charged).  A paid pick kept across a quit carries its price in the queue file (story_queue.inc, version 4),
+   so the price given back after a reload is still exactly what was taken; a file written before has no price, and
+   gives nothing back.  The next time the picker opens, its box about the pick that did not come ends "The 30,000
+   tech points it cost have been given back."  The refund is written as the purchase's charge is (the adapter's change_tech), without counting
+   it in the game's lifetime "tech gathered" total (ce_refunding): it is the village's own points coming back.
+
+   A CUSTOM ISLAND EVENT BOUGHT is a record of its own, in the same style (the event itself is in the Island Events
+   log when it comes):
+           Custom Island Event: on its way
+           Event: <its title>
+           Tech points: 45000 -> 15000                      (only while the upgrades cost Tech Points)
+           Changed by: Custom Island Event
+   Once bought, a Custom Island Event always comes (it never lapses, and a change the village can not take is
+   refused inside the event, never the event), so there is nothing of it to refund. */
 
 #include "../shared/village_change_log.h"
 
@@ -81,14 +109,15 @@ static void pl_title_of(int game, const story_event *e, char *out, int size) {
     }
 }
 
-/* One "Village changed" record: "  Pick Island Event: <what>", the event, then `rest` (each "  Label: value\n"). */
-static void pl_write(int game, const char *what, const char *title, const char *rest) {
+/* One "Village changed" record: "  <upgrade>: <what>", the event, then `rest` (each "  Label: value\n"), then
+   "  Changed by: <upgrade>". */
+static void pl_write_as(int game, const char *upgrade, const char *what, const char *title, const char *rest) {
     char lines[2048];
     int n;
     if (game < 1 || game > 5) {
         return;
     }
-    n = wsprintfA(lines, "  Pick Island Event: %s\n", what);
+    n = wsprintfA(lines, "  %s: %s\n", upgrade, what);
     if (title != NULL && title[0] != '\0' && n + lstrlenA(title) + 16 < (int)sizeof lines) {
         n += wsprintfA(lines + n, "  Event: %s\n", title);
     }
@@ -96,12 +125,48 @@ static void pl_write(int game, const char *what, const char *title, const char *
         lstrcpyA(lines + n, rest);
         n += lstrlenA(rest);
     }
-    lstrcpyA(lines + n, "  Changed by: Pick Island Event\n");
+    wsprintfA(lines + n, "  Changed by: %s\n", upgrade);
 #ifdef VVFP_TEST
     ++pl_test_logged;
     lstrcpynA(pl_test_lines, lines, (int)sizeof pl_test_lines);
 #endif
     (void)vv_change_log_village(game, VV_KIND_VILLAGE, lines);
+}
+
+static void pl_write(int game, const char *what, const char *title, const char *rest) {
+    pl_write_as(game, "Pick Island Event", what, title, rest);
+}
+
+/* "30,000" (a price as the purchase prompts write it). */
+static void pl_amount_text(int amount, char *out) {
+    if (amount >= 1000) {
+        wsprintfA(out, "%d,%03d", amount / 1000, amount % 1000);
+    } else {
+        wsprintfA(out, "%d", amount);
+    }
+}
+
+/* The armed pick will not come: what its purchase took (pick_paid) goes back to the village's tech points, once
+   (pick_paid cleared first).  `title` names the event ("" or NULL: not known any more).  `out` (at least 400 bytes)
+   gets the record's Refund and Tech points lines, "" when nothing was taken.  Returns the points given back. */
+static int pl_give_back(int game, const char *title, char *out) {
+    const ce_adapter *a;
+    char amount[24], name[240];
+    int paid = pick_paid, before;
+    pick_paid = 0;
+    out[0] = '\0';
+    if (paid <= 0 || game < 1 || game > 5 || (a = ce_adapter_for(game)) == NULL) {
+        return 0;
+    }
+    before = a->tech();
+    ce_refunding = 1;                   /* the village's own points back, not points gathered */
+    a->change_tech(CE_AMOUNT_ADD, paid);
+    ce_refunding = 0;
+    pl_amount_text(paid, amount);
+    lstrcpynA(name, title != NULL && title[0] != '\0' ? title : "The island event you picked", (int)sizeof name);
+    wsprintfA(out, "  Refund: %s could not happen; the %s tech points were given back.\n  Tech points: %d -> %d\n",
+              name, amount, before, a->tech());
+    return paid;
 }
 
 /* "  Reason: <why>\n", the reason on one line as a sentence: a message box's line breaks become spaces, the first
@@ -197,27 +262,66 @@ static void pl_bought(int tech_before, int tech_after) {
     pl_write(pl_game, "on its way", pl_title, rest);
 }
 
-/* A bought pick that was not delivered within ten minutes (drop_lapsed_pick). */
-static void pl_lapsed(int game, const story_event *e) {
-    char title[240];
-    if (e == NULL) {
-        return;
+/* A bought pick that was not delivered within ten minutes (drop_lapsed_pick): its price given back (pl_give_back).
+   Returns the points given back. */
+static int pl_lapsed(int game, const story_event *e) {
+    char title[240], refund[400], rest[600];
+    int paid;
+    title[0] = '\0';
+    if (e != NULL) {
+        pl_title_of(game, e, title, (int)sizeof title);
     }
-    pl_title_of(game, e, title, (int)sizeof title);
-    pl_write(game, "cancelled", title, "  Reason: It did not happen within ten minutes.\n");
+    paid = pl_give_back(game, title, refund);
+    if (e == NULL) {
+        return paid;
+    }
+    wsprintfA(rest, "  Reason: It did not happen within ten minutes.\n%s", refund);
+    pl_write(game, "cancelled", title, rest);
+    return paid;
 }
 
-/* A bought pick that was due but could not happen (the selector's own condition; More Island Events' draw). */
-static void pl_undelivered(int game, const story_event *e) {
-    char title[240], needs[400], reason[700];
-    if (e == NULL) {
-        return;
+/* A bought pick that was due but could not happen (the selector's own condition; More Island Events' draw): its
+   price given back.  Returns the points given back. */
+static int pl_undelivered(int game, const story_event *e) {
+    char title[240], needs[400], refund[400], reason[1100];
+    int paid;
+    title[0] = '\0';
+    if (e != NULL) {
+        pl_title_of(game, e, title, (int)sizeof title);
     }
-    pl_title_of(game, e, title, (int)sizeof title);
+    paid = pl_give_back(game, title, refund);
+    if (e == NULL) {
+        return paid;
+    }
     lstrcpynA(needs, event_requires(e), (int)sizeof needs);
     wsprintfA(reason, "  Reason: It was due, but it could not happen then. It needs %s. "
-                      "The island event the game chose happened instead.\n", needs);
+                      "The island event the game chose happened instead.\n%s", needs, refund);
     pl_write(game, "could not happen", title, reason);
+    return paid;
+}
+
+/* A paid pick kept across a quit (story_queue.inc) that can no longer be put back -- its event is gone from this
+   build or the More Island Events companion is off: the save holds its charge, so it is given back.  Returns the
+   points given back. */
+static int pl_not_restored(int game) {
+    char refund[400], rest[600];
+    int paid = pl_give_back(game, NULL, refund);
+    if (paid > 0) {
+        wsprintfA(rest, "  Reason: It could not be put back when the village was loaded again.\n%s", refund);
+        pl_write(game, "cancelled", NULL, rest);
+    }
+    return paid;
+}
+
+/* A Custom Island Event bought (VvfpStoryCustomIslandEvent): "Custom Island Event: on its way", its title, and the
+   tech points when the upgrades cost Tech Points. */
+static void pl_custom_bought(int game, const char *title, int tech_before, int tech_after) {
+    char rest[120];
+    rest[0] = '\0';
+    if (tech_before != tech_after) {
+        wsprintfA(rest, "  Tech points: %d -> %d\n", tech_before, tech_after);
+    }
+    pl_write_as(game, "Custom Island Event", "on its way", title, rest);
 }
 
 /* Refused before the picker opened, by the Origins companion's own Island Event lock (native/shared/story_bridge.h
