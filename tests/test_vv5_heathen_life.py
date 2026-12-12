@@ -1302,10 +1302,10 @@ class Labels(_Base):
         # (the owner, 2026-12-05: "they can say Practicing X instead of X (heathens)": the camp practice; "with" and
         # "to" join a two-person action to the partner's name)
         self.assertEqual(sorted(labels), ["Gathering the tribe", "Going back to the camp",
-                                          "Going to the heart of their village",
+                                          "Going to the heart of their village", "Learning",
                                           "Looking at the love shack", "Looking at the unfinished statue",
                                           "Practicing Building", "Practicing Farming", "Practicing Healing",
-                                          "Practicing Parenting", "to", "with"],
+                                          "Practicing Parenting", "Time with the family", "from", "to", "with"],
                          "only where the believers have no text")
         for english in labels:
             shown = english.replace("%s", "")
@@ -1338,8 +1338,9 @@ class StockLabels(unittest.TestCase):
         stems = sorted(r["stem"].rsplit(".", 1)[1] for r in rows
                        if r.get("stem", "").startswith("vvfp.heathen_life/vvfp_heathen_life.label."))
         # camp_heart_go: the walk to the mud hut with Guardians of Isola Rewrite ("their village", PR #925)
-        self.assertEqual(stems, ["back", "camp_heart_go", "gather", "love_look_at", "practice_building", "practice_farming",
-                                 "practice_healing", "practice_parenting", "statue_look", "to", "with"])
+        self.assertEqual(stems, ["back", "camp_heart_go", "family", "from", "gather", "learn", "love_look_at",
+                                 "practice_building", "practice_farming", "practice_healing", "practice_parenting",
+                                 "statue_look", "to", "with"])
 
 
 AWAY_FIRST = ({TEXT_NONI, TEXT_CROPS, TEXT_FISH, TEXT_POOLS, TEXT_STATUE, TEXT_LAB, TEXT_SWIM} | DOORS
@@ -3236,6 +3237,10 @@ class TotemsAndPuzzleReplacements1206(_Base):
 
 GATHER = "Gathering the tribe"
 TRIBE_GATHERING, STORY_TOLD = 27, 28                    # parentage_export.c KIND_GATHERING, KIND_STORY
+FAMILY_TIME, LEARNED = 29, 30                           # KIND_FAMILY, KIND_LEARNED
+FAMILY = "Time with the family"
+FATHER_NAME, MOTHER_NAME = 0x1BC0, 0x1BD9
+SKILL_NAMES = ("Farming", "Parenting", "Healing", "Research", "Building", "Devotion")
 PARENTAGE_MODULE = 0x72000000
 TEXT_STORY = "T18E"
 
@@ -3513,6 +3518,122 @@ class SharedMeals(_Together):
         text, taken, _ = shared[0]
         self.assertIn(text, ("T4C4 with V4", "T4C4 with V5"))
         self.assertIn(taken, (1, 2), "one food for each guest who ate")
+        self.assertNotIn(believer, camp.stopped, "never a believer")
+
+
+class Families(_Together):
+    """The owner, 2026-12-12 (docs/wip/heathen-tribe-plan.md gaps 1 and 2): family time at the camp, and a child going
+    along with a parent to a job and slowly learning that skill.  Look-only but for the child's own skill, Heathens
+    only, logged."""
+
+    def _family(self, camp: Camp, couples: dict[int, int]) -> list[tuple[int, int, str]]:
+        """Heathen Aging's couples (record index -> partner's) and Parentage Export's WriteVillageWideRecord, as the
+        companion finds them; the records written: (game, kind, lines)."""
+        records: list[tuple[int, int, str]] = []
+        couple, write = camp.alloc(16), camp.alloc(16)
+        camp.write(couple, b"\xC3")
+        camp.write(write, b"\xC3")
+        camp.stub(couple, lambda p: (couples.get(p.arg(0), -1) & 0xFFFFFFFF, 4))
+        camp.stub(write, lambda p: (records.append((p.arg(0), p.arg(1), p.cstring(p.arg(2)))), (1, 12))[1])
+        camp.api_handlers["GetModuleHandleA"] = lambda p: (
+            0x400000 if p.arg(0) == 0 else AGING_MODULE if p.cstring(p.arg(0)) == "VVFP Heathen Aging.dll" else 0, 4)
+        camp.api_handlers["LoadLibraryExW"] = lambda p: (
+            PARENTAGE_MODULE if p.wstring(p.arg(0)).endswith("\\VVFP Parentage Export.dll") else 0, 12)
+        exports = {(AGING_MODULE, "VvfpHeathenAgingCoupleOf"): couple,
+                   (PARENTAGE_MODULE, "WriteVillageWideRecord"): write}
+        camp.api_handlers["GetProcAddress"] = lambda p: (exports.get((p.arg(0), p.cstring(p.arg(1))), 0), 8)
+        return records
+
+    @staticmethod
+    def _child_of(camp: Camp, child: int, parent_index: int, mother: bool = False) -> None:
+        camp.write(child + (MOTHER_NAME if mother else FATHER_NAME), f"V{parent_index}".encode() + b"\0")
+
+    def test_family_time_brings_the_partner_and_the_children_only(self):
+        camp = self._camp()
+        log = self._family(camp, {3: 4, 4: 3})
+        parent = camp.villager(3)
+        partner = self._at_camp(camp, 4, sex=1)
+        son = self._at_camp(camp, 5, age=200)
+        daughter = self._at_camp(camp, 6, age=200)
+        other = self._at_camp(camp, 7, age=200)
+        baby = self._at_camp(camp, 8, age=20)
+        grown = self._at_camp(camp, 9, age=600)
+        believer = self._at_camp(camp, 10, heathen=False, age=200)
+        for r in (son, baby, grown, believer):
+            self._child_of(camp, r, 3)
+        self._child_of(camp, daughter, 4, mother=True)
+        everyone = [partner, son, daughter, other, baby, grown, believer]
+        before = camp.snapshot([(r, STRIDE) for r in [parent] + everyone])
+        for _ in range(600):
+            self._idle(camp, everyone[:-1])
+            text, steps = self.picks(camp, parent, 1)[0]
+            if text == FAMILY:
+                break
+        else:
+            self.fail("no family time")
+        self._look_only(steps, "the parent")
+        self.assertFalse(self.walks(steps), "where the parent stands: at the camp")
+        for r in (partner, son, daughter):
+            self.assertEqual(camp.cstring(r + DOING), FAMILY)
+            self._look_only(camp.steps(r), "family")
+            self.assertEqual(len(self.walks(camp.steps(r))), 1, "one walk up to the parent")
+        for r in (other, baby, grown):
+            self.assertNotEqual(camp.cstring(r + DOING), FAMILY, "not this family, a nursed baby, or grown")
+        self.assertNotIn(believer, camp.stopped, "never a believer")
+        self.assertEqual(camp.snapshot([(r, STRIDE) for r in [parent] + everyone]), before)
+        self.assertEqual(log, [(5, FAMILY_TIME, "  Faction: Heathen\n  With: V3\n  Joined: V4, V5, V6\n"
+                                "  Changed by: Heathen Tribe Expansion and Evolution\n")])
+
+    def test_nobody_at_the_camp_is_no_family_time(self):
+        camp = self._camp()
+        self._family(camp, {})
+        parent = camp.villager(3)
+        son = camp.villager(5, age=200)                       # not in the camp wander: away
+        self._child_of(camp, son, 3)
+        texts = [t for t, _ in self.picks(camp, parent, 300)]
+        self.assertNotIn(FAMILY, texts)
+
+    def test_a_child_goes_along_to_a_parents_job_and_slowly_learns_it(self):
+        camp = Camp(options=OUT_FREE)
+        for puzzle in OPEN_ALL:
+            camp.solve(puzzle)
+        log = self._family(camp, {})
+        parent = camp.villager(3, skills=(80.0, 0, 0, 0, 0, 0))
+        child = self._at_camp(camp, 5, age=200)
+        stranger = self._at_camp(camp, 6, age=200)
+        believer = self._at_camp(camp, 7, heathen=False, age=200)
+        self._child_of(camp, child, 3)
+        self._child_of(camp, believer, 3)
+        lessons = grown = 0
+        for _ in range(3000):
+            self._idle(camp, [child, stranger])
+            del log[:]
+            camp.write(child + SKILLS, bytes(24))
+            text, steps = self.picks(camp, parent, 1)[0]
+            if not camp.cstring(child + DOING).startswith("Learning from V3"):
+                self.assertFalse([k for _g, k, _l in log if k == LEARNED], "no lesson record without a lesson")
+                continue
+            lessons += 1
+            self.assertTrue(self.walks(steps), "the parent went out to a job's place")
+            walks = self.walks(camp.steps(child))
+            self.assertEqual(len(walks), 2, "there and back to the camp")
+            self._look_only(camp.steps(child), "the child")
+            self.assertEqual(len(log), 1, log)
+            game, kind, lines = log[0]
+            fields = dict(line.split(": ", 1) for line in lines.strip("\n").split("\n"))
+            self.assertEqual((game, kind, fields["  Child"], fields["  Parent"]), (5, LEARNED, "V5", "V3"))
+            skill = SKILL_NAMES.index(fields["  Skill"])
+            camp.unit(child)                                  # the lesson's practice, on 1 unit in 3
+            camp.write(child + SICK, b"\x00")
+            self.assertEqual([camp.skill(child, k) for k in range(6) if k != skill], [0.0] * 5,
+                             "only the skill watched")
+            if camp.skill(child, skill) > 0:
+                grown += 1
+            if grown and lessons >= 3:
+                break
+        self.assertTrue(lessons, "a lesson within 3000 picks")
+        self.assertTrue(grown, "the skill grows at some lessons (1 in 3)")
+        self.assertNotEqual(camp.cstring(stranger + DOING)[:8], "Learning", "only the parent's own child")
         self.assertNotIn(believer, camp.stopped, "never a believer")
 
 

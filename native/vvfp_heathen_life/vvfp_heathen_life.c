@@ -185,6 +185,11 @@
       there is one) or a meal -- look-only, Heathens only, the puzzle Chief never (section 6 below).  Each gathering
       and each elder's story is one compact record in the Births and Conceptions log (THE TRIBE'S LOG, section 6).
 
+   7. FAMILIES (the owner, 2026-12-12): an adult sometimes calls their partner and children together at the camp
+      (FAMILY TIME), and a child sometimes goes along with a parent to a job's place, watches and slowly learns that
+      skill (CHILDREN LEARN FROM ADULTS) -- look-only but for the child's own skill, Heathens only, logged (section 7
+      below).
+
    NOT LOGGED.  The believers' logs have no sickness, recovery or skill records, so none are written for Heathens.
    Nothing depends on a Heathen's sex.
 
@@ -218,6 +223,14 @@
 #define R_SEX 0x1B90u            /* 1 a woman (the partner search 0x470A10 tests it) */
 #define R_NAME 0x1B9Cu
 #define R_NAME_CAP 0x19u
+#define R_HEAD 0x1BB8u           /* a parent is known by name, head and body (Heathen Aging's kin()) */
+#define R_BODY 0x1BBCu
+#define R_FATHER_NAME 0x1BC0u
+#define R_MOTHER_NAME 0x1BD9u
+#define R_FATHER_HEAD 0x1BF4u
+#define R_FATHER_BODY 0x1BF8u
+#define R_MOTHER_HEAD 0x1BFCu
+#define R_MOTHER_BODY 0x1C00u
 #define R_HEALTH 0x1C40u
 #define R_SICK 0x1C48u
 #define R_PREGNANT 0x1C4Cu
@@ -716,8 +729,8 @@ enum {
     /* the owner's rules of 2026-12-05 (Part 2 of the follow-up to PR #926) */
     L_HUT, L_MUD_HUT_FIX, L_TOTEM_FIX, L_CHALKBOARD, L_EMBRACE, L_WAIT_EMBRACE, L_STORY, L_LISTEN, L_CHANT,
     L_DEVOUR, L_HEATHEN_BATH, L_POOL_PARTY,
-    /* the owner, 2026-12-12: the Chief's gatherings (THE TRIBE GATHERS) */
-    L_GATHER
+    /* the owner, 2026-12-12: the Chief's gatherings (THE TRIBE GATHERS), family time and learning (section 7) */
+    L_GATHER, L_FAMILY, L_LEARN
 };
 
 /* THE LABELS (the owner, 2026-12-04: "heathens doig jobs should preferably have the same labels as villagers doing
@@ -852,6 +865,10 @@ static const char *label(int which) {
         return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.love_look_at", "Looking at the love shack", R_DOING_CAP);
     case L_GATHER:                                        /* the believers have no gathering of their own */
         return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.gather", "Gathering the tribe", R_DOING_CAP);
+    case L_FAMILY:                                        /* nor a family time, nor a child learning (section 7) */
+        return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.family", "Time with the family", R_DOING_CAP);
+    case L_LEARN:
+        return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.learn", "Learning", R_DOING_CAP);
     default: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.statue_look", "Looking at the unfinished statue", R_DOING_CAP);
     }
 }
@@ -863,16 +880,19 @@ static const char *label(int which) {
    Kalani", "Telling a story to Mele", "Praising Kalani".  The action words always come whole; a long name is cut to
    what fits LABEL_LONGEST (the longest Details text the game writes itself), and with no room left for a letter of
    the name the label is the action words alone. */
-enum { JOIN_WITH, JOIN_TO, JOIN_NONE };
+enum { JOIN_WITH, JOIN_TO, JOIN_NONE, JOIN_FROM };
 
-static const char *social_label(int id, int join, const unsigned char *partner) {
+/* `words`, the joiner and the partner's name, cut to LABEL_LONGEST (the name left out when it does not fit). */
+static const char *join_label(const char *words, int join, const unsigned char *partner) {
     static char out[R_DOING_CAP];
-    const char *words = stock_text(id), *joiner = "";
+    const char *joiner = "";
     unsigned int n = 0, mark, k;
     if (join == JOIN_WITH) {
         joiner = vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.with", "with", R_DOING_CAP);
     } else if (join == JOIN_TO) {
         joiner = vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.to", "to", R_DOING_CAP);
+    } else if (join == JOIN_FROM) {
+        joiner = vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.from", "from", R_DOING_CAP);
     }
     for (k = 0; words != NULL && words[k] != '\0' && n < LABEL_LONGEST; ++k) {
         out[n++] = words[k];
@@ -894,6 +914,10 @@ static const char *social_label(int id, int join, const unsigned char *partner) 
     }
     out[n] = '\0';
     return out;
+}
+
+static const char *social_label(int id, int join, const unsigned char *partner) {
+    return join_label(stock_text(id), join, partner);
 }
 
 /* The talk's seven texts (0x4598A0: rand(7) picks one; the eighth case, never drawn, is "Praising") and the word
@@ -2366,7 +2390,7 @@ static int training(const unsigned char *record) {
 enum { ACT_NONE, ACT_NONI, ACT_CROPS, ACT_FISH, ACT_POOLS, ACT_STATUE, ACT_LAB, ACT_LOVE, ACT_CLOTHING, ACT_MEAL,
        ACT_MUD_HUT, ACT_CHAT, ACT_BUILD, ACT_LEISURE, ACT_TRAINING = ACT_LEISURE + LEISURE_COUNT,
        ACT_FIND, ACT_NURSERY, ACT_SWIM, ACT_MEDICINE, ACT_EXERCISE, ACT_CHALKBOARD, ACT_EMBRACE, ACT_STORY,
-       ACT_LISTEN, ACT_TOTEM, ACT_PARTY, ACT_ELDER_STORY, ACT_GATHERING, ACT_COUNT };
+       ACT_LISTEN, ACT_TOTEM, ACT_PARTY, ACT_ELDER_STORY, ACT_GATHERING, ACT_FAMILY, ACT_LEARN, ACT_COUNT };
 
 static int g_option_away_max, g_option_same_max, g_option_cooldown, g_option_out_percent;
 
@@ -3178,6 +3202,159 @@ static int gather(unsigned char *leader, int index) {
     return 1;
 }
 
+/* ---- section 7: family time, and children learning from adults ------------------------------------------
+
+   FAMILY TIME (the owner, 2026-12-12; docs/wip/heathen-tribe-plan.md gap 1).  An adult Heathen at the camp
+   sometimes calls their family together, as one of their show actions at the camp: their partner (Heathen Aging's
+   couples, VvfpHeathenAgingCoupleOf) and their children from FAMILY_CHILD_MIN (2 years: Heathen Aging nurses the
+   babies until then) until grown -- this Heathen's own or the partner's, by the child's parent fields (name, head
+   and body, as Heathen Aging's kin() reads them) -- each a free ordinary Heathen in their camp wander; at most
+   FAMILY_MAX come, and at least one must.  The parent stays where they stand and talks (the storyteller's
+   gestures); each one comes to a spot in a ring around them and listens and answers (a child with the believer
+   children's listening poses, an adult with the chat partner's), all labeled "Time with the family".  At the camp,
+   so nobody counts as out.
+   CHILDREN LEARN FROM ADULTS (gap 2).  When an ordinary adult Heathen goes out to a job's place (a show action that
+   practises a skill, away from the camp), one of their own children at the camp (as above) comes along on
+   LEARN_PERCENT of those picks, while the time out allows two more away: the child walks to the same place
+   ("Learning from <parent>"), watches with the believer children's listening poses, and walks back to the camp.
+   At the child's next unit, on 1 in LEARN_ODDS, the child practises that skill by the believers' own rule
+   (practise(), as an adult's practice, section 1): a slow start that the Daily changes record shows like any
+   skill change.  A child never goes to a job's place on their own.
+   Both are look-only (walks, poses, gestures, texts; the only change is the child's own skill float), Heathens only,
+   never a puzzle Heathen.
+   THE FAMILY'S LOG (the owner, 2026-12-06: everything is logged), as THE TRIBE'S LOG:
+       Family time                             Learned from a parent
+         Faction: Heathen                        Faction: Heathen
+         With: Mele                              Child: Kai
+         Joined: Ana, Kai                        Parent: Mele
+         Changed by: Heathen Tribe ...           Skill: Farming
+                                                 Changed by: Heathen Tribe Expansion and Evolution */
+#define FAMILY_MAX 6
+#define FAMILY_CHILD_MIN 40                               /* 2 years (ADULT 280 is 14) */
+#define LEARN_PERCENT 25
+#define LEARN_ODDS 3
+#define HL_KIND_FAMILY 29                                 /* village_change_log.h VV_KIND_FAMILY: "Family time" */
+#define HL_KIND_LEARNED 30                                /* VV_KIND_LEARNED: "Learned from a parent" */
+
+static const char *const SKILL_WORD[6] = { "Farming", "Parenting", "Healing", "Research", "Building", "Devotion" };
+
+static int named_parent(const unsigned char *child, unsigned int name, unsigned int head, unsigned int body,
+                        const unsigned char *parent) {
+    return parent[R_NAME] != 0 && strncmp((const char *)(child + name), (const char *)(parent + R_NAME), R_NAME_CAP) == 0
+        && i32(child, head) == i32(parent, R_HEAD) && i32(child, body) == i32(parent, R_BODY);
+}
+
+/* `parent` is one of `child`'s recorded parents (a same-sex couple's child may hold either in either field). */
+static int parent_of(const unsigned char *parent, const unsigned char *child) {
+    return named_parent(child, R_FATHER_NAME, R_FATHER_HEAD, R_FATHER_BODY, parent)
+        || named_parent(child, R_MOTHER_NAME, R_MOTHER_HEAD, R_MOTHER_BODY, parent);
+}
+
+/* The living partner of the Heathen in record `index` (Heathen Aging's couples), or NULL. */
+static unsigned char *partner_of(int index) {
+    HMODULE aging = GetModuleHandleA(HE_AGING_DLL);
+    he_couple_of_fn couple = aging != NULL ? (he_couple_of_fn)(void *)GetProcAddress(aging, HE_AGING_COUPLE_EXPORT) : NULL;
+    int at = couple != NULL ? couple(index) : -1;
+    return at >= 0 && at < (int)g_slots ? rec_at(at) : NULL;
+}
+
+/* A free ordinary Heathen in their camp wander. */
+static int at_camp_free(int i, const unsigned char *r) {
+    return i >= 0 && free_heathen(i, r) && ordinary(r) && i32(r, R_BEHAVIOUR) == CAMP_WANDER && g_flavour_item[i] == 0;
+}
+
+static int family_child(const unsigned char *r) {
+    int age = i32(r, R_AGE);
+    return age >= FAMILY_CHILD_MIN && age < ADULT;
+}
+
+/* The family at the camp: the partner first (an adult), then the children of either. */
+static int family_at_camp(const unsigned char *parent, int index, unsigned char **out, int max) {
+    unsigned char *partner = partner_of(index);
+    int n = 0, i;
+    if (partner != NULL && i32(partner, R_AGE) >= ADULT && at_camp_free(rec_index(partner), partner)) {
+        out[n++] = partner;
+    }
+    for (i = 0; i < (int)g_slots && n < max; ++i) {
+        unsigned char *r = rec_at(i);
+        if (r != parent && r != partner && family_child(r) && at_camp_free(i, r)
+            && (parent_of(parent, r) || (partner != NULL && parent_of(partner, r)))) {
+            out[n++] = r;
+        }
+    }
+    return n;
+}
+
+/* FAMILY TIME: 1 when queued. */
+static int family_time(unsigned char *parent) {
+    unsigned char *family[FAMILY_MAX];
+    char lines[LOG_CAP];
+    int index = rec_index(parent), n, k, spot[2], x, y, gx, gy;
+    int *at;
+    if (index < 0 || (n = family_at_camp(parent, index, family, FAMILY_MAX)) == 0) {
+        return 0;
+    }
+    at = ((position_fn)(UINT_PTR)G_POSITION)(parent, NULL, spot);
+    x = at[0];
+    y = at[1];
+    for (k = 0; k < n; ++k) {
+        begin(family[k], L_FAMILY);
+        ring_spot(family[k], x, y, k, n, &gx, &gy);
+        walk_point(family[k], gx, gy, 150);
+        listen_steps(family[k]);
+        start(family[k]);
+        went_out(family[k], ACT_FAMILY, 0);
+    }
+    begin(parent, L_FAMILY);
+    wait_for(parent, 4);                                  /* the family walks up */
+    teller_steps(parent);
+    start(parent);
+    log_begin(lines);
+    log_who(lines, "  With: ", &parent, 1);
+    log_who(lines, "  Joined: ", family, n);
+    log_tribe(HL_KIND_FAMILY, lines);
+    return 1;
+}
+
+/* CHILDREN LEARN FROM ADULTS: one of the parent's own children at the camp comes along to `area`, where the parent
+   practises `skill`. */
+static void take_child(unsigned char *parent, int area, int skill) {
+    unsigned char *child = NULL;
+    char lines[LOG_CAP];
+    int i, count = 0, tribe, away, same;
+    if (skill < 0 || skill > 5 || rnd(100) >= LEARN_PERCENT) {
+        return;
+    }
+    tally(&tribe, &away, &same, ACT_LEARN);
+    if (away + 2 > away_cap(tribe)) {
+        return;                                           /* the parent and the child would be too many out */
+    }
+    for (i = 0; i < (int)g_slots; ++i) {
+        unsigned char *r = rec_at(i);
+        if (family_child(r) && at_camp_free(i, r) && parent_of(parent, r) && rnd(++count) == 0) {
+            child = r;
+        }
+    }
+    if (child == NULL) {
+        return;
+    }
+    begin_with(child, join_label(label(L_LEARN), JOIN_FROM, parent));
+    walk_area(child, area, 150);
+    listen_steps(child);
+    then(child, L_BACK);
+    walk_area(child, A_CAMP, 0x64);
+    start(child);
+    went_out(child, ACT_LEARN, 1);
+    plan_practice(child, skill);
+    log_begin(lines);
+    log_who(lines, "  Child: ", &child, 1);
+    log_who(lines, "  Parent: ", &parent, 1);
+    log_add(lines, "  Skill: ");
+    log_add(lines, SKILL_WORD[skill]);
+    log_add(lines, "\n");
+    log_tribe(HL_KIND_LEARNED, lines);
+}
+
 /* An adult's show action (the age rules: see the header's AGE RULES; the caller has checked the adult test).
    `out` 1: the Heathen is going out (THE TIME OUT): only what leaves the encampment is offered, while fewer than
    away_cap() are out; 0: staying at the camp, only what is done there.  Every place is open only once the believers
@@ -3359,6 +3536,12 @@ static int show(unsigned char *record, int out) {
         if (retired) {
             OFFER(ACT_ELDER_STORY, A_CAMP);               /* STORYTELLING ELDERS */
         }
+        {
+            unsigned char *family[1];
+            if (family_at_camp(record, index, family, 1) > 0) {
+                OFFER(ACT_FAMILY, A_CAMP);                /* FAMILY TIME */
+            }
+        }
         if (!retired) {
             OFFER(ACT_MUD_HUT, A_CAMP);                   /* Devotion practiced: a job's */
         }
@@ -3453,6 +3636,11 @@ static int show(unsigned char *record, int out) {
             return 0;                                     /* nobody at the camp to listen: the stock Heathen AI */
         }
         break;
+    case ACT_FAMILY:
+        if (!family_time(record)) {
+            return 0;
+        }
+        break;
     case ACT_MUD_HUT: look_devotion(record); plan_practice(record, SKILL_DEVOTION); break;
     case ACT_TRAINING: look_training(record, best); plan_practice(record, best); break;
     case ACT_CHAT:
@@ -3464,6 +3652,9 @@ static int show(unsigned char *record, int out) {
         went_out(partner, ACT_CHAT, 0);
         break;
     default: look_leisure(record, act - ACT_LEISURE); break;
+    }
+    if (index >= 0 && area != A_CAMP && g_practice[index] > 0 && g_practice_who[index] == identity(record)) {
+        take_child(record, area, g_practice[index] - 1);  /* CHILDREN LEARN FROM ADULTS */
     }
     went_out(record, act, area != A_CAMP);
     return 1;
@@ -3742,6 +3933,9 @@ static int life_unit(int index, unsigned char *record) {
         } else if (rnd(PRACTICE_ROLL) == 0) {
             practise(record, role_skill(record));
         }
+    } else if (record[R_SICK] == 0 && ordinary(record) && g_practice[index] > 0
+               && g_practice_who[index] == identity(record) && rnd(LEARN_ODDS) == 0) {
+        practise(record, g_practice[index] - 1);          /* a child who watched a parent (section 7) */
     }
     g_practice[index] = 0;
     return 0;
