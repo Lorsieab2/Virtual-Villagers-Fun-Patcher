@@ -422,4 +422,48 @@ static void hd_dst_pixels(const hd_rect *dst, int k, hd_rect *out) {
     out->h = dst->h * k;
 }
 
+/* ---- HD textures bigger than the graphics card takes: tiles ------------------------------------------------------- */
+
+/* A picture wider or taller than a tile (the card's largest texture, at most HD_TILE_CAP) is cut into a grid of tiles,
+   each its own texture.  The cuts never go through a box -- a sheet cell with its gutter, or a glyph with its gutter
+   -- so every piece the game draws lies inside one tile, and its filtering reads only its own gutter (no seams). */
+#define HD_TILE_CAP 8192
+#define HD_TILES_MAX 64            /* tiles a side */
+
+/* The cuts of one axis [0, total) into tiles of at most `maxt` texels: box i covers [lo[i], hi[i]); a cut c is made
+   only where no box has lo < c < hi, as far along as it can go.  cuts[0] = 0 ... cuts[n] = total (cuts holds cap + 1).
+   Returns n, the tiles; 0 when it cannot be done (a box longer than a tile, or more than `cap` tiles). */
+static int hd_tile_cuts(int total, int maxt, const int *lo, const int *hi, int nbox, int *cuts, int cap) {
+    int n = 0, start = 0;
+    if (total <= 0 || maxt <= 0) return 0;
+    cuts[0] = 0;
+    while (start < total) {
+        int c = total - start > maxt ? start + maxt : total, moved = 1, i;
+        while (moved && c > start) {
+            moved = 0;
+            for (i = 0; i < nbox; ++i) {
+                if (lo[i] < c && c < hi[i]) {
+                    c = lo[i];
+                    moved = 1;
+                }
+            }
+        }
+        if (c <= start || n >= cap) return 0;
+        cuts[++n] = c;
+        start = c;
+    }
+    return n;
+}
+
+/* The tile of an axis holding texel v: the last i with cuts[i] <= v (n tiles). */
+static int hd_tile_of(const int *cuts, int n, int v) {
+    int lo = 0, hi = n - 1;
+    while (lo < hi) {
+        int mid = (lo + hi + 1) / 2;
+        if (cuts[mid] <= v) lo = mid;
+        else hi = mid - 1;
+    }
+    return lo;
+}
+
 #endif /* VVFP_HD_MATH_H */

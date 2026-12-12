@@ -348,7 +348,63 @@ static void line_checks(void) {
           "line_straight_is_rect", "straight lines go to the rectangle fill");
 }
 
+/* Tiles (a picture bigger than the card's largest texture): every cut on a box's edge, every tile at most a tile's size,
+   the whole covered, and every box (cell or glyph with its gutters) inside the one tile hd_tile_of names for it. */
+static int tiles_hold_boxes(int total, int maxt, const int *lo, const int *hi, int nbox, const int *cuts, int n) {
+    int i, ok = n > 0 && cuts[0] == 0 && cuts[n] == total;
+    for (i = 0; ok && i < n; ++i) ok &= cuts[i + 1] > cuts[i] && cuts[i + 1] - cuts[i] <= maxt;
+    for (i = 0; ok && i < nbox; ++i) {
+        int t = hd_tile_of(cuts, n, lo[i] < 0 ? 0 : lo[i]);
+        ok &= cuts[t] <= (lo[i] < 0 ? 0 : lo[i]) && hi[i] <= cuts[t + 1];
+    }
+    return ok;
+}
+
+static void tile_checks(void) {
+    static int lo[400], hi[400], cuts[HD_TILES_MAX + 1];
+    int i, n, k = 4, g = 2, stride, x, ok;
+    /* a tall, thin sheet (like VF1's 4x highrez_bodies, 1,328 x 33,200): 50 rows of 166-pixel cells, 2 gutters */
+    stride = 166 * k + 2 * g;
+    for (i = 0; i < 50; ++i) {
+        lo[i] = i * stride;
+        hi[i] = (i + 1) * stride;
+    }
+    n = hd_tile_cuts(50 * stride, HD_TILE_CAP, lo, hi, 50, cuts, HD_TILES_MAX);
+    check(n == 5 && tiles_hold_boxes(50 * stride, HD_TILE_CAP, lo, hi, 50, cuts, n) && cuts[1] == 12 * stride,
+          "tiles_tall_sheet", "a 33,400-texel sheet was not cut into 5 tiles on its cells' edges");
+    n = hd_tile_cuts(50 * stride, 2048, lo, hi, 50, cuts, HD_TILES_MAX);
+    check(n == 17 && tiles_hold_boxes(50 * stride, 2048, lo, hi, 50, cuts, n), "tiles_tall_sheet_small_card",
+          "a 2,048-texel card's tiles");
+    check(hd_tile_cuts(50 * stride, 600, lo, hi, 50, cuts, HD_TILES_MAX) == 0, "tiles_cell_bigger_than_tile",
+          "a cell bigger than a tile was cut");
+    check(hd_tile_cuts(50 * stride, 668, lo, hi, 50, cuts, 4) == 0, "tiles_too_many", "more tiles than allowed");
+    /* a wide font sheet (like VF1's 4x fonts, about 14,000 wide): 200 glyphs of 5-30 pixels in one row */
+    x = 0;
+    for (i = 0; i < 200; ++i) {
+        int w = 5 + (i * 7) % 26;
+        lo[i] = x;
+        hi[i] = x + w * k + 2 * g;
+        x = hi[i] + 1;
+    }
+    ok = 1;
+    for (n = 0, i = 0; i < 2; ++i) {
+        int maxt = i ? 4096 : HD_TILE_CAP;
+        n = hd_tile_cuts(x, maxt, lo, hi, 200, cuts, HD_TILES_MAX);
+        ok &= n >= (x + maxt - 1) / maxt && n <= (x + maxt - 1) / maxt + 1;   /* glyph edges cost at most one */
+        ok &= tiles_hold_boxes(x, maxt, lo, hi, 200, cuts, n);
+    }
+    check(ok && x > 14000, "tiles_wide_font", "a wide font sheet's glyphs straddle tiles");
+    /* a whole picture (one box) bigger than a tile cannot be cut without a seam */
+    lo[0] = 0;
+    hi[0] = 9000;
+    check(hd_tile_cuts(9000, HD_TILE_CAP, lo, hi, 1, cuts, HD_TILES_MAX) == 0 &&
+              hd_tile_cuts(8000, HD_TILE_CAP, lo, hi, 0, cuts, HD_TILES_MAX) == 1 && cuts[1] == 8000,
+          "tiles_whole_picture", "a whole picture bigger than a tile was cut, or a small one was");
+    check(hd_tile_of(cuts, 1, 0) == 0 && hd_tile_of(cuts, 1, 7999) == 0, "tiles_of_one", "one tile's lookup");
+}
+
 int main(void) {
+    tile_checks();
     registry_checks();
     texel_checks();
     blend_checks();

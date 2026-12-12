@@ -42,6 +42,8 @@ typedef struct hd_surf {
     struct hd_surf *parent;         /* FONT_VARIANT: the font's own picture */
     unsigned int color;             /* FONT_VARIANT: the copy's color (0x00RRGGBB) */
     void *tex;                      /* the GPU texture (render target when is_target), or NULL */
+    void *tiles;                    /* HD art bigger than a texture the card takes: its tiles (hd_art.h); tex is then
+                                       the first tile's, and the release lets every tile go */
     int is_target;
     unsigned int tex_bytes;
     unsigned int used_frame;        /* LRU stamp: the last frame a command used it (pinned while == the frame) */

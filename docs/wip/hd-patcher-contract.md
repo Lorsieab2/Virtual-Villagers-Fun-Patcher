@@ -76,6 +76,17 @@ Disabled removes both.
    When the game first loads that picture, the DLL hashes the file the game opened; if it differs (a mod installed
    after the patch), that picture keeps its original art for the session. Each picture is loaded once, on its first
    draw, into one GPU texture; nothing is resized or compared per frame.
+4. **Tiles (run time, in the DLL).** The tile size is the graphics card's largest texture (read from the device when
+   it is made), capped at 8,192. A picture wider or taller than a tile is cut into a grid of tiles, any number a side
+   (up to 64), each its own texture counted in the memory budget by its own size. Cuts fall only on box edges: a
+   sheet cell with its gutters, or a glyph with its gutters. So every cell or glyph lies in one tile, the draw takes
+   it from that tile, and its filtering reads only its own gutter (no seams). The safety net: a picture that cannot
+   be cut keeps its original art for the session, and the HD Graphics Log says why once. That covers a whole picture
+   (one box), a BC3 file, a sheet with a cell or glyph bigger than a tile, or more than 64 tiles a side. A tiled
+   picture is logged once too ("drawn from N x M tiles").
+   The packager warns at build time about any texture over 16,384 px (`too_big`). The PNG is still decoded whole
+   once at load. A 32-bit game needs the room for that (4 bytes a texel), so a very big sheet may still fail to
+   load. If it does, it keeps its original art, and the log says so.
 
 index.txt, one tab-separated line a picture, then one line a glyph for fonts:
 

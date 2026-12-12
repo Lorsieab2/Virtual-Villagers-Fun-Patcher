@@ -219,8 +219,15 @@ static void hd_log(const char *fmt, ...) {
 
 /* ---- the registry's GPU side ----------------------------------------------------------------------------------------- */
 
+static void hd_art_tiles_free(void *tiles);
+
 static void hd_release_surf(hd_surf *s) {
-    if (s->tex != NULL) IUnknown_Release((IUnknown *)s->tex);
+    if (s->tiles != NULL) {   /* tiled HD art: every tile (tex is the first tile's) */
+        hd_art_tiles_free(s->tiles);
+        s->tiles = NULL;
+    } else if (s->tex != NULL) {
+        IUnknown_Release((IUnknown *)s->tex);
+    }
     s->tex = NULL;
 }
 

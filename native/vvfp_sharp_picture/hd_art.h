@@ -25,7 +25,26 @@ typedef struct {
     unsigned int fnv;
     int first_glyph, nglyphs;
     int state;   /* 0 not checked, 1 the game's file matches, -1 not used (changed, missing or failed) */
+    int tiles_logged;
 } hd_art_entry;
+
+/* A picture bigger than a texture the card takes, as a grid of tiles (hd_math.h, hd_tile_cuts): tile (i, j) holds the
+   texels [cx[i], cx[i + 1]) x [cy[j], cy[j + 1]) of the picture. */
+typedef struct {
+    int nx, ny;
+    int cx[HD_TILES_MAX + 1], cy[HD_TILES_MAX + 1];
+    IDirect3DTexture9 *tex[HD_TILES_MAX * HD_TILES_MAX];
+} hd_art_tiles;
+
+static void hd_art_tiles_free(void *p) {
+    hd_art_tiles *t = (hd_art_tiles *)p;
+    int i;
+    if (t == NULL) return;
+    for (i = 0; i < t->nx * t->ny; ++i) {
+        if (t->tex[i] != NULL) IDirect3DTexture9_Release(t->tex[i]);
+    }
+    free(t);
+}
 
 static hd_art_entry *hd_arts;
 static int hd_narts;
@@ -266,6 +285,69 @@ static IDirect3DTexture9 *hd_art_make(int w, int h, D3DFORMAT format, const unsi
     return t;
 }
 
+/* The boxes of one axis (0: x, 1: y) no tile cut may go through, in texels: each sheet cell with its gutters, each
+   glyph with its gutters, or the whole picture.  Returns the count (lo / hi malloc'd; free them), -1 out of memory. */
+static int hd_art_boxes(const hd_art_entry *e, int axis, int k, int **lo, int **hi) {
+    int n, i, g = e->gutter;
+    if (e->kind == 1) n = axis ? e->rows : e->cols;
+    else if (e->kind == 2) n = e->nglyphs;
+    else n = 1;
+    if (n < 1) n = 1;
+    *lo = (int *)malloc((size_t)n * sizeof(int));
+    *hi = (int *)malloc((size_t)n * sizeof(int));
+    if (*lo == NULL || *hi == NULL) {
+        free(*lo);
+        free(*hi);
+        return -1;
+    }
+    for (i = 0; i < n; ++i) {
+        if (e->kind == 1) {
+            int stride = (axis ? e->ch : e->cw) * k + 2 * g;
+            (*lo)[i] = i * stride;
+            (*hi)[i] = (i + 1) * stride;
+        } else if (e->kind == 2 && e->nglyphs > 0) {
+            const hd_glyph *gl = &hd_glyphs[e->first_glyph + i];
+            int t0 = axis ? gl->ty : gl->tx, len = axis ? gl->ly1 - gl->ly0 : gl->lx1 - gl->lx0;
+            (*lo)[i] = t0 - g;
+            (*hi)[i] = t0 + len * k + g;
+        } else {
+            (*lo)[i] = 0;
+            (*hi)[i] = axis ? e->th : e->tw;
+        }
+    }
+    return n;
+}
+
+/* The tile grid for a picture bigger than `maxt` texels a side: NULL (and the reason logged) when it cannot be cut on
+   its boxes' edges -- one cell or glyph bigger than a tile, a whole picture, a BC3 file, or too many tiles. */
+static hd_art_tiles *hd_art_plan_tiles(const hd_art_entry *e, const char *name, int k, int maxt) {
+    hd_art_tiles *t = NULL;
+    int *lo = NULL, *hi = NULL, n, axis, len = lstrlenA(e->file);
+    const char *why = NULL;
+    if (len > 4 && lstrcmpiA(e->file + len - 4, ".dds") == 0) why = "it is a BC3 picture";
+    else if (e->kind == 0) why = "it is one whole picture, which cannot be cut without a seam";
+    if (why == NULL && (t = (hd_art_tiles *)calloc(1, sizeof *t)) != NULL) {
+        for (axis = 0; axis < 2; ++axis) {
+            n = hd_art_boxes(e, axis, k, &lo, &hi);
+            if (n < 0) break;
+            n = hd_tile_cuts(axis ? e->th : e->tw, maxt, lo, hi, n, axis ? t->cy : t->cx, HD_TILES_MAX);
+            free(lo);
+            free(hi);
+            if (n == 0) break;
+            if (axis) t->ny = n;
+            else t->nx = n;
+        }
+        if (t->nx > 0 && t->ny > 0) return t;
+        free(t);
+        why = "one of its cells or glyphs is bigger than a tile, or it needs too many tiles";
+    } else if (why == NULL) {
+        why = "out of memory";
+    }
+    hd_log("HD art for %s not used: it is %dx%d, bigger than one texture tile on this graphics card (%d), and it "
+           "cannot be cut into tiles (%s). Its original art is drawn.", name, e->tw, e->th, maxt, why);
+    return NULL;
+}
+
 /* The record's HD texture (a STATIC picture with packaged art): 1 made, 0 not (the original art is used). */
 static int hd_art_upload(hd_surf *s) {
     int idx, n;
@@ -275,16 +357,30 @@ static int hd_art_upload(hd_surf *s) {
     wchar_t wpath[MAX_PATH + 160];
     void *loaded, *argb;
     IDirect3DTexture9 *t = NULL;
-    int read_ok = 0;
+    hd_art_tiles *tiles = NULL;
+    int read_ok = 0, tile_max = (int)(hd_max_tex < HD_TILE_CAP ? hd_max_tex : HD_TILE_CAP);
     if (hd_narts == 0 || s->name[0] == 0) return 0;
+#if HD_DEBUG
+    {   /* test build only: a smaller tile (VVFP_HD_TILE), so a by-eye check sees tiles on art that fits one texture */
+        char v[16];
+        DWORD got = GetEnvironmentVariableA("VVFP_HD_TILE", v, sizeof v);
+        if (got > 0 && got < sizeof v && hd_art_int(v) >= 64 && hd_art_int(v) < tile_max) tile_max = hd_art_int(v);
+    }
+#endif
     if (s->art == 0) {
         idx = hd_art_find(s->name);
         s->art = idx < 0 ? -1 : idx + 1;
     }
     if (s->art < 0) return 0;
     e = &hd_arts[s->art - 1];
-    if (e->state < 0 || e->lw != s->w || e->lh != s->h || (unsigned int)e->tw > hd_max_tex ||
-        (unsigned int)e->th > hd_max_tex) {
+    if (e->state >= 0 && e->lw == s->w && e->lh == s->h && (e->tw > tile_max || e->th > tile_max)) {
+        /* bigger than a texture tile (the card's largest texture, at most HD_TILE_CAP): cut into tiles on its cells'
+           edges; when it cannot be, that picture keeps its original art (logged once) */
+        tiles = hd_art_plan_tiles(e, s->name, hd_scale, tile_max);
+        if (tiles == NULL) e->state = -1;
+    }
+    if (e->state < 0 || e->lw != s->w || e->lh != s->h) {
+        hd_art_tiles_free(tiles);
         s->art = -1;
         return 0;
     }
@@ -295,6 +391,7 @@ static int hd_art_upload(hd_surf *s) {
             HD_NOTE("HD art for %s not used: the game's file differs (%08X, the art's %08X)", s->name, fnv, e->fnv);
             hd_log("HD art for %s not used: the game's picture file is not the one the art was made from (another mod "
                    "changed it?). Its original art is drawn.", s->name);
+            hd_art_tiles_free(tiles);
             s->art = -1;
             return 0;
         }
@@ -318,14 +415,38 @@ static int hd_art_upload(hd_surf *s) {
         argb = hd_img.convert_format(loaded, HD_PIXELFORMAT_ARGB8888, 0);
         hd_img.free_surface(loaded);
         if (argb != NULL && HD_S_W(argb) == e->tw && HD_S_H(argb) == e->th) {
+            const unsigned char *px = (const unsigned char *)HD_S_PIXELS(argb);
+            int pitch = HD_S_PITCH(argb);
             read_ok = 1;
-            t = hd_art_make(e->tw, e->th, D3DFMT_A8R8G8B8, (const unsigned char *)HD_S_PIXELS(argb),
-                            HD_S_PITCH(argb), e->th);
-            bytes = (unsigned int)(e->tw * e->th * 4);
+            if (tiles == NULL) {
+                t = hd_art_make(e->tw, e->th, D3DFMT_A8R8G8B8, px, pitch, e->th);
+                bytes = (unsigned int)(e->tw * e->th * 4);
+            } else {   /* each tile its own texture, counted in the budget by its own size */
+                int ti, tj, ok = 1;
+                for (tj = 0; tj < tiles->ny && ok; ++tj) {
+                    for (ti = 0; ti < tiles->nx && ok; ++ti) {
+                        int x0 = tiles->cx[ti], y0 = tiles->cy[tj];
+                        int w = tiles->cx[ti + 1] - x0, h = tiles->cy[tj + 1] - y0;
+                        IDirect3DTexture9 *tt = hd_art_make(w, h, D3DFMT_A8R8G8B8, px + (size_t)y0 * pitch + (size_t)x0 * 4,
+                                                            pitch, h);
+                        tiles->tex[tj * tiles->nx + ti] = tt;
+                        if (tt == NULL) ok = 0;
+                        else bytes += (unsigned int)(w * h * 4);
+                    }
+                }
+                if (ok) {
+                    t = tiles->tex[0];
+                } else {
+                    hd_art_tiles_free(tiles);
+                    tiles = NULL;
+                    bytes = 0;
+                }
+            }
         }
         if (argb != NULL) hd_img.free_surface(argb);
     }
     if (t == NULL) {
+        hd_art_tiles_free(tiles);
         HD_NOTE("HD art %s could not be read or made", e->file);
         hd_log("HD art %s (%d x %d) could not be loaded (%s; %u MB of pictures in graphics memory). The original art is "
                "drawn for it this session.", e->file, e->tw, e->th, read_ok ? "no graphics memory for it" : "its file is missing or damaged",
@@ -335,9 +456,15 @@ static int hd_art_upload(hd_surf *s) {
         return 0;
     }
     s->tex = t;
+    s->tiles = tiles;
     s->tex_w = e->tw;
     s->tex_h = e->th;
     s->tex_k = hd_scale;
+    if (tiles != NULL && !e->tiles_logged) {
+        e->tiles_logged = 1;
+        hd_log("HD art for %s (%dx%d) is drawn from %d x %d tiles (this graphics card's tile: %d).", s->name, e->tw,
+               e->th, tiles->nx, tiles->ny, tile_max);
+    }
     HD_NOTE("HD art %s: %dx%d", s->name, e->tw, e->th);
     hd_reg_has_tex(&hd_reg, s, bytes);
     HD_COUNT(uploads);
@@ -345,29 +472,46 @@ static int hd_art_upload(hd_surf *s) {
 }
 
 /* A draw from a picture with HD art: the source rectangle split by the art's cells (grid) or glyphs, each piece
-   sampled from its own place in the texture (the gutters never read), drawn at its place in the destination. */
+   sampled from its own place in the texture (the gutters never read), drawn at its place in the destination.  A tiled
+   picture: each piece from the tile holding its cell or glyph (the cuts never go through one), in that tile's texels;
+   the sampler clamps at the tile's edges, and a cell's filtering reads only its own gutter there. */
 static void hd_art_draw(const hd_cmd *c, const hd_surf *s, int k, IDirect3DPixelShader9 *ps) {
     static const float none[4] = {0, 0, 0, 0};
     const hd_art_entry *e = &hd_arts[s->art - 1];
+    const hd_art_tiles *tl = (const hd_art_tiles *)s->tiles;
     int K = s->tex_k, g = e->gutter, n, i, cx0, cx1, cy0, cy1, cx, cy;
+    int cur = -1, tx0 = 0, ty0 = 0, tw = s->tex_w, th = s->tex_h;
     float sx = (float)c->dst.w / (float)c->srect.w, sy = (float)c->dst.h / (float)c->srect.h;
     int filter = (K == k && c->dst.w == c->srect.w && c->dst.h == c->srect.h) ? D3DTEXF_POINT : D3DTEXF_LINEAR;
-    hd_set_source(ps, (IDirect3DTexture9 *)s->tex, s->tex_w, s->tex_h, filter);
+    if (tl == NULL) hd_set_source(ps, (IDirect3DTexture9 *)s->tex, s->tex_w, s->tex_h, filter);
 #define HD_ART_PIECE(rx, ry, rw, rh, ox, oy)                                                                           \
     do {                                                                                                               \
         int ix0 = c->srect.x > (rx) ? c->srect.x : (rx), iy0 = c->srect.y > (ry) ? c->srect.y : (ry);                  \
         int ix1 = c->srect.x + c->srect.w < (rx) + (rw) ? c->srect.x + c->srect.w : (rx) + (rw);                      \
         int iy1 = c->srect.y + c->srect.h < (ry) + (rh) ? c->srect.y + c->srect.h : (ry) + (rh);                      \
         if (ix1 > ix0 && iy1 > iy0) {                                                                                  \
-            float u0 = (float)((ox) + (ix0 - (rx)) * K) / (float)s->tex_w;                                             \
-            float v0 = (float)((oy) + (iy0 - (ry)) * K) / (float)s->tex_h;                                             \
-            float u1 = (float)((ox) + (ix1 - (rx)) * K) / (float)s->tex_w;                                             \
-            float v1 = (float)((oy) + (iy1 - (ry)) * K) / (float)s->tex_h;                                             \
+            if (tl != NULL) {                                                                                          \
+                int ti = hd_tile_of(tl->cx, tl->nx, (ox)), tj = hd_tile_of(tl->cy, tl->ny, (oy));                      \
+                if (tj * tl->nx + ti != cur) {                                                                         \
+                    cur = tj * tl->nx + ti;                                                                            \
+                    tx0 = tl->cx[ti];                                                                                  \
+                    ty0 = tl->cy[tj];                                                                                  \
+                    tw = tl->cx[ti + 1] - tx0;                                                                         \
+                    th = tl->cy[tj + 1] - ty0;                                                                         \
+                    hd_set_source(ps, tl->tex[cur], tw, th, filter);                                                   \
+                }                                                                                                      \
+            }                                                                                                          \
+            {                                                                                                          \
+            float u0 = (float)((ox) - tx0 + (ix0 - (rx)) * K) / (float)tw;                                             \
+            float v0 = (float)((oy) - ty0 + (iy0 - (ry)) * K) / (float)th;                                             \
+            float u1 = (float)((ox) - tx0 + (ix1 - (rx)) * K) / (float)tw;                                             \
+            float v1 = (float)((oy) - ty0 + (iy1 - (ry)) * K) / (float)th;                                             \
             float dx0 = ((float)c->dst.x + (float)(ix0 - c->srect.x) * sx) * (float)k;                                 \
             float dy0 = ((float)c->dst.y + (float)(iy0 - c->srect.y) * sy) * (float)k;                                 \
             float dx1 = ((float)c->dst.x + (float)(ix1 - c->srect.x) * sx) * (float)k;                                 \
             float dy1 = ((float)c->dst.y + (float)(iy1 - c->srect.y) * sy) * (float)k;                                 \
             hd_quad(dx0, dy0, dx1, dy1, u0, v0, u1, v1, c->mod, c->tint, none, none);                                  \
+            }                                                                                                          \
         }                                                                                                              \
     } while (0)
     if (e->kind == 1) {   /* grid */

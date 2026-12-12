@@ -48,6 +48,7 @@ FORMAT = "vvfp-hd-art-listing"
 KINDS = {"whole": 0, "grid": 1, "glyphs": 2}
 BC3_MIN_LOGICAL = 512
 BC3_FOLDER = "bc3"
+MAX_TEXTURE = 16384     # D3D11's largest texture side; the renderer checks the card's own limit at load
 
 
 def fnv1a32(data: bytes) -> int:
@@ -234,10 +235,23 @@ def write_dds(png, dds: Path, png_sha256: str) -> float:
     return float(np.abs(bc3_decode(data, w, h) - rgba.astype(np.float32)).mean())
 
 
+def too_big(listing: dict) -> list[str]:
+    """The pictures whose texture is wider or taller than MAX_TEXTURE (D3D11's limit; many cards' D3D9 limit too).
+    The renderer draws such a picture from tiles of at most 8,192 cut on its cells' and glyphs' edges (a whole picture
+    cannot be cut: it keeps its original art, as does a sheet with a cell bigger than a tile)."""
+    return [f"{e['source']}: {e['texture_w']}x{e['texture_h']}" for e in listing["pictures"]
+            if e["texture_w"] > MAX_TEXTURE or e["texture_h"] > MAX_TEXTURE]
+
+
 def make_bc3(art: Path) -> dict:
-    """(Build time) the .dds of every big picture, made again only when its PNG changed."""
+    """(Build time) the .dds of every big picture, made again only when its PNG changed.  Warns (stderr) about any
+    texture over MAX_TEXTURE px."""
     art = Path(art)
     listing = read_listing(art)
+    for big in too_big(listing):
+        print(f"WARNING: {art}: {big} is over {MAX_TEXTURE} px; the renderer draws it from tiles cut on its cells' "
+              f"edges (a whole picture, or one cell bigger than a tile, keeps its original art), and a 32-bit game "
+              f"needs the room to decode it at once. Check it in the HD Graphics Log.", file=sys.stderr)
     made = kept = 0
     worst = 0.0
     for e in listing["pictures"]:
