@@ -101,12 +101,17 @@ How it combines with the rest of the tab (the owner, 2026-12-11: every picture s
 
 - **HD off:** exactly the released AI 4K Filter at its style and Strength.
 - **HD 2x/4x:** the HD renderer alone draws every frame (the filter's style and Strength are not used), shown with
-  the tab's fit choice (black bars or stretch, the same `Stretch=` key).
+  the tab's per-game fit (`upscaling_fits`: black bars or stretch, the same `Stretch=` key). As with the filter, the
+  fit's **Off** choice is grayed out while HD is on (HD always fills the window); a saved Off counts as black bars.
+- Integration with the Upscaling tab (PR #1001): the row packs into `upscaling_hd_frames[game]`; its scale goes to
+  `upscaling_companion_needed(filter_on, fit, hd_scale)` (also from `_upscaling_fit_only_ids`), so HD alone ships the
+  DLL; `HDScale=` is added in `sharp_picture_ini_text(game)` after the kit's `ini_text` (untouched); the tab's
+  preview reads `App._upscaling_preview_settings(game)`.
 - **Any HD failure** (no Direct3D 9Ex, a device or texture failure, a hook check that does not match the game): HD
   stops for the session and the filter, as set, draws from the next frame on. A picture with no HD art, or a changed
   one, is drawn from the game's own picture at k times, so nothing is ever missing.
-- HD needs the renderer's DLL installed: today that comes with the AI 4K Filter row; on the new Upscaling tab, HD on
-  also installs it (`upscaling_companion_needed(filter_on, fit, hd_scale)`).
+- HD needs the renderer's DLL installed: until #1001 merges that comes with the AI 4K Filter row; after it, HD on
+  also installs it.
 
 ## (d) How the patcher's own windows pick HD art
 
