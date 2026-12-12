@@ -3,7 +3,9 @@ game file is the one the art was made from; index.txt for the DLL)."""
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -12,10 +14,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-import numpy as np  # noqa: E402
 from PIL import Image  # noqa: E402
 
 import package_hd_art  # noqa: E402
+
+HAS_NUMPY = importlib.util.find_spec("numpy") is not None   # the BC3 encoder's (the build PC has it; CI does not)
 
 
 def _sha(data: bytes) -> str:
@@ -29,7 +32,6 @@ class PackageHdArtTests(unittest.TestCase):
         self.art, self.game, self.dest = base / "art", base / "game", base / "dest"
         (self.game / "Images").mkdir(parents=True)
         self.art.mkdir()
-        rng = np.random.default_rng(7)
         pictures = []
         for name, size, kind in (("bg.png", 512, "whole"), ("face.png", 16, "whole"), ("gone.png", 16, "whole"),
                                  ("modded.png", 16, "whole")):
@@ -38,7 +40,7 @@ class PackageHdArtTests(unittest.TestCase):
             if name != "gone.png":
                 (self.game / "Images" / name).write_bytes(b"a mod's picture" if name == "modded.png" else original)
             file = source.replace("/", "__") + ".png"
-            Image.fromarray(rng.integers(0, 256, (size * 2, size * 2, 4), dtype=np.uint8), "RGBA").save(self.art / file)
+            Image.frombytes("RGBA", (size * 2, size * 2), os.urandom(size * size * 16)).save(self.art / file)
             pictures.append({"file": file, "source": source, "source_sha256": _sha(original), "scale": 2,
                              "kind": kind, "logical_w": size, "logical_h": size, "texture_w": size * 2,
                              "texture_h": size * 2, "gutter": 0, "cell_w": size, "cell_h": size, "cols": 1, "rows": 1,
@@ -49,6 +51,7 @@ class PackageHdArtTests(unittest.TestCase):
     def tearDown(self) -> None:
         self._tmp.cleanup()
 
+    @unittest.skipUnless(HAS_NUMPY, "the BC3 encoder needs numpy")
     def test_bc3_made_once_and_records_its_png(self) -> None:
         self.assertEqual(package_hd_art.make_bc3(self.art)["made"], 1)
         dds = self.art / "bc3" / "Images__bg.png.dds"
@@ -60,6 +63,7 @@ class PackageHdArtTests(unittest.TestCase):
         self.assertEqual(shipped, {"listing.json", "bc3/Images__bg.png.dds", "Images__bg.png.png", "Images__face.png.png",
                                    "Images__gone.png.png", "Images__modded.png.png"})
 
+    @unittest.skipUnless(HAS_NUMPY, "the BC3 encoder needs numpy")
     def test_install_keeps_only_matching_pictures(self) -> None:
         package_hd_art.make_bc3(self.art)
         (self.dest).mkdir()
