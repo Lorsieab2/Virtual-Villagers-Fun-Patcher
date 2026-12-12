@@ -14,11 +14,18 @@
          paid_purchases.h's own path code and lands inside the test Documents; and "<real Documents>\LDW\<this
          exe's name>" is never made.
 
-   Writes nothing outside the test Documents.  Prints ALL PASSED and exits 0 when every check passes. */
+   Like every harness, it first points the whole process at a throwaway %TEMP% Documents (harness_ldw_tree.h, which
+   hot-patches four of the lookups itself); "Windows' own" Documents below is that one.  So the test DLL's redirect
+   is also seen going on over lookups another module of the process patched first, as the save folder companion
+   does in a game.
+
+   Writes nothing outside the test Documents and the throwaway one.  Prints ALL PASSED and exits 0 when every check
+   passes. */
 #include <windows.h>
 #include <shlobj.h>
 #include <stdio.h>
 #include <string.h>
+#include "../shared/harness_ldw_tree.h"
 #include "../shared/paid_purchases.h"
 
 typedef void(__stdcall *startup_fn)(int, unsigned int);
@@ -47,25 +54,6 @@ static int same_w(const wchar_t *a, const wchar_t *b) {
     return lstrcmpiW(a, b) == 0;
 }
 
-/* "<real Documents>\LDW\<this exe's name>", read before anything is redirected. */
-static void ldw_tree(const wchar_t *docs, wchar_t *out) {
-    wchar_t exe[MAX_PATH];
-    wchar_t *base, *dot;
-    GetModuleFileNameW(NULL, exe, MAX_PATH);
-    base = wcsrchr(exe, L'\\');
-    base = base != NULL ? base + 1 : exe;
-    dot = wcsrchr(base, L'.');
-    if (dot != NULL) {
-        *dot = L'\0';
-    }
-    _snwprintf(out, MAX_PATH, L"%ls\\LDW\\%ls", docs, base);
-    out[MAX_PATH - 1] = 0;
-}
-
-static int exists_w(const wchar_t *path) {
-    return GetFileAttributesW(path) != INVALID_FILE_ATTRIBUTES;
-}
-
 /* The path of an item ID list (freed here). */
 static int list_path(HMODULE shell, void *list, wchar_t *out) {
     path_from_list_fn from = (path_from_list_fn)(void *)GetProcAddress(shell, "SHGetPathFromIDListW");
@@ -77,12 +65,15 @@ static int list_path(HMODULE shell, void *list, wchar_t *out) {
 }
 
 int main(int argc, char **argv) {
-    wchar_t real_docs[MAX_PATH], real_tree[MAX_PATH], test_w[MAX_PATH], got[MAX_PATH];
+    wchar_t real_docs[MAX_PATH], test_w[MAX_PATH], got[MAX_PATH];
     char got_a[MAX_PATH], path[MAX_PATH];
+    unsigned char before[7];
+    const unsigned char *entry;
     HMODULE shell, dll;
     startup_fn startup;
     state_fn state;
-    int on, tree_before;
+    int on;
+    harness_ldw_tree_begin();
     if (argc < 3 || (strcmp(argv[2], "on") == 0 && argc < 4)) {
         printf("usage: hd_test_documents_harness <test dll> off | on <test Documents>\n");
         return 2;
@@ -90,11 +81,15 @@ int main(int argc, char **argv) {
     on = strcmp(argv[2], "on") == 0;
     shell = LoadLibraryW(L"shell32.dll");
     if (shell == NULL || FAILED(SHGetFolderPathW(NULL, CSIDL_PERSONAL, NULL, 0, real_docs))) {
-        printf("FAIL: the real Documents could not be read\n");
+        printf("FAIL: Documents could not be read\n");
         return 1;
     }
-    ldw_tree(real_docs, real_tree);
-    tree_before = exists_w(real_tree);
+    entry = (const unsigned char *)(void *)GetProcAddress(shell, "SHGetFolderPathA");
+    if (entry == NULL) {
+        printf("FAIL: shell32 has no SHGetFolderPathA\n");
+        return 1;
+    }
+    memcpy(before, entry - 5, 7);
     if (on) {
         SetEnvironmentVariableA("VVFP_TEST_DOCUMENTS", argv[3]);
         MultiByteToWideChar(CP_ACP, 0, argv[3], -1, test_w, MAX_PATH);
@@ -112,8 +107,7 @@ int main(int argc, char **argv) {
     startup(0, 0);      /* game 0: the picture's hooks are not put in; the redirect is, first */
     check(state() == on, on ? "the redirect is on" : "the redirect is off");
     if (!on) {
-        const unsigned char *f = (const unsigned char *)(void *)GetProcAddress(shell, "SHGetFolderPathA");
-        check(f != NULL && f[0] == 0x8B && f[1] == 0xFF, "shell32 untouched without VVFP_TEST_DOCUMENTS");
+        check(memcmp(entry - 5, before, 7) == 0, "shell32 untouched without VVFP_TEST_DOCUMENTS");
         check(SUCCEEDED(SHGetFolderPathW(NULL, CSIDL_PERSONAL, NULL, 0, got)) && same_w(got, real_docs),
               "Documents is Windows' own");
     } else {
@@ -171,7 +165,6 @@ int main(int argc, char **argv) {
         }
         printf("PATH %s\n", path);
     }
-    check(tree_before || !exists_w(real_tree), "nothing was made under the real Documents\\LDW");
     if (failures == 0) {
         printf("ALL PASSED\n");
         return 0;

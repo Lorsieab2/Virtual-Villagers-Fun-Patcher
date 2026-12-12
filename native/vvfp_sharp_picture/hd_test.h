@@ -143,32 +143,41 @@ static HMODULE hd_test_system_dll(const wchar_t *name) {
     return module != NULL ? module : LoadLibraryW(name);
 }
 
-/* "mov edi, edi" after five bytes of padding: an untouched hot-patch point. */
-static int hd_test_patchable(const unsigned char *f) {
+/* Where a call to the lookup at `f` goes on to once our jump is in, or NULL when `f` is neither an untouched
+   hot-patch point ("mov edi, edi" after five bytes of padding: on past it) nor one already hot-patched by another
+   module of this process (the save folder companion, a harness: "jmp $-5" after "jmp handler": on to that
+   handler, so that a lookup ours does not answer gets the answer it got before). */
+static void *hd_test_onward(const unsigned char *f) {
     int k;
-    if (f[0] != 0x8B || f[1] != 0xFF) {
-        return 0;
-    }
-    for (k = 1; k <= 5; ++k) {
-        if (f[-k] != 0xCC && f[-k] != 0x90) {
-            return 0;
+    if (f[0] == 0x8B && f[1] == 0xFF) {
+        for (k = 1; k <= 5; ++k) {
+            if (f[-k] != 0xCC && f[-k] != 0x90) {
+                return NULL;
+            }
         }
+        return (void *)(f + 2);
     }
-    return 1;
+    if (f[0] == 0xEB && f[1] == 0xF9 && f[-5] == 0xE9) {
+        return (void *)(f + *(const LONG *)(f - 4));
+    }
+    return NULL;
 }
 
-/* All eight or none: 1 when every lookup this Windows has answers the test folder. */
+/* All eight or none: 1 when every lookup this Windows has answers the test folder.  The seven bytes of each entry
+   are written by native/shared/install_sites.h, after every one is checked to hold what was read here. */
 static int hd_test_install(void) {
     static const char *const names[HD_TEST_HOOKS] = {
         "SHGetFolderPathA", "SHGetFolderPathW", "SHGetSpecialFolderPathA", "SHGetSpecialFolderPathW",
         "SHGetKnownFolderPath", "SHGetKnownFolderIDList", "SHGetSpecialFolderLocation", "SHGetFolderLocation",
     };
+    static unsigned char expect[HD_TEST_HOOKS][7];
+    static vvfp_site_write sites[HD_TEST_HOOKS];
     void *handlers[HD_TEST_HOOKS];
+    void *onward[HD_TEST_HOOKS];
     unsigned char *points[HD_TEST_HOOKS];
-    DWORD protection[HD_TEST_HOOKS];
     HMODULE shell = hd_test_system_dll(L"shell32.dll");
     HMODULE ole = hd_test_system_dll(L"ole32.dll");
-    int i, j;
+    int i, j, count = 0;
     handlers[0] = (void *)hd_test_folder_a;
     handlers[1] = (void *)hd_test_folder_w;
     handlers[2] = (void *)hd_test_special_a;
@@ -186,11 +195,13 @@ static int hd_test_install(void) {
         return 0;
     }
     for (i = 0; i < HD_TEST_HOOKS; ++i) {
+        onward[i] = NULL;
         points[i] = (unsigned char *)(void *)GetProcAddress(shell, names[i]);
         if (points[i] == NULL) {
             continue;              /* not on this Windows: nothing can call it */
         }
-        if (!hd_test_patchable(points[i])) {
+        onward[i] = hd_test_onward(points[i]);
+        if (onward[i] == NULL) {
             return 0;
         }
         for (j = 0; j < i; ++j) {
@@ -198,41 +209,22 @@ static int hd_test_install(void) {
                 return 0;
             }
         }
+        /* "jmp handler" in the padding, "jmp $-5" over the two-byte point */
+        memcpy(expect[count], points[i] - 5, 7);
+        vvfp_site_branch(&sites[count], (unsigned int)(UINT_PTR)(points[i] - 5), 7, expect[count], 0xE9, handlers[i]);
+        sites[count].bytes[5] = 0xEB;
+        sites[count].bytes[6] = 0xF9;
+        ++count;
     }
-    for (i = 0; i < HD_TEST_HOOKS; ++i) {
-        if (points[i] != NULL && !VirtualProtect(points[i] - 5, 7, PAGE_EXECUTE_READWRITE, &protection[i])) {
-            for (j = i - 1; j >= 0; --j) {
-                if (points[j] != NULL) {
-                    VirtualProtect(points[j] - 5, 7, protection[j], &protection[j]);
-                }
-            }
-            return 0;
-        }
-    }
-    hd_test_real_folder_a = (hd_test_folder_a_fn)(void *)(points[0] + 2);
-    hd_test_real_folder_w = (hd_test_folder_w_fn)(void *)(points[1] + 2);
-    hd_test_real_special_a = (hd_test_special_a_fn)(void *)(points[2] + 2);
-    hd_test_real_special_w = (hd_test_special_w_fn)(void *)(points[3] + 2);
-    hd_test_real_known_path = (hd_test_known_path_fn)(void *)(points[4] + 2);
-    hd_test_real_known_list = (hd_test_known_list_fn)(void *)(points[5] + 2);
-    hd_test_real_special_location = (hd_test_special_location_fn)(void *)(points[6] + 2);
-    hd_test_real_folder_location = (hd_test_folder_location_fn)(void *)(points[7] + 2);
-    for (i = 0; i < HD_TEST_HOOKS; ++i) {
-        unsigned char *f = points[i];
-        if (f == NULL) {
-            continue;
-        }
-        f[-5] = 0xE9;
-        *(LONG *)(f - 4) = (LONG)((unsigned char *)handlers[i] - f);
-        *(volatile WORD *)f = 0xF9EB;
-        FlushInstructionCache(GetCurrentProcess(), f - 5, 7);
-    }
-    for (i = HD_TEST_HOOKS - 1; i >= 0; --i) {
-        if (points[i] != NULL) {
-            VirtualProtect(points[i] - 5, 7, protection[i], &protection[i]);
-        }
-    }
-    return 1;
+    hd_test_real_folder_a = (hd_test_folder_a_fn)onward[0];
+    hd_test_real_folder_w = (hd_test_folder_w_fn)onward[1];
+    hd_test_real_special_a = (hd_test_special_a_fn)onward[2];
+    hd_test_real_special_w = (hd_test_special_w_fn)onward[3];
+    hd_test_real_known_path = (hd_test_known_path_fn)onward[4];
+    hd_test_real_known_list = (hd_test_known_list_fn)onward[5];
+    hd_test_real_special_location = (hd_test_special_location_fn)onward[6];
+    hd_test_real_folder_location = (hd_test_folder_location_fn)onward[7];
+    return count > 0 && vvfp_install_sites(sites, count);
 }
 
 /* First thing in VvfpStartup: with VVFP_TEST_DOCUMENTS set, every Documents lookup of the process answers it, or

@@ -382,7 +382,7 @@ class TheDll(unittest.TestCase):
             self.assertEqual({s.name.decode() for s in test.DIRECTORY_ENTRY_EXPORT.symbols if s.name},
                              {"VvfpStartup", "VvfpSharpPictureInstalled", "VvfpSharpPictureRect",
                               "VvfpHdOffscreen", "VvfpSharpPictureTestPicture", "VvfpSharpPictureTestUseModule",
-                              "VvfpSharpPictureTestHd"})
+                              "VvfpSharpPictureTestHd", "VvfpSharpPictureTestDocuments"})
 
     def test_the_source(self) -> None:
         text = SOURCE.read_text(encoding="utf-8")

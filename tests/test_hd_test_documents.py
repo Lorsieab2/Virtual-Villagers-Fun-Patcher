@@ -52,6 +52,11 @@ class TheSource(unittest.TestCase):
                 self.assertIn(f'"{name}"', text)
         self.assertNotIn("IMAGE_DIRECTORY_ENTRY_IMPORT", text, "never only one module's imports again")
         self.assertIn("ExitProcess(HD_TEST_DOCS_REFUSED)", text, "a redirect that cannot go in ends the run")
+        # all eight or none, written the one way every companion writes code
+        self.assertIn("vvfp_install_sites(sites, count)", text)
+        self.assertNotIn("PAGE_EXECUTE_READWRITE", text)
+        # a lookup another module patched first (the save folder companion) is gone on to, not refused
+        self.assertIn("f[0] == 0xEB && f[1] == 0xF9 && f[-5] == 0xE9", text)
 
     def test_first_thing_in_startup_and_only_in_the_test_build(self) -> None:
         source = (NATIVE / "vvfp_sharp_picture.c").read_text(encoding="utf-8")
