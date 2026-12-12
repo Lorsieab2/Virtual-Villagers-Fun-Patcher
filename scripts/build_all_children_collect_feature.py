@@ -8,7 +8,10 @@ THE CHANGE: "VVFP All Children Collect.dll" (native/vvfp_all_children_collect; i
 takes over the drop's call of the item job (A New Home, The Lost Children) or of the item dispatcher and three entries
 of the collectible manager's vtable (The Secret City, The Tree of Life, New Believers).  At the drop every child the
 game lets pick items is credited once by the game's own award; the others with empty hands run over and play the
-pick and carry, which removes and awards nothing.  tests/test_all_children_collect.py runs it by emulation.
+pick and carry, which removes and awards nothing.  The owner (2026-12-11): "the item itself should visually still be
+able to be picked up by children as normal (stock game)": the item stays until the dropped child's own pick takes
+it, and later drops on it are the game's own but pay a credited child nothing more.
+tests/test_all_children_collect.py runs it by emulation.
 
 One command after the DLL's source changes: this script builds it (scripts/build_vvfp_all_children_collect.ps1) and
 pins it by SHA-256 in all five rows.  --no-build pins what is already built.
@@ -80,41 +83,55 @@ COMMON_TAIL = (
 
 def description(game: int) -> str:
     return (
-        f"Drop one child on {ITEMS[game]} and every child gets one. At that moment the item leaves the island (only "
-        "that one) and each child the game lets pick things up (not an adult, not one holding a baby or being "
-        "carried) is credited once, exactly as if they had picked and delivered it: "
-        f"{CREDIT[game]}. Then every other child with empty hands runs over, bends down and carries it to the store, "
-        "as the game's own pickup looks; **that run is only for show**: they already have it, so if it is "
-        "interrupted nothing is lost, and finishing it adds nothing. A child already carrying something keeps its "
-        "own load and is credited too. Dropping a child on the next item does the same again. Dropping an adult "
-        "is the game's own pickup, unchanged." + EXTRA[game] + (CHEAT if game != 1 else "") + COMMON_TAIL
+        f"Drop one child on {ITEMS[game]} and every child gets one. At that moment each child the game lets pick "
+        "things up (not an adult, not one holding a baby or being carried) is credited once, exactly as if they had "
+        f"picked and delivered it: {CREDIT[game]}. **The item stays on the island as in the normal game**: the "
+        "child you dropped walks over, bends down and picks it up, and it disappears then; until then you can drop "
+        "another child on it as the game allows. Every other child with empty "
+        "hands runs over, bends down and carries one to the store, as the game's own pickup looks; **that run is "
+        "only for show**: they already have it, so if it is interrupted nothing is lost, and finishing it adds "
+        "nothing. **Each child is credited only once per item**: the dropped child's own delivery, a later drop on "
+        "the same item and a later pickup of it pay nothing more (a child who could not pick things up at the first "
+        "drop is the game's own). A child already carrying something keeps its own load and is credited too. "
+        "Dropping a child on the next item does the same again. Dropping an adult is the game's own pickup, "
+        "unchanged." + EXTRA[game] + VV2_RUN.get(game, "") + (CHEAT if game != 1 else "") + COMMON_TAIL
     )
 
 
-CHEAT = (" **With the VV1 Mushroom/Collectible Duplication Cheat also ticked, a dropped child takes the item at once, "
-         "so dropping more children on it does not multiply it** (every child already got one).")
+VV2_RUN = {2: (" When the dropped child picks the item up, the game stops one other child still on its way to it, as "
+               "it does when two children are dropped on one item; that child's run was only for show.")}
+CHEAT = (" **With the VV1 Mushroom/Collectible Duplication Cheat also ticked, more children dropped on the item each "
+         "pick it up, but it does not multiply** (every child already got one).")
 
 
 BEHAVIOR = {
-    1: ["The drop on the mushroom's map area 0x21 calls the job 0x444500 at 0x4251CC; that call goes to the "
-        "companion. The stock job runs for the dropped child; every step 0xE (job-step callbacks 42, the pick and "
-        "removal, and 0x20 / 0x21, the award) is taken out of its queue (record +0x44, 29 entries); the mushroom is "
-        "taken as callback 42 takes it (end time +0xACAC = 1, the map update 0x416380).",
+    1: ["The drop on the mushroom's map area 0x21 calls the job 0x444500 at 0x4251CC (its only caller); that call "
+        "goes to the companion. The stock job runs for the dropped child; its award steps (step 0xE, callback 0x20 "
+        "/ 0x21) are taken out of its queue (record +0x44, 29 entries) and its pick (step 0xE, callback 42: end time "
+        "+0xACAC = 1, the map update 0x416380) stays, so the mushroom leaves the island when the child picks it.",
         "Each child in use (+0x28), not in the hand (+0x2A), alive (+0x344 > 0), under 0x118 (+0x348) and not "
         "holding a baby (+0x358), the dropped child included, is credited once by the dispatcher 0x43A230 with "
-        "callback 0x20 (0x21 for the rare mushroom).",
-        "The others with empty hands (+0x3C = 0x13) get the job 0x444500, the same steps taken out, a walk (step 3, "
-        "speed 100) to the mushroom pushed in front (0x4399F0 mode 2) and the queue started again (0x43DEF0)."],
+        "callback 0x20 (0x21 for the rare mushroom). The mushroom (its top-left and end time) is remembered with "
+        "the children credited: a later drop on it gives a child it credited the job without its award steps, any "
+        "other child the stock job.",
+        "The others with empty hands (+0x3C = 0x13) get the job 0x444500, every step 0xE (pick and award) taken "
+        "out, a walk (step 3, speed 100) to the mushroom pushed in front (0x4399F0 mode 2) and the queue started "
+        "again (0x43DEF0)."],
     2: ["The drops on the map areas 0x2F / 0x30 call the mushroom job 0x45BCA0 (0x430CC9) and the collectible job "
-        "0x45BF10 (0x430D0A); those calls go to the companion. The job runs for the dropped child; every step 0x11 "
-        "calling the pick (0x3E, 0x3F) or the award (39, 40, 41) is taken out of its queue (record +0x4C, 49 "
-        "entries); the item [villagers+0xE574F4] is taken by the game's own removal 0x415280.",
+        "0x45BF10 (0x430D0A), their only callers; those calls go to the companion. The job runs for the dropped "
+        "child; its award step (step 0x11 calling 39, 40 or 41) is taken out of its queue (record +0x4C, 49 "
+        "entries) and its pick (step 0x11 calling 0x3E or 0x3F: the game's own removal 0x415280 of the item "
+        "[villagers+0xE574F4]) stays, so the item leaves the island when the child picks it.",
         "Each child in use (+0x30), alive (+0x52C > 0), +0x558 = 0, not holding a baby (+0x540) and under 0x118 "
         "(+0x530), the dropped child included, is credited once by the dispatcher 0x461B10 (41 a collectible, 39 a "
         "mushroom, 40 the golden mushroom), its carried field +0x44 set to the item's kind + 0x1E for that call as "
-        "the job's carry step sets it, and put back after.",
-        "The others with empty hands (+0x44 = 0x1A) get the job, the same steps taken out, a walk (step 3, speed "
-        "100) to the item pushed in front (0x449B70 mode 2) and the queue started again (0x44FBB0)."],
+        "the job's carry step sets it, and put back after. The item (its kind, place and end time +0x24) is "
+        "remembered with the children credited: a later drop on it gives a child it credited the job without its "
+        "award step, any other child the stock job.",
+        "The others with empty hands (+0x44 = 0x1A) get the job, its pick and award steps taken out, a walk (step 3, "
+        "speed 100) to the item pushed in front (0x449B70 mode 2) and the queue started again (0x44FBB0). The stock "
+        "pick then stops the first other child whose status is still the pick's, as for two children dropped on "
+        "one item: possibly one of these runs."],
 }
 LATER_NAMES = {3: "The Secret City", 4: "The Tree of Life", 5: "New Believers"}
 LATER = {
@@ -137,13 +154,16 @@ for _g, _d in LATER.items():
         f"The drop handler's call of the item dispatcher (0x{_site:X} -> 0x{_disp:X}) goes to the companion, and the "
         f"collectible manager's (0x{_d['manager']:X}) vtable entries vf0, vf1, vf2 at 0x{_vt:X} point at the "
         "companion, each calling the entry it held before (Fix Vanilla Bugs' Exact Pickups included).",
-        f"The dispatcher runs as stock; when the drop hit an item, the child is under 0x118 and the action is the "
-        f"pick ({_d['actions']}): the slot is removed (0x{_d['remove']:X}) and each child {_d['who']} is credited "
-        "once through the game's own vf1, given a zeroed adult stand-in whose feet are on a point of the item's "
-        f"delivery area (0x{_d['point']:X}, checked by 0x{_d['area_at']:X}); with no such point the drop is left "
-        "as stock.",
-        f"The dropped child and the others with empty hands ({_d['carried']} = -1) are marked: their vf0 removes "
-        "nothing and answers 1, their vf1 credits nothing and clears the mark. The others get the game's own pick "
+        f"The dispatcher runs as stock; when the drop hit an item (the slot whose reservation vf2 stamped), the "
+        f"child is under 0x118, the action is the pick ({_d['actions']}) and the slot is not one already credited: "
+        "the slot stays on the island and is remembered (id, end time +8, place) with the children credited; each "
+        f"child {_d['who']} is credited once through the game's own vf1, given a zeroed adult stand-in whose feet "
+        f"are on a point of the item's delivery area (0x{_d['point']:X}, checked by 0x{_d['area_at']:X}); with no "
+        "such point the drop is left as stock. A drop on a remembered slot still there is the game's own.",
+        "The dropped child's vf0 is the game's own and takes the item; its load, and the load of any credited child "
+        "later dropped on that item or taking it some other way, is marked paid: its vf1 credits nothing. "
+        f"The others with empty hands ({_d['carried']} = -1) are marked as runs: their vf0 removes nothing and "
+        "answers 1, their vf1 credits nothing and clears the mark. They get the game's own pick "
         f"action (0x{_d['act']:X}), a walk at speed 100 pushed in front (0x{_d['walk']:X}) and the queue started "
         f"again (0x{_d['start']:X}).",
     ]
@@ -152,8 +172,9 @@ NON_CHANGES = [
     "No executable byte is patched: the companion replaces the call(s) and vtable entries at run time, only after "
     "verifying every one and the first bytes of every routine it calls against the stock game; all are written or "
     "none.",
-    "Only the dropped-on item leaves the island; no other item is removed or added. Each child is credited exactly "
-    "once per drop, by the game's own award routine, with exactly what the stock pickup gives.",
+    "No item is taken off the island at the drop: the dropped-on item leaves it only by the game's own pick, as in "
+    "the normal game; no other item is removed or added. Each child is credited exactly once per item, by the "
+    "game's own award routine, with exactly what the stock pickup gives.",
     "Adults dropped on an item, and every pickup not started by a drop on a child, are the game's own. Reservations "
     "and a carrying child's own job are never touched; the runs use the game's own walk and router.",
     "Nothing is written to a save, a file or a villager record except through the game's own routines (and, in The "

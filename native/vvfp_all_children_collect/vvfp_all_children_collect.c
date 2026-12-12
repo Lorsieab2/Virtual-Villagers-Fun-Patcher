@@ -6,12 +6,20 @@
    "the running over and collecting it part is cosmetic but they already have it. incase they get interrupted it
    still counts when dropped".
 
+   The owner (2026-12-11): "when i drop a child onto a collectible in vv5 it disappears and i cant drop any other
+   child on it like normal."  "the item itself should visually still be able to be picked up by children as normal
+   (stock game)".
+
    WHAT IT DOES.  When the player drops a child on a mushroom or collectible and the game accepts the drop (its own
    test, its own job for that child), then, at that instant:
-     1. the item is taken off the island, exactly that one (the game's own removal);
+     1. the item stays on the island, as in the game: the dropped child's own pick (the game's, unchanged) takes it
+        when the child bends down, and while it is there more children can be dropped on it as the game allows;
      2. every child the game lets pick items -- the drop's own tests, below -- is credited with one of that item,
         exactly once, by the game's own award (food, Mushrooms Found, the collection piece or its tech points, the
-        tips, the golden mushroom's 100 food): the dropped child and every other;
+        tips, the golden mushroom's 100 food): the dropped child and every other.  The item is remembered with the
+        children it credited: the dropped child's own delivery, the load of any of them who picks that item later
+        (dropped on it again, or picking it up any other way) and a later drop on it pay nothing more, so it is never
+        counted twice.  A child that was not credited (one that only became able to pick since) is the game's own;
      3. every other such child whose hands are empty is given the game's own pick job for that item with a walk to
         the item's place in front of it (the game's own walk and router), so it runs over, bends down, carries it to
         the store and puts it down.  That job is cosmetic: its pick removes nothing and its delivery awards nothing,
@@ -22,43 +30,53 @@
 
    A New Home (one mushroom at a time, in the world: top-left +0xACA4/+0xACA8, end time +0xACAC (0 none, 1 taken),
    kind +0xACB0, 1 the rare one).  The drop on the mushroom's map area 0x21 calls the job 0x444500 (thiscall
-   (villagers, slot)) at 0x4251CC; that call comes here.  The job (stock) is run for the dropped child; then every
-   step 0xE (the job-step callbacks: 42 the pick and removal, 0x20 / 0x21 the award) is taken out of its queue
-   (record +0x44, 29 entries of 24 bytes; step 0 is empty); the mushroom is taken exactly as callback 42 takes it
-   (end time 1, the map update 0x416380 on [villagers+0x3E024]); and each child is credited by the dispatcher
-   0x43A230 (thiscall (villagers, slot, callback 0x20 + (kind != 0)): 8 or 45 food, Mushrooms Found, the food tip;
-   it reads neither the slot nor the place).  Who: in use (+0x28), not in the hand (+0x2A), alive (+0x344 > 0),
-   under 0x118 (+0x348), not holding a baby (+0x358): the drop's own tests.  The others with empty hands (+0x3C =
-   0x13) get the job 0x444500 too, the same steps 0xE taken out, a walk (step 3, speed 100) to the mushroom pushed
-   in front (0x4399F0 mode 2) and the queue started again (0x43DEF0).
+   (villagers, slot)) at 0x4251CC (the job's only caller); that call comes here.  The job (stock) is run for the
+   dropped child; its award steps (step 0xE, callback 0x20 / 0x21) are taken out of its queue (record +0x44, 29
+   entries of 24 bytes; step 0 is empty) and its pick (step 0xE, callback 42: end time 1 and the map update 0x416380)
+   is kept, so the mushroom goes when the child picks it; and each child is credited by the dispatcher 0x43A230
+   (thiscall (villagers, slot, callback 0x20 + (kind != 0)): 8 or 45 food, Mushrooms Found, the food tip; it reads
+   neither the slot nor the place).  The mushroom is known by its top-left and its end time (the clock + 0x3C at
+   0x423534, fixed while it is up).  A later drop on that mushroom: a child it credited gets the job without the award
+   steps, any other the stock job.  Who: in use (+0x28), not in the hand (+0x2A), alive (+0x344 > 0), under 0x118
+   (+0x348), not holding a baby (+0x358): the drop's own tests.  The others with empty hands (+0x3C = 0x13) get the
+   job 0x444500 too, every step 0xE (pick and award) taken out, a walk (step 3, speed 100) to the mushroom pushed in
+   front (0x4399F0 mode 2) and the queue started again (0x43DEF0).
 
    The Lost Children (one item at a time: [villagers+0xE574F4], active +0, x +4, y +8, kind +0x28: 0..0x2F a
    collectible, 0x30 / 0x31 a mushroom, 0x32 the Super-Secret Golden Mushroom's).  The drops on the map areas 0x2F /
-   0x30 call the mushroom job 0x45BCA0 (0x430CC9) and the collectible job 0x45BF10 (0x430D0A); those calls come here.
-   The job runs for the dropped child; every step 0x11 that calls the pick (0x3E, 0x3F) or the award (39, 40, 41)
-   is taken out of its queue (record +0x4C, 49 entries); the item is taken by the game's own removal 0x415280; each
-   child is credited by the dispatcher 0x461B10 (thiscall (villagers, slot, callback)) with its carried field
-   (+0x44) set to the item's kind + 0x1E for the call, as the job's own carry step sets it (the awards read it: the
-   golden mushroom's 100 food, the collectible's found flag), and put back after.  Who: in use (+0x30), alive
+   0x30 call the mushroom job 0x45BCA0 (0x430CC9) and the collectible job 0x45BF10 (0x430D0A), their only callers;
+   those calls come here.  The job runs for the dropped child; its award step (step 0x11 calling 39, 40 or 41) is
+   taken out of its queue (record +0x4C, 49 entries) and its pick (step 0x11 calling 0x3E or 0x3F: the game's own
+   removal 0x415280) is kept, so the item goes when the child picks it; each child is credited by the dispatcher
+   0x461B10 (thiscall (villagers, slot, callback)) with its carried field (+0x44) set to the item's kind + 0x1E for
+   the call, as the job's own carry step sets it (the awards read it: the golden mushroom's 100 food, the
+   collectible's found flag), and put back after.  The item is known by its kind, place and end time (+0x24, fixed
+   while it is up; the removal clears it).  A later drop on it: a
+   child it credited gets the job without the award step, any other the stock job.  Who: in use (+0x30), alive
    (+0x52C > 0), +0x558 = 0, not holding a baby (+0x540), under 0x118 (+0x530).  The others with empty hands (0x1A)
-   get the job, the same steps out, a walk (step 3, speed 100) in front (0x449B70 mode 2), the queue started again
-   (0x44FBB0).  With no pick step left, the stock pick's loop that stops every other child "Picking a mushroom"
-   never runs.
+   get the job, its pick and award steps out, a walk (step 3, speed 100) in front (0x449B70 mode 2), the queue started
+   again (0x44FBB0).  The stock pick then stops the first other child whose status is still "Picking a mushroom" (or
+   the collectible's), as it stops a second child dropped on one item: that may be one of the runs, which were only
+   for show.
 
    The Secret City, The Tree of Life, New Believers.  The collectible manager (VV3 0x58F428, VV4 0x4CC838, VV5
    0x4DBFC8; vtable VV3 0x482938, VV4 0x48C4D8, VV5 0x4974F8: vf0 the pickup, vf1 the award, vf2 the drop's hit
    test) is reached only through that vtable.  The drop handler's call of the item dispatcher (VV3 0x46991A ->
    0x42D2E0, VV4 0x441024 -> 0x4131A0, VV5 0x4441C9 -> 0x413660) comes here: the dispatcher runs (it asks vf2,
    clears the child's queue and starts the pick action, 0x2F / 0x30, 0x1E / 0x1F, 0x23 / 0x24); vf2 here notes the
-   slot the drop hit.  When it hit, the child is a child (age below 0x118) and the action is the pick (in The Tree of
-   Life a mushroom taken to the stew while that quest is on, action 0x90, is left to the game): the slot is
-   removed (VV3 0x42D520, VV4 0x4138C0, VV5 0x413CE0) and each child is credited through the game's own vf1, given
-   a stand-in record (zeroed, adult, its feet on a point of the item's delivery area found by the game's own map:
-   VV3 0x4202F0 / 0x4205B0, VV4 0x46C660 / 0x46C3F0, VV5 0x477B90 / 0x477840): vf1 reads nothing of a villager but
-   its feet.  The dropped child and every child given the cosmetic run are marked with the item's id (a child
-   already carrying something is credited only, its own load untouched); vf0 for a marked child with that id removes
-   nothing and answers 1 (the child carries the picture), vf1 for it credits nothing and clears the mark; the next
-   drop marks afresh.  Who: in use, not in the hand, alive, not nursing, under 0x118 (and New Believers: not a
+   slot the drop hit (the one whose reservation, +0x14 / +0x18, it stamped).  When it hit, the child is a child (age
+   below 0x118) and the action is the pick (in The Tree of Life a mushroom taken to the stew while that quest is on,
+   action 0x90, is left to the game), and the slot is not one this companion already credited: the slot stays, and
+   is remembered (its id and place) with the children credited; each child is credited through the game's own vf1,
+   given a stand-in record (zeroed, adult, its feet on a point of the item's delivery area found by the game's own
+   map: VV3 0x4202F0 / 0x4205B0, VV4 0x46C660 / 0x46C3F0, VV5 0x477B90 / 0x477840): vf1 reads nothing of a villager
+   but its feet.  Every child given the cosmetic run is marked with the item's id (a child already carrying something
+   is credited only, its own load untouched); vf0 for a marked child with that id removes nothing and answers 1 (the
+   child carries the picture), vf1 for it credits nothing and clears the mark.  The dropped child is not marked: its
+   vf0 is the game's own and takes the item.  Whenever the game's own vf0 takes a remembered slot for a child that
+   slot credited, that child's load is marked paid: its vf1 credits nothing.  A drop on a remembered slot still there
+   is the game's own (its reservation rules included).  A drop clears the dropped child's run mark; a pickup clears its
+   paid mark.  Who: in use, not in the hand, alive, not nursing, under 0x118 (and New Believers: not a
    Heathen, not on the healer's stretcher +0x1CE1; The Tree of Life: not a body +0x1CC7).  The others with empty
    hands get the game's own pick action (VV3 0x455570, VV4 0x45DEC0, VV5 0x465580), a walk (VV3 0x4611B0, VV4
    0x469050, VV5 0x4745A0, speed 100) pushed in front and the queue started again (VV3 0x461BF0, VV4 0x46A030, VV5
@@ -67,7 +85,8 @@
 
    SAFETY.  Every site and every routine called is checked against the stock bytes first (pins.inc), and all are
    written or none (native/shared/install_sites.h).  If no point of the delivery area is found, the drop is left
-   exactly as the game plays it.  Reservations are the game's own (only the dropped child's drop reserves).  Nothing
+   exactly as the game plays it.  Reservations are the game's own (only a dropped child's drop reserves).  No item is
+   ever taken off the island except by the game's own pick of a dropped child (or any pick the game makes).  Nothing
    is written to a save, a file or a villager record except through the game's own routines and, in The Lost
    Children, the carried field for the length of one award call.  No text, no debug output. */
 #include <windows.h>
@@ -122,19 +141,46 @@ static unsigned char *old_record(const old_game *g, unsigned char *array, int i)
     return array + (size_t)i * g->stride;
 }
 
-/* The pick and award steps out of a child's queue: A New Home every step 0xE (a job-step callback: in a pick job
-   only 42 and the award), The Lost Children step 0x11 with the pick or award callbacks.  The rest keep their
-   order; the queue's end is emptied. */
-static void old_strip(const old_game *g, unsigned char *array, int i) {
+/* An item this companion credited, with the children it credited (A New Home and The Lost Children: the one item
+   up; the later games: one per slot).  id -1: none. */
+typedef struct credited {
+    int id, x, y, when;
+    unsigned int who[AC_MAX / 32];
+} credited;
+
+static void credited_add(credited *c, int i) {
+    c->who[i >> 5] |= 1u << (i & 31);
+}
+
+static int credited_has(const credited *c, int i) {
+    return (int)(c->who[i >> 5] >> (i & 31)) & 1;
+}
+
+static void credited_set(credited *c, int id, int x, int y, int when) {
+    memset(c, 0, sizeof *c);
+    c->id = id;
+    c->x = x;
+    c->y = y;
+    c->when = when;
+}
+
+static credited g_old_item = { -1 };
+
+/* The award steps (pick 0: the dropped child, who picks the item itself) or the pick and award steps (pick 1: a
+   cosmetic run) out of a child's queue: A New Home step 0xE (a job-step callback: in a pick job only 42, the pick,
+   and 0x20 / 0x21, the award), The Lost Children step 0x11 with the pick (0x3E, 0x3F) or award (39, 40, 41)
+   callbacks.  The rest keep their order; the queue's end is emptied. */
+static void old_strip(const old_game *g, unsigned char *array, int i, int pick) {
     int *q = (int *)(old_record(g, array, i) + g->queue);
     unsigned int from, to = 0;
     for (from = 0; from < g->entries; ++from) {
         int *e = q + 6 * from;
         int drop;
         if (g == &OLD1) {
-            drop = e[0] == 0xE;
+            drop = e[0] == 0xE && (pick || e[5] == 0x20 || e[5] == 0x21);
         } else {
-            drop = e[0] == 0x11 && (e[5] == 0x3E || e[5] == 0x3F || e[5] == 39 || e[5] == 40 || e[5] == 41);
+            drop = e[0] == 0x11
+                   && ((pick && (e[5] == 0x3E || e[5] == 0x3F)) || e[5] == 39 || e[5] == 40 || e[5] == 41);
         }
         if (!drop) {
             if (to != from) {
@@ -151,7 +197,7 @@ static void old_strip(const old_game *g, unsigned char *array, int i) {
 /* The cosmetic run: the job, its pick and award out, a walk to the item in front, the queue started again. */
 static void old_run(const old_game *g, UINT_PTR job, unsigned char *array, int i, int x, int y) {
     ((tc1_fn)job)(array, NULL, i);
-    old_strip(g, array, i);
+    old_strip(g, array, i, 1);
     ((tc7_fn)g->push)(array, NULL, i, 3, x, y, 0, 2, AC_SPEED);
     ((tc1_fn)g->start)(array, NULL, i);
 }
@@ -166,28 +212,36 @@ static int vv1_collector(const unsigned char *r) {
 static int __fastcall vv1_job(void *self, void *edx, int slot) {
     unsigned char *array = (unsigned char *)self;
     unsigned char *world = *(unsigned char **)(array + 0x3E010);
-    int result, i, k = 0, callback, mx, my;
+    int result, i, k = 0, callback, x, y, when, kind;
     (void)edx;
     if (world == NULL || *(const int *)(world + 0xACAC) <= 1 || slot < 0 || slot >= AC_MAX) {
         return ((tc1_fn)0x444500u)(array, NULL, slot);          /* no mushroom up: the game's own */
     }
-    mx = *(const int *)(world + 0xACA4) + 25;
-    my = *(const int *)(world + 0xACA8) + 30;
-    callback = *(const int *)(world + 0xACB0) != 0 ? 0x21 : 0x20;
+    x = *(const int *)(world + 0xACA4);
+    y = *(const int *)(world + 0xACA8);
+    when = *(const int *)(world + 0xACAC);
+    kind = *(const int *)(world + 0xACB0);
+    callback = kind != 0 ? 0x21 : 0x20;
     result = ((tc1_fn)0x444500u)(array, NULL, slot);
-    old_strip(&OLD1, array, slot);
-    *(int *)(world + 0xACAC) = 1;                               /* as callback 42 takes it */
-    ((tc0_fn)0x416380u)(*(void **)(array + 0x3E024), NULL);
+    if (g_old_item.id == kind && g_old_item.x == x && g_old_item.y == y && g_old_item.when == when) {
+        if (credited_has(&g_old_item, slot)) {
+            old_strip(&OLD1, array, slot, 0);                   /* credited at the first drop: it only picks */
+        }
+        return result;
+    }
+    credited_set(&g_old_item, kind, x, y, when);
+    old_strip(&OLD1, array, slot, 0);                           /* its own pick (callback 42) takes the mushroom */
     for (i = 0; i < AC_MAX; ++i) {
         unsigned char *r = old_record(&OLD1, array, i);
         if (i != slot && vv1_collector(r) && *(const int *)(r + 0x3C) == 0x13) {
             int dx, dy;
             spread(k++, &dx, &dy);
-            old_run(&OLD1, 0x444500u, array, i, mx + dx, my + dy);
+            old_run(&OLD1, 0x444500u, array, i, x + 25 + dx, y + 30 + dy);
         }
     }
     for (i = 0; i < AC_MAX; ++i) {
         if (i == slot || vv1_collector(old_record(&OLD1, array, i))) {
+            credited_add(&g_old_item, i);
             ((tc2_fn)OLD1.dispatch)(array, NULL, i, callback);
         }
     }
@@ -202,30 +256,38 @@ static int vv2_collector(const unsigned char *r) {
 
 static int vv2_job(unsigned char *array, int slot, UINT_PTR job, int mushroom) {
     unsigned char *item = *(unsigned char **)(array + 0xE574F4u);
-    int result, i, k = 0, kind, callback, ix, iy;
+    int result, i, k = 0, kind, callback, x, y, when;
     if (item == NULL || item[0] == 0 || slot < 0 || slot >= AC_MAX
         || (*(const int *)(item + 0x28) >= 0x30) != mushroom) {
         return ((tc1_fn)job)(array, NULL, slot);
     }
     kind = *(const int *)(item + 0x28);
-    ix = *(const int *)(item + 4) + 20;
-    iy = *(const int *)(item + 8) + 10;
+    x = *(const int *)(item + 4);
+    y = *(const int *)(item + 8);
+    when = *(const int *)(item + 0x24);                         /* its end time, fixed while it is up */
     callback = !mushroom ? 41 : kind == 0x30 ? 39 : 40;
     result = ((tc1_fn)job)(array, NULL, slot);
-    old_strip(&OLD2, array, slot);
-    ((tc1_fn)0x415280u)(item, NULL, 1);
+    if (g_old_item.id == kind && g_old_item.x == x && g_old_item.y == y && g_old_item.when == when) {
+        if (credited_has(&g_old_item, slot)) {
+            old_strip(&OLD2, array, slot, 0);                   /* credited at the first drop: it only picks */
+        }
+        return result;
+    }
+    credited_set(&g_old_item, kind, x, y, when);
+    old_strip(&OLD2, array, slot, 0);                           /* its own pick (0x3E / 0x3F) takes the item */
     for (i = 0; i < AC_MAX; ++i) {
         unsigned char *r = old_record(&OLD2, array, i);
         if (i != slot && vv2_collector(r) && *(const int *)(r + 0x44) == 0x1A) {
             int dx, dy;
             spread(k++, &dx, &dy);
-            old_run(&OLD2, job, array, i, ix + dx, iy + dy);
+            old_run(&OLD2, job, array, i, x + 20 + dx, y + 10 + dy);
         }
     }
     for (i = 0; i < AC_MAX; ++i) {
         unsigned char *r = old_record(&OLD2, array, i);
         if (i == slot || vv2_collector(r)) {
             int carried = *(int *)(r + 0x44);
+            credited_add(&g_old_item, i);
             *(int *)(r + 0x44) = kind + 0x1E;
             ((tc2_fn)OLD2.dispatch)(array, NULL, i, callback);
             *(int *)(r + 0x44) = carried;
@@ -282,9 +344,14 @@ static unsigned char *g_records;
 static int g_count;
 
 static void *g_dropping;                 /* the child the dispatcher is asked about, else NULL */
-static int g_hit_slot, g_hit_id, g_hit_x, g_hit_y;
+static int g_hit_slot, g_hit_id, g_hit_x, g_hit_y, g_hit_when;
 
-static int g_mark[AC_MAX];               /* the id each credited child's cosmetic job carries; -1 none */
+#define AC_SLOTS 0x3E                    /* the most item slots a manager has (New Believers) */
+
+static int g_run[AC_MAX];                /* the id each credited child's cosmetic job carries; -1 none */
+static int g_paid[AC_MAX];               /* the id of a load the drop already credited; -1 none */
+static int g_claim[AC_MAX];              /* a credited child dropped on that item: its id until it picks; -1 none */
+static credited g_items[AC_SLOTS];       /* the items a drop credited, by slot */
 
 static unsigned char g_stand_in[0x3000]; /* the adult whose feet stand in the delivery area */
 
@@ -301,6 +368,13 @@ static int new_index(const void *villager) {
 
 static unsigned char *new_record(int i) {
     return g_records + (size_t)i * g_new->stride;
+}
+
+/* 1 while slot s still holds the credited item: up, its id, its end time (+8, fixed while it is up) and its place. */
+static int slot_holds(int s, const credited *c) {
+    const unsigned char *at = (const unsigned char *)g_new->manager + 4 + 0x1C * s;
+    return c->id != -1 && at[0] != 0 && *(const int *)(at + 4) == c->id && *(const int *)(at + 8) == c->when
+           && *(const int *)(at + 0xC) == c->x && *(const int *)(at + 0x10) == c->y;
 }
 
 static int new_collector(const unsigned char *r) {
@@ -380,8 +454,8 @@ static void new_run(unsigned char *r, const kind_range *kind, int id, int x, int
 /* The drop handler's call of the item dispatcher: thiscall (registry, villager), ret 4; al: an item took it. */
 static int __fastcall new_drop(void *registry, void *edx, int villager) {
     unsigned char *child = (unsigned char *)(UINT_PTR)villager;
-    unsigned char *slot;
     const kind_range *kind;
+    credited *c;
     int result, dropped, i, k = 0, id, px, py, credits;
     (void)edx;
     g_dropping = child;
@@ -389,29 +463,41 @@ static int __fastcall new_drop(void *registry, void *edx, int villager) {
     result = ((tc1_fn)g_new->dispatcher)(registry, NULL, villager);
     g_dropping = NULL;
     dropped = new_index(child);
-    if ((result & 0xFF) == 0 || g_hit_slot < 0 || dropped < 0
+    if ((result & 0xFF) != 0 && dropped >= 0) {
+        g_run[dropped] = -1;                                   /* the game gave it a new job: not a run any more */
+        g_claim[dropped] = -1;
+    }
+    if ((result & 0xFF) == 0 || g_hit_slot < 0 || g_hit_slot >= AC_SLOTS || dropped < 0
         || *(const int *)(child + g_new->age) >= AC_CHILD_AGE) {
         return result;
     }
     id = g_hit_id;
     kind = new_kind(id);
-    if (kind == NULL || *(const int *)(child + g_new->action) != kind->action || !delivery_point(kind, &px, &py)) {
-        return result;                                         /* The Tree of Life's stew quest, or no place */
+    if (kind == NULL || *(const int *)(child + g_new->action) != kind->action) {
+        return result;                                         /* The Tree of Life's stew quest */
     }
-    slot = (unsigned char *)g_new->manager + 4 + 0x1C * g_hit_slot;
-    if (slot[0] != 0 && *(const int *)(slot + 4) == id && *(const int *)(slot + 0xC) == g_hit_x
-        && *(const int *)(slot + 0x10) == g_hit_y) {
-        ((tc1_fn)g_new->remove)((void *)g_new->manager, NULL, g_hit_slot);
+    c = &g_items[g_hit_slot];
+    if (c->id == id && c->x == g_hit_x && c->y == g_hit_y && c->when == g_hit_when && slot_holds(g_hit_slot, c)) {
+        if (credited_has(c, dropped)) {
+            g_claim[dropped] = id;                             /* credited already: its own pick, its load unpaid */
+        }
+        return result;
     }
-    g_mark[dropped] = id;
+    if (!delivery_point(kind, &px, &py)) {
+        return result;                                         /* no place: the game's own */
+    }
+    credited_set(c, id, g_hit_x, g_hit_y, g_hit_when);
+    credited_add(c, dropped);
+    g_claim[dropped] = id;
     credits = 1;
     for (i = 0; i < g_count; ++i) {
         unsigned char *r = new_record(i);
         if (i != dropped && new_collector(r)) {
             ++credits;
+            credited_add(c, i);
             if (*(const int *)(r + g_new->carried) == -1) {
                 int dx, dy;
-                g_mark[i] = id;
+                g_run[i] = id;
                 spread(k++, &dx, &dy);
                 new_run(r, kind, id, g_hit_x + dx, g_hit_y + dy);
             }
@@ -423,46 +509,87 @@ static int __fastcall new_drop(void *registry, void *edx, int villager) {
     return result;
 }
 
-/* vf0, the pickup: a marked child's cosmetic pick removes nothing. */
+/* vf0, the pickup: a run's cosmetic pick removes nothing; the game's own pick by a credited child dropped on that
+   item, or of a credited item by a child it credited, marks the load paid. */
 static char __fastcall new_pick(void *mgr, void *edx, void *villager, int id) {
-    int i = new_index(villager);
+    int i = new_index(villager), s, n = g_new->slots < AC_SLOTS ? g_new->slots : AC_SLOTS;
+    unsigned char held[AC_SLOTS];
+    char result;
     (void)edx;
-    if (i >= 0 && g_mark[i] != -1) {
-        if (g_mark[i] == id) {
-            return 1;
+    if (i >= 0) {
+        g_paid[i] = g_claim[i] == id ? id : -1;                /* its item may be gone already (the cheat) */
+        g_claim[i] = -1;
+        if (g_run[i] != -1) {
+            if (g_run[i] == id) {
+                return 1;
+            }
+            g_run[i] = -1;
         }
-        g_mark[i] = -1;
     }
-    return ((vf0_fn)g_prev[0])(mgr, NULL, villager, id);
+    for (s = 0; s < n; ++s) {
+        held[s] = (unsigned char)(g_items[s].id == id && slot_holds(s, &g_items[s]));
+    }
+    result = ((vf0_fn)g_prev[0])(mgr, NULL, villager, id);
+    for (s = 0; s < n; ++s) {
+        if (held[s] && !slot_holds(s, &g_items[s])) {
+            if (i >= 0 && credited_has(&g_items[s], i)) {
+                g_paid[i] = id;
+            }
+            g_items[s].id = -1;
+        }
+    }
+    return result;
 }
 
-/* vf1, the award: a marked child's delivery (or dropped load) credits nothing; it was credited at the drop. */
+/* vf1, the award: a run's delivery (or dropped load), or a load the drop already credited, credits nothing. */
 static void __fastcall new_award(void *mgr, void *edx, void *villager, int id) {
     int i = new_index(villager);
     (void)edx;
-    if (i >= 0 && g_mark[i] == id) {
-        g_mark[i] = -1;
+    if (i >= 0 && (g_run[i] == id || g_paid[i] == id)) {
+        g_run[i] = -1;
+        g_paid[i] = -1;
         return;
     }
     ((vf1_fn)g_prev[1])(mgr, NULL, villager, id);
 }
 
-/* vf2, the drop's hit test: while the dispatcher is asked about a drop, the slot it took. */
+/* vf2, the drop's hit test: while the dispatcher is asked about a drop, the slot it took: the one whose reservation
+   it stamped, else (no stamp) the first within reach, as the hit test looks. */
 static int __fastcall new_hit(void *mgr, void *edx, void *villager, int x, int y) {
-    int result = ((vf2_fn)g_prev[2])(mgr, NULL, villager, x, y);
+    int stamp[AC_SLOTS][2];
+    int s, n = g_new->slots < AC_SLOTS ? g_new->slots : AC_SLOTS, result;
+    const unsigned char *items = (const unsigned char *)mgr + 4;
     (void)edx;
+    for (s = 0; s < n; ++s) {
+        stamp[s][0] = *(const int *)(items + 0x1C * s + 0x14);
+        stamp[s][1] = *(const int *)(items + 0x1C * s + 0x18);
+    }
+    result = ((vf2_fn)g_prev[2])(mgr, NULL, villager, x, y);
     if (villager == g_dropping && result != -1 && g_hit_slot < 0) {
-        int s, best = AC_REACH;
-        for (s = 0; s < g_new->slots; ++s) {
-            const unsigned char *at = (const unsigned char *)mgr + 4 + 0x1C * s;
+        int fallback = -1;
+        for (s = 0; s < n; ++s) {
+            const unsigned char *at = items + 0x1C * s;
             int dx = x - *(const int *)(at + 0xC), dy = y - *(const int *)(at + 0x10);
-            if (at[0] != 0 && *(const int *)(at + 4) == result && dx * dx + dy * dy < best) {
-                best = dx * dx + dy * dy;
-                g_hit_slot = s;
-                g_hit_id = result;
-                g_hit_x = *(const int *)(at + 0xC);
-                g_hit_y = *(const int *)(at + 0x10);
+            if (at[0] == 0 || *(const int *)(at + 4) != result || dx * dx + dy * dy >= AC_REACH) {
+                continue;
             }
+            if (*(const int *)(at + 0x14) != stamp[s][0] || *(const int *)(at + 0x18) != stamp[s][1]) {
+                g_hit_slot = s;
+                break;
+            }
+            if (fallback < 0) {
+                fallback = s;
+            }
+        }
+        if (g_hit_slot < 0) {
+            g_hit_slot = fallback;
+        }
+        if (g_hit_slot >= 0) {
+            const unsigned char *at = items + 0x1C * g_hit_slot;
+            g_hit_id = result;
+            g_hit_when = *(const int *)(at + 8);
+            g_hit_x = *(const int *)(at + 0xC);
+            g_hit_y = *(const int *)(at + 0x10);
         }
     }
     return result;
@@ -529,7 +656,12 @@ static int install_new(const new_game *g, const ac_pin *pins, int n, const unsig
     g_count = (int)(slots < AC_MAX ? slots : AC_MAX);
     g_new = g;
     for (e = 0; e < AC_MAX; ++e) {
-        g_mark[e] = -1;
+        g_run[e] = -1;
+        g_paid[e] = -1;
+        g_claim[e] = -1;
+    }
+    for (e = 0; e < AC_SLOTS; ++e) {
+        g_items[e].id = -1;
     }
     if (!vvfp_install_sites(sites, 4)) {
         g_new = NULL;
