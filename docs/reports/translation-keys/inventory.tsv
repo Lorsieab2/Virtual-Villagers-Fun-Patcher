@@ -1976,8 +1976,6 @@ vv1	vvfp.story/story_graph.cg_effect.s11	content	yes		 is now drawn with the oth
 vv1	vvfp.story/story_graph.cg_effect.s12	content	yes		 is drawn with their own look again.
 vv1	vvfp.village_solidarity/vvfp_village_solidarity.VS_SCORES.s0	content	yes		Village Solidarity: %d / 100
 vv1	vvfp.story/story_more_events.sm_fill_more.s0	key	yes		the island event content filters to allow it
-vv1	vvfp.story/story_procedural.pc_pick_fill.s0	key	yes		A new island event, put together each time from the collection's pieces.
-vv1	vvfp.story/story_procedural.pc_pick_fill.s1	key	yes		%s (varies)
 vv1	vvfp.story/story_collection.sc_read_manifest.s0	content	yes		A collection manifest is larger than its 1 MB limit: it was skipped.
 vv1	vvfp.story/story_collection.sc_scan_group.s0	content	yes		A collection manifest has more events than its limit: the rest were left out.
 vv1	vvfp.story/story_collection.sc_scan_group.s1	content	yes		The collection's list could not be made: not enough memory. Some events were left out.
@@ -1989,6 +1987,7 @@ vv1	vvfp.story/story_graph.cg_repair.s0	content	yes		  Repaired: %s (the builder
 vv1	vvfp.story/story_graph.cg_effect_on.s0	content	yes		 joined the tribe.
 vv1	vvfp.story/story_graph.cg_effect_on.s1	content	yes		 became a Heathen.
 vv1	vvfp.story/story_graph.cg_effect_on.s2	content	yes		's Faith grew.
+vv1	vvfp.story/story_graph.cg_effect_on.s8	content	yes		's Faith fell.
 vv1	vvfp.story/story_graph.cg_effect_on.s3	content	yes		's head look is now Young.
 vv1	vvfp.story/story_graph.cg_effect_on.s4	content	yes		 was cured.
 vv1	vvfp.story/story_graph.CG_AUTO_LINES.s109	content	yes		<R> no longer likes <W>.
@@ -2002,21 +2001,6 @@ vv1	vvfp.story/story_graph.cg_refusal.s12	content	yes		"%s" is kept out by the i
 vv1	vvfp.story/story_living.lv_pack_for.s0	content	yes		A living events pack is larger than its 256 MB limit or too small: its events were left out.
 vv1	vvfp.story/story_living.lv_pack_for.s1	content	yes		A living events pack could not be read: not enough memory.
 vv1	vvfp.story/story_living.lv_pack_for.s2	content	yes		A living events pack is damaged or of another version: its events were left out.
-vv1	vvfp.story/story_procedural.PC_NOTE_LABELS.s0	content	yes		Child death
-vv1	vvfp.story/story_procedural.PC_NOTE_LABELS.s1	content	yes		Pregnancy loss
-vv1	vvfp.story/story_procedural.PC_NOTE_LABELS.s2	content	yes		Serious injury
-vv1	vvfp.story/story_procedural.PC_NOTE_LABELS.s3	content	yes		Historical suffering
-vv1	vvfp.story/story_procedural.PC_NOTE_LABELS.s4	content	yes		Emotional distress
-vv1	vvfp.story/story_procedural.pc_load.s0	content	yes		The procedural events' pieces could not be read: not enough memory.
-vv1	vvfp.story/story_procedural.pc_load.s1	content	yes		A procedural events' pieces file could not be read (or is past 1 MB): skipped.
-vv1	vvfp.story/story_procedural.pc_load.s2	content	yes		A procedural events' pieces file is damaged or of another version: skipped.
-vv1	vvfp.story/story_procedural.pc_index.s0	content	yes		A procedural events' pieces file's name is not pieces-<letters, digits or _>.pcb: skipped.
-vv1	vvfp.story/story_procedural.pc_index.s1	content	yes		The procedural events' index could not grow: not enough memory. Some files were left out.
-vv1	vvfp.story/story_procedural.pc_write.s0	content	yes		Content note: 
-vv1	vvfp.story/story_procedural.pc_write.s1	content	yes		a%do%d
-vv1	vvfp.story/story_procedural.pc_arm_check.s0	content	yes		its pieces can not be read: install the patch again
-vv1	vvfp.story/story_procedural.pc_pick_fill.s2	content	yes		the village to have the villagers it needs
-vv1	vvfp.story/story_procedural.pc_pick_buy.s0	content	yes		it can not happen right now.
 vv1	vvfp.story/story_structures.ST_WHAT.s0	content	yes		Island Event Structures
 vv1	vvfp.story/story_traits.RS_KIND.s0	content	yes		Island Events
 vv1	vvfp.story/story_traits.rs_path.s0	content	yes		Island Event Story Traits - Save 
@@ -2082,6 +2066,7 @@ vv1	vvfp.story/story_graph_village.cg_tech_level.s0	content	yes		  Tech level (%
 vv1	vvfp.story/story_graph_village.cg_weather.s0	content	yes		  Weather: %s\n
 vv1	vvfp.story/story_graph_village.cg_village_ok.s0	content	yes		weather:
 vv1	vvfp.story/story_graph.CG_AUTO_LINES.s81	content	yes		<R>'s Faith rises by <N>.
+vv1	vvfp.story/story_graph.CG_AUTO_LINES.s134	content	yes		<R>'s Faith falls by <N>.
 vv1	vvfp.story/story_graph.CG_AUTO_LINES.s82	content	yes		The village gains 1 tech point.
 vv1	vvfp.story/story_graph.CG_AUTO_LINES.s83	content	yes		The village loses 1 tech point.
 vv1	vvfp.story/story_graph.CG_AUTO_LINES.s84	content	yes		<R> loses <N> skill in what <P> does best.
@@ -2113,7 +2098,6 @@ vv1	vvfp.story/story_graph_village.cg_good_words.s0	content	yes		tech point
 vv1	vvfp.story/story_graph_village.cg_good_words.s1	content	yes		cutting tool
 vv1	vvfp.story/story_graph_village.cg_good_words.s2	content	yes		cutting tools
 vv1	vvfp.story/story_collection.sc_index.s0	content	yes		A collection manifest's name is not <letters, digits or _>.lst: skipped.
-vv1	vvfp.story/story_procedural.pc_index.s2	content	yes		A procedural events' pieces file's name is not <letters, digits or _>.pcb: skipped.
 vv1	vvfp.story/story_graph.CG_AUTO_LINES.s116	content	yes		<R> gains <N> skill in what <H> does best.
 vv1	vvfp.story/story_graph.CG_AUTO_LINES.s117	content	yes		<R> loses <N> skill in what <H> does best.
 vv1	vvfp.more_island_events/adv_core.MIE_NOTE_ADVENTURER.s0	content	yes		Content note: Bereavement, Disappearance, Emotional distress
@@ -2301,7 +2285,18 @@ vv1	vvfp.story/story_revive.rv_details.s35	key	yes		as they were then (they may 
 vv1	vvfp.story/story_revive.rv_details.s36	key	yes		\r\nEvery detail was kept at their death: they come back with their own looks, family, parents, likes, dislikes, skills, job preference and titles, and what the patcher keeps for them. Only their age, health and what they were doing start fresh.\r\n
 vv1	vvfp.story/story_revive.rv_details.s37	key	yes		\r\nFrom the logs only: more than one kept record could be this villager, so none is used.\r\n
 vv1	vvfp.story/story_revive.rv_details.s38	key	yes		\r\nFrom the logs only: no complete record was kept (they left before v1.35.101, or Show Cause of Death and Epitaphs on Graves was off). What the logs do not say, the game picks.\r\n
+vv1	vvfp.story/story_revive.rv_details.s39	key	yes		Age when last seen at a save
+vv1	vvfp.story/story_revive.rv_details.s40	key	yes		Record: Unaccounted %d\r\nWhat: %s\r\n
+vv1	vvfp.story/story_revive.rv_details.s41	key	yes		\r\nKept from the last save they were in (%s): their name, sex, looks, family, parents, likes and dislikes exactly; their skills, job preference and titles as they were then (they may have grown since).\r\n
+vv1	vvfp.story/story_revive.rv_row_text.s8	key	yes		last seen at
 vv1	vvfp.story/story_revive.rv_role_age_note.s0	key	yes		 A puzzle Heathen (the Doctor, the Chief, the Masters, the Mommy) comes back at their role's own age, so the role works.
+vv1	vvfp.story/story_revive.rv_missed_note.s0	content	yes		\r\n\r\nSome of what the patcher keeps for them could not be written now (their head look, gender presentation, story traits, mask or custom title): every other detail is back. Set it again in Change Appearance or the Custom Island Event.
+vv1	vvfp.shared/skin_tone.VVFP_SKIN_LABEL_TEXT.s0	content	yes		Skin tone:
+vv1	vvfp.shared/skin_tone.VVFP_SKIN_RESET_TEXT.s0	content	yes		Reset to birth tone
+vv1	vvfp.shared/skin_tone.VVFP_SKIN_TITLE.s0	content	yes		Skin tone
+vv1	vvfp.shared/skin_tone.vvfp_skin_window_keep.s0	content	yes		The skin tone could not be kept: the patcher's file for this save could not be written. Nothing was changed.
+vv1	vvfp.shared/skin_tone.VVFP_SKIN_ALL_FAILED_TEXT.s0	content	yes		The skin tones could not be kept: the patcher's file for this save could not be written. Nothing was changed and no tech points have been deducted.
+vv1	vvfp.shared/skin_tone.VVFP_SKIN_ALL_FREE_TEXT.s0	content	yes		Change Appearance for All applied to every villager. Only skin tones changed, which is free: no tech points have been deducted.
 vv1	vvfp.story/story_revive.rv_missed_note.s1	key	yes		\r\n\r\nSome of what the patcher keeps for them could not be written now (their head look, gender presentation, skin tone, story traits, mask or custom title): every other detail is back. Set it again in Change Appearance or the Custom Island Event.
 vv1	vvfp.gui/rename_tribe.long_name_note	content	yes		Allowed. This name is longer than the game keeps in its save, so the save keeps a short form of it. The game shows the whole name only with "Render Unicode with In-Game Fonts" or "Use Unicode Font" patched in; otherwise it shows the short form (for example "Alexandria Montg...").
 vv1	vvfp.gui/difficulty_sliders.title	content	yes		Difficulty Sliders
@@ -2313,10 +2308,21 @@ vv1	vvfp.gui/difficulty_sliders.guide_2	content	yes		They are grouped by game, w
 vv1	vvfp.gui/difficulty_sliders.guide_3	content	yes		Each reads -10 to 10: 10 is 10 times, -10 a tenth, -2 half, and 1, the middle, the normal game. A number saved above 10 is 10.
 vv1	vvfp.gui/difficulty_sliders.guide_4	content	yes		One number is shared by every game that has the patch. Patch again after changing a slider.
 vv1	vvfp.gui/game_mechanics.minimum_detail	content	yes		Minimal Detail
-vv1	vvfp.shared/skin_tone.VVFP_SKIN_LABEL_TEXT.s0	content	yes		Skin tone:
-vv1	vvfp.shared/skin_tone.VVFP_SKIN_RESET_TEXT.s0	content	yes		Reset to birth tone
-vv1	vvfp.shared/skin_tone.VVFP_SKIN_TITLE.s0	content	yes		Skin tone
-vv1	vvfp.shared/skin_tone.vvfp_skin_window_keep.s0	content	yes		The skin tone could not be kept: the patcher's file for this save could not be written. Nothing was changed.
+vv1	vvfp.gui/upscaling.intro	content	yes		How each game's picture fills your window or screen, and how it is drawn. Each game has its own settings. Patch again after a change.
+vv1	vvfp.gui/upscaling.fit	content	yes		Picture size:
+vv1	vvfp.gui/upscaling.fit_off	content	yes		Off (the game keeps its own shape)
+vv1	vvfp.gui/upscaling.fit_stretch	content	yes		Stretch to Screen
+vv1	vvfp.gui/upscaling.filter	content	yes		AI 4K Filter (Sharp Full Screen Picture)
+vv1	vvfp.gui/upscaling.filter_note	content	yes		With the filter on, Off keeps the picture's shape with black bars at the sides; Stretch to Screen fills the whole screen.
+vv1	vvfp.gui/picture.strength	content	yes		Strength: lower keeps the original pixel art; higher is smoother (more AI look)
+vv1	vvfp.gui/picture.style_ai_4k	content	yes		AI 4K Filter: The game's picture redrawn sharp and smooth by the AI 4K Filter as you play (the default).
+vv1	vvfp.gui/picture.style_pixel_sharp	content	yes		Pixel-Sharp: Each game pixel a crisp square block, only the seams softened: the original art, big.
+vv1	vvfp.gui/picture.preview_label	content	yes		Preview: what the game will look like with these settings
+vv1	vvfp.gui/picture.preview_zoom_1x	content	yes		1x
+vv1	vvfp.gui/picture.preview_zoom_2x	content	yes		2x
+vv1	vvfp.gui/picture.preview_note_fallback	content	yes		The game's pictures could not be read (choose its vanilla folder), so a test picture is shown.
+vv1	vvfp.gui/picture.preview_note_slow	content	yes		A smaller preview: this Python has no numpy (pip install numpy for a bigger one).
+vv1	vvfp.gui/picture.preview_error	content	yes		The preview could not be drawn: {error}
 vv2	vvfp.appearance/appearance_extras.vvfp_ax_reset_all_ask.s0	content	yes		Original look not known for any villager. Nothing was changed.
 vv2	vvfp.appearance/appearance_extras.vvfp_ax_reset_all_ask.s1	content	yes		OK will put %d %s back to the original head, body and mask, with head look Auto, and then apply anything else chosen here.
 vv2	vvfp.appearance/appearance_extras.vvfp_ax_reset_all_ask.s2	content	yes		villager
@@ -4726,8 +4732,6 @@ vv2	vvfp.story/story_graph.cg_effect.s11	content	yes		 is now drawn with the oth
 vv2	vvfp.story/story_graph.cg_effect.s12	content	yes		 is drawn with their own look again.
 vv2	vvfp.village_solidarity/vvfp_village_solidarity.VS_SCORES.s0	content	yes		Village Solidarity: %d / 100
 vv2	vvfp.story/story_more_events.sm_fill_more.s0	key	yes		the island event content filters to allow it
-vv2	vvfp.story/story_procedural.pc_pick_fill.s0	key	yes		A new island event, put together each time from the collection's pieces.
-vv2	vvfp.story/story_procedural.pc_pick_fill.s1	key	yes		%s (varies)
 vv2	vvfp.story/story_collection.sc_read_manifest.s0	content	yes		A collection manifest is larger than its 1 MB limit: it was skipped.
 vv2	vvfp.story/story_collection.sc_scan_group.s0	content	yes		A collection manifest has more events than its limit: the rest were left out.
 vv2	vvfp.story/story_collection.sc_scan_group.s1	content	yes		The collection's list could not be made: not enough memory. Some events were left out.
@@ -4739,6 +4743,7 @@ vv2	vvfp.story/story_graph.cg_repair.s0	content	yes		  Repaired: %s (the builder
 vv2	vvfp.story/story_graph.cg_effect_on.s0	content	yes		 joined the tribe.
 vv2	vvfp.story/story_graph.cg_effect_on.s1	content	yes		 became a Heathen.
 vv2	vvfp.story/story_graph.cg_effect_on.s2	content	yes		's Faith grew.
+vv2	vvfp.story/story_graph.cg_effect_on.s8	content	yes		's Faith fell.
 vv2	vvfp.story/story_graph.cg_effect_on.s3	content	yes		's head look is now Young.
 vv2	vvfp.story/story_graph.cg_effect_on.s4	content	yes		 was cured.
 vv2	vvfp.story/story_graph.CG_AUTO_LINES.s109	content	yes		<R> no longer likes <W>.
@@ -4752,21 +4757,6 @@ vv2	vvfp.story/story_graph.cg_refusal.s12	content	yes		"%s" is kept out by the i
 vv2	vvfp.story/story_living.lv_pack_for.s0	content	yes		A living events pack is larger than its 256 MB limit or too small: its events were left out.
 vv2	vvfp.story/story_living.lv_pack_for.s1	content	yes		A living events pack could not be read: not enough memory.
 vv2	vvfp.story/story_living.lv_pack_for.s2	content	yes		A living events pack is damaged or of another version: its events were left out.
-vv2	vvfp.story/story_procedural.PC_NOTE_LABELS.s0	content	yes		Child death
-vv2	vvfp.story/story_procedural.PC_NOTE_LABELS.s1	content	yes		Pregnancy loss
-vv2	vvfp.story/story_procedural.PC_NOTE_LABELS.s2	content	yes		Serious injury
-vv2	vvfp.story/story_procedural.PC_NOTE_LABELS.s3	content	yes		Historical suffering
-vv2	vvfp.story/story_procedural.PC_NOTE_LABELS.s4	content	yes		Emotional distress
-vv2	vvfp.story/story_procedural.pc_load.s0	content	yes		The procedural events' pieces could not be read: not enough memory.
-vv2	vvfp.story/story_procedural.pc_load.s1	content	yes		A procedural events' pieces file could not be read (or is past 1 MB): skipped.
-vv2	vvfp.story/story_procedural.pc_load.s2	content	yes		A procedural events' pieces file is damaged or of another version: skipped.
-vv2	vvfp.story/story_procedural.pc_index.s0	content	yes		A procedural events' pieces file's name is not pieces-<letters, digits or _>.pcb: skipped.
-vv2	vvfp.story/story_procedural.pc_index.s1	content	yes		The procedural events' index could not grow: not enough memory. Some files were left out.
-vv2	vvfp.story/story_procedural.pc_write.s0	content	yes		Content note: 
-vv2	vvfp.story/story_procedural.pc_write.s1	content	yes		a%do%d
-vv2	vvfp.story/story_procedural.pc_arm_check.s0	content	yes		its pieces can not be read: install the patch again
-vv2	vvfp.story/story_procedural.pc_pick_fill.s2	content	yes		the village to have the villagers it needs
-vv2	vvfp.story/story_procedural.pc_pick_buy.s0	content	yes		it can not happen right now.
 vv2	vvfp.story/story_structures.ST_WHAT.s0	content	yes		Island Event Structures
 vv2	vvfp.story/story_traits.RS_KIND.s0	content	yes		Island Events
 vv2	vvfp.story/story_traits.rs_path.s0	content	yes		Island Event Story Traits - Save 
@@ -4832,6 +4822,7 @@ vv2	vvfp.story/story_graph_village.cg_tech_level.s0	content	yes		  Tech level (%
 vv2	vvfp.story/story_graph_village.cg_weather.s0	content	yes		  Weather: %s\n
 vv2	vvfp.story/story_graph_village.cg_village_ok.s0	content	yes		weather:
 vv2	vvfp.story/story_graph.CG_AUTO_LINES.s81	content	yes		<R>'s Faith rises by <N>.
+vv2	vvfp.story/story_graph.CG_AUTO_LINES.s134	content	yes		<R>'s Faith falls by <N>.
 vv2	vvfp.story/story_graph.CG_AUTO_LINES.s82	content	yes		The village gains 1 tech point.
 vv2	vvfp.story/story_graph.CG_AUTO_LINES.s83	content	yes		The village loses 1 tech point.
 vv2	vvfp.story/story_graph.CG_AUTO_LINES.s84	content	yes		<R> loses <N> skill in what <P> does best.
@@ -4863,7 +4854,6 @@ vv2	vvfp.story/story_graph_village.cg_good_words.s0	content	yes		tech point
 vv2	vvfp.story/story_graph_village.cg_good_words.s1	content	yes		cutting tool
 vv2	vvfp.story/story_graph_village.cg_good_words.s2	content	yes		cutting tools
 vv2	vvfp.story/story_collection.sc_index.s0	content	yes		A collection manifest's name is not <letters, digits or _>.lst: skipped.
-vv2	vvfp.story/story_procedural.pc_index.s2	content	yes		A procedural events' pieces file's name is not <letters, digits or _>.pcb: skipped.
 vv2	vvfp.story/story_graph.CG_AUTO_LINES.s116	content	yes		<R> gains <N> skill in what <H> does best.
 vv2	vvfp.story/story_graph.CG_AUTO_LINES.s117	content	yes		<R> loses <N> skill in what <H> does best.
 vv2	vvfp.more_island_events/adv_core.MIE_NOTE_ADVENTURER.s0	content	yes		Content note: Bereavement, Disappearance, Emotional distress
@@ -5049,7 +5039,18 @@ vv2	vvfp.story/story_revive.rv_details.s35	key	yes		as they were then (they may 
 vv2	vvfp.story/story_revive.rv_details.s36	key	yes		\r\nEvery detail was kept at their death: they come back with their own looks, family, parents, likes, dislikes, skills, job preference and titles, and what the patcher keeps for them. Only their age, health and what they were doing start fresh.\r\n
 vv2	vvfp.story/story_revive.rv_details.s37	key	yes		\r\nFrom the logs only: more than one kept record could be this villager, so none is used.\r\n
 vv2	vvfp.story/story_revive.rv_details.s38	key	yes		\r\nFrom the logs only: no complete record was kept (they left before v1.35.101, or Show Cause of Death and Epitaphs on Graves was off). What the logs do not say, the game picks.\r\n
+vv2	vvfp.story/story_revive.rv_details.s39	key	yes		Age when last seen at a save
+vv2	vvfp.story/story_revive.rv_details.s40	key	yes		Record: Unaccounted %d\r\nWhat: %s\r\n
+vv2	vvfp.story/story_revive.rv_details.s41	key	yes		\r\nKept from the last save they were in (%s): their name, sex, looks, family, parents, likes and dislikes exactly; their skills, job preference and titles as they were then (they may have grown since).\r\n
+vv2	vvfp.story/story_revive.rv_row_text.s8	key	yes		last seen at
 vv2	vvfp.story/story_revive.rv_role_age_note.s0	key	yes		 A puzzle Heathen (the Doctor, the Chief, the Masters, the Mommy) comes back at their role's own age, so the role works.
+vv2	vvfp.story/story_revive.rv_missed_note.s0	content	yes		\r\n\r\nSome of what the patcher keeps for them could not be written now (their head look, gender presentation, story traits, mask or custom title): every other detail is back. Set it again in Change Appearance or the Custom Island Event.
+vv2	vvfp.shared/skin_tone.VVFP_SKIN_LABEL_TEXT.s0	content	yes		Skin tone:
+vv2	vvfp.shared/skin_tone.VVFP_SKIN_RESET_TEXT.s0	content	yes		Reset to birth tone
+vv2	vvfp.shared/skin_tone.VVFP_SKIN_TITLE.s0	content	yes		Skin tone
+vv2	vvfp.shared/skin_tone.vvfp_skin_window_keep.s0	content	yes		The skin tone could not be kept: the patcher's file for this save could not be written. Nothing was changed.
+vv2	vvfp.shared/skin_tone.VVFP_SKIN_ALL_FAILED_TEXT.s0	content	yes		The skin tones could not be kept: the patcher's file for this save could not be written. Nothing was changed and no tech points have been deducted.
+vv2	vvfp.shared/skin_tone.VVFP_SKIN_ALL_FREE_TEXT.s0	content	yes		Change Appearance for All applied to every villager. Only skin tones changed, which is free: no tech points have been deducted.
 vv2	vvfp.story/story_revive.rv_missed_note.s1	key	yes		\r\n\r\nSome of what the patcher keeps for them could not be written now (their head look, gender presentation, skin tone, story traits, mask or custom title): every other detail is back. Set it again in Change Appearance or the Custom Island Event.
 vv2	vvfp.gui/rename_tribe.long_name_note	content	yes		Allowed. This name is longer than the game keeps in its save, so the save keeps a short form of it. The game shows the whole name only with "Render Unicode with In-Game Fonts" or "Use Unicode Font" patched in; otherwise it shows the short form (for example "Alexandria Montg...").
 vv2	vvfp.gui/difficulty_sliders.title	content	yes		Difficulty Sliders
@@ -5061,10 +5062,21 @@ vv2	vvfp.gui/difficulty_sliders.guide_2	content	yes		They are grouped by game, w
 vv2	vvfp.gui/difficulty_sliders.guide_3	content	yes		Each reads -10 to 10: 10 is 10 times, -10 a tenth, -2 half, and 1, the middle, the normal game. A number saved above 10 is 10.
 vv2	vvfp.gui/difficulty_sliders.guide_4	content	yes		One number is shared by every game that has the patch. Patch again after changing a slider.
 vv2	vvfp.gui/game_mechanics.minimum_detail	content	yes		Minimal Detail
-vv2	vvfp.shared/skin_tone.VVFP_SKIN_LABEL_TEXT.s0	content	yes		Skin tone:
-vv2	vvfp.shared/skin_tone.VVFP_SKIN_RESET_TEXT.s0	content	yes		Reset to birth tone
-vv2	vvfp.shared/skin_tone.VVFP_SKIN_TITLE.s0	content	yes		Skin tone
-vv2	vvfp.shared/skin_tone.vvfp_skin_window_keep.s0	content	yes		The skin tone could not be kept: the patcher's file for this save could not be written. Nothing was changed.
+vv2	vvfp.gui/upscaling.intro	content	yes		How each game's picture fills your window or screen, and how it is drawn. Each game has its own settings. Patch again after a change.
+vv2	vvfp.gui/upscaling.fit	content	yes		Picture size:
+vv2	vvfp.gui/upscaling.fit_off	content	yes		Off (the game keeps its own shape)
+vv2	vvfp.gui/upscaling.fit_stretch	content	yes		Stretch to Screen
+vv2	vvfp.gui/upscaling.filter	content	yes		AI 4K Filter (Sharp Full Screen Picture)
+vv2	vvfp.gui/upscaling.filter_note	content	yes		With the filter on, Off keeps the picture's shape with black bars at the sides; Stretch to Screen fills the whole screen.
+vv2	vvfp.gui/picture.strength	content	yes		Strength: lower keeps the original pixel art; higher is smoother (more AI look)
+vv2	vvfp.gui/picture.style_ai_4k	content	yes		AI 4K Filter: The game's picture redrawn sharp and smooth by the AI 4K Filter as you play (the default).
+vv2	vvfp.gui/picture.style_pixel_sharp	content	yes		Pixel-Sharp: Each game pixel a crisp square block, only the seams softened: the original art, big.
+vv2	vvfp.gui/picture.preview_label	content	yes		Preview: what the game will look like with these settings
+vv2	vvfp.gui/picture.preview_zoom_1x	content	yes		1x
+vv2	vvfp.gui/picture.preview_zoom_2x	content	yes		2x
+vv2	vvfp.gui/picture.preview_note_fallback	content	yes		The game's pictures could not be read (choose its vanilla folder), so a test picture is shown.
+vv2	vvfp.gui/picture.preview_note_slow	content	yes		A smaller preview: this Python has no numpy (pip install numpy for a bigger one).
+vv2	vvfp.gui/picture.preview_error	content	yes		The preview could not be drawn: {error}
 vv3	vvfp.appearance/appearance_extras.vvfp_ax_reset_all_ask.s0	content	yes		Original look not known for any villager. Nothing was changed.
 vv3	vvfp.appearance/appearance_extras.vvfp_ax_reset_all_ask.s1	content	yes		OK will put %d %s back to the original head, body and mask, with head look Auto, and then apply anything else chosen here.
 vv3	vvfp.appearance/appearance_extras.vvfp_ax_reset_all_ask.s2	content	yes		villager
@@ -7271,8 +7283,6 @@ vv3	vvfp.story/story_graph.cg_effect.s11	content	yes		 is now drawn with the oth
 vv3	vvfp.story/story_graph.cg_effect.s12	content	yes		 is drawn with their own look again.
 vv3	vvfp.village_solidarity/vvfp_village_solidarity.VS_SCORES.s0	content	yes		Village Solidarity: %d / 100
 vv3	vvfp.story/story_more_events.sm_fill_more.s0	key	yes		the island event content filters to allow it
-vv3	vvfp.story/story_procedural.pc_pick_fill.s0	key	yes		A new island event, put together each time from the collection's pieces.
-vv3	vvfp.story/story_procedural.pc_pick_fill.s1	key	yes		%s (varies)
 vv3	vvfp.story/story_collection.sc_read_manifest.s0	content	yes		A collection manifest is larger than its 1 MB limit: it was skipped.
 vv3	vvfp.story/story_collection.sc_scan_group.s0	content	yes		A collection manifest has more events than its limit: the rest were left out.
 vv3	vvfp.story/story_collection.sc_scan_group.s1	content	yes		The collection's list could not be made: not enough memory. Some events were left out.
@@ -7284,6 +7294,7 @@ vv3	vvfp.story/story_graph.cg_repair.s0	content	yes		  Repaired: %s (the builder
 vv3	vvfp.story/story_graph.cg_effect_on.s0	content	yes		 joined the tribe.
 vv3	vvfp.story/story_graph.cg_effect_on.s1	content	yes		 became a Heathen.
 vv3	vvfp.story/story_graph.cg_effect_on.s2	content	yes		's Faith grew.
+vv3	vvfp.story/story_graph.cg_effect_on.s8	content	yes		's Faith fell.
 vv3	vvfp.story/story_graph.cg_effect_on.s3	content	yes		's head look is now Young.
 vv3	vvfp.story/story_graph.cg_effect_on.s4	content	yes		 was cured.
 vv3	vvfp.story/story_graph.CG_AUTO_LINES.s109	content	yes		<R> no longer likes <W>.
@@ -7297,21 +7308,6 @@ vv3	vvfp.story/story_graph.cg_refusal.s12	content	yes		"%s" is kept out by the i
 vv3	vvfp.story/story_living.lv_pack_for.s0	content	yes		A living events pack is larger than its 256 MB limit or too small: its events were left out.
 vv3	vvfp.story/story_living.lv_pack_for.s1	content	yes		A living events pack could not be read: not enough memory.
 vv3	vvfp.story/story_living.lv_pack_for.s2	content	yes		A living events pack is damaged or of another version: its events were left out.
-vv3	vvfp.story/story_procedural.PC_NOTE_LABELS.s0	content	yes		Child death
-vv3	vvfp.story/story_procedural.PC_NOTE_LABELS.s1	content	yes		Pregnancy loss
-vv3	vvfp.story/story_procedural.PC_NOTE_LABELS.s2	content	yes		Serious injury
-vv3	vvfp.story/story_procedural.PC_NOTE_LABELS.s3	content	yes		Historical suffering
-vv3	vvfp.story/story_procedural.PC_NOTE_LABELS.s4	content	yes		Emotional distress
-vv3	vvfp.story/story_procedural.pc_load.s0	content	yes		The procedural events' pieces could not be read: not enough memory.
-vv3	vvfp.story/story_procedural.pc_load.s1	content	yes		A procedural events' pieces file could not be read (or is past 1 MB): skipped.
-vv3	vvfp.story/story_procedural.pc_load.s2	content	yes		A procedural events' pieces file is damaged or of another version: skipped.
-vv3	vvfp.story/story_procedural.pc_index.s0	content	yes		A procedural events' pieces file's name is not pieces-<letters, digits or _>.pcb: skipped.
-vv3	vvfp.story/story_procedural.pc_index.s1	content	yes		The procedural events' index could not grow: not enough memory. Some files were left out.
-vv3	vvfp.story/story_procedural.pc_write.s0	content	yes		Content note: 
-vv3	vvfp.story/story_procedural.pc_write.s1	content	yes		a%do%d
-vv3	vvfp.story/story_procedural.pc_arm_check.s0	content	yes		its pieces can not be read: install the patch again
-vv3	vvfp.story/story_procedural.pc_pick_fill.s2	content	yes		the village to have the villagers it needs
-vv3	vvfp.story/story_procedural.pc_pick_buy.s0	content	yes		it can not happen right now.
 vv3	vvfp.story/story_structures.ST_WHAT.s0	content	yes		Island Event Structures
 vv3	vvfp.story/story_traits.RS_KIND.s0	content	yes		Island Events
 vv3	vvfp.story/story_traits.rs_path.s0	content	yes		Island Event Story Traits - Save 
@@ -7377,6 +7373,7 @@ vv3	vvfp.story/story_graph_village.cg_tech_level.s0	content	yes		  Tech level (%
 vv3	vvfp.story/story_graph_village.cg_weather.s0	content	yes		  Weather: %s\n
 vv3	vvfp.story/story_graph_village.cg_village_ok.s0	content	yes		weather:
 vv3	vvfp.story/story_graph.CG_AUTO_LINES.s81	content	yes		<R>'s Faith rises by <N>.
+vv3	vvfp.story/story_graph.CG_AUTO_LINES.s134	content	yes		<R>'s Faith falls by <N>.
 vv3	vvfp.story/story_graph.CG_AUTO_LINES.s82	content	yes		The village gains 1 tech point.
 vv3	vvfp.story/story_graph.CG_AUTO_LINES.s83	content	yes		The village loses 1 tech point.
 vv3	vvfp.story/story_graph.CG_AUTO_LINES.s84	content	yes		<R> loses <N> skill in what <P> does best.
@@ -7408,7 +7405,6 @@ vv3	vvfp.story/story_graph_village.cg_good_words.s0	content	yes		tech point
 vv3	vvfp.story/story_graph_village.cg_good_words.s1	content	yes		cutting tool
 vv3	vvfp.story/story_graph_village.cg_good_words.s2	content	yes		cutting tools
 vv3	vvfp.story/story_collection.sc_index.s0	content	yes		A collection manifest's name is not <letters, digits or _>.lst: skipped.
-vv3	vvfp.story/story_procedural.pc_index.s2	content	yes		A procedural events' pieces file's name is not <letters, digits or _>.pcb: skipped.
 vv3	vvfp.story/story_graph.CG_AUTO_LINES.s116	content	yes		<R> gains <N> skill in what <H> does best.
 vv3	vvfp.story/story_graph.CG_AUTO_LINES.s117	content	yes		<R> loses <N> skill in what <H> does best.
 vv3	vvfp.more_island_events/adv_core.MIE_NOTE_ADVENTURER.s0	content	yes		Content note: Bereavement, Disappearance, Emotional distress
@@ -7597,7 +7593,18 @@ vv3	vvfp.story/story_revive.rv_details.s35	key	yes		as they were then (they may 
 vv3	vvfp.story/story_revive.rv_details.s36	key	yes		\r\nEvery detail was kept at their death: they come back with their own looks, family, parents, likes, dislikes, skills, job preference and titles, and what the patcher keeps for them. Only their age, health and what they were doing start fresh.\r\n
 vv3	vvfp.story/story_revive.rv_details.s37	key	yes		\r\nFrom the logs only: more than one kept record could be this villager, so none is used.\r\n
 vv3	vvfp.story/story_revive.rv_details.s38	key	yes		\r\nFrom the logs only: no complete record was kept (they left before v1.35.101, or Show Cause of Death and Epitaphs on Graves was off). What the logs do not say, the game picks.\r\n
+vv3	vvfp.story/story_revive.rv_details.s39	key	yes		Age when last seen at a save
+vv3	vvfp.story/story_revive.rv_details.s40	key	yes		Record: Unaccounted %d\r\nWhat: %s\r\n
+vv3	vvfp.story/story_revive.rv_details.s41	key	yes		\r\nKept from the last save they were in (%s): their name, sex, looks, family, parents, likes and dislikes exactly; their skills, job preference and titles as they were then (they may have grown since).\r\n
+vv3	vvfp.story/story_revive.rv_row_text.s8	key	yes		last seen at
 vv3	vvfp.story/story_revive.rv_role_age_note.s0	key	yes		 A puzzle Heathen (the Doctor, the Chief, the Masters, the Mommy) comes back at their role's own age, so the role works.
+vv3	vvfp.story/story_revive.rv_missed_note.s0	content	yes		\r\n\r\nSome of what the patcher keeps for them could not be written now (their head look, gender presentation, story traits, mask or custom title): every other detail is back. Set it again in Change Appearance or the Custom Island Event.
+vv3	vvfp.shared/skin_tone.VVFP_SKIN_LABEL_TEXT.s0	content	yes		Skin tone:
+vv3	vvfp.shared/skin_tone.VVFP_SKIN_RESET_TEXT.s0	content	yes		Reset to birth tone
+vv3	vvfp.shared/skin_tone.VVFP_SKIN_TITLE.s0	content	yes		Skin tone
+vv3	vvfp.shared/skin_tone.vvfp_skin_window_keep.s0	content	yes		The skin tone could not be kept: the patcher's file for this save could not be written. Nothing was changed.
+vv3	vvfp.shared/skin_tone.VVFP_SKIN_ALL_FAILED_TEXT.s0	content	yes		The skin tones could not be kept: the patcher's file for this save could not be written. Nothing was changed and no tech points have been deducted.
+vv3	vvfp.shared/skin_tone.VVFP_SKIN_ALL_FREE_TEXT.s0	content	yes		Change Appearance for All applied to every villager. Only skin tones changed, which is free: no tech points have been deducted.
 vv3	vvfp.story/story_revive.rv_missed_note.s1	key	yes		\r\n\r\nSome of what the patcher keeps for them could not be written now (their head look, gender presentation, skin tone, story traits, mask or custom title): every other detail is back. Set it again in Change Appearance or the Custom Island Event.
 vv3	vvfp.gui/rename_tribe.long_name_note	content	yes		Allowed. This name is longer than the game keeps in its save, so the save keeps a short form of it. The game shows the whole name only with "Render Unicode with In-Game Fonts" or "Use Unicode Font" patched in; otherwise it shows the short form (for example "Alexandria Montg...").
 vv3	vvfp.gui/difficulty_sliders.title	content	yes		Difficulty Sliders
@@ -7609,10 +7616,21 @@ vv3	vvfp.gui/difficulty_sliders.guide_2	content	yes		They are grouped by game, w
 vv3	vvfp.gui/difficulty_sliders.guide_3	content	yes		Each reads -10 to 10: 10 is 10 times, -10 a tenth, -2 half, and 1, the middle, the normal game. A number saved above 10 is 10.
 vv3	vvfp.gui/difficulty_sliders.guide_4	content	yes		One number is shared by every game that has the patch. Patch again after changing a slider.
 vv3	vvfp.gui/game_mechanics.minimum_detail	content	yes		Minimal Detail
-vv3	vvfp.shared/skin_tone.VVFP_SKIN_LABEL_TEXT.s0	content	yes		Skin tone:
-vv3	vvfp.shared/skin_tone.VVFP_SKIN_RESET_TEXT.s0	content	yes		Reset to birth tone
-vv3	vvfp.shared/skin_tone.VVFP_SKIN_TITLE.s0	content	yes		Skin tone
-vv3	vvfp.shared/skin_tone.vvfp_skin_window_keep.s0	content	yes		The skin tone could not be kept: the patcher's file for this save could not be written. Nothing was changed.
+vv3	vvfp.gui/upscaling.intro	content	yes		How each game's picture fills your window or screen, and how it is drawn. Each game has its own settings. Patch again after a change.
+vv3	vvfp.gui/upscaling.fit	content	yes		Picture size:
+vv3	vvfp.gui/upscaling.fit_off	content	yes		Off (the game keeps its own shape)
+vv3	vvfp.gui/upscaling.fit_stretch	content	yes		Stretch to Screen
+vv3	vvfp.gui/upscaling.filter	content	yes		AI 4K Filter (Sharp Full Screen Picture)
+vv3	vvfp.gui/upscaling.filter_note	content	yes		With the filter on, Off keeps the picture's shape with black bars at the sides; Stretch to Screen fills the whole screen.
+vv3	vvfp.gui/picture.strength	content	yes		Strength: lower keeps the original pixel art; higher is smoother (more AI look)
+vv3	vvfp.gui/picture.style_ai_4k	content	yes		AI 4K Filter: The game's picture redrawn sharp and smooth by the AI 4K Filter as you play (the default).
+vv3	vvfp.gui/picture.style_pixel_sharp	content	yes		Pixel-Sharp: Each game pixel a crisp square block, only the seams softened: the original art, big.
+vv3	vvfp.gui/picture.preview_label	content	yes		Preview: what the game will look like with these settings
+vv3	vvfp.gui/picture.preview_zoom_1x	content	yes		1x
+vv3	vvfp.gui/picture.preview_zoom_2x	content	yes		2x
+vv3	vvfp.gui/picture.preview_note_fallback	content	yes		The game's pictures could not be read (choose its vanilla folder), so a test picture is shown.
+vv3	vvfp.gui/picture.preview_note_slow	content	yes		A smaller preview: this Python has no numpy (pip install numpy for a bigger one).
+vv3	vvfp.gui/picture.preview_error	content	yes		The preview could not be drawn: {error}
 vv4	vvfp.appearance/appearance_extras.vvfp_ax_reset_all_ask.s0	content	yes		Original look not known for any villager. Nothing was changed.
 vv4	vvfp.appearance/appearance_extras.vvfp_ax_reset_all_ask.s1	content	yes		OK will put %d %s back to the original head, body and mask, with head look Auto, and then apply anything else chosen here.
 vv4	vvfp.appearance/appearance_extras.vvfp_ax_reset_all_ask.s2	content	yes		villager
@@ -9629,8 +9647,6 @@ vv4	vvfp.story/story_graph.cg_effect.s11	content	yes		 is now drawn with the oth
 vv4	vvfp.story/story_graph.cg_effect.s12	content	yes		 is drawn with their own look again.
 vv4	vvfp.village_solidarity/vvfp_village_solidarity.VS_SCORES.s0	content	yes		Village Solidarity: %d / 100
 vv4	vvfp.story/story_more_events.sm_fill_more.s0	key	yes		the island event content filters to allow it
-vv4	vvfp.story/story_procedural.pc_pick_fill.s0	key	yes		A new island event, put together each time from the collection's pieces.
-vv4	vvfp.story/story_procedural.pc_pick_fill.s1	key	yes		%s (varies)
 vv4	vvfp.story/story_collection.sc_read_manifest.s0	content	yes		A collection manifest is larger than its 1 MB limit: it was skipped.
 vv4	vvfp.story/story_collection.sc_scan_group.s0	content	yes		A collection manifest has more events than its limit: the rest were left out.
 vv4	vvfp.story/story_collection.sc_scan_group.s1	content	yes		The collection's list could not be made: not enough memory. Some events were left out.
@@ -9642,6 +9658,7 @@ vv4	vvfp.story/story_graph.cg_repair.s0	content	yes		  Repaired: %s (the builder
 vv4	vvfp.story/story_graph.cg_effect_on.s0	content	yes		 joined the tribe.
 vv4	vvfp.story/story_graph.cg_effect_on.s1	content	yes		 became a Heathen.
 vv4	vvfp.story/story_graph.cg_effect_on.s2	content	yes		's Faith grew.
+vv4	vvfp.story/story_graph.cg_effect_on.s8	content	yes		's Faith fell.
 vv4	vvfp.story/story_graph.cg_effect_on.s3	content	yes		's head look is now Young.
 vv4	vvfp.story/story_graph.cg_effect_on.s4	content	yes		 was cured.
 vv4	vvfp.story/story_graph.CG_AUTO_LINES.s109	content	yes		<R> no longer likes <W>.
@@ -9655,21 +9672,6 @@ vv4	vvfp.story/story_graph.cg_refusal.s12	content	yes		"%s" is kept out by the i
 vv4	vvfp.story/story_living.lv_pack_for.s0	content	yes		A living events pack is larger than its 256 MB limit or too small: its events were left out.
 vv4	vvfp.story/story_living.lv_pack_for.s1	content	yes		A living events pack could not be read: not enough memory.
 vv4	vvfp.story/story_living.lv_pack_for.s2	content	yes		A living events pack is damaged or of another version: its events were left out.
-vv4	vvfp.story/story_procedural.PC_NOTE_LABELS.s0	content	yes		Child death
-vv4	vvfp.story/story_procedural.PC_NOTE_LABELS.s1	content	yes		Pregnancy loss
-vv4	vvfp.story/story_procedural.PC_NOTE_LABELS.s2	content	yes		Serious injury
-vv4	vvfp.story/story_procedural.PC_NOTE_LABELS.s3	content	yes		Historical suffering
-vv4	vvfp.story/story_procedural.PC_NOTE_LABELS.s4	content	yes		Emotional distress
-vv4	vvfp.story/story_procedural.pc_load.s0	content	yes		The procedural events' pieces could not be read: not enough memory.
-vv4	vvfp.story/story_procedural.pc_load.s1	content	yes		A procedural events' pieces file could not be read (or is past 1 MB): skipped.
-vv4	vvfp.story/story_procedural.pc_load.s2	content	yes		A procedural events' pieces file is damaged or of another version: skipped.
-vv4	vvfp.story/story_procedural.pc_index.s0	content	yes		A procedural events' pieces file's name is not pieces-<letters, digits or _>.pcb: skipped.
-vv4	vvfp.story/story_procedural.pc_index.s1	content	yes		The procedural events' index could not grow: not enough memory. Some files were left out.
-vv4	vvfp.story/story_procedural.pc_write.s0	content	yes		Content note: 
-vv4	vvfp.story/story_procedural.pc_write.s1	content	yes		a%do%d
-vv4	vvfp.story/story_procedural.pc_arm_check.s0	content	yes		its pieces can not be read: install the patch again
-vv4	vvfp.story/story_procedural.pc_pick_fill.s2	content	yes		the village to have the villagers it needs
-vv4	vvfp.story/story_procedural.pc_pick_buy.s0	content	yes		it can not happen right now.
 vv4	vvfp.story/story_structures.ST_WHAT.s0	content	yes		Island Event Structures
 vv4	vvfp.story/story_traits.RS_KIND.s0	content	yes		Island Events
 vv4	vvfp.story/story_traits.rs_path.s0	content	yes		Island Event Story Traits - Save 
@@ -9739,6 +9741,7 @@ vv4	vvfp.story/story_graph_village.cg_tech_level.s0	content	yes		  Tech level (%
 vv4	vvfp.story/story_graph_village.cg_weather.s0	content	yes		  Weather: %s\n
 vv4	vvfp.story/story_graph_village.cg_village_ok.s0	content	yes		weather:
 vv4	vvfp.story/story_graph.CG_AUTO_LINES.s81	content	yes		<R>'s Faith rises by <N>.
+vv4	vvfp.story/story_graph.CG_AUTO_LINES.s134	content	yes		<R>'s Faith falls by <N>.
 vv4	vvfp.story/story_graph.CG_AUTO_LINES.s82	content	yes		The village gains 1 tech point.
 vv4	vvfp.story/story_graph.CG_AUTO_LINES.s83	content	yes		The village loses 1 tech point.
 vv4	vvfp.story/story_graph.CG_AUTO_LINES.s84	content	yes		<R> loses <N> skill in what <P> does best.
@@ -9770,7 +9773,6 @@ vv4	vvfp.story/story_graph_village.cg_good_words.s0	content	yes		tech point
 vv4	vvfp.story/story_graph_village.cg_good_words.s1	content	yes		cutting tool
 vv4	vvfp.story/story_graph_village.cg_good_words.s2	content	yes		cutting tools
 vv4	vvfp.story/story_collection.sc_index.s0	content	yes		A collection manifest's name is not <letters, digits or _>.lst: skipped.
-vv4	vvfp.story/story_procedural.pc_index.s2	content	yes		A procedural events' pieces file's name is not <letters, digits or _>.pcb: skipped.
 vv4	vvfp.story/story_graph.CG_AUTO_LINES.s116	content	yes		<R> gains <N> skill in what <H> does best.
 vv4	vvfp.story/story_graph.CG_AUTO_LINES.s117	content	yes		<R> loses <N> skill in what <H> does best.
 vv4	vvfp.more_island_events/adv_core.MIE_NOTE_ADVENTURER.s0	content	yes		Content note: Bereavement, Disappearance, Emotional distress
@@ -9959,7 +9961,18 @@ vv4	vvfp.story/story_revive.rv_details.s35	key	yes		as they were then (they may 
 vv4	vvfp.story/story_revive.rv_details.s36	key	yes		\r\nEvery detail was kept at their death: they come back with their own looks, family, parents, likes, dislikes, skills, job preference and titles, and what the patcher keeps for them. Only their age, health and what they were doing start fresh.\r\n
 vv4	vvfp.story/story_revive.rv_details.s37	key	yes		\r\nFrom the logs only: more than one kept record could be this villager, so none is used.\r\n
 vv4	vvfp.story/story_revive.rv_details.s38	key	yes		\r\nFrom the logs only: no complete record was kept (they left before v1.35.101, or Show Cause of Death and Epitaphs on Graves was off). What the logs do not say, the game picks.\r\n
+vv4	vvfp.story/story_revive.rv_details.s39	key	yes		Age when last seen at a save
+vv4	vvfp.story/story_revive.rv_details.s40	key	yes		Record: Unaccounted %d\r\nWhat: %s\r\n
+vv4	vvfp.story/story_revive.rv_details.s41	key	yes		\r\nKept from the last save they were in (%s): their name, sex, looks, family, parents, likes and dislikes exactly; their skills, job preference and titles as they were then (they may have grown since).\r\n
+vv4	vvfp.story/story_revive.rv_row_text.s8	key	yes		last seen at
 vv4	vvfp.story/story_revive.rv_role_age_note.s0	key	yes		 A puzzle Heathen (the Doctor, the Chief, the Masters, the Mommy) comes back at their role's own age, so the role works.
+vv4	vvfp.story/story_revive.rv_missed_note.s0	content	yes		\r\n\r\nSome of what the patcher keeps for them could not be written now (their head look, gender presentation, story traits, mask or custom title): every other detail is back. Set it again in Change Appearance or the Custom Island Event.
+vv4	vvfp.shared/skin_tone.VVFP_SKIN_LABEL_TEXT.s0	content	yes		Skin tone:
+vv4	vvfp.shared/skin_tone.VVFP_SKIN_RESET_TEXT.s0	content	yes		Reset to birth tone
+vv4	vvfp.shared/skin_tone.VVFP_SKIN_TITLE.s0	content	yes		Skin tone
+vv4	vvfp.shared/skin_tone.vvfp_skin_window_keep.s0	content	yes		The skin tone could not be kept: the patcher's file for this save could not be written. Nothing was changed.
+vv4	vvfp.shared/skin_tone.VVFP_SKIN_ALL_FAILED_TEXT.s0	content	yes		The skin tones could not be kept: the patcher's file for this save could not be written. Nothing was changed and no tech points have been deducted.
+vv4	vvfp.shared/skin_tone.VVFP_SKIN_ALL_FREE_TEXT.s0	content	yes		Change Appearance for All applied to every villager. Only skin tones changed, which is free: no tech points have been deducted.
 vv4	vvfp.story/story_revive.rv_missed_note.s1	key	yes		\r\n\r\nSome of what the patcher keeps for them could not be written now (their head look, gender presentation, skin tone, story traits, mask or custom title): every other detail is back. Set it again in Change Appearance or the Custom Island Event.
 vv4	vvfp.gui/rename_tribe.long_name_note	content	yes		Allowed. This name is longer than the game keeps in its save, so the save keeps a short form of it. The game shows the whole name only with "Render Unicode with In-Game Fonts" or "Use Unicode Font" patched in; otherwise it shows the short form (for example "Alexandria Montg...").
 vv4	vvfp.gui/difficulty_sliders.title	content	yes		Difficulty Sliders
@@ -9971,10 +9984,21 @@ vv4	vvfp.gui/difficulty_sliders.guide_2	content	yes		They are grouped by game, w
 vv4	vvfp.gui/difficulty_sliders.guide_3	content	yes		Each reads -10 to 10: 10 is 10 times, -10 a tenth, -2 half, and 1, the middle, the normal game. A number saved above 10 is 10.
 vv4	vvfp.gui/difficulty_sliders.guide_4	content	yes		One number is shared by every game that has the patch. Patch again after changing a slider.
 vv4	vvfp.gui/game_mechanics.minimum_detail	content	yes		Minimal Detail
-vv4	vvfp.shared/skin_tone.VVFP_SKIN_LABEL_TEXT.s0	content	yes		Skin tone:
-vv4	vvfp.shared/skin_tone.VVFP_SKIN_RESET_TEXT.s0	content	yes		Reset to birth tone
-vv4	vvfp.shared/skin_tone.VVFP_SKIN_TITLE.s0	content	yes		Skin tone
-vv4	vvfp.shared/skin_tone.vvfp_skin_window_keep.s0	content	yes		The skin tone could not be kept: the patcher's file for this save could not be written. Nothing was changed.
+vv4	vvfp.gui/upscaling.intro	content	yes		How each game's picture fills your window or screen, and how it is drawn. Each game has its own settings. Patch again after a change.
+vv4	vvfp.gui/upscaling.fit	content	yes		Picture size:
+vv4	vvfp.gui/upscaling.fit_off	content	yes		Off (the game keeps its own shape)
+vv4	vvfp.gui/upscaling.fit_stretch	content	yes		Stretch to Screen
+vv4	vvfp.gui/upscaling.filter	content	yes		AI 4K Filter (Sharp Full Screen Picture)
+vv4	vvfp.gui/upscaling.filter_note	content	yes		With the filter on, Off keeps the picture's shape with black bars at the sides; Stretch to Screen fills the whole screen.
+vv4	vvfp.gui/picture.strength	content	yes		Strength: lower keeps the original pixel art; higher is smoother (more AI look)
+vv4	vvfp.gui/picture.style_ai_4k	content	yes		AI 4K Filter: The game's picture redrawn sharp and smooth by the AI 4K Filter as you play (the default).
+vv4	vvfp.gui/picture.style_pixel_sharp	content	yes		Pixel-Sharp: Each game pixel a crisp square block, only the seams softened: the original art, big.
+vv4	vvfp.gui/picture.preview_label	content	yes		Preview: what the game will look like with these settings
+vv4	vvfp.gui/picture.preview_zoom_1x	content	yes		1x
+vv4	vvfp.gui/picture.preview_zoom_2x	content	yes		2x
+vv4	vvfp.gui/picture.preview_note_fallback	content	yes		The game's pictures could not be read (choose its vanilla folder), so a test picture is shown.
+vv4	vvfp.gui/picture.preview_note_slow	content	yes		A smaller preview: this Python has no numpy (pip install numpy for a bigger one).
+vv4	vvfp.gui/picture.preview_error	content	yes		The preview could not be drawn: {error}
 vv5	vvfp.appearance/appearance_extras.vvfp_ax_reset_all_ask.s0	content	yes		Original look not known for any villager. Nothing was changed.
 vv5	vvfp.appearance/appearance_extras.vvfp_ax_reset_all_ask.s1	content	yes		OK will put %d %s back to the original head, body and mask, with head look Auto, and then apply anything else chosen here.
 vv5	vvfp.appearance/appearance_extras.vvfp_ax_reset_all_ask.s2	content	yes		villager
@@ -12037,8 +12061,6 @@ vv5	vvfp.story/story_graph.cg_effect.s11	content	yes		 is now drawn with the oth
 vv5	vvfp.story/story_graph.cg_effect.s12	content	yes		 is drawn with their own look again.
 vv5	vvfp.village_solidarity/vvfp_village_solidarity.VS_SCORES.s0	content	yes		Village Solidarity: %d / 100
 vv5	vvfp.story/story_more_events.sm_fill_more.s0	key	yes		the island event content filters to allow it
-vv5	vvfp.story/story_procedural.pc_pick_fill.s0	key	yes		A new island event, put together each time from the collection's pieces.
-vv5	vvfp.story/story_procedural.pc_pick_fill.s1	key	yes		%s (varies)
 vv5	vvfp.story/story_collection.sc_read_manifest.s0	content	yes		A collection manifest is larger than its 1 MB limit: it was skipped.
 vv5	vvfp.story/story_collection.sc_scan_group.s0	content	yes		A collection manifest has more events than its limit: the rest were left out.
 vv5	vvfp.story/story_collection.sc_scan_group.s1	content	yes		The collection's list could not be made: not enough memory. Some events were left out.
@@ -12050,6 +12072,7 @@ vv5	vvfp.story/story_graph.cg_repair.s0	content	yes		  Repaired: %s (the builder
 vv5	vvfp.story/story_graph.cg_effect_on.s0	content	yes		 joined the tribe.
 vv5	vvfp.story/story_graph.cg_effect_on.s1	content	yes		 became a Heathen.
 vv5	vvfp.story/story_graph.cg_effect_on.s2	content	yes		's Faith grew.
+vv5	vvfp.story/story_graph.cg_effect_on.s8	content	yes		's Faith fell.
 vv5	vvfp.story/story_graph.cg_effect_on.s3	content	yes		's head look is now Young.
 vv5	vvfp.story/story_graph.cg_effect_on.s4	content	yes		 was cured.
 vv5	vvfp.story/story_graph.CG_AUTO_LINES.s109	content	yes		<R> no longer likes <W>.
@@ -12063,21 +12086,6 @@ vv5	vvfp.story/story_graph.cg_refusal.s12	content	yes		"%s" is kept out by the i
 vv5	vvfp.story/story_living.lv_pack_for.s0	content	yes		A living events pack is larger than its 256 MB limit or too small: its events were left out.
 vv5	vvfp.story/story_living.lv_pack_for.s1	content	yes		A living events pack could not be read: not enough memory.
 vv5	vvfp.story/story_living.lv_pack_for.s2	content	yes		A living events pack is damaged or of another version: its events were left out.
-vv5	vvfp.story/story_procedural.PC_NOTE_LABELS.s0	content	yes		Child death
-vv5	vvfp.story/story_procedural.PC_NOTE_LABELS.s1	content	yes		Pregnancy loss
-vv5	vvfp.story/story_procedural.PC_NOTE_LABELS.s2	content	yes		Serious injury
-vv5	vvfp.story/story_procedural.PC_NOTE_LABELS.s3	content	yes		Historical suffering
-vv5	vvfp.story/story_procedural.PC_NOTE_LABELS.s4	content	yes		Emotional distress
-vv5	vvfp.story/story_procedural.pc_load.s0	content	yes		The procedural events' pieces could not be read: not enough memory.
-vv5	vvfp.story/story_procedural.pc_load.s1	content	yes		A procedural events' pieces file could not be read (or is past 1 MB): skipped.
-vv5	vvfp.story/story_procedural.pc_load.s2	content	yes		A procedural events' pieces file is damaged or of another version: skipped.
-vv5	vvfp.story/story_procedural.pc_index.s0	content	yes		A procedural events' pieces file's name is not pieces-<letters, digits or _>.pcb: skipped.
-vv5	vvfp.story/story_procedural.pc_index.s1	content	yes		The procedural events' index could not grow: not enough memory. Some files were left out.
-vv5	vvfp.story/story_procedural.pc_write.s0	content	yes		Content note: 
-vv5	vvfp.story/story_procedural.pc_write.s1	content	yes		a%do%d
-vv5	vvfp.story/story_procedural.pc_arm_check.s0	content	yes		its pieces can not be read: install the patch again
-vv5	vvfp.story/story_procedural.pc_pick_fill.s2	content	yes		the village to have the villagers it needs
-vv5	vvfp.story/story_procedural.pc_pick_buy.s0	content	yes		it can not happen right now.
 vv5	vvfp.story/story_structures.ST_WHAT.s0	content	yes		Island Event Structures
 vv5	vvfp.story/story_traits.RS_KIND.s0	content	yes		Island Events
 vv5	vvfp.story/story_traits.rs_path.s0	content	yes		Island Event Story Traits - Save 
@@ -12143,6 +12151,7 @@ vv5	vvfp.story/story_graph_village.cg_tech_level.s0	content	yes		  Tech level (%
 vv5	vvfp.story/story_graph_village.cg_weather.s0	content	yes		  Weather: %s\n
 vv5	vvfp.story/story_graph_village.cg_village_ok.s0	content	yes		weather:
 vv5	vvfp.story/story_graph.CG_AUTO_LINES.s81	content	yes		<R>'s Faith rises by <N>.
+vv5	vvfp.story/story_graph.CG_AUTO_LINES.s134	content	yes		<R>'s Faith falls by <N>.
 vv5	vvfp.story/story_graph.CG_AUTO_LINES.s82	content	yes		The village gains 1 tech point.
 vv5	vvfp.story/story_graph.CG_AUTO_LINES.s83	content	yes		The village loses 1 tech point.
 vv5	vvfp.story/story_graph.CG_AUTO_LINES.s84	content	yes		<R> loses <N> skill in what <P> does best.
@@ -12174,7 +12183,6 @@ vv5	vvfp.story/story_graph_village.cg_good_words.s0	content	yes		tech point
 vv5	vvfp.story/story_graph_village.cg_good_words.s1	content	yes		cutting tool
 vv5	vvfp.story/story_graph_village.cg_good_words.s2	content	yes		cutting tools
 vv5	vvfp.story/story_collection.sc_index.s0	content	yes		A collection manifest's name is not <letters, digits or _>.lst: skipped.
-vv5	vvfp.story/story_procedural.pc_index.s2	content	yes		A procedural events' pieces file's name is not <letters, digits or _>.pcb: skipped.
 vv5	vvfp.story/story_graph.CG_AUTO_LINES.s116	content	yes		<R> gains <N> skill in what <H> does best.
 vv5	vvfp.story/story_graph.CG_AUTO_LINES.s117	content	yes		<R> loses <N> skill in what <H> does best.
 vv5	vvfp.more_island_events/adv_core.MIE_NOTE_ADVENTURER.s0	content	yes		Content note: Bereavement, Disappearance, Emotional distress
@@ -12363,8 +12371,35 @@ vv5	vvfp.story/story_revive.rv_details.s35	key	yes		as they were then (they may 
 vv5	vvfp.story/story_revive.rv_details.s36	key	yes		\r\nEvery detail was kept at their death: they come back with their own looks, family, parents, likes, dislikes, skills, job preference and titles, and what the patcher keeps for them. Only their age, health and what they were doing start fresh.\r\n
 vv5	vvfp.story/story_revive.rv_details.s37	key	yes		\r\nFrom the logs only: more than one kept record could be this villager, so none is used.\r\n
 vv5	vvfp.story/story_revive.rv_details.s38	key	yes		\r\nFrom the logs only: no complete record was kept (they left before v1.35.101, or Show Cause of Death and Epitaphs on Graves was off). What the logs do not say, the game picks.\r\n
+vv5	vvfp.story/story_revive.rv_details.s39	key	yes		Age when last seen at a save
+vv5	vvfp.story/story_revive.rv_details.s40	key	yes		Record: Unaccounted %d\r\nWhat: %s\r\n
+vv5	vvfp.story/story_revive.rv_details.s41	key	yes		\r\nKept from the last save they were in (%s): their name, sex, looks, family, parents, likes and dislikes exactly; their skills, job preference and titles as they were then (they may have grown since).\r\n
+vv5	vvfp.story/story_revive.rv_row_text.s8	key	yes		last seen at
 vv5	vvfp.story/story_revive.rv_role_age_note.s0	key	yes		 A puzzle Heathen (the Doctor, the Chief, the Masters, the Mommy) comes back at their role's own age, so the role works.
+vv5	vvfp.story/story_revive.rv_missed_note.s0	content	yes		\r\n\r\nSome of what the patcher keeps for them could not be written now (their head look, gender presentation, story traits, mask or custom title): every other detail is back. Set it again in Change Appearance or the Custom Island Event.
+vv5	vvfp.heathen_life/vvfp_heathen_life.label.back	key	yes		Going back to the camp
+vv5	vvfp.heathen_life/vvfp_heathen_life.label.camp_heart_go	key	yes		Going to the heart of their village
+vv5	vvfp.heathen_life/vvfp_heathen_life.label.love_look_at	key	yes		Looking at the love shack
+vv5	vvfp.heathen_life/vvfp_heathen_life.label.gather	key	yes		Gathering the tribe
+vv5	vvfp.heathen_life/vvfp_heathen_life.label.practice_building	key	yes		Practicing Building
+vv5	vvfp.heathen_life/vvfp_heathen_life.label.practice_farming	key	yes		Practicing Farming
+vv5	vvfp.heathen_life/vvfp_heathen_life.label.practice_healing	key	yes		Practicing Healing
+vv5	vvfp.heathen_life/vvfp_heathen_life.label.practice_parenting	key	yes		Practicing Parenting
+vv5	vvfp.heathen_life/vvfp_heathen_life.label.statue_look	key	yes		Looking at the unfinished statue
+vv5	vvfp.heathen_life/vvfp_heathen_life.label.to	key	yes		to
+vv5	vvfp.heathen_life/vvfp_heathen_life.label.with	key	yes		with
+vv5	vvfp.shared/skin_tone.VVFP_SKIN_LABEL_TEXT.s0	content	yes		Skin tone:
+vv5	vvfp.shared/skin_tone.VVFP_SKIN_RESET_TEXT.s0	content	yes		Reset to birth tone
+vv5	vvfp.shared/skin_tone.VVFP_SKIN_TITLE.s0	content	yes		Skin tone
+vv5	vvfp.shared/skin_tone.vvfp_skin_window_keep.s0	content	yes		The skin tone could not be kept: the patcher's file for this save could not be written. Nothing was changed.
+vv5	vvfp.shared/skin_tone.VVFP_SKIN_ALL_FAILED_TEXT.s0	content	yes		The skin tones could not be kept: the patcher's file for this save could not be written. Nothing was changed and no tech points have been deducted.
+vv5	vvfp.shared/skin_tone.VVFP_SKIN_ALL_FREE_TEXT.s0	content	yes		Change Appearance for All applied to every villager. Only skin tones changed, which is free: no tech points have been deducted.
 vv5	vvfp.story/story_revive.rv_missed_note.s1	key	yes		\r\n\r\nSome of what the patcher keeps for them could not be written now (their head look, gender presentation, skin tone, story traits, mask or custom title): every other detail is back. Set it again in Change Appearance or the Custom Island Event.
+vv5	vvfp.recharge/vvfp_recharge_god_powers.button	key	yes		Recharge God Powers
+vv5	vvfp.recharge/vvfp_recharge_god_powers.confirm	key	yes		Buy Recharge God Powers for %s tech points?\r\n\r\nIt fills Divine Energy from %d to its maximum, %d.\r\n\r\nPress OK to confirm, or Cancel.
+vv5	vvfp.recharge/vvfp_recharge_god_powers.full	key	yes		Divine Energy is already full (%d of %d). Nothing was bought, and no tech points were taken.
+vv5	vvfp.recharge/vvfp_recharge_god_powers.poor	key	yes		Recharge God Powers costs %s tech points, and your village has %d. Nothing was bought.
+vv5	vvfp.recharge/vvfp_recharge_god_powers.refused	key	yes		Divine Energy could not be recharged. Nothing was bought, and no tech points were taken.
 vv5	vvfp.gui/rename_tribe.long_name_note	content	yes		Allowed. This name is longer than the game keeps in its save, so the save keeps a short form of it. The game shows the whole name only with "Render Unicode with In-Game Fonts" or "Use Unicode Font" patched in; otherwise it shows the short form (for example "Alexandria Montg...").
 vv5	vvfp.gui/difficulty_sliders.title	content	yes		Difficulty Sliders
 vv5	vvfp.gui/difficulty_sliders.button	content	yes		Difficulty Sliders...
@@ -12378,10 +12413,31 @@ vv5	vvfp.gui/heathen_evolution.intro	content	yes		One number each, used only whi
 vv5	vvfp.gui/heathen_evolution.births	content	yes		0.1-10x Heathen Tribe Births:
 vv5	vvfp.gui/heathen_evolution.arrivals_tick	content	yes		New Heathens arrive
 vv5	vvfp.gui/heathen_evolution.arrivals	content	yes		0-10x New Heathen Arrivals:
+vv5	vvfp.gui/heathen_evolution.stop_after_last	content	yes		Stop new Heathens arriving after The Last Heathen
 vv5	vvfp.gui/heathen_evolution.show	content	yes		Show actions (% of an idle Heathen's choices):
 vv5	vvfp.gui/heathen_evolution.keep_blue	content	yes		Keep every new Heathen blue (no orange or red masks for arrivals and babies)
+vv5	vvfp.gui/heathen_evolution.fix_puzzles	content	yes		Repair Saves & Logs fixes the Heathen puzzles (its row comes ticked)
+vv5	vvfp.gui/heathen_evolution.tribe_tick	content	yes		Limit the Heathen tribe's size (births and arrivals stop at it)
+vv5	vvfp.gui/heathen_evolution.tribe	content	yes		Heathen tribe size (most living Heathens):
+vv5	vvfp.gui/heathen_evolution.room	content	yes		Room kept for believers (villager records always left free):
+vv5	vvfp.gui/heathen_evolution.change	content	yes		0.1-10x How Often the Tribe Changes:
+vv5	vvfp.gui/heathen_evolution.busy	content	yes		How busy the Heathens are:
+vv5	vvfp.gui/heathen_evolution.busy_quiet	content	yes		Quiet
+vv5	vvfp.gui/heathen_evolution.busy_normal	content	no	the English equals a string of the game itself	Normal
+vv5	vvfp.gui/heathen_evolution.busy_lively	content	yes		Lively
 vv5	vvfp.gui/game_mechanics.minimum_detail	content	yes		Minimal Detail
-vv5	vvfp.shared/skin_tone.VVFP_SKIN_LABEL_TEXT.s0	content	yes		Skin tone:
-vv5	vvfp.shared/skin_tone.VVFP_SKIN_RESET_TEXT.s0	content	yes		Reset to birth tone
-vv5	vvfp.shared/skin_tone.VVFP_SKIN_TITLE.s0	content	yes		Skin tone
-vv5	vvfp.shared/skin_tone.vvfp_skin_window_keep.s0	content	yes		The skin tone could not be kept: the patcher's file for this save could not be written. Nothing was changed.
+vv5	vvfp.gui/upscaling.intro	content	yes		How each game's picture fills your window or screen, and how it is drawn. Each game has its own settings. Patch again after a change.
+vv5	vvfp.gui/upscaling.fit	content	yes		Picture size:
+vv5	vvfp.gui/upscaling.fit_off	content	yes		Off (the game keeps its own shape)
+vv5	vvfp.gui/upscaling.fit_stretch	content	yes		Stretch to Screen
+vv5	vvfp.gui/upscaling.filter	content	yes		AI 4K Filter (Sharp Full Screen Picture)
+vv5	vvfp.gui/upscaling.filter_note	content	yes		With the filter on, Off keeps the picture's shape with black bars at the sides; Stretch to Screen fills the whole screen.
+vv5	vvfp.gui/picture.strength	content	yes		Strength: lower keeps the original pixel art; higher is smoother (more AI look)
+vv5	vvfp.gui/picture.style_ai_4k	content	yes		AI 4K Filter: The game's picture redrawn sharp and smooth by the AI 4K Filter as you play (the default).
+vv5	vvfp.gui/picture.style_pixel_sharp	content	yes		Pixel-Sharp: Each game pixel a crisp square block, only the seams softened: the original art, big.
+vv5	vvfp.gui/picture.preview_label	content	yes		Preview: what the game will look like with these settings
+vv5	vvfp.gui/picture.preview_zoom_1x	content	yes		1x
+vv5	vvfp.gui/picture.preview_zoom_2x	content	yes		2x
+vv5	vvfp.gui/picture.preview_note_fallback	content	yes		The game's pictures could not be read (choose its vanilla folder), so a test picture is shown.
+vv5	vvfp.gui/picture.preview_note_slow	content	yes		A smaller preview: this Python has no numpy (pip install numpy for a bigger one).
+vv5	vvfp.gui/picture.preview_error	content	yes		The preview could not be drawn: {error}

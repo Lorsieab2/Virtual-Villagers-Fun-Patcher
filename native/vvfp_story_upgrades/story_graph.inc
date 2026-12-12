@@ -128,7 +128,7 @@
 #define CG_NONE 0xFFFFu
 #define CG_MAX_FILE 0x1000000u              /* a player's .cieg (16 MiB): the sanity cap; read into memory of its own,
                                               as large as the file (cg_grow), never a buffer this size */
-#define CG_SHIPPED_FILE 0x100000u           /* the collection's and the procedural events' own graphs (1 MiB) */
+#define CG_SHIPPED_FILE 0x100000u           /* the collection's own graphs (1 MiB) */
 #define CG_MAX_ROLES 16
 #define CG_MAX_NODES 1000
 #define CG_MAX_PATH 128
@@ -11916,14 +11916,7 @@ static int cg_library_purchase(int game, HWND owner) {
     if (cg_lib.game != game || cg_lib.chosen < 0 || cg_lib.chosen >= cg_lib.count) {
         return 0;
     }
-    if (pc_library_path(cg_lib.path[cg_lib.chosen])) {
-        /* A procedural event: composed now, left in cg_bytes (story_procedural.inc). */
-        if (!pc_library_load(game, cg_lib.path[cg_lib.chosen])) {
-            wsprintfA(prompt, "That event can not happen right now: %s. Nothing has been queued.", cg_why);
-            ui_message(owner, prompt);
-            return 0;
-        }
-    } else if (lv_library_path(cg_lib.path[cg_lib.chosen])) {
+    if (lv_library_path(cg_lib.path[cg_lib.chosen])) {
         /* A Living Event Engine seed: the variant the library's cast can cast, in cg_bytes (story_living.inc). */
         if (!lv_library_load(game, cg_lib.path[cg_lib.chosen])) {
             wsprintfA(prompt, "That event can not happen right now: %s. Nothing has been queued.", cg_why);
