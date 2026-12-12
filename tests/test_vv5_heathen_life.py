@@ -3244,6 +3244,7 @@ TRIBE_GATHERING, STORY_TOLD = 27, 28                    # parentage_export.c KIN
 FAMILY_TIME, LEARNED = 29, 30                           # KIND_FAMILY, KIND_LEARNED
 FAMILY = "Time with the family"
 REST = "Resting at their family's place"
+THEN[REST] = [REST]                                      # the rest's there-text (Labels)
 MOURNED = 31                                            # parentage_export.c KIND_MOURNED
 REST_SPOTS = ((1884, 1604), (1900, 1620), (1924, 1644), (1956, 1644), (1988, 1636), (2028, 1628), (2084, 1604),
               (2076, 1580))
@@ -3706,13 +3707,28 @@ class MourningAndResting(_Kin):
         self.assertLess(body.index("tell_life_died(record);"), body.index("forget_partner(rec_index(record));"))
         self.assertIn("if (how == HA_DIED || how == HA_TAKEN_DIED) {", body[:body.index("forget_partner(")])
 
+    def test_chats_and_time_out_keep_their_rates_with_resting(self):
+        # the owner, 2026-12-12: resting "now and then" must leave the chats and the time out as they were: the rest is
+        # offered by a count (one camp pick in REST_EVERY), never a roll, so the picks' random draws are unchanged
+        source = (ROOT / "native" / "vvfp_heathen_life" / "vvfp_heathen_life.c").read_text(encoding="utf-8")
+        self.assertIn("if (rest_turn(index) && !prefers(record, R_DISLIKES, DISLIKE_RELAX)) {", source)
+        camp = self._camp()
+        r = camp.villager(3)
+        texts = [t for t, _ in self.picks(camp, r, 1200)]
+        out = sum(t in AWAY_FIRST for t in texts) / len(texts)
+        self.assertGreater(out, 0.10, "time out still happens")
+        self.assertLess(texts.count(REST) / len(texts), 0.125)
+
     def test_a_family_rests_at_its_own_place(self):
         camp = self._camp()
         log = self._family(camp, {3: 4, 4: 3})
         a = camp.villager(3)
         b = camp.villager(4, sex=1)
-        texts = [t for t, _ in self.picks(camp, a, 400)]
-        self.assertNotIn(REST, texts, "no family at the camp: no family rest")
+        texts = [t for t, _ in self.picks(camp, a, 600)]
+        # the owner, 2026-12-12, "Anyone, now and then": alone too, but well under the other leisure choices
+        self.assertIn(REST, texts, "an adult alone rests at the family's place now and then")
+        self.assertLess(texts.count(REST), len(texts) / 8, "now and then only")
+        log.clear()
         spots = {}
         for r in (a, b):
             self._idle(camp, [a, b])                        # the other partner at the camp

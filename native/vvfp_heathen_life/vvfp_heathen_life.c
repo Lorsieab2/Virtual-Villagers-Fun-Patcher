@@ -3378,8 +3378,10 @@ static void take_child(unsigned char *parent, int area, int skill) {
    FAMILY RESTING PLACES (gap 4A; no new art: New Believers has no night or sleeping to follow, so the family's place
    is used when they relax at the camp).  Each family -- a couple, or one adult -- has its own place, one of the
    REST_SPOTS camp cells (the camp's own walk area 0x39 cells on the walk map, spread around the fire), the same for
-   both partners (by the lower identity of the two).  An adult who does not dislike relaxing, with family at the
-   camp, sometimes rests there
+   both partners (by the lower identity of the two).  Any adult who does not dislike relaxing, alone or with family
+   (the owner, 2026-12-12: "Anyone, now and then"), now and then rests there -- offered on one camp pick in
+   REST_EVERY of each Heathen's, by a count, not a roll, so it is well under the other leisure choices and the
+   picks' random draws stay as they were
    (the believers' relaxing gestures, 0x459790: "Resting at their family's place"), and each of their family at the
    camp (FAMILY TIME's) comes to rest beside them on REST_JOIN_PERCENT.
    THE LOG: each mourning is one "Mourned" record (Faction, Mourner, For); a rest that family joined, a "Family time"
@@ -3389,6 +3391,17 @@ static void take_child(unsigned char *parent, int area, int skill) {
 #define MOURN_PERCENT 34
 #define REST_SPOTS 8
 #define REST_JOIN_PERCENT 50
+#define REST_EVERY 6                                      /* the rest is offered on 1 camp pick in 6 */
+
+static unsigned char g_rest_turn[256];
+
+static int rest_turn(int index) {                         /* 1 on every REST_EVERY-th camp pick of this Heathen */
+    if (index < 0 || index >= 256) {
+        return 0;
+    }
+    g_rest_turn[index] = (unsigned char)((g_rest_turn[index] + 1u) % REST_EVERY);
+    return g_rest_turn[index] == 0;
+}
 #define HL_KIND_MOURNED 31                                /* village_change_log.h VV_KIND_MOURNED: "Mourned" */
 
 static struct { unsigned int who; int index, until; char dead[R_NAME_CAP + 1]; } g_mourn[MOURN_MAX];
@@ -3512,6 +3525,7 @@ static int family_rest(unsigned char *record) {
     rg_reachable_goal(&RG_VV5, record, &gx, &gy);
     begin(record, L_REST);
     walk_point(record, gx, gy, 0x64);
+    then(record, L_REST);                                 /* the "there" text, as every look's */
     rest_steps(record);
     start(record);
     for (k = 0; k < m; ++k) {
@@ -3520,6 +3534,7 @@ static int family_rest(unsigned char *record) {
         rg_reachable_goal(&RG_VV5, joined[k], &gx, &gy);
         begin(joined[k], L_REST);
         walk_point(joined[k], gx, gy, 0x64);
+        then(joined[k], L_REST);
         rest_steps(joined[k]);
         start(joined[k]);
         went_out(joined[k], ACT_REST, 0);
@@ -3719,10 +3734,10 @@ static int show(unsigned char *record, int out) {
             unsigned char *family[1];
             if (family_at_camp(record, index, family, 1) > 0) {
                 OFFER(ACT_FAMILY, A_CAMP);                /* FAMILY TIME */
-                if (!prefers(record, R_DISLIKES, DISLIKE_RELAX)) {
-                    OFFER(ACT_REST, A_CAMP);              /* FAMILY RESTING PLACES */
-                }
             }
+        }
+        if (rest_turn(index) && !prefers(record, R_DISLIKES, DISLIKE_RELAX)) {
+            OFFER(ACT_REST, A_CAMP);                      /* FAMILY RESTING PLACES: anyone, now and then */
         }
         if (!retired) {
             OFFER(ACT_MUD_HUT, A_CAMP);                   /* Devotion practiced: a job's */

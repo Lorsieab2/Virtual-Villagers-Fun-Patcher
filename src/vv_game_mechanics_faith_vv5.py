@@ -229,8 +229,8 @@ def _heathen_evolution_facts(add, village, where: str) -> None:
     # vvfp_heathen_life.c section 8: VvfpHeathenLifeDied, mourn(), family_rest(); MOURN_UNITS 240, MOURN_PERCENT 34.
     add("Mourning: when a Heathen dies, their partner, grown children and parents each go once to the Shrine to the "
         "Ancestors at the mud hut over the next game day to mourn them (\"Mourning <name>\"), logged as a "
-        "\"Mourned\" record. Each Heathen family also has its own resting place at the camp, where they relax "
-        "together.", sub=True)
+        "\"Mourned\" record. Each Heathen family also has its own resting place at the camp, where any adult "
+        "Heathen now and then relaxes, alone or with family who join them.", sub=True)
     # Heathen Life's unit (vvfp_heathen_life.c): onset 0x465F50; damage 60 in 100, floor 21; recovery +1 (elders 20%);
     # doctors by the skill check 0x46B270's rule; no healer: 1 in 240 a unit.
     add("Sickness: an ordinary Heathen falls sick by the believers' own rule (Medicine 1: 4 in 1,440 a unit; "
