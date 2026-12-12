@@ -130,3 +130,37 @@ Note for whoever copies kit 7.3: its `tests/test_filter_preview.py` needs the ne
 and its TEXTS key set (FP commit 2f62709, tests only).
 
 VV's patcher windows do not use HD art yet; when they do, they follow this section.
+
+## (e) Skin tones with HD Graphics on
+
+Owner rules: everyone shows their set tone; a toned villager appears toned at once (no default-then-toned flash).
+
+**Today (VV1 renderer as committed):** a toned villager's head or body is drawn from that tone's own sheet, a picture
+file the patcher makes at patch time (the owner's edited `skin_NN.png` art). That file's name is not in `index.txt`,
+so HD draws it from its own 1x pixels at k times: the tone is right and there is no flash, but toned villagers do not
+get HD detail while Default/Base Game villagers do. (To confirm in the live runs: that the tone sheets reach the
+renderer through the game's load hook as static pictures, not as per-frame uploads.)
+
+**Recommended: (a), done once at patch time, not in the game** (so neither (b) nor a run-time recolor):
+
+1. For each tone sheet the patcher makes at 1x, it also makes that tone's HD sheet for the chosen scale, from the HD
+   base art (`HD Art\<k>x`) and the 1x pair (base sheet, toned sheet) plus the sheet's `mask.png`.
+2. **Color mapping:** per sheet and tone, the masked 1x pixels give (base color, toned color) pairs; fit the tone's
+   mapping from them (in OKLab: toned color as a function of base lightness, the same shape the tone maker uses), and
+   apply it to each HD pixel under the mask. Owner hand edits stay exact at 1x; at HD the mapping reproduces them.
+3. **Mask scaling and cell alignment:** the mask is scaled per cell, never across cells: 1x pixel (x, y) of cell
+   (c, r) covers texels `origin + [k*x, k*x+k) x [k*y, k*y+k)` with `origin = (c*(cell_w*k + 2*gutter) + gutter,
+   r*(cell_h*k + 2*gutter) + gutter)` (the listing's layout); the gutter texels take the toned value of the cell's
+   edge texel they extrude, so filtering never pulls an untoned color in.
+4. **Edges:** the waifu2x art has soft edges that cross the 1x mask's borders. Use a soft weight: the 1x mask
+   scaled up bilinearly within the cell (0..1), and blend `toned * w + base * (1 - w)`; the face exceptions (eyes,
+   brows, lips, hair) stay hard 0 so they are never tinted. Alpha is never changed.
+5. **Install:** each HD tone sheet goes into `HD Art\<k>x` with its own `index.txt` line (name: the 1x tone file's
+   name; fnv: that file's FNV as the patcher wrote it), so the renderer loads it exactly like any other picture:
+   once, at first draw, no change to the DLL.
+6. **Cache:** made once per (base `png_sha256`, toned 1x sheet's SHA-256, mask SHA-256, tone, k) in the patcher's
+   cache; a patch with nothing changed copies from the cache. Only the scale chosen is made; GPU memory holds only the
+   tones on screen (the renderer's lazy load and budget).
+
+Later, if memory needs it: the same mapping as a pixel shader (base HD texture + HD mask + a small per-tone mapping
+texture), which avoids one sheet per tone. Not needed for VV1 at 2x or 4x.
