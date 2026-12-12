@@ -241,23 +241,21 @@ def add_gui_rows(strings: list[dict]) -> None:
                         "mechanism": "b",
                         "context": "Heathen Tribe Expansion and Evolution's Settings window (New Believers)",
                         "notes": "a patcher window"})
-    # Sharp Full Screen Picture (AI 4K Filter)'s Settings window (all five games): its intro and the two choices.
-    for name, english in zip(("intro", "bars", "stretch"), gui.SHARP_PICTURE_SETTINGS_TEXTS):
-        strings.append({"stem": f"vvfp.gui/sharp_picture.{name}", "english": english,
-                        "games": ["vv1", "vv2", "vv3", "vv4", "vv5"],
-                        "mechanism": "b", "context": "Sharp Full Screen Picture (AI 4K Filter)'s Settings window",
-                        "notes": "a patcher window"})
     import vv_game_mechanics
     strings.append({"stem": "vvfp.gui/game_mechanics.minimum_detail", "english": vv_game_mechanics.MINIMUM_DETAIL,
                     "games": ["vv1", "vv2", "vv3", "vv4", "vv5"], "mechanism": "b",
                     "context": "Game Mechanics window (the tick box beside Auto-refresh: show only the vital statistics "
                                "and numbers)", "notes": "a patcher window"})
-    # The Upscaling tab (all five games): its intro, the two styles, the Strength slider and the picture kit's live
-    # preview (filter_preview.TEXTS, passed through gui_text; Upscaled Art's note is never shown: not offered).
+    # The Upscaling tab (all five games): its intro, Picture size, the AI 4K Filter's switch, the two styles, the
+    # Strength slider and the picture kit's live preview (filter_preview.TEXTS, passed through gui_text; Upscaled
+    # Art's note is never shown: not offered).
     from picture_kit import filter_preview
-    picture = {"intro": (gui.PICTURE_TAB_INTRO, "the Upscaling tab (the text at its top)"),
-               "strength": (gui.SHARP_PICTURE_STRENGTH_LABEL,
-                            "the Upscaling tab and Sharp Full Screen Picture's Settings window (beside the slider)")}
+    for name, english in zip(gui.UPSCALING_TEXT_NAMES, gui.UPSCALING_TEXTS, strict=True):
+        strings.append({"stem": f"vvfp.gui/upscaling.{name}", "english": english,
+                        "games": ["vv1", "vv2", "vv3", "vv4", "vv5"], "mechanism": "b",
+                        "context": "the Upscaling tab" + (" (the text at its top)" if name == "intro" else ""),
+                        "notes": "a patcher window"})
+    picture = {"strength": (gui.SHARP_PICTURE_STRENGTH_LABEL, "the Upscaling tab (beside the Strength slider)")}
     for value, label, about in gui.PICTURE_STYLES:
         picture[f"style_{value.replace('-', '_')}"] = (f"{label}: {about}", "the Upscaling tab (a picture style)")
     for key, english in filter_preview.TEXTS.items():

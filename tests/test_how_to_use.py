@@ -297,6 +297,11 @@ for vl in [w for w in walk(app) if isinstance(w, gui.VirtualList)]:
         if float(vl.scrollbar.get()[1]) >= 1.0:
             break
         vl.yview("scroll", 4, "units")
+# The AI 4K Filter's switch is on the Upscaling tab (the owner, 2026-12-11), its "?" beside it.
+for w in walk(app.picture_tab):
+    if isinstance(w, ttk.Checkbutton) and str(w.cget("variable")) in patch_vars:
+        beside[patch_vars[str(w.cget("variable"))]] = len(
+            [s for s in w.master.winfo_children() if isinstance(s, ttk.Button) and s.cget("text") == "?"])
 result["beside"] = beside
 result["clicked"] = clicked
 
