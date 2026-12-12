@@ -1,7 +1,7 @@
 # Custom save folder location: plan
 
 Status: **plan only, for review.** Nothing is built until the owner (or the main VV chat) approves it. The owner
-decides between options (a) and (b) in section 3 and answers the open questions in section 11.
+answered the open questions on 2026-12-11; section 11 records the answers, and the sections they touch follow them.
 
 The owner, 2026-12-11:
 
@@ -21,8 +21,8 @@ to copy it, so sections 1-8 and 10 talk about "the game" and "the engine". What 
   install and nothing else, with no executable re-patch and no companion reinstall (section 2.4).
 - The game is pointed at the chosen folder by a new companion DLL, loaded first by the existing startup loader. It
   never edits an executable.
-- **Recommended: option (b)**, rewriting the game's own file calls so that its save folder becomes exactly the
-  chosen folder. Option (a), replacing "Documents" for the whole process, is smaller but cannot do what the owner
+- **Option (b)**, rewriting the game's own file calls so that its save folder becomes exactly the chosen folder
+  (the owner's answer, section 11). Option (a), replacing "Documents" for the whole process, is smaller but cannot do what the owner
   asked for (an exact folder per game), and it puts the chosen path through the game's ANSI buffer.
 - Every companion DLL and every patcher tool finds the save folder through **one** resolver: one native helper
   (`native/shared/save_folder.c`, extended) and one Python function. Nothing else may build the path.
@@ -106,8 +106,8 @@ the rule.
 1. The folder is checked (section 7): it exists or can be created, it can be written, it is not inside a game
    install, it is not another install's save folder, it is not under the Documents\LDW folder of another game, its
    path is short enough, and (option (a) only) it can be written in the ANSI code page.
-2. A problem is shown in plain words and the choice is not saved; a warning (OneDrive, a network folder, a removable
-   drive) is shown and the player can go on.
+2. A problem is shown in plain words and the choice is not saved. OneDrive folders are fine and get no warning (the
+   owner uses them); a network folder or a removable drive gets a short note and the player can go on.
 3. If the old save folder holds saves, the copy offer appears (section 6).
 4. The choice is saved, and it applies the next time the game starts. If the game is running, the patcher says so
    and asks the player to close it first (the same check the patcher already does before writing files beside the
@@ -185,7 +185,8 @@ window, the title screen and the first save access.
   tools then still read the chosen folder, so the patcher's **Check** (or the next patch) must report "the game is
   not using your save folder" rather than leave the two silently apart.
 
-The two ways to do the redirect, for the owner to choose:
+The two ways to do the redirect. The owner's answer (section 11: the player sets the save location itself) is (b);
+(a) stays here for the patchers that copy this plan:
 
 ### Option (a): replace "Documents"
 
@@ -209,7 +210,7 @@ the game still appends `\LDW\<stem>`.
     under Documents for another reason.
   - The Python tools still need the resolver (section 5), so the "no per-tool work" advantage is only native.
 
-### Option (b): rewrite the save-folder prefix (recommended)
+### Option (b): rewrite the save-folder prefix (chosen)
 
 The companion hooks the game's file calls and rewrites the prefix `<Documents>\LDW\<stem>` to exactly the chosen
 folder.
@@ -243,7 +244,7 @@ folder.
     resolve the folder through the shared helper (section 4). That migration is needed under option (a) too for the
     Python side and for correctness when the companion is absent, so it is not extra work in practice.
 
-**Recommendation: (b).** It matches the owner's words (pick the whole game folder), it is the only option that
+**Chosen: (b).** It matches the owner's words (pick the whole game folder), it is the only option that
 works for non-ANSI and long folder names, and it confines the change to the game's own save files. The extra hooks
 are mechanical and the import list is short and known for every game. The one-helper rule of section 4 is worth
 doing under either option.
@@ -268,7 +269,7 @@ the **only** place, and teaches it the choice:
    `save_data_path.h` cut at the last dot, so an install named, for example, "Virtual Villagers 2.1 Modded.exe" has
    its saves in `LDW\Virtual Villagers 2` while the patcher writes its files to `LDW\Virtual Villagers 2.1 Modded`.
    `vvfp_game_log.c` already uses the first dot; the Python side's `Path(exe).stem` (section 9.4) uses the last.
-   (This is a bug today, independent of this feature; it is listed in section 11 for the owner.)
+   This is a bug today, independent of this feature; the owner approved the fix (section 11).
 5. Every companion and shared header that finds the folder itself is moved onto the helper: anything calling
    `SHGetSpecialFolderPath*`, `SHGetFolderPath*` or `SHGetKnownFolderPath`, or building `"\\LDW\\"`. Section 9.3 lists
    them. `save_data_path.h`'s `vv_save_data_path_from(docs, exe, ...)` becomes `vv_save_data_path_in(folder, ...)`.
@@ -317,21 +318,21 @@ offer **Open settings**, rather than showing an empty village list (which looks 
 
 A removable or network drive is not connected, or the folder was renamed or deleted.
 
-- The companion must **not** silently fall back to the default: the player would see empty slots, start a new
+- **The missing folder is made again**, the way the stock game already re-makes `Documents\LDW\<stem>` on every save
+  (the owner's answer, section 11). The companion creates the chosen folder, with any missing parent folders, at
+  start, and its `CreateDirectoryA` hook does it again on every save-folder access, exactly where the game itself
+  would. No prompt, and no switch to the default folder: the player would otherwise see empty slots, start a new
   village, and later have two diverging sets of saves.
-- If the drive or share exists, the companion creates the missing folder (the game does the same for its own
-  folders).
-- If the drive or share does not exist, the companion shows one message before the window opens:
-  "Your save folder D:\... can't be found. Connect the drive and press Retry, or Quit." with **Retry** and **Quit**.
-  (Owner decision in section 11: whether to also offer "Play with the default folder this time".)
-- The patcher's tools show the same problem in their own words (section 5).
+- If it cannot be made at all (the drive or network share is not connected), the game behaves as the stock game does
+  when it cannot write its save folder. Proposed on top of that, so the player knows why: one short notice at start
+  naming the folder, and the patcher's tools say "The save folder D:\... can't be reached" (section 5).
 
 ### 7.2 No permission to write
 
 - The patcher checks when the player picks the folder: create a uniquely named probe file, write, read back, delete.
   A folder that fails is refused with the reason.
 - The companion checks the same at start (the folder can change permissions between the two) and shows the same
-  kind of message as 7.1, because the game ignores write failures and would lose progress silently.
+  kind of notice as 7.1, because the game ignores write failures and would lose progress silently.
 - Folders under `Program Files` (or any folder Windows virtualizes for non-administrators) are refused: Windows
   would quietly redirect the writes to the VirtualStore, and the player would never find the saves.
 
@@ -340,10 +341,10 @@ A removable or network drive is not connected, or the folder was renamed or dele
 - Documents itself may already be in OneDrive (Known Folder Move). That changes nothing in this plan: the default
   is still whatever Windows reports, and option (b)'s prefix is computed from exactly what the game's own call
   returns.
-- A chosen folder under a OneDrive root (`%OneDrive%`, `%OneDriveConsumer%`, `%OneDriveCommercial%`) or another sync
-  folder gets a warning, not a refusal: files that are "online-only" can fail to open or stall the game while they
-  download, and syncing two computers can create conflict copies of a slot file. The warning suggests "Always keep
-  on this device" for the folder.
+- A chosen folder under OneDrive is **accepted without a warning** (the owner's answer, section 11; the owner uses
+  OneDrive). Known risks for the test list, not for a dialog: files that are "online-only" make the game wait while
+  they download, and playing on two computers at once can create conflict copies of a slot file. The GUI's help text
+  may mention "Always keep on this device" for the folder.
 - The patcher's atomic writes (write a temporary file, then replace) already retry when another process holds the
   file; sync clients do that briefly. Nothing new is needed, but the OneDrive case goes into the test list.
 
@@ -538,14 +539,18 @@ What changes:
    all, a per-game folder, a non-ASCII folder, a OneDrive folder, a missing drive, a read-only folder, a renamed
    executable, an executable name with a dot.
 
-## 11. Open questions for the owner
+## 11. The owner's answers (2026-12-11)
 
-1. **Option (a) or (b)?** Recommended: (b).
-2. **Per install or per game?** This plan keys the choice per install (one row per executable the patcher manages),
-   because a renamed install already has its own save folder today. The alternative is one choice per game shared
-   by all its installs, which would make two installs of the same game share slots.
-3. **The first-dot fix** (section 4.4): fix it in the helper? It changes where the patcher writes for installs whose
-   executable name contains a dot (it would then write where the game actually saves).
-4. **Missing folder at game start** (section 7.1): Retry / Quit only, or also "Play with the default folder this
-   time"?
-5. **OneDrive**: warn and allow (this plan), or refuse?
+1. **How the player picks**: "the player should optionally set the save location if they want it to be different;
+   if nothing is set it goes to the game's defaults." So the setting is optional and empty by default (an empty
+   `folder=`, section 2.3), and what the player sets is the save location itself: **option (b)**.
+2. **Per install or per game**: "per patched exe". One choice per patched executable (section 2.1's rows), as this
+   plan keys it.
+3. **The first-dot bug**: "sure fix the first dot bug". Section 4.4: the helper, `save_data_path.h` and the Python
+   side cut the stem at the first dot, as the game does.
+4. **A missing folder at game start**: "the game should remake the missing folder if it cannot be found (like the
+   stock game already does)". Section 7.1.
+5. **OneDrive**: "onedrive folders are acceptable (i personally use them)". Accepted without a warning; section 7.3.
+
+Still open (small): what the player sees when the folder cannot be re-made because its drive is not connected.
+Section 7.1 proposes one notice at start, otherwise the stock game's behavior.
