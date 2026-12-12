@@ -246,7 +246,7 @@ def add_gui_rows(strings: list[dict]) -> None:
                     "games": ["vv1", "vv2", "vv3", "vv4", "vv5"], "mechanism": "b",
                     "context": "Game Mechanics window (the tick box beside Auto-refresh: show only the vital statistics "
                                "and numbers)", "notes": "a patcher window"})
-    # The Upscaling tab (all five games): its intro, Fit to screen, the AI 4K Filter's switch, the two styles, the
+    # The Upscaling tab (all five games): its intro, Picture size, the AI 4K Filter's switch, the two styles, the
     # Strength slider and the picture kit's live preview (filter_preview.TEXTS, passed through gui_text; Upscaled
     # Art's note is never shown: not offered).
     from picture_kit import filter_preview

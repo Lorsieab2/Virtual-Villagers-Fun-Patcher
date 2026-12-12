@@ -76479,7 +76479,7 @@
   },
   {
    "stem": "vvfp.gui/upscaling.fit",
-   "english": "Fit to screen:",
+   "english": "Picture size:",
    "games": [
     "vv1",
     "vv2",
@@ -76493,21 +76493,7 @@
   },
   {
    "stem": "vvfp.gui/upscaling.fit_off",
-   "english": "Off (the game's own picture)",
-   "games": [
-    "vv1",
-    "vv2",
-    "vv3",
-    "vv4",
-    "vv5"
-   ],
-   "mechanism": "b",
-   "context": "the Upscaling tab",
-   "notes": "a patcher window"
-  },
-  {
-   "stem": "vvfp.gui/upscaling.fit_bars",
-   "english": "Fit with black bars",
+   "english": "Off (the game keeps its own shape)",
    "games": [
     "vv1",
     "vv2",
@@ -76521,7 +76507,7 @@
   },
   {
    "stem": "vvfp.gui/upscaling.fit_stretch",
-   "english": "Stretch to fill (widescreen)",
+   "english": "Stretch to Screen",
    "games": [
     "vv1",
     "vv2",
@@ -76549,7 +76535,7 @@
   },
   {
    "stem": "vvfp.gui/upscaling.filter_note",
-   "english": "The filter always fits the picture to the window or screen, so Fit to screen cannot be Off while it is on.",
+   "english": "With the filter on, Off keeps the picture's shape with black bars at the sides; Stretch to Screen fills the whole screen.",
    "games": [
     "vv1",
     "vv2",

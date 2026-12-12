@@ -284,20 +284,23 @@ PATCH_SETTINGS_ROWS = {
 PICTURE_STYLES = tuple(style for style in picture_styles.STYLES if style[0] in SHARP_PICTURE_STYLES)
 UPSCALING_TAB_INTRO = ("How each game's picture fills your window or screen, and how it is drawn. Each game has its "
                        "own settings. Patch again after a change.")
-UPSCALING_FIT_LABEL = "Fit to screen:"
-UPSCALING_FIT_OFF = "Off (the game's own picture)"
-UPSCALING_FIT_BARS = "Fit with black bars"
-UPSCALING_FIT_STRETCH = "Stretch to fill (widescreen)"
-# The fit's choices (the settings key "upscaling_fits"): "off" ships nothing; "bars" and "stretch" ship the
-# companion (with the filter off, in the kit's plain Pixel-Sharp style).
-UPSCALING_FITS = (("off", UPSCALING_FIT_OFF), ("bars", UPSCALING_FIT_BARS), ("stretch", UPSCALING_FIT_STRETCH))
+# Two choices, one or the other (the owner, 2026-12-12: "i want two settings mutually exclusive: Stretch to
+# Screen, and off"; "i want stretch to screen off in owners defaults"): Off everywhere by default.  Off keeps the
+# game's own shape -- the game as it is with the filter off (nothing installed), black bars at the sides with the
+# filter on (Stretch=0); Stretch to Screen fills the screen with or without the filter (Stretch=1).
+UPSCALING_FIT_LABEL = "Picture size:"
+UPSCALING_FIT_OFF = "Off (the game keeps its own shape)"
+UPSCALING_FIT_STRETCH = "Stretch to Screen"
+# The choices (the settings key "upscaling_fits"): "off" or "stretch"; "stretch" ships the companion even with the
+# filter off (in the kit's plain Pixel-Sharp style).
+UPSCALING_FITS = (("off", UPSCALING_FIT_OFF), ("stretch", UPSCALING_FIT_STRETCH))
 UPSCALING_FIT_KEYS = tuple(key for key, _label in UPSCALING_FITS)
 UPSCALING_FILTER_LABEL = "AI 4K Filter (Sharp Full Screen Picture)"
-UPSCALING_FILTER_NOTE = ("The filter always fits the picture to the window or screen, so Fit to screen cannot be Off "
-                         "while it is on.")
-UPSCALING_TEXTS = (UPSCALING_TAB_INTRO, UPSCALING_FIT_LABEL, UPSCALING_FIT_OFF, UPSCALING_FIT_BARS,
-                   UPSCALING_FIT_STRETCH, UPSCALING_FILTER_LABEL, UPSCALING_FILTER_NOTE)
-UPSCALING_TEXT_NAMES = ("intro", "fit", "fit_off", "fit_bars", "fit_stretch", "filter", "filter_note")
+UPSCALING_FILTER_NOTE = ("With the filter on, Off keeps the picture's shape with black bars at the sides; Stretch to "
+                         "Screen fills the whole screen.")
+UPSCALING_TEXTS = (UPSCALING_TAB_INTRO, UPSCALING_FIT_LABEL, UPSCALING_FIT_OFF, UPSCALING_FIT_STRETCH,
+                   UPSCALING_FILTER_LABEL, UPSCALING_FILTER_NOTE)
+UPSCALING_TEXT_NAMES = ("intro", "fit", "fit_off", "fit_stretch", "filter", "filter_note")
 PICTURE_GAMES = (("vv1", "A New Home"), ("vv2", "The Lost Children"), ("vv3", "The Secret City"),
                  ("vv4", "The Tree of Life"), ("vv5", "New Believers"))
 # The AI 4K Filter's Strength (the owner, 2026-12-09): a slider 0-100 in steps of 5 for each game, 50 unless moved
@@ -321,25 +324,26 @@ def saved_picture_strengths(data: dict) -> dict[str, int]:
 
 
 def saved_upscaling_fits(data: dict, filter_on: dict[str, bool]) -> dict[str, str]:
-    """Each game's saved fit ("off", "bars" or "stretch").  A settings file from before the Upscaling tab has only
+    """Each game's saved fit ("off" or "stretch").  A settings file from before the Upscaling tab has only
     "sharp_picture_fit" (one fit, used while the filter row was ticked): a game whose filter is ticked takes it, every
-    other game Off -- the same build as before.  A bad value is Off; the filter on never goes with Off (bars)."""
+    other game Off -- the same build as before.  An older "bars" (black bars) is Off, which keeps the picture's shape
+    with the filter on; a bad value is Off."""
     saved = data.get("upscaling_fits")
-    old = "stretch" if data.get("sharp_picture_fit") == "stretch" else "bars"
+    old = "stretch" if data.get("sharp_picture_fit") == "stretch" else "off"
     out = {}
     for game, _title in PICTURE_GAMES:
         if isinstance(saved, dict):
             fit = saved.get(game) if saved.get(game) in UPSCALING_FIT_KEYS else "off"
         else:
             fit = old if filter_on.get(game) else "off"
-        out[game] = "bars" if fit == "off" and filter_on.get(game) else fit
+        out[game] = fit
     return out
 
 
 def upscaling_companion_needed(filter_on: bool, fit: str, hd_scale: int = 0) -> bool:
-    """Whether a game's build ships "VVFP Sharp Picture.dll": the AI 4K Filter on, a fit other than Off, or HD art
+    """Whether a game's build ships "VVFP Sharp Picture.dll": the AI 4K Filter on, Stretch to Screen, or HD art
     (the HD renderer's scale, 2 or 4; 0 off)."""
-    return bool(filter_on) or fit in ("bars", "stretch") or hd_scale > 0
+    return bool(filter_on) or fit == "stretch" or hd_scale > 0
 
 
 def upscaling_style(filter_on: bool, chosen: str) -> str:
@@ -3257,7 +3261,7 @@ class App(tk.Tk):
 
     def _build_picture_tab(self, tab: ttk.Frame) -> None:
         """The Upscaling tab (the owner, 2026-12-11: every picture setting here and only here): for each game, Fit to
-        screen (Off, black bars or stretch), the AI 4K Filter's switch with its style and Strength, the place for HD
+        screen (Picture size: Off or Stretch to Screen), the AI 4K Filter's switch with its style and Strength, the place for HD
         art, and the live preview; saved at once and written beside the companion at the next patch."""
         ttk.Label(tab, text=gui_text(UPSCALING_TAB_INTRO), wraplength=860, justify="left").pack(anchor="w",
                                                                                                pady=(0, 8))
@@ -3267,7 +3271,6 @@ class App(tk.Tk):
         games.pack(fill="both", expand=True)
         self.picture_previews = {}
         self.picture_preview_pages = {}
-        self.upscaling_off_buttons = {}
         self.upscaling_filter_widgets = {}
         # HD art (the HD renderer, its own branch): each game's empty frame between the filter and the preview, for
         # its "HD art" choice (docs/wip/upscaling-tab-plan.md).
@@ -3277,7 +3280,7 @@ class App(tk.Tk):
             games.add(page, text=title)
             box = ttk.LabelFrame(page, text=f"Virtual Villagers - {title}", padding=8)
             box.pack(fill="x", anchor="n", pady=(0, 8))      # the preview below it: whole at the usual 940-pixel window
-            # Fit to screen: one line of three choices.
+            # Picture size: one line, Off or Stretch to Screen.
             fit = ttk.Frame(box)
             fit.pack(fill="x", anchor="w")
             ttk.Label(fit, text=gui_text(UPSCALING_FIT_LABEL)).pack(side="left", padx=(0, 6))
@@ -3285,8 +3288,6 @@ class App(tk.Tk):
                 button = ttk.Radiobutton(fit, text=gui_text(label), value=value,
                                          variable=self.upscaling_fit_vars[game], command=self._save_settings)
                 button.pack(side="left", padx=(0, 10))
-                if value == "off":
-                    self.upscaling_off_buttons[game] = button
             self._help_button(fit, "sharp_picture_fit").pack(side="left")
             vv_genealogy_window.flow_row(fit, natural=False)     # onto a second line when a language is longer
             # The AI 4K Filter: its switch (the row's own tick), then its style and Strength.
@@ -3345,7 +3346,7 @@ class App(tk.Tk):
             return False
 
     def _upscaling_fit(self, game: str) -> str:
-        """A game's Fit to screen: "off", "bars" or "stretch" (Off when unset or bad)."""
+        """A game's Picture size: "off" or "stretch" (Off when unset or bad)."""
         try:
             value = self.upscaling_fit_vars[game].get()
         except (tk.TclError, AttributeError, KeyError):
@@ -3361,14 +3362,9 @@ class App(tk.Tk):
             variable.set(fits.get(game, "off"))
 
     def _upscaling_filter_ticked(self, game: str) -> None:
-        """The filter's switch moved: the filter always fits the picture, so Off is greyed out while it is on (and a
-        fit of Off becomes black bars); its style and Strength are greyed out while it is off."""
+        """The filter's switch moved: its style and Strength are greyed out while it is off (Picture size is not
+        changed: the owner, 2026-12-12)."""
         on = App._upscaling_filter_on(self, game)
-        if on and App._upscaling_fit(self, game) == "off" and hasattr(self, "upscaling_fit_vars"):
-            self.upscaling_fit_vars[game].set("bars")
-        button = getattr(self, "upscaling_off_buttons", {}).get(game)
-        if button is not None:
-            button.state(["disabled"] if on else ["!disabled"])
         for widget in getattr(self, "upscaling_filter_widgets", {}).get(game, ()):
             if isinstance(widget, tk.Scale):
                 widget.configure(state="normal" if on else "disabled")
@@ -3378,14 +3374,14 @@ class App(tk.Tk):
 
     def _upscaling_preview_settings(self, game: str) -> tuple[str, int, bool]:
         """What the preview draws for `game`: (style, Strength, stretch) as the patch will write them (the plain
-        Pixel-Sharp picture with the filter off; black bars for Off, the shape the game keeps by itself)."""
+        Pixel-Sharp picture with the filter off; for Off, the picture's own shape)."""
         on = App._upscaling_filter_on(self, game)
         return (upscaling_style(on, App._picture_styles(self)[game]), App._picture_strengths(self)[game],
                 App._upscaling_fit(self, game) == "stretch")
 
     def _upscaling_fit_only_ids(self, selected, game_id: str | None = None) -> list[str]:
         """The filter rows a fit without the filter adds to a patch (never to the saved selection): each game whose
-        Fit to screen is not Off and whose filter is not ticked."""
+        Picture size is Stretch to Screen and whose filter is not ticked."""
         known = getattr(self, "fun_patch_vars", {})
         return [f"{game}_sharp_picture" for game, _title in PICTURE_GAMES
                 if (game_id is None or game_id == game) and f"{game}_sharp_picture" in known
@@ -3479,6 +3475,7 @@ class App(tk.Tk):
         for game, style in App._picture_styles(self).items():
             set_sharp_picture_style(upscaling_style(App._upscaling_filter_on(self, game), style), game)
             fit = App._upscaling_fit(self, game)
+            # Off keeps the shape (Stretch=0, black bars; it ships only with the filter on); stretch fills (Stretch=1)
             set_sharp_picture_fit("stretch" if fit == "stretch" else "bars", game)
 
     def _set_picture_styles(self, styles: dict[str, str]) -> None:
@@ -3953,6 +3950,7 @@ class App(tk.Tk):
     def _select_all_fun_patches(self) -> None:
         for patch_id, variable in self.fun_patch_vars.items():
             variable.set(select_all_fun_patch_selection(patch_id))
+        App._set_upscaling_fits(self, {})       # Stretch to Screen off (the owner, 2026-12-12), as in both defaults
         self._last_fun_selection = set()
         self._fun_patch_changed()
 
@@ -3979,7 +3977,7 @@ class App(tk.Tk):
             self.event_replace_var.set(EVENT_REPLACE_DEFAULT)     # 30% (the owner, 2026-12-05: 50 "in owners defaults only")
         # Heathen Tribe Expansion and Evolution's settings as the defaults leave them: no new arrivals (decision 3).
         App._set_heathen_evolution_defaults(self, owners=False)
-        App._set_upscaling_fits(self, {})          # Fit to screen Off in every game: nothing shipped (the filter off)
+        App._set_upscaling_fits(self, {})          # Stretch to Screen off in every game: nothing shipped (the filter off)
         App._set_picture_styles(self, {})          # the AI 4K Filter in every game (its row is off here)
         App._set_picture_strengths(self, {})       # Strength 50 in every game, for when the row is ticked
         if hasattr(self, "skin_tone_preferred_var"):
@@ -4018,8 +4016,9 @@ class App(tk.Tk):
         # Heathen Tribe Expansion and Evolution (ticked there): births 1x, new arrivals 1x (decision 3).
         App._set_heathen_evolution_defaults(self, owners=True)
         # Sharp Full Screen Picture (AI 4K Filter) is ticked here (the owner, 2026-12-09: "turn it on at 50% strength
-        # in owners defaults"): the AI 4K Filter at Strength 50 in every game, fitted with black bars.
-        App._set_upscaling_fits(self, {game: "bars" for game, _title in PICTURE_GAMES})
+        # in owners defaults"): the AI 4K Filter at Strength 50 in every game, Stretch to Screen off (the owner,
+        # 2026-12-12: "i want stretch to screen off in owners defaults").
+        App._set_upscaling_fits(self, {})
         App._set_picture_styles(self, {})
         App._set_picture_strengths(self, {})
         if hasattr(self, "skin_tone_preferred_var"):
@@ -4364,7 +4363,7 @@ class App(tk.Tk):
             "heathen_keep_blue": App._heathen_keep_blue(self),
             "heathen_stop_after_last": App._heathen_stop_after_last(self),
             "heathen_fix_puzzles": App._heathen_fix_puzzles(self),
-            # The Upscaling tab: each game's Fit to screen ("off", "bars", "stretch").
+            # The Upscaling tab: each game's Picture size ("off" or "stretch").
             "upscaling_fits": App._upscaling_fits(self),
             # ... each game's picture style.
             "picture_styles": App._picture_styles(self),

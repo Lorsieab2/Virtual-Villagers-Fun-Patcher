@@ -1448,11 +1448,12 @@ def _assert_picture_defaults() -> None:
         for call in ("App._set_picture_styles(self, {})", "App._set_picture_strengths(self, {})"):
             if call not in body:
                 problems.append(f"{method} does not call {call}")
-    # the Upscaling tab's Fit to screen (the owner, 2026-12-11): Off in Default Patches (nothing ships), black bars in
-    # Owner's Defaults (with the filter)
+    # the Upscaling tab's Picture size (the owner, 2026-12-12: "i want stretch to screen off in owners defaults"):
+    # Stretch to Screen off in Default Patches, Select All and Owner's Defaults
     for method, call in (("_default_fun_patches", "App._set_upscaling_fits(self, {})"),
+                         ("_select_all_fun_patches", "App._set_upscaling_fits(self, {})"),
                          ("_owners_default_fun_patches",
-                          'App._set_upscaling_fits(self, {game: "bars" for game, _title in PICTURE_GAMES})')):
+                          "App._set_upscaling_fits(self, {})")):
         if call not in (methods.get(method) or ""):
             problems.append(f"{method} does not call {call}")
     expected = (b"; Written by the patcher for Sharp Full Screen Picture (the Picture tab).\r\n[Sharp Picture]\r\n"

@@ -11922,6 +11922,8 @@ SHARP_PICTURE_DLL = "VVFP Sharp Picture.dll"
 # An older patcher's settings file ("bars" or "stretch"): no longer written, still the patcher's own, so a re-patch
 # drops it.
 SHARP_PICTURE_FILE = "VVFP Sharp Picture.txt"
+# "bars" is the Upscaling tab's Picture size Off with the filter on (the owner, 2026-12-12: Off keeps the picture's
+# shape), "stretch" its Stretch to Screen.
 SHARP_PICTURE_FITS = ("bars", "stretch")
 SHARP_PICTURE_FIT_DEFAULT = "bars"
 # Each game's fit (the Upscaling tab, the owner 2026-12-11: "size game to fit to screen (with/without black bars)",
@@ -15712,8 +15714,8 @@ def _add_fun_patch_args(parser: argparse.ArgumentParser) -> None:
         choices=SHARP_PICTURE_FITS,
         default=None,
         help=("Sharp Full Screen Picture (AI 4K Filter): the picture's shape kept with black bars at the sides (bars, the "
-              "default) or the whole screen filled (stretch); with --sharp-picture-style pixel-sharp it fits the plain "
-              "game picture to the screen without the AI 4K Filter"),
+              "default) or the whole screen filled (stretch); stretch with --sharp-picture-style pixel-sharp stretches "
+              "the plain game picture to the screen without the AI 4K Filter"),
     )
     parser.add_argument(
         "--sharp-picture-style",
