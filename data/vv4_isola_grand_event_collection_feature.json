@@ -895,62 +895,62 @@
     {
       "source": "assets/event_collection/vv4/living-le_ani.pak",
       "destination": "Events/le_ani.pak",
-      "sha256": "B5CE95D2190270812313669AEE08126708F2248E0487FA2EEE6342DDEB4B1016"
+      "sha256": "B3416E88413D0AA9D9BD2C322CDB061E161C3E8F5E233EBFDD4BE7882D16FF05"
     },
     {
       "source": "assets/event_collection/vv4/living-le_art.pak",
       "destination": "Events/le_art.pak",
-      "sha256": "B23F616B27DC904B2B8916C084FA2FA9760BF7E443117ABADB5086220DE21308"
+      "sha256": "DDF35FA751E86A7419071C9B9480190BAD14A9231A35828F87BD3E3A3356C2F3"
     },
     {
       "source": "assets/event_collection/vv4/living-le_bel.pak",
       "destination": "Events/le_bel.pak",
-      "sha256": "799BBD8ADD1C58D3D21847C5DA2766473EB033D0FB44D05042ACCE97DAE6E562"
+      "sha256": "CC7180968492D0D32F2B1E4701E65CA6C91D677D37B5C1817EB5AA0C48BAB5FB"
     },
     {
       "source": "assets/event_collection/vv4/living-le_cel.pak",
       "destination": "Events/le_cel.pak",
-      "sha256": "7991D3873FF992218151B9E6A87BCFCB1DECAF0BEAE8AB5DE7D8AF864CCCC70F"
+      "sha256": "20C9D95105CA9E516A6734AEDA2B2CE96720A0926BC55D431A9F6A057078C8A8"
     },
     {
       "source": "assets/event_collection/vv4/living-le_emo.pak",
       "destination": "Events/le_emo.pak",
-      "sha256": "F94F6010554C5903D16D07C3396DFE4F4EA3E5EFF38253FDFC643FD5FBD15EF4"
+      "sha256": "A616FFB925DC5E36E3FCDE1BFE9DAEA5306B9F69DF6A2E3E7502E4A300AE7ACB"
     },
     {
       "source": "assets/event_collection/vv4/living-le_fam.pak",
       "destination": "Events/le_fam.pak",
-      "sha256": "9BDB27ED6ABCDD0B3EA15CB2C50AE3C36329BFFAEB0E64DEE4D3C8D8B7586772"
+      "sha256": "8A0480D1A66D9AE9056DCC93BB8D4562E4D9FE06EE0EA4EC9BCCAB95A51042FD"
     },
     {
       "source": "assets/event_collection/vv4/living-le_foo.pak",
       "destination": "Events/le_foo.pak",
-      "sha256": "EE8FABF73A1D81CDDA282145E8CAEF6022D2A24CC6A5EC1B63B47B1A97DB1044"
+      "sha256": "2A6C813E43A8AD84992EA2EFDC4E5855987B9AB7DFE85ED7C7AC6EB2D8164034"
     },
     {
       "source": "assets/event_collection/vv4/living-le_gov.pak",
       "destination": "Events/le_gov.pak",
-      "sha256": "00AC62ADE7D79251CED21D8AE824217D4A478DDFCC76B06F34433E1A9FE7104C"
+      "sha256": "4B6FE06034B3B233629AD87DD8ED80436ADCDA75DE921653A6501EAB55990B0B"
     },
     {
       "source": "assets/event_collection/vv4/living-le_odd.pak",
       "destination": "Events/le_odd.pak",
-      "sha256": "D806EF2D9B1FA3EB33A4887D6C05A318E213647F162C4DD09B0F80CD62042EA6"
+      "sha256": "77A8F4C44238C3D706164582061BAB34BE0E3050FE861F4C1C5DA757BF118369"
     },
     {
       "source": "assets/event_collection/vv4/living-le_oth.pak",
       "destination": "Events/le_oth.pak",
-      "sha256": "633CF181BC85C5EC106BEF949BDA4DAF54A1AA9D386757A09C3362AF10788D6B"
+      "sha256": "1F6A25C28DDFA24ECD184DA96DB588BBDBF237BF86065109FB9DC3AA9342AAB3"
     },
     {
       "source": "assets/event_collection/vv4/living-le_per.pak",
       "destination": "Events/le_per.pak",
-      "sha256": "34F962C4886736518DBAF01FD4141DFF0EE030416DA39FB8049DF76B9411F963"
+      "sha256": "3AC01E9898E4448963B3A69012F4466036160BBAF5327BAD0466D9C94090D03C"
     },
     {
       "source": "assets/event_collection/vv4/living-le_res.pak",
       "destination": "Events/le_res.pak",
-      "sha256": "C79ECFD5B20112CBEFB20BE6B56E5667B69554F7028B9E51CDB6EDCB28658140"
+      "sha256": "732F5F46AD701EBA055CCAEFC335652603652B91944E9D5A9CA66A2FC72F859A"
     },
     {
       "source": "assets/event_collection/vv4/living-mc_aft.pak",
@@ -985,7 +985,7 @@
     {
       "source": "assets/event_collection/vv4/living-st_antholog.pak",
       "destination": "Events/st_antholog.pak",
-      "sha256": "99FE60E1BFB9643971C2973A494F7370CFE4016030AF99DF644BD4AA024F8E8A"
+      "sha256": "61B29A4FAD28BC19F302C8BEBB07F7A2CBDB1D6EF26E0799F30CC4F82058411B"
     },
     {
       "source": "assets/event_collection/vv4/living-st_armor45.pak",
@@ -995,12 +995,12 @@
     {
       "source": "assets/event_collection/vv4/living-st_balance.pak",
       "destination": "Events/st_balance.pak",
-      "sha256": "EF9E22F60701B58B4EBE815AC60F6B1C7BB2EEB6397E02AD65D3EDAE0017715B"
+      "sha256": "2E5452099B41508063DE628DE0D2A999FAE12A994364173EB461062957729002"
     },
     {
       "source": "assets/event_collection/vv4/living-st_companio.pak",
       "destination": "Events/st_companio.pak",
-      "sha256": "2879A81C5A31CA4A974DE85A4C0B2FA5E5B68C9ED62392B002292DCE50B60E43"
+      "sha256": "92707382DFE80435ED29004E696D5BFE5F714DF65921D454E007B51789CEE446"
     },
     {
       "source": "assets/event_collection/vv4/living-st_critic.pak",
@@ -1010,67 +1010,67 @@
     {
       "source": "assets/event_collection/vv4/living-st_da_il01.pak",
       "destination": "Events/st_da_il01.pak",
-      "sha256": "54A324F944E89974411052928DBFA0431FE40E7C011B61BC84784A55101FA540"
+      "sha256": "0455344B1F5B58C6E4917DB3F3213A1D2C76EFF7ED274D4B6B8163F3B4A859FD"
     },
     {
       "source": "assets/event_collection/vv4/living-st_da_il02.pak",
       "destination": "Events/st_da_il02.pak",
-      "sha256": "307AAA83B3A0715A130C14BA748B687FFA1EC12F8E52B57D35782D4E0F767FFA"
+      "sha256": "F153764BC6192ABF9833691A305024746F45012E4D7E396F1A6E253F48BD5F8C"
     },
     {
       "source": "assets/event_collection/vv4/living-st_da_il03.pak",
       "destination": "Events/st_da_il03.pak",
-      "sha256": "3E15D9D152BBC7E8319C09BA1E2180EB299155D6EF5A2A95B7987B0304818F74"
+      "sha256": "F88138EA6ADD16FE9568DBD5D65F066665DA0EED0E2B89C050A701E234E0455C"
     },
     {
       "source": "assets/event_collection/vv4/living-st_da_il04.pak",
       "destination": "Events/st_da_il04.pak",
-      "sha256": "C2A0D09379432D9E322AC0E022CD3BBD4CD6EC6CB89D9E67F4FF6FFAEC6AEF54"
+      "sha256": "E3688DFEF2FE5A43E3C8BCAEA3D7FAC1EEE0A7CB160D01D5890164AE0DB63192"
     },
     {
       "source": "assets/event_collection/vv4/living-st_da_il05.pak",
       "destination": "Events/st_da_il05.pak",
-      "sha256": "58AA5C5DE1B341B8144CF25D749AB035DB3CD194083C1D7AA2C9790A7C8BB328"
+      "sha256": "CF520F9A6A0EF9C6240A252DDF8CF03F7789D5F381E80594E7B9D971A39D827B"
     },
     {
       "source": "assets/event_collection/vv4/living-st_da_il06.pak",
       "destination": "Events/st_da_il06.pak",
-      "sha256": "97A661C5C5D8817C274DE3A612F04F7247A878322F829F9FA421F537F3D80B2E"
+      "sha256": "5D4A1B1786358641F4F23C9BCFEE6392770C129F69F50337898A998224F7EB0A"
     },
     {
       "source": "assets/event_collection/vv4/living-st_da_il07.pak",
       "destination": "Events/st_da_il07.pak",
-      "sha256": "B4D8CFFA67A66B674254CA74B281A2484BC7A757C88101A50C68450DEAEA5432"
+      "sha256": "9E56A52EF2AA74856B2FB6C01D64AF40630E9E0CFFF9FB42B571E1B2D52458E0"
     },
     {
       "source": "assets/event_collection/vv4/living-st_da_il08.pak",
       "destination": "Events/st_da_il08.pak",
-      "sha256": "25E91512AFADC205CAD4E3E5EBBC15F4A3036E735C68E0AE4C35D33FB815E9F7"
+      "sha256": "3EFC0D1578519B4EFC410624C8E70A75332B18985349FC534A3E28700B1F2939"
     },
     {
       "source": "assets/event_collection/vv4/living-st_da_il09.pak",
       "destination": "Events/st_da_il09.pak",
-      "sha256": "0FA26E1218B4BA70697CEB655BDC0034BF14D38579BD68BF61E2C15F138FBADA"
+      "sha256": "8A832673065CB36A347142A8990B81A092DB942AAE5F556798F07391AC742619"
     },
     {
       "source": "assets/event_collection/vv4/living-st_da_il10.pak",
       "destination": "Events/st_da_il10.pak",
-      "sha256": "FAFFE86878F1973728058FDB3BE6DC1A0883EBE40A1C6CB7A3193B3BBF52E9E7"
+      "sha256": "F77D05BD3891BEF0B0EA19D34C595A915987CFE8F7381266B6EA85B23082BF11"
     },
     {
       "source": "assets/event_collection/vv4/living-st_da_lo.pak",
       "destination": "Events/st_da_lo.pak",
-      "sha256": "416680874287E9757FA70D6BB2EE0319EB76225682C58DE5376A508338F19FAB"
+      "sha256": "5FF05CCD69D4645FA4960A13FF2FC672665D262D4A61BECC32F7894D5000DA69"
     },
     {
       "source": "assets/event_collection/vv4/living-st_da_wd.pak",
       "destination": "Events/st_da_wd.pak",
-      "sha256": "48B4E80FD5E3A61D287CBE57E8903142BFE7F55428669E07552E53A5492E494B"
+      "sha256": "25924D96F9D16A924F71370E4ABC907B915E7863716968A6E8B526E45E4DE62F"
     },
     {
       "source": "assets/event_collection/vv4/living-st_draft_ad.pak",
       "destination": "Events/st_draft_ad.pak",
-      "sha256": "397399E21AFD024C5BFA04183FEAB681443DD12EF3C4E5D56B797BA4FCEB5BF7"
+      "sha256": "39002ED28EC96705AFFD0176C2C0F3F007BCA35B69A509657C964166B4166A7E"
     },
     {
       "source": "assets/event_collection/vv4/living-st_draft_ar.pak",
@@ -1080,57 +1080,57 @@
     {
       "source": "assets/event_collection/vv4/living-st_draft_bl.pak",
       "destination": "Events/st_draft_bl.pak",
-      "sha256": "8E2BB423667C7478C09D23A166BEF500E36879DB4787F31C893A7BEDCE1CEE9F"
+      "sha256": "04448E357A04C17B1D6A6D2DF85112C63CD7E22709A350F5953B0675BA330C5C"
     },
     {
       "source": "assets/event_collection/vv4/living-st_draft_da.pak",
       "destination": "Events/st_draft_da.pak",
-      "sha256": "48B9022CEB30BEB6C2F92D848921D6D571F4BB19B13B8D1B9F7042204282692A"
+      "sha256": "CF2FAC98B669FFDF52AAE779197BCDFB4B27635514176FC87EFF9F3BEEFACC93"
     },
     {
       "source": "assets/event_collection/vv4/living-st_draft_de.pak",
       "destination": "Events/st_draft_de.pak",
-      "sha256": "174E674A843D33C45192D1277156A7E30EF787E0456282C20B5EFC239E7C806D"
+      "sha256": "E29F255E270FCC48F7FDA0A78559376D58AD9AC37ED3113C7A385638F9E37CDF"
     },
     {
       "source": "assets/event_collection/vv4/living-st_draft_di.pak",
       "destination": "Events/st_draft_di.pak",
-      "sha256": "C63F930BDAB2E8B744AF890363EC8FAAB9E85F5E3A4180FD454C568C07838696"
+      "sha256": "72404C220086C6A1C2044269C21E411EBFF1FCD5E5FE738A5180B2DBDB9C13CD"
     },
     {
       "source": "assets/event_collection/vv4/living-st_draft_dr.pak",
       "destination": "Events/st_draft_dr.pak",
-      "sha256": "58CC064FE129AF851B2769A79377D87C88B06FC31F4199D807293471501FD573"
+      "sha256": "14C9FEFAD538AB197D2AEC8EE9DFAED4FAC387BFD98C7747524B593C3E4CEE2E"
     },
     {
       "source": "assets/event_collection/vv4/living-st_draft_fa.pak",
       "destination": "Events/st_draft_fa.pak",
-      "sha256": "FA72107EA90194AC66DD0775E75ECC7073BEC615B65B4F17902476577A6BF548"
+      "sha256": "FFCF8F3DAF425A937707D00287EE73E73D52C48080F41B4825A106627D2F81CE"
     },
     {
       "source": "assets/event_collection/vv4/living-st_draft_fe.pak",
       "destination": "Events/st_draft_fe.pak",
-      "sha256": "5BAA574A912F444D8DA86EF28C358433B036A9208F712C0333086EFF03BD37EC"
+      "sha256": "F967652C12E6A64A1C68BDE5265E0635CB52FABEDAAC756F87F7AE386AB93AEC"
     },
     {
       "source": "assets/event_collection/vv4/living-st_draft_he.pak",
       "destination": "Events/st_draft_he.pak",
-      "sha256": "DC42D33422ECB108BC0028E01101ED00FD9D8CE1773E3D06E02A90035AE1BF7E"
+      "sha256": "6A811EF3339377CC2CD6747824271FA2C88A95379E3566822A789A26FB5E5540"
     },
     {
       "source": "assets/event_collection/vv4/living-st_draft_hi.pak",
       "destination": "Events/st_draft_hi.pak",
-      "sha256": "AA813720B65A14092D0719FDC14F26E602E70EC9A8305C1A539F416F87FDC431"
+      "sha256": "30A8D92E79807E81D65798B2B09691CDB0F74D512E41E152624F13304C411E77"
     },
     {
       "source": "assets/event_collection/vv4/living-st_draft_ho.pak",
       "destination": "Events/st_draft_ho.pak",
-      "sha256": "0883070BBE2AE7E8B87400369F9030FB6EBCA6130B44E0EC0704F0BCFAA808FC"
+      "sha256": "092315370310F238248D4D2C5C6A8EF7EDEBF05C6BD0E4974A73048C349D1956"
     },
     {
       "source": "assets/event_collection/vv4/living-st_draft_hu.pak",
       "destination": "Events/st_draft_hu.pak",
-      "sha256": "07A9DD776AA7F4531E5E93EC6B71AFB277DA0413ECB3516CC5510F1A0CB549F9"
+      "sha256": "4AF1C9E5F882B971AFEEA74648F647B9D462217F1F98C4561D2A9626E47C7097"
     },
     {
       "source": "assets/event_collection/vv4/living-st_draft_hz.pak",
@@ -1140,77 +1140,77 @@
     {
       "source": "assets/event_collection/vv4/living-st_draft_ju.pak",
       "destination": "Events/st_draft_ju.pak",
-      "sha256": "3A95EED0764A56D96FE6357758AED3740171D5AFEA182C855C6B27324877699F"
+      "sha256": "8CA97BEE6449408FBA16EBF35D868982E3CB5489D74F82E3ACFF094E38F7C72D"
     },
     {
       "source": "assets/event_collection/vv4/living-st_draft_lc.pak",
       "destination": "Events/st_draft_lc.pak",
-      "sha256": "A748C53221B0DFE2402A1520216ED171DF7FC84EE384FFE8868D95598779B181"
+      "sha256": "FB17CAB85328CF188158A1BB22415D0D495735541A643214E108A43DA1E9B438"
     },
     {
       "source": "assets/event_collection/vv4/living-st_draft_l2.pak",
       "destination": "Events/st_draft_l2.pak",
-      "sha256": "75BFC6EFA76CAF6F75F60A35464A417DADF7B73DF5F8D0596580146C381B6579"
+      "sha256": "DE012C8630D48A4EFF83FC8B04989FA052DE346E0B7BE4E2EF9E46DA8D3D91B5"
     },
     {
       "source": "assets/event_collection/vv4/living-st_draft_l3.pak",
       "destination": "Events/st_draft_l3.pak",
-      "sha256": "F652B0483E6F7BE4CEA514D0D9368A1606177C2EB68A7985CBD25B2E5992B9F6"
+      "sha256": "B31256929B4988A8B110574ECC68314316CF4B8A62C6B3EB3CB6487B8E020A4A"
     },
     {
       "source": "assets/event_collection/vv4/living-st_draft_l4.pak",
       "destination": "Events/st_draft_l4.pak",
-      "sha256": "7C1E2A02A692B906F9AA003CB2DED42953055B77DE526BA2A27C54661C659036"
+      "sha256": "A96B332D03B0B889B3E7F443FCC45A6234595F3A6AD86868C859F5D6A726F733"
     },
     {
       "source": "assets/event_collection/vv4/living-st_draft_l5.pak",
       "destination": "Events/st_draft_l5.pak",
-      "sha256": "94B16161BDD93953F1CE1BACDEEB1A802230F303C7D8345EB54F1D50B43C8102"
+      "sha256": "CBE6D7AB57E11E4A4A7FFFCCCC6946628DE520B1491FE80CB7845041FE739776"
     },
     {
       "source": "assets/event_collection/vv4/living-st_draft_l6.pak",
       "destination": "Events/st_draft_l6.pak",
-      "sha256": "1344362BF7A29A541E9E241B60DDF25020766E032A0804C35E81573BAADD4534"
+      "sha256": "4A409A1B644A9B578206787920B794B7229037921477FA6D573E58A63786BCB1"
     },
     {
       "source": "assets/event_collection/vv4/living-st_draft_l7.pak",
       "destination": "Events/st_draft_l7.pak",
-      "sha256": "0884812B32563F5CE8B086DCC7E6353D9FE56B2EF014AD83C20757B92ED2E28F"
+      "sha256": "618BACA7C0002360C0D498C6D21529E42BE56BD4D56FBD178A580A7E1ACAE944"
     },
     {
       "source": "assets/event_collection/vv4/living-st_draft_l8.pak",
       "destination": "Events/st_draft_l8.pak",
-      "sha256": "43B84314E004F74142382388D165EED9B25DF51104EDB947F8B3B022ABA752D4"
+      "sha256": "E76B1B51D409FBB202F3660DCC73AE53958F6413C8F7A00EB5BA8A21B7B5360D"
     },
     {
       "source": "assets/event_collection/vv4/living-st_draft_l9.pak",
       "destination": "Events/st_draft_l9.pak",
-      "sha256": "23ECE3F833AC4326C78AFD99B10B9E2740B2B603D31D2BF02222ECF92C33C58B"
+      "sha256": "EC010169ED383017F951C4111C84434D49CC39B766AC8781BA8E2BDAD5B83EF1"
     },
     {
       "source": "assets/event_collection/vv4/living-st_draft_10.pak",
       "destination": "Events/st_draft_10.pak",
-      "sha256": "AC22236ED35E4227FFB5C9CF7E6A68C59D9FB10EBF389B560CA084ECC4722C0B"
+      "sha256": "40E260BBDF244908355212254C4EC219A6B82A81E14F55E333E73550F179504B"
     },
     {
       "source": "assets/event_collection/vv4/living-st_draft_li.pak",
       "destination": "Events/st_draft_li.pak",
-      "sha256": "F80E3BC81360034FA12A88582B172E6379397CA43FF53D8FDCF4C123562A660D"
+      "sha256": "D1401A98A5D8AA71660F395E837A5D8EF8E5B08D9F6DD36F2E60B5CAF35FB813"
     },
     {
       "source": "assets/event_collection/vv4/living-st_draft_na.pak",
       "destination": "Events/st_draft_na.pak",
-      "sha256": "99721FA338670204719A873093DE3F72118099BE4D7A7FEBA16CB5A6F6BA2E3B"
+      "sha256": "4AD68C2AD51A964691B3AF624249ABB637270BC8D19FB5D964B2096D17B9B1D4"
     },
     {
       "source": "assets/event_collection/vv4/living-st_draft_rm.pak",
       "destination": "Events/st_draft_rm.pak",
-      "sha256": "2D1473B64C83083A0638BE47586D920ED5D70623755918C40387D33ADB19D85C"
+      "sha256": "346E0CA5D93FA74930F6618ECBC7E27B8FDC16C94E44C48B11C614EC03BEDAB2"
     },
     {
       "source": "assets/event_collection/vv4/living-st_draft_su.pak",
       "destination": "Events/st_draft_su.pak",
-      "sha256": "8D5880C6F445D946AC5B05658552B80572AF89738F96328A61BF1C3F942F86F3"
+      "sha256": "09D3FC5D4EBE70DBCC1AFE1FB37F85F73F683D2540F0B3968954DBF53683B609"
     },
     {
       "source": "assets/event_collection/vv4/living-st_draft_ti.pak",
@@ -1225,17 +1225,17 @@
     {
       "source": "assets/event_collection/vv4/living-st_draft_tt.pak",
       "destination": "Events/st_draft_tt.pak",
-      "sha256": "EED47E39AD2AE72DA53034D14E3DD1AF69E95C084460B4501CE8CCA4D49C93BB"
+      "sha256": "B8BEFA108B026D38A5139C381CE221C768A8F709D5C0181ADD61E2FB7810E081"
     },
     {
       "source": "assets/event_collection/vv4/living-st_draft_vf.pak",
       "destination": "Events/st_draft_vf.pak",
-      "sha256": "07624A24A609EFE445695E4E12FC8812F3FBEE2A2EF3D766642A7C2CE2FBB2BA"
+      "sha256": "4DACF8013CFAD2F2A36A6CA4FD6E9152A207149DAEAB71F02F21E05080899BDC"
     },
     {
       "source": "assets/event_collection/vv4/living-st_fathers3.pak",
       "destination": "Events/st_fathers3.pak",
-      "sha256": "3FE72835070972FEC8E68ECE672FBBA29274BD3AD566BF037FC7CF5267DAAA49"
+      "sha256": "EA586285637DDF4D3770BA3222830DC94A33B03C4523BFB3B355819E3A6C9702"
     },
     {
       "source": "assets/event_collection/vv4/living-st_horizon.pak",
@@ -1245,12 +1245,12 @@
     {
       "source": "assets/event_collection/vv4/living-st_living.pak",
       "destination": "Events/st_living.pak",
-      "sha256": "CAF0D7728DB85EC32E4F0E6112FD10B0FBB809C682D9690459EEA5814A8484F6"
+      "sha256": "3C7BB4E6EC682EA23E7DFD5694D38E7AC6BF8E2D1C1EF7A5ACD2A2D98B1E882E"
     },
     {
       "source": "assets/event_collection/vv4/living-st_mie.pak",
       "destination": "Events/st_mie.pak",
-      "sha256": "87139388256E4C14818FF09C26E0677476B47BD4D72AB995C60ED521A1B03D6F"
+      "sha256": "3041FA03247A13137D567AA3F7AC729823174072EDF1C62B6071234F0C664978"
     },
     {
       "source": "assets/event_collection/vv4/living-st_moments5.pak",
@@ -1265,7 +1265,7 @@
     {
       "source": "assets/event_collection/vv4/living-st_rewrites.pak",
       "destination": "Events/st_rewrites.pak",
-      "sha256": "F63EECEF6DD122C85A3B1F0915FC6F83DBCD075F4649316E8417761006E5B7E7"
+      "sha256": "077247A446FA724E0D4D5C179C6A9016A04DB46238C913C8D1B3C42C6A83A8F3"
     },
     {
       "source": "assets/event_collection/vv4/living-st_rolemode.pak",
@@ -1275,7 +1275,7 @@
     {
       "source": "assets/event_collection/vv4/living-st_v28.pak",
       "destination": "Events/st_v28.pak",
-      "sha256": "71EFBE00252AA2AB646476BE1595B31F007795024939B4CAA469F4CD092842D5"
+      "sha256": "9191AEB81A067611C36147D4873C418A28CD4D75247BEA8216A49C0DB785D51D"
     },
     {
       "source": "assets/event_collection/adv01_three_people.cieg",
