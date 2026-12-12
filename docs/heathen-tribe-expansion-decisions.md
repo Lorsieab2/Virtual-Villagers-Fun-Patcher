@@ -207,3 +207,14 @@ Isola names. Without Guardians of Isola the later ones are "Heathen Master Devot
 Custom Titles, as the later puzzle holders' titles do. The first one's identity is kept in the tribe file (version 3,
 word 11); an older file's Devotion master is that first one. The title is taken off when the Devotee converts or, as
 an ordinary Heathen, loses the mastery; a Devotee made the Chief or a Master has that role's title instead.
+
+## Heathen babies without a tribe size (2026-12-11)
+
+Owner: "oh. i would like to see actual babies and conceptions made by heathens!!!!! please!!!!! it's independent of
+the population growth rules". In place of 2026-11-28's "heathen tribe growth off = no conceptions", the births'
+timer now runs whether or not "Heathen tribe size" is on. With it off there is no size limit: the only bound is
+"Room kept for believers" (20 unless moved, at least 10), so the believers' own records are never blocked and the
+game never runs out of records. Everything else about the babies is unchanged: the 4-8 hour timer and the births
+slider, the couple and kinship rules, the visible embrace and nursing, the believers' litter and Medicine rule, the
+famine pause, the Conception and Birth records as believers get them, puzzle Heathens only after their puzzle is
+solved. The Settings tick is now "Limit the Heathen tribe's size (births and arrivals stop at it)".

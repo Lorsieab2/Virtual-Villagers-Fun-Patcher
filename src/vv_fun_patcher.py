@@ -11802,7 +11802,7 @@ HEATHEN_ARRIVALS_OWNERS_DEFAULT = 1
 HEATHEN_SHOW_PERCENT_RANGE = range(1, 101)
 HEATHEN_SHOW_PERCENT_DEFAULT = 25
 # The owner, 2026-11-28 (native/shared/heathen_evo.h tribe_max, room_kept, change_tenths): "Heathen tribe size" Off (0:
-# "heathen tribe growth off = no conceptions"; island events and arrivals may still bring Heathens) or the most living
+# no limit but the room kept; births go on, the owner 2026-12-11: "independent of the population growth rules") or the most living
 # Heathens, 10 up to the game's table less the room kept (the companion keeps it there; the 256
 # build's table is the largest); "Room kept for believers", 20 unless moved, 10 to 100; "How often the tribe
 # changes", 0.1x-10x, used while the tribe size is on.  Default Patches: Off, 20, 1x; Owner's Defaults: 100, 20, 1x.

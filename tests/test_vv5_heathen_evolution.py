@@ -652,14 +652,59 @@ class Embraces(unittest.TestCase):
         v.life_tick()
         self.assertEqual(len(v.created), 1, "and the baby is born")
 
-    def test_off_no_conception_at_all(self):
-        """"heathen tribe growth off = no conceptions": a couple, many units, no embrace and no baby."""
+    def test_off_still_conceives(self):
+        """The owner, 2026-12-11: "i would like to see actual babies and conceptions made by heathens!!!!! please!!!!!
+        it's independent of the population growth rules" (in place of 2026-11-28's "heathen tribe growth off = no
+        conceptions"): with the tribe size off a couple still conceives -- here in a catch-up, at once."""
+        v = self._off()
+        v.credit(v.record(1), 600)                        # a long catch-up: every due wait, conceived at once
+        self.assertGreaterEqual(len(v.conceived), 1)
+
+    def test_off_still_keeps_the_room_for_believers(self):
+        """Off, the only limit is the room kept for believers: a table with no more free than that conceives none."""
+        for free, conceived in ((20, 0), (21, 1)):
+            with self.subTest(free=free):
+                v = self._off(free=free)
+                v.credit(v.record(1), 600)
+                self.assertEqual(len(v.conceived), conceived)
+
+    def test_off_the_change_control_never_scales_the_births(self):
+        """Off, "How often the tribe changes" is grayed out in Settings: a kept 10x never shortens the births' wait
+        (40 + rand(41) units at 1x of the births slider)."""
+        for options, draw, wait in ((None, 0, 40), ("change_tenths=100\n", 0, 40), ("change_tenths=100\n", 40, 80)):
+            with self.subTest(options=options, draw=draw):
+                v = Evo(options=options)
+                v.put32(FOOD, 1000)
+                _tribe_file(v, birth_wait=0)
+                v.villager(1, heathen=True, sex=0, name="Kalo")
+                v.villager(2, heathen=True, sex=1, name="Mele")
+                _preset(v, [(1, 2)])
+                v.seed(first_output((41, draw)))
+                v.look(1)                                 # the first wait is drawn
+                v.seed(first_output((2, 0), (2, 1)))
+                v.credit(v.record(1), wait - 1)
+                v.look(1)
+                self.assertEqual((v.conceived, v.behaviours), ([], []), "not before the wait runs out")
+                v.seed(first_output((2, 0), (2, 1)))
+                v.credit(v.record(1), 1)
+                self.assertTrue(v.conceived or v.behaviours, f"{wait} units: due")
+
+    @staticmethod
+    def _off(free: int = 0) -> Evo:
+        """Tribe size off (no options), food in the store, a couple (the couples file; the man the clock's first
+        record), the births' wait running out on the clock's next unit; `free`: believers fill the table but that
+        many records (room_kept's default keeps 20)."""
         v = Evo()
-        man, woman = _couple(v)
-        for _ in range(20):
-            v.credit(man, 5)
-        v.credit(man, 600)                                # the catch-up too
-        self.assertEqual((v.conceived, v.behaviours), ([], []))
+        v.put32(FOOD, 1000)
+        _tribe_file(v, birth_wait=1)
+        v.villager(1, heathen=True, sex=0, name="Kalo")
+        v.villager(2, heathen=True, sex=1, name="Mele")
+        if free:
+            for i in range(3, v.slots - free + 1):     # record 0 and the last free - 1 stay free
+                v.villager(i, heathen=False, name=f"B{i}")
+        _preset(v, [(1, 2)])
+        v.look(1)
+        return v
 
     def test_no_partner_no_conception_and_never_the_old_roll(self):
         v = Grow()
