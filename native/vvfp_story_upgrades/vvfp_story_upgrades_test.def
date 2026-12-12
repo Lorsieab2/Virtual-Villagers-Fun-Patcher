@@ -455,3 +455,5 @@ EXPORTS
     VvfpStoryProbeMoreListed=_VvfpStoryProbeMoreListed@20
     VvfpStoryProbePickLogged=_VvfpStoryProbePickLogged@8
     VvfpStoryProbeChooserChosenAt=_VvfpStoryProbeChooserChosenAt@0
+    VvfpStoryProbePickPaid=_VvfpStoryProbePickPaid@4
+    VvfpStoryProbeCustomDraft=_VvfpStoryProbeCustomDraft@8

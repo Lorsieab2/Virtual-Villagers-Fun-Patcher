@@ -1746,10 +1746,17 @@ static void ce_amount(int op, int amount, int current, int *out) {
     *out = (int)value;
 }
 
+/* 1 while a purchase's price is given back (story_pick_log.inc pl_give_back): the village's own points coming back
+   are not points gathered, so no lifetime total counts them. */
+static int ce_refunding;
+
 /* A lifetime total (food or tech gathered) the stock adders count a gain
    into: the gain added, the total held at CE_MAX_AMOUNT so it never wraps. */
 static void ce_count_gain(int *total, int gain) {
     long long value = (long long)*total + gain;
+    if (ce_refunding) {
+        return;
+    }
     if (value > CE_MAX_AMOUNT) {
         value = *total > CE_MAX_AMOUNT ? *total : CE_MAX_AMOUNT;
     }

@@ -3025,8 +3025,21 @@ static void ce_opening_tick(int game) {
    is on its way. */
 static int story_custom_island_event(int game, HWND owner);
 
+/* The title of the Custom Island Event just bought (its record in the log: story_pick_log.inc pl_custom_bought). */
+static char ce_bought_title[240];
+
 __declspec(dllexport) int __stdcall VvfpStoryCustomIslandEvent(int game, HWND owner) {
-    return story_charged(game, owner, story_custom_island_event);
+    /* The tech points are read only where story_charged reads them: while the upgrades cost Tech Points. */
+    const ce_adapter *a = VvfpStoryEventPrice(game) != 0 ? ce_adapter_for(game) : NULL;
+    int before = a != NULL ? a->tech() : 0;
+    int done;
+    ce_bought_title[0] = '\0';
+    done = story_charged(game, owner, story_custom_island_event);
+    if (done) {
+        /* "Custom Island Event: on its way" (the owner, 2026-12-06: everything is logged) */
+        pl_custom_bought(game, ce_bought_title, before, a != NULL ? a->tech() : 0);
+    }
+    return done;
 }
 
 /* A CUSTOM ISLAND EVENT IS AVAILABLE AT ALL TIMES, AND GOES FIRST.
@@ -3168,6 +3181,7 @@ static int story_custom_island_event(int game, HWND owner) {
                                           : "The event can not happen right now. No tech points have been deducted.");
         return 0;
     }
+    lstrcpynA(ce_bought_title, ce_armed_event.title, (int)sizeof ce_bought_title);
     memset(&ui.draft, 0, sizeof ui.draft);     /* queued: start the next one fresh */
     memset(&ui.choice, 0, sizeof ui.choice);
     ui_message(owner, ce_wait_arm

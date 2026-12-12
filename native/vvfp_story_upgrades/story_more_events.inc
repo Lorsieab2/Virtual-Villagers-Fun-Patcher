@@ -207,6 +207,7 @@ static int sm_arm(int game, int k) {
     pick_more = k;
     pick_more_override = sc_pick_override;
     pick_natural = 0;
+    pick_paid = 0;                      /* VvfpStoryPickIslandEvent sets it once the price is taken */
     return 1;
 }
 
@@ -259,10 +260,12 @@ __declspec(dllexport) void __stdcall VvfpStoryMoreEventDone(int game, int delive
         STORY_COUNT(refused);
         last_failed_event = pick_natural ? NULL : &sm_event;
         last_failed_lapsed = 0;
+        last_failed_refund = 0;
         if (!pick_natural) {
-            pl_undelivered(game, &sm_event);   /* "Pick Island Event: could not happen" */
+            last_failed_refund = pl_undelivered(game, &sm_event);   /* "Pick Island Event: could not happen", refunded */
         }
     }
+    pick_paid = 0;
 }
 
 /* The purchase of registry entry `k` once chosen in the list: confirmed, checked again, armed. */
