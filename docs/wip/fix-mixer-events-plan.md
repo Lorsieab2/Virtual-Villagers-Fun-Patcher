@@ -11,7 +11,17 @@ and MIX examples that can be made sensible under the rules; (4) turn each player
 outcomes, into one whole event, and remove "Export as Mixer Pieces..."; (5) add "New from The Cooking Contest" to
 the Library.
 
-Nothing is built yet. The build starts after the owner OKs the samples in section 6.
+**Built (2026-12-11).** The owner OKed the samples ("they're right"), chose the talk line for R8 ("(First), a ...,
+talks it over with (second), a ...") and allowed an elder's peaceful death on EMO-10, RES-05 and RES-09 "if it makes
+sense" (one fitting button at most, a villager of 55 or more cast, as that button's rare ending, logged like every
+death). What was built: `data/living_events/sense_rules.json`, `src/vv_living_sense.py`, the generator and the static
+versions under the rules, `scripts/mixer_sense_check.py` (writes `docs/event-collection/mixer-sense-report.md`),
+`tests/test_mixer_sense.py`, the Player Events changes (pieces become whole events, no `.pcb`, no Export as Mixer
+Pieces, "New from The Cooking Contest"). Left for a follow-up, because it needs the Story Upgrades DLLs rebuilt in all
+five games: removing the in-game composer (`story_procedural.inc`, its translation strings) and the never-installed
+built-in pieces (`data/procedural_pieces`, `assets/event_collection/pieces`, `scripts/procedural_pieces.py`,
+`src/vv_procedural.py`). With no `.pcb` written any more, the composer finds nothing to compose. The MC situations
+already ship as one fixed version each in their six series, so they are unchanged.
 
 ## 1. What the mixer is (unchanged findings)
 
