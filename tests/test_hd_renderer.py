@@ -34,7 +34,7 @@ CL = VS_TOOLS / "bin" / "Hostx64" / "x86" / "cl.exe"
 SDK = Path(r"C:\Program Files (x86)\Windows Kits\10")
 SDK_VERSION = "10.0.26100.0"
 DEBUG_STRINGS = ("HD Debug.txt", "VVFP_HD_SHOTS", "VVFP_TEST_DOCUMENTS", "HDDiffEvery", "HD renderer started",
-                 "HD Trace.txt", "VVFP_HD_TRACE")
+                 "HD Trace.txt", "VVFP_HD_TRACE", "VVFP_HD_TILE")
 
 
 @unittest.skipUnless(CL.is_file(), "the 32-bit MSVC toolchain is not installed")
@@ -125,6 +125,52 @@ class PatcherPaths(unittest.TestCase):
         art = (NATIVE / "hd_art.h").read_text(encoding="utf-8")
         self.assertIn('wsprintfA(sub, "HD Art\\\\%dx", k);', art)
         self.assertIn("vvfp_patcher_file_path_w(hd_art_dir, MAX_PATH, sub)", art)
+
+
+class TooBigForTheCard(unittest.TestCase):
+    """A picture wider or taller than a tile -- the card's largest texture (D3DCAPS9, read when the device is made),
+    at most 8,192 -- is drawn from tiles cut on its cells' and glyphs' edges (the cut itself: the unit harness's
+    tiles_* checks).  One that cannot be cut keeps its original art, and the HD Graphics Log says so once."""
+
+    ART = NATIVE / "hd_art.h"
+
+    def test_the_tile_size_comes_from_the_device_capped(self) -> None:
+        self.assertIn("hd_max_tex = caps.MaxTextureWidth < caps.MaxTextureHeight", RENDER.read_text(encoding="utf-8"))
+        self.assertIn("#define HD_TILE_CAP 8192", (NATIVE / "hd_math.h").read_text(encoding="utf-8"))
+        art = self.ART.read_text(encoding="utf-8")
+        self.assertIn("tile_max = (int)(hd_max_tex < HD_TILE_CAP ? hd_max_tex : HD_TILE_CAP)", art)
+
+    def test_cuts_avoid_cells_and_glyphs_with_their_gutters(self) -> None:
+        art = self.ART.read_text(encoding="utf-8")
+        boxes = art[art.index("static int hd_art_boxes("):art.index("static hd_art_tiles *hd_art_plan_tiles(")]
+        self.assertIn("int stride = (axis ? e->ch : e->cw) * k + 2 * g;", boxes)
+        self.assertIn("(*lo)[i] = t0 - g;", boxes)
+        self.assertIn("(*hi)[i] = t0 + len * k + g;", boxes)
+
+    def test_a_picture_that_cannot_be_cut_is_refused_and_logged_once(self) -> None:
+        art = self.ART.read_text(encoding="utf-8")
+        start = art.index("static int hd_art_upload(")
+        body = art[start:art.index("wsprintfW(wpath", start)]
+        self.assertIn("tiles = hd_art_plan_tiles(e, s->name, hd_scale, tile_max);", body)
+        self.assertIn("if (tiles == NULL) e->state = -1;", body)   # once: the entry is off for the session
+
+    def test_each_tile_is_its_own_texture_and_counted(self) -> None:
+        art = self.ART.read_text(encoding="utf-8")
+        self.assertIn("else bytes += (unsigned int)(w * h * 4);", art)
+        self.assertIn("s->tiles = tiles;", art)
+        release = RENDER.read_text(encoding="utf-8")
+        self.assertIn("hd_art_tiles_free(s->tiles);", release)
+
+    def test_the_draw_picks_the_tile_holding_the_piece(self) -> None:
+        art = self.ART.read_text(encoding="utf-8")
+        draw = art[art.index("static void hd_art_draw("):]
+        self.assertIn("hd_tile_of(tl->cx, tl->nx, (ox))", draw)
+        self.assertIn("hd_set_source(ps, tl->tex[cur], tw, th, filter);", draw)
+
+    def test_the_messages_ship(self) -> None:
+        shipped = DLL.read_bytes()
+        self.assertIn(b"cannot be cut into tiles", shipped)
+        self.assertIn(b"is drawn from %d x %d tiles", shipped)
 
 
 if __name__ == "__main__":

@@ -90,6 +90,29 @@ class PackageHdArtTests(unittest.TestCase):
         self.assertTrue(any("Images__face.png.png" in m for m in result["damaged"]))
 
 
+class TooBigTests(unittest.TestCase):
+    def test_textures_over_16384_are_named(self) -> None:
+        listing = {"pictures": [{"source": "Images/a.png", "texture_w": 16384, "texture_h": 16384},
+                                {"source": "Images/body.png", "texture_w": 11900, "texture_h": 18600},
+                                {"source": "Images/wide.png", "texture_w": 16388, "texture_h": 8}]}
+        self.assertEqual(package_hd_art.too_big(listing), ["Images/body.png: 11900x18600", "Images/wide.png: 16388x8"])
+
+    def test_make_bc3_warns(self) -> None:
+        import contextlib
+        import io
+        with tempfile.TemporaryDirectory() as tmp:
+            art = Path(tmp)
+            listing = {"format": package_hd_art.FORMAT, "version": 1, "game": "vf2", "scale": 4, "pictures": [
+                {"file": "x.png", "source": "Images/body.png", "kind": "grid", "logical_w": 2975, "logical_h": 4650,
+                 "texture_w": 11900, "texture_h": 18600, "png_sha256": "0" * 64}]}
+            (art / "listing.json").write_text(json.dumps(listing), encoding="utf-8")
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                package_hd_art.make_bc3(art)
+            self.assertIn("WARNING", err.getvalue())
+            self.assertIn("Images/body.png: 11900x18600 is over 16384 px", err.getvalue())
+
+
 class SplitPictureTests(unittest.TestCase):
     """A picture split for GitHub's file size limit ("parts" + "rgba_sha256" instead of "file" + "png_sha256")."""
 
