@@ -1,13 +1,16 @@
 /* hd_unit_harness.c -- unit checks of the HD shadow renderer's pure parts (hd_math.h, hd_registry.h); run by
    tests/test_hd_renderer.py.  Prints "PASS <name>" or "FAIL <name>: why" per check, the largest GPU-versus-game
-   differences as "MAX <name> <value>", and exits 1 when anything failed. */
+   differences as "MAX <name> <value>", and exits 1 when anything failed.  With an installed art folder as its argument
+   it checks that folder's tile files instead (index_checks). */
 
+#define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "hd_math.h"
 #include "hd_registry.h"
+#include "hd_index.h"
 
 static int failures;
 
@@ -348,6 +351,54 @@ static void line_checks(void) {
           "line_straight_is_rect", "straight lines go to the rectangle fill");
 }
 
+/* VV5's 4x art in BC3 is about 1,476 MiB, over the 1,024 MB budget: 90 pictures of 2-40 MiB, played for 2,000 frames
+   with each frame drawing a changing scene of up to 350 MiB.  After every frame's eviction the total is within the
+   budget (the scene itself always fits), nothing the frame drew was released, and every picture drawn has its
+   texture -- loading again after a release is the normal path, never a failure. */
+static void budget_checks(void) {
+    enum { N = 90 };
+    static char surfaces[N], loaded[N];
+    hd_registry r;
+    hd_surf *s[N];
+    unsigned long long budget = 1024ull << 20, total = 0, worst = 0;
+    unsigned int seed = 12345u;
+    int i, frame, ok = 1, reloads = 0;
+    released = 0;
+    hd_reg_init(&r, fake_release);
+    for (i = 0; i < N; ++i) {
+        s[i] = hd_reg_add(&r, &surfaces[i], HD_KIND_STATIC, 8, 8);
+        total += (unsigned long long)(2 + (i * 37) % 39) << 20;
+    }
+    for (frame = 0; frame < 2000 && ok; ++frame) {
+        unsigned long long scene = 0;
+        int first = (frame / 25 * 7) % N;   /* a scene that moves on every 25 frames */
+        for (i = 0; i < N && ok; ++i) {
+            int which = (first + i) % N;
+            hd_surf *p = s[which];
+            unsigned int bytes = (unsigned int)((2 + which * 37 % 39) << 20);
+            seed = seed * 1103515245u + 12345u;
+            if (scene + bytes > (350ull << 20) || (seed >> 16) % 3 == 0) continue;
+            scene += bytes;
+            hd_reg_touch(&r, p);
+            if (p->tex == NULL) {
+                reloads += loaded[which];
+                loaded[which] = 1;
+                give_tex(&r, p, bytes);
+            }
+            ok &= p->tex != NULL;
+        }
+        hd_reg_evict(&r, budget);
+        for (i = 0; i < N; ++i) ok &= !hd_reg_pinned(&r, s[i]) || s[i]->tex != NULL;
+        if (r.tex_bytes > worst) worst = r.tex_bytes;
+        ok &= r.tex_bytes <= budget;
+        hd_reg_end_frame(&r);
+    }
+    check(ok && total > budget && worst <= budget && released > 0 && reloads > 0, "budget_over_total_evicts",
+          "a VV5-sized total over the budget left the budget exceeded, released a drawn picture or lost one");
+    printf("MAX budget_resident_mb %llu\n", worst >> 20);
+    hd_reg_clear(&r);
+}
+
 /* Tiles (a picture bigger than the card's largest texture): every cut on a box's edge, every tile at most a tile's size,
    the whole covered, and every box (cell or glyph with its gutters) inside the one tile hd_tile_of names for it. */
 static int tiles_hold_boxes(int total, int maxt, const int *lo, const int *hi, int nbox, const int *cuts, int n) {
@@ -403,8 +454,78 @@ static void tile_checks(void) {
     check(hd_tile_of(cuts, 1, 0) == 0 && hd_tile_of(cuts, 1, 7999) == 0, "tiles_of_one", "one tile's lookup");
 }
 
-int main(void) {
+/* An installed art folder (argv[1]): every picture installed as tile files makes a whole, gapless grid (as the DLL
+   reads it), no tile is bigger than PATCH_TILE (so the DLL decodes at most one tile's pixels at a time), each tile
+   file's PNG header has the tile's size, no file holds the whole sheet, and a grid's cuts fall on its cells' edges. */
+static unsigned int png_be32(const unsigned char *p) {
+    return (unsigned int)p[0] << 24 | (unsigned int)p[1] << 16 | (unsigned int)p[2] << 8 | p[3];
+}
+
+static void index_checks(const char *folder) {
+    static int cx[HD_TILES_MAX + 1], cy[HD_TILES_MAX + 1], order[HD_TILES_MAX * HD_TILES_MAX];
+    char path[1024];
+    FILE *f;
+    char *data;
+    long size;
+    int a, tiled = 0, ok = 1, nx, ny, n;
+    unsigned long long biggest = 0;
+    sprintf(path, "%s\\index.txt", folder);
+    f = fopen(path, "rb");
+    if (f == NULL) {
+        check(0, "index_read", "no index.txt");
+        return;
+    }
+    fseek(f, 0, SEEK_END);
+    size = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    data = (char *)malloc((size_t)size + 1);
+    if (data == NULL || fread(data, 1, (size_t)size, f) != (size_t)size) ok = 0;
+    fclose(f);
+    if (!ok) {
+        check(0, "index_read", "index.txt unreadable");
+        return;
+    }
+    hd_index_parse(data, (size_t)size);
+    free(data);
+    for (a = 0; a < hd_narts; ++a) {
+        const hd_art_entry *e = &hd_arts[a];
+        if (e->ntiles == 0) continue;
+        ++tiled;
+        ok &= strcmp(e->file, "*") == 0;
+        ok &= hd_index_tile_grid(e, cx, cy, &nx, &ny, order, HD_TILES_MAX);
+        if (!ok) break;
+        for (n = 0; n < nx * ny; ++n) {
+            const hd_tile_file *t = &hd_tile_files[order[n]];
+            unsigned char head[24];
+            int w = t->x1 - t->x0, h = t->y1 - t->y0;
+            ok &= w <= 4096 && h <= 4096 && (w < e->tw || h < e->th);
+            if ((unsigned long long)w * (unsigned long long)h * 4u > biggest) biggest = (unsigned long long)w * h * 4u;
+            sprintf(path, "%s\\%s", folder, t->file);
+            f = fopen(path, "rb");
+            ok &= f != NULL && fread(head, 1, 24, f) == 24 && memcmp(head + 12, "IHDR", 4) == 0 &&
+                  png_be32(head + 16) == (unsigned int)w && png_be32(head + 20) == (unsigned int)h;
+            if (f != NULL) fclose(f);
+        }
+        if (e->kind == 1) {
+            int k = (e->tw - 2 * e->gutter * e->cols) / (e->cw * e->cols), i;   /* texels per logical pixel */
+            int sx = e->cw * k + 2 * e->gutter, sy = e->ch * k + 2 * e->gutter;
+            for (i = 0; i <= nx; ++i) ok &= cx[i] % sx == 0 || cx[i] == e->tw;
+            for (i = 0; i <= ny; ++i) ok &= cy[i] % sy == 0 || cy[i] == e->th;
+        }
+        printf("TILED %s %dx%d %d x %d\n", e->name, e->tw, e->th, nx, ny);
+    }
+    printf("MAX tile_decode_bytes %llu\n", biggest);
+    check(ok && tiled > 0, "index_tile_files", "an installed sheet's tile files do not make a whole grid of small tiles");
+}
+
+int main(int argc, char **argv) {
+    if (argc > 1) {
+        index_checks(argv[1]);
+        printf(failures ? "FAILED %d\n" : "ALL PASSED\n", failures);
+        return failures ? 1 : 0;
+    }
     tile_checks();
+    budget_checks();
     registry_checks();
     texel_checks();
     blend_checks();
