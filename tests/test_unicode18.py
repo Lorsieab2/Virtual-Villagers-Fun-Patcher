@@ -212,7 +212,9 @@ class TheRows(unittest.TestCase):
 class TheRelease(unittest.TestCase):
     def test_the_release_carries_the_fonts_and_licences_and_no_other_art_or_font(self):
         import build_release
-        files = [f.replace("\\", "/") for f in build_release.FILES]
+        # The HD art (assets/hd_art) is the one exception to "no game art ships": the owner, 2026-12-11, "PACKAGE and
+        # cache 4x art" -- the pre-made 2x/4x art ships in the patcher (it includes the game's font sheets, redrawn).
+        files = [f.replace("\\", "/") for f in build_release.FILES if not f.startswith("assets/hd_art/")]
         for name in FONT_FILES + NOTICES:
             self.assertIn(f"assets/unicode_fonts/{name}", files)
             self.assertTrue((ROOT / "assets" / "unicode_fonts" / name).is_file())

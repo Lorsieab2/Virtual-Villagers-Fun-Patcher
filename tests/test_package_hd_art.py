@@ -3,7 +3,6 @@ game file is the one the art was made from; index.txt for the DLL)."""
 from __future__ import annotations
 
 import hashlib
-import importlib.util
 import json
 import os
 import sys
@@ -18,7 +17,11 @@ from PIL import Image  # noqa: E402
 
 import package_hd_art  # noqa: E402
 
-HAS_NUMPY = importlib.util.find_spec("numpy") is not None   # the BC3 encoder's (the build PC has it; CI does not)
+try:   # the BC3 encoder's (the build PC has it; CI does not)
+    import numpy  # noqa: F401
+    HAS_NUMPY = True
+except ImportError:
+    HAS_NUMPY = False
 
 
 def _sha(data: bytes) -> str:

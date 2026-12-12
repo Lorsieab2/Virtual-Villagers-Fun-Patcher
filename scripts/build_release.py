@@ -1264,8 +1264,19 @@ sys.path.insert(0, str(ROOT / "src"))
 import package_hd_art  # noqa: E402
 
 HD_ART_FOLDERS = sorted(listing.parent for listing in (ROOT / "assets" / "hd_art").glob("*/*x/listing.json"))
+# The BC3 copies need numpy to make (the build PC has it; CI does not).  With numpy they are made here, once (a copy
+# already made from the same PNG is kept), and shipped; without it the build ships the PNGs alone and the patcher
+# installs the PNG for those pictures too (more GPU memory, the same picture).
+try:
+    import numpy  # noqa: F401
+    HD_ART_BC3 = True
+except ImportError:
+    HD_ART_BC3 = False
+if HD_ART_BC3:
+    for _art in HD_ART_FOLDERS:
+        package_hd_art.make_bc3(_art)
 FILES += sorted(path.relative_to(ROOT).as_posix() for art in HD_ART_FOLDERS
-                for path in package_hd_art.shipped_files(art))
+                for path in package_hd_art.shipped_files(art) if HD_ART_BC3 or path.suffix != ".dds")
 
 def _assert_translations_valid(files: list[str]) -> None:
     """Every shipped translation reads, is for the game its folder names, holds no email address and is not a
@@ -1476,8 +1487,6 @@ def main() -> int:
     _assert_no_test_translations(FILES)
     # Refuse a dirty tree before anything is written: see _refuse_dirty_tree.
     _refuse_dirty_tree()
-    for art in HD_ART_FOLDERS:   # the BC3 copies of the big HD pictures (made again only when a PNG changed)
-        package_hd_art.make_bc3(art)
     OUTPUTS.mkdir(exist_ok=True)
     target = OUTPUTS / NAME
     temp = OUTPUTS / (NAME + ".tmp")
