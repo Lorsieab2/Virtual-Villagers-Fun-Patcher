@@ -351,6 +351,66 @@ static void line_checks(void) {
           "line_straight_is_rect", "straight lines go to the rectangle fill");
 }
 
+/* The Secret City's fading line (hd_ramp_points): the same pixels as the line's walk, the first at the start's
+   alpha; and each line's pixels printed as "RAMP <line> <x> <y> <alpha>" (after "RAMPLINE <line> x1 y1 x2 y2 from
+   to"), which tests/test_hd_renderer.py compares with the stock game's own routine run in unicorn. */
+typedef struct {
+    int n, xs[2048], ys[2048], as[2048];
+} apts;
+static void put_alpha(void *ctx, int x, int y, int a) {
+    apts *p = (apts *)ctx;
+    if (p->n < 2048) {
+        p->xs[p->n] = x;
+        p->ys[p->n] = y;
+        p->as[p->n] = a;
+    }
+    ++p->n;
+}
+
+static const struct {
+    int x1, y1, x2, y2;
+    float from, to;
+} RAMPS[] = {
+    {10, 10, 30, 70, 0.5f, 0.0f},   {30, 70, 10, 10, 0.5f, 0.0f},   {5, 100, 205, 140, 0.75f, 0.0f},
+    {400, 20, 300, 25, 0.0f, 1.0f}, {50, 50, 50, 90, 0.6f, 0.1f},   {60, 300, 160, 300, 1.0f, 0.0f},
+    {0, 0, 799, 599, 0.33f, 0.66f}, {700, 500, 698, 590, 0.4f, 0.4f}, {3, 4, 4, 3, 0.9f, 0.0f},
+};
+#define NRAMPS ((int)(sizeof RAMPS / sizeof RAMPS[0]))
+
+static void ramp_checks(void) {
+    static apts a;
+    static pts p;
+    hd_clip c = {0, 0, 799, 599};
+    int i, j, ok = 1;
+    for (i = 0; i < NRAMPS; ++i) {
+        int n;
+        a.n = p.n = 0;
+        n = hd_ramp_points(RAMPS[i].x1, RAMPS[i].y1, RAMPS[i].x2, RAMPS[i].y2, RAMPS[i].from, RAMPS[i].to, &c,
+                           put_alpha, &a);
+        hd_line_points(RAMPS[i].x1, RAMPS[i].y1, RAMPS[i].x2, RAMPS[i].y2, &c, put, &p);
+        ok &= n == a.n && n == p.n && n > 1 && a.as[0] == hd_alpha_byte(RAMPS[i].from);
+        for (j = 0; j < n && j < 2048; ++j) ok &= a.xs[j] == p.xs[j] && a.ys[j] == p.ys[j];
+        printf("RAMPLINE %d %d %d %d %d %.9g %.9g\n", i, RAMPS[i].x1, RAMPS[i].y1, RAMPS[i].x2, RAMPS[i].y2,
+               (double)RAMPS[i].from, (double)RAMPS[i].to);
+        for (j = 0; j < n && j < 2048; ++j) printf("RAMP %d %d %d %d\n", i, a.xs[j], a.ys[j], a.as[j]);
+    }
+    check(ok, "ramp_points", "a fading line's pixels are not the line's walk, or its first alpha is wrong");
+    a.n = 0;
+    check(hd_ramp_points(-1, 0, 10, 10, 1.0f, 0.0f, &c, put_alpha, &a) == 0 && a.n == 0,
+          "ramp_outside_not_drawn", "a fading line with an end outside the clip was drawn");
+    check(hd_ramp_points(5, 7, 5, 7, 1.0f, 0.0f, &c, put_alpha, &a) == 1 && a.n == 1 && a.xs[0] == 5 &&
+              a.ys[0] == 7 && a.as[0] == 255,
+          "ramp_one_point", "a fading line of one point is not its one pixel (Fix Vanilla Bugs' dot)");
+    check(hd_raw_copy_stride(0, 0, 800, 600, 0, 3200, &c) == 800 &&
+              hd_raw_copy_stride(10, 20, 64, 48, 0, 0, &c) == 64 &&
+              hd_raw_copy_stride(10, 20, 64, 48, 1, 0, &c) == 0 &&
+              hd_raw_copy_stride(0, 0, 801, 600, 0, 0, &c) == 0 &&
+              hd_raw_copy_stride(-1, 0, 10, 10, 0, 0, &c) == 0 &&
+              hd_raw_copy_stride(0, 590, 10, 11, 0, 0, &c) == 0 &&
+              hd_raw_copy_stride(0, 0, 10, 10, 0, 1030, &c) == 257,
+          "raw_copy_rules", "the raw copy's draw test or row stride");
+}
+
 /* VV5's 4x art in BC3 is about 1,476 MiB, over the 1,024 MB budget: 90 pictures of 2-40 MiB, played for 2,000 frames
    with each frame drawing a changing scene of up to 350 MiB.  After every frame's eviction the total is within the
    budget (the scene itself always fits), nothing the frame drew was released, and every picture drawn has its
@@ -533,6 +593,7 @@ int main(int argc, char **argv) {
     ex_checks();
     clip_checks();
     line_checks();
+    ramp_checks();
     printf(failures ? "FAILED %d\n" : "ALL PASSED\n", failures);
     return failures ? 1 : 0;
 }

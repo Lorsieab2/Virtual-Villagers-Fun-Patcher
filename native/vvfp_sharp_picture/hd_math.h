@@ -8,6 +8,8 @@
      * hd_rect_clip         the rectangle fill 0x403240's clip test (in place);
      * hd_line_*            the line 0x403460: straight lines become rectangles, diagonal ones a Bresenham walk;
      * hd_game_clip         the pre-clip 0x407E30 (the tinted blitter's first step);
+     * hd_ramp_points       The Secret City's fading line 0x403D20 (the rain): the line's walk, an alpha a pixel;
+     * hd_raw_copy_stride   The Secret City's raw copy 0x403610 (the Flash intro's frame): when it draws;
      * hd_ref_*             the game's per-pixel blend formulas (the CPU reference), and hd_gpu_* the GPU's
                             blend as Direct3D 9 does it, so the tests can bound the difference ("within rounding");
      * hd_src_texels        a logical source rectangle in an HD texture of scale K (1, 2 or 4): the same logical
@@ -294,6 +296,73 @@ static int hd_line_points(int x1, int y1, int x2, int y2, const hd_clip *c, hd_p
         }
     }
     return n;
+}
+
+/* The Secret City's fading line 0x403D20 (the rain): drawn only when both ends lie inside the clip rectangle (the
+   line's own test), the same Bresenham walk as hd_line_points (straight lines too: it hands nothing to the rectangle
+   fill), each pixel blended with its own alpha.  The alpha: a0 = ftol(from * 255 + 0.5), a1 likewise of to; in 8.8
+   fixed point from a0 by (|a1 - a0| << 8) / (twice the longer side), down when from > to; the pixel's alpha the
+   whole part (an arithmetic shift).  Calls put(x, y, alpha) for each pixel in the game's order; returns the number of
+   pixels (0 when not drawn).  A line of one point is its one pixel at the start's alpha: the stock game divides by
+   zero there and stops, and Fix Vanilla Bugs draws it so (tests/test_no_divide_by_zero_crashes.py). */
+typedef void (*hd_put_alpha_fn)(void *ctx, int x, int y, int alpha);
+static int hd_ramp_points(int x1, int y1, int x2, int y2, float from, float to, const hd_clip *c,
+                          hd_put_alpha_fn put, void *ctx) {
+    int dx2, dy2, sx, sy, err, x = x1, y = y1, n = 1, a0, a1, step, acc;
+    if (!(x1 >= c->x1 && x1 <= c->x2 && y1 >= c->y1 && y1 <= c->y2 && x2 >= c->x1 && x2 <= c->x2 && y2 >= c->y1 &&
+          y2 <= c->y2)) {
+        return 0;
+    }
+    dy2 = 2 * (y2 - y1 < 0 ? y1 - y2 : y2 - y1);
+    sy = y2 - y1 < 0 ? -1 : 1;
+    dx2 = 2 * (x2 - x1 < 0 ? x1 - x2 : x2 - x1);
+    sx = x2 - x1 < 0 ? -1 : 1;
+    a0 = hd_trunc((double)from * 255.0 + 0.5);
+    a1 = hd_trunc((double)to * 255.0 + 0.5);
+    step = (a1 > a0 ? a1 - a0 : a0 - a1) << 8;
+    if (dx2 != 0 || dy2 != 0) step = hd_cdiv(step, dx2 > dy2 ? dx2 : dy2);
+    if ((double)from > (double)to) step = -step;   /* fcomp; test ah, 41h: not when below, equal or unordered */
+    acc = a0 << 8;
+    put(ctx, x, y, a0);
+    if (dx2 <= dy2) {   /* steep: one row at a time */
+        err = dx2 - (dy2 >> 1);
+        while (y != y2) {
+            if (err >= 0) {
+                x += sx;
+                err -= dy2;
+            }
+            y += sy;
+            err += dx2;
+            acc += step;
+            put(ctx, x, y, acc >> 8);
+            ++n;
+        }
+    } else {            /* shallow: one column at a time */
+        err = dy2 - (dx2 >> 1);
+        while (x != x2) {
+            if (err >= 0) {
+                y += sy;
+                err -= dx2;
+            }
+            err += dy2;
+            x += sx;
+            acc += step;
+            put(ctx, x, y, acc >> 8);
+            ++n;
+        }
+    }
+    return n;
+}
+
+/* The Secret City's raw copy 0x403610 (the Flash intro's frame): drawn only when skip is 0 and the whole rectangle
+   x..x+w-1, y..y+h-1 lies inside the clip rectangle; then w x h pixels are copied as they are (opaque), a source row
+   every `pitch_bytes / 4` pixels (C's division), or every w when pitch_bytes is 0.  Returns that row stride, or 0 when
+   nothing is drawn. */
+static int hd_raw_copy_stride(int x, int y, int w, int h, int skip, int pitch_bytes, const hd_clip *c) {
+    if (skip != 0 || x < c->x1 || x > c->x2 || y < c->y1 || y > c->y2) return 0;
+    if (x + w - 1 < c->x1 || x + w - 1 > c->x2 || y + h - 1 < c->y1 || y + h - 1 > c->y2) return 0;
+    if (w <= 0 || h <= 0) return 0;
+    return pitch_bytes != 0 ? hd_cdiv(pitch_bytes, 4) : w;
 }
 
 /* ---- colors and alpha ------------------------------------------------------------------------------------------ */
