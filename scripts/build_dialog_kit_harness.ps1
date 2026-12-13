@@ -5,7 +5,10 @@
 # runs), hidden, with native/shared/vvfp_dialog_kit.h's hook, and checks the
 # resizable frame, the smallest size and the layout at the template's size,
 # half as large again and maximised; then the wrapping lists and the
-# villager sorting on real controls.  Nothing on disk is written.
+# villager sorting on real controls, and native/shared/scroll_both.h's
+# focus on a dialog of the harness's own (only the keyboard scrolls the
+# focused control into view; activation and a click keep the position).
+# Nothing on disk is written.
 #
 # Each run builds into its own folder under %TEMP% and removes it afterwards,
 # so concurrent runs never share one.

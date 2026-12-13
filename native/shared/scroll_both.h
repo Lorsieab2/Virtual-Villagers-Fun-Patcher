@@ -25,8 +25,11 @@
          on the right and at the bottom), and scrolls the child controls with ScrollWindowEx(SW_SCROLLCHILDREN);
        * mouse wheel scrolls up and down; Shift + wheel, and a tilt wheel or a touchpad's sideways swipe
          (WM_MOUSEHWHEEL), scroll sideways; dragging the thumbs and clicking the arrows and the track work;
-       * a control that takes the keyboard focus (Tab, Shift+Tab, an accelerator) is scrolled into view; the tab
-         order, the default button, Esc and Enter are unchanged (the dialog manager still owns them);
+       * a control that the keyboard moves the focus to (Tab, Shift+Tab, an arrow key in a group, a mnemonic or
+         an accelerator) is scrolled into view; the tab order, the default button, Esc and Enter are unchanged
+         (the dialog manager still owns them).  Nothing else moves the content to the focus: when the window is
+         activated again (Alt+Tab back, another window closing) Windows gives the focus back to the control that
+         had it, and a mouse click focuses the control clicked -- the scroll position stays where it was;
        * a resize keeps the scroll position: the window's own WM_SIZE layout runs with the content at its origin,
          then the bars are measured again;
        * the window's owner, its other styles and its dialog procedure are untouched.  A window that lays its
@@ -267,7 +270,30 @@ static void scroll_both_wheel(HWND window, int bar, int delta) {
     scroll_both_to(window, bar, scroll_both_pos(window, bar) + (bar == SB_HORZ ? step : -step));
 }
 
-/* A child control taking the focus tells its window, which brings it into view. */
+/* Whether `child` took the focus from `from` by the keyboard: from another control of the same top-level window
+   (not from nothing, another window or the window itself, as when the window is activated again and Windows
+   gives the focus back to the control that had it), with a key down and no mouse button (a click).  The keys
+   are the thread's own, as of the message being handled: the dialog manager moves the focus while it handles
+   the Tab, the arrow key or the mnemonic. */
+static int scroll_both_by_keyboard(HWND child, HWND from) {
+    BYTE keys[256];
+    HWND top = GetAncestor(child, GA_ROOT);
+    int key;
+    if (from == NULL || from == top || !IsChild(top, from) || !GetKeyboardState(keys)) {
+        return 0;
+    }
+    if ((keys[VK_LBUTTON] | keys[VK_RBUTTON] | keys[VK_MBUTTON] | keys[VK_XBUTTON1] | keys[VK_XBUTTON2]) & 0x80) {
+        return 0;
+    }
+    for (key = 0; key < 256; ++key) {
+        if (keys[key] & 0x80) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* A child control the keyboard gives the focus to tells its window, which brings it into view. */
 static LRESULT CALLBACK scroll_both_child_proc(HWND child, UINT message, WPARAM wparam, LPARAM lparam) {
     WNDPROC old = (WNDPROC)GetPropW(child, SCROLL_BOTH_CHILD_PROC);
     LRESULT answer;
@@ -279,7 +305,7 @@ static LRESULT CALLBACK scroll_both_child_proc(HWND child, UINT message, WPARAM 
         return scroll_both_call(old, child, message, wparam, lparam);
     }
     answer = scroll_both_call(old, child, message, wparam, lparam);
-    if (message == WM_SETFOCUS) {
+    if (message == WM_SETFOCUS && scroll_both_by_keyboard(child, (HWND)wparam)) {
         scroll_both_show(GetParent(child), child);
     }
     return answer;

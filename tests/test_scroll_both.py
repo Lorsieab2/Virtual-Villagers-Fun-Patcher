@@ -11,11 +11,17 @@ names no game and imports only tkinter. Checked here on real Tk windows (skipped
 * fill=True: the content fills the window both ways until the window is smaller than it;
 * the wheel over a plain picture canvas scrolls the area around it;
 * ask_string / ask_integer: both bars, and a set_text lookup changes every word they show.
+
+And native/shared/scroll_both.h, the companions' own windows' copy: only the keyboard (Tab, Shift+Tab, an
+arrow key, a mnemonic) scrolls the control it focuses into view; the window activated again (Windows giving
+the focus back to a control scrolled out of view) and a mouse click leave the scroll position where it was --
+checked on a real dialog by the dialog kit harness (scripts/build_dialog_kit_harness.ps1).
 """
 from __future__ import annotations
 
 import ast
 import json
+import os
 import subprocess
 import sys
 import unittest
@@ -25,6 +31,10 @@ ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
 sys.path.insert(0, str(SRC))
 NO_TK = 3
+VS_CL = Path(r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.52.37025"
+             r"\bin\Hostx64\x86\cl.exe")
+HARNESS = ROOT / "scripts" / "build_dialog_kit_harness.ps1"
+FOCUS_CHECKS = 12
 
 CHILD = r"""
 import json, sys, tkinter as tk
@@ -280,6 +290,30 @@ class SharedNativeHeader(unittest.TestCase):
                       "WM_MOUSEHWHEEL, MAKEWPARAM(0, (WORD)(short)WHEEL_DELTA)"):
             self.assertIn(check, harness)
 
+    def test_only_the_keyboard_brings_the_focus_into_view(self):
+        child = self.header[self.header.index("static LRESULT CALLBACK scroll_both_child_proc("):]
+        child = child[:child.index("\n}\n")]
+        self.assertIn("if (message == WM_SETFOCUS && scroll_both_by_keyboard(child, (HWND)wparam)) {", child)
+        self.assertEqual(self.header.count("scroll_both_show(GetParent(child), child);"), 1)
+        keyboard = self.header[self.header.index("static int scroll_both_by_keyboard("):]
+        keyboard = keyboard[:keyboard.index("\n}\n")]
+        # from another control of the same top-level window: never from nothing, another window or the window
+        # itself, which is where the focus comes from when the window is activated again
+        self.assertIn("HWND top = GetAncestor(child, GA_ROOT);", keyboard)
+        self.assertIn("if (from == NULL || from == top || !IsChild(top, from) || !GetKeyboardState(keys)) {",
+                      keyboard)
+        # a key of the thread's own keyboard down, and no mouse button (a click)
+        for button in ("VK_LBUTTON", "VK_RBUTTON", "VK_MBUTTON", "VK_XBUTTON1", "VK_XBUTTON2"):
+            self.assertIn(f"keys[{button}]", keyboard)
+        # and the harness checks each case on a real dialog
+        harness = (ROOT / "native/shared/dialog_kit_harness.c").read_text(encoding="utf-8")
+        for label in ("activated again", "activated again with Alt + Tab", "the dialog given the focus",
+                      "another window activated, then the dialog", "a click on a control cut off",
+                      "a click on a control in view", "Tab", "Shift+Tab", "the down arrow",
+                      "Alt+N (a label's mnemonic)", "Alt+Z (a check box's mnemonic)", "Tab round to the top"):
+            self.assertIn(f'"{label}")', harness)
+        self.assertIn("check_focus_scrolling();", harness[harness.index("int main("):])
+
     def test_the_dialog_kit_and_the_tech_menu_attach_it(self):
         kit = (ROOT / "native/shared/vvfp_dialog_kit.h").read_text(encoding="utf-8")
         self.assertIn('#include "scroll_both.h"', kit)
@@ -291,6 +325,20 @@ class SharedNativeHeader(unittest.TestCase):
         self.assertIn("scroll_both_attach(dialog);", layout)
         # the Tech menu's own vertical-only scroller is gone
         self.assertNotIn("vvfp_story_make_scrollable", layout)
+
+
+@unittest.skipUnless(os.name == "nt" and VS_CL.is_file(), "needs Windows and the Visual Studio x86 compiler")
+class NativeFocusOnARealDialog(unittest.TestCase):
+    """The dialog kit harness's own dialog (no companion DLL needed), hidden, taller and wider than its window."""
+
+    def test_only_the_keyboard_scrolls_to_the_focus(self):
+        run = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(HARNESS)],
+                             capture_output=True, text=True, timeout=600)
+        out = run.stdout + run.stderr
+        self.assertEqual(run.returncode, 0, out)
+        self.assertNotIn("FAIL", out)
+        self.assertIn(f"focus: {FOCUS_CHECKS} checks", out)
+        self.assertIn("dialogs 0, failures 0", out)
 
 
 if __name__ == "__main__":
