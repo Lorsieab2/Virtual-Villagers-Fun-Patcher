@@ -288,6 +288,9 @@ FILES = [
     "assets/cause_of_death/VVFP Cause of Death.dll",
     # Loads and arms every companion at game start (any build with a companion DLL).
     "assets/startup/VVFP Startup.dll",
+    # The player's own save folder (src/vv_save_folder.py): the companion and its record, read at run time.
+    "assets/save_folder/VVFP Save Folder.dll",
+    "data/save_folder_companion.json",
     "data/builds.json",
     "data/vv1_origins_feature.json",
     "data/vv2_origins_feature.json",
@@ -899,6 +902,8 @@ FILES = [
     "src/vv_answered_questions.py",
     "src/vv_move_old_names.py",
     "src/vv_move_to_save_folders.py",
+    "src/vv_save_folder.py",             # the player's own save folder, and its window
+    "src/vv_save_folder_window.py",
     "src/vv_log_contradictions.py",
     # The always-on read-only reconciliation of records, logs and files, and the pickers' run of it.
     "src/vv_reconcile.py",
@@ -937,6 +942,10 @@ FILES = [
     "src/vv_tool_fonts.py",
     # The horizontal scroll bars every window's scrolling areas share.
     "src/vv_scrollbars.py",
+    # Both scroll bars, always shown, on every window (the owner, 2026-12-12; shared with VF and FP).
+    "src/scroll_both.py",
+    # A worker thread's results handed to the window's own thread (workers never call Tk).
+    "src/vv_tk_inbox.py",
     "src/vv_game_mechanics.py",
     "src/vv_game_mechanics_vv1.py",
     "src/vv_game_mechanics_vv2.py",
@@ -1008,11 +1017,12 @@ FILES = [
     "src/vv_stew_recipes.py",
     # Custom Island Event Library (Tools tab): its window, the branching event format with its checks, .cieg
     # compiler and chances, and the shipped examples its "New from The Aspiring Adventurer" / "New from The Cave
-    # Explorers" copy.
+    # Explorers" / "New from The Cooking Contest" copy.
     "src/vv_cie_library_window.py",
     "src/vv_cie_graph.py",
     "data/cie_graphs/the_aspiring_adventurer.json",
     "data/cie_graphs/the_cave_explorers.json",
+    "data/cie_graphs/the_cooking_contest.json",
     # ... the label widths its checks measure labels with, and each game's villager actions (version 6 effects).
     "data/cie_label_widths.json",
     "data/cie_actions.json",
@@ -1448,6 +1458,14 @@ def _assert_picture_defaults() -> None:
         for call in ("App._set_picture_styles(self, {})", "App._set_picture_strengths(self, {})"):
             if call not in body:
                 problems.append(f"{method} does not call {call}")
+    # the Upscaling tab's Picture size (the owner, 2026-12-12: "i want stretch to screen off in owners defaults"):
+    # Stretch to Screen off in Default Patches, Select All and Owner's Defaults
+    for method, call in (("_default_fun_patches", "App._set_upscaling_fits(self, {})"),
+                         ("_select_all_fun_patches", "App._set_upscaling_fits(self, {})"),
+                         ("_owners_default_fun_patches",
+                          "App._set_upscaling_fits(self, {})")):
+        if call not in (methods.get(method) or ""):
+            problems.append(f"{method} does not call {call}")
     expected = (b"; Written by the patcher for Sharp Full Screen Picture (the Picture tab).\r\n[Sharp Picture]\r\n"
                 b"Style=ai-4k\r\nStretch=0\r\nStrength=50\r\n")
     if patcher.picture_styles.ini_text(patcher.SHARP_PICTURE_STYLE_DEFAULT, False,

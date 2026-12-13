@@ -10,9 +10,9 @@
    ],
    "match": "^Sharp Picture$"
   },  {
-   "reason": "Recharge God Powers (VVFP Recharge God Powers.dll, New Believers): the lines of its \"Village changed\" log record (\"Divine Energy\", \"Tech points\", \"Changed by: Recharge God Powers\"), handed to the Parentage Export's WriteVillageWideRecord for the Births and Conceptions log and never drawn in the game; logs are never translated. The button's label and the Tech screen messages are drawn and have their own key rows.",
+   "reason": "Recharge God Powers (VVFP Recharge God Powers.dll, New Believers): the lines of its \"Village changed\" log record (\"Divine Energy\", \"Tech points\", \"Cost\", \"Changed by: Recharge God Powers\"), handed to the Parentage Export's WriteVillageWideRecord for the Births and Conceptions log and never drawn in the game; logs are never translated. rg_amount's number formats (\"%d,%03d\", \"%d\") are the price's digits, filled into the translated texts. The button's label and its Windows boxes have their own key rows.",
    "files": ["native/vvfp_recharge_god_powers/vvfp_recharge_god_powers.c"],
-   "functions": ["rg_log"]
+   "functions": ["rg_log", "rg_amount"]
   },
   {"reason": "Skin Tones (VVFP Skin Tones.dll, all five games): its only words are the \"Appearance changed\" log lines' \"skin tone\" and tone names (\"Old skin tone\" / \"New skin tone\", the ten tones' names, \"Game's own\"), and its own per-save file's name; logs are never translated and the companion draws no text in the game. (Change Appearance's Skin tone choice, when it comes, is the Origins companions' own text and has its own rows.)", "files": ["native/vvfp_skin_tones/*"]},
   {"reason": "Skin Tones twins and triplets rule (native/shared/skin_tone.h VVFP_SKIN_TWINS_LOG_LABEL): the \"Twins and triplets skin tone: \" label of the birth log line that records which outcome (same tone, each inherits, each random) a multiple birth rolled; logs are never translated and it is never drawn in the game.", "files": ["native/shared/skin_tone.h"], "functions": ["VVFP_SKIN_TWINS_LOG_LABEL"]},
@@ -291,6 +291,23 @@
    "reason": "The Heathen Mausoleum's grave words (native/shared/heathen_mausoleum.h HM_GRAVE_*, copied verbatim from feat/heathen-evo-mausoleum for Revive): the Deaths log's \"Grave:\" words, written to the log file only and read back by the log readers, never shown in the game.",
    "files": ["native/shared/heathen_mausoleum.h"],
    "functions": ["HM_GRAVE_*"]
+  },
+  {
+   "reason": "The Heathen tribe's log records (VVFP Heathen Life.dll, New Believers; the owner, 2026-12-06: \"everything must be logged\"): the lines of its Tribe gathering, Story told, Family time, Learned from a parent and Mourned records (\"Faction:\", \"Led by:\", \"Told by:\", \"Joined:\", \"Changed by: Heathen Tribe Expansion and Evolution\" and the like), handed to the Parentage Export's WriteVillageWideRecord for the Births and Conceptions log and never drawn in the game; logs are never translated. The words the Heathens show in the game are in the template and looked up by key.",
+   "files": ["native/vvfp_heathen_life/vvfp_heathen_life.c"],
+   "functions": ["log_begin", "log_tribe", "elder_story", "gather", "family_time", "take_child", "mourn", "family_rest"],
+   "match": "^  [A-Z][a-z]+(?: [a-z]+)?: "
+  },
+  {
+   "reason": "Custom Save Folder (VVFP Save Folder.dll, all five games; docs/wip/custom-save-folder-plan.md): the reasons and labels of its own log, \"<its name> Log.txt\" (why the chosen folder could not be used, which lookup could not be patched), are never drawn in the game; logs are never translated. Its start notice is not excluded: the title and the words are rows of the template (vvfp.save_folder/...).",
+   "files": ["native/vvfp_save_folder/vvfp_save_folder.c"],
+   "functions": ["root_problem", "answer_root", "install", "start"]
+  },
+  {
+   "reason": "Custom Save Folder (VVFP Save Folder.dll): the log-only parts of its start notice's log line (the chosen folder and the reason, in English) are never shown to the player; nor is the test build's copy of the notice in the log (\"Notice [...]\").",
+   "files": ["native/vvfp_save_folder/vvfp_save_folder.c"],
+   "functions": ["give_up_at_start"],
+   "match": "^(?: Save folder: |\\(not read\\)|\\. Reason: |Notice \\[|\\] )$"
   }
  ]
 }

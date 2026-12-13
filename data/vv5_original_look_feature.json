@@ -28,7 +28,7 @@
     {
       "source": "assets/original_look/VVFP Original Look.dll",
       "destination": "VVFP Original Look.dll",
-      "sha256": "81EC20ED5AA199D23EF0A400D6579B25D11E0F1FFCCE3A5FE3EEAFD4ABAB712B"
+      "sha256": "CAE2D3B1491002C36231F8D9C1A02D5E3D9BD785819EBA9AC839459D83013F11"
     }
   ],
   "patches": [],

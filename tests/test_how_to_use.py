@@ -51,7 +51,7 @@ CONTROLS = {
     "open_vanilla_folder", "open_modified_folder", "open_game_folder",
     "back_up_saves", "restore_saves", "backups", "rename_tribe", "check_logs", "repair_logs",
     "check_logs_automatically", "check_for_updates", "family_tree_maker", "village_matchmaker",
-    "game_mechanics", "stew_recipes", "skin_tones_everyone", "custom_island_event_library", "copy_player_slot", "picture_studio", "translations", "unicode_font", "unicode_font_tool", "game_text", "tech_cost_multiplier", "meal_multiplier", "sickness_multiplier",
+    "game_mechanics", "stew_recipes", "skin_tones_everyone", "custom_island_event_library", "copy_player_slot", "picture_studio", "translations", "unicode_font", "unicode_font_tool", "game_text", "save_folder", "tech_cost_multiplier", "meal_multiplier", "sickness_multiplier",
     "louder_flutes_multiplier", "island_frequency_multiplier",
     # The 0.1x-10x sliders (the owner, 2026-11-17), made by one loop over RUNTIME_SLIDERS.
     "collectible_frequency_multiplier", "food_gain_multiplier", "tech_gain_multiplier",
@@ -297,6 +297,11 @@ for vl in [w for w in walk(app) if isinstance(w, gui.VirtualList)]:
         if float(vl.scrollbar.get()[1]) >= 1.0:
             break
         vl.yview("scroll", 4, "units")
+# The AI 4K Filter's switch is on the Upscaling tab (the owner, 2026-12-11), its "?" beside it.
+for w in walk(app.picture_tab):
+    if isinstance(w, ttk.Checkbutton) and str(w.cget("variable")) in patch_vars:
+        beside[patch_vars[str(w.cget("variable"))]] = len(
+            [s for s in w.master.winfo_children() if isinstance(s, ttk.Button) and s.cget("text") == "?"])
 result["beside"] = beside
 result["clicked"] = clicked
 

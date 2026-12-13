@@ -63,6 +63,7 @@
 #include <shlobj.h>
 #include <string.h>
 #include "../shared/install_sites.h"
+#include "../shared/exe_stem.h"   /* the save folder's name, cut as the engine cuts it */
 #include "../shared/sidecar_io.h"
 #include "../shared/game_save_slot.h"
 #include "../shared/vv5_villager_table.h"
@@ -211,7 +212,7 @@ static int marks_path(int slot, char *out, int make) {
         "\\Virtual Villagers Fun Patcher", "\\Save %d", "\\Data", "\\Faith Loss"
     };
     char docs[MAX_PATH], exe[MAX_PATH], part[64], level[64];
-    char *base = exe, *p, *dot = NULL;
+    char *base = exe;
     DWORD n;
     int i, length;
     if (slot < 1 || slot > 5 || !SHGetSpecialFolderPathA(NULL, docs, CSIDL_PERSONAL, FALSE)) {
@@ -221,17 +222,7 @@ static int marks_path(int slot, char *out, int make) {
     if (n == 0 || n >= MAX_PATH) {
         return 0;
     }
-    for (p = exe; *p != '\0'; ++p) {
-        if (*p == '\\') {
-            base = p + 1;
-            dot = NULL;
-        } else if (*p == '.') {
-            dot = p;
-        }
-    }
-    if (dot != NULL) {
-        *dot = '\0';
-    }
+    base = vv_exe_stem_a(exe);   /* the engine's cut: the first dot (exe_stem.h) */
     /* The whole path's own length, with room for sidecar_io.h's set-aside name.  It was a fixed guess (160 for
        the rest) that refused a long executable name -- "Virtual Villagers - New Believers - Modded 256" under
        OneDrive\Documents -- though the path is far under MAX_PATH: no mark was ever read or written there, so

@@ -150,6 +150,7 @@ static const char *const g_mask_names[VV_MASK_COUNT] = {
    so this one DLL serves either build.  VV_MAX_VILLAGERS sizes the side tables
    for the larger build; every walk over records stops at vv_slots(). */
 #include "../shared/vv4_villager_table.h"
+#include "../shared/exe_stem.h"   /* the save folder's name, cut as the engine cuts it */
 
 static unsigned int g_vv_rec_base;
 static int g_vv_slots;
@@ -1037,13 +1038,10 @@ static int vv_build_sidecar_path(char *out, int slot) {
     if (n == 0 || n >= MAX_PATH) {
         return 0;
     }
-    start = 0;
-    for (i = (int)n - 1; i >= 0; i--) {
-        if (exe[i] == '\\' || exe[i] == '/') { start = i + 1; break; }
-    }
-    end = (int)n;
-    for (i = (int)n - 1; i > start; i--) {
-        if (exe[i] == '.') { end = i; break; }    /* strip the extension */
+    {
+        int length;
+        start = (int)(vv_exe_stem_span_a(exe, &length) - exe);   /* the engine's cut: the first dot (exe_stem.h) */
+        end = start + length;
     }
     j = 0;
     for (i = start; i < end && j < MAX_PATH - 1; i++) {

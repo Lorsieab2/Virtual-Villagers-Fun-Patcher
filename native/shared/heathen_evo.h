@@ -74,9 +74,10 @@
                   eligible pair's (the couple and kinship rules) -- a pair already embracing first -- within the
                   tribe size and the room kept for believers; then the next wait.  A due conception with no
                   eligible pair, no room or the tribe at its size waits (the timer with it) until it can be made.
-                  The timer stands still while the village's food is 0 or less (a famine) and while tribe_max is
-                  off (the owner, 2026-11-28: "heathen tribe growth off = no conceptions"; babies already on the
-                  way are still born).
+                  The timer stands still while the village's food is 0 or less (a famine).  It runs with tribe_max
+                  off too (the owner, 2026-12-11: "i would like to see actual babies and conceptions made by
+                  heathens!!!!! please!!!!! it's independent of the population growth rules", in place of
+                  2026-11-28's "heathen tribe growth off = no conceptions"): then only room_kept bounds them.
         Arrivals: "new heathens can spawn in groups of 3-5, every 6-8 hours".  tribe_max on: a wait of
                   HE_ARRIVE_WAIT_MIN..MAX units at 1x (6-8 hours), x 10 / a x 10 / c; when it runs out, a group of
                   HE_GROUP_MIN..HE_GROUP_MAX (cut to group_max, then to the tribe size and the room kept for
@@ -258,6 +259,11 @@ typedef int (__stdcall *he_life_unit_fn)(unsigned char *record, int flags);
    (the owner, 2026-12-05: embraces never raise the birth rate).  Missing: no pair is preferred. */
 #define HE_LIFE_EMBRACING_EXPORT "VvfpHeathenLifeEmbracing"
 typedef int (__stdcall *he_embracing_fn)(int index);
+/* VvfpHeathenLifeDied(record, partner): Heathen Aging tells Heathen Life of a Heathen's death as it makes it (gone(),
+   before anything of the record is cleared), with the record index of their living partner or -1, so the family
+   mourns at the Shrine (MOURNING, vvfp_heathen_life.c section 8).  Missing: nobody mourns. */
+#define HE_LIFE_DIED_EXPORT "VvfpHeathenLifeDied"
+typedef void (__stdcall *he_life_died_fn)(const unsigned char *record, int partner);
 
 #define HE_AGING_DLL "VVFP Heathen Aging.dll"
 #define HE_AGING_COUPLE_EXPORT "VvfpHeathenAgingCoupleOf"
