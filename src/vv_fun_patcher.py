@@ -11331,6 +11331,7 @@ def _copy_companion_files(
     _write_player_events(output_folder, fun_patches)
     _write_village_solidarity_choice(output_folder, fun_patches)
     _write_skin_tone_sheets(output_folder, fun_patches)
+    _write_sharp_picture_hd_art(output_folder, fun_patches)
     return copied
 
 
@@ -12082,18 +12083,43 @@ def sharp_picture_ini_text(game_id: str) -> bytes:
     return text + f"HDScale={hd}\r\n".encode("ascii") if hd else text
 
 
+# Skin Tones' copies of a sheet ("vvfp_skin_NN_<sheet>" in Images, src/vv_skin_tone_art.py) get HD art made from the
+# sheet's HD art with the same toning (package_hd_art's derived pictures; the owner, 2026-12-11: "make every
+# resized/toned form once and cache it"), cached in "HD Art/Toned <k>x" so a second patch is quick.
+SHARP_PICTURE_HD_TONED = "Toned {k}x"
+_SKIN_TONE_COPY = re.compile(r"^vvfp_skin_\d\d_(.+)$", re.IGNORECASE)
+
+
+def sharp_picture_hd_toned(source: Path, images: Path) -> dict:
+    """{"Images/<copy>": (the sheet's listing key, the copy's file)} of every skin tone copy in `images` whose sheet
+    has HD art in `source`."""
+    if not images.is_dir():
+        return {}
+    keys = {e["source"].rsplit("/", 1)[-1].lower(): e["source"]
+            for e in package_hd_art.read_listing(source)["pictures"]}
+    out = {}
+    for path in sorted(images.iterdir()):
+        match = _SKIN_TONE_COPY.match(path.name)
+        if match and path.is_file() and match.group(1).lower() in keys:
+            out[f"Images/{path.name}"] = (keys[match.group(1).lower()], path)
+    return out
+
+
 def _copy_sharp_picture_hd_art(files_folder: Path, game_id: str, game_folder: Path) -> None:
     """The HD art for the game's scale into "HD Art/<k>x" (package_hd_art.install: only pictures whose game file is
-    the one the art was made from, plus index.txt for the DLL); an older scale's folder is removed."""
+    the one the art was made from, the skin tone copies' HD art, plus index.txt for the DLL); an older scale's folders
+    are removed."""
     hd = sharp_picture_hd(game_id)
     for k in (2, 4):
-        old = files_folder / "HD Art" / f"{k}x"
-        if k != hd and old.is_dir():
-            shutil.rmtree(old)
+        for old in (files_folder / "HD Art" / f"{k}x", files_folder / "HD Art" / SHARP_PICTURE_HD_TONED.format(k=k)):
+            if k != hd and old.is_dir():
+                shutil.rmtree(old)
     source = SHARP_PICTURE_HD_ART / game_id / f"{hd}x"
     if hd and (source / "listing.json").is_file():
         package_hd_art.install(source, game_folder, files_folder / "HD Art" / f"{hd}x",
-                               SHARP_PICTURE_HD_PATCHER_ART.get(game_id, {}))
+                               SHARP_PICTURE_HD_PATCHER_ART.get(game_id, {}),
+                               derived=sharp_picture_hd_toned(source, game_folder / "Images"),
+                               cache=files_folder / "HD Art" / SHARP_PICTURE_HD_TONED.format(k=hd))
 
 
 def _write_sharp_picture_choice(output_folder: Path, fun_patches: list[FunPatch]) -> None:
@@ -12106,6 +12132,16 @@ def _write_sharp_picture_choice(output_folder: Path, fun_patches: list[FunPatch]
             dll = patcher_files.long_path(output_folder / _safe_companion_destination(item["destination"]))
             dll.parent.mkdir(parents=True, exist_ok=True)
             (dll.parent / SHARP_PICTURE_INI).write_bytes(sharp_picture_ini_text(str(feature.raw.get("game_id"))))
+
+
+def _write_sharp_picture_hd_art(output_folder: Path, fun_patches: list[FunPatch]) -> None:
+    """The HD art beside "VVFP Sharp Picture.dll" when the build ships it: after the skin tone copies are made, so
+    their HD art is made too."""
+    for feature in fun_patches:
+        for item in feature.raw.get("companion_files", []):
+            if item.get("destination") != SHARP_PICTURE_DLL:
+                continue
+            dll = patcher_files.long_path(output_folder / _safe_companion_destination(item["destination"]))
             _copy_sharp_picture_hd_art(dll.parent, str(feature.raw.get("game_id")), output_folder)
 
 

@@ -213,32 +213,27 @@ VV's patcher windows do not use HD art yet; when they do, they follow this secti
 
 Owner rules: everyone shows their set tone; a toned villager appears toned at once (no default-then-toned flash).
 
-**Today (VV1 renderer as committed):** a toned villager's head or body is drawn from that tone's own sheet, a picture
-file the patcher makes at patch time (the owner's edited `skin_NN.png` art). That file's name is not in `index.txt`,
-so HD draws it from its own 1x pixels at k times: the tone is right and there is no flash, but toned villagers do not
-get HD detail while Default/Base Game villagers do. (To confirm in the live runs: that the tone sheets reach the
-renderer through the game's load hook as static pictures, not as per-frame uploads.)
+**Done (patch time, `package_hd_art`'s derived pictures; the owner, 2026-12-11: "make every resized/toned form once
+and cache it"):** each tone sheet the patcher makes at 1x (`vvfp_skin_NN_<sheet>` in Images) gets that tone's HD sheet
+for the chosen scale, made from the sheet's HD art and the 1x pair (the sheet, its tone copy). Every skin rule (lips,
+eyes, brows, hair, forehead, both eyes alike, the owner's hand edits) is already in the 1x copy, so the HD sheet keeps
+them:
 
-**Recommended: (a), done once at patch time, not in the game** (so neither (b) nor a run-time recolor):
-
-1. For each tone sheet the patcher makes at 1x, it also makes that tone's HD sheet for the chosen scale, from the HD
-   base art (`HD Art\<k>x`) and the 1x pair (base sheet, toned sheet) plus the sheet's `mask.png`.
-2. **Color mapping:** per sheet and tone, the masked 1x pixels give (base color, toned color) pairs; fit the tone's
-   mapping from them (in OKLab: toned color as a function of base lightness, the same shape the tone maker uses), and
-   apply it to each HD pixel under the mask. Owner hand edits stay exact at 1x; at HD the mapping reproduces them.
-3. **Mask scaling and cell alignment:** the mask is scaled per cell, never across cells: 1x pixel (x, y) of cell
-   (c, r) covers texels `origin + [k*x, k*x+k) x [k*y, k*y+k)` with `origin = (c*(cell_w*k + 2*gutter) + gutter,
-   r*(cell_h*k + 2*gutter) + gutter)` (the listing's layout); the gutter texels take the toned value of the cell's
-   edge texel they extrude, so filtering never pulls an untoned color in.
-4. **Edges:** the waifu2x art has soft edges that cross the 1x mask's borders. Use a soft weight: the 1x mask
-   scaled up bilinearly within the cell (0..1), and blend `toned * w + base * (1 - w)`; the face exceptions (eyes,
-   brows, lips, hair) stay hard 0 so they are never tinted. Alpha is never changed.
-5. **Install:** each HD tone sheet goes into `HD Art\<k>x` with its own `index.txt` line (name: the 1x tone file's
-   name; fnv: that file's FNV as the patcher wrote it), so the renderer loads it exactly like any other picture:
-   once, at first draw, no change to the DLL.
-6. **Cache:** made once per (base `png_sha256`, toned 1x sheet's SHA-256, mask SHA-256, tone, k) in the patcher's
-   cache; a patch with nothing changed copies from the cache. Only the scale chosen is made; GPU memory holds only the
-   tones on screen (the renderer's lazy load and budget).
+1. **Which texels change:** those whose 1x pixel the tone copy changed (the mask is the 1x difference, scaled per cell,
+   never across cells: 1x pixel (x, y) of cell (c, r) covers texels `origin + [k*x, k*x+k) x [k*y, k*y+k)` with
+   `origin = (c*(cell_w*k + 2*gutter) + gutter, r*(cell_h*k + 2*gutter) + gutter)`; a gutter texel follows the cell's
+   edge pixel it extrudes). Every other texel is the HD art's own, byte for byte (tested). Alpha is never changed.
+2. **The change:** a changed texel is the toned color plus the HD art's own detail there (the texel less the base
+   color), the detail scaled by the toned pixel's luma over the base's (held to 0.2..3). The toned and base colors are
+   spread smooth (bilinear within the cell, over changed pixels only, so an unchanged neighbor such as an eye white or
+   hair lends nothing), so the tone follows the HD art's shapes, not the 1x squares.
+3. **Install:** each HD tone sheet goes into `HD Art\<k>x` with its own `index.txt` line (name: the 1x tone file's
+   name; the base sheet's layout; fnv: the tone file's FNV), so the renderer loads it like any other picture: once, at
+   first draw, no change to the DLL. Tile files apply as to any sheet.
+4. **Cache:** `HD Art\Toned <k>x`, one file per (DERIVE_VERSION, k, the HD art's `png_sha256`, the base sheet's and the
+   tone copy's SHA-256); a patch with nothing changed copies from it (VV1 4x: 150 sheets made in about 2 minutes the
+   first time, a few seconds after), and a file no longer used is removed. Only the scale chosen is made; GPU memory
+   holds only the tones on screen (the renderer's lazy load and budget).
 
 Later, if memory needs it: the same mapping as a pixel shader (base HD texture + HD mask + a small per-tone mapping
 texture), which avoids one sheet per tone. Not needed for VV1 at 2x or 4x.

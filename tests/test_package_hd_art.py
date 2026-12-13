@@ -237,5 +237,149 @@ class SplitPictureTests(unittest.TestCase):
         self.assertEqual(result["pictures"], 1)
 
 
+class DerivedPictureTests(unittest.TestCase):
+    """A skin tone's copy of a sheet (any picture made from a listed one pixel for pixel at 1x) gets HD art made from
+    the sheet's HD art (the owner, 2026-12-11: "make every resized/toned form once and cache it"): a texel whose 1x
+    pixel the copy left alone is the HD art's own, byte for byte; a changed one takes the change; made once, cached."""
+
+    K, CELL, COLS, ROWS, G = 2, (4, 3), 2, 2, 2
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        base = Path(self._tmp.name)
+        self.art, self.game, self.dest, self.cache = base / "art", base / "game", base / "dest", base / "cache"
+        (self.game / "Images").mkdir(parents=True)
+        self.art.mkdir()
+        (cw, ch), k, g = self.CELL, self.K, self.G
+        lw, lh = cw * self.COLS, ch * self.ROWS
+        self.sheet = Image.frombytes("RGBA", (lw, lh), bytes((i * 37 + 11) % 256 if i % 4 != 3 else 255
+                                                             for i in range(lw * lh * 4)))
+        self.sheet_path = self.game / "Images" / "heads.png"
+        self.sheet.save(self.sheet_path)
+        self.entry = {"source": "Images/heads.png", "file": "Images__heads.png.png", "scale": k, "kind": "grid",
+                      "logical_w": lw, "logical_h": lh, "texture_w": (cw * k + 2 * g) * self.COLS,
+                      "texture_h": (ch * k + 2 * g) * self.ROWS, "cell_w": cw, "cell_h": ch, "cols": self.COLS,
+                      "rows": self.ROWS, "gutter": g, "source_sha256": _sha(self.sheet_path.read_bytes())}
+        # the HD art: the sheet spread, with detail of its own on every texel
+        hd = package_hd_art.spread(self.sheet, self.entry, k)
+        self.hd = Image.frombytes("RGBA", hd.size, bytes(
+            (v + (i * 7) % 9) % 256 if i % 4 != 3 else 255 for i, v in enumerate(hd.tobytes())))
+        self.hd.save(self.art / self.entry["file"])
+        self.entry["png_sha256"] = _sha((self.art / self.entry["file"]).read_bytes())
+        (self.art / "listing.json").write_text(json.dumps({"format": package_hd_art.FORMAT, "version": 1,
+                                                            "game": "vv1", "scale": k, "pictures": [self.entry]}))
+        # the copy: two pixels toned (cell 0's (1, 1) and cell 3's (2, 0))
+        self.toned = self.sheet.copy()
+        self.changed = {(1, 1): (60, 40, 30, 255), (cw + 2, ch): (90, 60, 45, 255)}
+        for xy, rgba in self.changed.items():
+            self.toned.putpixel(xy, rgba)
+        self.copy_path = self.game / "Images" / "vvfp_skin_10_heads.png"
+        self.toned.save(self.copy_path)
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def install(self) -> dict:
+        return package_hd_art.install(self.art, self.game, self.dest, derived={
+            "Images/vvfp_skin_10_heads.png": ("Images/heads.png", self.copy_path)}, cache=self.cache)
+
+    def texel_owner(self) -> dict:
+        """Each texel -> the 1x pixel it grew from (gutters: the cell's nearest edge pixel)."""
+        (cw, ch), k, g = self.CELL, self.K, self.G
+        sx, sy = cw * k + 2 * g, ch * k + 2 * g
+        out = {}
+        for ty in range(self.entry["texture_h"]):
+            for tx in range(self.entry["texture_w"]):
+                c, r = tx // sx, ty // sy
+                ix = min(max((tx % sx - g) // k, 0), cw - 1)
+                iy = min(max((ty % sy - g) // k, 0), ch - 1)
+                out[(tx, ty)] = (c * cw + ix, r * ch + iy)
+        return out
+
+    def test_untouched_texels_are_the_hd_arts_own_and_changed_ones_take_the_change(self) -> None:
+        result = self.install()
+        self.assertEqual((result["pictures"], result["derived"], result["derived_made"]), (1, 1, 1))
+        made = Image.open(self.dest / "Images__vvfp_skin_10_heads.png.png").convert("RGBA")
+        self.assertEqual(made.size, self.hd.size)
+        owner = self.texel_owner()
+        changed = 0
+        for xy, src in owner.items():
+            if src not in self.changed:
+                self.assertEqual(made.getpixel(xy), self.hd.getpixel(xy), xy)    # byte for byte
+            else:
+                changed += 1
+                self.assertNotEqual(made.getpixel(xy), self.hd.getpixel(xy), xy)
+                self.assertEqual(made.getpixel(xy)[3], self.hd.getpixel(xy)[3])
+                # the changed color plus the HD detail scaled: within the detail's reach of the toned 1x color
+                for got, want in zip(made.getpixel(xy)[:3], self.changed[src][:3]):
+                    self.assertLessEqual(abs(got - want), 8 * package_hd_art.DERIVE_SCALE[1] + 1)
+        self.assertEqual(changed, 2 * self.K * self.K + self.G * self.K)   # the second sits on its cell's top edge
+        index = (self.dest / "index.txt").read_text(encoding="ascii").splitlines()
+        line = next(l.split("\t") for l in index if l.startswith("P\tvvfp_skin_10_heads.png\t"))
+        base = next(l.split("\t") for l in index if l.startswith("P\theads.png\t"))
+        self.assertEqual(line[3:13], base[3:13])                                  # the sheet's own layout
+        self.assertEqual(line[13], f"{package_hd_art.fnv1a32(self.copy_path.read_bytes()):08X}")
+
+    def test_a_flat_change_is_exactly_the_toned_color(self) -> None:
+        """A cell of one color toned to one color, its HD art that color too (no detail of its own): every texel of
+        the cell is exactly the toned color; the other cells' texels are the HD art's."""
+        (cw, ch), k, g = self.CELL, self.K, self.G
+        sheet = self.sheet.copy()
+        sheet.paste((200, 160, 120, 255), (0, 0, cw, ch))
+        toned = sheet.copy()
+        toned.paste((70, 45, 30, 255), (0, 0, cw, ch))
+        flat = package_hd_art.spread(sheet, self.entry, k)
+        made = package_hd_art.derive(flat, sheet, toned, self.entry, k)
+        for xy, (x, y) in self.texel_owner().items():
+            want = (70, 45, 30, 255) if x < cw and y < ch else flat.getpixel(xy)
+            self.assertEqual(made.getpixel(xy), want, xy)
+
+    def test_the_change_follows_the_hd_shapes_not_the_1x_squares(self) -> None:
+        """Two changed pixels side by side with different toned colors: the texels between them blend (bilinear),
+        never a hard step at the 1x pixels' edge; an unchanged neighbor lends nothing."""
+        (cw, ch), k = self.CELL, self.K
+        sheet = Image.new("RGBA", self.sheet.size, (200, 160, 120, 255))
+        toned = sheet.copy()
+        toned.putpixel((1, 1), (100, 60, 40, 255))
+        toned.putpixel((2, 1), (60, 30, 20, 255))
+        flat = package_hd_art.spread(sheet, self.entry, k)
+        made = package_hd_art.derive(flat, sheet, toned, self.entry, k)
+        g = self.G
+        row = [made.getpixel((g + x, g + 1 * k + 1))[0] for x in range(1 * k, 3 * k)]
+        self.assertEqual(row, sorted(row, reverse=True))                       # 100 down to 60, in steps
+        self.assertGreater(len(set(row)), 2)
+        self.assertTrue(all(60 <= v <= 100 for v in row), row)                 # no 200 from the unchanged pixels
+
+    def test_made_once_then_cached_and_a_stale_file_removed(self) -> None:
+        self.assertEqual(self.install()["derived_made"], 1)
+        first = sorted(p.name for p in self.cache.iterdir())
+        self.assertEqual(self.install()["derived_made"], 0)
+        self.assertEqual(sorted(p.name for p in self.cache.iterdir()), first)
+        self.toned.putpixel((0, 0), (1, 2, 3, 255))
+        self.toned.save(self.copy_path)
+        self.assertEqual(self.install()["derived_made"], 1)
+        self.assertEqual(len(list(self.cache.iterdir())), 1)
+        self.assertNotEqual(sorted(p.name for p in self.cache.iterdir()), first)
+
+    def test_no_hd_art_when_the_sheet_has_none_installed(self) -> None:
+        self.sheet_path.write_bytes(b"a mod's sheet")
+        result = self.install()
+        self.assertEqual((result["pictures"], result["derived"]), (0, 0))
+        self.assertIn("Images/vvfp_skin_10_heads.png", result["left_out"])
+
+    def test_the_patcher_finds_the_skin_tone_copies(self) -> None:
+        import vv_fun_patcher
+        (self.game / "Images" / "vvfp_skin_03_other.png").write_bytes(b"no HD art")
+        found = vv_fun_patcher.sharp_picture_hd_toned(self.art, self.game / "Images")
+        self.assertEqual(found, {"Images/vvfp_skin_10_heads.png": ("Images/heads.png", self.copy_path)})
+
+    def test_the_hd_art_is_installed_after_the_skin_tone_copies_are_made(self) -> None:
+        text = (ROOT / "src" / "vv_fun_patcher.py").read_text(encoding="utf-8")
+        tones = text.index("    _write_skin_tone_sheets(output_folder, fun_patches)\n")
+        self.assertLess(tones, text.index("    _write_sharp_picture_hd_art(output_folder, fun_patches)\n"))
+        choice = text[text.index("def _write_sharp_picture_choice("):text.index("def _write_sharp_picture_hd_art(")]
+        self.assertNotIn("_copy_sharp_picture_hd_art", choice)
+
+
 if __name__ == "__main__":
     unittest.main()
