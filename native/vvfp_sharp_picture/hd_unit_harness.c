@@ -411,6 +411,24 @@ static void ramp_checks(void) {
           "raw_copy_rules", "the raw copy's draw test or row stride");
 }
 
+/* The filter on the HD picture (hd_show; the same as FP's 6e4d22a): Strength 0 is Pixel-Sharp alone (no filter),
+   100 the AI 4K fit alone, 50 an even mix, out-of-range values clamped; Pixel-Sharp is one pixel_sharp pass at the
+   target's size or more and the fit alone below it (VV1 800x600 and VV5 1024x768 targets at 4x). */
+static void fit_checks(void) {
+    check(hd_fit_strength(0, 0) == 0.0f && hd_fit_strength(0, -5) == 0.0f, "fit_strength_0_is_no_filter",
+          "Strength 0 mixes in the AI 4K fit");
+    check(hd_fit_strength(0, 100) == 1.0f && hd_fit_strength(0, 250) == 1.0f, "fit_strength_100_is_the_filter_alone",
+          "Strength 100 mixes in Pixel-Sharp");
+    check(hd_fit_strength(0, 50) == 0.5f && hd_fit_strength(0, 5) == 0.05f, "fit_strength_between_is_its_share",
+          "a Strength between 0 and 100 is not Strength / 100");
+    check(hd_fit_strength(1, 0) == 1.0f && hd_fit_strength(1, 50) == 1.0f, "fit_pixel_sharp_below_target_is_the_fit",
+          "Pixel-Sharp's fit below the target's size mixes");
+    check(hd_fit_single_pass(1, 3200, 2400, 3200, 2400) && hd_fit_single_pass(1, 3840, 2880, 3200, 2400) &&
+              !hd_fit_single_pass(1, 1600, 1200, 3200, 2400) && !hd_fit_single_pass(1, 3840, 2160, 4096, 3072) &&
+              !hd_fit_single_pass(0, 3840, 2880, 3200, 2400),
+          "fit_single_pass_rules", "Pixel-Sharp's one pass is chosen at the wrong sizes");
+}
+
 /* VV5's 4x art in BC3 is about 1,476 MiB, over the 1,024 MB budget: 90 pictures of 2-40 MiB, played for 2,000 frames
    with each frame drawing a changing scene of up to 350 MiB.  After every frame's eviction the total is within the
    budget (the scene itself always fits), nothing the frame drew was released, and every picture drawn has its
@@ -594,6 +612,7 @@ int main(int argc, char **argv) {
     clip_checks();
     line_checks();
     ramp_checks();
+    fit_checks();
     printf(failures ? "FAILED %d\n" : "ALL PASSED\n", failures);
     return failures ? 1 : 0;
 }

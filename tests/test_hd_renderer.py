@@ -135,6 +135,11 @@ class UnitHarness(unittest.TestCase):
         self.assertLessEqual(int(worst["rect"]), 2)
         self.assertLessEqual(int(worst["tint"]), 2)
         self.assertEqual(int(worst["font_tint"]), 0)
+        # the filter on the HD picture: Strength 0 no filter, 100 the filter alone (hd_fit_strength, hd_fit_single_pass)
+        for name in ("fit_strength_0_is_no_filter", "fit_strength_100_is_the_filter_alone",
+                     "fit_strength_between_is_its_share", "fit_pixel_sharp_below_target_is_the_fit",
+                     "fit_single_pass_rules"):
+            self.assertIn(f"PASS {name}", run.stdout)
         self._the_fading_lines_are_the_games(run.stdout)
 
     def _the_fading_lines_are_the_games(self, stdout: str) -> None:
@@ -314,6 +319,48 @@ class HookedEntries(unittest.TestCase):
                     calls = [off for off in range(lo - base, hi - base - 5) if image[off] == 0xE8 and
                              off + 5 + int.from_bytes(image[off + 1:off + 5], "little", signed=True) == thunk]
                     self.assertEqual(len(calls), 1, hex(lo))
+
+
+class TheFilterOnTheHdPicture(unittest.TestCase):
+    """The owner, 2026-12-12: "the hd art is meant to work with the 4k filter".  HD shows its screen target through
+    the picture kit's own fit shaders in the Picture tab's style and Strength (the same as FP's 6e4d22a), made once
+    with the device and released when HD stops; the middle target is made only when its size changes (the HD
+    Remaster performance standards: nothing made per frame).  The Strength rules themselves: the unit harness."""
+
+    def setUp(self) -> None:
+        self.text = RENDER.read_text(encoding="utf-8")
+
+    def _body(self, head: str) -> str:
+        start = self.text.index(head)
+        return self.text[start:self.text.index("\n}\n", start)]
+
+    def test_the_kits_shaders_are_made_with_the_device(self) -> None:
+        make = self._body("static int hd_make_device(")
+        for name, code in (("hd_fit_vs", "g_sp_vs_quad"), ("hd_fit_rows", "g_sp_fit_rows"),
+                           ("hd_fit_columns", "g_sp_fit_columns"), ("hd_fit_sharp", "g_sp_pixel_sharp")):
+            with self.subTest(name=name):
+                self.assertIn(f"(const DWORD *){code}, &{name})", make)
+                self.assertIn(f"SP_RELEASE({name});", self._body("static void hd_stop("))
+        self.assertIn("SP_RELEASE(hd_fit_mid);", self._body("static void hd_stop("))
+
+    def test_the_show_runs_the_filter_as_set(self) -> None:
+        show = self._body("static int hd_show(")
+        self.assertIn("hd_fit_pass(hd_fit_rows, screen, sw, sh, mid);", show)
+        self.assertIn("hd_fit_pass(hd_fit_columns, hd_fit_mid, cw, sh, back);", show)
+        self.assertIn("hd_fit_pass(hd_fit_sharp, screen, sw, sh, back);", show)
+        self.assertIn("consts[3][0] = hd_fit_strength(sp_style == SP_STYLE_PIXEL_SHARP, sp_strength);", show)
+        self.assertIn("sp_kernel(consts[2], w, sw, 1);", show)
+        self.assertIn("sp_fit(cw, ch, &x, &y, &w, &h);", show)
+        self.assertNotIn("hd_ps_tex", show)   # no plain stretch of the screen any more
+
+    def test_nothing_is_made_per_frame(self) -> None:
+        show = self._body("static int hd_show(")
+        self.assertEqual(show.count("CreateTexture("), 1)
+        self.assertIn("} else if (hd_fit_mid == NULL || hd_fit_mid_w != cw || hd_fit_mid_h != sh) {", show)
+        for call in ("CreatePixelShader", "CreateVertexShader", "CreateOffscreenPlainSurface", "GetRenderTargetData",
+                     "LockRect"):
+            with self.subTest(call=call):
+                self.assertNotIn(call, show)
 
 
 @unittest.skipUnless(DLL.is_file(), "the shipped DLL is not built")

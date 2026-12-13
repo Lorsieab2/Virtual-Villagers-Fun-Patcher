@@ -4,9 +4,15 @@
    reference, only in the TEST build or one compiled with VVFP_HD_DEBUG).
 
    Included by vvfp_sharp_picture.c after its own helpers (sp_import, sp_set, sp_client, g_hwnd) and the
-   picture kit (sp_fit, sp_stretch).  The kit's files are not changed, and this renderer calls none of the kit's
-   drawing: it has a Direct3D 9Ex device of its own, so the filter's frame ring (sp_frame / sp_frames) is never
-   shared and its sizes never matter here.
+   picture kit (sp_fit, sp_stretch, sp_style, sp_strength, sp_kernel and the fit shaders' bytecode).  The kit's
+   files are not changed.  This renderer has a Direct3D 9Ex device of its own, so the filter's frame ring (sp_frame /
+   sp_frames) is never shared and its sizes never matter here.
+
+   THE FILTER ON THE HD PICTURE (the owner, 2026-12-12: "the hd art is meant to work with the 4k filter").  The HD
+   screen target is shown through the picture kit's own fit, in the Picture tab's style and Strength (hd_show): the
+   AI 4K Filter's Catmull-Rom fit (fit_rows, fit_columns) with its Strength's Pixel-Sharp mix, or Pixel-Sharp
+   (pixel_sharp) -- the kit's shaders and kernel, made on this device.  The edge-directed 2x is not run: the HD art
+   already holds the detail it would guess.  The same as the Fish & Plant Tycoon Fix Patcher's HD renderer.
 
    THE DESIGN (the Phase 1 audit, C1-C3).  The game keeps drawing its own 1x picture on the CPU (gameplay,
    clicks and the hit test read it).  Each of its drawing routines is hooked at its entry and RECORDS what it draws,
@@ -214,6 +220,11 @@ static IDirect3DDevice9Ex *hd_dev;
 static D3DPRESENT_PARAMETERS hd_pp;
 static IDirect3DVertexShader9 *hd_vs;
 static IDirect3DPixelShader9 *hd_ps_tex, *hd_ps_color, *hd_ps_box, *hd_ps_tint, *hd_ps_sdl;
+/* The filter on the HD picture: the picture kit's own fit shaders (sharp_picture.hlsl), on this device. */
+static IDirect3DVertexShader9 *hd_fit_vs;
+static IDirect3DPixelShader9 *hd_fit_rows, *hd_fit_columns, *hd_fit_sharp;
+static IDirect3DTexture9 *hd_fit_mid;
+static int hd_fit_mid_w, hd_fit_mid_h;
 /* The span table (ps_box, sampler 1): G32R32F, HD_SPANS_W x HD_SPANS_H, rows filled per frame. */
 #define HD_SPANS_W 1024
 #define HD_SPANS_H 256
@@ -321,6 +332,11 @@ static void hd_stop(const char *why) {
     hd_ncmds = hd_npts = hd_nspan_rows = 0;
     hd_reg_clear(&hd_reg);
     hd_screen = NULL;
+    SP_RELEASE(hd_fit_mid);
+    SP_RELEASE(hd_fit_sharp);
+    SP_RELEASE(hd_fit_columns);
+    SP_RELEASE(hd_fit_rows);
+    SP_RELEASE(hd_fit_vs);
     SP_RELEASE(hd_decl);
     SP_RELEASE(hd_ps_sdl);
     SP_RELEASE(hd_ps_tint);
@@ -375,7 +391,11 @@ static int hd_make_device(int cw, int ch) {
            SUCCEEDED(IDirect3DDevice9_CreatePixelShader(dev, (const DWORD *)g_hd_ps_sdl, &hd_ps_sdl)) &&
            SUCCEEDED(IDirect3DDevice9_CreateTexture(dev, HD_SPANS_W, HD_SPANS_H, 1, D3DUSAGE_DYNAMIC, D3DFMT_G32R32F,
                                                     D3DPOOL_DEFAULT, &hd_spans_tex, NULL)) &&
-           SUCCEEDED(IDirect3DDevice9_CreateVertexDeclaration(dev, HD_DECL, &hd_decl));
+           SUCCEEDED(IDirect3DDevice9_CreateVertexDeclaration(dev, HD_DECL, &hd_decl)) &&
+           SUCCEEDED(IDirect3DDevice9_CreateVertexShader(dev, (const DWORD *)g_sp_vs_quad, &hd_fit_vs)) &&
+           SUCCEEDED(IDirect3DDevice9_CreatePixelShader(dev, (const DWORD *)g_sp_fit_rows, &hd_fit_rows)) &&
+           SUCCEEDED(IDirect3DDevice9_CreatePixelShader(dev, (const DWORD *)g_sp_fit_columns, &hd_fit_columns)) &&
+           SUCCEEDED(IDirect3DDevice9_CreatePixelShader(dev, (const DWORD *)g_sp_pixel_sharp, &hd_fit_sharp));
 }
 
 /* The device, made at the first need (the window exists before the game's first draw).  0: HD cannot run. */
@@ -1429,33 +1449,122 @@ static void hd_frame_end(void) {
     }
 }
 
-/* The screen's target shown in the window (cw x ch): fitted like the filter (black bars, or stretched). */
+/* One pass of the picture kit's fit shaders on this device (the kit's sp_pass, on hd_dev). */
+static void hd_fit_pass(IDirect3DPixelShader9 *ps, IDirect3DTexture9 *from, int from_w, int from_h,
+                        IDirect3DSurface9 *to) {
+    static const float quad[4][4] = {{-2, 2, 0.5f, 1}, {2, 2, 0.5f, 1}, {-2, -2, 0.5f, 1}, {2, -2, 0.5f, 1}};
+    IDirect3DDevice9 *dev = (IDirect3DDevice9 *)hd_dev;
+    float size[4];
+    size[0] = (float)from_w;
+    size[1] = (float)from_h;
+    size[2] = 1.0f / (float)from_w;
+    size[3] = 1.0f / (float)from_h;
+    IDirect3DDevice9_SetRenderTarget(dev, 0, to);
+    IDirect3DDevice9_SetPixelShader(dev, ps);
+    IDirect3DDevice9_SetTexture(dev, 0, (IDirect3DBaseTexture9 *)from);
+    IDirect3DDevice9_SetPixelShaderConstantF(dev, 0, size, 1);
+    IDirect3DDevice9_DrawPrimitiveUP(dev, D3DPT_TRIANGLESTRIP, 2, quad, sizeof quad[0]);
+}
+
+static void hd_fit_sampler(IDirect3DDevice9 *dev, DWORD stage) {
+    IDirect3DDevice9_SetSamplerState(dev, stage, D3DSAMP_MINFILTER, D3DTEXF_POINT);
+    IDirect3DDevice9_SetSamplerState(dev, stage, D3DSAMP_MAGFILTER, D3DTEXF_POINT);
+    IDirect3DDevice9_SetSamplerState(dev, stage, D3DSAMP_MIPFILTER, D3DTEXF_NONE);
+    IDirect3DDevice9_SetSamplerState(dev, stage, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
+    IDirect3DDevice9_SetSamplerState(dev, stage, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
+    IDirect3DDevice9_SetSamplerState(dev, stage, D3DSAMP_SRGBTEXTURE, FALSE);
+}
+
+/* The screen's target (W*K x H*K) shown in the window (cw x ch) through the filter as set, in the filter's rectangle
+   (sp_fit: black bars, or stretched) -- the owner, 2026-12-12: "the hd art is meant to work with the 4k filter"; the
+   same as the Fish & Plant Tycoon Fix Patcher's HD renderer (its 6e4d22a).  The AI 4K Filter: the kit's Catmull-Rom
+   fit, its kernel widened when the picture is shown smaller than the target (sp_kernel), and its Strength's
+   Pixel-Sharp mix read from the target itself (fitMap: the target's own size, prescale 1; Strength 0: Pixel-Sharp
+   alone, no filter).  Pixel-Sharp: the kit's pixel_sharp from the target when the picture is at least the target's
+   size; smaller, the fit alone (Strength 100), which does not alias.  The edge-directed 2x is not run: the HD art
+   already holds the detail it would guess.  The shaders are made with the device and the middle target only when the
+   window's width or the target's height changes: nothing is made per frame. */
 static int hd_show(int cw, int ch) {
     IDirect3DDevice9 *dev = (IDirect3DDevice9 *)hd_dev;
     IDirect3DSurface9 *back = NULL;
-    static const float none[4] = {0, 0, 0, 0};
-    int x, y, w, h;
+    IDirect3DTexture9 *screen;
+    float consts[4][4];
+    int x, y, w, h, sw, sh, ok = 1;
     if (FAILED(IDirect3DDevice9_GetBackBuffer(dev, 0, 0, D3DBACKBUFFER_TYPE_MONO, &back))) return 0;
     if (FAILED(IDirect3DDevice9_BeginScene(dev))) {
         IDirect3DSurface9_Release(back);
         return 0;
     }
-    hd_states();
-    hd_set_target(back, cw, ch, back);
-    IDirect3DDevice9_Clear(dev, 0, NULL, D3DCLEAR_TARGET, D3DCOLOR_XRGB(0, 0, 0), 1.0f, 0);
-    if (hd_screen != NULL && hd_screen->tex != NULL) {
+    hd_st.rt_key = NULL;   /* the replay's cached states are not this pass's */
+    hd_st.ps = NULL;
+    hd_st.tex = HD_ST_NONE;
+    hd_st.blend = -1;
+    hd_st.filter = -1;
+    IDirect3DDevice9_SetVertexShader(dev, hd_fit_vs);
+    IDirect3DDevice9_SetFVF(dev, D3DFVF_XYZW);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_CULLMODE, D3DCULL_NONE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_ZENABLE, D3DZB_FALSE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_ALPHABLENDENABLE, FALSE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_SEPARATEALPHABLENDENABLE, FALSE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_COLORWRITEENABLE, 0xF);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_SRGBWRITEENABLE, FALSE);
+    hd_fit_sampler(dev, 0);
+    if (hd_screen == NULL || hd_screen->tex == NULL || !hd_screen->is_target) {
+        IDirect3DDevice9_SetRenderTarget(dev, 0, back);
+        IDirect3DDevice9_Clear(dev, 0, NULL, D3DCLEAR_TARGET, D3DCOLOR_XRGB(0, 0, 0), 1.0f, 0);
+    } else {
+        screen = (IDirect3DTexture9 *)hd_screen->tex;
+        sw = hd_screen->tex_w;
+        sh = hd_screen->tex_h;
         sp_fit(cw, ch, &x, &y, &w, &h);
-        hd_set_blend(HD_BLEND_COPY);
-        hd_set_source(hd_ps_tex, (IDirect3DTexture9 *)hd_screen->tex, hd_screen->tex_w, hd_screen->tex_h,
-                      (w == hd_screen->tex_w && h == hd_screen->tex_h) ? D3DTEXF_POINT : D3DTEXF_LINEAR);
-        /* the screen's alpha is not shown: the color only (the tint's weight 0, alpha forced by COPY into X8R8G8B8) */
-        hd_quad((float)x, (float)y, (float)(x + w), (float)(y + h), 0, 0, 1, 1, 0xFFFFFFFFu, 0, none, none);
-        hd_flush();
+        consts[0][0] = (float)x;
+        consts[0][1] = (float)y;
+        consts[0][2] = (float)w;
+        consts[0][3] = (float)h;
+        consts[1][0] = (float)sw;   /* fitMap: the target is the frame, prescale 1, no offset */
+        consts[1][1] = (float)sh;
+        consts[1][2] = 1.0f;
+        consts[1][3] = 0.0f;
+        if (hd_fit_single_pass(sp_style == SP_STYLE_PIXEL_SHARP, w, h, sw, sh)) {
+            IDirect3DDevice9_SetPixelShaderConstantF(dev, 1, &consts[0][0], 2);
+            hd_fit_pass(hd_fit_sharp, screen, sw, sh, back);
+        } else if (hd_fit_mid == NULL || hd_fit_mid_w != cw || hd_fit_mid_h != sh) {
+            SP_RELEASE(hd_fit_mid);
+            hd_fit_mid_w = cw;
+            hd_fit_mid_h = sh;
+            ok = SUCCEEDED(IDirect3DDevice9_CreateTexture(dev, cw, sh, 1, D3DUSAGE_RENDERTARGET, D3DFMT_A16B16G16R16F,
+                                                          D3DPOOL_DEFAULT, &hd_fit_mid, NULL));
+        }
+        if (ok && !hd_fit_single_pass(sp_style == SP_STYLE_PIXEL_SHARP, w, h, sw, sh)) {
+            sp_kernel(consts[2], w, sw, 1);
+            IDirect3DDevice9_SetPixelShaderConstantF(dev, 1, &consts[0][0], 3);
+            {
+                IDirect3DSurface9 *mid = NULL;
+                if (FAILED(IDirect3DTexture9_GetSurfaceLevel(hd_fit_mid, 0, &mid))) {
+                    ok = 0;
+                } else {
+                    hd_fit_pass(hd_fit_rows, screen, sw, sh, mid);
+                    IDirect3DSurface9_Release(mid);
+                }
+            }
+            sp_kernel(consts[2], h, sh, 1);
+            IDirect3DDevice9_SetPixelShaderConstantF(dev, 3, &consts[2][0], 1);
+            /* the Strength: Pixel-Sharp from the HD picture (s1) mixed in by fit_columns */
+            consts[3][0] = hd_fit_strength(sp_style == SP_STYLE_PIXEL_SHARP, sp_strength);
+            consts[3][1] = 1.0f / (float)sw;
+            consts[3][2] = 1.0f / (float)sh;
+            consts[3][3] = 0.0f;
+            IDirect3DDevice9_SetPixelShaderConstantF(dev, 4, &consts[3][0], 1);
+            hd_fit_sampler(dev, 1);
+            IDirect3DDevice9_SetTexture(dev, 1, (IDirect3DBaseTexture9 *)screen);
+            if (ok) hd_fit_pass(hd_fit_columns, hd_fit_mid, cw, sh, back);
+            IDirect3DDevice9_SetTexture(dev, 1, NULL);
+        }
     }
     IDirect3DDevice9_SetTexture(dev, 0, NULL);
     IDirect3DDevice9_EndScene(dev);
     IDirect3DSurface9_Release(back);
-    return 1;
+    return ok;
 }
 
 /* The window's new size: the same device, its back buffer that size (Direct3D 9Ex keeps every texture). */

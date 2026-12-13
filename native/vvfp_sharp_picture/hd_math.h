@@ -535,4 +535,18 @@ static int hd_tile_of(const int *cuts, int n, int v) {
     return lo;
 }
 
+/* ---- the filter on the HD picture (hd_show) ------------------------------------------------------------------------ */
+
+/* Pixel-Sharp shown at least the target's size (w x h of the target's sw x sh): the kit's pixel_sharp alone, one
+   pass.  Otherwise the AI 4K fit (fit_rows, fit_columns), which does not alias when the picture is smaller. */
+static int hd_fit_single_pass(int pixel_sharp, int w, int h, int sw, int sh) {
+    return pixel_sharp && w >= sw && h >= sh;
+}
+
+/* fit_columns' strength.x: lerp(pixel_sharp, AI 4K fit, it).  Strength 0: Pixel-Sharp alone (no filter); 100, and
+   Pixel-Sharp's own fit below the target's size: the fit alone; between, Strength / 100. */
+static float hd_fit_strength(int pixel_sharp, int strength) {
+    return pixel_sharp || strength >= 100 ? 1.0f : (strength <= 0 ? 0.0f : (float)strength / 100.0f);
+}
+
 #endif /* VVFP_HD_MATH_H */
