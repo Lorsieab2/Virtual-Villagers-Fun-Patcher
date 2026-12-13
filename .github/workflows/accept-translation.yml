@@ -3,28 +3,34 @@ name: accept-translation
 # A player shares a translation with the "Share a translation" issue form (.github/ISSUE_TEMPLATE/
 # translation.yml; the patcher's Share on GitHub... opens it pre-filled). Nothing happens until the owner
 # adds the "accept-translation" label to that issue. Then this workflow downloads the attached file, checks
-# it with the patcher's own validator (scripts/validate_translation.py), and either opens a pull request
-# adding translations/vv<N>/<code>.tsv (which "Closes #N" the issue when merged) or
-# comments with the problems and removes the label. docs/translations-for-maintainers.md is the owner's guide.
+# it with the patcher's own validator (scripts/validate_translation.py), and either keeps the checked
+# translations/vv<N>/<code>.tsv, with translations/manifest.json regenerated for it, as the run's
+# "translation-issue-<N>" download and comments the run's link on the issue, or comments with the problems
+# and removes the label. A maintainer opens the pull request from that download.
+# docs/translations-for-maintainers.md is the owner's guide.
+#
+# This workflow pushes NOTHING and opens no pull request. It used to commit the file on a branch, push it and
+# open the pull request, which the repository's branch ruleset refuses (it restricts creating and updating
+# every branch, and github-actions is not in its bypass list). translation-record.yml and translation-pr.yml
+# push nothing either.
 #
 # Security (the issue's text and the file are written by anyone with a GitHub account):
-# - only the three permissions below, and only the workflow's own GITHUB_TOKEN;
+# - only the two permissions below (read the repository, comment on and unlabel the issue), and only the
+#   workflow's own GITHUB_TOKEN, which the checkout does not keep (persist-credentials: false);
 # - the issue body reaches the script ONLY through an environment variable: no ${{ github.event.issue.* }}
 #   appears inside a run: script, so no issue text can become shell code;
 # - the file is downloaded by scripts/accept_translation.py with curl: https only, the link must be a
 #   github.com/user-attachments/files/... attachment, every redirect is checked against the allow-list
 #   (objects.githubusercontent.com), at most 4 MB (--max-filesize, then the size on disk);
 # - the file is scanned with VirusTotal first (scripts/virustotal_scan.py; VT_API_KEY is a secret, passed only
-#   to that step as an environment variable and never printed); flagged or not scanned refuses it;
-# - the file is data only: decoded as text and parsed, never executed, sourced or evaluated;
-# - commits are made as github-actions[bot], never as the person who sent the translation.
+#   to the steps that scan, as an environment variable, and never printed); flagged or not scanned refuses it;
+# - the file is data only: decoded as text and parsed, never executed, sourced or evaluated.
 on:
   issues:
     types: [labeled]
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
   issues: write
 
 concurrency:
@@ -39,9 +45,13 @@ jobs:
       contains(github.event.issue.labels.*.name, 'translation') &&
       github.event.issue.pull_request == null
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The manifest's "changed" dates come from `git log`, so the whole history is needed.
+          fetch-depth: 0
+          persist-credentials: false
 
       - uses: actions/setup-python@v5
         with:
@@ -61,34 +71,80 @@ jobs:
           set -euo pipefail
           python -I scripts/accept_translation.py
 
-      - name: Open the pull request
+      - name: Gather the checked file
+        id: gather
+        if: steps.prepare.outputs.verdict == 'accepted'
+        shell: bash
+        env:
+          WORK: ${{ runner.temp }}/translation
+        run: |
+          set -euo pipefail
+          # The file the script wrote into the checkout: new (??) or changed ( M). Only translation paths count.
+          git status --porcelain --untracked-files=all -- translations | cut -c4- \
+            | { grep -E '^translations/vv[1-5]/[a-z0-9-]+\.tsv$' || true; } > "$WORK/checked.txt"
+          if [ ! -s "$WORK/checked.txt" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          out="$WORK/checked"
+          rm -rf "$out"
+          mkdir -p "$out"
+          while IFS= read -r path; do
+            mkdir -p "$out/$(dirname "$path")"
+            cp -- "$path" "$out/$path"
+          done < "$WORK/checked.txt"
+          # What the maintainer needs for the pull request: its title and body ("Closes #<N>"), the commit
+          # message and the scan report.
+          cp -- "$WORK/pr_title.txt" "$WORK/pr_body.md" "$WORK/commit_message.txt" "$WORK/scan.md" "$out/"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Scan again and regenerate the manifest
+        if: steps.gather.outputs.changed == 'true'
+        shell: bash
+        env:
+          VT_API_KEY: ${{ secrets.VT_API_KEY }}
+          WORK: ${{ runner.temp }}/record
+        run: python -I scripts/translation_submissions.py record
+
+      - name: Add the manifest to the download
+        if: steps.gather.outputs.changed == 'true'
+        shell: bash
+        env:
+          WORK: ${{ runner.temp }}/translation
+        run: |
+          set -euo pipefail
+          cp -- translations/manifest.json "$WORK/checked/translations/manifest.json"
+          while IFS= read -r path; do
+            if ! grep -qF "\"${path#translations/}\": {" translations/manifest.json; then
+              echo "::warning::${path} is not in the regenerated manifest (the record step's log says why); translation-record will flag the manifest after the merge"
+            fi
+          done < "$WORK/checked.txt"
+
+      - name: Keep the checked files
+        if: steps.gather.outputs.changed == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: translation-issue-${{ github.event.issue.number }}
+          path: ${{ runner.temp }}/translation/checked
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Comment the run's link on the issue
         if: steps.prepare.outputs.verdict == 'accepted'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
           WORK: ${{ runner.temp }}/translation
-          BASE: ${{ github.event.repository.default_branch }}
+          CHANGED: ${{ steps.gather.outputs.changed }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
-          branch="translation/issue-${ISSUE_NUMBER}"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898213+github-actions[bot]@users.noreply.github.com"
-          git switch -c "$branch"
-          git add -- translations
-          if git diff --cached --quiet; then
+          if [ "$CHANGED" = "true" ]; then
+            printf 'Thank you! The translation passed the checks (the VirusTotal scan and the patcher'"'"'s validator).\n\nA maintainer will open the pull request from this run'"'"'s download (translation-issue-%s): %s\n\nIt will be added when that pull request is merged, and ships in the next release.\n' "$ISSUE_NUMBER" "$RUN_URL" > "$WORK/accepted.md"
+          else
             printf 'This translation is already in the repository exactly as sent; nothing needed to change.\n' > "$WORK/accepted.md"
-            gh issue comment "$ISSUE_NUMBER" --body-file "$WORK/accepted.md"
-            exit 0
           fi
-          git commit --file "$WORK/commit_message.txt"
-          # The branch belongs to this workflow: a second accept replaces it with the newly checked file.
-          git push --force origin "$branch"
-          url="$(gh pr list --head "$branch" --state open --json url --jq '.[0].url // ""')"
-          if [ -z "$url" ]; then
-            url="$(gh pr create --base "$BASE" --head "$branch" --title "$(cat "$WORK/pr_title.txt")" --body-file "$WORK/pr_body.md")"
-          fi
-          printf 'Thank you! The translation passed the checks and is ready for review in %s\n\nIt will be added when that pull request is merged, and ships in the next release.\n' "$url" > "$WORK/accepted.md"
           gh issue comment "$ISSUE_NUMBER" --body-file "$WORK/accepted.md"
 
       - name: Report the problem on the issue

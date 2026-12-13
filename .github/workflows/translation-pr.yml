@@ -5,9 +5,16 @@ name: translation-pr
 #   1. scan     -- every submitted file's shape (translations/vv1..vv5/<code>.tsv, UTF-8, at most 2 MB), then
 #                  VirusTotal (scripts/virustotal_scan.py). Flagged, or NOT SCANNED for any reason, fails.
 #   2. validate -- only after a clean scan: the patcher's own validator (scripts/validate_translation.py).
-# The results are commented on the pull request. The owner accepts by merging, or by adding the
-# "accept-translation" label: the files are scanned and validated AGAIN, then the pull request is merged and
-# translations/manifest.json (what Download from GitHub... trusts) is written. A failing check removes the label.
+# The results are commented on the pull request. The owner accepts by merging. The "accept-translation" label
+# scans and validates the files AGAIN, then comments that the pull request is ready to merge and keeps
+# translations/manifest.json (what Download from GitHub... trusts), regenerated with the files, as the run's
+# "translation-manifest" download for the maintainer to commit through a pull request after merging. A failing
+# check removes the label.
+#
+# This workflow pushes NOTHING and merges nothing. Its accept job used to merge the pull request and push the
+# manifest to the default branch, which the repository's branch ruleset refuses (it restricts updating every
+# branch, and github-actions is not in its bypass list). translation-record.yml checks the committed manifest
+# on the default branch and flags it as out of date until the regenerated one is committed.
 #
 # SAFETY RULES (pull_request_target runs with the VT_API_KEY secret and write permissions on a pull request
 # anyone can open; every rule below must keep holding):
@@ -21,14 +28,18 @@ name: translation-pr
 # 3. No pull-request-controlled text (title, body, file names, branch names, label names) is interpolated into a
 #    run: script; what a step needs arrives through env: only. Every file path is checked against
 #    ^translations/vv[1-5]/[a-z0-9-]+\.tsv$ before its contents are fetched or used; any other path is refused.
-# 4. Permissions are the minimum: the workflow's token may write only contents, pull-requests and issues, and each
-#    job asks for less (scan and validate: read only; report: comment; accept: merge and the manifest commit).
+# 4. Permissions are the minimum: the workflow's token never writes contents (it pushes and merges nothing); it may
+#    write only pull-requests and issues, and each job asks for less (scan and validate: read only; report and
+#    accept: comment and the label). Every checkout keeps no credentials (persist-credentials: false).
 #    VT_API_KEY reaches only the scan steps (scan, and accept's rescan), as an environment variable; the script
 #    sends it only in the x-apikey header and never prints it. Fork pull requests are scanned at all only because
 #    of pull_request_target: under plain pull_request a fork's run gets no secret and would always fail as
 #    "not scanned".
-# 5. The label path (accept-translation) merges only into the default branch, and only after both checks pass on
-#    that same run.
+# 5. The label path (accept-translation) runs only for a pull request into the default branch, and only after both
+#    checks pass on that same run. It reads the files again as data, at the commit both checks read
+#    (EXPECTED_HEAD), copies them into the default branch's checkout (scripts/translation_submissions.py stage,
+#    every path checked against the rule 3 pattern again) only so the manifest can be regenerated; they are still
+#    never run, and nothing is committed, pushed or merged.
 on:
   pull_request_target:
     types: [opened, synchronize, reopened, labeled]
@@ -41,8 +52,8 @@ permissions:
   issues: write
 
 # One run per pull request at a time. A newer run (a new commit, or the label again) waits for the running one,
-# and a pending older run is replaced by the newer one; an accept run that has already started can only merge
-# the exact commit it checked (--match-head-commit), so it can never accept a newer, unchecked commit.
+# and a pending older run is replaced by the newer one; an accept run reads only the exact commit both checks
+# read (EXPECTED_HEAD) and names it in its comment, so it never calls a newer, unchecked commit ready.
 concurrency:
   group: translation-pr-${{ github.event.pull_request.number }}
   cancel-in-progress: false
@@ -176,51 +187,82 @@ jobs:
     needs: [scan, validate]
     if: github.event.action == 'labeled' && github.event.label.name == 'accept-translation' && github.event.pull_request.base.ref == github.event.repository.default_branch && needs.scan.result == 'success' && needs.validate.result == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     permissions:
-      contents: write
+      contents: read
       pull-requests: write
+      issues: write
     steps:
-      - name: Merge exactly the commit both checks ran on
+      - name: Check that both checks read the same commit
         shell: bash
         env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
           SCANNED: ${{ needs.scan.outputs.head }}
           VALIDATED: ${{ needs.validate.outputs.head }}
         run: |
           set -uo pipefail
-          # Codex, #682: a commit pushed after the checks must never be merged unchecked. --match-head-commit
-          # makes GitHub refuse the merge when the head is no longer the commit both checks read.
-          if [ -z "$SCANNED" ] || [ "$SCANNED" != "$VALIDATED" ] || \
-             ! gh pr merge "$PR_NUMBER" --squash --match-head-commit "$SCANNED"; then
-            printf 'Not merged: the pull request changed after it was checked (or the merge was refused). The new commit is checked by its own run; add the accept-translation label again once it passes.\n' > "$RUNNER_TEMP/moved.md"
-            gh pr comment "$PR_NUMBER" --body-file "$RUNNER_TEMP/moved.md"
-            gh pr edit "$PR_NUMBER" --remove-label accept-translation
+          # Codex, #682: a commit pushed after the checks must never be called ready unchecked.
+          if [ -z "$SCANNED" ] || [ "$SCANNED" != "$VALIDATED" ]; then
+            echo "::error::the scan and the validator did not read the same commit"
             exit 1
           fi
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.repository.default_branch }}
+          # The manifest's "changed" dates come from `git log`, so the whole history is needed.
           fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Scan again and record the manifest
+      - name: Fetch the submitted files as data (the same commit both checks read)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          WORK: ${{ runner.temp }}/submission
+          EXPECTED_HEAD: ${{ needs.scan.outputs.head }}
+        run: python -I scripts/translation_submissions.py fetch-pr
+      - name: Put the checked files in place for the manifest (as data, nothing is committed)
+        shell: bash
+        env:
+          WORK: ${{ runner.temp }}/submission
+        run: python -I scripts/translation_submissions.py stage
+      - name: Scan again and regenerate the manifest
         shell: bash
         env:
           VT_API_KEY: ${{ secrets.VT_API_KEY }}
           WORK: ${{ runner.temp }}/record
         run: python -I scripts/translation_submissions.py record
-      - name: Commit the manifest
+      - name: Keep the regenerated manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: translation-manifest
+          path: translations/manifest.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Comment that the pull request can be merged
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          CHECKED: ${{ needs.scan.outputs.head }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898213+github-actions[bot]@users.noreply.github.com"
-          git add -- translations/manifest.json
-          if ! git diff --cached --quiet; then
-            git commit -m "translations: record the scanned files"
-            git push origin HEAD
-          fi
+          printf '## Ready to merge\n\nBoth checks passed (the VirusTotal scan and the validator) on commit %s, so a maintainer can merge this pull request. The workflow merges nothing and pushes nothing.\n\nAfter merging, commit translations/manifest.json from this run'"'"'s translation-manifest download (%s) through a pull request. Until it is committed, translation-record will flag the manifest as out of date.\n' "$CHECKED" "$RUN_URL" > "$RUNNER_TEMP/ready.md"
+          gh pr comment "$PR_NUMBER" --body-file "$RUNNER_TEMP/ready.md"
+      - name: Report a pull request that changed or a run that stopped
+        if: failure()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -uo pipefail
+          printf 'Not ready: the pull request changed after it was checked, or this run stopped (%s). Nothing was merged or pushed. A new commit is checked by its own run; add the accept-translation label again once it passes.\n' "$RUN_URL" > "$RUNNER_TEMP/moved.md"
+          gh pr comment "$PR_NUMBER" --body-file "$RUNNER_TEMP/moved.md"
+          gh pr edit "$PR_NUMBER" --remove-label accept-translation
