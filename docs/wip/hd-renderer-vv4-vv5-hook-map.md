@@ -147,7 +147,7 @@ Ranges and the routines `hd_math.h` mirrors:
 | Pre-clip (`hd_game_clip`) | 0x407E30 | **0x407EE0** (ret 0Ch; the same tests and moves in the same order) | confirmed |
 | Scaled pre-clip (the facade's, before H2) | 0x407ED0 | 0x407F80 (ret 14h) | confirmed |
 | Ex blitter's scaled body, tinted (`hd_ex_scaled`, the tint's scale < 1 path) | 0x405AD0 | **0x406920** (ends 0x407ED2; called only from H3 at 0x40925F) | confirmed |
-| Ex blitter's scaled path inside H2 (scale < 1, the box average) | 0x404128-0x4045B3 | 0x405018-0x405488 (the scale test `fld1; fcomp scale` at 0x404FFC) | likely |
+| Ex blitter's scaled path inside H2 (scale < 1, the box average) | 0x404128-0x4045B3 | 0x405018-0x405488 (the scale test `fld1; fcomp scale` at 0x404FFC) | confirmed (run against VV1's: see the last section) |
 | Plain blit (SDL_UpperBlit wrapper, caught by H6) | 0x403D00 | 0x404C40 (ret 1Ch; identical but for the call target) | confirmed |
 | Text draw (uses H8/H6/H2) | 0x409160 | 0x409700 (ret 14h) and the byte-count text 0x4094F0 (ret 1Ch) | confirmed |
 | Frame (SDL_UpdateTexture/RenderPresent; the filter's H9) | 0x403830 | 0x4046F0 (as in `vvfp_sharp_picture.c`) | confirmed |
@@ -161,13 +161,12 @@ Ranges and the routines `hd_math.h` mirrors:
   instructions, none relative), the two return-address ranges, and `game == 4` in `hd_start`. The loader range
   must end at 0x40B2A0 exactly: the blank-sprite creator follows it, and its `SDL_CreateRGBSurface` (return
   0x40B2CA) must stay a TEMP. (H1's `hd_in_load` gate keeps it out anyway.)
-- **The math in `hd_math.h` should hold, but re-check it against VV4's own code before trusting it** (likely, not
-  confirmed): the scaled geometry, the pre-clip and the rectangle clip are the same operations in the same order;
-  the box average was not compared line by line. VV4's float-to-int is `_ftol2_sse` (`cvttsd2si`, truncating like
-  VV1's `_ftol`), and its constants are doubles where VV1's were floats (255.0 and 0.5 at 0x48A7A8/0x48A7B0). The
-  facade now builds the color floats as `c / 255.0` (double, then stored as float) where VV1 multiplied by the float
-  1/255, so the floats H4 and H5 receive may differ from VV1's in the last bit: check `hd_color_byte` and
-  `hd_alpha_byte` against VV4's rectangle fill and line conversions.
+- **The math in `hd_math.h` holds (confirmed)**: the Ex blitter (every path, the box average included), the
+  rectangle fill and the line were run in Unicorn against VV1's own on the same inputs, and wrote the same bytes
+  every time; the facade's `c / 255.0` (where VV1 multiplied by the float 1/255) changes the floats in the last bit
+  for 126 of the 256 byte values but never a byte drawn. See "Math checks" in the last section. VV4's float-to-int
+  is `_ftol2_sse` (`cvttsd2si`, truncating like VV1's `_ftol`), and its constants are doubles where VV1's were floats
+  (255.0 and 0.5 at 0x48A7A8/0x48A7B0).
 - **New work 1, the Focus Window** (theMainScene slot 6, each frame the lens is shown):
   1. `SDL_UpperBlit` from the screen into the blank sprite: H6 sees it, but `hd_drawn_from` refuses a SCREEN
      source, so the sprite's render target keeps stale pixels. It needs a "copy from the screen target" command
@@ -293,7 +292,7 @@ Ranges and the routines `hd_math.h` mirrors:
 | Pre-clip (`hd_game_clip`) | 0x407E30 | **0x407E70** (ret 0Ch) | confirmed |
 | Scaled pre-clip (the facade's, before H2) | 0x407ED0 | 0x407F10 (ret 14h) | confirmed |
 | Ex blitter's scaled body, tinted (`hd_ex_scaled`) | 0x405AD0 | **0x4068B0** (ends 0x407E62; called only from H3 at 0x40923F) | confirmed |
-| Ex blitter's scaled path inside H2 (scale < 1, the box average) | 0x404128-0x4045B3 | 0x404FA8-0x405418 (the scale test `fld1; fcomp scale` at 0x404F8C) | likely |
+| Ex blitter's scaled path inside H2 (scale < 1, the box average) | 0x404128-0x4045B3 | 0x404FA8-0x405418 (the scale test `fld1; fcomp scale` at 0x404F8C) | confirmed (run against VV1's: see the last section) |
 | Plain blit (SDL_UpperBlit wrapper, caught by H6) | 0x403D00 | 0x404BD0 (ret 1Ch) | confirmed |
 | Text draw (uses H8/H6/H2) | 0x409160 | 0x409930 (ret 14h) and the byte-count text 0x409720 (ret 1Ch) | confirmed |
 | Frame (SDL_UpdateTexture/RenderPresent; the filter's H9) | 0x403830 | 0x404680 (as in `vvfp_sharp_picture.c`; called from the frame loop 0x4095A0 at 0x409688) | confirmed |
@@ -306,8 +305,9 @@ Ranges and the routines `hd_math.h` mirrors:
 - **The six engine hooks and the IAT are a table swap**, as in VV4, plus `game == 5` and the 1024 x 768 logical size
   (the frame table in `vvfp_sharp_picture.c` already has it). The loader range must end at 0x40B7A0 exactly: the
   blank-sprite creator follows it.
-- **The math**: the same operations as VV4 (likely, re-check before trusting, as for VV4). VV5's doubles are 255.0
-  at 0x4957C0 and 0.5 at 0x4957C8; the rectangle fill and the facade line use `c / 255.0` as in VV4.
+- **The math**: the same as VV4's, and confirmed the same way (run against VV1's; see the last section). VV5's
+  doubles are 255.0 at 0x4957C0 and 0.5 at 0x4957C8; the rectangle fill and the facade line use `c / 255.0` as in
+  VV4.
 - **New work 1, the Focus Window**: the same three steps as VV4 (screen-source copy into the blank sprite, the mask
   alpha copy 0x40B8B0 or its thunk 0x40AE80, the sprite drawn back), from theMainScene slot 6 at 0x445996 /
   0x4459A8. One implementation serves both games.
@@ -338,3 +338,92 @@ Ranges and the routines `hd_math.h` mirrors:
 None for the table swap. As in VV4, the Focus Window and the CPU screen writers (three in VV5: the splash video,
 the weather streaks and the triangle pointer) need new renderer work before VV5 HD shows them; until then the lens
 shows stale pixels and those three are missing in HD (the 1x game is unaffected).
+
+## The Focus Window, the filled triangle and the math checks (VV4 and VV5)
+
+The new work above now has headers, not yet wired: `native/vvfp_sharp_picture/hd_focus.h` (the Focus Window, both
+games) and `native/vvfp_sharp_picture/hd_tri.h` (VV5's filled triangle). Each carries its game rule, its HD drawing,
+its hook rows and its wiring steps for `hd_render.h` in its top comment. Neither changes `hd_render.h`,
+`hd_registry.h` or any other existing header by itself. A copy of the DLL source with the wiring applied (the two
+includes before `hd_draw_cmd`, the three new ops in it, `hd_focus_stop` in `hd_stop`, the new rows in `hd_start`'s
+single `vvfp_install_sites` call) builds clean with the build script's flags, shipped and `VVFP_TEST`, MSVC 14.51
+x86.
+
+### The new hooks
+
+| Game | Hook | Address | Entry bytes (whole instructions) | Signature (thiscall) | What HD does |
+|---|---|---|---|---|---|
+| VV4 | blank-sprite creator | 0x40B2A0 (file 0xB2A0) | `8B 44 24 08 56` (5) | (image; w, h, flag); ret 0Ch, returns the image | after the game's call, the new surface's record becomes an OFFSCREEN render target at K (transparent black, as SDL's zero-filled surface) |
+| VV4 | screen grab | 0x404640 (file 0x4640) | `83 EC 24 53 8B 5C 24 30` (8) | (gfx; sprite, int r[4], x, y); ret 10h | `HD_OP_FOCUS_GRAB`: the HD screen target's rectangle (every earlier command already drawn into it) copied at K into the sprite's target, with `SDL_UpperBlit`'s clip and the screen surface's SDL blend, in command order; the inner blit is not recorded again |
+| VV4 | mask alpha copy | 0x40B3C0 (file 0xB3C0) | `83 EC 08 80 79 04 00` (7) | (image; mask sprite, x, y, int r[4] or NULL); ret 10h | `HD_OP_FOCUS_ALPHA`: the mask drawn into the sprite's target with only alpha written; the mask at K is its HD art when it has some, else focusWindowMask scaled to K once (bilinear) into a cached texture, never per frame |
+| VV5 | blank-sprite creator | 0x40B7A0 (file 0xB7A0) | `8B 44 24 08 56` (5) | as VV4's | as VV4's |
+| VV5 | screen grab | 0x4045D0 (file 0x45D0) | `83 EC 24 53 8B 5C 24 30` (8) | as VV4's | as VV4's |
+| VV5 | mask alpha copy | 0x40B8B0 (file 0xB8B0; thunk 0x40AE80) | `83 EC 08 80 79 04 00` (7) | as VV4's | as VV4's |
+| VV5 | filled triangle | 0x409350 (file 0x9350; facade 0x409E70) | `83 EC 2C 8B 44 24 34` (7) | (gfx; x1, y1, x2, y2, x3, y3, color 0x00BBGGRR); ret 1Ch | `HD_OP_TRI`: the game's exact 1x rows, drawn as K-tall bars of the color, opaque (COPY) |
+
+The game rules the headers follow, checked against the game's own code (below):
+
+- **Screen grab**: w = min(r[2] - r[0], sprite w - x), h likewise; nothing when w or h <= 0; then
+  `SDL_UpperBlit(screen, {r[0], r[1], w, h}, sprite surface, {x, y, w, h})`.
+- **Mask alpha copy**: only when both images' flags (image+4) are set and both surfaces exist. The region is the
+  whole mask, or (r[0], r[1], r[2] - r[0], r[3] - r[1]); w and h are cut to the image's right and bottom edges only.
+  Each pixel's alpha byte of the image := the mask's; the color bytes are untouched. (The byte it copies depends on
+  where `SDL_MapRGBA` puts alpha; for the ABGR8888 sprite it is byte 3.)
+- **Filled triangle**: the top vertex is the one with the strictly smallest y (two sharing the smallest y: nothing is
+  drawn). The other two are "left" and "right" by x alone, not by side, so when the nearer vertex has the smaller x
+  but lies right of the far edge, the rows above it are skipped (the "left" edge runs right of the "right" one). Edge
+  steps are (float)(dx / dy) in doubles; rows run from the top to max(left y, right y) - 1 (the bottom row is never
+  drawn), each filling trunc(xl)..trunc(xr) inclusive when not reversed; on the nearer vertex's row its edge turns
+  toward the other vertex; the edges advance as float sums. Opaque `rep stosd`, no clip test.
+
+### Math checks
+
+The game's code was run in Unicorn 2.1.4 (x87 at 53 bits, the games' own precision; the emulator honors the
+precision control) on random inputs, its SDL imports stubbed.
+
+- **The H2 box average is confirmed**: VV4's and VV5's Ex blitters (VV4 0x404CB0, VV5 0x404C40), every path,
+  including the box average (VV4 0x405018-0x405488, VV5 0x404FA8-0x405418), wrote the same bytes and made the same
+  `SDL_UpperBlit` calls as VV1's 0x403D70 in 6000 cases. 3000 were random (down-scales, up-scales and alpha only), and
+  3000 were down-scales where the box walk lands on exact integers (the edge case for a rounding change). Read side by
+  side, the scaled path does VV1's operations in VV1's order: the x87 geometry with the 0.5 constant and truncating
+  conversions (`_ftol2_sse` where VV1 calls `_ftol`), then integer box sums divided with `idiv`. So `hd_math.h`'s mirror of VV1 holds for VV4
+  and VV5. The rows above say "confirmed".
+- **The H4/H5 color math**: the facade's floats differ from VV1's. VV1 computes c * (float)(1/255); VV4 and VV5
+  compute (float)(c / 255.0), and these differ in the last bit for 126 of the 256 byte values (3, 6, 7, 12-15,
+  24-31, 48-63, 96-127, 192-254). But `hd_color_byte` (trunc(f * 255.0)) and `hd_alpha_byte`
+  (trunc(f * 255.0 + 0.5)) give back c for every c from either float. So no drawn byte differs, and it does not
+  matter. The renderer reads the float the game passes, so it follows the game in any case. Checked three ways:
+  - exhaustively over the 256 values;
+  - by VV4's and VV5's rectangle fill and line against VV1's (4000 random cases through each game's own facade
+    floats, every byte in every channel, alpha 0, 1, 128, 254 and 255, clipped rectangles, straight and diagonal
+    lines: 0 differences);
+  - by the `hd_math.h` model against VV4's and VV5's rectangle fill (1536 cases: 0 differences).
+
+### Tests
+
+`tests/test_hd_focus_tri.py`, like `tests/test_hd_renderer.py`, builds a unit harness with MSVC (32-bit, /W4 /WX):
+`native/vvfp_sharp_picture/hd_focus_tri_harness.c`. It includes only the two headers' game-rule parts (no Windows).
+The harness checks the triangle rows (including the shared-top and left-by-x quirks), the grab and alpha
+rectangles, and the mask scaling. The mask scaling is the identity at K = 1, flat stays flat, and ramps stay
+monotone and in range. It also answers the Python tests' cases on stdin. When the stock executables are in
+`research/stock-executables/`, the tests also:
+
+- check that every new entry's bytes are the stock bytes;
+- run VV5's triangle on 600 random triangles (small, large, shared y, shared x) against `hd_tri_spans`. A wider run
+  of 12000 triangles (1.58 million rows) had 0 differences;
+- run VV4's and VV5's grab and mask copy against `hd_focus_grab_rects` and `hd_focus_alpha_rects`, comparing the
+  rectangles blitted and every image byte (3000 grabs and 1600 mask copies in the wider run: 0 differences);
+- run VV4's and VV5's Ex blitter, rectangle fill and line against VV1's, as above.
+
+The tests need `pefile` and `unicorn` (they skip the emulated parts when the executables are missing).
+
+### Not settled
+
+- **No GPU run yet**: the headers are compile-checked and their rules are tested, but the D3D side (the grab from
+  the screen target, the alpha-only draw, the blank sprite's OFFSCREEN target) has not run in a game.
+- **The grab reads the screen target as the replay has drawn it so far**, which matches the game's order of
+  commands. If a later change splits the screen into more than one target, the grab must read the right one.
+- **The triangle is drawn as the 1x rows at K** (blocky edges at large K, like H5's diagonal lines). A sharper
+  version would run the same rule on the vertices times K. It would be close to the 1x shape, but not the same rows.
+- **The mask cache** (4 textures, least recently used) is outside the registry's texture budget. It is small (one
+  mask in the game), and it is released in `hd_stop`.
