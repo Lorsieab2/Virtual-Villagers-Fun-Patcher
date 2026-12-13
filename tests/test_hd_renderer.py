@@ -157,7 +157,7 @@ class HookedEntries(unittest.TestCase):
         text = RENDER.read_text(encoding="utf-8")
         block = text[text.index("HD_MAPS[] = {"):]
         block = block[:block.index("};")]
-        return [(int(game), [int(v, 16) for v in values.split(", ")])
+        return [(int(game), [int(v.rstrip("u"), 16) for v in values.split(", ")])
                 for game, values in re.findall(r"\{HD_VV(\d), ((?:0x[0-9A-F]+u(?:, )?){4})\}", block)]
 
     def test_the_games_in_order(self) -> None:
