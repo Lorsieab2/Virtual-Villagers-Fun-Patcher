@@ -394,7 +394,7 @@ class ShapeTests(unittest.TestCase):
         self.assertFalse(ok)
 
     def test_a_head_that_moves_while_reading_is_refused_and_the_head_is_recorded(self) -> None:
-        """Codex, #682: the accept step merges only the commit the checks read."""
+        """Codex, #682: the accept step reads only the commit the checks read, and calls only that one ready."""
         temp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, temp, True)
         heads = iter(["1" * 40, "2" * 40])
@@ -418,10 +418,11 @@ class ShapeTests(unittest.TestCase):
         subs.fetch_pr("o/r", 7, "token", temp, api=steady)
         self.assertEqual((temp / "head.txt").read_text(encoding="utf-8"), "3" * 40)
         workflow = (ROOT / ".github" / "workflows" / "translation-pr.yml").read_text(encoding="utf-8")
-        self.assertIn('--match-head-commit "$SCANNED"', workflow)
-        self.assertIn("EXPECTED_HEAD: ${{ needs.scan.outputs.head }}", workflow)
+        # validate and accept both re-read the files at the commit the scan read.
+        self.assertEqual(workflow.count("EXPECTED_HEAD: ${{ needs.scan.outputs.head }}"), 2)
         self.assertIn('[ "$SCANNED" != "$VALIDATED" ]', workflow)
-        self.assertNotRegex(workflow, r"gh pr merge [^\n]*--squash\s*$")
+        self.assertIn("CHECKED: ${{ needs.scan.outputs.head }}", workflow)
+        self.assertNotIn("gh pr merge", workflow)
 
     def test_scan_refuses_the_shape_before_virustotal(self) -> None:
         temp = Path(tempfile.mkdtemp())
@@ -478,6 +479,87 @@ class ActionScriptTests(unittest.TestCase):
         self.assertFalse(ok)
 
 
+class StageTests(unittest.TestCase):
+    """translation-pr.yml's accept job: the checked files put in the default branch's checkout, as data, only so
+    `record` can regenerate the manifest; nothing outside translations/vv<N>/<name>.tsv is ever written."""
+
+    def setUp(self) -> None:
+        self.root = Path(tempfile.mkdtemp(prefix="vvfp-stage-"))
+        self.addCleanup(shutil.rmtree, self.root, True)
+        self.local = self.root / "work" / "0.bin"
+        self.local.parent.mkdir(parents=True)
+        self.local.write_bytes(DATA)
+
+    def test_checked_files_are_written_and_removed_ones_deleted(self) -> None:
+        old = self.root / "translations" / "vv1" / "de.tsv"
+        old.parent.mkdir(parents=True)
+        old.write_bytes(b"old")
+        staged = subs.stage([{"path": "translations/vv3/fr.tsv", "status": "added", "local": str(self.local)},
+                             {"path": "translations/vv1/de.tsv", "status": "removed", "local": ""}], self.root)
+        self.assertEqual(staged, ["translations/vv3/fr.tsv", "translations/vv1/de.tsv"])
+        self.assertEqual((self.root / "translations" / "vv3" / "fr.tsv").read_bytes(), DATA)
+        self.assertFalse(old.exists())
+
+    def test_a_renamed_file_loses_its_old_path(self) -> None:
+        """Codex, #1029: a rename deletes the old path in the staged folder, as the merge will, so the manifest made
+        from it lists only the new path; an old path that is not a translation file refuses the whole stage."""
+        old = self.root / "translations" / "vv3" / "fr.tsv"
+        old.parent.mkdir(parents=True)
+        old.write_bytes(b"old")
+        staged = subs.stage([{"path": "translations/vv3/fr-ana.tsv", "status": "renamed", "local": str(self.local),
+                              "previous": "translations/vv3/fr.tsv"}], self.root)
+        self.assertEqual(staged, ["translations/vv3/fr.tsv", "translations/vv3/fr-ana.tsv"])
+        self.assertFalse(old.exists())
+        self.assertEqual((self.root / "translations" / "vv3" / "fr-ana.tsv").read_bytes(), DATA)
+        with self.assertRaises(ValueError):
+            subs.stage([{"path": "translations/vv3/de.tsv", "status": "renamed", "local": str(self.local),
+                         "previous": "translations/manifest.json"}], self.root)
+        self.assertFalse((self.root / "translations" / "vv3" / "de.tsv").exists())
+
+    def test_fetch_keeps_a_renamed_files_old_path_and_refuses_a_bad_one(self) -> None:
+        temp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, temp, True)
+        sha = "a" * 40
+
+        def api(path, token):
+            if path == "/repos/o/r/pulls/7":
+                return json.dumps({"head": {"sha": "d" * 40}}).encode()
+            if "/pulls/7/files" in path:
+                return json.dumps([
+                    {"filename": "translations/vv3/fr-ana.tsv", "status": "renamed", "sha": sha,
+                     "previous_filename": "translations/vv3/fr.tsv"},
+                    {"filename": "translations/vv2/fr.tsv", "status": "renamed", "sha": sha,
+                     "previous_filename": "src/vv_fun_patcher.py"},
+                ]).encode()
+            if path.endswith(f"/git/blobs/{sha}"):
+                return json.dumps({"size": len(DATA), "content": base64.b64encode(DATA).decode()}).encode()
+            raise AssertionError(path)
+
+        listed = subs.fetch_pr("o/r", 7, "token", temp, api=api)
+        self.assertEqual(listed[0]["previous"], "translations/vv3/fr.tsv")
+        self.assertNotIn("error", listed[0])
+        self.assertIn("not a", listed[1]["error"])
+        self.assertNotIn("vv_fun_patcher", json.dumps(listed))               # the bad old path is never echoed
+        with self.assertRaises(ValueError):
+            subs.stage(listed, self.root)
+        self.assertFalse((self.root / "translations").exists())
+
+    def test_any_other_path_refuses_the_whole_stage_before_a_file_is_written(self) -> None:
+        for bad in ("translations/manifest.json", "translations/README.md", "translations/vv3/../../x.tsv",
+                    ".github/workflows/x.yml", "translations/vv6/fr.tsv", "translations/vv3/FR.tsv"):
+            with self.subTest(path=bad):
+                with self.assertRaises(ValueError):
+                    subs.stage([{"path": "translations/vv3/fr.tsv", "status": "added", "local": str(self.local)},
+                                {"path": bad, "status": "removed", "local": ""}], self.root)
+                self.assertFalse((self.root / "translations").exists())
+        with self.assertRaises(ValueError):
+            subs.stage([{"path": "translations/vv3/fr.tsv", "status": "added", "local": "",
+                         "error": "larger than 2 MB"}], self.root)
+        with self.assertRaises(ValueError):
+            subs.stage([{"path": "(outside translations/)", "status": "refused", "local": ""}], self.root)
+        self.assertFalse((self.root / "translations").exists())
+
+
 class RecordTests(unittest.TestCase):
     def test_the_manifest_lists_only_clean_valid_files(self) -> None:
         root = Path(tempfile.mkdtemp(prefix="vvfp-record-"))
@@ -510,6 +592,47 @@ class RecordTests(unittest.TestCase):
                     last_change=lambda r, root: "")
         self.assertEqual(calls, ["de.tsv"])
 
+    def test_a_manifest_regenerated_before_the_merge_is_current_after_it(self) -> None:
+        """The accept workflows push nothing: they regenerate the manifest with the checked file not yet
+        committed (dated by the scan), and the maintainer commits that manifest after merging.  translation-record
+        then regenerates it on the default branch, where the file has a commit date; the same bytes keep the
+        date they were recorded with, so the committed manifest is current and the check passes."""
+        root = Path(tempfile.mkdtemp(prefix="vvfp-record-"))
+        self.addCleanup(shutil.rmtree, root, True)
+        make_file(root / "translations" / "vv3" / "fr.tsv")
+        clean = lambda data, name: vts.Verdict(vts.CLEAN, hashlib.sha256(data).hexdigest(), [], "", 70)
+        before = dt.datetime(2026, 12, 1, 9, 0, tzinfo=dt.timezone.utc)
+        first, _problems = subs.record(root, scanner=clean, now=before, last_change=lambda r, root: "")
+        text = (root / "translations" / "manifest.json").read_text(encoding="utf-8")
+        self.assertEqual(first["files"]["vv3/fr.tsv"]["changed"], "2026-12-01T09:00:00Z")
+        after = dt.datetime(2026, 12, 5, 9, 0, tzinfo=dt.timezone.utc)
+        calls = []
+        subs.record(root, scanner=lambda d, n: calls.append(n) or clean(d, n), now=after,
+                    last_change=lambda r, root: "2026-12-04T10:00:00+00:00")
+        self.assertEqual(calls, [])
+        self.assertEqual((root / "translations" / "manifest.json").read_text(encoding="utf-8"), text)
+        # Changed bytes are a new entry, dated by their commit.
+        make_file(root / "translations" / "vv3" / "fr.tsv", translator="Zoé")
+        changed, _problems = subs.record(root, scanner=clean, now=after,
+                                         last_change=lambda r, root: "2026-12-04T10:00:00+00:00")
+        self.assertEqual(changed["files"]["vv3/fr.tsv"]["changed"], "2026-12-04T10:00:00+00:00")
+
+    def test_a_file_not_committed_as_it_is_has_no_commit_date(self) -> None:
+        if shutil.which("git") is None:
+            self.skipTest("git is not installed")
+        root = Path(tempfile.mkdtemp(prefix="vvfp-record-git-"))
+        self.addCleanup(shutil.rmtree, root, True)
+        git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false",
+               "-c", "core.autocrlf=false"]
+        subprocess.run(git + ["init", "-q"], cwd=root, check=True)
+        path = make_file(root / "translations" / "vv3" / "fr.tsv")
+        self.assertEqual(subs._last_change("translations/vv3/fr.tsv", root), "")          # untracked
+        subprocess.run(git + ["add", "-A"], cwd=root, check=True)
+        subprocess.run(git + ["commit", "-q", "-m", "x"], cwd=root, check=True)
+        self.assertRegex(subs._last_change("translations/vv3/fr.tsv", root), r"^\d{4}-\d\d-\d\dT")
+        path.write_bytes(path.read_bytes() + b"\r\n")
+        self.assertEqual(subs._last_change("translations/vv3/fr.tsv", root), "")          # changed, not committed
+
 
 class WorkflowTests(unittest.TestCase):
     def test_the_pull_request_workflow_never_runs_the_pull_requests_code(self) -> None:
@@ -531,6 +654,42 @@ class WorkflowTests(unittest.TestCase):
             self.assertIn("VT_API_KEY: ${{ secrets.VT_API_KEY }}", other)
             self.assertTrue(set(re.findall(r"^\s+(\w[\w-]*): write$", other, re.M))
                             <= {"contents", "pull-requests", "issues"})
+
+    @staticmethod
+    def _without_comments(name: str) -> str:
+        text = (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
+        return "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
+
+    def test_the_accept_workflows_push_nothing_and_keep_a_download(self) -> None:
+        """The branch ruleset covers every branch (creation, update, deletion, pull request) and github-actions is
+        not in its bypass list, so the bots push nothing, merge nothing and open nothing: they comment and keep
+        what the maintainer needs as a run download (actions/upload-artifact)."""
+        for name in ("accept-translation.yml", "translation-pr.yml"):
+            with self.subTest(workflow=name):
+                body = self._without_comments(name)
+                for forbidden in ("git push", "git commit", "gh pr merge", "gh pr create"):
+                    self.assertNotIn(forbidden, body)
+                self.assertNotRegex(body, r"contents:\s*write")
+                self.assertRegex(body, r"uses: actions/upload-artifact@")
+                # Every checkout keeps no credentials.
+                self.assertEqual(len(re.findall(r"uses: actions/checkout@", body)),
+                                 body.count("persist-credentials: false"))
+
+    def test_the_label_on_a_pull_request_comments_and_keeps_the_manifest(self) -> None:
+        body = self._without_comments("translation-pr.yml")
+        accept = body[body.index("\n  accept:\n"):]
+        self.assertIn("name: translation-manifest", accept)
+        self.assertIn("path: translations/manifest.json", accept)
+        self.assertIn("run: python -I scripts/translation_submissions.py stage", accept)
+        self.assertLess(accept.index("translation_submissions.py stage"), accept.index("translation_submissions.py record"))
+        self.assertLess(accept.index("translation_submissions.py fetch-pr"), accept.index("translation_submissions.py stage"))
+        self.assertIn("a maintainer can merge this pull request", accept)
+        self.assertIn("translation-record will flag the manifest as out of date", accept)
+        self.assertIn("gh pr comment", accept)
+        self.assertIn("--remove-label accept-translation", accept)
+        permissions = re.search(r"    permissions:\n((?:      .*\n)+)", accept).group(1)
+        self.assertEqual(dict(line.strip().split(": ") for line in permissions.splitlines()),
+                         {"contents": "read", "pull-requests": "write", "issues": "write"})
 
     def test_the_record_workflow_pushes_nothing_and_fails_when_the_manifest_is_stale(self) -> None:
         # The branch ruleset refuses the workflow's own pushes (GH013), so translation-record.yml only checks:

@@ -40,6 +40,10 @@ assets/text-changes/vv4-sm-base.xml -text
 # never let autocrlf rewrite line endings (would break the manifest pins).
 data/guardians_of_isola/** -text
 
+# Shared translations are listed in translations/manifest.json by exact-byte SHA-256, and Download from
+# GitHub... refuses a file whose hash differs; never let autocrlf rewrite their line endings.
+translations/**/*.tsv -text
+
 # VV4 Heathen-mask head atlases (masked + base) are pinned by exact-byte
 # hashes in data/vv4_origins_feature.json; keep blobs byte-identical.
 assets/vv4_masks/** -text
