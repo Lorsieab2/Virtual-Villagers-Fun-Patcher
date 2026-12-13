@@ -28,8 +28,11 @@
 
    ALL OR NONE, AND NEVER SILENT.  32-bit system functions begin with the hot-patch point "mov edi, edi" after five
    bytes of padding: the padding becomes "jmp handler" and the two bytes "jmp $-5"; the original is entered past
-   them.  Every entry is checked, and made writable, before any is written; anything unexpected leaves all eight
-   alone (a lookup this Windows does not export at all has no caller to miss).  When the redirect cannot be used at
+   them.  An entry another module of this process already hot-patched the same way is chained: a lookup this
+   companion does not answer goes on to that module's handler, as it did before.  The seven bytes of every entry are
+   written by the shared writer, native/shared/install_sites.h: every entry is checked, and made writable, before
+   any is written; anything unexpected leaves all eight alone (a lookup this Windows does not export at all has no
+   caller to miss).  When the redirect cannot be used at
    start -- an unusable choice file, a root that cannot be made or reached, no ANSI spelling, or a hook that cannot
    be installed -- nothing is patched, the game saves in Documents exactly as the stock game, the reason goes to the
    log, and the player is told ONCE, at start: "Your chosen save folder couldn't be used; this session saves to
@@ -40,6 +43,7 @@
    GetProcAddress. */
 #include <windows.h>
 #include "save_root.h"
+#include "../shared/install_sites.h"
 
 #define CSIDL_PERSONAL_ID 0x0005
 #define CSIDL_FLAG_MASK_ID 0xFF00
@@ -425,29 +429,40 @@ static const wchar_t *hook_problem(const wchar_t *what, const char *name) {
     return install_problem;
 }
 
-/* Whether shell32's entry `f` is an untouched hot-patch point: "mov edi, edi" after five bytes of padding. */
-static int patchable(const unsigned char *f) {
+/* Where a lookup at shell32's entry `f` goes on to once our jump is in, or NULL when `f` is neither an untouched
+   hot-patch point ("mov edi, edi" after five bytes of padding: on past it) nor one another module of this process
+   already hot-patched the same way ("jmp $-5" after "jmp handler": on to that handler, so that a lookup this
+   companion does not answer gets the answer it got before). */
+static void *onward(const unsigned char *f) {
     int k;
-    if (f[0] != 0x8B || f[1] != 0xFF) {
-        return 0;
-    }
-    for (k = 1; k <= 5; ++k) {
-        if (f[-k] != 0xCC && f[-k] != 0x90) {
-            return 0;
+    if (f[0] == 0x8B && f[1] == 0xFF) {
+        for (k = 1; k <= 5; ++k) {
+            if (f[-k] != 0xCC && f[-k] != 0x90) {
+                return NULL;
+            }
         }
+        return (void *)(f + 2);
     }
-    return 1;
+    if (f[0] == 0xEB && f[1] == 0xF9 && f[-5] == 0xE9) {
+        return (void *)(f + *(const LONG *)(f - 4));
+    }
+    return NULL;
 }
 
-/* Patch all eight lookups or none.  NULL when every lookup this Windows has is redirected; else why none is. */
+/* Patch all eight lookups or none.  NULL when every lookup this Windows has is redirected; else why none is.  The
+   seven bytes of each entry are written by native/shared/install_sites.h, after every one is checked to still hold
+   what was read here. */
 static const wchar_t *install(void) {
+    static unsigned char expect[HOOK_COUNT][7];
+    static vvfp_site_write sites[HOOK_COUNT];
     void *handlers[HOOK_COUNT];
+    void *next[HOOK_COUNT];
     unsigned char *points[HOOK_COUNT];
-    DWORD protection[HOOK_COUNT];
     HMODULE shell;
     HMODULE ole;
     int i;
     int j;
+    int count = 0;
     handlers[0] = (void *)folder_a;
     handlers[1] = (void *)folder_w;
     handlers[2] = (void *)special_a;
@@ -461,11 +476,13 @@ static const wchar_t *install(void) {
         return L"shell32.dll could not be loaded";
     }
     for (i = 0; i < HOOK_COUNT; ++i) {
+        next[i] = NULL;
         points[i] = (unsigned char *)(void *)GetProcAddress(shell, hook_names[i]);
         if (points[i] == NULL) {
             continue;              /* not on this Windows: nothing can call it */
         }
-        if (!patchable(points[i])) {
+        next[i] = onward(points[i]);
+        if (next[i] == NULL) {
             return hook_problem(L" does not start as expected, so no Documents lookup was redirected", hook_names[i]);
         }
         for (j = 0; j < i; ++j) {
@@ -474,6 +491,16 @@ static const wchar_t *install(void) {
                                     hook_names[i]);
             }
         }
+        /* "jmp handler" in the padding, "jmp $-5" over the two-byte point */
+        CopyMemory(expect[count], points[i] - 5, 7);
+        vvfp_site_branch(&sites[count], (unsigned int)(UINT_PTR)(points[i] - 5), 7, expect[count], 0xE9,
+                         handlers[i]);
+        sites[count].bytes[5] = 0xEB;
+        sites[count].bytes[6] = 0xF9;
+        ++count;
+    }
+    if (count == 0) {
+        return L"shell32 has none of the Documents lookups, so no Documents lookup was redirected";
     }
     if (points[4] != NULL) {
         ole = system_dll(L"ole32.dll");
@@ -488,44 +515,20 @@ static const wchar_t *install(void) {
             return L"shell32's ILCreateFromPathW was not found, so no Documents lookup was redirected";
         }
     }
-    /* Every entry is made writable before any is written, and the protections are put back in reverse order
-       only after all are written: two entries may share a page, and the first one's protection, put back early,
-       would make the page read-only again under the second. */
-    for (i = 0; i < HOOK_COUNT; ++i) {
-        if (points[i] != NULL && !VirtualProtect(points[i] - 5, 7, PAGE_EXECUTE_READWRITE, &protection[i])) {
-            for (j = i - 1; j >= 0; --j) {
-                if (points[j] != NULL) {
-                    VirtualProtect(points[j] - 5, 7, protection[j], &protection[j]);
-                }
-            }
-            return hook_problem(L" could not be made writable, so no Documents lookup was redirected",
-                                hook_names[i]);
-        }
-    }
-    /* The originals are entered past the two patched bytes. */
-    real_folder_a = (folder_a_fn)(void *)(points[0] + 2);
-    real_folder_w = (folder_w_fn)(void *)(points[1] + 2);
-    real_special_a = (special_a_fn)(void *)(points[2] + 2);
-    real_special_w = (special_w_fn)(void *)(points[3] + 2);
-    real_known_path = (known_path_fn)(void *)(points[4] + 2);
-    real_known_list = (known_list_fn)(void *)(points[5] + 2);
-    real_special_location = (special_location_fn)(void *)(points[6] + 2);
-    real_folder_location = (folder_location_fn)(void *)(points[7] + 2);
+    /* Where each lookup goes on to: the original past its two bytes, or the handler it was chained from.  Set
+       before any jump is in, since a lookup may come the moment one is. */
+    real_folder_a = (folder_a_fn)next[0];
+    real_folder_w = (folder_w_fn)next[1];
+    real_special_a = (special_a_fn)next[2];
+    real_special_w = (special_w_fn)next[3];
+    real_known_path = (known_path_fn)next[4];
+    real_known_list = (known_list_fn)next[5];
+    real_special_location = (special_location_fn)next[6];
+    real_folder_location = (folder_location_fn)next[7];
     redirect = REDIRECT_ON;
-    for (i = 0; i < HOOK_COUNT; ++i) {
-        unsigned char *f = points[i];
-        if (f == NULL) {
-            continue;
-        }
-        f[-5] = 0xE9;
-        *(LONG *)(f - 4) = (LONG)((unsigned char *)handlers[i] - f);
-        *(volatile WORD *)f = 0xF9EB;
-        FlushInstructionCache(GetCurrentProcess(), f - 5, 7);
-    }
-    for (i = HOOK_COUNT - 1; i >= 0; --i) {
-        if (points[i] != NULL) {
-            VirtualProtect(points[i] - 5, 7, protection[i], &protection[i]);
-        }
+    if (!vvfp_install_sites(sites, count)) {
+        redirect = REDIRECT_OFF;
+        return L"shell32's Documents lookups could not be written, so no Documents lookup was redirected";
     }
     return NULL;
 }

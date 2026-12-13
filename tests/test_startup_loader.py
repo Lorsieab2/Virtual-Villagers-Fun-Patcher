@@ -223,9 +223,12 @@ def folder_files(game: str, selection: tuple[str, ...]) -> dict[str, bytes]:
 
 
 def started(shipped) -> set[str]:
-    """The shipped DLLs the loader starts: all but those another companion
-    loads by itself when it needs them (vfp.STARTUP_LOADER_ON_DEMAND)."""
-    return {n for n in shipped if n not in vfp.STARTUP_LOADER_ON_DEMAND}
+    """The shipped DLLs the loader starts by their bits: all but those another
+    companion loads by itself when it needs them (vfp.STARTUP_LOADER_ON_DEMAND),
+    and the save folder companion, which the loader starts only when its
+    choice file ("VVFP Save Folder.txt") is beside it, never by a bit
+    (tests/test_save_folder_companion.py; no choice file is written here)."""
+    return {n for n in shipped if n not in vfp.STARTUP_LOADER_ON_DEMAND and n != vfp.SAVE_FOLDER_DLL}
 
 
 # On-demand companions that their loader starts at game start, from its own VvfpStartup, so they are
@@ -340,6 +343,8 @@ class StartupLoaderPlacement(unittest.TestCase):
                 exe, shipped, _ = published(game, "collection_progression",
                                             tuple(i for i in public_ids(game) if i not in POPULATION_256))
                 self.assertIn(vfp.STARTUP_LOADER_DLL, shipped)
+                # Shipped with every loader build, started by its choice file, not by a bit.
+                self.assertIn(vfp.SAVE_FOLDER_DLL, shipped)
                 pe = pefile.PE(data=exe)
                 section = pe.sections[-1]
                 self.assertEqual(section.Name.rstrip(b"\0"), vfp.STARTUP_LOADER_SECTION)

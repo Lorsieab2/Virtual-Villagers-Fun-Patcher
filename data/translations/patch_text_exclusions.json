@@ -297,6 +297,11 @@
    "files": ["native/vvfp_heathen_life/vvfp_heathen_life.c"],
    "functions": ["log_begin", "log_tribe", "elder_story", "gather", "family_time", "take_child", "mourn", "family_rest"],
    "match": "^  [A-Z][a-z]+(?: [a-z]+)?: "
+  },
+  {
+   "reason": "Custom Save Folder (VVFP Save Folder.dll, all five games; docs/wip/custom-save-folder-plan.md): the reasons and labels of its own log, \"<its name> Log.txt\" (why the chosen folder could not be used, which lookup could not be patched), are never drawn in the game; logs are never translated. The start notice's \"Save Folder\" title goes with its body, which names the Documents path. The companion is patcher-neutral and copied byte for byte by every LDW patcher (the owner, 2026-12-11: \"all patchers MUST use the SAME APPROACH!\"), so it includes no patcher's translation header.",
+   "files": ["native/vvfp_save_folder/vvfp_save_folder.c"],
+   "functions": ["give_up_at_start", "root_problem", "answer_root", "install", "start"]
   }
  ]
 }

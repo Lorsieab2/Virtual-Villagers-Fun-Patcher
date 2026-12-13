@@ -42,9 +42,13 @@ and Fish/Plant Tycoon patchers copy PR #994 (phase 1) and PR #996 (phase 2) as t
      `SHGetSpecialFolderPathW`, `SHGetFolderPathA`, `SHGetFolderPathW`, `SHGetKnownFolderPath`,
      `SHGetKnownFolderIDList`, `SHGetSpecialFolderLocation` and `SHGetFolderLocation` (the 5 padding bytes and the
      `mov edi, edi` entry become `jmp handler` and `jmp $-5`; the original is entered past them).
-   - **All or none.** Every entry is checked, and made writable, before any is written; if one is not an untouched
-     hot-patch point, or cannot be made writable, none is patched and the game runs stock. (Two entries can share a
-     page: the protections are put back, in reverse order, only after all eight are written.) A lookup this Windows
+   - **All or none.** The seven bytes of every entry are written by the shared writer,
+     `native/shared/install_sites.h` (`vvfp_install_sites`), the one way any companion writes code: every entry is
+     checked, and made writable, before any is written; if one is not a hot-patch point, or cannot be made
+     writable, none is patched and the game runs stock. (Two entries can share a page: the protections are put
+     back, in reverse order, only after all are written.) An entry another module of the process already
+     hot-patched the same way (`jmp $-5` after `jmp handler`) is chained: a lookup the companion does not answer
+     goes on to that module's handler, as it did before. A lookup this Windows
      does not export at all (`SHGetKnownFolderIDList` before Windows 8) has no caller to miss and is skipped. No
      import-table fallback.
    - Only the **current user's Documents** is answered: `CSIDL_PERSONAL` (`(csidl & ~0xFF00) == 5`, any
@@ -62,8 +66,9 @@ and Fish/Plant Tycoon patchers copy PR #994 (phase 1) and PR #996 (phase 2) as t
      used; this session saves to Documents\LDW\<game>." If the root stops being usable during play (a drive
      unplugged, a remade folder that lost its short name), every later lookup goes to Windows for the rest of the
      session, together, and that is logged (no window during play).
-   - **Patcher-neutral, copied byte for byte.** The companion includes only `<windows.h>` and its own `save_root.h`,
-     and names no game or patcher. It finds its files beside itself, named after its own DLL: the choice is
+   - **Patcher-neutral, copied byte for byte.** The companion includes only `<windows.h>`, its own `save_root.h`
+     and the shared writer `../shared/install_sites.h` (copied too, where a patcher lacks it), and names no game or
+     patcher. It finds its files beside itself, named after its own DLL: the choice is
      `<its name>.txt` and the log `<its name> Log.txt`. So the only difference between patchers is the DLL's file
      name, which is the choice-file prefix: "VVFP Save Folder.dll" reads "VVFP Save Folder.txt" here; a patcher
      that names it "VFFP Save Folder.dll" gets "VFFP Save Folder.txt". The export is
@@ -105,7 +110,8 @@ What each patcher changes in its own code:
   `Documents / "LDW"` of its own.
 - The patcher ships the companion with every build that has the loader, writes the choice file only when a folder
   is given (a re-patch keeps the copy's own file), and lists it among its setting files.
-- It copies `native/vvfp_save_folder/` byte for byte and only names the DLL `<its prefix> Save Folder.dll`.
+- It copies `native/vvfp_save_folder/` byte for byte (and `native/shared/install_sites.h`, if it lacks it) and only
+  names the DLL `<its prefix> Save Folder.dll`.
 - Its save-folder window switches folders as in item 6, and its save tools skip `LDW\Save Folder Backups`.
 - First check that the game finds Documents through one of the eight lookups (section 8).
 
