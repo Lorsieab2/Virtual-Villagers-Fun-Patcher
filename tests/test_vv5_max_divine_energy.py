@@ -547,5 +547,79 @@ class Stretched(unittest.TestCase):
                             self.assertEqual(v.read(other, len(other_stock)), other_stock, "none written")
 
 
+def _files(folder: Path) -> dict[str, bytes]:
+    """Every file of an output folder but the two reports, which describe each build (its folder and time)."""
+    return {p.relative_to(folder).as_posix(): p.read_bytes() for p in folder.rglob("*")
+            if p.is_file() and p.name not in ("VVFP Patch Log.json", "VVFP Transparency Log.txt")
+            and not p.name.endswith((".patch-log.json", ".transparency.json"))}
+
+
+@unittest.skipIf(_skip(), _skip() or "")
+class RePatch(unittest.TestCase):
+    """A re-patch over an earlier output is the build that never had the other row: "VVFP Max Divine Energy.txt" is
+    the patcher's own file, so an old copy is never carried over (Codex on #1015)."""
+
+    def tearDown(self) -> None:
+        patcher.set_max_divine_energy(patcher.MAX_DIVINE_ENERGY_DEFAULT)
+
+    def test_the_file_is_the_patchers_own(self):
+        import types
+        import tempfile
+        import patcher_files
+        with tempfile.TemporaryDirectory() as work:
+            owned = patcher._patcher_owned_companion_keys(types.SimpleNamespace(id="vv5"), Path(work))
+        self.assertIn(patcher_files.installed_relative_path(CHOICE).as_posix().casefold(), owned)
+
+    def _builds(self, first: list[str], second: list[str], maximum: int):
+        """Patch `first` at `maximum`, re-patch `second` over it, and build `second` fresh: (re-patched, fresh)."""
+        import shutil
+        import tempfile
+        work = tempfile.TemporaryDirectory(prefix="vvfp_mde_")
+        self.addCleanup(work.cleanup)
+        base = Path(work.name)
+        (base / "game").mkdir()
+        source = base / "game" / stock_path(5).name
+        shutil.copy2(stock_path(5), source)
+
+        def build(root: Path, ids: list[str], overwrite: bool = False) -> Path:
+            patcher.set_max_divine_energy(maximum)
+            output, _ = patcher.apply_patch(source, patch_mode="stock", overwrite=overwrite,
+                                            fun_patch_ids=ids, output_root=root)
+            return output
+
+        build(base / "out", first)
+        again = build(base / "out", second, overwrite=True)
+        fresh = build(base / "fresh", second)
+        return again, fresh
+
+    def _village(self, exe: Path) -> Village:
+        found = list(exe.parent.rglob(CHOICE))
+        v = Village(exe.read_bytes(), found[0].read_bytes() if found else None)
+        v.export("VvfpStartup", 5, 0)
+        return v
+
+    def test_slider_then_only_continues_to_increase(self):
+        again, fresh = self._builds([ROW, OLDER], [OLDER], 5000)
+        self.assertEqual(_files(again.parent), _files(fresh.parent))
+        self.assertEqual(list(again.parent.rglob(CHOICE)), [], "the old slider file is not carried over")
+        v = self._village(again)
+        self.assertEqual((v.export("VvfpDivineEnergyCapInstalled"), v.export("VvfpDivineEnergyCapMax")), (1, 0))
+        self.assertEqual([va for va, stock in {**SITES, **GROWING_SITES}.items()
+                          if v.read(va, len(stock)) != stock], [0x44321E, 0x4250B4, 0x4250D8])
+        v.village(150)
+        self.assertEqual(v.update()[0], 1150, "the older row alone: no stretch")
+
+    def test_only_continues_to_increase_then_the_slider_alone(self):
+        again, fresh = self._builds([OLDER], [ROW], 5000)
+        self.assertEqual(_files(again.parent), _files(fresh.parent))
+        written = list(again.parent.rglob(CHOICE))
+        self.assertEqual(len(written), 1)
+        self.assertEqual(written[0].read_bytes(), choice(5000, False), "keep_growing follows this build's rows")
+        v = self._village(again)
+        self.assertEqual((v.export("VvfpDivineEnergyCapInstalled"), v.export("VvfpDivineEnergyCapMax")), (1, 5000))
+        v.village(150)
+        self.assertEqual(v.update()[0], 5000, "the slider alone: the final 1,000 becomes 5,000, no further growth")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -12412,7 +12412,7 @@ def _patcher_owned_companion_keys(build: Build, output_folder: Path) -> set[str]
     for setting in (LOUDER_FLUTES_CHOICE_FILE, ISLAND_FREQUENCY_CHOICE_FILE, MEAL_SCALE_CHOICE_FILE,
                     UNICODE_FONT_CHOICE_FILE, MORE_COMPANIONS_CHOICE_FILE, vv_village_scores.SOLIDARITY_CHOICE_FILE,
                     SKIN_TONES_CHOICE_FILE, SKIN_TONES_RANDOM_FILE, SKIN_TONES_TWINS_FILE, SHARP_PICTURE_FILE, SHARP_PICTURE_INI,
-                    HEATHEN_BIRTHS_FILE,
+                    HEATHEN_BIRTHS_FILE, MAX_DIVINE_ENERGY_FILE,
                     HEATHEN_ARRIVALS_FILE, HEATHEN_OPTIONS_FILE, *(slider.choice_file for slider in RUNTIME_SLIDERS)):
         own(setting)
     for feature in _load_fun_patch_records():
