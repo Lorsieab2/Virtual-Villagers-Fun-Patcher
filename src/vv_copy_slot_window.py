@@ -26,6 +26,7 @@ import scroll_both
 import vv_copy_slot
 import vv_delete_slot
 import vv_move_slot
+import vv_recycle
 import vv_save_backup
 import vv_tribe_rename
 
@@ -312,8 +313,7 @@ def too_long_note(result, folder: Path) -> str:
     ("" when none): up to 25 named, each from the save folder, then "...and N more"."""
     if not result.too_long:
         return ""
-    import vv_translations
-    return "\n\n" + vv_translations.refused_message(result.too_long, lambda p: Path(p).relative_to(folder))
+    return "\n\n" + vv_recycle.refused_message(result.too_long, lambda p: Path(p).relative_to(folder))
 
 
 def open_copy_slot(app, build) -> None:

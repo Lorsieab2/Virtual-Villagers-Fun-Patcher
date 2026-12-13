@@ -39,9 +39,9 @@ from tkinter import filedialog, messagebox, ttk
 import patcher_files
 import scroll_both
 import vv_cie_graph as cg
+import vv_recycle
 import vv_save_backup
 import vv_tool_fonts
-import vv_translations
 import vv_tribe_rename
 from vv_scrollbars import horizontal_bar, scrolled_listbox
 from vv_tree_editor_tools import ScrollingTab
@@ -3351,12 +3351,12 @@ class Library:
                           parent=self.window):
             return
         try:
-            refused = vv_translations.recycle(paths, shell=RECYCLE_SHELL)
+            refused = vv_recycle.recycle(paths, shell=RECYCLE_SHELL)
         except OSError as exc:
             SHOW_ERROR(TITLE, f"{self.stem} was left in place: {exc}", parent=self.window)
             return
         if refused:
-            SHOW_ERROR(TITLE, f"{self.stem}: {vv_translations.refused_message(refused)}", parent=self.window)
+            SHOW_ERROR(TITLE, f"{self.stem}: {vv_recycle.refused_message(refused)}", parent=self.window)
             if len(refused) == len(paths):
                 return                           # nothing went: the event stays as it was
         gone = self.stem
