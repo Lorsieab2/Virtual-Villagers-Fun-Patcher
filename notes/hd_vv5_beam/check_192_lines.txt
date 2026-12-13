@@ -1,0 +1,8 @@
+check 192 (frame 5760): 74767 pixels over 2 (largest 10; exact 186327, 1: 279730, 2: 245608, 3-8: 74765, 9+: 2); 238 commands (blit 225, ex 7, ex scaled 1, tint 0, rect 2, line 0), 0 uploads, 217 records, 89 textures, 74 MB
+  tile 192,64: 1020 pixels; first 192,64 cpu 9DBAAB gpu A0BEAF; last DRAW from 00404C29 main_UI_Top_1024.png src 0,0 1024x71 dst 0,0 1024x71 mod FFFFFFFF tint 00000000 blend 4
+  tile 192,96: 1012 pixels; first 192,96 cpu 9A9C83 gpu 9FA087; last DRAW from 00404C29 main_UI_BG_1024.png src 0,0 1024x768 dst 0,0 1024x768 mod FFFFFFFF tint 00000000 blend 4
+  tile 192,128: 1012 pixels; first 192,128 cpu 8E9A64 gpu 929E66; last DRAW from 00404C29 main_UI_BG_1024.png src 0,0 1024x768 dst 0,0 1024x768 mod FFFFFFFF tint 00000000 blend 4
+  tile 224,128: 993 pixels; first 224,128 cpu BEC38C gpu C2C78F; last DRAW from 00404C29 main_UI_BG_1024.png src 0,0 1024x768 dst 0,0 1024x768 mod FFFFFFFF tint 00000000 blend 4
+  tile 192,160: 980 pixels; first 192,160 cpu 8D9B60 gpu 92A063; last DRAW from 00404C29 main_UI_BG_1024.png src 0,0 1024x768 dst 0,0 1024x768 mod FFFFFFFF tint 00000000 blend 4
+  tile 224,96: 978 pixels; first 224,96 cpu B1BA85 gpu B4BE87; last DRAW from 00404C29 main_UI_BG_1024.png src 0,0 1024x768 dst 0,0 1024x768 mod FFFFFFFF tint 00000000 blend 4
+check 193 (frame 5790): 70213 pixels over 2 (largest 10; exact 186762, 1: 328944, 2: 200513, 3-8: 70211, 9+: 2); 239 commands (blit 226, ex 7, ex scaled 1, tint 0, rect 2, line 0), 0 uploads, 217 records, 89 textures, 74 MB
