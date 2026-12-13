@@ -441,6 +441,7 @@ FILES = [
     "data/vv5_founder_x_buttons_feature.json",
     # Max Divine Energy Continues to Increase (New Believers).
     "data/vv5_max_divine_energy_increases_feature.json",
+    "data/vv5_adjustable_max_divine_energy_feature.json",
     # Sharp Full Screen Picture (AI 4K Filter) (all five games).
     "data/vv1_sharp_picture_feature.json",
     "data/vv2_sharp_picture_feature.json",

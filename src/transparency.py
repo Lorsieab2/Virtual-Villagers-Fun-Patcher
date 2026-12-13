@@ -476,6 +476,10 @@ def render_transparency_text(
         for suffix, (key, name, meaning) in RUNTIME_SLIDER_LINES.items():
             if feature["id"].endswith(suffix) and data.get(f"{key}_multiplier"):
                 lines.append(f"  Multiplier: x{data[f'{key}_multiplier']} (the {name} slider): {meaning}.")
+        if feature["id"] == "vv5_adjustable_max_divine_energy" and data.get("max_divine_energy"):
+            lines.append(f"  Maximum: {data['max_divine_energy']:,} (the Adjustable Max Divine Energy slider): the "
+                         "normal game's final Divine Energy cap of 1,000 becomes this, every step of the cap in "
+                         "proportion, at most 9,999.")
         if feature["id"].endswith("_louder_wind_flutes") and data.get("louder_flutes_multiplier"):
             lines.append(f"  Multiplier: x{data['louder_flutes_multiplier']} (the Louder Wind Flutes slider): the wind "
                          "flutes are that many times louder, held under clipping.")

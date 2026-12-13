@@ -97,6 +97,11 @@ from vv_fun_patcher import (
     EVENT_REPLACE_OWNERS_DEFAULT,
     EVENT_REPLACE_RANGE,
     set_event_replace_percent,
+    MAX_DIVINE_ENERGY_DEFAULT,
+    MAX_DIVINE_ENERGY_ID,
+    MAX_DIVINE_ENERGY_OWNERS_DEFAULT,
+    MAX_DIVINE_ENERGY_RANGE,
+    set_max_divine_energy,
     RUNTIME_SLIDER_DEFAULT,
     RUNTIME_SLIDER_RANGE,
     RUNTIME_SLIDERS,
@@ -586,6 +591,7 @@ FORMER_VILLAGERS_AGE_ID = "vv5_former_villagers_keep_aging"
 FORMER_SKELETONS_ID = "vv5_former_villager_heathens_leave_skeletons"
 # Max Divine Energy Continues to Increase (New Believers; the owner, 2026-11-25).
 DIVINE_ENERGY_CAP_ID = "vv5_max_divine_energy_increases"
+# Adjustable Max Divine Energy (New Believers; the owner, 2026-12-12) is MAX_DIVINE_ENERGY_ID (vv_fun_patcher).
 # Heathen Masks on the Shrine to the Ancestors and Masks on the Mausoleum's Graves (New Believers; the owner,
 # 2026-12-07).
 GRAVE_MASKS_IDS = ["vv5_shrine_grave_masks", "vv5_mausoleum_grave_masks"]
@@ -760,6 +766,9 @@ DEFAULT_OFF_FUN_PATCH_IDS = frozenset(
     # Max Divine Energy Continues to Increase (New Believers; the owner, 2026-11-25: "owners defaults on only for the
     # divine energy cap"): off here and in Select All, on in Owner's Defaults.
     + [DIVINE_ENERGY_CAP_ID]
+    # Adjustable Max Divine Energy (New Believers; the owner, 2026-12-12: "for owner's defaults = 9999"): off here (the
+    # normal game's 1,000) and in Select All, on in Owner's Defaults with its slider at 9,999.
+    + [MAX_DIVINE_ENERGY_ID]
     # Heathen Masks on the Shrine to the Ancestors and Masks on the Mausoleum's Graves (New Believers; the owner,
     # 2026-12-07: "in owners defaults toggle heathen masks on for shrine to ancestors", and the Mausoleum's toggle
     # too): off here and in Select All, on in Owner's Defaults.
@@ -867,6 +876,8 @@ SELECT_ALL_OFF_FUN_PATCH_IDS = frozenset(
     + [FORMER_VILLAGERS_AGE_ID, FORMER_SKELETONS_ID]
     # Max Divine Energy Continues to Increase: on in Owner's Defaults only (the owner, 2026-11-25).
     + [DIVINE_ENERGY_CAP_ID]
+    # Adjustable Max Divine Energy: on in Owner's Defaults only, at 9,999 (the owner, 2026-12-12).
+    + [MAX_DIVINE_ENERGY_ID]
     # Heathen Masks on the Shrine to the Ancestors and Masks on the Mausoleum's Graves: on in Owner's Defaults only
     # (the owner, 2026-12-07).
     + GRAVE_MASKS_IDS
@@ -1000,6 +1011,15 @@ def saved_event_replace(settings: dict) -> int:
     return value
 
 
+def saved_max_divine_energy(settings: dict) -> int:
+    """Adjustable Max Divine Energy's number a settings file holds: a whole number 1,000 to 9,999 (one out of range goes
+    to its nearest end), else the normal game's 1,000."""
+    value = settings.get("max_divine_energy", MAX_DIVINE_ENERGY_DEFAULT) if isinstance(settings, dict) else None
+    if isinstance(value, bool) or not isinstance(value, int):
+        return MAX_DIVINE_ENERGY_DEFAULT
+    return min(max(value, MAX_DIVINE_ENERGY_RANGE[0]), MAX_DIVINE_ENERGY_RANGE[-1])
+
+
 def saved_meal_multiplier(settings: dict):
     """Hungrier Villagers' multiplier a settings file holds (saved_multiplier; default 2)."""
     return saved_multiplier(settings, "meal_multiplier", MEAL_MULTIPLIER_RANGE, MEAL_MULTIPLIER_DEFAULT)
@@ -1094,7 +1114,8 @@ DIFFICULTY_SLIDERS_BUTTON = "Difficulty Sliders..."
 DIFFICULTY_SLIDERS_INTRO = (
     "Each slider reads -10 to 10: 10 is 10 times, -10 a tenth, -2 half, and 1, in the middle, the normal game. One "
     "number is shared by every game that has its patch, and it is used only while that patch is ticked on the main "
-    "page. Patch again after changing a slider.")
+    "page. Patch again after changing a slider. Adjustable Max Divine Energy is a number instead: the most Divine "
+    "Energy, 1,000 (the normal game) to 9,999.")
 DIFFICULTY_SLIDER_OFF_NOTE = "(its patch is not ticked)"
 # Every line above, and the page's "?" guide, is shown in the player's language (the template rows
 # vvfp.gui/difficulty_sliders.*, scripts/build_patch_text_inventory.py).
@@ -1124,7 +1145,12 @@ DIFFICULTY_SLIDERS = (
     # Village Solidarity's strength (the owner's v1.35.97 decision: on this page, 0.1x to 10x); its settings key
     # stays "village_solidarity_strength".
     ("solidarity_var", RUNTIME_SLIDER_RANGE, "village_solidarity_strength", "_village_solidarity"),
-) + tuple((None, RUNTIME_SLIDER_RANGE, f"{slider.key}_multiplier", slider.row_suffix) for slider in RUNTIME_SLIDERS)
+) + tuple((None, RUNTIME_SLIDER_RANGE, f"{slider.key}_multiplier", slider.row_suffix) for slider in RUNTIME_SLIDERS
+          ) + (
+    # Adjustable Max Divine Energy (New Believers; the owner, 2026-12-12: "adjustable max divine energy with slider"): a
+    # whole number, 1,000 to 9,999 (a range, not a multiplier: App._whole_number_box), 1,000 unless moved.
+    ("max_divine_energy_var", MAX_DIVINE_ENERGY_RANGE, "max_divine_energy", "_adjustable_max_divine_energy"),
+)
 
 
 def typed_multiplier(text: str, multipliers):
@@ -2232,6 +2258,9 @@ class App(tk.Tk):
             # companion.
             self.runtime_slider_vars = {slider.key: tk.DoubleVar(value=RUNTIME_SLIDER_DEFAULT)
                                         for slider in RUNTIME_SLIDERS}
+            # Adjustable Max Divine Energy (New Believers; the owner, 2026-12-12): 1,000 (the normal game) to 9,999,
+            # 1,000 unless moved; on the Difficulty Sliders page, written beside its companion at the next patch.
+            self.max_divine_energy_var = tk.IntVar(value=MAX_DIVINE_ENERGY_DEFAULT)
             # Heathen Tribe Expansion and Evolution's Settings window (New Believers, v1.35.101): the births slider
             # (1 unless moved), the arrivals slider -- a tick "New Heathens arrive" and its number (0 = none: off in
             # Default Patches, on at 1 in Owner's Defaults) -- the show-action percent (25) and "Keep every new
@@ -2591,6 +2620,8 @@ class App(tk.Tk):
             variable = self.runtime_slider_vars[slider.key]
             variable.trace_add("write", lambda *_args, key=slider.key: self._runtime_slider_changed(key))
             self._runtime_slider_changed(slider.key)    # the saved number, loaded before the window was built
+        self.max_divine_energy_var.trace_add("write", lambda *_args: self._max_divine_energy_changed())
+        self._max_divine_energy_changed()   # the saved number, loaded before the window was built
         # Village Solidarity's strength is on the Difficulty Sliders page (the owner's v1.35.97 decision); what the
         # patch writes follows it however it is moved.
         # (the saved number was set for the patch when the settings were read)
@@ -4056,6 +4087,8 @@ class App(tk.Tk):
             variable.set(RUNTIME_SLIDER_DEFAULT)
         if hasattr(self, "event_replace_var"):
             self.event_replace_var.set(EVENT_REPLACE_DEFAULT)     # 30% (the owner, 2026-12-05: 50 "in owners defaults only")
+        if hasattr(self, "max_divine_energy_var"):
+            self.max_divine_energy_var.set(MAX_DIVINE_ENERGY_DEFAULT)     # 1,000, the normal game (its row is off)
         # Heathen Tribe Expansion and Evolution's settings as the defaults leave them: no new arrivals (decision 3).
         App._set_heathen_evolution_defaults(self, owners=False)
         App._set_upscaling_fits(self, {})          # Stretch to Screen off in every game: nothing shipped (the filter off)
@@ -4094,6 +4127,9 @@ class App(tk.Tk):
         # The 0.1x-10x sliders at 1, the normal game (their rows are ticked there; the owner, 2026-11-17).
         for variable in getattr(self, "runtime_slider_vars", {}).values():
             variable.set(RUNTIME_SLIDER_DEFAULT)
+        # Adjustable Max Divine Energy (ticked there) at 9,999 (the owner, 2026-12-12: "for owner's defaults = 9999").
+        if hasattr(self, "max_divine_energy_var"):
+            self.max_divine_energy_var.set(MAX_DIVINE_ENERGY_OWNERS_DEFAULT)
         # Heathen Tribe Expansion and Evolution (ticked there): births 1x, new arrivals 1x (decision 3).
         App._set_heathen_evolution_defaults(self, owners=True)
         # Sharp Full Screen Picture (AI 4K Filter) is ticked here (the owner, 2026-12-09: "turn it on at 50% strength
@@ -4354,6 +4390,8 @@ class App(tk.Tk):
             self.event_replace_var.set(saved_event_replace(data))
         for key, variable in getattr(self, "runtime_slider_vars", {}).items():
             variable.set(saved_runtime_slider_multiplier(data, key))
+        if hasattr(self, "max_divine_energy_var"):
+            self.max_divine_energy_var.set(saved_max_divine_energy(data))
         if hasattr(self, "heathen_births_var"):
             births, arrivals, show, blue = saved_heathen_evolution(data)
             self.heathen_births_var.set(births)
@@ -4441,6 +4479,7 @@ class App(tk.Tk):
             "event_replace_percent": (App._event_replace(self) if hasattr(self, "event_replace_var")
                                       else EVENT_REPLACE_DEFAULT),
             **{f"{slider.key}_multiplier": App._runtime_slider_number(self, slider.key) for slider in RUNTIME_SLIDERS},
+            "max_divine_energy": App._max_divine_energy(self),
             # Heathen Tribe Expansion and Evolution's Settings window (arrivals 0: none).
             "heathen_tribe_births_multiplier": App._heathen_births(self),
             "heathen_arrivals_multiplier": App._heathen_arrivals(self),
@@ -4546,6 +4585,19 @@ class App(tk.Tk):
         """A 0.1x-10x slider's number, kept within 0.1 to 10."""
         return App._slider_number(getattr(self, "runtime_slider_vars", {}).get(key), RUNTIME_SLIDER_RANGE,
                                   RUNTIME_SLIDER_DEFAULT)
+
+    def _max_divine_energy(self) -> int:
+        """Adjustable Max Divine Energy's number: the slider's, kept a whole number within 1,000 to 9,999."""
+        try:
+            value = int(self.max_divine_energy_var.get())
+        except (AttributeError, tk.TclError, ValueError):
+            return MAX_DIVINE_ENERGY_DEFAULT
+        return min(max(value, MAX_DIVINE_ENERGY_RANGE[0]), MAX_DIVINE_ENERGY_RANGE[-1])
+
+    def _max_divine_energy_changed(self) -> int:
+        """The Adjustable Max Divine Energy slider (or its box, the settings, Defaults, Owner's Defaults): its number for
+        the next patch (vv_fun_patcher.set_max_divine_energy)."""
+        return set_max_divine_energy(App._max_divine_energy(self))
 
     def _runtime_slider_changed(self, key: str) -> None:
         """A 0.1x-10x slider moved: the next patch writes its number beside its companion."""
@@ -4982,7 +5034,10 @@ class App(tk.Tk):
     def _multiplier_slider(self, parent, label: str, variable, multipliers, help_key: str):
         """One multiplier setting kept whole on its line: its label, its slider (a logarithmic track of
         SLIDER_STEPS steps; moving it sets the number and saves), its type-in box and its "?".  Returns the slider
-        and the box."""
+        and the box.  A whole-number setting (`multipliers` a range: Adjustable Max Divine Energy) gets a plain slider
+        and box instead (_whole_number_setting)."""
+        if isinstance(multipliers, range):
+            return self._whole_number_setting(parent, label, variable, multipliers, help_key)
         group = ttk.Frame(parent)
         group.pack(side="left", padx=(0, 16))
         ttk.Label(group, text=label).pack(side="left", padx=(0, 4))
@@ -5022,6 +5077,20 @@ class App(tk.Tk):
                         pass
 
         group.bind("<Destroy>", forget, add="+")
+        return scale, box
+
+    def _whole_number_setting(self, parent, label: str, variable, allowed: range, help_key: str):
+        """A whole-number setting on the Difficulty Sliders page: its label, its slider from the range's first to its
+        last number, its box and its "?" (the "?" key names the App's getter, "_<key>", which keeps a number typed in
+        the box whole and within the range).  Returns the slider and the box."""
+        group = ttk.Frame(parent)
+        group.pack(side="left", padx=(0, 16))
+        getter = getattr(App, "_" + help_key)
+        scale, box = self._whole_number_box(group, label, variable, allowed, getter)
+        self._help_button(group, help_key).pack(side="left", padx=(2, 0))
+        # Closing the page keeps the number the box shows, made whole and within the range.
+        getattr(group.winfo_toplevel(), "_vvfp_closers", []).append(
+            lambda: (variable.set(getter(self)), self._save_settings()))
         return scale, box
 
     def _multiplier_box(self, group, variable, multipliers) -> ttk.Entry:

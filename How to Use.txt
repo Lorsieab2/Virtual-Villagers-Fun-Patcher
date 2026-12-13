@@ -1788,7 +1788,26 @@ Statue, Spirituality and the first collectible set: 1,150 with 150 believers
 and every bonus, 1,680 with 256 Villagers. The Divine Energy bar at the top of
 the screen shows the energy as a share of the cap, so a full bar is still
 full. The cap still falls when believers die or leave. Below 1,000 nothing
-changes. Not yet seen in a running game.
+changes. With Adjustable Max Divine Energy ticked too, every step of the cap
+is first stretched to that slider, and the cap keeps growing past its number,
+up to 9,999. Not yet seen in a running game.
+
+ADJUSTABLE MAX DIVINE ENERGY (NEW BELIEVERS)
+
+Off by default and in Select All; on in Owner's Defaults, with its slider at
+9,999. The normal game never lets the Divine Energy cap go above 1,000. Set
+the number on the Difficulty Sliders page, from 1,000 (the normal game) to
+9,999: every step of the cap grows in proportion -- your believers and the
+babies they carry, the Tribute Statue, The Tribute Statue puzzle,
+Spirituality and the first collectible set -- so a full village reaches that
+number. At 2,000 each believer adds 10 instead of 5. Heathens count once they
+are converted, as in the normal game. The God Powers keep their normal costs,
+so a higher cap lets you save up more and reach the costly ones sooner;
+Blessings Day and Recharge God Powers fill up to the new cap. The bar at the
+top of the screen shows the energy as a share of the cap, and the numbers
+beside it have room for four digits. With Max Divine Energy Continues to
+Increase ticked too, the cap keeps growing past the number, up to 9,999. Not
+yet seen in a running game.
 
 RECHARGE GOD POWERS (NEW BELIEVERS)
 
