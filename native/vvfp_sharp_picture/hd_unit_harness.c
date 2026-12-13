@@ -138,21 +138,60 @@ static void texel_checks(void) {
 
 static void blend_checks(void) {
     int s, d, a, af, t, tA, ta, worst, c, r, g, b;
-    /* the Ex blitter: A' = (af * a + 127) >> 8 then a blend; the GPU: alpha a * af / 255, then a blend */
+    /* the Ex blitter: A' = (af * a + 127) >> 8, then (A' * s + (255 - A') * d + 127) >> 8; the GPU (ps_ex, ps_box)
+       the same exactly: every source, alpha and destination value at a spread of draw alphas */
     worst = 0;
-    for (af = 0; af <= 255; af += 5) {
-        for (a = 0; a <= 255; a += 3) {
-            for (s = 0; s <= 255; s += 17) {
-                for (d = 0; d <= 255; d += 15) {
-                    int e = hd_ref_ex(s, a, d, af) - hd_gpu_blend(s, hd_gpu_alpha(a, af), d);
-                    if (e < 0) e = -e;
-                    if (e > worst) worst = e;
+    {
+        static const int afs[] = {0, 1, 13, 26, 64, 127, 128, 191, 229, 254, 255};
+        int i;
+        for (i = 0; i < (int)(sizeof afs / sizeof afs[0]); ++i) {
+            af = afs[i];
+            for (a = 0; a <= 255; ++a) {
+                for (s = 0; s <= 255; ++s) {
+                    for (d = 0; d <= 255; ++d) {
+                        int e = hd_ref_ex(s, a, d, af) - hd_gpu_ex(s, a, d, af);
+                        if (e < 0) e = -e;
+                        if (e > worst) worst = e;
+                    }
+                }
+            }
+        }
+        for (af = 0; af <= 255; ++af) {   /* every draw alpha, every alpha, a spread of colors */
+            for (a = 0; a <= 255; ++a) {
+                for (s = 0; s <= 255; s += 15) {
+                    for (d = 0; d <= 255; d += 3) {
+                        int e = hd_ref_ex(s, a, d, af) - hd_gpu_ex(s, a, d, af);
+                        if (e < 0) e = -e;
+                        if (e > worst) worst = e;
+                    }
                 }
             }
         }
     }
     printf("MAX ex %d\n", worst);
-    check(worst <= 2, "blend_ex_within_rounding", "the Ex blend differs by more than 2");
+    check(worst == 0, "blend_ex_exact", "the Ex blend on the GPU differs from the game's");
+
+    /* layers: the same light sprite (white, alpha 0..255 across it) drawn eight times over a field at alpha 0.6.  The
+       game's shift makes each layer about 1/256 darker; an exact blend on the GPU (alpha a * af / 255, SRCALPHA) gains
+       on it layer by layer: the New Believers light-beam difference.  ps_ex stays the game's. */
+    {
+        int drift = 0, exact = 0, x, n;
+        af = hd_alpha_byte(0.6f);
+        for (d = 0; d <= 255; d += 5) {
+            for (x = 0; x <= 255; x += 5) {
+                int game = d, old = d, now = d;
+                for (n = 0; n < 8; ++n) {
+                    game = hd_ref_ex(255, x, game, af);
+                    old = hd_gpu_blend(255, hd_gpu_alpha(x, af), old);
+                    now = hd_gpu_ex(255, x, now, af);
+                }
+                if (old - game > drift) drift = old - game;
+                if (now != game) ++exact;
+            }
+        }
+        printf("MAX ex_layers_before %d\n", drift);
+        check(drift >= 3 && exact == 0, "blend_ex_layers", "eight Ex layers: the GPU is not the game's");
+    }
 
     /* the blended rectangle and the line */
     worst = 0;

@@ -424,6 +424,16 @@ static int hd_gpu_blend(int s, int a, int d) {
     return hd_gpu_round(((double)s * a + (double)d * (255 - a)) / 255.0);
 }
 
+/* The Ex blitter on the GPU as drawn (ps_ex, ps_box; ONE / INVSRCALPHA): the shader's color max(A' * s - 0.5, 0) /
+   65280 and alpha (A' + 1) / 256 + 2^-17 (A' the game's), blended in float as the hardware blends a unorm8 target and
+   rounded to nearest: the game's (A' * s + (255 - A') * d + 127) >> 8 exactly (hd_unit_harness.c checks every value). */
+static int hd_gpu_ex(int s, int a, int d, int af) {
+    int ap = (af * a + 127) >> 8;
+    float c = (float)(ap * s) - 0.5f, al = (float)(ap + 1) / 256.0f + 1.0f / 131072.0f;
+    if (c < 0.0f) c = 0.0f;
+    return hd_gpu_round((double)((c / 65280.0f + (float)d / 255.0f * (1.0f - al)) * 255.0f));
+}
+
 /* The shader's alpha for the Ex blitter: the texture's alpha times the draw's (the vertex color), rounded. */
 static int hd_gpu_alpha(int a, int af) {
     return hd_gpu_round((double)a * af / 255.0);

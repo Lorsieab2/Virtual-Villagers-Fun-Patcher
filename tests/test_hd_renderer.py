@@ -130,8 +130,11 @@ class UnitHarness(unittest.TestCase):
         self.assertIn("ALL PASSED", run.stdout)
         self.assertNotIn("FAIL", run.stdout)
         worst = dict(re.findall(r"^MAX (\w+) (\d+)$", run.stdout, re.M))
-        # "within rounding": the GPU's blends at most 2 levels from the game's; the colored font exactly
-        self.assertLessEqual(int(worst["ex"]), 2)
+        # the Ex blitter exactly (ps_ex, ps_box: eight layers stay the game's, where an exact blend gains 3 or more);
+        # "within rounding": the other blends at most 2 levels from the game's; the colored font exactly
+        self.assertEqual(int(worst["ex"]), 0)
+        self.assertGreaterEqual(int(worst["ex_layers_before"]), 3)
+        self.assertIn("PASS blend_ex_layers", run.stdout)
         self.assertLessEqual(int(worst["rect"]), 2)
         self.assertLessEqual(int(worst["tint"]), 2)
         self.assertEqual(int(worst["font_tint"]), 0)
@@ -231,6 +234,135 @@ class UnitHarness(unittest.TestCase):
                             d = want[at + byte]
                             want[at + byte] = (((a * c) >> 8) + (((255 - a) * d) >> 8)) & 255
                     self.assertEqual(got, bytes(want))
+
+
+class TheExBlendIsTheGames(unittest.TestCase):
+    """The Tree of Life's and New Believers' Ex blitter (0x404CB0, 0x404C40) at scale 1 with a draw alpha below 1, run
+    in unicorn on ARGB8888 surfaces: every pixel of the rectangle is (A' * s + (255 - A') * d + 127) >> 8 with A' =
+    (af * a + 127) >> 8 and af = ftol(alpha * 255.0 + 0.5) (hd_ref_ex; alpha 0 pixels too), the target's alpha byte
+    untouched.  Drawn again and again over the same pixels (New Believers' light rays: 7 Ex layers a frame), the game's
+    picture loses about 1/256 a layer; the GPU's old exact blend (SRCALPHA, alpha a * af / 255) gains 3 levels or more
+    over eight layers, and the blend ps_ex draws (hd_gpu_ex, checked against hd_ref_ex for every value by the unit
+    harness) stays the game's."""
+
+    EX = {4: 0x404CB0, 5: 0x404C40}
+
+    def _run(self, game: int, target: bytes, src: bytes, w: int, h: int, alpha: float) -> bytes:
+        import struct
+        from unicorn import UC_ARCH_X86, UC_HOOK_CODE, UC_MODE_32, Uc
+        from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_ECX, UC_X86_REG_EIP, UC_X86_REG_ESP, UC_X86_REG_FPCW
+        pe, base, image = self.pes[game]
+        thunks = self.thunks[game]
+        GFX, TSURF, SSURF, FMT, TPIX, SPIX, STACK, DONE = (0x10000000, 0x10001000, 0x10002000, 0x10003000,
+                                                            0x11000000, 0x11800000, 0x12000000, 0x13000000)
+        uc = Uc(UC_ARCH_X86, UC_MODE_32)
+        uc.mem_map(base, (len(image) + 0xFFF) & ~0xFFF)
+        uc.mem_write(base, image)
+        for page in (GFX, TPIX, SPIX, STACK, DONE):
+            uc.mem_map(page, 0x200000)
+        # SDL_PixelFormat ARGB8888: masks at +0x0C..+0x18, shifts at +0x20..+0x23
+        uc.mem_write(FMT, struct.pack("<IIBBH4I4B4B", 0x16362004, 0, 32, 4, 0, 0xFF0000, 0xFF00, 0xFF, 0xFF000000,
+                                      0, 0, 0, 0, 16, 8, 0, 24))
+        uc.mem_write(GFX + 8, struct.pack("<ii", w, h))
+        uc.mem_write(GFX + 0x30, struct.pack("<I", TSURF))
+        for surf, pix in ((TSURF, TPIX), (SSURF, SPIX)):   # SDL_Surface: format, w, h, pitch, pixels
+            uc.mem_write(surf, struct.pack("<IIiiiI", 0, FMT, w, h, w * 4, pix))
+        uc.mem_write(TPIX, target)
+        uc.mem_write(SPIX, src)
+
+        def stub(u, address, _size, _data):   # the SDL imports (lock, unlock): return 0
+            if address in thunks:
+                esp = u.reg_read(UC_X86_REG_ESP)
+                u.reg_write(UC_X86_REG_EAX, 0)
+                u.reg_write(UC_X86_REG_ESP, esp + 4)
+                u.reg_write(UC_X86_REG_EIP, struct.unpack("<I", u.mem_read(esp, 4))[0])
+        uc.hook_add(UC_HOOK_CODE, stub, begin=min(thunks), end=max(thunks) + 6)
+        esp = STACK + 0x100000
+        uc.mem_write(esp, struct.pack("<II6iffI", DONE, SSURF, 0, 0, 0, 0, w, h, alpha, 1.0, 0))
+        uc.reg_write(UC_X86_REG_ESP, esp)
+        uc.reg_write(UC_X86_REG_ECX, GFX)
+        uc.reg_write(UC_X86_REG_FPCW, 0x027F)   # the C runtime's 53-bit precision
+        uc.emu_start(self.EX[game], DONE, count=20_000_000)
+        return bytes(uc.mem_read(TPIX, w * h * 4))
+
+    def setUp(self) -> None:
+        try:
+            import unicorn  # noqa: F401
+        except ImportError:
+            self.skipTest("unicorn is not installed")
+        self.pes, self.thunks = {}, {}
+        for game in self.EX:
+            exe = STOCK_VV1.parent / f"Virtual Villagers - {GAME_TITLES[game]}.exe"
+            if not exe.is_file():
+                self.skipTest(f"the stock {GAME_TITLES[game]} is not present")
+            pe = pefile.PE(str(exe))
+            base, image = pe.OPTIONAL_HEADER.ImageBase, pe.get_memory_mapped_image()
+            self.pes[game] = (pe, base, image)
+            self.thunks[game] = {base + at for entry in pe.DIRECTORY_ENTRY_IMPORT for imp in entry.imports
+                                 if (at := image.find(b"\xff\x25" + imp.address.to_bytes(4, "little"))) > 0}
+
+    @staticmethod
+    def _ref(s: int, a: int, d: int, af: int) -> int:   # hd_ref_ex
+        ap = (af * a + 127) >> 8
+        return ((ap * s + (255 - ap) * d + 127) & 0xFFFF) >> 8
+
+    @staticmethod
+    def _gpu_before(s: int, a: int, d: int, af: int) -> int:   # SRCALPHA / INVSRCALPHA, alpha a * af / 255
+        ag = a * af / 255.0
+        return min(255, max(0, int((s * ag + d * (255 - ag)) / 255.0 + 0.5)))
+
+    @staticmethod
+    def _gpu_now(s: int, a: int, d: int, af: int) -> int:   # hd_gpu_ex in float32 (the blender's precision)
+        import struct
+        f = lambda v: struct.unpack("<f", struct.pack("<f", v))[0]   # noqa: E731
+        ap = (af * a + 127) >> 8
+        c = f(max(f(ap * s - 0.5), 0.0))
+        al = f(f(f(ap + 1) / 256.0) + f(1.0 / 131072.0))
+        v = f(f(f(c / 65280.0) + f(f(d / 255.0) * f(1.0 - al))) * 255.0)
+        return min(255, max(0, int(v + 0.5)))
+
+    def test_one_draw_is_hd_ref_ex(self) -> None:
+        import random
+        import struct
+        rng = random.Random(1212)
+        w = h = 32
+        target = rng.randbytes(w * h * 4)
+        src = bytearray(rng.randbytes(w * h * 4))
+        for i in range(0, len(src), 4 * 5):
+            src[i + 3] = 0   # transparent pixels change the target too
+        for game in self.EX:
+            for alpha in (0.05, 0.25, 0.5, 0.6, 0.9, 0.999):
+                with self.subTest(game=game, alpha=alpha):
+                    af = int(struct.unpack("<f", struct.pack("<f", alpha))[0] * 255.0 + 0.5)
+                    got = self._run(game, target, bytes(src), w, h, alpha)
+                    want = bytearray(target)
+                    for p in range(0, len(want), 4):
+                        for b in range(3):
+                            want[p + b] = self._ref(src[p + b], src[p + 3], target[p + b], af)
+                    self.assertEqual(got, bytes(want))
+
+    def test_layers_stay_the_games(self) -> None:
+        """A white ray (alpha 0 to 255 across it) drawn eight times at alpha 0.6 over a field of every gray."""
+        import struct
+        w, h, layers, alpha = 64, 8, 8, 0.6
+        af = int(struct.unpack("<f", struct.pack("<f", alpha))[0] * 255.0 + 0.5)
+        src = b"".join(struct.pack("<4B", 255, 255, 255, (x * 255) // (w - 1)) for _ in range(h) for x in range(w))
+        field = bytes(v for y in range(h) for x in range(w) for v in (32 * y + x // 8, 32 * y + x // 8, 32 * y, 255))
+        for game in self.EX:
+            with self.subTest(game=game):
+                game_px, before, now = field, bytearray(field), bytearray(field)
+                for _ in range(layers):
+                    game_px = self._run(game, game_px, src, w, h, alpha)
+                    for p in range(0, len(field), 4):
+                        a = src[p + 3]
+                        for b in range(3):
+                            before[p + b] = self._gpu_before(src[p + b], a, before[p + b], af)
+                            now[p + b] = self._gpu_now(src[p + b], a, now[p + b], af)
+                self.assertEqual(bytes(now), game_px)
+                gap = max(before[i] - game_px[i] for i in range(len(field)) if i % 4 != 3)
+                self.assertGreaterEqual(gap, 3)
+                diffs = [before[i] - game_px[i] for i in range(len(field)) if i % 4 != 3]
+                self.assertGreater(sum(diffs) / len(diffs), 1.0)   # brighter on the whole, not noise
 
 
 class HookedEntries(unittest.TestCase):
