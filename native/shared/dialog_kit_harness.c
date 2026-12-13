@@ -189,16 +189,33 @@ static void check_scrolls(const char *dll, int id, HWND dialog) {
     GetClientRect(dialog, &client);
     bar_state(dialog, OBJID_HSCROLL, &h_shown, &h_live);
     bar_state(dialog, OBJID_VSCROLL, &v_shown, &v_live);
+    /* the wheel down moves the controls up, and only up */
     GetWindowRect(last, &before);
-    /* the wheel down, and Shift + the wheel sideways, move the controls up and to the left */
     SendMessageA(dialog, WM_MOUSEWHEEL, MAKEWPARAM(0, (WORD)(short)-WHEEL_DELTA), 0);
+    GetWindowRect(last, &after);
+    if (v_live && (after.top >= before.top || after.left != before.left)) {
+        fail(dll, id, "the mouse wheel down did not scroll the content up");
+    }
+    /* Shift + the wheel down scrolls right (as in Tk): the controls move left, and only left */
+    before = after;
     SendMessageA(dialog, WM_MOUSEWHEEL, MAKEWPARAM(MK_SHIFT, (WORD)(short)-WHEEL_DELTA), 0);
     GetWindowRect(last, &after);
-    if (v_live && after.top >= before.top) {
-        fail(dll, id, "the mouse wheel did not scroll the content up");
+    if (h_live && (after.left >= before.left || after.top != before.top)) {
+        fail(dll, id, "Shift + the mouse wheel down did not scroll the content right");
     }
-    if (h_live && after.left >= before.left) {
-        fail(dll, id, "Shift + the mouse wheel did not scroll the content sideways");
+    /* Shift + the wheel up goes back left */
+    before = after;
+    SendMessageA(dialog, WM_MOUSEWHEEL, MAKEWPARAM(MK_SHIFT, (WORD)(short)WHEEL_DELTA), 0);
+    GetWindowRect(last, &after);
+    if (h_live && after.left <= before.left) {
+        fail(dll, id, "Shift + the mouse wheel up did not scroll the content back left");
+    }
+    /* the sideways wheel tilted right (a positive delta) scrolls right: the controls move left */
+    before = after;
+    SendMessageA(dialog, WM_MOUSEHWHEEL, MAKEWPARAM(0, (WORD)(short)WHEEL_DELTA), 0);
+    GetWindowRect(last, &after);
+    if (h_live && (after.left >= before.left || after.top != before.top)) {
+        fail(dll, id, "the sideways wheel tilted right did not scroll the content right");
     }
     /* the bars dragged to their ends: the last control is fully in view */
     SendMessageA(dialog, WM_VSCROLL, MAKEWPARAM(SB_BOTTOM, 0), 0);

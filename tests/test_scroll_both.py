@@ -256,6 +256,19 @@ class SharedNativeHeader(unittest.TestCase):
         # the wheel scrolls both ways
         for message in ("WM_MOUSEWHEEL", "WM_MOUSEHWHEEL", "MK_SHIFT", "WM_VSCROLL", "WM_HSCROLL"):
             self.assertIn(message, self.header)
+        # Shift + the wheel down scrolls right, as in Tk: the vertical wheel's delta (positive = up) turns round;
+        # the sideways wheel's own (positive = right) keeps its sign
+        proc = self.header[self.header.index("case WM_MOUSEWHEEL:"):]
+        shift = proc[:proc.index("case WM_MOUSEHWHEEL:")]
+        self.assertIn("scroll_both_wheel(window, SB_HORZ, -GET_WHEEL_DELTA_WPARAM(wparam));", shift)
+        self.assertIn("scroll_both_wheel(window, SB_VERT, GET_WHEEL_DELTA_WPARAM(wparam));", shift)
+        tilt = proc[proc.index("case WM_MOUSEHWHEEL:"):proc.index("case WM_SIZE:")]
+        self.assertIn("scroll_both_wheel(window, SB_HORZ, GET_WHEEL_DELTA_WPARAM(wparam));", tilt)
+        # and the harness checks each of the three on every shipped companion's dialogs
+        harness = (ROOT / "native/shared/dialog_kit_harness.c").read_text(encoding="utf-8")
+        for check in ("MAKEWPARAM(MK_SHIFT, (WORD)(short)-WHEEL_DELTA)", "MAKEWPARAM(MK_SHIFT, (WORD)(short)WHEEL_DELTA)",
+                      "WM_MOUSEHWHEEL, MAKEWPARAM(0, (WORD)(short)WHEEL_DELTA)"):
+            self.assertIn(check, harness)
 
     def test_the_dialog_kit_and_the_tech_menu_attach_it(self):
         kit = (ROOT / "native/shared/vvfp_dialog_kit.h").read_text(encoding="utf-8")
