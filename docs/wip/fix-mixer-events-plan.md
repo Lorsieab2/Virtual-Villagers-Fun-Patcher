@@ -23,6 +23,16 @@ built-in pieces (`data/procedural_pieces`, `assets/event_collection/pieces`, `sc
 `src/vv_procedural.py`). With no `.pcb` written any more, the composer finds nothing to compose. The MC situations
 already ship as one fixed version each in their six series, so they are unchanged.
 
+**Follow-up built (2026-12-12).** The composer is removed from "VVFP Story Upgrades.dll" (`story_procedural.inc` and
+its calls in the collection's draw, Pick Island Event and the Custom Island Event Library; the test build's three
+`VvfpStoryProbeProcedural*` probes), with its 18 translation rows (`vvfp.story/story_procedural.*`; "VVFP
+Translations.dll" rebuilt for its key stems). Removed with it: `assets/event_collection/pieces/` (373 files),
+`data/procedural_pieces/`, `procedural_situations.json`, `procedural_never_with.json`, `scripts/procedural_pieces.py`,
+`src/vv_procedural.py`, `tests/test_procedural_pieces.py`, the pieces output of `scripts/go_events/gen_go.py` and
+`gen_mie.py`, and `docs/event-collection/procedural-pieces.md` / `procedural-pieces-data.md`. Kept: the patcher's
+cleanup of old `.pcb` files on a re-patch, and the GO events' ledger note on their MIXER SEED (word for word, so the
+event files are unchanged). An event composed before the update and still queued finishes from its run file.
+
 ## 1. What the mixer is (unchanged findings)
 
 | # | System | Made by | Ships as | Reaches the game today? |

@@ -97,8 +97,7 @@ class NoGuardiansName(unittest.TestCase):
 
     def test_living_bank_pieces_and_graphs(self):
         bad = []
-        sources = [(ROOT / "data" / "living_events" / "bank.json", ("credit", "contract", "credit_question", "source")),
-                   (ROOT / "data" / "procedural_pieces" / "go_seeds.json", ())]
+        sources = [(ROOT / "data" / "living_events" / "bank.json", ("credit", "contract", "credit_question", "source"))]
         sources += [(p, ("credit",)) for p in sorted((ROOT / "data" / "cie_graphs").glob("*.json"))]
         for path, skip in sources:
             for text in all_strings(json.loads(path.read_text(encoding="utf-8")), skip):

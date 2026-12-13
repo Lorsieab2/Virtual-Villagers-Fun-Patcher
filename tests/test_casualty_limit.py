@@ -15,9 +15,7 @@ Shown here:
   * the constants (C and Python): 30% (the slider's default), 61, 2;
   * the Python count (vv_cie_graph.gone) on small graphs: per ending, never the sum of all endings; a lost
     pregnancy is no one; a group of no fixed size is more than any limit;
-  * every shipped More Island Events count, collection event and procedural piece under the rule;
-  * the procedural twin (vv_procedural.usable): an outcome taking 2 is usable below 61, one taking 3 is not, both are
-    at 61 or more (gate off);
+  * every shipped More Island Events count and collection event under the rule;
   * EMULATED (the Story TEST build): the engine's count equals the Python one on every shipped collection event that
     takes anyone and on the Living Event Engine variants that do; an event taking 2 (and 1) is drawable at 60
     villagers, one taking 3 or more is left out at 60, and both are drawable at 61.
@@ -36,7 +34,6 @@ sys.path.insert(0, str(ROOT / "tests"))
 
 import vv_cie_graph as cie  # noqa: E402
 import vv_game_mechanics_adventurer as gm  # noqa: E402
-import vv_procedural as vp  # noqa: E402
 
 COLLECTION = ROOT / "native" / "vvfp_story_upgrades" / "story_collection.inc"
 ASSETS = ROOT / "assets" / "event_collection"
@@ -64,7 +61,7 @@ class TheConstants(unittest.TestCase):
         self.assertEqual(value("SC_MIN_POPULATION"), 61)
         self.assertEqual(value("SC_MAX_GONE"), 2)
         self.assertEqual((gm.REPLACE_PERCENT, gm.REPLACE_MIN_POPULATION, gm.REPLACE_MAX_GONE), (30, 61, 2))
-        self.assertEqual((cie.GONE_LIMIT, vp.GONE_LIMIT), (2, 2))
+        self.assertEqual(cie.GONE_LIMIT, 2)
 
 
 class TheCount(unittest.TestCase):
@@ -117,44 +114,6 @@ class TheShippedEvents(unittest.TestCase):
             self.skipTest("no compiled collection events")
         over = {f.stem for f in files if cie.too_deadly_below_61(cie.decompile_graph(f.read_bytes()))}
         self.assertEqual(over, {"mie_troubling_signs", "mie_mysterious_mask"})
-
-    def test_no_procedural_piece_is_left_out_except_by_its_count(self) -> None:
-        files = sorted((ASSETS / "pieces").glob("*.pcb"))
-        if not files:
-            self.skipTest("no piece files")
-        taking = 0
-        for f in files:
-            for p in vp.read_pcb(f.read_bytes()).pieces:
-                n = vp.gone(p)
-                taking += n > 0
-                if p.kind == vp.KIND_OUTCOME:
-                    self.assertEqual(vp.too_deadly(p), n > 2, p.id)
-                else:
-                    self.assertEqual(n, 0, f"{p.id}: only outcomes take villagers")
-        self.assertGreater(taking, 100)
-
-
-def piece_file(gone_slots: int) -> vp.PieceFile:
-    sl = [vp.Slot(f"s{k}", min_age=18) for k in range(gone_slots)]
-    out = vp.Piece("o", vp.KIND_OUTCOME, text="It ends.", slots=sl,
-                   effects=[vp.Effect(4, k, string="Unknown causes") for k in range(gone_slots)],
-                   flags=vp.PF_DEADLY)
-    return vp.PieceFile("t", 0x1F, [out])
-
-
-class TheProceduralTwin(unittest.TestCase):
-    def test_two_usable_below_61_three_not_both_at_61(self) -> None:
-        two, three = piece_file(2).pieces[0], piece_file(3).pieces[0]
-        below, above = vp.Settings(game=4, gate=True), vp.Settings(game=4, gate=False)
-        self.assertTrue(vp.usable(two, below))
-        self.assertFalse(vp.usable(three, below))
-        self.assertTrue(vp.usable(two, above))
-        self.assertTrue(vp.usable(three, above))
-
-    def test_a_setup_that_takes_anyone_stays_out_below_61(self) -> None:
-        setup = vp.Piece("s", vp.KIND_SETUP, slots=[vp.Slot("a")], effects=[vp.Effect(5, 0)])
-        self.assertFalse(vp.usable(setup, vp.Settings(game=1, gate=True)))
-        self.assertTrue(vp.usable(setup, vp.Settings(game=1, gate=False)))
 
 
 try:
