@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import queue
 import struct
 import subprocess
 import sys
@@ -45,6 +46,7 @@ import vv_save_folder
 import vv_save_folder_window
 import vv_startup_questions
 import vv_tribe_rename
+import vv_tk_inbox
 import vv_translations
 import vv_translations_window
 import vv_vv2_totem_store
@@ -2303,9 +2305,13 @@ class App(tk.Tk):
     def _run_with_wait(self, message: str, work, cancellable: bool | None = None):
         """Run ``work`` off the main thread while a wait window stays alive.
 
-        ``work`` must not touch Tk.  Every caller therefore reads its Tk
-        variables on the main thread and closes over plain values, because
-        reading a Tk variable from another thread is not safe.
+        ``work`` must not touch Tk, and must hold nothing of a window: every
+        caller reads its Tk variables (and anything made from them, such as
+        _game_folders_for) on the main thread and closes over plain values.
+        A Tk call from another thread can abort the whole patcher (a Tcl
+        panic), and a cancelled read carries on after the window has gone
+        (src/vv_tk_inbox.py).  Its value or its error comes back through a
+        queue, which only this main thread reads.
 
         Pumping the event loop here is what keeps the window painting and the
         progress bar moving, which is the whole point: the same call made
@@ -2340,22 +2346,23 @@ class App(tk.Tk):
         # close handler for the duration and restore it afterwards.
         previous_close = self.protocol("WM_DELETE_WINDOW")
         self.protocol("WM_DELETE_WINDOW", lambda: None)
-        outcome: dict = {}
+        outcome: queue.SimpleQueue = queue.SimpleQueue()
 
-        def run() -> None:
+        def run() -> None:                  # the worker: never touches Tk
             try:
-                outcome["value"] = work()
+                outcome.put(("value", work()))
             except BaseException as exc:  # re-raised on the main thread below
-                outcome["error"] = exc
+                outcome.put(("error", exc))
 
-        worker = threading.Thread(target=run, daemon=True)
-        worker.start()
+        threading.Thread(target=run, daemon=True).start()
+        ended = None
         try:
-            while worker.is_alive() and not state["cancelled"]:
-                self.update()
-                time.sleep(WAIT_POLL_SECONDS)
-            if not state["cancelled"]:
-                worker.join()
+            while ended is None and not state["cancelled"]:
+                try:
+                    ended = outcome.get_nowait()
+                except queue.Empty:
+                    self.update()
+                    time.sleep(WAIT_POLL_SECONDS)
         finally:
             wait.close()
             self.protocol("WM_DELETE_WINDOW", self._close)
@@ -2363,9 +2370,10 @@ class App(tk.Tk):
             if held is not None and held is not self:
                 _regrab(held)               # the dialog that started the work is modal again
             raise WaitCancelled()
-        if "error" in outcome:
-            raise outcome["error"]
-        return outcome["value"]
+        kind, value = ended
+        if kind == "error":
+            raise value
+        return value
 
     def report_callback_exception(self, exc, val, tb) -> None:
         """An error no handler caught, from a button or a "Please wait" worker: shown, never silent (the
@@ -5775,26 +5783,25 @@ class App(tk.Tk):
             show(cache[images])
             return
 
-        done: dict = {}
+        made_queue: queue.SimpleQueue = queue.SimpleQueue()
 
-        def make() -> None:                     # the worker: no Tk call here
+        def make() -> None:                     # the worker: plain values in, the queue out, no Tk call here
             try:
                 made = vv_skin_tone_preview.preview(game, images, zoom=1)
-                done["data"] = (base64.b64encode(made.image.to_png()).decode("ascii"), made.rows, made.names,
-                                made.background)
+                data = (base64.b64encode(made.image.to_png()).decode("ascii"), made.rows, made.names,
+                        made.background)
             except Exception:                   # noqa: BLE001 -- no preview, never a failed window
-                done["data"] = None
+                data = None
+            made_queue.put(("done", data))
 
-        def wait() -> None:                     # the window's own thread looks until it is made
-            if "data" not in done:
-                if holder.winfo_exists():
-                    holder.after(150, wait)
-                return
-            cache[images] = done["data"]
-            show(done["data"])
+        def made(_kind: str, data) -> bool:     # the window's own thread, once it is made
+            cache[images] = data
+            show(data)
+            return True
 
         threading.Thread(target=make, daemon=True).start()
-        holder.after(150, wait)
+        # Stopped, its pending look cancelled, if the guide closes first.
+        vv_tk_inbox.Inbox(holder, made_queue, made, 150).start()
 
     def _folder_link(self, parent, text: str, command):
         """A clickable, underlined link label.
@@ -7080,13 +7087,15 @@ class App(tk.Tk):
 
     def _check_logs(self, parent, folder: Path, number: int, info) -> None:
         """Run the read-only checker off the main thread and show its report."""
+        # Read here, on the main thread (the game folders come from Tk variables): the worker holds plain values.
+        game_folders, numbering_report = self._game_folders_for(folder), self._numbering_report
         try:
             result = self._run_with_wait(
                 "Checking the logs…\n\nNothing is changed.",
-                lambda: vv_log_tools.check_logs(folder, info.slot, number, self._game_folders_for(folder)),
+                lambda: vv_log_tools.check_logs(folder, info.slot, number, game_folders),
             )
             numbering_lines = self._run_with_wait("Checking the names…\n\nNothing is changed.",
-                                                  lambda: self._numbering_report(folder, number, info.slot))
+                                                  lambda: numbering_report(folder, number, info.slot))
         except (vv_log_tools.LogToolError, OSError) as exc:
             _regrab(parent)
             self.status_var.set("Check Saves & Logs: the logs could not be checked.")
@@ -7201,9 +7210,11 @@ class App(tk.Tk):
         # Number villagers who share a name automatically (src/vv_number_names.py): the village's setting,
         # what the player ticks, and the namesakes numbering leaves as they are (and why).
         numbers: dict = {"auto": True, "notes": [], "changed": False}
+        # Read here, on the main thread (the game folders come from Tk variables): the worker holds plain values.
+        game_folders = self._game_folders_for(folder)
 
         def survey():
-            checked = vv_log_tools.check_logs(folder, info.slot, number, self._game_folders_for(folder))
+            checked = vv_log_tools.check_logs(folder, info.slot, number, game_folders)
             try:
                 history["plan"] = vv_history_revision.plan(folder, number, info.slot)
             except (vv_log_tools.LogToolError, ValueError, OSError, struct.error) as exc:
@@ -7284,8 +7295,7 @@ class App(tk.Tk):
                 # Heathen Tribe Expansion and Evolution's top-up offer (src/vv5_heathen_top_up.py; the owner,
                 # 2026-12-04): only with the row installed and its tribe size on, never ticked for the player.
                 try:
-                    skills["heathen_top_up"] = vv5_heathen_top_up.survey(
-                        folder, info.slot, self._game_folders_for(folder))
+                    skills["heathen_top_up"] = vv5_heathen_top_up.survey(folder, info.slot, game_folders)
                 except (vv_last_names.LastNamesError, vv_log_tools.LogToolError, ValueError, OSError,
                         struct.error) as exc:
                     skills["heathen_ages_note"] = (skills.get("heathen_ages_note", "") + " "
@@ -7293,8 +7303,7 @@ class App(tk.Tk):
                                                    f"be read ({exc}).").strip()
                 # The unsolved puzzles' Heathens (src/vv5_heathen_puzzles.py; the owner, 2026-12-05).
                 try:
-                    skills["heathen_puzzles"] = vv5_heathen_puzzles.survey(
-                        folder, info.slot, self._game_folders_for(folder))
+                    skills["heathen_puzzles"] = vv5_heathen_puzzles.survey(folder, info.slot, game_folders)
                 except (vv_last_names.LastNamesError, vv_log_tools.LogToolError, ValueError, OSError,
                         struct.error) as exc:
                     skills["heathen_ages_note"] = (skills.get("heathen_ages_note", "") + " "
@@ -7325,7 +7334,7 @@ class App(tk.Tk):
             # could not be.
             kinds = checked.kinds
             if kinds is None:
-                kinds = vv_log_additions.plan(folder, number, info.slot, self._game_folders_for(folder))
+                kinds = vv_log_additions.plan(folder, number, info.slot, game_folders)
             return (checked, sum(len(f.fixes) for f in old), kinds,
                     cuts, unpaused, speed, misnumbered, graves, lost)
 
@@ -7354,13 +7363,14 @@ class App(tk.Tk):
         if picked is None:
             return
         rearm, chosen, answers, names, numbering, restore_cuts, to_pause, speed_choice, grave_fixes = picked
+        repair_folders = self._game_folders_for(folder)    # as they are now, read on the main thread
         try:
             result = self._run_with_wait(
                 "Repairing the logs…\n\nThe save folder is backed up first.",
                 lambda: vv_log_tools.approve_repair(folder, number, info.slot, chosen=chosen,
                                                     answers=answers, kinds=kinds, rearm=rearm,
                                                     answered_changes=answered_state,
-                                                    game_folders=self._game_folders_for(folder)),
+                                                    game_folders=repair_folders),
             )
         except (vv_log_tools.LogToolError, vv_save_backup.BackupError, OSError) as exc:
             # Markers may already be cleared when a later step fails; the
