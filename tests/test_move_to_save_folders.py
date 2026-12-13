@@ -19,10 +19,12 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "tests"))
 
 import vv_log_tools as tools  # noqa: E402
 import vv_move_to_save_folders as mv  # noqa: E402
 import vv_save_layout as layout  # noqa: E402
+from short_temp import short_spelling  # noqa: E402
 
 LOGS, DATA, SAVES, TREES = layout.LOGS, layout.DATA, layout.SAVES, layout.TREES
 COPIES = f"{DATA}\\{layout.COPIES}"
@@ -132,7 +134,9 @@ class Scene:
 class MoveToSaveFoldersTest(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
-        self.root = Path(self._tmp.name)
+        # The shortest spelling of the same folder: under a long TEMP the save's own folder would not
+        # fit (vv_save_layout._fits) and nothing would move (tests/short_temp.py).
+        self.root = Path(short_spelling(self._tmp.name))
 
     def tearDown(self) -> None:
         self._tmp.cleanup()
