@@ -1,0 +1,65 @@
+{
+ "about": "Written by .github/workflows/translation-record.yml (scripts/translation_submissions.py record): every translation file here that passed the VirusTotal scan and the validator. The patcher's Download from GitHub... refuses any file whose SHA-256 is not listed clean.",
+ "files": {
+  "vv1/fr.tsv": {
+   "changed": "2026-12-10T04:42:09-06:00",
+   "code": "fr",
+   "engines": 73,
+   "game": "vv1",
+   "language": "(TEST) - French AI Translation",
+   "scanned": "2026-12-13T16:09:25Z",
+   "sha256": "1bef13180e6fec240c32152ece0a5d8b508ba3049e17e7bf0ba7633488ef66a3",
+   "test": true,
+   "translator": "(TEST) AI translation",
+   "verdict": "clean"
+  },
+  "vv2/fr.tsv": {
+   "changed": "2026-12-10T04:42:09-06:00",
+   "code": "fr",
+   "engines": 73,
+   "game": "vv2",
+   "language": "(TEST) - French AI Translation",
+   "scanned": "2026-12-13T16:09:25Z",
+   "sha256": "e204cf5f4ed6d248dc33775f9608d45c4f16258c176cd36f60366e2671674d5b",
+   "test": true,
+   "translator": "(TEST) AI translation",
+   "verdict": "clean"
+  },
+  "vv3/fr.tsv": {
+   "changed": "2026-12-10T04:42:09-06:00",
+   "code": "fr",
+   "engines": 73,
+   "game": "vv3",
+   "language": "(TEST) - French AI Translation",
+   "scanned": "2026-12-13T16:09:25Z",
+   "sha256": "f385305f32a5bbccb613df86c879946664346421adc0ce225f15f616b005ed20",
+   "test": true,
+   "translator": "(TEST) AI translation",
+   "verdict": "clean"
+  },
+  "vv4/fr.tsv": {
+   "changed": "2026-12-10T04:42:09-06:00",
+   "code": "fr",
+   "engines": 73,
+   "game": "vv4",
+   "language": "(TEST) - French AI Translation",
+   "scanned": "2026-12-13T16:09:25Z",
+   "sha256": "3a601ad83c1991486d15b0083100ea8c7b64ecc9ec11de4782b7c9c13b124198",
+   "test": true,
+   "translator": "(TEST) AI translation",
+   "verdict": "clean"
+  },
+  "vv5/fr.tsv": {
+   "changed": "2026-12-10T04:42:09-06:00",
+   "code": "fr",
+   "engines": 73,
+   "game": "vv5",
+   "language": "(TEST) - French AI Translation",
+   "scanned": "2026-12-13T16:09:25Z",
+   "sha256": "7547afaaf553f62ae6608e81f423fa5d433eeba313c5c80f326f9009ea085f17",
+   "test": true,
+   "translator": "(TEST) AI translation",
+   "verdict": "clean"
+  }
+ }
+}
