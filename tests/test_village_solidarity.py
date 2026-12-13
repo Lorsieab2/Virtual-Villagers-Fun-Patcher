@@ -112,6 +112,26 @@ class TheRules(unittest.TestCase):
         self.assertIsNone(scores.tag_for_text("She picks up a stone."))
 
 
+class TheShrunkCounterReachesHd(unittest.TestCase):
+    """The counter shrunk to fit is drawn with SDL directly (not the game's hooked imports), so HD Graphics would
+    never see it: sol_draw_scaled tells Sharp Picture's renderer through its VvfpHdOffscreen export -- the fill, the
+    scaled blit and the free (before SDL frees the surface) -- when that DLL is loaded (Codex on #995)."""
+
+    def test_the_offscreen_calls(self) -> None:
+        source = (NATIVE / "vvfp_village_solidarity.c").read_text(encoding="utf-8")
+        self.assertIn('GetModuleHandleW(L"VVFP Sharp Picture.dll")', source)
+        self.assertIn('GetProcAddress(sharp, "VvfpHdOffscreen")', source)
+        self.assertNotIn("LoadLibrary", source[source.index("static sol_hd_offscreen_fn sol_hd_offscreen("):])
+        body = source[source.index("static void sol_draw_scaled("):]
+        body = body[:body.index("\n}\n")]
+        fill, blit, free = body.index("hd(1, surface"), body.index("hd(2, surface, target"), body.index("hd(3, surface")
+        self.assertLess(body.index("g_sdl.fill("), fill)
+        self.assertLess(fill, body.index("((sol_line_fn)(UINT_PTR)draw)(wrapper, NULL, text, centred ? 2"))
+        self.assertLess(body.index("g_sdl.blit_scaled("), blit)
+        self.assertLess(blit, free)
+        self.assertLess(free, body.index("g_sdl.release(surface);"))
+
+
 @unittest.skipUnless(CL.is_file(), "the 32-bit MSVC toolchain is not installed")
 class TheCompanionAgainstRealFiles(unittest.TestCase):
     def test_the_harness_passes(self) -> None:

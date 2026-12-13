@@ -77,10 +77,16 @@ results on the pull request:
 To accept: **merge** the pull request, or add the **accept-translation** label to it. The label runs both
 checks again; if they pass the workflow merges the pull request itself and records the files; if not it
 removes the label and comments why. After any merge into the default branch, `translation-record.yml` scans
-the folder's files again where needed and writes **`translations/manifest.json`** (each clean, valid file's
+the folder's files again where needed and regenerates **`translations/manifest.json`** (each clean, valid file's
 SHA-256, scan date, verdict, language, code and credit). **Download from GitHub... offers only files listed
 clean there, and refuses a download whose SHA-256 is not the one listed.** A file you merge that is flagged is
 left out of the manifest (the run names it): delete it.
+
+`translation-record.yml` pushes nothing (the branch ruleset refuses the workflow's own pushes): it fails when
+the regenerated manifest differs from the committed one, and keeps the regenerated file as the run's
+`translation-manifest` artifact. Commit that file as `translations/manifest.json` through a pull request, or
+run `VT_API_KEY=<key> python -I scripts/translation_submissions.py record` in a full clone and commit the
+result. You can also start the workflow by hand (Actions, translation-record, Run workflow).
 
 Why `pull_request_target`: a pull request from a fork gets no secrets under the plain `pull_request` event, so
 every outside submission would fail as "not scanned". `translation-pr.yml` therefore runs as

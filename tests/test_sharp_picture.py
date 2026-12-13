@@ -225,6 +225,13 @@ class TheSettings(unittest.TestCase):
                          ["vv1_sharp_picture", "vv4_sharp_picture"])
         self.assertEqual(gui.App._upscaling_fit_only_ids(fake, [], "vv4"), ["vv4_sharp_picture"])
         self.assertEqual(gui.App._upscaling_fit_only_ids(fake, [], "vv3"), [])
+        # HD Graphics on (2x or 4x) ships the companion too, with Picture size Off and the filter off
+        fake.upscaling_fit_vars["vv1"].set("off")
+        self.assertEqual(gui.App._upscaling_fit_only_ids(fake, [], "vv1"), [])
+        fake.picture_hd_vars = {"vv1": Var(4)}
+        self.assertEqual(gui.App._upscaling_fit_only_ids(fake, [], "vv1"), ["vv1_sharp_picture"])
+        del fake.picture_hd_vars
+        fake.upscaling_fit_vars["vv1"].set("stretch")
         gui.App._picture_styles_changed(fake)
         self.assertEqual(patcher.sharp_picture_ini_text("vv1"), (
             b"; Written by the patcher for Sharp Full Screen Picture (the Picture tab).\r\n[Sharp Picture]\r\n"
@@ -459,14 +466,15 @@ class TheDll(unittest.TestCase):
     def test_exports_and_imports(self) -> None:
         pe = pefile.PE(str(DLL))
         self.assertEqual({s.name.decode() for s in pe.DIRECTORY_ENTRY_EXPORT.symbols if s.name},
-                         {"VvfpStartup", "VvfpSharpPictureInstalled", "VvfpSharpPictureRect"})
+                         {"VvfpStartup", "VvfpSharpPictureInstalled", "VvfpSharpPictureRect", "VvfpHdOffscreen"})
         self.assertLessEqual({e.dll.decode().upper() for e in pe.DIRECTORY_ENTRY_IMPORT},
                              {"KERNEL32.DLL", "USER32.DLL", "GDI32.DLL"})
         if TEST_DLL.is_file():
             test = pefile.PE(str(TEST_DLL))
             self.assertEqual({s.name.decode() for s in test.DIRECTORY_ENTRY_EXPORT.symbols if s.name},
                              {"VvfpStartup", "VvfpSharpPictureInstalled", "VvfpSharpPictureRect",
-                              "VvfpSharpPictureTestPicture", "VvfpSharpPictureTestUseModule"})
+                              "VvfpHdOffscreen", "VvfpSharpPictureTestPicture", "VvfpSharpPictureTestUseModule",
+                              "VvfpSharpPictureTestHd", "VvfpSharpPictureTestDocuments"})
 
     def test_the_source(self) -> None:
         text = SOURCE.read_text(encoding="utf-8")
