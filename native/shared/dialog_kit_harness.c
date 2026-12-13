@@ -12,7 +12,14 @@
      made as large as the screen's work area (a maximised window), every
      shown control is inside the window, no two shown controls that did
      not overlap overlap, lists and text grow, and back at the template's
-     size every control is where it was.
+     size every control is where it was.  A template larger than the work
+     area opens cut to it (scroll_both.h): that is its opening size, and
+     there the bar that way is live instead of grayed.
+   * on a smaller screen (a work area 816 and 600 pixels tall, made up for
+     scroll_both.h, where this screen's is taller): a dialog taller than it
+     opens as tall as the work area and wholly inside it, title bar too,
+     with the vertical bar live and the last control reachable; one that
+     fits opens exactly as it does here.
 
    Then the kit's wrapping lists and villager sorting on real controls:
    a long entry gets more than one line's height, and sorting a list and a
@@ -27,19 +34,37 @@
    given back to a control scrolled out of view) and a mouse click on a
    control keep the scroll position where it was.
 
-   Prints one line per check that fails, "focus: N checks" and "dialogs N,
+   Prints one line per check that fails, "focus: N checks", "small screens:
+   N checks" and "dialogs N,
    failures F"; exits with F. */
 #include <windows.h>
 #include <stdio.h>
 #include <string.h>
 
+/* A smaller screen, made up: while harness_work_height is not 0, scroll_both.h (and only it) sees the
+   monitor's work area cut to that height, so every PC checks how a dialog taller than a small screen opens. */
+static int harness_work_height;
+static BOOL WINAPI harness_monitor_info(HMONITOR monitor, LPMONITORINFO info) {
+    BOOL ok = GetMonitorInfoW(monitor, info);
+    if (ok && harness_work_height > 0) {
+        info->rcWork.bottom = info->rcWork.top + harness_work_height;
+    }
+    return ok;
+}
+#define GetMonitorInfoW harness_monitor_info
 #include "vvfp_dialog_kit.h"
+#undef GetMonitorInfoW
 /* The DLLs are loaded as resource files only (no code of theirs runs), but every harness that
    loads a companion points the process at a throwaway Documents first. */
 #include "harness_redirect_documents.h"
 
 static int failures;
 static int dialogs;
+static int small_checks;
+/* the dialog being checked opened cut to the work area that way: there the content is past the edge (the bar
+   is live and reaches it) at the opening size */
+static int clamped_w;
+static int clamped_h;
 
 static void fail(const char *dll, int id, const char *what) {
     printf("FAIL %s dialog %d: %s\n", dll, id, what);
@@ -112,8 +137,8 @@ static void check_layout(const char *dll, int id, HWND dialog, const child_rect 
         if (!now[i].shown) {
             continue;
         }
-        if (now[i].rect.left < 0 || now[i].rect.top < 0 || now[i].rect.right > client.right
-            || now[i].rect.bottom > client.bottom) {
+        if (now[i].rect.left < 0 || now[i].rect.top < 0 || (now[i].rect.right > client.right && !clamped_w)
+            || (now[i].rect.bottom > client.bottom && !clamped_h)) {
             sprintf(what, "%s: control %d (%ld,%ld,%ld,%ld) outside the window (%ld x %ld)", label,
                     GetDlgCtrlID(now[i].window), now[i].rect.left, now[i].rect.top, now[i].rect.right,
                     now[i].rect.bottom, client.right, client.bottom);
@@ -160,8 +185,14 @@ static void check_bars(const char *dll, int id, HWND dialog, int want_live, cons
         sprintf(what, "%s: a scroll bar is hidden (horizontal %d, vertical %d)", label, h_shown, v_shown);
         fail(dll, id, what);
     }
-    if (!want_live && (h_live || v_live)) {
+    /* at the opening size a bar is grayed, unless the dialog was cut to the work area that way: then it is live */
+    if (!want_live && ((h_live && !clamped_w) || (v_live && !clamped_h))) {
         sprintf(what, "%s: everything fits, yet a bar is live (horizontal %d, vertical %d)", label, h_live, v_live);
+        fail(dll, id, what);
+    }
+    if (!want_live && ((clamped_w && !h_live) || (clamped_h && !v_live))) {
+        sprintf(what, "%s: cut to the work area, yet its bar is grayed (horizontal %d, vertical %d)", label, h_live,
+                v_live);
         fail(dll, id, what);
     }
 }
@@ -266,6 +297,16 @@ static void check_dialog(HMODULE module, const char *dll, int id) {
     GetWindowRect(dialog, &window);
     w = window.right - window.left;
     h = window.bottom - window.top;
+    {
+        /* a template larger than the work area opens cut to it (scroll_both.h): that is the opening size */
+        MONITORINFO monitor;
+        monitor.cbSize = sizeof monitor;
+        clamped_w = clamped_h = 0;
+        if (harness_monitor_info(MonitorFromWindow(dialog, MONITOR_DEFAULTTONEAREST), &monitor)) {
+            clamped_w = w == monitor.rcWork.right - monitor.rcWork.left;
+            clamped_h = h == monitor.rcWork.bottom - monitor.rcWork.top;
+        }
+    }
     memset(&info, 0, sizeof info);
     SendMessageA(dialog, WM_GETMINMAXINFO, 0, (LPARAM)&info);
     {
@@ -319,6 +360,74 @@ static void check_dialog(HMODULE module, const char *dll, int id) {
             || (abs(a->bottom - b->bottom) > 1 && !(before[i].flags & VK_COMBO))) {
             sprintf(what, "control %d not back in place at the template's size", GetDlgCtrlID(before[i].window));
             fail(dll, id, what);
+        }
+    }
+    DestroyWindow(dialog);
+    clamped_w = clamped_h = 0;
+}
+
+/* A dialog on a smaller screen (a work area `height` pixels tall, made up for scroll_both.h): one taller than
+   that opens as tall as the work area, wholly inside it (its title bar too), with the vertical bar live and
+   the last control reachable; one that fits opens exactly as it does on this screen. */
+static void check_small_screen(HMODULE module, const char *dll, int id, int height) {
+    HWND dialog;
+    HWND last;
+    RECT full, now, client, end;
+    MONITORINFO monitor;
+    int full_h, want_h, v_shown, v_live;
+    char what[240];
+    dialog = CreateDialogParamA(module, MAKEINTRESOURCEA(id), NULL, harness_dialog, 0);
+    if (dialog == NULL) {
+        return;
+    }
+    GetWindowRect(dialog, &full);
+    DestroyWindow(dialog);
+    harness_work_height = height;
+    dialog = CreateDialogParamA(module, MAKEINTRESOURCEA(id), NULL, harness_dialog, 0);
+    if (dialog == NULL) {
+        harness_work_height = 0;
+        return;
+    }
+    ++small_checks;
+    monitor.cbSize = sizeof monitor;
+    harness_monitor_info(MonitorFromWindow(dialog, MONITOR_DEFAULTTONEAREST), &monitor);
+    harness_work_height = 0;
+    GetWindowRect(dialog, &now);
+    full_h = full.bottom - full.top;
+    want_h = full_h < height ? full_h : height;
+    if (now.bottom - now.top != want_h) {
+        sprintf(what, "work area %d px tall: opens %ld px tall, want %d", height, now.bottom - now.top, want_h);
+        fail(dll, id, what);
+    }
+    if (full_h <= height) {
+        if (!EqualRect(&now, &full)) {
+            sprintf(what, "work area %d px tall: it fits, yet it moved or changed size", height);
+            fail(dll, id, what);
+        }
+    } else {
+        if (now.left < monitor.rcWork.left || now.top < monitor.rcWork.top || now.right > monitor.rcWork.right
+            || now.bottom > monitor.rcWork.bottom) {
+            sprintf(what, "work area %d px tall: window (%ld,%ld,%ld,%ld) not inside the work area (%ld,%ld,%ld,%ld)",
+                    height, now.left, now.top, now.right, now.bottom, monitor.rcWork.left, monitor.rcWork.top,
+                    monitor.rcWork.right, monitor.rcWork.bottom);
+            fail(dll, id, what);
+        }
+        bar_state(dialog, OBJID_VSCROLL, &v_shown, &v_live);
+        if (!v_live) {
+            sprintf(what, "work area %d px tall: cut to the work area, yet the vertical bar is not live", height);
+            fail(dll, id, what);
+        }
+        last = last_control(dialog);
+        if (last != NULL) {
+            SendMessageA(dialog, WM_VSCROLL, MAKEWPARAM(SB_BOTTOM, 0), 0);
+            GetClientRect(dialog, &client);
+            GetWindowRect(last, &end);
+            MapWindowPoints(NULL, dialog, (POINT *)&end, 2);
+            if (end.bottom > client.bottom) {
+                sprintf(what, "work area %d px tall: scrolled to the end, control %d still cut off", height,
+                        GetDlgCtrlID(last));
+                fail(dll, id, what);
+            }
         }
     }
     DestroyWindow(dialog);
@@ -748,7 +857,16 @@ int main(int argc, char **argv) {
         id_count = 0;
         EnumResourceNamesA(module, (LPCSTR)RT_DIALOG, collect, 0);
         for (i = 0; i < id_count; ++i) {
+            int s;
+            static const int SMALL[] = { 816, 600 };
+            RECT work;
             check_dialog(module, argv[a], ids[i]);
+            SystemParametersInfoA(SPI_GETWORKAREA, 0, &work, 0);
+            for (s = 0; s < 2; ++s) {
+                if (SMALL[s] < work.bottom - work.top) {   /* only smaller than this screen's own */
+                    check_small_screen(module, argv[a], ids[i], SMALL[s]);
+                }
+            }
         }
         printf("%s: %d dialogs\n", argv[a], id_count);
         check_wrapping(module, argv[a]);
@@ -756,6 +874,7 @@ int main(int argc, char **argv) {
     }
     check_focus_scrolling();
     check_sorting();
+    printf("small screens: %d checks\n", small_checks);
     printf("dialogs %d, failures %d\n", dialogs, failures);
     return failures;
 }

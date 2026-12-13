@@ -314,6 +314,23 @@ class SharedNativeHeader(unittest.TestCase):
             self.assertIn(f'"{label}")', harness)
         self.assertIn("check_focus_scrolling();", harness[harness.index("int main("):])
 
+    def test_a_window_cut_to_the_work_area_is_moved_inside_it(self):
+        attach = self.header[self.header.index("static void scroll_both_attach("):]
+        attach = attach[:attach.index("\n}\n")]
+        # cut to the work area: centered on where it opened, then wholly inside (the title bar never above the top)
+        self.assertIn("if (clamped && !(style & WS_CHILD)) {", attach)
+        for edge in ("if (x + w > work.right) {", "if (y + h > work.bottom) {", "if (x < work.left) {",
+                     "if (y < work.top) {"):
+            self.assertIn(edge, attach)
+        # a window that fits keeps its place
+        self.assertIn("UINT move = SWP_NOMOVE;", attach)
+        self.assertIn("SetWindowPos(window, NULL, x, y, w, h, move | SWP_NOZORDER", attach)
+        # and the harness checks it on every shipped dialog on two made-up smaller screens
+        harness = (ROOT / "native/shared/dialog_kit_harness.c").read_text(encoding="utf-8")
+        self.assertIn("static const int SMALL[] = { 816, 600 };", harness)
+        self.assertIn("not inside the work area", harness)
+        self.assertIn("it fits, yet it moved or changed size", harness)
+
     def test_the_dialog_kit_and_the_tech_menu_attach_it(self):
         kit = (ROOT / "native/shared/vvfp_dialog_kit.h").read_text(encoding="utf-8")
         self.assertIn('#include "scroll_both.h"', kit)

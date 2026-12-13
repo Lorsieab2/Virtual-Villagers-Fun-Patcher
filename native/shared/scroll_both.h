@@ -20,7 +20,9 @@
          its opening size, never under 240 x 160 pixels, and a window shrunk below its content scrolls;
        * grows the window by the bars' own width and height (and the sizing border), so the client area -- and
          everything the template laid out in it -- keeps its size and nothing is covered by a bar (never past the
-         monitor's work area: there the content overflows and the bars come alive);
+         monitor's work area: there the content overflows and the bars come alive, and the window -- centered on
+         where it opened as far as it can be -- is moved wholly inside the work area, so its title bar is never
+         above the top edge; a window that fits keeps its place);
        * measures the content as the union of the window's visible child controls (plus the template's own margin
          on the right and at the bottom), and scrolls the child controls with ScrollWindowEx(SW_SCROLLCHILDREN);
        * mouse wheel scrolls up and down; Shift + wheel, and a tilt wheel or a touchpad's sideways swipe
@@ -410,10 +412,11 @@ static LRESULT CALLBACK scroll_both_proc(HWND window, UINT message, WPARAM wpara
 
 /* Both bars on `window`, always shown, and (a top-level window) a sizing border; see the top of this file. */
 static void scroll_both_attach(HWND window) {
-    RECT client, outer, work;
+    RECT client, outer, work, now;
     MONITORINFO monitor;
     LONG style, added, exstyle;
-    int w, h, min_w, min_h;
+    int w, h, min_w, min_h, x, y;
+    UINT move = SWP_NOMOVE;
     if (window == NULL || GetPropW(window, SCROLL_BOTH_OLD_PROC) != NULL) {
         return;
     }
@@ -434,14 +437,39 @@ static void scroll_both_attach(HWND window) {
     AdjustWindowRectEx(&outer, (style | added) & ~SCROLL_BOTH_STYLES, FALSE, exstyle);
     w = outer.right - outer.left + GetSystemMetrics(SM_CXVSCROLL);
     h = outer.bottom - outer.top + GetSystemMetrics(SM_CYHSCROLL);
+    GetWindowRect(window, &now);
+    x = now.left;
+    y = now.top;
     monitor.cbSize = sizeof monitor;
     if (GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &monitor)) {
+        int clamped = 0;
         work = monitor.rcWork;
         if (w > work.right - work.left) {
             w = work.right - work.left;
+            clamped = 1;
         }
         if (h > work.bottom - work.top) {
             h = work.bottom - work.top;
+            clamped = 1;
+        }
+        if (clamped && !(style & WS_CHILD)) {
+            /* cut to the work area: centered on where it opened, then wholly inside the work area (a window
+               centered at its full height would start above the top edge, its title bar out of reach) */
+            x = now.left + ((now.right - now.left) - w) / 2;
+            y = now.top + ((now.bottom - now.top) - h) / 2;
+            if (x + w > work.right) {
+                x = work.right - w;
+            }
+            if (y + h > work.bottom) {
+                y = work.bottom - h;
+            }
+            if (x < work.left) {
+                x = work.left;
+            }
+            if (y < work.top) {
+                y = work.top;
+            }
+            move = 0;
         }
     }
     /* the smallest size: a third of the opening size, never under 240 x 160 (nor over the opening size) */
@@ -450,7 +478,7 @@ static void scroll_both_attach(HWND window) {
     SetPropW(window, SCROLL_BOTH_MIN, (HANDLE)(ULONG_PTR)MAKELONG(min_w, min_h));
     SetPropW(window, SCROLL_BOTH_BUSY, (HANDLE)1);
     SetWindowLongW(window, GWL_STYLE, style | added);
-    SetWindowPos(window, NULL, 0, 0, w, h, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+    SetWindowPos(window, NULL, x, y, w, h, move | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
     ShowScrollBar(window, SB_BOTH, TRUE);
     RemovePropW(window, SCROLL_BOTH_BUSY);
     scroll_both_watch_children(window);
