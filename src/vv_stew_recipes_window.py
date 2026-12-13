@@ -6,7 +6,8 @@ reads no save and no file: the pages are the games' own code, written down once.
 carries UNCONFIRMED in red, as in Game Mechanics.
 
 The window is resizable: the intro and the Close button keep their height, and each tab's page is a Text box with
-its own scroll bar that takes the rest (tests/test_window_scrollbars.py), so a page never grows the window.
+its own scroll bars, both always shown, that takes the rest (tests/test_window_scrollbars.py), so a page never grows
+the window.
 """
 from __future__ import annotations
 
@@ -14,6 +15,7 @@ import tkinter as tk
 import tkinter.font as tkfont
 from tkinter import ttk
 
+import scroll_both
 import vv_game_mechanics as gm
 import vv_stew_recipes as recipes
 import vv_tool_fonts
@@ -85,10 +87,8 @@ def open_stew_recipes(app, game: int | None = None) -> tk.Toplevel:
         notebook.add(tab, text=name)
         # The VF1 patcher's page (src/vv_tool_fonts.py), as Game Mechanics: Segoe UI 10, labels 9 bold.
         box = vv_tool_fonts.tool_text(tab, wrap="word", height=1, padx=8, pady=8, borderwidth=1, relief="solid")
-        bar = ttk.Scrollbar(tab, orient="vertical", command=box.yview)
-        box.configure(yscrollcommand=bar.set)
-        bar.pack(side="right", fill="y")
-        box.pack(side="left", fill="both", expand=True)
+        # Both bars always shown (the owner, 2026-12-12); the words wrap, so the horizontal one stays grayed.
+        scroll_both.bars(box, tab)
         box.tag_configure("unconfirmed", font=vv_tool_fonts.fonts(box)["label"], foreground=LABEL_RED)
         # A wrapped line continues under the bullet's text, not under the bullet (as Game Mechanics).
         plain = tkfont.nametofont(box.cget("font"))

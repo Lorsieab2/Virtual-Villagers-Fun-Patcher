@@ -11,7 +11,8 @@ an event that passes every check (vv_cie_graph.validate); an event with problems
 than any old .cieg, so the game's picker never lists it until it is fixed.  Delete sends both files to the Recycle Bin
 (never a hard delete) after asking.
 
-The window is one fixed-size, resizable window: never a tall page (the patcher's page-height guard).  Left, the event
+The window is one resizable window: never a tall page (the patcher's page-height guard).  Every scrolling area in it
+shows both scroll bars, always (the owner, 2026-12-12), and the controls along the top scroll sideways.  Left, the event
 as a tree (the start, its buttons, every part, the ways on with their weights and conditions; a part reached twice is
 shown once and linked after).  Right, the part chosen: its text with an Insert menu for the placeholders, its variants,
 new popup or continued, its ways on, its changes (only the ones every game it is made for can do; the risky ones
@@ -33,9 +34,10 @@ import tkinter.font as tkfont
 from dataclasses import dataclass, field
 from fractions import Fraction
 from pathlib import Path
-from tkinter import filedialog, messagebox, simpledialog, ttk
+from tkinter import filedialog, messagebox, ttk
 
 import patcher_files
+import scroll_both
 import vv_cie_graph as cg
 import vv_save_backup
 import vv_tool_fonts
@@ -880,7 +882,7 @@ def read_event(path: Path) -> dict:
 ASK_YES_NO = messagebox.askyesno
 SHOW_INFO = messagebox.showinfo
 SHOW_ERROR = messagebox.showerror
-ASK_STRING = simpledialog.askstring
+ASK_STRING = scroll_both.ask_string            # a question box with both scroll bars (the owner, 2026-12-12)
 ASK_OPEN = filedialog.askopenfilename
 ASK_SAVE = filedialog.asksaveasfilename
 RECYCLE_SHELL = None
@@ -931,7 +933,14 @@ class Library:
 
         outer = ttk.Frame(window, padding=10)
         outer.pack(fill="both", expand=True)
-        self._build_top(outer)
+        # The intro, pickers and the long row of buttons scroll sideways in a strip of their own height (both bars
+        # always shown, the owner 2026-12-12), so none of them is cut off when the window is narrowed.
+        header = scroll_both.ScrollFrame(outer)
+        header.pack(fill="x")
+        header.inner.bind("<Configure>", lambda _e: header.canvas.configure(height=header.inner.winfo_reqheight()),
+                          add="+")
+        self.header = header
+        self._build_top(header.inner)
         self._build_bottom(outer)
         panes = ttk.PanedWindow(outer, orient="horizontal")
         panes.pack(fill="both", expand=True, pady=(6, 0))
@@ -963,7 +972,8 @@ class Library:
         top.pack(fill="x")
         intro = ttk.Label(top, text=INTRO, justify="left", wraplength=MIN_WIDTH - 60)
         intro.grid(row=0, column=0, columnspan=6, sticky="w", pady=(0, 6))
-        top.bind("<Configure>", lambda e: intro.configure(wraplength=max(300, e.width - 8)), add="+")
+        # Wrapped to the strip's visible width (its canvas), never to the page it widens.
+        self.header.canvas.bind("<Configure>", lambda e: intro.configure(wraplength=max(300, e.width - 8)), add="+")
         ttk.Label(top, text="Game:").grid(row=1, column=0, sticky="w")
         self.game_box = ttk.Combobox(top, state="readonly", width=22,
                                      values=[cg.GAMES[n].name for n in self.game_numbers])
@@ -1023,7 +1033,7 @@ class Library:
         holder = ttk.Frame(left)
         holder.pack(fill="both", expand=True, pady=(4, 0))
         self.tree = ttk.Treeview(holder, show="tree", selectmode="browse", style="CIE.Treeview")
-        bar = ttk.Scrollbar(holder, orient="vertical", command=self.tree.yview)
+        bar = scroll_both.AlwaysScrollbar(holder, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=bar.set)
         bar.pack(side="right", fill="y")
         self.tree.pack(side="left", fill="both", expand=True)
@@ -1070,8 +1080,10 @@ class Library:
         self.puzzle_game = ttk.Combobox(pick, state="readonly", width=26)
         self.puzzle_game.grid(row=0, column=0, sticky="nw", padx=(0, 8))
         self.puzzle_game.bind("<<ComboboxSelected>>", lambda _e: self._show_puzzles())
-        self.puzzle_list = tk.Listbox(pick, selectmode="multiple", height=8, width=48, exportselection=False)
-        self.puzzle_list.grid(row=0, column=1, sticky="w")
+        # Both bars always shown (the owner, 2026-12-12): a game with more puzzles, or longer names, scrolls.
+        puzzles, self.puzzle_list = scroll_both.scrolled(pick, tk.Listbox, selectmode="multiple", height=8, width=48,
+                                                         exportselection=False)
+        puzzles.grid(row=0, column=1, sticky="w")
         self.puzzle_list.bind("<<ListboxSelect>>", lambda _e: self._puzzles_changed())
         self.puzzle_note = ttk.Label(page, justify="left", wraplength=500, text="")
         self.puzzle_note.grid(row=11, column=0, columnspan=3, sticky="w")
@@ -1145,10 +1157,11 @@ class Library:
         holder.pack(fill="x", pady=(6, 0))
         box = vv_tool_fonts.tool_text(holder, wrap="word", height=9, width=60, padx=6, pady=6, borderwidth=1,
                                       relief="solid", undo=True)
-        bar = ttk.Scrollbar(holder, orient="vertical", command=box.yview)
+        bar = scroll_both.AlwaysScrollbar(holder, orient="vertical", command=box.yview)
         box.configure(yscrollcommand=bar.set, spacing3=vv_tool_fonts.LINE_GAP)
         bar.pack(side="right", fill="y")
         box.pack(side="left", fill="both", expand=True)
+        horizontal_bar(box)                         # always shown; grayed, as the words wrap
         box.bind("<<Modified>>", self._text_modified)
         self.text_box = box
         self.chars_label = ttk.Label(page, text="")
@@ -1179,7 +1192,7 @@ class Library:
                                   ("if", "Only if", 190), ("else", "Otherwise", 110)):
             self.children_table.heading(col, text=words)
             self.children_table.column(col, width=width, stretch=col in ("if",))
-        bar = ttk.Scrollbar(holder, orient="vertical", command=self.children_table.yview)
+        bar = scroll_both.AlwaysScrollbar(holder, orient="vertical", command=self.children_table.yview)
         self.children_table.configure(yscrollcommand=bar.set)
         bar.pack(side="right", fill="y")
         self.children_table.pack(side="left", fill="x", expand=True)
@@ -1304,7 +1317,7 @@ class Library:
                                   ("sex", "Man or woman", 140), ("age", "Youngest age", 90)):
             self.roles_table.heading(col, text=words)
             self.roles_table.column(col, width=width)
-        bar = ttk.Scrollbar(holder, orient="vertical", command=self.roles_table.yview)
+        bar = scroll_both.AlwaysScrollbar(holder, orient="vertical", command=self.roles_table.yview)
         self.roles_table.configure(yscrollcommand=bar.set)
         bar.pack(side="right", fill="y")
         self.roles_table.pack(side="left", fill="x", expand=True)
@@ -1350,7 +1363,7 @@ class Library:
         for col, words, width in (("text", "Item", 260), ("weight", "Weight", 60), ("if", "Only if", 160)):
             self.items_table.heading(col, text=words)
             self.items_table.column(col, width=width, stretch=col == "text")
-        bar = ttk.Scrollbar(holder, orient="vertical", command=self.items_table.yview)
+        bar = scroll_both.AlwaysScrollbar(holder, orient="vertical", command=self.items_table.yview)
         self.items_table.configure(yscrollcommand=bar.set)
         bar.pack(side="right", fill="y")
         self.items_table.pack(side="left", fill="x", expand=True)
@@ -1604,10 +1617,11 @@ class Library:
         holder.pack(fill="x", pady=(4, 0))
         problems = vv_tool_fonts.tool_text(holder, wrap="word", height=8, width=60, padx=6, pady=6, borderwidth=1,
                                            relief="solid", cursor="hand2")
-        bar = ttk.Scrollbar(holder, orient="vertical", command=problems.yview)
+        bar = scroll_both.AlwaysScrollbar(holder, orient="vertical", command=problems.yview)
         problems.configure(yscrollcommand=bar.set, spacing3=vv_tool_fonts.LINE_GAP, state="disabled")
         bar.pack(side="right", fill="y")
         problems.pack(side="left", fill="both", expand=True)
+        horizontal_bar(problems)                    # always shown; grayed, as the words wrap
         self.problem_box = problems
 
         ttk.Label(page, text="The chances of every outcome", font=self.fonts["heading"]).pack(anchor="w",
@@ -1625,7 +1639,7 @@ class Library:
         holder.pack(fill="x", pady=(4, 0))
         table = vv_tool_fonts.tool_text(holder, wrap="none", height=18, width=60, padx=6, pady=6, borderwidth=1,
                                         relief="solid")
-        bar = ttk.Scrollbar(holder, orient="vertical", command=table.yview)
+        bar = scroll_both.AlwaysScrollbar(holder, orient="vertical", command=table.yview)
         table.configure(yscrollcommand=bar.set, spacing3=vv_tool_fonts.LINE_GAP, state="disabled",
                         font=("Consolas", 10))
         bar.pack(side="right", fill="y")

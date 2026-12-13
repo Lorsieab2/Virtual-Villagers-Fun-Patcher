@@ -942,6 +942,8 @@ FILES = [
     "src/vv_tool_fonts.py",
     # The horizontal scroll bars every window's scrolling areas share.
     "src/vv_scrollbars.py",
+    # Both scroll bars, always shown, on every window (the owner, 2026-12-12; shared with VF and FP).
+    "src/scroll_both.py",
     "src/vv_game_mechanics.py",
     "src/vv_game_mechanics_vv1.py",
     "src/vv_game_mechanics_vv2.py",

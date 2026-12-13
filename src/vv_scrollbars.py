@@ -1,51 +1,45 @@
 """Sideways scroll bars for the patcher's windows (the owner, 2026-11-11: "i wanted the
-sideways scrolling and vertical scrolling everywhere in the patcher").
+sideways scrolling and vertical scrolling everywhere in the patcher"; 2026-12-12: "I hope all
+windows that use the windows dialogs have scroll bars, horizontal and vertical too. regardless
+if they need it").
 
 Every scrolling area already has its vertical bar. horizontal_bar() gives one a horizontal bar
-under it as well. The bar shows only while the content is wider than its box, so a window whose
-content fits looks exactly as it did before; it appears as soon as something is cut off at the
-side, and Shift + the mouse wheel scrolls the same way. scrolled_listbox() makes a list (the
-tribe pickers) with both bars, each shown only while needed.
+under it as well. Both are always on screen (scroll_both.AlwaysScrollbar): grayed while the
+content fits that way, live as soon as something is cut off, and Shift + the mouse wheel
+scrolls sideways. scrolled_listbox() makes a list (the tribe pickers) with both bars.
 """
 from __future__ import annotations
 
 import tkinter as tk
-from tkinter import ttk
+from tkinter import ttk  # noqa: F401 (kept for importers)
 
-SHIFT = 0x0001                                  # the Shift bit of a Tk event's state
-
-
-def shifted(event) -> bool:
-    """True when Shift is held: the wheel then scrolls sideways."""
-    try:
-        return bool(int(event.state) & SHIFT)
-    except (AttributeError, TypeError, ValueError):
-        return False
+from scroll_both import SHIFT, AlwaysScrollbar, shifted  # noqa: F401 (SHIFT, shifted: used by importers)
 
 
-class AutoScrollbar(ttk.Scrollbar):
-    """A scroll bar (horizontal unless told otherwise) that is on screen only while there is
-    something to scroll."""
+class AutoScrollbar(AlwaysScrollbar):
+    """A scroll bar (horizontal unless told otherwise), always on screen once placed (place_now):
+    grayed while there is nothing to scroll, never taken away (the owner, 2026-12-12). `hide` is
+    kept for the callers' signatures and is not used."""
 
     def __init__(self, master, show, hide, orient: str = "horizontal", **options) -> None:
         super().__init__(master, orient=orient, **options)
         self._show, self._hide = show, hide
         self.shown = False
 
-    def set(self, first, last) -> None:                          # noqa: A003 (Tk's name)
-        needed = float(first) > 0.0 or float(last) < 1.0
-        if needed != self.shown:
-            self.shown = needed
+    def place_now(self) -> None:
+        """Puts the bar on screen (once), grayed until there is something to scroll."""
+        if not self.shown:
+            self.shown = True
             try:
-                (self._show if needed else self._hide)(self)
+                self._show(self)
+                self.set(0.0, 1.0)
             except tk.TclError:
                 pass                                            # the window is closing
-        super().set(first, last)
 
 
 def horizontal_bar(widget: tk.Widget) -> AutoScrollbar:
     """A horizontal scroll bar for an already placed Text, Canvas, Listbox or Treeview, put
-    straight under it in the same container (pack or grid). It shows only while needed."""
+    straight under it in the same container (pack or grid), always shown."""
     manager = widget.winfo_manager()
     if manager == "pack":
         info = widget.pack_info()
@@ -71,12 +65,13 @@ def horizontal_bar(widget: tk.Widget) -> AutoScrollbar:
 
     bar = AutoScrollbar(widget.master, show, hide, command=widget.xview)
     widget.configure(xscrollcommand=bar.set)
+    bar.place_now()
     return bar
 
 
 def scrolled_listbox(parent, **options) -> tuple[ttk.Frame, tk.Listbox]:
     """A Listbox in a frame of its own (placed by the caller), with a vertical and a horizontal
-    scroll bar, each shown only while the list is taller or wider than its box."""
+    scroll bar, both always shown."""
     holder = ttk.Frame(parent)
     listbox = tk.Listbox(holder, **options)
     listbox.pack(side="left", fill="both", expand=True)
@@ -87,6 +82,7 @@ def scrolled_listbox(parent, **options) -> tuple[ttk.Frame, tk.Listbox]:
     bar = AutoScrollbar(holder, show, lambda bar: bar.pack_forget(), orient="vertical",
                         command=listbox.yview)
     listbox.configure(yscrollcommand=bar.set)
+    bar.place_now()
     horizontal_bar(listbox)
     return holder, listbox
 

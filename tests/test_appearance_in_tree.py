@@ -153,7 +153,7 @@ class TheEditorAsks(unittest.TestCase):
                         "a newer change asks again")
         self.assertIn("self.history.clear()", follow, "no undo step brings the old keys back (Codex, #558)")
         ask = self.SOURCE[self.SOURCE.index("    def _ask_looks("):self.SOURCE.index("    def _update_from_game(")]
-        self.assertIn('bar = ttk.Scrollbar(box, orient="vertical", command=canvas.yview)', ask, "a whole village scrolls")
+        self.assertIn('bar = scroll_both.AlwaysScrollbar(box, orient="vertical", command=canvas.yview)', ask, "a whole village scrolls")
         for caller in ("        self._build()\n        self._follow_looks()",
                        "        self.selected = []\n        self._follow_looks()\n        self.redraw()",
                        "        self.page = 0\n        self._follow_looks()"):

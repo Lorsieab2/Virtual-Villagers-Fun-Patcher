@@ -125,6 +125,112 @@ static void check_layout(const char *dll, int id, HWND dialog, const child_rect 
     }
 }
 
+/* ---- the always-on scroll bars (scroll_both.h) ----------------------------- */
+
+/* Whether `which` (OBJID_HSCROLL / OBJID_VSCROLL) is on screen, and whether it is live. */
+static void bar_state(HWND dialog, LONG which, int *shown, int *live) {
+    SCROLLBARINFO info;
+    info.cbSize = sizeof info;
+    *shown = 0;
+    *live = 0;
+    if (GetScrollBarInfo(dialog, which, &info)) {
+        *shown = !(info.rgstate[0] & STATE_SYSTEM_INVISIBLE);
+        *live = *shown && !(info.rgstate[0] & STATE_SYSTEM_UNAVAILABLE);
+    }
+}
+
+static void check_bars(const char *dll, int id, HWND dialog, int want_live, const char *label) {
+    char what[200];
+    int h_shown, h_live, v_shown, v_live;
+    LONG style = GetWindowLongA(dialog, GWL_STYLE);
+    if ((style & (WS_HSCROLL | WS_VSCROLL)) != (WS_HSCROLL | WS_VSCROLL)) {
+        sprintf(what, "%s: not both WS_HSCROLL and WS_VSCROLL", label);
+        fail(dll, id, what);
+    }
+    bar_state(dialog, OBJID_HSCROLL, &h_shown, &h_live);
+    bar_state(dialog, OBJID_VSCROLL, &v_shown, &v_live);
+    if (!h_shown || !v_shown) {
+        sprintf(what, "%s: a scroll bar is hidden (horizontal %d, vertical %d)", label, h_shown, v_shown);
+        fail(dll, id, what);
+    }
+    if (!want_live && (h_live || v_live)) {
+        sprintf(what, "%s: everything fits, yet a bar is live (horizontal %d, vertical %d)", label, h_live, v_live);
+        fail(dll, id, what);
+    }
+}
+
+/* The lowest-right shown control: where the content ends. */
+static HWND last_control(HWND dialog) {
+    HWND child, best = NULL;
+    LONG best_edge = -1;
+    for (child = GetWindow(dialog, GW_CHILD); child != NULL; child = GetWindow(child, GW_HWNDNEXT)) {
+        RECT r;
+        if (!(GetWindowLongA(child, GWL_STYLE) & WS_VISIBLE)) {
+            continue;
+        }
+        GetWindowRect(child, &r);
+        if (r.right + r.bottom > best_edge) {
+            best_edge = r.right + r.bottom;
+            best = child;
+        }
+    }
+    return best;
+}
+
+static void check_scrolls(const char *dll, int id, HWND dialog) {
+    char what[200];
+    RECT client, before, after;
+    HWND last = last_control(dialog);
+    int h_shown, h_live, v_shown, v_live;
+    if (last == NULL) {
+        return;
+    }
+    check_bars(dll, id, dialog, 1, "smallest size");
+    GetClientRect(dialog, &client);
+    bar_state(dialog, OBJID_HSCROLL, &h_shown, &h_live);
+    bar_state(dialog, OBJID_VSCROLL, &v_shown, &v_live);
+    /* the wheel down moves the controls up, and only up */
+    GetWindowRect(last, &before);
+    SendMessageA(dialog, WM_MOUSEWHEEL, MAKEWPARAM(0, (WORD)(short)-WHEEL_DELTA), 0);
+    GetWindowRect(last, &after);
+    if (v_live && (after.top >= before.top || after.left != before.left)) {
+        fail(dll, id, "the mouse wheel down did not scroll the content up");
+    }
+    /* Shift + the wheel down scrolls right (as in Tk): the controls move left, and only left */
+    before = after;
+    SendMessageA(dialog, WM_MOUSEWHEEL, MAKEWPARAM(MK_SHIFT, (WORD)(short)-WHEEL_DELTA), 0);
+    GetWindowRect(last, &after);
+    if (h_live && (after.left >= before.left || after.top != before.top)) {
+        fail(dll, id, "Shift + the mouse wheel down did not scroll the content right");
+    }
+    /* Shift + the wheel up goes back left */
+    before = after;
+    SendMessageA(dialog, WM_MOUSEWHEEL, MAKEWPARAM(MK_SHIFT, (WORD)(short)WHEEL_DELTA), 0);
+    GetWindowRect(last, &after);
+    if (h_live && after.left <= before.left) {
+        fail(dll, id, "Shift + the mouse wheel up did not scroll the content back left");
+    }
+    /* the sideways wheel tilted right (a positive delta) scrolls right: the controls move left */
+    before = after;
+    SendMessageA(dialog, WM_MOUSEHWHEEL, MAKEWPARAM(0, (WORD)(short)WHEEL_DELTA), 0);
+    GetWindowRect(last, &after);
+    if (h_live && (after.left >= before.left || after.top != before.top)) {
+        fail(dll, id, "the sideways wheel tilted right did not scroll the content right");
+    }
+    /* the bars dragged to their ends: the last control is fully in view */
+    SendMessageA(dialog, WM_VSCROLL, MAKEWPARAM(SB_BOTTOM, 0), 0);
+    SendMessageA(dialog, WM_HSCROLL, MAKEWPARAM(SB_BOTTOM, 0), 0);
+    GetWindowRect(last, &after);
+    MapWindowPoints(NULL, dialog, (POINT *)&after, 2);
+    if (after.right > client.right || after.bottom > client.bottom) {
+        sprintf(what, "scrolled to the end, control %d still cut off (%ld,%ld in %ld x %ld)", GetDlgCtrlID(last),
+                after.right, after.bottom, client.right, client.bottom);
+        fail(dll, id, what);
+    }
+    SendMessageA(dialog, WM_VSCROLL, MAKEWPARAM(SB_TOP, 0), 0);
+    SendMessageA(dialog, WM_HSCROLL, MAKEWPARAM(SB_TOP, 0), 0);
+}
+
 static void check_dialog(HMODULE module, const char *dll, int id) {
     HWND dialog = CreateDialogParamA(module, MAKEINTRESOURCEA(id), NULL, harness_dialog, 0);
     child_rect before[MAX_CHILDREN];
@@ -155,14 +261,26 @@ static void check_dialog(HMODULE module, const char *dll, int id) {
     h = window.bottom - window.top;
     memset(&info, 0, sizeof info);
     SendMessageA(dialog, WM_GETMINMAXINFO, 0, (LPARAM)&info);
-    if (info.ptMinTrackSize.x != w || info.ptMinTrackSize.y != h) {
-        sprintf(what, "smallest size %ld x %ld, template %d x %d", info.ptMinTrackSize.x,
-                info.ptMinTrackSize.y, w, h);
-        fail(dll, id, what);
+    {
+        /* scroll_both.h: a third of the opening size, never under 240 x 160 (nor over the opening size) */
+        int want_w = w / 3 > 240 ? w / 3 : (w < 240 ? w : 240);
+        int want_h = h / 3 > 160 ? h / 3 : (h < 160 ? h : 160);
+        if (info.ptMinTrackSize.x != want_w || info.ptMinTrackSize.y != want_h) {
+            sprintf(what, "smallest size %ld x %ld, want %d x %d", info.ptMinTrackSize.x,
+                    info.ptMinTrackSize.y, want_w, want_h);
+            fail(dll, id, what);
+        }
     }
     n = take_children(dialog, before);
     resize_to(dialog, w, h);
     check_layout(dll, id, dialog, before, n, "template size");
+    check_bars(dll, id, dialog, 0, "template size");
+
+    /* shrunk to its smallest size: the bars come alive and the content really scrolls both ways */
+    resize_to(dialog, info.ptMinTrackSize.x, info.ptMinTrackSize.y);
+    check_scrolls(dll, id, dialog);
+    resize_to(dialog, w, h);
+    check_bars(dll, id, dialog, 0, "back at the template size");
 
     resize_to(dialog, w * 3 / 2, h * 3 / 2);
     check_layout(dll, id, dialog, before, n, "one and a half times");

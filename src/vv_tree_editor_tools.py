@@ -32,6 +32,7 @@ from tkinter import filedialog, font as tkfont, messagebox, ttk
 
 import vv_family_tree as ft
 import vv_gdiplus
+import scroll_both
 import vv_tool_fonts
 from vv_scrollbars import fill_or_keep_width, horizontal_bar, scroll_sideways, shifted
 
@@ -153,7 +154,8 @@ class ScrollingTab(ttk.Frame):
         outer = ttk.Frame(notebook)
         notebook.add(outer, text=text)
         canvas = tk.Canvas(outer, highlightthickness=0, borderwidth=0)
-        bar = ttk.Scrollbar(outer, orient="vertical", command=canvas.yview)
+        # Both bars always shown (the owner, 2026-12-12), grayed while the page fits.
+        bar = scroll_both.AlwaysScrollbar(outer, orient="vertical", command=canvas.yview)
         canvas.configure(yscrollcommand=bar.set)
         bar.pack(side="right", fill="y")
         canvas.pack(side="left", fill="both", expand=True)
@@ -161,6 +163,10 @@ class ScrollingTab(ttk.Frame):
         super().__init__(canvas, padding=8)
         window = canvas.create_window(0, 0, window=self, anchor="nw")
         fill_or_keep_width(canvas, window, self, least=self.LEAST)
+        # A window whose wheel goes through scroll_both.route_wheel finds this page under the pointer.
+        self.canvas = canvas
+        canvas.scroll_both = self
+        self.scroll_both = self
         # The wheel scrolls this page while the pointer is over it; leaving gives back whatever the
         # wheel did before (the patcher's window scrolls with it -- Codex, #555). Shift + wheel
         # scrolls it sideways.
@@ -208,44 +214,23 @@ class ScrollingTab(ttk.Frame):
         canvas.bind("<Leave>", lambda _event: give_back())
         canvas.bind("<Destroy>", lambda _event: give_back(), add="+")
 
+    def scroll(self, event) -> None:
+        """One wheel event from scroll_both.route_wheel: up and down, or sideways with Shift."""
+        units = scroll_both.wheel_units(event)
+        if units and shifted(event):
+            self.canvas.xview_scroll(units, "units")
+        elif units:
+            self.canvas.yview_scroll(units, "units")
 
-def scrollable_frame(window: tk.Toplevel, padding: int = 0) -> ttk.Frame:
-    """The frame a window's controls go in. The content scrolls with a vertical scroll bar once it is
-    taller than the screen allows, and sideways with a horizontal one (shown only then) once it is
-    wider than the window; the wheel scrolls it while the pointer is over the window, Shift + wheel
-    sideways. The window's own size is the content's requested size, as before, capped at the screen."""
-    canvas = tk.Canvas(window, highlightthickness=0, borderwidth=0,
-                       background=ttk.Style(window).lookup("TFrame", "background"))
-    bar = ttk.Scrollbar(window, orient="vertical", command=canvas.yview)
-    canvas.configure(yscrollcommand=bar.set)
-    bar.pack(side="right", fill="y")
-    canvas.pack(side="left", fill="both", expand=True)
-    horizontal_bar(canvas)
-    frame = ttk.Frame(canvas, padding=padding)
-    item = canvas.create_window((0, 0), window=frame, anchor="nw")
 
-    def fit(_event=None) -> None:
-        height = min(frame.winfo_reqheight(), window.winfo_screenheight() - 160)
-        width = min(frame.winfo_reqwidth(), window.winfo_screenwidth() - 80)
-        canvas.configure(width=width, height=height)
-
-    def wheel(event) -> str:
-        # Text, Listbox and Canvas scroll themselves (their class binding has run already); the
-        # window's own wheel then stops here, so the patcher's page behind it does not scroll too.
-        # Shift + wheel scrolls the window sideways.
-        if not isinstance(getattr(event, "widget", None), (tk.Text, tk.Listbox, tk.Canvas)):
-            if shifted(event):
-                scroll_sideways(canvas, event)
-            else:
-                canvas.yview_scroll(-1 if event.delta > 0 else 1, "units")
-        return "break"
-
-    # The content fills a window wider than it; in a narrower one it keeps its own width and the
-    # horizontal bar reaches the rest.
-    fill_or_keep_width(canvas, item, frame)
-    frame.bind("<Configure>", fit, add="+")
-    window.bind("<MouseWheel>", wheel)
-    return frame
+def scrollable_frame(window: tk.Toplevel, padding: int = 0, before: tk.Widget | None = None) -> ttk.Frame:
+    """The frame a window's controls go in (scroll_both.scroll_window): both scroll bars always shown,
+    grayed while everything fits (the owner, 2026-12-12); the content scrolls both ways once it is
+    larger than the window; the wheel scrolls it while the pointer is over the window, Shift + wheel
+    sideways. The window opens at the content's requested size, as before, capped at the screen, and
+    is resizable (its smallest size a third of the opening size, never under 240 x 160). `before`: a
+    row already packed in the window (its buttons) that the scrolling area goes above."""
+    return scroll_both.scroll_window(window, padding=padding, before=before)
 
 
 def _font_shown(name: str) -> str:
@@ -266,11 +251,13 @@ def choose_font(parent, fonts: list[str], current: str) -> str | None:
     frame = ttk.Frame(window)
     frame.pack(fill="both", expand=True, padx=8, pady=6)
     text = vv_tool_fonts.tool_text(frame, width=42, height=20, wrap="none", cursor="hand2", spacing1=2, spacing3=2)
-    bar = ttk.Scrollbar(frame, command=text.yview)
+    # Both bars always shown (the owner, 2026-12-12), grayed while the list fits.
+    bar = scroll_both.AlwaysScrollbar(frame, orient="vertical", command=text.yview)
     text.configure(yscrollcommand=bar.set)
     bar.pack(side="right", fill="y")
     text.pack(side="left", fill="both", expand=True)
     horizontal_bar(text)
+    scroll_both.always_resizable(window)
     text.tag_configure("pick", background="#cfe3ff")
     shown: list[str] = []
     result = {"font": current}
