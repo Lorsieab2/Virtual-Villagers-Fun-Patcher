@@ -405,6 +405,16 @@ class SaveFolderCompanionTests(unittest.TestCase):
         self.assert_root(answers, root)
         self.assertEqual(lines, [])
 
+    def test_the_patchers_previous_line_is_ignored(self) -> None:
+        """The patcher records the save root used before a switch (previous=, for Copy Everything Here Now): the
+        companion takes only folder=."""
+        root = Path(self.temp.name) / "With Previous"
+        choice = vv_save_folder.choice_text(root, previous=str(Path(self.temp.name) / "Old Root")).encode("utf-8")
+        self.assertIn(b"\nprevious=", choice)
+        answers, lines = self.run_game(choice, "previous")
+        self.assert_root(answers, root)
+        self.assertEqual(lines, [])
+
     def test_one_entry_that_cannot_be_patched_means_none_is(self) -> None:
         for name in ("SHGetSpecialFolderPathA", "SHGetKnownFolderIDList", "SHGetFolderLocation"):
             with self.subTest(entry=name):

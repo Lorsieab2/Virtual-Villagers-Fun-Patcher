@@ -76236,6 +76236,20 @@
    "notes": "a patcher window"
   },
   {
+   "stem": "vvfp.gui/save_folder.copy_now",
+   "english": "Copy Everything Here Now",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "the Save Folder window (a button: copy every file this copy keeps from its earlier save folder into the one in use, again)",
+   "notes": "a patcher window"
+  },
+  {
    "stem": "vvfp.gui/upscaling.intro",
    "english": "How each game's picture fills your window or screen, and how it is drawn. Each game has its own settings. Patch again after a change.",
    "games": [

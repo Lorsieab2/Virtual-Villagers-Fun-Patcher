@@ -105,6 +105,11 @@ and Fish/Plant Tycoon patchers copy PR #994 (phase 1) and PR #996 (phase 2) as t
      stays (nothing had shipped).
    - The English is a translation template row (`vvfp.save_folder/vvfp_save_folder.give_up_at_start.s0` and
      `.s1`), so translators see it; the log stays English.
+
+   **The save root used before** (the owner, 2026-12-12, for Copy Everything Here Now: section 6). A switch writes
+   one more optional line, `previous=<the save root in use before it>` (empty = Documents). The companion ignores
+   it, as it ignores every key it does not know; only the patcher reads it. A line that is not an absolute folder is
+   "not known".
 3. **The load order**: the startup loader starts the save folder companion **first**, before the Origins companion
    and every other one, and only when the choice file exists. It uses no companion bit. The companion's
    `VvfpStartup` does the hot-patch before `WinMain` runs.
@@ -115,15 +120,20 @@ and Fish/Plant Tycoon patchers copy PR #994 (phase 1) and PR #996 (phase 2) as t
    `choice_text`, `normalize_root`, `save_root_for`, `save_folder_for`, `remember_roots` / `ldw_folders` (every save
    tool searches Documents' LDW **and** every picked root's), `check_root` (the checks when a folder is picked:
    refused when the game could not write it, or when its name has no exact ANSI spelling and no 8.3 short name;
-   the one-line OneDrive note), `plan_switch` / `clash_lines` / `apply_switch` / `switch_log` (item 6),
+   the one-line OneDrive note), `inventory` / `plan_switch` / `clash_lines` / `apply_switch` / `switch_log`
+   (item 6),
    `is_backup_folder` (every scan skips Save Folder Backups) and `last_problem` (the companion log's last line,
    shown in the window). The window is `src/vv_save_folder_window.py`.
-6. **The switch** (section 6 is the whole rule): only while the game is closed; everything in the folder in use is
-   copied to the new one automatically; same-named files in the new folder get ONE question per switch (use the
-   ones being copied / keep the ones already there / Cancel), and are first backed up to
-   `<new root>\LDW\Save Folder Backups\<game> <yyyy-mm-dd hh-mm>\` and verified; every copy is verified (size and
-   SHA-256); the choice file is written only after all of it verified; nothing is ever deleted or moved; every
-   step is logged; every scan skips Save Folder Backups.
+6. **The switch** (section 6 is the whole rule): only while the game is closed; **every file the game and the
+   patcher keep for the copy** (section 6's inventory: the save folder with everything in it, the folder older
+   companions named up to the executable's last dot, and the copy's earlier Save Folder Backups from every known
+   root) is copied to the new root automatically, in the same layout under `LDW`; same-named files that differ get
+   ONE question per switch (use the ones being copied / keep the ones already there / Cancel), and are first backed
+   up to `<new root>\LDW\Save Folder Backups\<game> <yyyy-mm-dd hh-mm>\` and verified; identical ones are left
+   as they are; every copy is verified (size and SHA-256); the choice file is written only after all of it
+   verified, with `previous=`; nothing is ever deleted or moved; every step is logged; every scan skips Save Folder
+   Backups. **Copy Everything Here Now** runs the same copy again, from the `previous=` root to the one in use,
+   without switching.
 
 What each patcher changes in its own code:
 
@@ -140,6 +150,8 @@ What each patcher changes in its own code:
 - It copies `native/vvfp_save_folder/` byte for byte (and `native/shared/install_sites.h`, if it lacks it) and only
   names the DLL `<its prefix> Save Folder.dll`.
 - Its save-folder window switches folders as in item 6, and its save tools skip `LDW\Save Folder Backups`.
+- Its inventory lists every place its game and its own tools keep files for a copy (section 6, "What a switch
+  copies"), with a test per place; its window has Copy Everything Here Now, its label a template row.
 - First check that the game finds Documents through one of the eight lookups (section 8).
 
 ## Terms
@@ -349,33 +361,77 @@ save tools use, searches all of them; so do the Picture tools and the VV2 totem 
 ## 6. Switching folders: everything is copied, verified, and nothing is deleted
 
 The owner, 2026-12-11 (every patcher): "anything that normally goes in the default saves folder gets copied to the
-"custom" one", and, for files already there, "Ask each time". A switch is picking a folder, going back to the
-default, or going from one folder to another; each works the same way, from the folder in use to the new one.
+"custom" one", and, for files already there, "Ask each time". Then, 2026-12-12: "how about existing files and
+backups and everythng? i want that too!": every file the game and the patcher keep for the copy, wherever it is,
+and a button that copies again at any time. A switch is picking a folder, going back to the default, or going from
+one folder to another; each works the same way, from the save root in use to the new one.
+
+### What a switch copies (the inventory)
+
+Everything below is found under the save root's `LDW` folder and copied to the new root's `LDW` in the **same
+relative layout** (`vv_save_folder.inventory`; `tests/test_save_folder.py` `InventoryTests` has a test per row).
+`<stem>` is the executable's name up to its first dot, as the engine cuts it.
+
+| Where, under `<root>\LDW\` | What it is | Written by |
+|---|---|---|
+| `<stem>\<save><N>.ldw` | the save slots | the game |
+| `<stem>\<save><N + 20>.ldw`, `<stem>\<save><N + 40>.ldw` | each slot's two older generations (slot + 20, slot + 40) | the game |
+| `<stem>\ldwLog.txt` | the game's log | the game |
+| `<stem>\Virtual Villagers Fun Patcher\Save <N>\Logs\...` | each save's logs: statistics, elders, the family tree, the retroactive logs, births, deaths and the rest | the companions, the patcher's log tools (`vv_save_layout.py`) |
+| `<stem>\Virtual Villagers Fun Patcher\Save <N>\Data\...` | each save's `.dat` sidecars (masks, faith, the Heathen Tribe's puzzles and top-ups, purchases, cross-checks...) | the companions (`native/shared/save_data_path.h`) |
+| `<stem>\Virtual Villagers Fun Patcher\Custom Island Events\` | the Custom Island Event library | `vv_cie_graph.library_folder` |
+| `<stem>\Virtual Villagers Fun Patcher Logs\`, `<stem>\Virtual Villagers Fun Patcher Data\` | the older layouts, still read | older builds |
+| `<stem>\vv1_parents_<N>.dat`, `vv1_doublers_<N>.dat`, `vvfp_masks_<N>.dat` ... | the oldest loose sidecars, still read | older companions |
+| `<stem>\Backups\<yyyy-mm-dd hhmm>\`, `<stem>\Backups\Backups Index.txt` | Back Up Saves' backups and their index (and Restore's "(before restore)" ones) | `vv_save_backup.py` |
+| `<stem>\` anything else | every other file and folder in the save folder | — |
+| `<the executable's name up to its LAST dot>\` (when that is another folder) | what older companions wrote when they cut the name at the last dot (`paid_purchases.h`, `crosscheck_bridge.h` before #996) | older companions |
+| `Save Folder Backups\<stem> <yyyy-mm-dd hh-mm>[ (n)]\` | the backups earlier switches made: from the root in use **and** from Documents' and every remembered root's `LDW` | `vv_save_folder.apply_switch` |
+
+A file found twice (the same backup name under two roots) is copied once, from the root in use first. Nothing of
+another game or another copy is taken (another `<stem>`, or another game's `Save Folder Backups` entries).
+
+**Not copied, because it does not depend on the save root**: the patcher files folder beside the executable (the
+choice file, the switch log, the companions' logs, `Translation\`, the settings), `Picture Studio Pictures` beside
+the patcher, the PNGs Picture Studio saves wherever the player picks, and the unpatched game's own
+`Documents\LDW\<title>` (another executable, which always uses Documents). They stay in use as they are.
+
+### The rules
 
 1. **Only while the game is closed.** The patcher refuses while the copy's executable is running.
-2. **Everything is copied.** Every file and subfolder of the folder in use (`<root in use>\LDW\<stem>`): the slots
-   and their backups, the game's `ldwLog.txt`, the patcher's data folders. They go to `<new root>\LDW\<stem>`
-   automatically; there is no Yes/No offer.
-3. **Files of the same name already in the new folder: ONE question per switch**, never one per file. It is a
-   Windows message box that lists the files, grouped (a top-level file, or a folder with its file count), with the
-   dates of both copies where they can be read. It offers:
-   - **Yes**: use the saves being copied from the folder in use (they replace those files);
-   - **No**: keep the ones already in the new folder;
+2. **Everything in the inventory is copied**, automatically; there is no Yes/No offer.
+3. **Files of the same name already in the new root: identical ones are left as they are** (counted, not asked
+   about, not copied). **Different ones: ONE question per switch**, never one per file. It is a Windows message box
+   that lists them, grouped (a file of the save folder, or a folder with its file count: one of the save folder's,
+   the last-dot folder, `Save Folder Backups`), with the dates of both copies where they can be read. It offers:
+   - **Yes**: use the files being copied (they replace those files);
+   - **No**: keep the ones already in the new root;
    - **Cancel**: switch nothing.
-4. **Either way, the new folder's files of the same name are first copied** to
-   `<new root>\LDW\Save Folder Backups\<stem> <yyyy-mm-dd hh-mm>\` (a second backup in the same minute gets
-   " (2)"), and each copy is verified (size and SHA-256).
+4. **Either way, the new root's different files of the same name are first copied** to
+   `<new root>\LDW\Save Folder Backups\<stem> <yyyy-mm-dd hh-mm>\`, in the same layout under `LDW` (a second backup
+   in the same minute, or a name one of the copied backups already has, gets " (2)"), and each copy is verified
+   (size and SHA-256).
 5. **Then every file is copied and verified** (size and SHA-256), through a temporary file and a replace, either
-   replacing the same-named files or skipping them, as answered.
-6. **Only then is the choice file written.** Any failure (a backup or a copy that cannot be made or does not
-   verify) stops the switch: the choice file is not written, the game keeps the folder in use, and the patcher lists
-   what failed and where the backups are.
-7. **Nothing is ever deleted or moved.** The folder in use is only read and stays as a backup; a replaced file's
+   replacing the different same-named files or skipping them, as answered.
+6. **Only then is the choice file written**, with `previous=` the root that was in use. Any failure (a backup or a
+   copy that cannot be made or does not verify) stops the switch: the choice file is not written, the game keeps the
+   root in use, and the patcher lists what failed and where the backups are.
+7. **Nothing is ever deleted or moved.** The root in use is only read and stays as a backup; a replaced file's
    older copy is in Save Folder Backups. The patcher says plainly where the originals and the older copies are.
 8. **Everything is logged** in `VVFP Save Folder Switch Log.txt` in the copy's patcher files folder (each switch,
-   the counts, the backup folder, the answer, every failure, a cancel).
+   the counts copied, identical and different, the backup folder, the answer, every failure, a cancel).
 9. **Save Folder Backups is never a save folder.** It sits in `LDW` beside the games' folders, not inside one, and
    every resolver scan skips it (`is_backup_folder`).
+
+### Copy Everything Here Now
+
+A button in the Save Folder window (the label is template row `vvfp.gui/save_folder.copy_now`). It runs the same
+copy at any time **without switching**: from the root named by `previous=` to the root in use, for files made in
+the old root later (an old shortcut that still ran the copy there, a backup taken there). The same rules: the game
+closed, the same inventory, identical files left, ONE question for different ones (its Cancel is "copy nothing"),
+those backed up first, every copy verified, nothing deleted, all logged with the prefix "Copy Everything Here Now:".
+The choice file is not touched. A choice written before `previous=` existed, with a folder chosen, copies from
+Documents; with no earlier root known it says there is nothing to copy. The result is a plain message box (copied,
+identical, kept, where the backup is), and a failure says the copy is not complete and the originals are untouched.
 
 Restore Original Game (or anything else that returns the install to vanilla) makes the vanilla game use Documents
 again; the player can switch back to the default first, the same way.
@@ -644,4 +700,8 @@ name with a dot.
    patcher writes the translated title and words into the choice file (`notice_title=`, `notice_text=`; item 2 of
    "For other patchers") and the companion falls back to its English. The companion writes its hooks through
    `native/shared/install_sites.h`, the one writer every companion uses.
+9. **The switch copies every file the copy has, and can copy again** (the owner, 2026-12-12: "how about existing
+   files and backups and everythng? i want that too!", relayed by the coordinator, every patcher): the inventory
+   in section 6 (the save folder with its backups and the patcher's files, the last-dot folder, earlier Save Folder
+   Backups from every known root), and the Copy Everything Here Now button, under the same rules.
 
