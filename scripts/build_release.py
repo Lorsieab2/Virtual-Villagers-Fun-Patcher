@@ -892,6 +892,9 @@ FILES = [
     "src/vv_move_slot.py",
     # Delete Player Slot (the Copy Player Slot window's Delete choice).
     "src/vv_delete_slot.py",
+    # The Recycle Bin call every patcher delete goes through (Delete Player Slot, the translations, the Custom
+    # Island Event Library); standard library only.
+    "src/vv_recycle.py",
     # Backups (Tools tab, Restore Saves' Details..., Repair Saves & Logs): each backup's vital statistics, read-only.
     "src/vv_backup_details.py",
     "src/vv_backup_details_window.py",
