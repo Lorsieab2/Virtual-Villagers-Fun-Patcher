@@ -261,6 +261,37 @@ class SwitchTests(unittest.TestCase):
                          ["one", "two", "three"])
 
 
+class WindowLayoutTests(unittest.TestCase):
+    """The window shows both scroll bars, always, and can be resized (the owner, 2026-12-12: "just mainly windows
+    dialogues"; src/scroll_both.py, shared by the LDW patchers).  Its message boxes stay plain."""
+
+    def test_both_bars_always_and_resizable(self) -> None:
+        import tkinter as tk
+        import scroll_both
+        import vv_save_folder_window as window
+        try:
+            app = tk.Tk()
+        except tk.TclError as exc:
+            self.skipTest(f"no display: {exc}")
+        self.addCleanup(app.destroy)
+        app.geometry("1x1+-3000+-3000")        # shown (a dialog of a withdrawn window is never mapped), off screen
+        with mock.patch.object(window, "ships_companion", return_value=True):
+            window.open_save_folder(app)
+        dialog = next(w for w in app.winfo_children() if isinstance(w, tk.Toplevel))
+        for _ in range(3):
+            app.update()
+        area = next(w for w in dialog.winfo_children() if isinstance(w, scroll_both.ScrollFrame))
+        for bar in (area.vbar, area.hbar):
+            self.assertTrue(bar.winfo_ismapped(), bar.cget("orient"))
+            self.assertFalse(bar.live, bar.cget("orient"))          # grayed: everything fits at the opening size
+        self.assertEqual(tuple(bool(x) for x in dialog.resizable()), (True, True))
+        self.assertEqual(dialog.minsize(), (scroll_both.MIN_WIDTH, scroll_both.MIN_HEIGHT))
+        dialog.geometry("300x200")
+        for _ in range(3):
+            app.update()
+        self.assertTrue(area.vbar.live)
+        self.assertTrue(area.hbar.live)
+
 class WindowSwitchTests(unittest.TestCase):
     """The choice file is written only after the copy verified; Cancel and failures switch nothing."""
 

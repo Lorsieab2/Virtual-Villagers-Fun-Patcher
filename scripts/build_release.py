@@ -904,6 +904,7 @@ FILES = [
     "src/vv_move_to_save_folders.py",
     "src/vv_save_folder.py",             # the player's own save folder, and its window
     "src/vv_save_folder_window.py",
+    "src/scroll_both.py",                # both scroll bars on every window (shared with the other LDW patchers)
     "src/vv_log_contradictions.py",
     # The always-on read-only reconciliation of records, logs and files, and the pickers' run of it.
     "src/vv_reconcile.py",
