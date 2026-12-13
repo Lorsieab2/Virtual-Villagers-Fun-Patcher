@@ -588,7 +588,9 @@ class ReleasesLinkTests(unittest.TestCase):
                                        # More Children Behaviors' lines.
                                        "vv_game_mechanics_children_play",
                                        # Village Solidarity's lines.
-                                       "vv_game_mechanics_solidarity"}),
+                                       "vv_game_mechanics_solidarity",
+                                       # Adjustable Max Divine Energy's slider file, beside the game.
+                                       "patcher_files"}),
             # More Children Behaviors: the page's words only.
             ("vv_game_mechanics_children_play", {"vv_game_mechanics"}),
             # Village Solidarity: the page's words and the slider's numbers.
