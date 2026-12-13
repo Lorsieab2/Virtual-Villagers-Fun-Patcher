@@ -314,6 +314,18 @@ class TkCase(TempTranslations):
             time.sleep(0.02)
 
 
+def label_texts(window) -> list[str]:
+    """The text of every label in a window, in the order they were made. The labels sit in the window's
+    scrolling area (scroll_both.scroll_window), not straight in the window."""
+    texts, widgets = [], [window]
+    while widgets:
+        widget = widgets.pop(0)
+        widgets[:0] = widget.winfo_children()
+        if widget.winfo_class() == "TLabel":
+            texts.append(widget.cget("text"))
+    return texts
+
+
 class CreditBoxTests(TkCase):
     def test_nothing_is_pre_filled_and_bad_names_are_refused(self) -> None:
         with mock.patch.dict(os.environ, {"USERNAME": "WindowsUser", "USER": "WindowsUser"}):
@@ -339,8 +351,7 @@ class CreditBoxTests(TkCase):
         dialogs = w.vv_copy_slot_window
         top, answer = dialogs.build_yes_no(self.root, w.SHARE_TITLE, w.SHARE_PROMPT)
         self.pump()
-        labels = [c.cget("text") for c in top.winfo_children()[0].winfo_children() if c.winfo_class() == "TLabel"]
-        self.assertEqual(labels, [OWNER_PROMPT])
+        self.assertEqual(label_texts(top), [OWNER_PROMPT])
         self.assertEqual(str(top.no_button.cget("default")), "active")
         top.event_generate("<Return>")
         self.pump()
@@ -348,8 +359,7 @@ class CreditBoxTests(TkCase):
 
     def test_the_hint_says_emails_are_never_saved(self) -> None:
         top, _entry, _answer = w.build_credit(self.root)
-        texts = [c.cget("text") for c in top.winfo_children()[0].winfo_children() if c.winfo_class() == "TLabel"]
-        self.assertIn(w.CREDIT_HINT, texts)
+        self.assertIn(w.CREDIT_HINT, label_texts(top))
         top.destroy()
 
 

@@ -62,9 +62,10 @@ import vv_patcher_icon
 import vv_unicode_font
 import vv_tool_fonts
 from vv_tree_editor_tools import scrollable_frame
+import scroll_both
 from picture_kit import filter_preview
 from picture_kit import styles as picture_styles
-from vv_scrollbars import fill_or_keep_width, horizontal_bar, page_width, scroll_sideways, scrolled_listbox, shifted
+from vv_scrollbars import horizontal_bar, page_width, scroll_sideways, scrolled_listbox, shifted
 
 # The main window's usual width. Its page needs no more than this (rows wrap or flow), so at it and
 # wider there is no sideways bar; a window made narrower scrolls sideways (the owner, 2026-11-11).
@@ -1125,6 +1126,11 @@ def gui_text(english: str, game=None) -> str:
         if shown != english:
             return shown
     return english
+
+
+# The shared scroll-bar module's own words (its question boxes' OK / Cancel and number checks) in the
+# player's language too.
+scroll_both.set_text(lambda _key, english: gui_text(english))
 DIFFICULTY_SLIDERS = (
     ("tech_cost_var", TECH_COST_MULTIPLIER_RANGE, "tech_cost_multiplier", "_tech_cost_multiplier"),
     ("meal_var", MEAL_MULTIPLIER_RANGE, "meal_multiplier", "_hungrier_villagers"),
@@ -1323,7 +1329,9 @@ class VirtualList(ttk.Frame):
         self._offset = 0                                # px scrolled from the top
         self._width = 0
         self._busy = False
-        self.scrollbar = ttk.Scrollbar(self, orient="vertical", command=self.yview)
+        # Always shown, grayed while every row fits (the owner, 2026-12-12). Rows are laid out at the
+        # list's own width, so the page around the list carries the sideways bar.
+        self.scrollbar = scroll_both.AlwaysScrollbar(self, orient="vertical", command=self.yview)
         self.scrollbar.pack(side="right", fill="y")
         self.bind("<Configure>", self._resized)
         # The first rows are drawn once the window is up, not while it is still being built.
@@ -1770,12 +1778,11 @@ class WaitWindow:
         window = tk.Toplevel(parent)
         self._window = window
         window.title(title)
-        window.resizable(False, False)
         # With no on_cancel (the startup splash) the close button does nothing.  With one, the close
         # button and a Cancel button both call it: _run_with_wait decides whether the work may stop.
         window.protocol("WM_DELETE_WINDOW", on_cancel or (lambda: None))
-        frame = ttk.Frame(window, padding=28)
-        frame.pack(fill="both", expand=True)
+        # Both scroll bars always shown, and resizable (the owner, 2026-12-12).
+        frame = scrollable_frame(window, padding=28)
         self._label = ttk.Label(frame, text=message, justify="center")
         self._label.pack()
         self._bar = ttk.Progressbar(frame, mode="indeterminate", length=300)
@@ -1883,6 +1890,34 @@ class WaitWindow:
             self._window.destroy()
         except tk.TclError:
             pass
+
+
+class _CanvasPage:
+    """A list drawn in a canvas of its own inside a window (the last names' rows, the villagers' own
+    rules, the repair questions, the graves): marked for scroll_both.route_wheel, so the wheel over it
+    scrolls it -- up and down, Shift + wheel sideways -- and not the page around it."""
+
+    def __init__(self, canvas: tk.Canvas, page: tk.Widget) -> None:
+        self.canvas = canvas
+        canvas.scroll_both = self
+        page.scroll_both = self
+
+    def scroll(self, event) -> None:
+        units = scroll_both.wheel_units(event)
+        if units and shifted(event):
+            self.canvas.xview_scroll(units, "units")
+        elif units:
+            self.canvas.yview_scroll(units, "units")
+
+
+def _canvas_bars(canvas: tk.Canvas, page: tk.Widget) -> scroll_both.AlwaysScrollbar:
+    """The vertical bar of a canvas list, always shown (the owner, 2026-12-12), and the wheel over the
+    list scrolling it (_CanvasPage). The caller places the bar; horizontal_bar gives the sideways one."""
+    bar = scroll_both.AlwaysScrollbar(canvas.master, orient="vertical", command=canvas.yview)
+    canvas.configure(yscrollcommand=bar.set)
+    _CanvasPage(canvas, page)
+    scroll_both.route_wheel(canvas.winfo_toplevel())
+    return bar
 
 
 def _window_buttons(event) -> None:
@@ -2390,7 +2425,8 @@ class App(tk.Tk):
             borderwidth=0,
             highlightthickness=0,
         )
-        scrollbar = ttk.Scrollbar(
+        # Both bars always shown, grayed while the page fits that way (the owner, 2026-12-12).
+        scrollbar = scroll_both.AlwaysScrollbar(
             viewport,
             orient="vertical",
             command=self.content_canvas.yview,
@@ -2399,7 +2435,7 @@ class App(tk.Tk):
         scrollbar.pack(side="right", fill="y")
         self.content_scrollbar = scrollbar
         self.content_canvas.pack(side="left", fill="both", expand=True)
-        # Content wider than the window keeps its width; this bar (shown only then) reaches the rest.
+        # Content wider than the window keeps its width; this bar reaches the rest.
         self.content_xbar = horizontal_bar(self.content_canvas)
 
         outer = ttk.Frame(self.content_canvas, padding=18)
@@ -5530,46 +5566,11 @@ class App(tk.Tk):
         dialog = tk.Toplevel(self)
         dialog.title(title)
         dialog.transient(self)
-        dialog.resizable(True, True)
-        dialog.minsize(760, 480)
         dialog_width = min(1040, max(760, dialog.winfo_screenwidth() - 80))
         dialog_height = min(720, max(480, dialog.winfo_screenheight() - 120))
         dialog.geometry(f"{dialog_width}x{dialog_height}")
-
-        viewport = ttk.Frame(dialog)
-        viewport.pack(fill="both", expand=True)
-        confirmation_canvas = tk.Canvas(
-            viewport,
-            borderwidth=0,
-            highlightthickness=0,
-        )
-        confirmation_scrollbar = ttk.Scrollbar(
-            viewport,
-            orient="vertical",
-            command=confirmation_canvas.yview,
-        )
-        confirmation_canvas.configure(yscrollcommand=confirmation_scrollbar.set)
-        confirmation_scrollbar.pack(side="right", fill="y")
-        confirmation_canvas.pack(side="left", fill="both", expand=True)
-        horizontal_bar(confirmation_canvas)
-
-        frame = ttk.Frame(confirmation_canvas, padding=16)
-        confirmation_window = confirmation_canvas.create_window(
-            (0, 0),
-            window=frame,
-            anchor="nw",
-        )
-        fill_or_keep_width(confirmation_canvas, confirmation_window, frame)
-
-        def scroll_confirmation(event: tk.Event) -> str:
-            if shifted(event):
-                scroll_sideways(confirmation_canvas, event)
-                return "break"
-            direction = -1 if event.delta > 0 else 1
-            confirmation_canvas.yview_scroll(direction, "units")
-            return "break"
-
-        dialog.bind("<MouseWheel>", scroll_confirmation)
+        # Both scroll bars always shown, the rows scrolling both ways; resizable (the owner, 2026-12-12).
+        frame = scrollable_frame(dialog, padding=16)
         ttk.Label(
             frame,
             text="Finished! Open either folder:",
@@ -5706,7 +5707,6 @@ class App(tk.Tk):
         window = tk.Toplevel(self)
         window.title(f"How to use: {guide.title}")
         window.transient(self)
-        window.resizable(False, False)
         frame = scrollable_frame(window, padding=16)
         ttk.Label(
             frame, text=gui_text(guide.title), font=("Segoe UI", 11, "bold"),
@@ -6995,10 +6995,9 @@ class App(tk.Tk):
         body = ttk.Frame(frame)
         body.pack(fill="both", expand=True)
         text = vv_tool_fonts.tool_text(body, wrap="word", width=110, height=24)
-        scrollbar = ttk.Scrollbar(body, orient="vertical", command=text.yview)
-        text.configure(yscrollcommand=scrollbar.set)
-        scrollbar.pack(side="right", fill="y")
-        text.pack(side="left", fill="both", expand=True)
+        # Both bars always shown (the owner, 2026-12-12); the sideways one stays grayed while the words wrap.
+        scroll_both.bars(text, body)
+        scroll_both.always_resizable(window)
         text.insert("1.0", description)
         text.configure(state="disabled")
         outcome = {"yes": False}
@@ -7175,10 +7174,9 @@ class App(tk.Tk):
         body = ttk.Frame(frame)
         body.pack(fill="both", expand=True)
         text = vv_tool_fonts.tool_text(body, wrap="word", width=110, height=30)
-        scrollbar = ttk.Scrollbar(body, orient="vertical", command=text.yview)
-        text.configure(yscrollcommand=scrollbar.set)
-        scrollbar.pack(side="right", fill="y")
-        text.pack(side="left", fill="both", expand=True)
+        # Both bars always shown (the owner, 2026-12-12); the sideways one stays grayed while the words wrap.
+        scroll_both.bars(text, body)
+        scroll_both.always_resizable(window)
         text.tag_configure("WRONG", foreground="#a01010")
         text.tag_configure("ASK", foreground="#8a4b00")
         text.tag_configure("file", font=vv_tool_fonts.BOLD)
@@ -8434,8 +8432,12 @@ class App(tk.Tk):
         window = tk.Toplevel(parent)
         window.title("Repair Saves & Logs: remove villagers from the history")
         window.transient(parent)
-        frame = ttk.Frame(window, padding=12)
-        frame.pack(fill="both", expand=True)
+        # The buttons stay under the page; the page (the list, and the unsure villagers' ticks, however
+        # many) scrolls both ways, both bars always shown (the owner, 2026-12-12).
+        buttons = ttk.Frame(window, padding=(12, 0, 12, 12))
+        buttons.pack(side="bottom", anchor="w")
+        frame = scrollable_frame(window, padding=12, before=buttons)
+        buttons.lift()                                  # Tab reaches the buttons after the page
         ttk.Label(frame, wraplength=760, justify="left",
                   text="A tribe started over with the same name: only the villagers PROVEN gone are removed. "
                        "Everyone else not in the save is kept and listed with the reason. Nothing in the save "
@@ -8444,10 +8446,7 @@ class App(tk.Tk):
         body = ttk.Frame(frame)
         body.pack(fill="both", expand=True)
         text = vv_tool_fonts.tool_text(body, wrap="word", width=110, height=30)
-        scrollbar = ttk.Scrollbar(body, orient="vertical", command=text.yview)
-        text.configure(yscrollcommand=scrollbar.set)
-        scrollbar.pack(side="right", fill="y")
-        text.pack(side="left", fill="both", expand=True)
+        scroll_both.bars(text, body)
         text.insert("1.0", plan.describe())
         text.configure(state="disabled")
         outcome: dict = {"yes": False, "ticked": set()}
@@ -8466,8 +8465,6 @@ class App(tk.Tk):
             outcome["ticked"] = {key for key, var in ticks.items() if var.get()}
             window.destroy()
 
-        buttons = ttk.Frame(frame)
-        buttons.pack(anchor="w", pady=(8, 0))
         if ask:
             ttk.Button(buttons, text="Remove the proven gone and the ticked ones", command=remove).pack(side="left")
             cancel = ttk.Button(buttons, text="Cancel", command=window.destroy)
@@ -8497,10 +8494,9 @@ class App(tk.Tk):
         body = ttk.Frame(frame)
         body.pack(fill="both", expand=True)
         text = vv_tool_fonts.tool_text(body, wrap="word", width=110, height=24)
-        scrollbar = ttk.Scrollbar(body, orient="vertical", command=text.yview)
-        text.configure(yscrollcommand=scrollbar.set)
-        scrollbar.pack(side="right", fill="y")
-        text.pack(side="left", fill="both", expand=True)
+        # Both bars always shown (the owner, 2026-12-12); the sideways one stays grayed while the words wrap.
+        scroll_both.bars(text, body)
+        scroll_both.always_resizable(window)
         text.insert("1.0", plan.describe())
         text.configure(state="disabled")
         outcome = {"yes": False}
@@ -8614,11 +8610,10 @@ class App(tk.Tk):
         ttk.Label(frame, textvariable=wrong_var, padding=(12, 4, 12, 0), foreground="#a33", wraplength=700,
                   justify="left").pack(anchor="w")
         canvas = tk.Canvas(frame, width=720, height=420, highlightthickness=0)
-        bar = ttk.Scrollbar(frame, orient="vertical", command=canvas.yview)
         inner = ttk.Frame(canvas, padding=12)
+        bar = _canvas_bars(canvas, inner)
         inner.bind("<Configure>", lambda _e: canvas.configure(scrollregion=canvas.bbox("all")))
         canvas.create_window((0, 0), window=inner, anchor="nw")
-        canvas.configure(yscrollcommand=bar.set)
         rows: list[tuple] = []
         custom = vv_last_names.CUSTOM
         room = vv_last_names.ROOM[number]
@@ -9046,7 +9041,7 @@ class App(tk.Tk):
         window = tk.Toplevel(parent)
         window.title("Repair Saves & Logs: each villager's own rule")
         window.transient(parent)
-        window.resizable(True, True)
+        scroll_both.always_resizable(window)
         ttk.Label(window, padding=(12, 12, 12, 0), wraplength=620, justify="left",
                   text="Where each living villager's children get their last name, if not by the village "
                        "rule. Random last name from the list gives each child, twins and triplets too, a last "
@@ -9070,11 +9065,10 @@ class App(tk.Tk):
         body.pack(side="top", fill="both", expand=True)
         canvas = tk.Canvas(body, width=760, height=max(200, min(460, window.winfo_screenheight() - 300)),
                            highlightthickness=0)
-        bar = ttk.Scrollbar(body, orient="vertical", command=canvas.yview)
         inner = ttk.Frame(canvas, padding=12)
+        bar = _canvas_bars(canvas, inner)       # both bars always shown (the owner, 2026-12-12)
         inner.bind("<Configure>", lambda _e: canvas.configure(scrollregion=canvas.bbox("all")))
         canvas.create_window((0, 0), window=inner, anchor="nw")
-        canvas.configure(yscrollcommand=bar.set)
         bar.pack(side="right", fill="y")
         canvas.pack(side="left", fill="both", expand=True)
         horizontal_bar(canvas)
@@ -9209,12 +9203,12 @@ class App(tk.Tk):
         window = tk.Toplevel(parent)
         window.title("Repair Saves & Logs: your answers")
         window.transient(parent)
+        scroll_both.always_resizable(window)
         canvas = tk.Canvas(window, width=680, height=480, highlightthickness=0)
-        bar = ttk.Scrollbar(window, orient="vertical", command=canvas.yview)
         inner = ttk.Frame(canvas, padding=12)
+        bar = _canvas_bars(canvas, inner)       # both bars always shown (the owner, 2026-12-12)
         inner.bind("<Configure>", lambda _e: canvas.configure(scrollregion=canvas.bbox("all")))
         canvas.create_window((0, 0), window=inner, anchor="nw")
-        canvas.configure(yscrollcommand=bar.set)
         canvas.pack(side="left", fill="both", expand=True)
         bar.pack(side="right", fill="y")
         horizontal_bar(canvas)
@@ -9378,12 +9372,12 @@ class App(tk.Tk):
         window = tk.Toplevel(parent)
         window.title("Repair Saves & Logs: grave information")
         window.transient(parent)
+        scroll_both.always_resizable(window)
         canvas = tk.Canvas(window, width=760, height=500, highlightthickness=0)
-        bar = ttk.Scrollbar(window, orient="vertical", command=canvas.yview)
         inner = ttk.Frame(canvas, padding=12)
+        bar = _canvas_bars(canvas, inner)       # both bars always shown (the owner, 2026-12-12)
         inner.bind("<Configure>", lambda _e: canvas.configure(scrollregion=canvas.bbox("all")))
         canvas.create_window((0, 0), window=inner, anchor="nw")
-        canvas.configure(yscrollcommand=bar.set)
         canvas.pack(side="left", fill="both", expand=True)
         bar.pack(side="right", fill="y")
         horizontal_bar(canvas)
@@ -9634,10 +9628,8 @@ class App(tk.Tk):
         body = ttk.Frame(frame)
         body.pack(fill="both", expand=True)
         text = vv_tool_fonts.tool_text(body, wrap="word", width=110, height=30)
-        scrollbar = ttk.Scrollbar(body, orient="vertical", command=text.yview)
-        text.configure(yscrollcommand=scrollbar.set)
-        scrollbar.pack(side="right", fill="y")
-        text.pack(side="left", fill="both", expand=True)
+        # Both bars always shown (the owner, 2026-12-12); the sideways one stays grayed while the words wrap.
+        scroll_both.bars(text, body)
         text.insert("1.0", found.describe())
         text.configure(state="disabled")
         outcome = {"yes": False}

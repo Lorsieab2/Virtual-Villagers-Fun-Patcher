@@ -108,6 +108,8 @@ class OriginsUpgradesLayout(unittest.TestCase):
         return self.check_layout(self.layout(game, SCALES[scale], free), game, where)
 
     def check_layout(self, d, game, where):
+        # both scroll bars, always shown (the owner, 2026-12-12)
+        self.assertEqual(d["both_bars"], 1, f"{where}: not both scroll bars")
         width, height = d["client"]
         shown = [c for c in d["controls"] if c["visible"]]
         by_id = {c["id"]: c for c in shown if c["id"] != -1}
@@ -204,14 +206,16 @@ class OnA1080pScreen(OriginsUpgradesLayout):
         self.assertLessEqual(right - left, work[0], where)
         self.assertTrue(0 <= left and right <= work[0] and 0 <= top and bottom <= work[1], f"{where}: {d['window']}")
         width, height = d["client"]
-        if d["vscroll"] is None:
-            # it fits without scrolling (VV1 at 150%): everything on screen, laid out as on any screen
+        self.assertIsNotNone(d["vscroll"], f"{where}: no vertical scroll bar")
+        low, high, page, pos = d["vscroll"]
+        if high - low + 1 <= page:
+            # it fits without scrolling (VV1 at 150%): the bar is shown, grayed; everything on screen, laid out as
+            # on any screen
             self.assertLess(bottom - top, work[1], where)
             self.check_layout(d, game, f"{where} (no scrolling needed)")
             return
         # as tall as the screen: centered across it
         self.assertLessEqual(abs((left + right) // 2 - work[0] // 2), 2, f"{where}: not centered")
-        low, high, page, pos = d["vscroll"]
         self.assertEqual((low, pos, page), (0, 0, height), where)
         # the range holds everything: Cancel's bottom and the margin below it
         cancel = [c for c in d["controls"] if c["id"] == 2][0]

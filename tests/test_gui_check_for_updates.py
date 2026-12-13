@@ -205,6 +205,8 @@ class ReleasesLinkTests(unittest.TestCase):
                "vv_vv2_totems", "vv_vv2_totem_store", "vv_tool_fonts",
                # The horizontal scroll bars every window's scrolling areas share (the owner, 2026-11-11).
                "vv_scrollbars",
+               # Both scroll bars, always shown, on every window (the owner, 2026-12-12; tkinter only).
+               "scroll_both",
                # Village Solidarity's numbers (the owner, 2026-11-17): the GUI reads its slider's strength from it.
                "vv_village_scores",
                # Village Solidarity and the games' own island events (the owner, 2026-11-20): the tag table.
@@ -681,11 +683,12 @@ class ReleasesLinkTests(unittest.TestCase):
             with self.subTest(module=module):
                 # Every reader of the games' own text bytes reads them the one way (v1.35.87): Windows-1252,
                 # every byte kept.  vv_game_text imports only the standard library.  Any window may use the
-                # shared horizontal scroll bars (vv_scrollbars, tkinter only; the owner, 2026-11-11).  Any tool that
+                # shared horizontal scroll bars (vv_scrollbars, tkinter only; the owner, 2026-11-11) and the shared
+                # always-on bars (scroll_both, tkinter only; the owner, 2026-12-12).  Any tool that
                 # matches villagers may read the save's Sex Changes log (vv_sex_changes, the save layout only).
                 # Any log reader may skip the records the saved village never held (vv_not_kept, no imports).
                 self.assertEqual(imported - set(sys.stdlib_module_names) - may_import
-                                 - {"vv_game_text", "vv_unicode18", "vv_scrollbars", "vv_sex_changes",
+                                 - {"vv_game_text", "vv_unicode18", "vv_scrollbars", "scroll_both", "vv_sex_changes",
                                     "vv_not_kept"},
                                  set())
         tree = ast.parse((ROOT / "src" / "vv_game_text.py").read_text(encoding="utf-8"))
@@ -702,6 +705,12 @@ class ReleasesLinkTests(unittest.TestCase):
                         if isinstance(node, ast.ImportFrom) and node.module and node.level == 0}
         self.assertEqual(own_imports - set(sys.stdlib_module_names), set())
         tree = ast.parse((ROOT / "src" / "vv_scrollbars.py").read_text(encoding="utf-8"))
+        own_imports = {alias.name.split(".")[0] for node in ast.walk(tree) if isinstance(node, ast.Import)
+                       for alias in node.names}
+        own_imports |= {node.module.split(".")[0] for node in ast.walk(tree)
+                        if isinstance(node, ast.ImportFrom) and node.module and node.level == 0}
+        self.assertEqual(own_imports - set(sys.stdlib_module_names), {"scroll_both"})
+        tree = ast.parse((ROOT / "src" / "scroll_both.py").read_text(encoding="utf-8"))
         own_imports = {alias.name.split(".")[0] for node in ast.walk(tree) if isinstance(node, ast.Import)
                        for alias in node.names}
         own_imports |= {node.module.split(".")[0] for node in ast.walk(tree)
