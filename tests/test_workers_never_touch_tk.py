@@ -46,6 +46,7 @@ if tk is not None:
     import vv_gdiplus
     import vv_genealogy_window as gw
     import vv_reconcile_view
+    import vv_recycle
     import vv_skin_tone_preview
     import vv_tk_inbox
     import vv_translations
@@ -501,7 +502,7 @@ class TranslationsTests(WatchedTest):
 
     def test_the_recycle_bin_check_never_calls_tk(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            thread = vv_translations.prepare_recycle_bin(Path(tmp) / "a translation.txt")
+            thread = vv_recycle.prepare_recycle_bin(Path(tmp) / "a translation.txt")
             if thread is not None:
                 thread.join(30)
         self.assert_main_thread_only()
@@ -512,7 +513,7 @@ class WorkHoldsNoWindowTests(unittest.TestCase):
     variables it could read, and which it could be the last to hold when the window has closed."""
 
     FILES = ("vv_fun_patcher_gui.py", "vv_genealogy_window.py", "vv_reconcile_view.py", "vv_copy_slot_window.py",
-             "vv_translations.py", "vv_translations_window.py", "picture_kit/filter_preview.py")
+             "vv_translations.py", "vv_translations_window.py", "vv_recycle.py", "picture_kit/filter_preview.py")
 
     @staticmethod
     def _bodies(tree: ast.AST):

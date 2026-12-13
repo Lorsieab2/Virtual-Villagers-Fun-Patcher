@@ -537,7 +537,7 @@ class GuiWiringTests(unittest.TestCase):
         self.assertIn("confirm_and_delete(\n                ask_yes_no, ask_preview,", body)
         self.assertNotIn("vv_delete_slot.delete_slot(", body)
         module = (ROOT / "src" / "vv_delete_slot.py").read_text(encoding="utf-8")
-        self.assertIn("vv_translations.recycle(paths, ", module)         # the shell's Recycle Bin, never a delete
+        self.assertIn("vv_recycle.recycle(paths, ", module)          # the shell's Recycle Bin, never a delete
         self.assertNotIn("unlink(", module)
         self.assertNotIn("rmtree", module)
 

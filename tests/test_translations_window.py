@@ -23,6 +23,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 import vv_how_to_use  # noqa: E402
 import vv_translation_format as fmt  # noqa: E402
+import vv_recycle as vr  # noqa: E402
 import vv_translations as tr  # noqa: E402
 import vv_translations_window as w  # noqa: E402
 
@@ -608,7 +609,7 @@ class ManageFilesTests(WindowTests):
         window.select(["Français"])
 
         def no_bin(paths):
-            raise tr.RecycleBinUnavailable("the drive Z:\\ has no Recycle Bin")
+            raise vr.RecycleBinUnavailable("the drive Z:\\ has no Recycle Bin")
 
         deleted, problems = window.delete(ask=lambda *a: True, shell=no_bin)
         self.assertEqual(deleted, [])
@@ -655,13 +656,13 @@ class ManageFilesTests(WindowTests):
 
 
 class RecycleBinCallTests(TempTranslations):
-    """vv_translations._shell_recycle: SHFileOperationW, FO_DELETE with FOF_ALLOWUNDO, through ctypes (Windows
+    """vv_recycle._shell_recycle: SHFileOperationW, FO_DELETE with FOF_ALLOWUNDO, through ctypes (Windows
     mocked: no file reaches the real Recycle Bin)."""
 
     def setUp(self) -> None:
         super().setUp()
-        tr._recycle_bin_roots.clear()            # every test asks Windows afresh
-        self.addCleanup(tr._recycle_bin_roots.clear)
+        vr._recycle_bin_roots.clear()            # every test asks Windows afresh
+        self.addCleanup(vr._recycle_bin_roots.clear)
 
     @unittest.skipUnless(os.name == "nt", "Windows only")
     def test_many_files_one_drive_question_and_one_call(self) -> None:
@@ -670,9 +671,9 @@ class RecycleBinCallTests(TempTranslations):
         seen, shell32 = self.fake_shell32()
         files = [self.temp / f"f{n}.txt" for n in range(50)]
         with mock.patch("ctypes.WinDLL", return_value=shell32), \
-                mock.patch.object(tr, "_drive_is_fixed", return_value=True):
-            tr._shell_recycle(files)
-            tr._shell_recycle(files[:3])         # a fixed drive: never asked again in this run
+                mock.patch.object(vr, "_drive_is_fixed", return_value=True):
+            vr._shell_recycle(files)
+            vr._shell_recycle(files[:3])         # a fixed drive: never asked again in this run
         self.assertEqual(len(seen.roots), 1)
         self.assertEqual(len(seen.ops), 2)
         self.assertEqual(seen.lists[0], [str(f.resolve()) for f in files])
@@ -684,28 +685,28 @@ class RecycleBinCallTests(TempTranslations):
         drive with no Recycle Bin asked early is still refused when the files are sent."""
         seen, shell32 = self.fake_shell32()
         with mock.patch("ctypes.WinDLL", return_value=shell32), \
-                mock.patch.object(tr, "_drive_is_fixed", return_value=True):
-            tr.prepare_recycle_bin(self.temp).join(10)
-            self.assertIsNone(tr.prepare_recycle_bin(self.temp))         # answered: nothing more to ask
-            tr._shell_recycle([self.temp / "a.txt"])
+                mock.patch.object(vr, "_drive_is_fixed", return_value=True):
+            vr.prepare_recycle_bin(self.temp).join(10)
+            self.assertIsNone(vr.prepare_recycle_bin(self.temp))         # answered: nothing more to ask
+            vr._shell_recycle([self.temp / "a.txt"])
         self.assertEqual(len(seen.roots), 1)
         self.assertEqual(len(seen.ops), 1)
-        tr._recycle_bin_roots.clear()
+        vr._recycle_bin_roots.clear()
         seen, shell32 = self.fake_shell32(query_result=-2147024893)
         with mock.patch("ctypes.WinDLL", return_value=shell32), \
-                mock.patch.object(tr, "_drive_is_fixed", return_value=True):
-            tr.prepare_recycle_bin(self.temp).join(10)                   # no error escapes the early question
-            with self.assertRaises(tr.RecycleBinUnavailable):
-                tr._shell_recycle([self.temp / "a.txt"])
+                mock.patch.object(vr, "_drive_is_fixed", return_value=True):
+            vr.prepare_recycle_bin(self.temp).join(10)                   # no error escapes the early question
+            with self.assertRaises(vr.RecycleBinUnavailable):
+                vr._shell_recycle([self.temp / "a.txt"])
         self.assertEqual(seen.ops, [])
 
     @unittest.skipUnless(os.name == "nt", "Windows only")
     def test_a_drive_that_is_not_fixed_is_asked_every_time(self) -> None:
         seen, shell32 = self.fake_shell32()
         with mock.patch("ctypes.WinDLL", return_value=shell32), \
-                mock.patch.object(tr, "_drive_is_fixed", return_value=False):
-            tr._shell_recycle([self.temp / "a.txt", self.temp / "b.txt"])
-            tr._shell_recycle([self.temp / "a.txt"])
+                mock.patch.object(vr, "_drive_is_fixed", return_value=False):
+            vr._shell_recycle([self.temp / "a.txt", self.temp / "b.txt"])
+            vr._shell_recycle([self.temp / "a.txt"])
         self.assertEqual(len(seen.roots), 2)
 
     def fake_shell32(self, query_result=0, op_result=0, aborted=False):
@@ -740,7 +741,7 @@ class RecycleBinCallTests(TempTranslations):
         file = self.temp / "a.txt"
         file.write_text("x", encoding="utf-8")
         with mock.patch("ctypes.WinDLL", return_value=shell32):
-            tr._shell_recycle([file])
+            vr._shell_recycle([file])
         (func, flags, source), = seen.ops
         self.assertEqual(func, 3)                                               # FO_DELETE
         self.assertTrue(flags & 0x40)                                           # FOF_ALLOWUNDO
@@ -752,16 +753,16 @@ class RecycleBinCallTests(TempTranslations):
     def test_no_recycle_bin_refuses_before_any_delete(self) -> None:
         seen, shell32 = self.fake_shell32(query_result=-2147024893)
         with mock.patch("ctypes.WinDLL", return_value=shell32):
-            with self.assertRaises(tr.RecycleBinUnavailable):
-                tr._shell_recycle([self.temp / "a.txt"])
+            with self.assertRaises(vr.RecycleBinUnavailable):
+                vr._shell_recycle([self.temp / "a.txt"])
         self.assertEqual(seen.ops, [])
 
     @unittest.skipUnless(os.name == "nt", "Windows only")
     def test_an_aborted_operation_is_reported(self) -> None:
         _seen, shell32 = self.fake_shell32(aborted=True)
         with mock.patch("ctypes.WinDLL", return_value=shell32):
-            with self.assertRaises(tr.RecycleBinUnavailable):
-                tr._shell_recycle([self.temp / "a.txt"])
+            with self.assertRaises(vr.RecycleBinUnavailable):
+                vr._shell_recycle([self.temp / "a.txt"])
 
     def test_only_the_games_own_files_are_deleted(self) -> None:
         installed = tr.install_file(GAME, write_translation(self.temp / "fr.txt"))

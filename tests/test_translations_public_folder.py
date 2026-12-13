@@ -29,6 +29,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 import translation_submissions as subs  # noqa: E402
 import virustotal_scan as vts  # noqa: E402
 import vv_translation_format as fmt  # noqa: E402
+import vv_recycle as vr  # noqa: E402
 import vv_translations as tr  # noqa: E402
 import vv_translations_github as gh  # noqa: E402
 import vv_translations_window as w  # noqa: E402
@@ -156,7 +157,7 @@ class LocalLayoutTests(Temp):
         old = make_file(tr.legacy_dir(GAME) / f"{TITLE} - Français.txt", translator="Ana")
 
         def no_bin(paths):
-            raise tr.RecycleBinUnavailable("no Recycle Bin")
+            raise vr.RecycleBinUnavailable("no Recycle Bin")
 
         tr.install_file(GAME, make_file(self.temp / "b.txt", translator="Ana"), shell=no_bin)
         self.assertTrue(old.is_file())

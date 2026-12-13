@@ -3,7 +3,7 @@
 The owner (2026-11-23): the Copy Player Slot window's "Delete" choice sends EVERY file linked to a save slot to
 the Recycle Bin -- "files linked to save slots = logs, sidecars, backups, family tree files (NOT images) etc".
 Nothing is ever deleted for good: every file goes through the Windows shell's Recycle Bin
-(vv_translations.recycle: SHFileOperationW with FOF_ALLOWUNDO, refused when the drive has no Recycle Bin), so
+(vv_recycle.recycle: SHFileOperationW with FOF_ALLOWUNDO, refused when the drive has no Recycle Bin), so
 the player can put any of it back from there.  No new backup is made (the owner: the Recycle Bin is the way
 back).
 
@@ -28,10 +28,10 @@ Order and safety
       fingerprinted (each file's size and time, the slot list's bytes), and anything changed since refuses.
     * The save folder's own files go first, then each backup's, then the set-aside folders.  If Windows
       refuses a batch, everything stops and the result says what went and what did not (every file checked).
-    * A path too long for the Recycle Bin (260 characters or more: vv_translations.RECYCLE_BIN_PATH_LIMIT),
+    * A path too long for the Recycle Bin (260 characters or more: vv_recycle.RECYCLE_BIN_PATH_LIMIT),
       where Windows could delete it for good instead, is never sent: it stays where it is, the rest still go,
       and the result names it (`DeleteResult.too_long`); the save folder's "VVFP Recycle Log.txt" records it
-      (vv_translations.RECYCLE_LOG).
+      (vv_recycle.RECYCLE_LOG).
     * Fast (the owner, 2026-11-25: "almost instant"): one Recycle Bin call for each of those parts, a folder
       that holds nothing but the slot's files (no picture, no other file, no link, no path too long for the
       Recycle Bin), 30 or more, sent whole as one item (Windows takes milliseconds for each file it
@@ -54,6 +54,7 @@ from pathlib import Path
 import vv_copy_slot as cs
 import vv_long_paths as lp
 import vv_move_slot as ms
+import vv_recycle
 import vv_repair_copies as repair_copies
 import vv_save_backup
 import vv_tribe_rename as rename
@@ -350,16 +351,14 @@ def _remove_empty(folders: list[Path]) -> None:
 def _shell(paths: list[Path], folder: Path | None = None, slot: int | None = None) -> list[Path]:
     """The Recycle Bin call; returns the paths too long for it, left in place (written to the save folder's
     Recycle Log when ``folder`` is given)."""
-    import vv_translations
-    log = vv_translations.save_folder_recycle_log(folder) if folder is not None else None
-    return vv_translations.recycle(paths, log_file=log, context=f"Delete Player Slot, Save {slot} of {folder}")
+    log = vv_recycle.save_folder_recycle_log(folder) if folder is not None else None
+    return vv_recycle.recycle(paths, log_file=log, context=f"Delete Player Slot, Save {slot} of {folder}")
 
 
 def warm_recycle_bin(folder: Path) -> None:
     """Have Windows' "is there a Recycle Bin on this drive?" answered while the player reads the list (it adds
     up the whole Recycle Bin, which can take a second or more), so the delete itself does not wait for it."""
-    import vv_translations
-    vv_translations.prepare_recycle_bin(folder)
+    vv_recycle.prepare_recycle_bin(folder)
 
 
 def _linked(entry: os.DirEntry) -> bool:
@@ -385,7 +384,6 @@ def _recycle_items(root: Path | None, files: list[Path]) -> list[tuple[Path, lis
     "almost instant"); ``root`` itself (the save folder, a backup, the Backups folder) is never sent.  A folder
     holding a path too long for the Recycle Bin is never sent whole: its files go one by one, and only the long
     ones are left in place."""
-    import vv_translations
     if root is None:
         return [(p, [p]) for p in files]
     # Plain strings, not Path arithmetic: a slot can be thousands of files.
@@ -438,7 +436,7 @@ def _recycle_items(root: Path | None, files: list[Path]) -> list[tuple[Path, lis
     def fits_recycle_bin(folder: str) -> bool:
         key = folder.casefold()
         if key not in fits:
-            fits[key] = not vv_translations.too_long_for_recycle_bin(folder)
+            fits[key] = not vv_recycle.too_long_for_recycle_bin(folder)
         return fits[key]
 
     items: dict[str, tuple[Path, list[Path]]] = {}
