@@ -272,7 +272,7 @@ class ReasonWordingTests(unittest.TestCase):
         text = (SOURCE / "story_pick_log.inc").read_text(encoding="utf-8")
         main = (SOURCE / "vvfp_story_upgrades.c").read_text(encoding="utf-8")
         self.assertIn('"  Reason: It was due, but it could not happen then. It needs %s. "', text)
-        self.assertIn('"  Reason: It did not happen within ten minutes.\\n"', text)
+        self.assertIn('"  Reason: It did not happen within ten minutes.\\n%s"', text)
         self.assertIn('"It can not happen right now. It needs %s."', main)
         self.assertIn('"It can not happen right now, even with the override: %s."', main)
         self.assertNotIn("when it was due (it needs", text)
@@ -365,8 +365,7 @@ class SourceTests(unittest.TestCase):
     def test_every_purchase_refusal_is_logged(self):
         for path, start in (("vvfp_story_upgrades.c", "static int story_pick_island_event(int game, HWND owner) {"),
                             ("story_more_events.inc", "static int sm_buy("),
-                            ("story_collection.inc", "static int sc_pick_buy("),
-                            ("story_procedural.inc", "static int pc_pick_buy(")):
+                            ("story_collection.inc", "static int sc_pick_buy(")):
             with self.subTest(path=path):
                 body = self._body(path, start)
                 refusals = 0

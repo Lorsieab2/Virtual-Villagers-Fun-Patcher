@@ -16,6 +16,7 @@ Reads every pack, decompiles every variant and checks, independently of how the 
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 import sys
 from collections import Counter, defaultdict
@@ -25,6 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 import vv_cie_graph as cg  # noqa: E402
 import vv_living_mixer as mx  # noqa: E402
+import vv_living_sense as ls  # noqa: E402
 
 sys.path.insert(0, str(ROOT / "scripts"))
 import collection_lib as lib  # noqa: E402  (the labels: every new event's in title case)
@@ -35,6 +37,10 @@ COUNTS = {"seeds": 120, "roles": 30, "personalities": 24, "approaches": 34, "arc
           "mc_situations": 95, "lenses": 15}
 FRAME_RE = re.compile(r"^(?P<seed>.+?) \(first\), (?P<a>.+?), and \(second\), (?P<b>.+?), "
                       + re.escape(mx.FRAME_TAIL) + "$")
+# The owner's talk line (2026-12-11), the setup of every seed that is not a dispute (sense_rules.json).
+TALK_RE = re.compile(r"^(?P<seed>.+?) \(first\), (?P<a>.+?), "
+                     + re.escape(json.loads(ls.RULES.read_text(encoding="utf-8"))["talk_line"])
+                     + r" \(second\), (?P<b>.+?)\.$")
 SUPPORTED = {"skill", "food", "tech", "mood", "celebrate", "health_change", "kill", "vanish", "die_unrecovered",
              "preference", "appearance", "old_look", "sick", "baby_lost",
              "supply"}            # The Tree of Life's cutting tools, soap, cloth (cie-v6-binary.md 38; the owner, 2026-11-17)
@@ -107,7 +113,8 @@ def check_le(bank: mx.Bank, idx: Index, seed: dict, v: dict, d: dict, game: int,
     a = bank.roles[v["role_a"]]["id"]
     b = bank.roles[v["role_b"]]["id"]
     start = d["nodes"][d["start"]]
-    m = FRAME_RE.match(start["text"])
+    dispute = mx.sense(bank).dispute(seed["id"])
+    m = (FRAME_RE if dispute else TALK_RE).match(start["text"])
     found = {"roles": (a, b), "pers": [], "choices": [], "paths": []}
     if not m:
         out.append(f"{where}: the setup is not the frame: {start['text'][:80]!r}")
