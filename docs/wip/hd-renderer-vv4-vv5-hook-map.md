@@ -58,12 +58,15 @@ row says whether it held.
 - The hit-test reader (`LockSurface` + `SDL_GetRGBA`) reads the 1x surface, as in VV1. **Nothing checks an image's
   size against HD art.**
 - **New in VV4 and VV5 (not in VV1-VV3):** an offscreen picture made from the screen itself. A blank sprite is
-  created at run time (0x40B2A0 in VV4), a part of the screen is copied INTO it with `SDL_UpperBlit` (the screen
+  created at run time (0x40B2A0 in VV4, 0x40B7A0 in VV5), a part of the screen is copied INTO it with `SDL_UpperBlit` (the screen
   is the source), its alpha channel is overwritten on the CPU from a mask picture (focusWindowMask.png), and the
   sprite is then drawn back like any other. This is the Focus Window (the magnifier lens). VV1's renderer refuses a
   draw whose source is the screen (`hd_drawn_from`), and never sees the CPU alpha copy, so this path needs new work
   (see the porting notes). Both games also keep VV3's two CPU screen writers (the raw frame copy and the
-  alpha-graded line).
+  alpha-graded line); VV5 adds a third, a solid filled triangle.
+- **VV5's engine is VV4's, moved.** Every routine below was diffed VV4 against VV5 the same way: each pair is the
+  same instruction for instruction (ratio 1.000, the same displacement sets), only the addresses differ. So VV5's
+  table is VV4's with new addresses, plus the triangle and a second facade into the tinted blitter.
 
 ---
 
@@ -204,3 +207,134 @@ Ranges and the routines `hd_math.h` mirrors:
 None for the table swap. The Focus Window and the two CPU screen writers need new renderer work (above) before VV4
 HD shows them; until then the lens shows stale pixels and the splash video and weather streaks are missing in HD
 (the 1x game is unaffected).
+
+---
+
+## VV5 -- New Believers
+
+`Virtual Villagers - New Believers.exe`, 991,232 bytes, **1024 x 768** (the only game of the five at that size).
+Every VV1 hook has a counterpart with the same signature and the same struct offsets; every main-PC candidate below
+was **confirmed** at the address given. VV5's engine routines are VV4's, moved (each pair of routines is the same
+instruction for instruction: ratio 1.000, identical displacement sets), so the evidence for VV4 above applies row by
+row; the VV5-specific call sites are given below. The SDL-using routines VV1 does not have: the same six as VV4
+(raw frame copy, alpha-graded line, screen grab, mask alpha copy, blank-sprite creator, second text draw) plus the
+filled triangle, and the window-mode switch (0x4096A0, no drawing).
+
+| Hook | VV1 | **VV5** | Entry bytes (whole instructions) | Signature (thiscall unless noted) | Confidence |
+|---|---|---|---|---|---|
+| H1 picture loader | 0x40A530 | **0x40B550** (file 0xB550, ends 0x40B79B) | `81 EC 40 01 00 00` (6, = VV4's) | (image, name); ret 4 | confirmed |
+| H2 Ex blitter | 0x403D70 | **0x404C40** (file 0x4C40, ends 0x4068A2) | `83 EC 5C D9 EE` (5, = VV4's) | (src, x, y, sx1, sy1, sx2, sy2, float alpha, float scale, centered); ret 28h | confirmed |
+| H3 tinted blitter | 0x408C60 | **0x408F40** (file 0x8F40, ends 0x40934E) | `83 EC 34 53 8B D9` (6, = VV1's) | (sprite, x, y, sx1, sy1, sx2, sy2, tint RGBA, alpha, scale); ret 28h | confirmed |
+| H4 rectangle fill | 0x403240 | **0x403B50** (file 0x3B50, ends 0x403DE0) | `83 EC 14 55 56` (5, = VV4's) | (int rect[4], r, g, b, a); ret 14h | confirmed |
+| H5 line | 0x403460 | **0x403DE0** (file 0x3DE0, ends 0x404208) | `83 EC 18 8B 44 24 24` (7, = VV1's) | (x1, y1, x2, y2, r, g, b, a); ret 20h | confirmed |
+| H8 colored font copy | 0x402510 | **0x402950** (file 0x2950, ends 0x402ADA) | `83 EC 0C 56 8B F1` (6, = VV4's) | (font, color RGBA); ret 4 | confirmed |
+| H6/H7, Create, Convert | IAT | IAT: UpperBlit 0x495244, FreeSurface 0x495294, CreateRGBSurface 0x495298, ConvertSurface 0x4952EC | (by name via `sp_import`) | cdecl | confirmed |
+| new: raw frame copy (CPU screen writer) | none | **0x403A30** (file 0x3A30, ends 0x403B47; facade `jmp` at 0x408102) | `83 7C 24 14 00` (5) | (x, y, w, h, must-be-0, const uint32 *pixels, src pitch in bytes or 0); ret 1Ch | confirmed |
+| new: alpha-graded line (CPU screen writer) | none | **0x404210** (file 0x4210, ends 0x4045CA; facade 0x4082C0) | `83 EC 1C 8B 44 24 20` (7) | (x1, y1, x2, y2, color 0x00BBGGRR, float alpha1, float alpha2); ret 1Ch | confirmed |
+| new: filled triangle (CPU screen writer, VV5 only) | none | **0x409350** (file 0x9350, ends 0x409593; facade 0x409E70) | `83 EC 2C 8B 44 24 34` (7) | (x1, y1, x2, y2, x3, y3, color 0x00BBGGRR); ret 1Ch | confirmed |
+| new: screen grab (Focus Window) | none | **0x4045D0** (file 0x45D0, ends 0x404676; facade `jmp` at 0x4083F2) | `83 EC 24 53 8B 5C 24 30` (8) | (sprite, int rect[4], x, y); ret 10h | confirmed |
+| new: mask alpha copy (Focus Window) | none | **0x40B8B0** (file 0xB8B0, ends 0x40BA8B; ecx = image; sprite thunk 0x40AE80) | `83 EC 08 80 79 04 00` (7) | (mask sprite, x, y, int rect[4] or NULL); ret 10h | confirmed |
+
+The candidates as given by the main PC (loader 0x40B550, Ex 0x404C40, tint 0x408F40, rect 0x403B50, line 0x403DE0,
+font 0x402950, screen maker 0x408480, raw frame copy 0x403A30, gradient line 0x404210, CPU screen writer 0x409350)
+all hold; 0x409350 is a filled triangle. As in VV4, the main PC missed the screen grab, the mask alpha copy and the
+blank-sprite creator.
+
+Evidence, row by row (VV1 ratio = normalized diff against VV1; against VV4 every row is 1.000 with identical sets):
+
+- H1: VV1 ratio 0.711. The packed path's `IMG_LoadTyped_RW` at 0x40B6D9, `IMG_Load` 0x40B709, the stand-in
+  `SDL_CreateRGBSurface` 0x40B732, `SDL_ConvertSurface` 0x40B760. Callers: the font constructor 0x402836, ldwImage
+  0x40AD9B, ldwImageGrid 0x40B1BB. (The VV5 picture-studio note that calls 0x47B8E0 a "surface loader" with callers
+  0x4350B0 and 0x447CC0 does not hold: 0x47B8E0 is a three-line coordinate method (`ret 8`) called at 0x435268 and
+  0x447DD5. `IMG_Load` is called only at 0x40B709, inside H1.)
+- H2: VV1 ratio 0.482. The alpha 1 scale 1 `SDL_UpperBlit` fast path at 0x404D0B. 12 callers: facade methods and
+  the two text draws (0x4098F8, 0x409AE4).
+- H3: VV1 ratio 0.581 (VV1's routine is 0x408C60-0x40905C; its frame loop follows at 0x409060). Pre-clip 0x407E70,
+  scaled body 0x4068B0 from 0x40923F. **Two facade methods reach it in VV5** (VV4 has one, calling it at 0x409BC2):
+  - 0x409D80 (sprite, x, y, tint, float alpha, float scale), ret 18h: the whole picture. Callers 0x4227B8 and
+    0x44F447.
+  - 0x409DF0 (sprite, x, y, cell, tint, float alpha, float scale), ret 1Ch, new: cuts the cell's rectangle with
+    0x40B320 (columns and rows from the sprite) and passes it to H3. Callers 0x401281, 0x43F014 (CCollectionScene
+    slot 6), 0x44F4CC and 0x44F55A. **The Heathen masks are drawn here**: the village draw fetches the mask
+    (vv5_heathenheads.png, sprite 0x101) at 0x472945 and draws it with 0x44F4E0 at 0x47298F, which calls 0x409DF0
+    at 0x44F55A. So the masks are ordinary H3 draws (a cell of a sprite sheet) and need nothing new.
+- H4: VV1 ratio 0.494. `SDL_FillRect` at 0x403C85; 4 callers (facade fills 0x408195 and 0x4081C9, H5's straight
+  lines 0x403ED4, H3's untinted case 0x40933F).
+- H5: VV1 ratio 0.496. Two callers: the facade line 0x4081E0 (at 0x408274; it converts a packed ARGB color with
+  `c / 255.0`) and the facade line 0x408280 (at 0x4082B8; eight calls from CLightningSpell's draw 0x421FD0).
+- H8: VV1 ratio 0.766. `SDL_CreateRGBSurface` at 0x4029E3. Callers: the two text draws (0x40978E, 0x40999A).
+- IAT: thunks 0x47B9DE (UpperBlit), 0x47B9C0 (FreeSurface), 0x47B9BA (CreateRGBSurface), 0x47BA8C (ConvertSurface).
+- Raw frame copy: facade 0x408100, called once, at 0x426728 in 0x4266F0, from theSplashScene's slot 6 (0x449C20) at
+  0x449C3B: the splash video, as in VV4.
+- Alpha-graded line: facade 0x4082C0, two callers. 0x4767AA in 0x476730, reached from theMainScene's slot 6 at
+  0x4459C3 through 0x476EB0 (as VV4's weather streaks); and 0x41DD1B in 0x41DBF0, reached from 0x44F295 (part of a
+  per-frame scene draw 0x44F130; what it draws was not identified).
+- Filled triangle: sorts the three points by y, walks the two edges with float slopes (`_ftol2_sse` 0x47C9B0),
+  `SDL_MapRGB` on gfx+0x30, locks it, and fills each row with `rep stosd`: opaque, **no clip test** (the caller keeps
+  it on screen). One caller of its facade 0x409E70: 0x41EAD4 in 0x41E980, which rotates three points with sin/cos
+  and then draws sprite 0xD (goldBall.png). 0x41E980 is called from theVillagerScene's slot 6 (0x44B3DC) and from
+  0x442CE0 (theMainScene slot 6, at 0x4459F7): a pointer drawn beside the gold ball (likely).
+- Screen grab: one caller, theMainScene slot 6 (0x4458C0) at 0x445996, through the facade 0x4083F0; `rect` = the
+  global 0x4CD75C (the Focus Window's rectangle).
+- Mask alpha copy: one caller, 0x4459A8 right after the grab, (mask sprite, 0, 0, NULL). The scene object holds the
+  blank sprite at +0x20 (made at 0x44482C through the sprite constructor 0x40ADC0, which calls the blank-sprite
+  creator at 0x40AE15) and the mask at +0x24 (sprite 0x33, focusWindowMask.png, fetched at 0x444840). The lens frame
+  (sprite 0x34, focus_window_lens.png) is an ordinary sprite draw at 0x445A2E.
+- Every `SDL_UpperBlit`, `SDL_LockSurface` (24 sites), `SDL_CreateRGBSurface`, `SDL_ConvertSurface`, `SDL_FillRect`,
+  `IMG_Load`/`IMG_LoadTyped_RW`, `SDL_UpdateTexture`, `SDL_CreateTexture` and `SDL_RenderPresent` call is inside a
+  routine in these two tables.
+
+Ranges and the routines `hd_math.h` mirrors:
+
+| Item | VV1 | **VV5** | Confidence |
+|---|---|---|---|
+| Screen maker (`HD_SCREEN_MAKER_LO/HI`) | 0x408380-0x408590 | **0x408480-0x4086A0** (its `SDL_CreateRGBSurface` call 0x40851B; `SDL_CreateTexture` 0x4085C0) | confirmed |
+| Loader range (`HD_LOADER_LO/HI`) | 0x40A530-0x40A790 | **0x40B550-0x40B7A0** (its stand-in `SDL_CreateRGBSurface` 0x40B732, `SDL_ConvertSurface` 0x40B760) | confirmed |
+| Pre-clip (`hd_game_clip`) | 0x407E30 | **0x407E70** (ret 0Ch) | confirmed |
+| Scaled pre-clip (the facade's, before H2) | 0x407ED0 | 0x407F10 (ret 14h) | confirmed |
+| Ex blitter's scaled body, tinted (`hd_ex_scaled`) | 0x405AD0 | **0x4068B0** (ends 0x407E62; called only from H3 at 0x40923F) | confirmed |
+| Ex blitter's scaled path inside H2 (scale < 1, the box average) | 0x404128-0x4045B3 | 0x404FA8-0x405418 (the scale test `fld1; fcomp scale` at 0x404F8C) | likely |
+| Plain blit (SDL_UpperBlit wrapper, caught by H6) | 0x403D00 | 0x404BD0 (ret 1Ch) | confirmed |
+| Text draw (uses H8/H6/H2) | 0x409160 | 0x409930 (ret 14h) and the byte-count text 0x409720 (ret 1Ch) | confirmed |
+| Frame (SDL_UpdateTexture/RenderPresent; the filter's H9) | 0x403830 | 0x404680 (as in `vvfp_sharp_picture.c`; called from the frame loop 0x4095A0 at 0x409688) | confirmed |
+| Hit-test reader (1x, needs no hook) | 0x40A790 | 0x40B810 (ret 8) | confirmed |
+| Blank-sprite creator (a TEMP) | none | 0x40B7A0 (thiscall (image, w, h, flag); ret 0Ch; from the sprite constructor 0x40ADC0) | confirmed |
+| Gfx facade | 0x407ED0-0x408C5F | 0x407F10-0x408F3F and the thunks 0x409B10-0x40A32F | confirmed |
+
+### VV5 porting notes
+
+- **The six engine hooks and the IAT are a table swap**, as in VV4, plus `game == 5` and the 1024 x 768 logical size
+  (the frame table in `vvfp_sharp_picture.c` already has it). The loader range must end at 0x40B7A0 exactly: the
+  blank-sprite creator follows it.
+- **The math**: the same operations as VV4 (likely, re-check before trusting, as for VV4). VV5's doubles are 255.0
+  at 0x4957C0 and 0.5 at 0x4957C8; the rectangle fill and the facade line use `c / 255.0` as in VV4.
+- **New work 1, the Focus Window**: the same three steps as VV4 (screen-source copy into the blank sprite, the mask
+  alpha copy 0x40B8B0 or its thunk 0x40AE80, the sprite drawn back), from theMainScene slot 6 at 0x445996 /
+  0x4459A8. One implementation serves both games.
+- **New work 2, the CPU screen writers**: the raw frame copy 0x403A30 and the alpha-graded line 0x404210 (as VV4),
+  and **the filled triangle 0x409350** (VV5 only): record the three points and the color and draw a solid triangle
+  at K. It has no clip test of its own, so HD should not clip it either beyond the screen.
+- **The Heathen masks need nothing new**: cells of vv5_heathenheads.png drawn through the new cell facade 0x409DF0
+  into H3. The patcher's mask draws (Heathens Keep Their Masks, Grave Masks' `call 0x409CA0` at 0x43F910, the
+  cosmetic masks) go through the game's own facade too.
+- **Companion collisions: none at the entries.** No companion writes inside the first 8 bytes of any VV5 entry
+  above, and none patches the four SDL IAT slots. Nearby:
+  - Big Window lists the screen maker's `SDL_CreateWindow` call 0x408572 but installs nothing in VV5 (its window is
+    already 1024 x 768).
+  - Fullscreen Mouse: the event pump 0x404A20... and three import slots, as in VV4: no draw path.
+  - Long Words writes in the justified paragraph 0x409F00 (at 0x40A11D) and the line fit (0x402636, before H8's
+    entry 0x402950): text layout only. Text Fixes' lab-equipment site 0x443BB0 is game logic.
+  - Game Log's VV5 site is the log writer 0x40BBB0: after the mask alpha copy's end (0x40BA8B), outside every range.
+  - Golden Mushroom draws through the sprite draw 0x44F380 and builds its sheet with the cell-sprite constructor
+    0x40B010: both outside the hooked routines; its picture reaches H1 like any other.
+  - Skin Tones, Grave Masks, Heathens Keep Their Masks, Heathen Mausoleum and the VV5 Origins work patch or call
+    game code outside every hooked routine, and draw (if at all) through the facade.
+- **Patcher art drawn through the loader** (no HD art): golden_mushroom.png. (The Origins mask atlases are VV4
+  only: VV5's Origins work uses the stock head, body and mask sheets.)
+- **Village Solidarity**'s H10 (`VvfpHdOffscreen`) calls apply in VV5 as in VV1.
+
+### VV5 blockers
+
+None for the table swap. As in VV4, the Focus Window and the CPU screen writers (three in VV5: the splash video,
+the weather streaks and the triangle pointer) need new renderer work before VV5 HD shows them; until then the lens
+shows stale pixels and those three are missing in HD (the 1x game is unaffected).
