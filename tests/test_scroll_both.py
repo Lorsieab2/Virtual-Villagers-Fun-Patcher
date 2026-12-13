@@ -230,5 +230,45 @@ class SharedModule(unittest.TestCase):
                                           "The largest allowed is {maxvalue}."], ask)
 
 
+class SharedNativeHeader(unittest.TestCase):
+    """native/shared/scroll_both.h gives the companions' own windows both bars, always shown."""
+
+    def setUp(self):
+        self.header = (ROOT / "native/shared/scroll_both.h").read_text(encoding="utf-8")
+
+    def test_names_no_game_and_needs_only_windows_h(self):
+        includes = [line.split(None, 1)[1].strip() for line in self.header.splitlines()
+                    if line.startswith("#include")]
+        self.assertEqual(includes, ["<windows.h>"])
+        self.assertNotIn("vv", self.header.lower().replace("vvfp", "").replace("vv fun", ""))
+
+    def test_both_bars_always_shown(self):
+        attach = self.header[self.header.index("static void scroll_both_attach("):]
+        self.assertRegex(self.header, r"#define SCROLL_BOTH_STYLES \(WS_HSCROLL \| WS_VSCROLL\)")
+        self.assertIn("added = SCROLL_BOTH_STYLES", attach)
+        self.assertIn("ShowScrollBar(window, SB_BOTH, TRUE)", attach)
+        # grayed, never hidden, when nothing is past the edge
+        rng = self.header[self.header.index("static void scroll_both_range("):]
+        self.assertIn("SIF_DISABLENOSCROLL", rng[:rng.index("\n}\n")])
+        # resizable, with a smallest size of its own
+        self.assertIn("WS_THICKFRAME", attach)
+        self.assertIn("WM_GETMINMAXINFO", self.header)
+        # the wheel scrolls both ways
+        for message in ("WM_MOUSEWHEEL", "WM_MOUSEHWHEEL", "MK_SHIFT", "WM_VSCROLL", "WM_HSCROLL"):
+            self.assertIn(message, self.header)
+
+    def test_the_dialog_kit_and_the_tech_menu_attach_it(self):
+        kit = (ROOT / "native/shared/vvfp_dialog_kit.h").read_text(encoding="utf-8")
+        self.assertIn('#include "scroll_both.h"', kit)
+        hook = kit[kit.index("vk_dialog_hook("):]
+        init = hook[hook.index("WM_INITDIALOG"):]
+        self.assertIn("scroll_both_attach(dialog);", init[:init.index("return")])
+        layout = (ROOT / "native/shared/story_layout.h").read_text(encoding="utf-8")
+        self.assertIn('#include "scroll_both.h"', layout)
+        self.assertIn("scroll_both_attach(dialog);", layout)
+        # the Tech menu's own vertical-only scroller is gone
+        self.assertNotIn("vvfp_story_make_scrollable", layout)
+
+
 if __name__ == "__main__":
     unittest.main()
