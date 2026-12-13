@@ -26,7 +26,8 @@
        else focusWindowMask scaled to K ONCE (hd_mask_upscale_alpha: bilinear, pixel centers, clamped edges) into a
        texture kept in a small cache (keyed by the mask's record and generation), never per frame.
 
-   THE HOOKS (all or none with hd_render.h's own; hook-map rows):
+   THE HOOKS (H13-H15: rows HD_BLANK, HD_GRAB and HD_ALPHA of hd_render.h's HD_VV4 and HD_VV5, all or none with the
+   others; hook-map rows):
      game  address                 entry bytes (whole instructions)   signature (thiscall)                    HD
      VV4   0x40B2A0 (file 0xB2A0)  8B 44 24 08 56 (5)                 image: w, h, flag; ret 0Ch -> image     OFFSCREEN target
      VV4   0x404640 (file 0x4640)  83 EC 24 53 8B 5C 24 30 (8)        gfx: sprite, int r[4], x, y; ret 10h    HD_OP_FOCUS_GRAB
@@ -37,15 +38,10 @@
      VV5   0x40B8B0 (file 0xB8B0)  83 EC 08 80 79 04 00 (7)           as VV4's (thunk 0x40AE80 reaches it)    HD_OP_FOCUS_ALPHA
    (sprite+4: the image; image[0]: its surface; image[4]: its flag.)
 
-   WIRING (hd_render.h, by the HD helper; this header changes nothing there by itself):
-     1. #include "hd_focus.h" just before hd_draw_cmd (after hd_bind_target: it uses hd_push, hd_target,
-        hd_upper_blit_clip, hd_set_blend, hd_set_source, hd_quad, hd_flush, hd_art_draw, ...).
-     2. hd_start: for games 4 and 5, check and trampoline hd_focus_sites(game)'s HD_FOCUS_SITES rows with the other
-        sites, branch each to HD_FOCUS_HOOKS[i], and call hd_focus_set_orig(i, trampoline) (all or none: the same
-        vvfp_install_sites call as the others).
-     3. hd_draw_cmd: `case HD_OP_FOCUS_GRAB: case HD_OP_FOCUS_ALPHA: hd_focus_draw(c); break;`.
-     4. hd_stop: hd_focus_stop() first (declare `static void hd_focus_stop(void);` above it): the cached masks go with
-        the device.
+   WITH hd_render.h: included just before hd_draw_cmd (it uses hd_push, hd_target, hd_upper_blit_clip,
+   hd_set_blend, hd_set_source, hd_quad, hd_flush, hd_art_draw, ...); hd_start sets the three _orig trampolines and
+   branches the rows to the three hooks; hd_draw_cmd hands HD_OP_FOCUS_GRAB and HD_OP_FOCUS_ALPHA to hd_focus_draw;
+   hd_stop calls hd_focus_stop first (the cached masks go with the device).
    The part above HD_GFX_TARGET's test needs no Windows: the unit harness includes this header alone. */
 #ifndef VVFP_HD_FOCUS_H
 #define VVFP_HD_FOCUS_H
@@ -132,29 +128,12 @@ static void hd_mask_upscale_alpha(const unsigned char *argb, int pitch, int w, i
 #define HD_OP_FOCUS_GRAB 16          /* src: the screen's record (a render target); srect on it, dst on the sprite */
 #define HD_OP_FOCUS_ALPHA 17         /* src: the mask's record; target alpha (dst) := the mask's alpha (srect) */
 
-enum { HD_FOCUS_BLANK, HD_FOCUS_GRAB, HD_FOCUS_ALPHA, HD_FOCUS_SITES };
-static const hd_site HD_FOCUS_VV4[HD_FOCUS_SITES] = {
-    {0x40B2A0, 5, {0x8B, 0x44, 0x24, 0x08, 0x56}},                         /* mov eax,[esp+8]; push esi */
-    {0x404640, 8, {0x83, 0xEC, 0x24, 0x53, 0x8B, 0x5C, 0x24, 0x30}},       /* sub esp,24h; push ebx; mov ebx,[esp+30h] */
-    {0x40B3C0, 7, {0x83, 0xEC, 0x08, 0x80, 0x79, 0x04, 0x00}},             /* sub esp,8; cmp byte [ecx+4],0 */
-};
-static const hd_site HD_FOCUS_VV5[HD_FOCUS_SITES] = {
-    {0x40B7A0, 5, {0x8B, 0x44, 0x24, 0x08, 0x56}},
-    {0x4045D0, 8, {0x83, 0xEC, 0x24, 0x53, 0x8B, 0x5C, 0x24, 0x30}},
-    {0x40B8B0, 7, {0x83, 0xEC, 0x08, 0x80, 0x79, 0x04, 0x00}},
-};
-
 typedef void *(__fastcall *hd_focus_blank_fn)(void *, void *, int, int, int);
 typedef void(__fastcall *hd_focus_grab_fn)(void *, void *, void *, const int *, int, int);
 typedef void(__fastcall *hd_focus_alpha_fn)(void *, void *, void *, int, int, const int *);
 static hd_focus_blank_fn hd_focus_blank_orig;
 static hd_focus_grab_fn hd_focus_grab_orig;
 static hd_focus_alpha_fn hd_focus_alpha_orig;
-
-/* The rows to hook in this game (HD_FOCUS_SITES of them), or NULL. */
-static const hd_site *hd_focus_sites(int game) {
-    return game == 4 ? HD_FOCUS_VV4 : (game == 5 ? HD_FOCUS_VV5 : NULL);
-}
 
 /* A sprite's or an image's picture: sprite+4 the image, image[0] its surface, image[4] its flag. */
 static void *hd_focus_image_of(const void *sprite) {
@@ -335,15 +314,6 @@ static void __fastcall hd_focus_alpha_hook(void *image, void *edx, void *mask, i
         }
     }
     hd_focus_alpha_orig(image, edx, mask, x, y, r);
-}
-
-static void *const HD_FOCUS_HOOKS[HD_FOCUS_SITES] = {(void *)hd_focus_blank_hook, (void *)hd_focus_grab_hook,
-                                                     (void *)hd_focus_alpha_hook};
-
-static void hd_focus_set_orig(int i, void *trampoline) {
-    if (i == HD_FOCUS_BLANK) hd_focus_blank_orig = (hd_focus_blank_fn)trampoline;
-    else if (i == HD_FOCUS_GRAB) hd_focus_grab_orig = (hd_focus_grab_fn)trampoline;
-    else if (i == HD_FOCUS_ALPHA) hd_focus_alpha_orig = (hd_focus_alpha_fn)trampoline;
 }
 
 /* ---- replay -------------------------------------------------------------------------------------------------------- */

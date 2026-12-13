@@ -6,7 +6,9 @@
    of standard input:
      spans   "x1 y1 x2 y2 x3 y3"                      -> "n y a b y a b ..." (hd_tri_spans' rows)
      grab    "r0 r1 r2 r3 x y sprite_w sprite_h"      -> "0" or "1 sx sy dx dy w h" (hd_focus_grab_rects)
-     alpha   "mask_w mask_h has_r r0 r1 r2 r3 x y image_w image_h" -> "0" or "1 sx sy dx dy w h" */
+     alpha   "mask_w mask_h has_r r0 r1 r2 r3 x y image_w image_h" -> "0" or "1 sx sy dx dy w h"
+     raw     "x y w h skip pitch_bytes clip_x1 clip_y1 clip_x2 clip_y2" -> the row stride, 0: nothing copied
+             (hd_raw_copy_stride, The Secret City's rule, checked against The Tree of Life's and New Believers') */
 
 #define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
@@ -225,6 +227,14 @@ static int answer(const char *mode) {
             } else {
                 printf("0\n");
             }
+        } else if (strcmp(mode, "raw") == 0) {   /* the raw copy's rule (hd_math.h, The Secret City's H12) */
+            int x, y, w, h, skip, pitch;
+            hd_clip c;
+            if (sscanf(line, "%d %d %d %d %d %d %d %d %d %d", &x, &y, &w, &h, &skip, &pitch, &c.x1, &c.y1, &c.x2,
+                       &c.y2) != 10) {
+                return 2;
+            }
+            printf("%d\n", hd_raw_copy_stride(x, y, w, h, skip, pitch, &c));
         } else {
             return 2;
         }

@@ -22,19 +22,14 @@
    scale as K-pixel-tall bars of the color, COPY (opaque, alpha 255).  The GPU clips to the target; nothing else is
    clipped, as in the game.
 
-   THE HOOK (all or none with hd_render.h's own; hook-map row):
+   THE HOOK (H16: row HD_TRI of hd_render.h's HD_VV5, all or none with the others; hook-map row):
      game  address                 entry bytes (whole instructions)   signature                          HD
      VV5   0x409350 (file 0x9350)  83 EC 2C 8B 44 24 34 (7)            gfx: x1,y1,x2,y2,x3,y3,color; 1Ch  HD_OP_TRI
    The Tree of Life has no such routine.
 
-   WIRING (hd_render.h, by the HD helper; this header changes nothing there by itself):
-     1. #include "hd_tri.h" just before hd_draw_cmd (after hd_bind_target: it uses hd_push, hd_target,
-        hd_put_point, hd_set_blend, hd_set_source, hd_quad, ...).
-     2. hd_start: for game 5, check and trampoline HD_TRI_VV5 with the other sites (hd_tri_site(game) gives the row,
-        NULL in other games), branch it to hd_tri_hook, and set hd_tri_orig to its trampoline (all or none: the same
-        vvfp_install_sites call as the others).
-     3. hd_draw_cmd: `case HD_OP_TRI: hd_tri_draw(c); break;` (an unknown op is skipped, so an unwired build only
-        misses the triangle).
+   WITH hd_render.h: included just before hd_draw_cmd (it uses hd_push, hd_target, hd_put_point, hd_set_blend,
+   hd_set_source, hd_quad, ...); hd_start sets hd_tri_orig and branches the row to hd_tri_hook (the other games' row
+   is va 0: not hooked); hd_draw_cmd hands HD_OP_TRI to hd_tri_draw.
    The part above HD_GFX_TARGET's test needs no Windows: the unit harness includes this header alone. */
 #ifndef VVFP_HD_TRI_H
 #define VVFP_HD_TRI_H
@@ -99,15 +94,8 @@ static int hd_tri_spans(const int x[3], const int y[3], hd_row_fn put, void *ctx
 
 #define HD_OP_TRI 18                 /* hd_pts: (a, b) for each row from dst.y, count rows; a > b: an empty row */
 
-static const hd_site HD_TRI_VV5 = {0x409350, 7, {0x83, 0xEC, 0x2C, 0x8B, 0x44, 0x24, 0x34}};   /* sub esp,2Ch; mov eax,[esp+34h] */
-
 typedef void(__fastcall *hd_tri_fn)(void *, void *, int, int, int, int, int, int, unsigned int);
 static hd_tri_fn hd_tri_orig;
-
-/* The row to hook in this game, or NULL. */
-static const hd_site *hd_tri_site(int game) {
-    return game == 5 ? &HD_TRI_VV5 : NULL;
-}
 
 typedef struct {
     int first_y, next_y, ok;

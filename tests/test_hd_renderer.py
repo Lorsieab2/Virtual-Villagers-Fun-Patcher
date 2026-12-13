@@ -138,10 +138,16 @@ class UnitHarness(unittest.TestCase):
         self._the_fading_lines_are_the_games(run.stdout)
 
     def _the_fading_lines_are_the_games(self, stdout: str) -> None:
-        """The Secret City's fading line 0x403D20 (the rain), the stock routine run in unicorn on an 800 x 600
-        screen of varied pixels, against the harness's pixels and alphas (hd_ramp_points) blended the game's way:
-        every byte of the screen the same, for lines steep and shallow, up and down, fading up, down and flat."""
-        exe = STOCK_VV1.parent / f"Virtual Villagers - {GAME_TITLES[3]}.exe"
+        """The Secret City's fading line 0x403D20 (the rain), and The Tree of Life's 0x404280 and New Believers'
+        0x404210 (the weather's streaks), each stock routine run in unicorn on an 800 x 600 screen of varied pixels,
+        against the harness's pixels and alphas (hd_ramp_points) blended the game's way: every byte of the screen the
+        same, for lines steep and shallow, up and down, fading up, down and flat."""
+        for game, ramp in ((3, 0x403D20), (4, 0x404280), (5, 0x404210)):
+            with self.subTest(game=game):
+                self._the_fading_lines_are_the_game_s(stdout, game, ramp)
+
+    def _the_fading_lines_are_the_game_s(self, stdout: str, game: int, RAMP: int) -> None:
+        exe = STOCK_VV1.parent / f"Virtual Villagers - {GAME_TITLES[game]}.exe"
         try:
             from unicorn import UC_ARCH_X86, UC_HOOK_CODE, UC_MODE_32, Uc
             from unicorn.x86_const import (UC_X86_REG_EAX, UC_X86_REG_ECX, UC_X86_REG_EIP, UC_X86_REG_ESP,
@@ -149,7 +155,7 @@ class UnitHarness(unittest.TestCase):
         except ImportError:
             self.skipTest("unicorn is not installed")
         if not exe.is_file():
-            self.skipTest("the stock Secret City is not present")
+            self.skipTest(f"the stock {GAME_TITLES[game]} is not present")
         import random
         import struct
         lines = {int(m[0]): (tuple(int(v) for v in m[1:5]), float(m[5]), float(m[6]))
@@ -162,7 +168,17 @@ class UnitHarness(unittest.TestCase):
         base = pe.OPTIONAL_HEADER.ImageBase
         image = pe.get_memory_mapped_image()
         size = (len(image) + 0xFFF) & ~0xFFF
-        RAMP, MAP_RGB, MAP_RGBA, LOCK, UNLOCK = 0x403D20, 0x46E724, 0x46E712, 0x46E718, 0x46E70C
+
+        def thunk(name: bytes) -> int:   # the game's `jmp [slot]` for an SDL import
+            slot = next(imp.address for entry in pe.DIRECTORY_ENTRY_IMPORT for imp in entry.imports if imp.name == name)
+            at = image.find(b"\xff\x25" + slot.to_bytes(4, "little"))
+            self.assertGreater(at, 0)
+            return base + at
+
+        MAP_RGB, MAP_RGBA, LOCK, UNLOCK = (thunk(n) for n in (b"SDL_MapRGB", b"SDL_MapRGBA", b"SDL_LockSurface",
+                                                               b"SDL_UnlockSurface"))
+        if game == 3:
+            self.assertEqual((MAP_RGB, MAP_RGBA, LOCK, UNLOCK), (0x46E724, 0x46E712, 0x46E718, 0x46E70C))
         GFX, SURF, FMT, PIXELS, STACK, DONE = 0x10000000, 0x10001000, 0x10002000, 0x11000000, 0x12000000, 0x13000000
         W, H, PITCH = 800, 600, 3200
         colors = (0x7F7F7F, 0x5A1EC8)
@@ -192,7 +208,8 @@ class UnitHarness(unittest.TestCase):
                         u.reg_write(UC_X86_REG_EAX, value)
                         u.reg_write(UC_X86_REG_ESP, esp + 4)
                         u.reg_write(UC_X86_REG_EIP, ret)
-                    uc.hook_add(UC_HOOK_CODE, stub, begin=min(MAP_RGBA, UNLOCK), end=MAP_RGB)
+                    uc.hook_add(UC_HOOK_CODE, stub, begin=min(MAP_RGB, MAP_RGBA, LOCK, UNLOCK),
+                                end=max(MAP_RGB, MAP_RGBA, LOCK, UNLOCK))
                     esp = STACK + 0x100000
                     args = struct.pack("<I4iIff", DONE, x1, y1, x2, y2, color, frm, to)
                     uc.mem_write(esp, args)
@@ -213,7 +230,8 @@ class UnitHarness(unittest.TestCase):
 
 class HookedEntries(unittest.TestCase):
     """Each game in HD_MAPS: its six entries (H1-H5, H8, in that order; The Secret City then H11, H12) and the two
-    SDL_CreateRGBSurface caller ranges; the bytes are the game's stock bytes, and the ranges hold the screen's maker and the loader."""
+    SDL_CreateRGBSurface caller ranges; the bytes are the game's stock bytes, and the ranges hold the screen's maker and
+    the loader.  The Tree of Life and New Believers then have H11-H15, New Believers H16 too."""
 
     @staticmethod
     def sites(game: int) -> list[tuple[int, bytes]]:
@@ -257,9 +275,19 @@ class HookedEntries(unittest.TestCase):
                          [0x40B3D0, 0x404620, 0x4095D0, 0x403730, 0x403950, 0x4027E0, 0x403D20, 0x403610])
         for game, _ in self.maps():
             with self.subTest(game=game):
-                self.assertIn(len(self.sites(game)), (6, 8))
-                # the six are A New Home's own instructions in every game
-                self.assertEqual([raw for _, raw in self.sites(game)[:6]], [raw for _, raw in self.sites(1)])
+                self.assertIn(len(self.sites(game)), (6, 8, 11, 12))
+                # the six are A New Home's own instructions in its first three (The Tree of Life and New Believers
+                # were built by a newer compiler: the same routines, other bytes)
+                if game <= 3:
+                    self.assertEqual([raw for _, raw in self.sites(game)[:6]], [raw for _, raw in self.sites(1)])
+        # The Tree of Life and New Believers: the six, H11 the graded line, H12 the raw copy, H13-H15 the Focus
+        # Window (the blank sprite, the screen grab, the mask alpha copy) and, New Believers only, H16 the triangle
+        self.assertEqual([va for va, _ in self.sites(4)],
+                         [0x40B050, 0x404CB0, 0x408F60, 0x403BC0, 0x403E50, 0x4029C0, 0x404280, 0x403AA0, 0x40B2A0,
+                          0x404640, 0x40B3C0])
+        self.assertEqual([va for va, _ in self.sites(5)],
+                         [0x40B550, 0x404C40, 0x408F40, 0x403B50, 0x403DE0, 0x402950, 0x404210, 0x403A30, 0x40B7A0,
+                          0x4045D0, 0x40B8B0, 0x409350])
 
     def test_the_stock_bytes(self) -> None:
         for game, (screen_lo, screen_hi, loader_lo, loader_hi) in self.maps():

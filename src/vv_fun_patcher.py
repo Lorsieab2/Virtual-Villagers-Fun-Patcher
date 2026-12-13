@@ -12041,7 +12041,7 @@ def sharp_picture_style(game_id: str) -> str:
 # copied into the patcher's files ("HD Art\<k>x", from assets/hd_art/<game>/<k>x when the patcher has it).  With HD
 # on, HD draws the frame alone; the AI 4K Filter draws it only when HD is off or fails.
 SHARP_PICTURE_HD_SCALES = (0, 2, 4)
-SHARP_PICTURE_HD_GAMES = ("vv1", "vv2", "vv3")
+SHARP_PICTURE_HD_GAMES = ("vv1", "vv2", "vv3", "vv4", "vv5")
 SHARP_PICTURE_HD_DEFAULT, SHARP_PICTURE_HD_OWNERS_DEFAULT = 0, 4
 SHARP_PICTURE_HD_ART = ROOT / "assets" / "hd_art"
 # The patcher's own pictures in a game's HD art listing ("vvfp/<name>"): the files the art was made from.

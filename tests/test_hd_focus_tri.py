@@ -34,8 +34,7 @@ except ImportError:  # pragma: no cover - the dev requirements carry it
 ROOT = Path(__file__).resolve().parents[1]
 NATIVE = ROOT / "native" / "vvfp_sharp_picture"
 HARNESS = NATIVE / "hd_focus_tri_harness.c"
-FOCUS = NATIVE / "hd_focus.h"
-TRI = NATIVE / "hd_tri.h"
+RENDER = NATIVE / "hd_render.h"
 STOCK = ROOT / "research" / "stock-executables"
 VV1 = STOCK / "Virtual Villagers - A New Home.exe"
 VV4 = STOCK / "Virtual Villagers - The Tree of Life.exe"
@@ -240,35 +239,22 @@ class UnitHarness(unittest.TestCase):
 
 
 class HookedEntries(unittest.TestCase):
-    @staticmethod
-    def rows(path: Path, table: str) -> list[tuple[int, bytes]]:
-        text = path.read_text(encoding="utf-8")
-        block = text[text.index(table):]
-        block = block[:re.search(r"\}\};|\n\};", block).end()]   # the table's (or the row's) end
-        found = []
-        for va, length, data in re.findall(r"\{(0x[0-9A-Fa-f]+), (\d+), \{([^}]*)\}\}", block):
-            raw = bytes(int(b, 16) for b in data.split(","))
-            assert len(raw) == int(length)
-            found.append((int(va, 16), raw))
-        return found
+    """hd_render.h's HD_VV4 and HD_VV5 rows past the six (H11/H12 the graded line and the raw copy, then H13-H15 the
+    Focus Window and H16 the triangle) are these routines; test_hd_renderer.py checks every row's bytes against the
+    stock executables."""
 
-    def sites(self) -> dict[int, list[tuple[int, bytes]]]:
-        return {4: self.rows(FOCUS, "HD_FOCUS_VV4[HD_FOCUS_SITES] = {"),
-                5: self.rows(FOCUS, "HD_FOCUS_VV5[HD_FOCUS_SITES] = {") + self.rows(TRI, "HD_TRI_VV5 = ")}
+    @staticmethod
+    def rows(game: int) -> list[int]:
+        text = RENDER.read_text(encoding="utf-8")
+        block = text[text.index(f"HD_VV{game}[HD_SITES] = {{"):]
+        block = block[:block.index("};")]
+        return [int(va, 16) for va in re.findall(r"\{(0x[0-9A-Fa-f]+), \d+, \{", block)]
 
     def test_the_sites(self) -> None:
-        self.assertEqual({g: [va for va, _ in rows] for g, rows in self.sites().items()},
-                         {4: [0x40B2A0, 0x404640, 0x40B3C0], 5: [0x40B7A0, 0x4045D0, 0x40B8B0, 0x409350]})
-
-    def test_the_stock_bytes(self) -> None:
-        for game, rows in self.sites().items():
-            if not EXES[game].is_file():
-                continue
-            pe = pefile.PE(str(EXES[game]))
-            base = pe.OPTIONAL_HEADER.ImageBase
-            for va, raw in rows:
-                with self.subTest(game=game, va=hex(va)):
-                    self.assertEqual(pe.get_data(va - base, len(raw)), raw)
+        self.assertEqual(self.rows(4)[6:], [0x404280, 0x403AA0, 0x40B2A0, 0x404640, 0x40B3C0])
+        self.assertEqual(self.rows(5)[6:], [0x404210, 0x403A30, 0x40B7A0, 0x4045D0, 0x40B8B0, 0x409350])
+        text = RENDER.read_text(encoding="utf-8")
+        self.assertIn("HD_RAMP, HD_RAW, HD_BLANK, HD_GRAB, HD_ALPHA, HD_TRI,", text)
 
 
 # ---- the game's own code ----------------------------------------------------------------------------------------------
@@ -391,6 +377,53 @@ class TheFocusWindow(unittest.TestCase):
                             want[((dy + j) * iw + dx + i) * 4 + 3] = mpx[((sy + j) * mw + sx + i) * 4 + 3]
                     copied += 1
                 self.assertEqual(got, bytes(want))
+            self.assertGreater(copied, 80)
+
+
+@unittest.skipUnless(HAVE_UNICORN and CL.is_file() and VV4.is_file() and VV5.is_file(),
+                     "requires the VV4 and VV5 stock executables")
+class TheRawCopy(unittest.TestCase):
+    """The Tree of Life's and New Believers' raw copy (the splash video's frame; H12, as The Secret City's): the
+    game's code copies exactly what hd_raw_copy_stride says, every byte of the screen."""
+
+    RAW = {4: (0x403AA0, 800, 600), 5: (0x403A30, 1024, 768)}
+
+    def test_the_copies_follow_the_rule(self) -> None:
+        for number, (raw, sw, sh) in self.RAW.items():
+            game = Game(EXES[number])
+            rng = random.Random(30 + number)
+            cases, lines = [], []
+            screen_px = bytes(rng.getrandbits(8) for _ in range(sw * sh * 4))
+            for case in range(300):
+                game.reset()
+                screen = game.surface(sw, sh, ARGB8888, screen_px)
+                cx1, cy1 = rng.choice(((0, 0), (rng.randint(0, 200), rng.randint(0, 200))))
+                cx2, cy2 = rng.choice(((sw - 1, sh - 1), (rng.randint(cx1, sw - 1), rng.randint(cy1, sh - 1))))
+                gfx = game.gfx(screen, sw, sh, (cx1, cy1, cx2, cy2))
+                w, h = rng.randint(-2, 70), rng.randint(-2, 50)
+                x, y = rng.randint(-30, sw + 5), rng.randint(-30, sh + 5)
+                if case % 3 == 0:   # inside the clip
+                    w, h = rng.randint(1, max(1, min(70, cx2 - cx1 + 1))), rng.randint(1, max(1, min(50, cy2 - cy1 + 1)))
+                    x, y = rng.randint(cx1, max(cx1, cx2 - w + 1)), rng.randint(cy1, max(cy1, cy2 - h + 1))
+                skip = 0 if rng.random() < 0.85 else rng.choice((1, -1, 7))
+                pitch = rng.choice((0, max(w, 0) * 4, max(w, 0) * 4 + 4 * rng.randint(1, 9), max(w, 0) * 4 + rng.randint(1, 3)))
+                src_len = (max(h, 1) + 1) * (abs(pitch) // 4 + max(w, 1) + 4) * 4
+                source = bytes(rng.getrandbits(8) for _ in range(src_len))
+                at = game.alloc(src_len)
+                game.uc.mem_write(at, source)
+                game.call(raw, gfx, [x, y, w, h, skip, at, pitch])
+                cases.append((x, y, w, h, source, game.pixels(screen)))
+                lines.append("%d %d %d %d %d %d %d %d %d %d\n" % (x, y, w, h, skip, pitch, cx1, cy1, cx2, cy2))
+            copied = 0
+            for (x, y, w, h, source, got), answer in zip(cases, ask(self, "raw", lines)):
+                stride = answer[0]
+                want = bytearray(screen_px)
+                if stride:
+                    copied += 1
+                    for row in range(h):
+                        at = ((y + row) * sw + x) * 4
+                        want[at:at + w * 4] = source[row * stride * 4:row * stride * 4 + w * 4]
+                self.assertEqual(got, bytes(want), (number, x, y, w, h))
             self.assertGreater(copied, 80)
 
 

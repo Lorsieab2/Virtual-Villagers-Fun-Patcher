@@ -341,13 +341,9 @@ shows stale pixels and those three are missing in HD (the 1x game is unaffected)
 
 ## The Focus Window, the filled triangle and the math checks (VV4 and VV5)
 
-The new work above now has headers, not yet wired: `native/vvfp_sharp_picture/hd_focus.h` (the Focus Window, both
-games) and `native/vvfp_sharp_picture/hd_tri.h` (VV5's filled triangle). Each carries its game rule, its HD drawing,
-its hook rows and its wiring steps for `hd_render.h` in its top comment. Neither changes `hd_render.h`,
-`hd_registry.h` or any other existing header by itself. A copy of the DLL source with the wiring applied (the two
-includes before `hd_draw_cmd`, the three new ops in it, `hd_focus_stop` in `hd_stop`, the new rows in `hd_start`'s
-single `vvfp_install_sites` call) builds clean with the build script's flags, shipped and `VVFP_TEST`, MSVC 14.51
-x86.
+The new work above is in `native/vvfp_sharp_picture/hd_focus.h` (the Focus Window, both games) and
+`native/vvfp_sharp_picture/hd_tri.h` (VV5's filled triangle). Each carries its game rule, its HD drawing and its hook
+rows in its top comment. Both are wired into `hd_render.h`: see "The VV4 and VV5 port" below.
 
 ### The new hooks
 
@@ -427,3 +423,60 @@ The tests need `pefile` and `unicorn` (they skip the emulated parts when the exe
   version would run the same rule on the vertices times K. It would be close to the 1x shape, but not the same rows.
 - **The mask cache** (4 textures, least recently used) is outside the registry's texture budget. It is small (one
   mask in the game), and it is released in `hd_stop`.
+
+## The VV4 and VV5 port (laptop/hd-vv4-vv5)
+
+`hd_render.h` now has `HD_VV4` and `HD_VV5` and their `HD_MAPS` rows, in the shape of VV1-VV3's. Each game's
+table is one row per hook, in the enum's order; a row of va 0 is a routine the game does not have (`hd_start` skips
+it, as The Secret City's work added). VV4 and VV5 rows:
+
+| Row | Hook | VV4 | VV5 |
+|---|---|---|---|
+| `HD_LOAD` | H1 picture loader | 0x40B050 | 0x40B550 |
+| `HD_EX` | H2 Ex blitter | 0x404CB0 | 0x404C40 |
+| `HD_TINT` | H3 tinted blitter | 0x408F60 | 0x408F40 |
+| `HD_RECT` | H4 rectangle fill | 0x403BC0 | 0x403B50 |
+| `HD_LINE` | H5 line | 0x403E50 | 0x403DE0 |
+| `HD_FONT` | H8 colored font copy | 0x4029C0 | 0x402950 |
+| `HD_RAMP` | H11 graded line (`hd_ramp`, VV3's) | 0x404280 | 0x404210 |
+| `HD_RAW` | H12 raw copy (`hd_raw`, VV3's) | 0x403AA0 | 0x403A30 |
+| `HD_BLANK` | H13 blank-sprite creator (`hd_focus.h`) | 0x40B2A0 | 0x40B7A0 |
+| `HD_GRAB` | H14 screen grab (`hd_focus.h`) | 0x404640 | 0x4045D0 |
+| `HD_ALPHA` | H15 mask alpha copy (`hd_focus.h`) | 0x40B3C0 | 0x40B8B0 |
+| `HD_TRI` | H16 filled triangle (`hd_tri.h`) | none (va 0) | 0x409350 |
+| `HD_MAPS` | screen maker; loader | 0x4084A0-0x4086C0; 0x40B050-0x40B2A0 | 0x408480-0x4086A0; 0x40B550-0x40B7A0 |
+
+The entry bytes are in the tables (and in the VV4 and VV5 sections above). H6, H7 and the two surface imports stay
+IAT hooks by name. The pre-clip, the scaled bodies, the text draws and the frame need no rows: the hooks mirror them
+with `hd_math.h` (checked against VV4's and VV5's own code, above), and the frame is the filter's own hook
+(`vvfp_sharp_picture.c`).
+
+What the port takes from The Secret City's work (`wip/hd-vv3`, merged, not copied):
+
+- `HD_RAMP` and `HD_RAW` as rows of the table, with `hd_ramp` and `hd_raw` and their `_orig` trampolines. VV4's and
+  VV5's graded line and raw copy have VV3's signatures (7 arguments, `ret 1Ch`; the color's low byte is red), so the
+  same hooks serve them;
+- `hd_ramp_points` (the walk and the 8.8 alpha ramp) and `hd_raw_copy_stride` (when the copy draws, and its row
+  stride) in `hd_math.h`;
+- `HD_OP_RAMP` (x, y and alpha triples in `hd_pts`, blended with `hd_premul` and `HD_BLEND_TRUNC`), and the raw
+  copy's own RGB888 surface (`hd_create_next`), a new TEMP record per copy, then `hd_drawn_from` and an
+  `HD_OP_DRAW`;
+- `hd_start`'s skip of a va-0 row, which leaves VV1-VV3 without the Focus Window and triangle rows and VV4 without
+  the triangle.
+
+The Focus Window and the triangle are wired the same way: their rows are in the same table, their hooks are in
+`hd_start`'s `HOOKS` and their trampolines are set there. `hd_draw_cmd` hands `HD_OP_FOCUS_GRAB`,
+`HD_OP_FOCUS_ALPHA` (`hd_focus_draw`) and `HD_OP_TRI` (`hd_tri_draw`) on. `hd_stop` calls `hd_focus_stop` first.
+The patcher's `SHARP_PICTURE_HD_GAMES` gains `vv4` and `vv5`. Their art is read from `assets/hd_art/vv4` and
+`assets/hd_art/vv5` (2x and 4x), where the art branch puts it. The patcher and the release build already read every
+game's art from `assets/hd_art/<game>/<k>x`, so they need no change for it. The VV4 and VV5 listings hold no patcher
+pictures (`vvfp/...`), so `SHARP_PICTURE_HD_PATCHER_ART` needs no entries for them.
+
+Checked by the stock games' own code in Unicorn (`tests/test_hd_renderer.py`, `tests/test_hd_focus_tri.py`):
+
+- every row's entry bytes are the stock bytes, and each `HD_MAPS` range holds exactly one `SDL_CreateRGBSurface`
+  call;
+- the graded line of VV3, VV4 and VV5 against `hd_ramp_points`, every byte of the screen (9 lines x 2 colors each);
+- the raw copy of VV4 and VV5 against `hd_raw_copy_stride`, every byte of the screen (300 copies each: in and out
+  of the clip, skip set, pitches 0, w x 4, wider and not a multiple of 4);
+- the triangle, the grab, the mask copy, the Ex blitter, the rectangle fill and the line, as above.

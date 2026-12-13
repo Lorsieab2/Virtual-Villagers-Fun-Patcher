@@ -8,7 +8,7 @@
    drawing: it has a Direct3D 9Ex device of its own, so the filter's frame ring (sp_frame / sp_frames) is never
    shared and its sizes never matter here.
 
-   THE DESIGN (the Phase 1 audit, C1-C3).  The game keeps drawing its own 800x600 picture on the CPU (gameplay,
+   THE DESIGN (the Phase 1 audit, C1-C3).  The game keeps drawing its own 1x picture on the CPU (gameplay,
    clicks and the hit test read it).  Each of its drawing routines is hooked at its entry and RECORDS what it draws,
    in order, as a command, with the game's own arithmetic (hd_math.h); at the frame's present the commands are drawn
    by the GPU into a render target of K logical pixels per pixel that persists from frame to frame (the screen), and
@@ -29,7 +29,10 @@
      H10 VvfpHdOffscreen (an export): a companion that draws offscreen with SDL directly says so (Village Solidarity).
      H11 the fading line (The Secret City 0x403D20)   the rain: each pixel its own alpha (HD_OP_RAMP)
      H12 the raw copy (The Secret City 0x403610)      the Flash intro's frame: copied into a TEMP of its own, drawn
-   (Addresses above are A New Home's; HD_MAPS has each game's.)
+     H13-H15 the Focus Window (The Tree of Life, New Believers: hd_focus.h)  the blank sprite, the screen grab, the
+        mask alpha copy: the magnifier lens, a picture made FROM the screen
+     H16 the filled triangle (New Believers 0x409350: hd_tri.h)  the pointer beside the gold ball
+   (Addresses above are A New Home's unless named; HD_MAPS has each game's.)
    Each draw records the surface it draws INTO (the game's gfx+0x30 at the time): any surface but the screen
    becomes an OFFSCREEN render target, so offscreen compositions need no special case.
 
@@ -73,8 +76,13 @@ typedef struct {
    is one the game does not have).  The Lost Children's and The Secret City's routines are A New Home's, instruction
    for instruction (and the routines they call: the tint's pre-clip, the Ex blitter's scaled body), only moved; so are
    their gfx and sprite fields.  The Secret City adds two routines that write the screen's pixels themselves: H11 the
-   fading line (the rain) and H12 the raw copy (the Flash intro's frame). */
-enum { HD_LOAD, HD_EX, HD_TINT, HD_RECT, HD_LINE, HD_FONT, HD_RAMP, HD_RAW, HD_SITES };
+   fading line (the rain) and H12 the raw copy (the Flash intro's frame).  The Tree of Life and New Believers were
+   built by a newer compiler, so their entries' bytes differ, but each routine has A New Home's (or The Secret City's)
+   signature, struct offsets and arithmetic (docs/wip/hd-renderer-vv4-vv5-hook-map.md: the Ex blitter, the rectangle
+   fill and the line run against A New Home's give the same bytes); they add the Focus Window (H13-H15) and New
+   Believers the filled triangle (H16). */
+enum { HD_LOAD, HD_EX, HD_TINT, HD_RECT, HD_LINE, HD_FONT, HD_RAMP, HD_RAW, HD_BLANK, HD_GRAB, HD_ALPHA, HD_TRI,
+       HD_SITES };
 static const hd_site HD_VV1[HD_SITES] = {
     {0x40A530, 6, {0x81, 0xEC, 0x38, 0x01, 0x00, 0x00}},                           /* sub esp,138h */
     {0x403D70, 10, {0x83, 0xEC, 0x60, 0xD9, 0x84, 0x24, 0x80, 0x00, 0x00, 0x00}},  /* sub esp,60h; fld [esp+80h] */
@@ -101,6 +109,33 @@ static const hd_site HD_VV3[HD_SITES] = {
     {0x403D20, 7, {0x83, 0xEC, 0x18, 0x8B, 0x44, 0x24, 0x1C}},                     /* sub esp,18h; mov eax,[esp+1Ch] */
     {0x403610, 5, {0x51, 0x8B, 0x44, 0x24, 0x18}},                                 /* push ecx; mov eax,[esp+18h] */
 };
+static const hd_site HD_VV4[HD_SITES] = {
+    {0x40B050, 6, {0x81, 0xEC, 0x40, 0x01, 0x00, 0x00}},                           /* sub esp,140h */
+    {0x404CB0, 5, {0x83, 0xEC, 0x5C, 0xD9, 0xEE}},                                 /* sub esp,5Ch; fldz */
+    {0x408F60, 6, {0x83, 0xEC, 0x34, 0x53, 0x8B, 0xD9}},                           /* sub esp,34h; push ebx; mov ebx,ecx */
+    {0x403BC0, 5, {0x83, 0xEC, 0x14, 0x55, 0x56}},                                 /* sub esp,14h; push ebp; push esi */
+    {0x403E50, 7, {0x83, 0xEC, 0x18, 0x8B, 0x44, 0x24, 0x24}},                     /* sub esp,18h; mov eax,[esp+24h] */
+    {0x4029C0, 6, {0x83, 0xEC, 0x0C, 0x56, 0x8B, 0xF1}},                           /* sub esp,0Ch; push esi; mov esi,ecx */
+    {0x404280, 7, {0x83, 0xEC, 0x1C, 0x8B, 0x44, 0x24, 0x20}},                     /* sub esp,1Ch; mov eax,[esp+20h] */
+    {0x403AA0, 5, {0x83, 0x7C, 0x24, 0x14, 0x00}},                                 /* cmp dword [esp+14h],0 */
+    {0x40B2A0, 5, {0x8B, 0x44, 0x24, 0x08, 0x56}},                                 /* mov eax,[esp+8]; push esi */
+    {0x404640, 8, {0x83, 0xEC, 0x24, 0x53, 0x8B, 0x5C, 0x24, 0x30}},               /* sub esp,24h; push ebx; mov ebx,[esp+30h] */
+    {0x40B3C0, 7, {0x83, 0xEC, 0x08, 0x80, 0x79, 0x04, 0x00}},                     /* sub esp,8; cmp byte [ecx+4],0 */
+};
+static const hd_site HD_VV5[HD_SITES] = {
+    {0x40B550, 6, {0x81, 0xEC, 0x40, 0x01, 0x00, 0x00}},                           /* sub esp,140h */
+    {0x404C40, 5, {0x83, 0xEC, 0x5C, 0xD9, 0xEE}},                                 /* sub esp,5Ch; fldz */
+    {0x408F40, 6, {0x83, 0xEC, 0x34, 0x53, 0x8B, 0xD9}},                           /* sub esp,34h; push ebx; mov ebx,ecx */
+    {0x403B50, 5, {0x83, 0xEC, 0x14, 0x55, 0x56}},                                 /* sub esp,14h; push ebp; push esi */
+    {0x403DE0, 7, {0x83, 0xEC, 0x18, 0x8B, 0x44, 0x24, 0x24}},                     /* sub esp,18h; mov eax,[esp+24h] */
+    {0x402950, 6, {0x83, 0xEC, 0x0C, 0x56, 0x8B, 0xF1}},                           /* sub esp,0Ch; push esi; mov esi,ecx */
+    {0x404210, 7, {0x83, 0xEC, 0x1C, 0x8B, 0x44, 0x24, 0x20}},                     /* sub esp,1Ch; mov eax,[esp+20h] */
+    {0x403A30, 5, {0x83, 0x7C, 0x24, 0x14, 0x00}},                                 /* cmp dword [esp+14h],0 */
+    {0x40B7A0, 5, {0x8B, 0x44, 0x24, 0x08, 0x56}},                                 /* mov eax,[esp+8]; push esi */
+    {0x4045D0, 8, {0x83, 0xEC, 0x24, 0x53, 0x8B, 0x5C, 0x24, 0x30}},               /* sub esp,24h; push ebx; mov ebx,[esp+30h] */
+    {0x40B8B0, 7, {0x83, 0xEC, 0x08, 0x80, 0x79, 0x04, 0x00}},                     /* sub esp,8; cmp byte [ecx+4],0 */
+    {0x409350, 7, {0x83, 0xEC, 0x2C, 0x8B, 0x44, 0x24, 0x34}},                     /* sub esp,2Ch; mov eax,[esp+34h] */
+};
 
 /* Each game's entries, and the callers of SDL_CreateRGBSurface by their return address: the screen's maker (A New
    Home 0x408380), the loader (its stand-in for a missing picture). */
@@ -112,6 +147,8 @@ static const hd_game_map HD_MAPS[] = {
     {HD_VV1, 0x408380u, 0x408590u, 0x40A530u, 0x40A790u},   /* A New Home */
     {HD_VV2, 0x408610u, 0x408820u, 0x40A730u, 0x40A990u},   /* The Lost Children */
     {HD_VV3, 0x408C40u, 0x408E50u, 0x40B3D0u, 0x40B600u},   /* The Secret City */
+    {HD_VV4, 0x4084A0u, 0x4086C0u, 0x40B050u, 0x40B2A0u},   /* The Tree of Life */
+    {HD_VV5, 0x408480u, 0x4086A0u, 0x40B550u, 0x40B7A0u},   /* New Believers */
 };
 #define HD_NMAPS ((int)(sizeof HD_MAPS / sizeof HD_MAPS[0]))
 static const hd_game_map *hd_map = &HD_MAPS[0];
@@ -268,10 +305,13 @@ static int hd_on(void) {
     return hd_hooked && !hd_failed && hd_scale > 0;
 }
 
+static void hd_focus_stop(void);
+
 /* HD stops for the session: every GPU object goes; the hooks stay and pass every call straight on. */
 static void hd_stop(const char *why) {
     int i;
     (void)why;
+    hd_focus_stop();
     HD_NOTE("HD stopped: %s", why);
     hd_log("HD Graphics stopped for this session: %s. The AI 4K Filter draws the game instead.", why);
     hd_failed = 1;
@@ -1217,6 +1257,10 @@ static int hd_bind_target(hd_surf *t) {
     return 1;
 }
 
+/* The Focus Window (H13-H15) and the filled triangle (H16): their hooks and their commands' drawing. */
+#include "hd_focus.h"
+#include "hd_tri.h"
+
 static void hd_draw_cmd(const hd_cmd *c) {
     static const float none[4] = {0, 0, 0, 0};
     int k;
@@ -1294,6 +1338,13 @@ static void hd_draw_cmd(const hd_cmd *c) {
                 (float)((c->dst.y + c->dst.h) * k), 0, 0, (float)c->dst.w, (float)c->dst.h, c->mod, c->tint, box, dk);
         break;
     }
+    case HD_OP_FOCUS_GRAB:
+    case HD_OP_FOCUS_ALPHA:
+        hd_focus_draw(c);
+        break;
+    case HD_OP_TRI:
+        hd_tri_draw(c);
+        break;
     default:
         break;
     }
@@ -1487,7 +1538,9 @@ static void hd_trampoline(const hd_site *site, unsigned char *tramp) {
 /* Called from VvfpStartup (a game in HD_MAPS, HDScale set): the hooks, all or none. */
 static void hd_start(int game, HMODULE module, HMODULE sdl) {
     static void *const HOOKS[HD_SITES] = {(void *)hd_load, (void *)hd_ex, (void *)hd_tint, (void *)hd_rect_hook,
-                                          (void *)hd_line, (void *)hd_font, (void *)hd_ramp, (void *)hd_raw};
+                                          (void *)hd_line, (void *)hd_font, (void *)hd_ramp, (void *)hd_raw,
+                                          (void *)hd_focus_blank_hook, (void *)hd_focus_grab_hook,
+                                          (void *)hd_focus_alpha_hook, (void *)hd_tri_hook};
     void **blit_slot, **free_slot, **create_slot, **convert_slot;
     vvfp_site_write sites[HD_SITES];
     const hd_site *at;
@@ -1527,6 +1580,10 @@ static void hd_start(int game, HMODULE module, HMODULE sdl) {
     hd_font_orig = (hd_font_fn)(void *)(tramps + 32 * HD_FONT);
     hd_ramp_orig = (hd_ramp_fn)(void *)(tramps + 32 * HD_RAMP);
     hd_raw_orig = (hd_raw_fn)(void *)(tramps + 32 * HD_RAW);
+    hd_focus_blank_orig = (hd_focus_blank_fn)(void *)(tramps + 32 * HD_BLANK);
+    hd_focus_grab_orig = (hd_focus_grab_fn)(void *)(tramps + 32 * HD_GRAB);
+    hd_focus_alpha_orig = (hd_focus_alpha_fn)(void *)(tramps + 32 * HD_ALPHA);
+    hd_tri_orig = (hd_tri_fn)(void *)(tramps + 32 * HD_TRI);
     hd_blit_next = (hd_blit_fn)*blit_slot;
     hd_free_next = (hd_free_fn)*free_slot;
     hd_create_next = (hd_create_fn)*create_slot;
