@@ -660,7 +660,9 @@ ORIGINS = (
          "default) is unticked.", C),
         ("Pick Island Event (0, or 30,000 tech points): choose which island event comes next (59 with Restore "
          "Missing Island Events, 56 without) and, where the event rolls for it, how it turns out; the game's event "
-         "code runs it.", C),
+         "code runs it. A paid pick that never comes (it could not happen when it was due, did not come within ten "
+         "minutes, or could not be put back when the village was loaded again) gives back exactly the tech points "
+         "it cost, once.", C),
         ("Custom Island Event (0, or 30,000 tech points): an event you write, with the changes the game's code "
          "supports, the fish and the field's protection from birds included.", C),
         ("Pick Gong of Wonder Outcome (0, or 30,000 tech points): choose the Gong's result; refused, free, while the "

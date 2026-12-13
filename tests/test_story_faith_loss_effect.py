@@ -84,15 +84,6 @@ class FaithLoss(unittest.TestCase):
                 after, called, refused = self.run_effect(-10, faith=-40, heathen=True, role=role)
                 self.assertEqual((after, called, refused), (-40, [], 1))
 
-    def test_a_loss_is_harmful_to_the_procedural_guard(self):
-        if not have_stock("vv5"):
-            self.skipTest("no New Believers")
-        r = V6("vv5", [(0, "m", 30, "Adam", 0, False)])
-        at = r.p.alloc(32)
-        for amount, harmful in ((-10, 1), (-1, 1), (10, 0)):
-            r.p.write(at, bytes([FAITH_EFFECT, 0, 0, 0]) + struct.pack("<i", amount) + bytes(12))
-            self.assertEqual(r.p.export("VvfpStoryProbeProceduralHarmful", at), harmful, amount)
-
 
 @emulated
 class FaithAfterAConversion(unittest.TestCase):

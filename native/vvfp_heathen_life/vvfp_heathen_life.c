@@ -56,6 +56,9 @@
                           straight into the Heathen's own skill float, clamped to 0..100: never the adder 0x475730
                           (mastery trophies) or the check itself (messages, the activity stop), so nothing reaches
                           the village.  Devotion is practised at the statue and at the mud hut (below).
+                          In a catch-up the unit also gives the believers' 4 job turns (THE CATCH-UP JOB TURNS, at
+                          life_unit), each a practice of the Heathen's job or training skill by the believers'
+                          job chooser's own odds.
       It answers HE_LIFE_KEEP_SICK while the Heathen is sick (Heathen Aging then keeps the byte the stock skip would
       clear) and HE_LIFE_HANDLED.
 
@@ -90,9 +93,9 @@
           a building's area is used only while the map has cells for it (read from the live map 0x718EE8, the
           area field the walk picker 0x477B90 reads: cell >> 4 & 0x7FF), so a walk never aims at a spot the game
           has not drawn;
-        a show meal, at the encampment: the believers' eating look (0x457D30: animation 0x6F, gestures) with no
-        payoff step 0x57, so the food store is never touched -- Heathens never eat from it (an ordinary Heathen
-        still starves when the village does: DEATHS AND THE FOOD);
+        a meal, at the encampment: the believers' eating look (0x457D30: animation 0x6F, gestures) and its payoff
+        0x57 done by the game's own routines (THE MEAL EATS THE ISLAND'S FOOD: one food off the village's store, as a
+        believer's meal, pending the owner's answer), often shared with one or two Heathens at the camp (SHARED MEALS);
         devotion at the mud hut: the believers' praising pose (gesture 0x1E of animation 0x10, as 0x4598A0's) on the walkable ground
         in front of the hovel (2176..2271 x 1576..1599, the Memorial Actions at the Heathen Hovel row's points);
         Devotion practised.
@@ -180,7 +183,14 @@
         Once The Last Heathen (25) is solved, every orange or red Heathen behaves as a blue one, its mask still worn
         (MASKS AFTER THE LAST HEATHEN, below): no chase or fright, the blue rain shelter, bath and drop.
 
-   NOT LOGGED.  The believers' logs have no sickness, recovery or skill records, so none are written for Heathens.
+   6. THE TRIBE TOGETHER (the owner, 2026-12-12): retired elders tell stories at the camp to children and adults, and
+      the Chief now and then gathers the tribe at the camp for a dance, a story (told by the eldest retired elder when
+      there is one) or a meal -- look-only, Heathens only, the puzzle Chief never (section 6 below).  Each gathering
+      and each elder's story is one compact record in the Births and Conceptions log (THE TRIBE'S LOG, section 6).
+
+   LOGGED ELSEWHERE.  Apart from THE TRIBE'S LOG, nothing here writes a log: a Heathen's skills, health and sickness
+   go in the Cause of Death companion's "Daily changes" record, as a believer's do
+   (native/vvfp_cause_of_death/cod_daily.inc).
    Nothing depends on a Heathen's sex.
 
    SAFETY.  Eight splices (0x46F0BA, 8 bytes; the carry setter's two listener calls 0x466434 and 0x466464, 5 each,
@@ -253,6 +263,12 @@
                                           it off (0x443412..0x44344C); the time routine 0x425E30 freezes the clock
                                           from it (0x425E38) but still calls the life tick 0x472C90 (0x4260EB) */
 #define G_MEDICINE 0x51D5D0u           /* the tech levels 0x51D5CC, Medicine [1] */
+#define G_FOOD 0x51D34Cu               /* the village's food store (the island's food) */
+#define G_FOOD_ADD 0x41EB40u           /* thiscall on G_FOOD, (delta); ret 4: a negative delta only takes it off,
+                                          never below 0 (0x41EBA7..0x41EBB5); a positive one would count harvests */
+#define G_HEALTH_ADD 0x4758F0u         /* thiscall on the record's +0x1C34, (n, cause); ret 8: health +0x1C40 += n,
+                                          at most 100, the cause +0x1C44 set to -1 (0x47591B) */
+#define R_HEALTH_OBJ 0x1C34u
 #define G_LEARNING 0x51D5D4u           /* Learning [2]: the skill check's +15 at level 2, +30 at 3 (0x46B2BE..0x46B2D9) */
 #define G_WEATHER 0x718EA0u            /* 2, 3, 5 rain (0x477040) */
 #define G_MAP 0x718EE8u                /* 320 x 320 cells; walk area = cell >> 4 & 0x7FF (0x477C30) */
@@ -704,7 +720,9 @@ enum {
     L_MEDICINE_GO, L_MEDICINE_AT, L_EXERCISE_GO, L_EXERCISE_AT,
     /* the owner's rules of 2026-12-05 (Part 2 of the follow-up to PR #926) */
     L_HUT, L_MUD_HUT_FIX, L_TOTEM_FIX, L_CHALKBOARD, L_EMBRACE, L_WAIT_EMBRACE, L_STORY, L_LISTEN, L_CHANT,
-    L_DEVOUR, L_HEATHEN_BATH, L_POOL_PARTY
+    L_DEVOUR, L_HEATHEN_BATH, L_POOL_PARTY,
+    /* the owner, 2026-12-12: the Chief's gatherings (THE TRIBE GATHERS) */
+    L_GATHER
 };
 
 /* THE LABELS (the owner, 2026-12-04: "heathens doig jobs should preferably have the same labels as villagers doing
@@ -837,6 +855,8 @@ static const char *label(int which) {
     case L_BACK: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.back", "Going back to the camp", R_DOING_CAP);
     case L_LOVE_GO: case L_LOVE_AT: case L_LOVE_LOOK_AT:
         return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.love_look_at", "Looking at the love shack", R_DOING_CAP);
+    case L_GATHER:                                        /* the believers have no gathering of their own */
+        return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.gather", "Gathering the tribe", R_DOING_CAP);
     default: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.statue_look", "Looking at the unfinished statue", R_DOING_CAP);
     }
 }
@@ -1114,7 +1134,31 @@ static void look_visit(unsigned char *record, int going, int going_text, int are
     start(record);
 }
 
-static void look_meal(unsigned char *record) {            /* 0x457D30 without its payoff 0x57 */
+/* THE MEAL EATS THE ISLAND'S FOOD (the owner, 2026-12-12: shared meals with "the island's food, the game's way",
+   not a camp store of their own).  The believers' meal 0x457D30 ends with its payoff step 0x57, which the work
+   dispatcher 0x46CE60 runs (its jump table 0x46DEB0, case 0x57 at 0x46CEF6): nothing at all at 100 health or with
+   the food store at 0 or below (0x46CEFC, 0x46CF09); else on rand(100) < 50 one point of health (0x4758F0(1, -1)
+   on the record's +0x1C34) and the Meals statistic (0x44EF60(0x59) on 0x520F68), then one food off the store
+   (0x41EB40(-1) on 0x51D34C).  A Heathen's meal does the same, by the game's own two routines, as the meal is
+   queued -- except the statistic (Heathens never count in statistics) and the roll, drawn from this companion's
+   own generator (the game's rand is never drawn more often).  Never for a puzzle Heathen (they never reach here).
+   MEAL_FOOD is the food one Heathen meal takes: 1 = a believer's meal, pending the owner's answer (0 makes meals
+   free). */
+#define MEAL_FOOD 1
+static void eat(unsigned char *record) {
+    if (i32(record, R_HEALTH) >= 100 || *(const volatile int *)(UINT_PTR)G_FOOD <= 0) {
+        return;
+    }
+    if (rnd(100) < 50) {
+        ((tc2_fn)(UINT_PTR)G_HEALTH_ADD)(record + R_HEALTH_OBJ, NULL, 1, -1);
+    }
+#if MEAL_FOOD > 0
+    ((tc1_fn)(UINT_PTR)G_FOOD_ADD)((void *)(UINT_PTR)G_FOOD, NULL, -MEAL_FOOD);
+#endif
+}
+
+static void look_meal(unsigned char *record) {            /* 0x457D30, its payoff 0x57 by eat() */
+    eat(record);
     begin(record, L_MEAL_GO);
     walk_area(record, A_CAMP, 0x64);
     then(record, L_MEAL_AT);
@@ -2328,7 +2372,7 @@ static int training(const unsigned char *record) {
 enum { ACT_NONE, ACT_NONI, ACT_CROPS, ACT_FISH, ACT_POOLS, ACT_STATUE, ACT_LAB, ACT_LOVE, ACT_CLOTHING, ACT_MEAL,
        ACT_MUD_HUT, ACT_CHAT, ACT_BUILD, ACT_LEISURE, ACT_TRAINING = ACT_LEISURE + LEISURE_COUNT,
        ACT_FIND, ACT_NURSERY, ACT_SWIM, ACT_MEDICINE, ACT_EXERCISE, ACT_CHALKBOARD, ACT_EMBRACE, ACT_STORY,
-       ACT_LISTEN, ACT_TOTEM, ACT_PARTY, ACT_COUNT };
+       ACT_LISTEN, ACT_TOTEM, ACT_PARTY, ACT_ELDER_STORY, ACT_GATHERING, ACT_COUNT };
 
 static int g_option_away_max, g_option_same_max, g_option_cooldown, g_option_out_percent;
 
@@ -2777,6 +2821,369 @@ static int pool_party(int *room) {
     return party;
 }
 
+/* ---- section 6: the tribe together (the owner, 2026-12-12, from docs/wip/heathen-tribe-plan.md gaps 5 and 9) ----
+
+   STORYTELLING ELDERS.  A retired elder (who does no job: retired_elder) may tell a story at the camp to one to
+   GROUP_STORY_MAX free Heathens there -- children first, then adults -- one of the camp's show actions (same_cap()
+   holds).  The elder takes the believers' storyteller look (0x457190's gestures and waits, as look_story) where they
+   stand, labeled "Telling a story to <the first listener>"; each listener walks up beside them (their spot +-0x30 x,
+   +0x30 y, at distance 150, the nearest reachable spot) and listens: a child with the believers' listening poses
+   (0x4572E0, as look_story), an adult with the chat partner's listening pose (gesture 0x1E of animation 0x10), each
+   labeled "Listening to a story" (0x18F).  A story at the camp is what any adult may do (the talk's "Telling a story",
+   0x4598A0); the elder practises nothing (no job), and nobody else's anything changes.
+   THE TRIBE GATHERS.  The Chief calls the tribe together now and then: the Chief for show while the Chief's own
+   puzzle (16) is unsolved (HE_LIFE_HELD from Heathen Aging), or one in the Chief's role (13) once it is solved -- the
+   puzzle Chief before the solve keeps the stock life and never reaches here (ordinary()).  Once every GATHER_MIN to
+   GATHER_MIN + GATHER_SPAN life units of the Chief's (6 to 12 hours of village time at 1x), at the Chief's next pick
+   at the camp, with at least two free adult Heathens at the camp: one of
+     a dance  (not for a Chief or a guest who dislikes dancing, 0x28: 0x46A93E), each with the believers' dancing
+              poses (0x4575D0: the talking pose or pose 0x24), labeled "Dancing with <the Chief>";
+     a story  told by the eldest free retired elder at the camp if there is one, else by the Chief (STORYTELLING
+              ELDERS' looks), children listening too;
+     a meal   each with the believers' eating look (0x457D30, its payoff by eat(): one food each off the store,
+              as a believer's meal), labeled "Eating with <the Chief>".
+   The guests are free Heathens in their camp wander (adults; for a story children too), at random, at most
+   GATHER_MAX and a quarter of the tribe's ordinary Heathens (at least 2) -- an elder telling the story is one of
+   them (Codex, #1005).  The Chief first stands and calls (the
+   talk's four-field gesture, "Gathering the tribe"), then each guest walks to a spot in a ring around the Chief (the
+   nearest reachable one) and joins in.  Everything happens at the camp, so nobody counts as out (THE TIME OUT); every
+   step is a walk, pose, gesture, sound stop or text, never a skill check, payoff, carry or drop (a meal's food and
+   health are eat()'s, as the meal is queued).  A story's teller who
+   is not retired practises Parenting, as any story; nothing else is practised.  Never a believer (ONLY HEATHENS
+   TOGETHER); never while it rains (the picker gives the stock AI then).
+   THE TRIBE'S LOG (the owner, 2026-12-06: "everything is important and must be logged", even what the believers'
+   own logs leave out).  Each gathering and each elder's story is one village record in the Births and Conceptions
+   log ("VVFP Parentage Export.dll" WriteVillageWideRecord, held until the next save like every change record),
+   kept short because they are frequent:
+       Tribe gathering                                Story told
+         Faction: Heathen                               Faction: Heathen
+         Led by: Mele                                   Told by: Pua
+         Kind: Story                                    Listened: Ana, Kai
+         Told by: Pua        (an elder's story only)    Changed by: Heathen Tribe Expansion and Evolution
+         Joined: Ana, Kai, Lono
+         Changed by: Heathen Tribe Expansion and Evolution
+   ("Isolan" with Guardians of Isola.)  Without the Parentage Export (its row off) nothing is written and the tribe
+   lives as before. */
+#define GROUP_STORY_MAX 3
+#define GATHER_MAX 6
+#define GATHER_MIN 60                                  /* the pace (6 to 12 hours): pending the owner's answer */
+#define GATHER_SPAN 61
+#define HL_KIND_GATHERING 27                          /* village_change_log.h VV_KIND_GATHERING: "Tribe gathering" */
+#define HL_KIND_STORY 28                              /* VV_KIND_STORY: "Story told" */
+#define LOG_CAP 400
+static int g_gather_due[256];
+static unsigned int g_gather_who[256];
+
+typedef int (__stdcall *wide_record_fn)(int, int, const char *);
+
+static void log_add(char *out, const char *text) {
+    size_t n = strlen(out);
+    while (*text != '\0' && n + 1 < LOG_CAP) {
+        out[n++] = *text++;
+    }
+    out[n] = '\0';
+}
+
+/* "<label><name>, <name>...\n" */
+static void log_who(char *out, const char *label, unsigned char *const *who, int n) {
+    char name[R_NAME_CAP + 1];
+    int k;
+    log_add(out, label);
+    for (k = 0; k < n; ++k) {
+        memcpy(name, who[k] + R_NAME, R_NAME_CAP);
+        name[R_NAME_CAP] = '\0';
+        if (k > 0) {
+            log_add(out, ", ");
+        }
+        log_add(out, name);
+    }
+    log_add(out, "\n");
+}
+
+/* The record's first line, "  Faction: Heathen" ("Isolan" with Guardians of Isola). */
+static void log_begin(char *out) {
+    out[0] = '\0';
+    log_add(out, "  Faction: ");
+    log_add(out, vv5_heathen_word());
+    log_add(out, "\n");
+}
+
+static void log_tribe(int kind, char *lines) {
+    static wide_record_fn write;
+    static int looked;
+    if (!looked) {
+        HMODULE module = vvfp_load_patcher_dll("VVFP Parentage Export.dll");
+        looked = 1;
+        write = module != NULL ? (wide_record_fn)(void *)GetProcAddress(module, "WriteVillageWideRecord") : NULL;
+    }
+    log_add(lines, "  Changed by: Heathen Tribe Expansion and Evolution\n");
+    if (write != NULL) {
+        (void)write(HL_GAME, kind, lines);
+    }
+}
+
+/* Free Heathens at the camp for a group: in their camp wander, not `skip`, at random; children only with `children`
+   (first when `children_first`), never a dancer who dislikes dancing for a dance.  Up to `max` into `out`. */
+static int camp_group(unsigned char **out, int max, const unsigned char *skip, const unsigned char *skip2,
+                      int children, int children_first, int dance) {
+    int n = 0, pass, i, start = rnd((int)g_slots > 0 ? (int)g_slots : 1);
+    for (pass = 0; pass < 2 && n < max; ++pass) {
+        for (i = 0; i < (int)g_slots && n < max; ++i) {
+            int k = (start + i) % (int)g_slots, child;
+            unsigned char *r = rec_at(k);
+            if (r == skip || r == skip2 || !free_heathen(k, r) || !ordinary(r) || i32(r, R_BEHAVIOUR) != CAMP_WANDER
+                || g_flavour_item[k] != 0) {
+                continue;
+            }
+            child = i32(r, R_AGE) < ADULT;
+            if ((child && !children) || (dance && prefers(r, R_DISLIKES, DISLIKE_DANCE))) {
+                continue;
+            }
+            if (children_first ? (pass == 0) != child : pass != 0) {
+                continue;                                 /* children on the first pass, adults on the second */
+            }
+            out[n++] = r;
+        }
+    }
+    return n;
+}
+
+/* A guest's spot: `k` of `n` in a ring of radius about 60 around (x, y), the nearest reachable spot. */
+static void ring_spot(unsigned char *guest, int x, int y, int k, int n, int *gx, int *gy) {
+    static const int DX[8] = { 60, 42, 0, -42, -60, -42, 0, 42 }, DY[8] = { 0, 30, 42, 30, 0, -30, -42, -30 };
+    int at = n > 0 ? (k * 8) / n : k;
+    *gx = x + DX[at & 7];
+    *gy = y + DY[at & 7];
+    rg_reachable_goal(&RG_VV5, guest, gx, gy);
+}
+
+static void listen_steps(unsigned char *listener) {
+    int k;
+    if (i32(listener, R_AGE) < ADULT) {
+        for (k = 0; k < 10; ++k) {                        /* the believers' listening (0x4572E0), as look_story */
+            switch (rnd(5)) {
+            case 0: gesture4(listener, rnd(10) + 8, 0, 0, -2); break;
+            case 1: pose(listener, G_HOP, -1); pose(listener, G_HOP, -1); gesture4(listener, rnd(5) + 5, 0, 0, -2);
+                    break;
+            case 2: gesture(listener, rnd(5) + 5, 0xA); break;
+            case 3: gesture(listener, rnd(3) + 2, 2); break;
+            default: gesture(listener, rnd(5) + 5, 0xF); break;
+            }
+        }
+    } else {
+        gesture(listener, 0x1E, 0x10);                    /* the chat partner's listening pose */
+        wait_for(listener, rnd(8) + 6);
+        gesture(listener, 0x1E, 0x10);
+    }
+}
+
+static void teller_steps(unsigned char *teller) {         /* 0x457190's gestures and waits, as look_story */
+    gesture(teller, 3, 2);
+    gesture(teller, 3, 0xE);
+    wait_for(teller, rnd(8) + 3);
+    gesture(teller, rnd(3) + 1, 0xC);
+    gesture(teller, rnd(3) + 1, 0xB);
+    gesture(teller, rnd(3) + 1, 0xE);
+    gesture(teller, rnd(3) + 1, 0xB);
+    wait_for(teller, rnd(8) + 3);
+    gesture(teller, rnd(5) + 3, 0);
+}
+
+static void dance_steps(unsigned char *dancer) {          /* 0x4575D0, as look_leisure's dance */
+    pose(dancer, rnd(2) == 0 ? G_POSE_TALK : G_POSE_24, rnd(10) + 5);
+    sound_end(dancer);
+}
+
+static void meal_steps(unsigned char *eater) {            /* 0x457D30, its payoff by eat(), as look_meal */
+    eat(eater);
+    animate(eater, 0x6F);
+    wait_for(eater, rnd(2) + 2);
+    sound_end(eater);
+    gesture(eater, 1, 5);
+    animate(eater, 0x6F);
+    wait_for(eater, rnd(2) + 2);
+    sound_end(eater);
+    gesture(eater, 1, 5);
+}
+
+/* Each guest walks to the ring around (x, y) with `words` and listens to the story. */
+static void guests_listen(unsigned char **guests, int n, int x, int y) {
+    int k, gx, gy;
+    for (k = 0; k < n; ++k) {
+        begin(guests[k], L_LISTEN);
+        ring_spot(guests[k], x, y, k, n, &gx, &gy);
+        walk_point(guests[k], gx, gy, 150);
+        listen_steps(guests[k]);
+        start(guests[k]);
+        went_out(guests[k], ACT_LISTEN, 0);
+    }
+}
+
+/* STORYTELLING ELDERS: the elder tells a story where they stand; 1 when queued. */
+static int elder_story(unsigned char *elder) {
+    unsigned char *guests[GROUP_STORY_MAX];
+    char lines[LOG_CAP];
+    int spot[2], x, y, n = camp_group(guests, 1 + rnd(GROUP_STORY_MAX), elder, NULL, 1, 1, 0);
+    int *at;
+    if (n == 0) {
+        return 0;
+    }
+    at = ((position_fn)(UINT_PTR)G_POSITION)(elder, NULL, spot);
+    x = at[0];
+    y = at[1];
+    guests_listen(guests, n, x, y);
+    begin_with(elder, social_label(0x18E, JOIN_TO, guests[0]));
+    wait_for(elder, 4);                                   /* the listeners walk up */
+    teller_steps(elder);
+    start(elder);
+    log_begin(lines);
+    log_who(lines, "  Told by: ", &elder, 1);
+    log_who(lines, "  Listened: ", guests, n);
+    log_tribe(HL_KIND_STORY, lines);
+    return 1;
+}
+
+/* The Chief: the for-show Chief while puzzle 16 is unsolved (held), or the Chief's role once it is solved. */
+static int chief(int index, const unsigned char *record) {
+    return held(index, record) || (i32(record, R_ROLE) == 13 && ordinary(record));
+}
+
+/* 1 when this Chief's gathering is due (a new Chief's first is GATHER_MIN to GATHER_MIN + GATHER_SPAN units off). */
+static int gathering_due(int index, const unsigned char *record) {
+    if (g_gather_who[index] != identity(record)) {
+        g_gather_who[index] = identity(record);
+        g_gather_due[index] = g_units[index] + GATHER_MIN + rnd(GATHER_SPAN);
+        return 0;
+    }
+    return g_units[index] >= g_gather_due[index];
+}
+
+/* SHARED MEALS (the owner, 2026-12-12, gap 3A): a Heathen's meal at the camp is shared on SHARE_MEAL picks in 100,
+   when one or two free adult Heathens are at the camp: the Heathen eats where they stand ("Eating with <the first
+   guest>") and each guest walks up beside them (the ring, as a gathering) and eats ("Eating with <the Heathen>"),
+   each meal the believers' own with its payoff by eat() -- one food each off the village's store, as a believer's
+   meal.  With nobody free, or on the other picks, the meal is eaten alone (look_meal).  1 when shared. */
+#define SHARE_MEAL 50
+#define SHARE_MEAL_GUESTS 2
+static int shared_meal(unsigned char *record) {
+    unsigned char *guests[SHARE_MEAL_GUESTS];
+    int spot[2], x, y, gx, gy, k, n;
+    int *at;
+    if (rnd(100) >= SHARE_MEAL
+        || (n = camp_group(guests, 1 + rnd(SHARE_MEAL_GUESTS), record, NULL, 0, 0, 0)) == 0) {
+        return 0;
+    }
+    at = ((position_fn)(UINT_PTR)G_POSITION)(record, NULL, spot);
+    x = at[0];
+    y = at[1];
+    for (k = 0; k < n; ++k) {
+        begin_with(guests[k], social_label(0x4C4, JOIN_WITH, record));
+        ring_spot(guests[k], x, y, k, n, &gx, &gy);
+        walk_point(guests[k], gx, gy, 150);
+        meal_steps(guests[k]);
+        start(guests[k]);
+        went_out(guests[k], ACT_MEAL, 0);
+    }
+    begin_with(record, social_label(0x4C4, JOIN_WITH, guests[0]));
+    wait_for(record, 4);                                  /* the guests walk up */
+    meal_steps(record);
+    start(record);
+    return 1;
+}
+
+/* THE TRIBE GATHERS: 1 when a gathering was queued around the Chief. */
+static int gather(unsigned char *leader, int index) {
+    static const char *const KIND_WORD[3] = { "Dance", "Story", "Meal" };
+    unsigned char *guests[GATHER_MAX], *teller = leader, *elder = NULL;
+    char lines[LOG_CAP];
+    int tribe, away, same, cap, n, k, kind = rnd(3), spot[2], x, y, gx, gy, eldest = -1, i;
+    int *at;
+    if (kind == 0 && prefers(leader, R_DISLIKES, DISLIKE_DANCE)) {
+        kind = 1 + rnd(2);                                /* SHOW DISLIKES: not a dance for this Chief */
+    }
+    if (kind == 1) {                                      /* a story: the eldest free retired elder tells it */
+        for (i = 0; i < (int)g_slots; ++i) {
+            unsigned char *r = rec_at(i);
+            if (r != leader && free_heathen(i, r) && ordinary(r) && retired_elder(i, r)
+                && i32(r, R_BEHAVIOUR) == CAMP_WANDER && i32(r, R_AGE) > eldest) {
+                eldest = i32(r, R_AGE);
+                elder = r;
+            }
+        }
+        if (elder != NULL) {
+            teller = elder;
+        }
+    }
+    tally(&tribe, &away, &same, ACT_NONE);
+    cap = tribe / 4 < 2 ? 2 : tribe / 4;
+    if (cap > GATHER_MAX) {
+        cap = GATHER_MAX;
+    }
+    if (elder != NULL) {
+        --cap;                                            /* the elder telling it is one of the gathered */
+    }
+    n = camp_group(guests, cap, leader, elder, kind == 1, 0, kind == 0);
+    if (n < 2 && !(kind == 1 && elder != NULL && n >= 1)) {
+        return 0;                                         /* too few at the camp: another time */
+    }
+    at = ((position_fn)(UINT_PTR)G_POSITION)(leader, NULL, spot);
+    x = at[0];
+    y = at[1];
+    begin(leader, L_GATHER);
+    gesture4(leader, 4, 0, 3, 0);                         /* the call: the talk's four-field gesture */
+    wait_for(leader, 4);
+    if (kind == 1) {
+        guests_listen(guests, n, x, y);
+        if (teller == leader) {
+            then_say(leader, label(L_STORY));
+            teller_steps(leader);
+            plan_practice(leader, SKILL_PARENTING);
+        } else {
+            begin_with(elder, label(L_STORY));
+            ring_spot(elder, x, y, 0, 1, &gx, &gy);
+            walk_point(elder, gx, gy, 150);
+            teller_steps(elder);
+            start(elder);
+            went_out(elder, ACT_GATHERING, 0);
+            then(leader, L_LISTEN);
+            listen_steps(leader);
+        }
+    } else {
+        for (k = 0; k < n; ++k) {
+            begin_with(guests[k], social_label(kind == 0 ? 0x4BB : 0x4C4, JOIN_WITH, leader));
+            ring_spot(guests[k], x, y, k, n, &gx, &gy);
+            walk_point(guests[k], gx, gy, 150);
+            if (kind == 0) {
+                dance_steps(guests[k]);
+            } else {
+                meal_steps(guests[k]);
+            }
+            start(guests[k]);
+            went_out(guests[k], ACT_GATHERING, 0);
+        }
+        then(leader, kind == 0 ? L_DANCE_AT : L_MEAL_AT);
+        if (kind == 0) {
+            dance_steps(leader);
+        } else {
+            meal_steps(leader);
+        }
+    }
+    start(leader);
+    went_out(leader, ACT_GATHERING, 0);
+    g_gather_due[index] = g_units[index] + GATHER_MIN + rnd(GATHER_SPAN);
+    log_begin(lines);
+    log_who(lines, "  Led by: ", &leader, 1);
+    log_add(lines, "  Kind: ");
+    log_add(lines, KIND_WORD[kind]);
+    log_add(lines, "\n");
+    if (elder != NULL) {
+        log_who(lines, "  Told by: ", &elder, 1);
+    }
+    log_who(lines, "  Joined: ", guests, n);
+    log_tribe(HL_KIND_GATHERING, lines);
+    return 1;
+}
+
 /* An adult's show action (the age rules: see the header's AGE RULES; the caller has checked the adult test).
    `out` 1: the Heathen is going out (THE TIME OUT): only what leaves the encampment is offered, while fewer than
    away_cap() are out; 0: staying at the camp, only what is done there.  Every place is open only once the believers
@@ -2955,6 +3362,9 @@ static int show(unsigned char *record, int out) {
     }
     if (!out) {
         OFFER(ACT_MEAL, A_CAMP);
+        if (retired) {
+            OFFER(ACT_ELDER_STORY, A_CAMP);               /* STORYTELLING ELDERS */
+        }
         if (!retired) {
             OFFER(ACT_MUD_HUT, A_CAMP);                   /* Devotion practiced: a job's */
         }
@@ -3039,7 +3449,16 @@ static int show(unsigned char *record, int out) {
         plan_practice(record, SKILL_PARENTING);
         break;
     case ACT_CLOTHING: look_visit(record, L_CLOTHING_GO, 0, area); break;
-    case ACT_MEAL: look_meal(record); break;
+    case ACT_MEAL:
+        if (!shared_meal(record)) {
+            look_meal(record);
+        }
+        break;
+    case ACT_ELDER_STORY:
+        if (!elder_story(record)) {
+            return 0;                                     /* nobody at the camp to listen: the stock Heathen AI */
+        }
+        break;
     case ACT_MUD_HUT: look_devotion(record); plan_practice(record, SKILL_DEVOTION); break;
     case ACT_TRAINING: look_training(record, best); plan_practice(record, best); break;
     case ACT_CHAT:
@@ -3120,6 +3539,11 @@ static int __cdecl pick(unsigned char *record) {
                 went_out(record, ACT_TOTEM, 1);
                 return 1;
             }
+        }
+        /* THE TRIBE GATHERS: the Chief's gathering, when due, before anything else of the Chief's. */
+        if (chief(index, record) && !retired_elder(index, record) && gathering_due(index, record)
+            && gather(record, index)) {
+            return 1;
         }
         if (out && show(record, 1)) {
             return 1;
@@ -3243,7 +3667,8 @@ static void heal(int index, unsigned char *patient) {
    A MORTAL Heathen is an ordinary one (role 0..11) who holds no Chief's or Master's role, real or for show
    (HE_LIFE_HELD); every other Heathen is protected and keeps the life below as before (no starvation, a sick one
    never below the floor, no new sickness for a show role).  A mortal Heathen's unit is the believers' own
-   (0x472C90), reading the village's food store [0x51D34C] and never changing it -- the Heathens eat nothing of it:
+   (0x472C90), reading the village's food store [0x51D34C] and never changing it (only a meal takes food from it, as
+   a believer's meal: THE MEAL EATS THE ISLAND'S FOOD):
      low food     0x472D66..0x472D97: at 500 or less, on rand(100) >= 50 (no meal) then rand(100) < 30, one point
                   (cause 1, Starvation);
      no food      0x472DFB..0x472E4B: at 0 or less, on rand(100) <= 75, on the hardest difficulty (+0x17D54 = 2),
@@ -3256,7 +3681,6 @@ static void heal(int index, unsigned char *patient) {
    The last point is never written: the unit answers HE_LIFE_DIES (with HE_LIFE_STARVED for cause 1) and Heathen
    Aging's gone() makes the death, so the grave, the Death record and its cause, the skin tone line and the
    statistics (Heathens never count) follow its one path. */
-#define G_FOOD 0x51D34Cu
 #define LOW_FOOD 500
 #define R_COUNTER 0x1B94u
 #define HARDEST 2
@@ -3264,6 +3688,68 @@ static void heal(int index, unsigned char *patient) {
 static int hardest(void) {
     const unsigned char *game = ((game_fn)(UINT_PTR)G_GAME)();
     return game != NULL && *(const int *)(game + G_DIFFICULTY) == HARDEST;
+}
+
+/* THE CATCH-UP JOB TURNS (the owner, 2026-12-11: "heathens should be able to practice skills etc during catch up
+   too!! (like believers)").  A catch-up (the load-time catch-up, a Time Warp) never runs the picker, so no show
+   action is planned there.  The believers' unit gives job turns instead (0x4732E1..0x473326): while the record is
+   still more than 2 units behind (age - processed age > 2, 0x4732EB; Heathen Aging has already advanced the processed
+   age, as the stock unit has by then), an adult (280, 0x4732FC) who is not sick (0x4732F0) and not pregnant or
+   nursing (0x4732F6) gets 4 turns of 0x46E8E0, each only with 20 health or more (0x46E90B).  A turn is the job
+   chooser 0x46A3C0 and its job run at once (0x46E020), whose skill-check step is the practice.  A Heathen's turn is
+   the same chooser's rule with the Heathen's own job in place of the believers' highest skill and checkmark:
+     rest     rand(100) < 15 unless the Heathen likes work (preference 0x2B, 0x46A3D4..0x46A3EE), then 70 in 100 for
+              one who dislikes it (0x46A3F4..0x46A418): no practice;
+     training an untrained Heathen (TRAINING) practises the skill they train on half the turns, as on half their show
+              actions live;
+     the job  the job held (THE EVEN SHARE OF JOBS) or, for one who holds none, the highest skill; only while its
+              places are open (job_open) and above 5 (0x46A594), and then on rand(100) < skill + 40 (0x46A599..0x46A5A8);
+              the practice is this companion's practise() (the believers' skill check with the Learning tech).
+   A retired elder does leisure, never a job (the owner, 2026-12-05), and a doctor on a visit is busy, as live.  Only
+   skills change: nothing of the believers' (food, tech points, Divine Energy, buildings, People Cured) is touched,
+   no step is queued, and the game's rand is never drawn.  The skills these turns raise are logged as a believer's
+   are: the Cause of Death companion's "Daily changes" record (cod_daily.inc) covers every Heathen, one record for
+   the whole catch-up ("Changed by: Everyday life"). */
+#define R_PROCESSED 0x1C3Cu
+#define CATCH_UP_BEHIND 2
+#define CATCH_UP_TURNS 4
+#define TURN_HEALTH 20
+#define PREF_WORK 0x2B
+#define TURN_REST 15
+#define TURN_REST_DISLIKE 70
+#define TURN_SKILL_MIN 5
+#define TURN_SKILL_ODDS 40
+
+static void catch_up_turns(int index, unsigned char *record) {
+    int turn, trains, job;
+    if (i32(record, R_AGE) - i32(record, R_PROCESSED) <= CATCH_UP_BEHIND || i32(record, R_PREGNANT) != 0
+        || retired_elder(index, record) || visiting(index)) {
+        return;
+    }
+    for (turn = 0; turn < CATCH_UP_TURNS; ++turn) {
+        if (i32(record, R_HEALTH) < TURN_HEALTH || record[R_SICK] != 0) {
+            return;
+        }
+        if (rnd(100) < TURN_REST && !prefers(record, R_LIKES, PREF_WORK)) {
+            continue;
+        }
+        if (prefers(record, R_DISLIKES, PREF_WORK) && rnd(100) < TURN_REST_DISLIKE) {
+            continue;
+        }
+        trains = training(record);
+        if (trains >= 0 && rnd(2) == 0) {
+            practise(record, trains);
+            continue;
+        }
+        job = best_skill(record);
+        if (job_holder(index, record)) {
+            job = choose_job(record, index, job);
+        }
+        if (job >= 0 && job_open(job) && (int)skill(record, job) > TURN_SKILL_MIN
+            && rnd(100) < (int)skill(record, job) + TURN_SKILL_ODDS) {
+            practise(record, job);
+        }
+    }
 }
 
 static int life_unit(int index, unsigned char *record) {
@@ -3324,6 +3810,7 @@ static int life_unit(int index, unsigned char *record) {
         } else if (rnd(PRACTICE_ROLL) == 0) {
             practise(record, role_skill(record));
         }
+        catch_up_turns(index, record);
     }
     g_practice[index] = 0;
     return 0;
