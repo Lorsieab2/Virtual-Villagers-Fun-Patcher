@@ -1,7 +1,7 @@
 """Village Solidarity: the tag of an added event's ENDING (the owner, 2026-11-20: "add tags to every single event").
 
-Every ending of every event the patcher adds (the Isola Grand Event Collection, the Living Event Engine, the
-procedural pieces, More Island Events' own events, the Custom Island Event examples) carries one tag, read from the
+Every ending of every event the patcher adds (the Isola Grand Event Collection, the Living Event Engine, More
+Island Events' own events, the Custom Island Event examples) carries one tag, read from the
 ending's text AND its effects, by the owner's rule (the same as the stock events' tags):
 
   RAISE    good for the whole village: food, tech or a tech level gained, everyone healed or cured, new villagers,

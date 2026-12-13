@@ -2980,7 +2980,7 @@ class App(tk.Tk):
     def _build_event_replace(self, box) -> None:
         """The island event replacement chance (the owner, 2026-12-05: "Slider, 50% in OD"): how often each natural
         island event is one of the patcher's new events instead -- More Island Events', the Isola Grand Event
-        Collection's, the Living Event Engine's and the procedural ones -- a slider and a box to type in, 0 to 100
+        Collection's or the Living Event Engine's -- a slider and a box to type in, 0 to 100
         percent in steps of 5, 30 unless moved (Owner's Defaults 50).  One number for every game."""
         group = ttk.Frame(box)
         group.pack(fill="x", pady=(8, 0))

@@ -26,8 +26,8 @@ through the importer when the owner says GO.  A block looks like:
 
 Lines starting "^" are the owner's notes and are skipped.  The EFFECT phrases are free English; owner_effects() maps
 them with a phrase table built from the owner's own files (docs/player-events-format.md 10).  A phrase it cannot map
-is a line-numbered problem (the event is left out); the static event and the mixer seed become an ordinary event and
-procedural pieces.
+is a line-numbered problem (the event is left out); the static event becomes an ordinary event, and a mixer seed is
+checked but makes nothing (vv_player_events).
 """
 from __future__ import annotations
 
