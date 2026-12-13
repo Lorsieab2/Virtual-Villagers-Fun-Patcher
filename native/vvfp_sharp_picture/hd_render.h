@@ -273,8 +273,10 @@ static const D3DVERTEXELEMENT9 HD_DECL[] = {
 
 /* "HD Graphics Log.txt" beside the DLL (started fresh each session, 200 lines at most): how HD started, which art it
    could not load and why, when the graphics memory budget made it release pictures, and why HD stopped.  Written
-   only when one of those happens (never per frame). */
+   only when one of those happens (never per frame).  The file stays open for the session: opening and closing it
+   for a line can take 10-200 ms (the file is scanned on close), and a picture's load can log. */
 static int hd_log_lines = -1;
+static HANDLE hd_log_file = INVALID_HANDLE_VALUE;
 
 static void hd_log(const char *fmt, ...) {
     wchar_t path[VVFP_PATCHER_FILES_PATH_CAP];
@@ -285,10 +287,14 @@ static void hd_log(const char *fmt, ...) {
     va_list args;
     int len;
     if (hd_log_lines >= 200) return;
-    if (vvfp_patcher_file_path_w(path, VVFP_PATCHER_FILES_PATH_CAP, "HD Graphics Log.txt") == 0) return;
-    f = CreateFileW(path, FILE_APPEND_DATA | (hd_log_lines < 0 ? GENERIC_WRITE : 0), FILE_SHARE_READ, NULL,
-                    hd_log_lines < 0 ? CREATE_ALWAYS : OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
-    if (f == INVALID_HANDLE_VALUE) return;
+    if (hd_log_file == INVALID_HANDLE_VALUE) {
+        if (vvfp_patcher_file_path_w(path, VVFP_PATCHER_FILES_PATH_CAP, "HD Graphics Log.txt") == 0) return;
+        hd_log_file = CreateFileW(path, FILE_APPEND_DATA | (hd_log_lines < 0 ? GENERIC_WRITE : 0),
+                                  FILE_SHARE_READ | FILE_SHARE_DELETE, NULL,
+                                  hd_log_lines < 0 ? CREATE_ALWAYS : OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+        if (hd_log_file == INVALID_HANDLE_VALUE) return;
+    }
+    f = hd_log_file;
     if (hd_log_lines < 0) hd_log_lines = 0;
     ++hd_log_lines;
     GetLocalTime(&now);
@@ -301,7 +307,6 @@ static void hd_log(const char *fmt, ...) {
     text[len++] = '\n';
     SetFilePointer(f, 0, NULL, FILE_END);
     WriteFile(f, text, (DWORD)len, &wrote, NULL);
-    CloseHandle(f);
 }
 
 /* ---- the registry's GPU side ----------------------------------------------------------------------------------------- */

@@ -127,8 +127,8 @@ static int hd_art_find(const char *name) {
         low[n] = (char)(base[n] >= 'A' && base[n] <= 'Z' ? base[n] + 32 : base[n]);
     }
     low[n] = 0;
-    for (i = 0; i < hd_narts; ++i) {
-        if (lstrcmpA(hd_arts[i].name, low) == 0) return i;
+    for (i = 0; i < hd_narts; ++i) {   /* strcmp, not lstrcmpA: a locale compare is ~1 us, times thousands of entries */
+        if (strcmp(hd_arts[i].name, low) == 0) return i;
     }
     return -1;
 }
@@ -222,29 +222,49 @@ static int hd_art_fill(IDirect3DTexture9 *t, int w, D3DFORMAT format, const unsi
 }
 
 /* One frame's part of making a GPU texture of the art: the texture made (empty) when the frame has room, then its rows
-   copied in bands while the frame has room (HD_UPLOAD_FRAME_BYTES: a big picture or tile takes a few frames; the
-   first band of a frame always goes, at least one row, so every load moves on).  *row: rows copied so far.  1: the
-   texture is whole; 0: not yet (the next frames go on); -1: no graphics memory or the copy failed. */
+   copied in bands of at most HD_UPLOAD_BAND_BYTES while the frame has room: HD_UPLOAD_FRAME_BYTES, and
+   HD_UPLOAD_FRAME_MS of copying (the same bytes took 25-52 ms on one iGPU as the GPU's load varied), so a big picture
+   or tile takes a few frames.  The first band of a frame always goes, at least one row, so every load moves on.
+   *row: rows copied so far.  1: the texture is whole; 0: not yet (the next frames go on); -1: no graphics memory or
+   the copy failed. */
 static unsigned int hd_art_frame_bytes;   /* copied to the GPU this frame */
+static LONGLONG hd_art_frame_ticks;       /* the time those copies took (QueryPerformanceCounter ticks) */
 #define HD_UPLOAD_FRAME_BYTES (8u << 20)
+#define HD_UPLOAD_BAND_BYTES (2u << 20)
+#define HD_UPLOAD_FRAME_MS 16
+static int hd_art_frame_full(void) {
+    static LARGE_INTEGER freq;
+    if (freq.QuadPart == 0) QueryPerformanceFrequency(&freq);
+    return hd_art_frame_bytes >= HD_UPLOAD_FRAME_BYTES ||
+           hd_art_frame_ticks * 1000 >= (LONGLONG)HD_UPLOAD_FRAME_MS * freq.QuadPart;
+}
 static int hd_art_step(IDirect3DTexture9 **t, int *row, int w, int h, D3DFORMAT format, const unsigned char *src,
                        int src_pitch) {
     int unit = format == D3DFMT_DXT5 ? 4 : 1;                           /* rows copied together */
     unsigned int unit_bytes = format == D3DFMT_DXT5 ? (unsigned int)((w + 3) / 4 * 16) : (unsigned int)(w * 4);
     if (*t == NULL) {
-        if (hd_art_frame_bytes >= HD_UPLOAD_FRAME_BYTES) return 0;       /* this frame is full: made next frame */
-        if ((*t = hd_art_create(w, h, format)) == NULL) return -1;
+        LARGE_INTEGER c0, c1;
+        if ((hd_art_frame_bytes > 0 || hd_art_frame_ticks > 0) && hd_art_frame_full()) return 0;   /* made next frame */
+        QueryPerformanceCounter(&c0);
+        *t = hd_art_create(w, h, format);
+        QueryPerformanceCounter(&c1);
+        hd_art_frame_ticks += c1.QuadPart - c0.QuadPart;   /* a texture made counts toward the frame's time too */
+        if (*t == NULL) return -1;
         *row = 0;
     }
     while (*row < h) {
         unsigned int room = hd_art_frame_bytes < HD_UPLOAD_FRAME_BYTES ? HD_UPLOAD_FRAME_BYTES - hd_art_frame_bytes : 0;
-        int n = (int)(room / unit_bytes) * unit;
-        if (n <= 0) {
-            if (hd_art_frame_bytes > 0) return 0;                       /* the rest in the next frames */
-            n = unit;
-        }
+        int n;
+        LARGE_INTEGER t0, t1;
+        if (room > HD_UPLOAD_BAND_BYTES) room = HD_UPLOAD_BAND_BYTES;
+        n = (int)(room / unit_bytes) * unit;
+        if ((hd_art_frame_bytes > 0 || hd_art_frame_ticks > 0) && hd_art_frame_full()) return 0;   /* next frames */
+        if (n <= 0) n = unit;
         if (n > h - *row) n = h - *row;
+        QueryPerformanceCounter(&t0);
         if (!hd_art_fill(*t, w, format, src, src_pitch, *row, n)) return -1;
+        QueryPerformanceCounter(&t1);
+        hd_art_frame_ticks += t1.QuadPart - t0.QuadPart;
         hd_art_frame_bytes += (unsigned int)((n + unit - 1) / unit) * unit_bytes;
         *row += n;
     }
@@ -707,6 +727,7 @@ static void hd_art_retire_sweep(int all) {
 static void hd_jobs_sweep(void) {
     int i;
     hd_art_frame_bytes = 0;
+    hd_art_frame_ticks = 0;
     hd_art_retire_sweep(0);
     for (i = hd_jobs_count - 1; i >= 0; --i) {
         hd_job *j = hd_jobs_all[i];

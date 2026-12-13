@@ -24,17 +24,24 @@ static hd_dbg_state hd_dbg;
 
 #define HD_COUNT(what) (++hd_dbg.what)
 
+/* The file stays open for the session: opening and closing it for each line cost 10-200 ms a line (the file is
+   scanned on close), which the frame timings then counted as the renderer's. */
+static HANDLE hd_dbg_file = INVALID_HANDLE_VALUE;
 static void hd_dbg_write(const char *text, int len, int fresh) {
     wchar_t path[VVFP_PATCHER_FILES_PATH_CAP];
-    HANDLE f;
     DWORD wrote;
-    if (vvfp_patcher_file_path_w(path, VVFP_PATCHER_FILES_PATH_CAP, "HD Debug.txt") == 0) return;
-    f = CreateFileW(path, FILE_APPEND_DATA | (fresh ? GENERIC_WRITE : 0), FILE_SHARE_READ, NULL,
-                    fresh ? CREATE_ALWAYS : OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
-    if (f == INVALID_HANDLE_VALUE) return;
-    if (!fresh) SetFilePointer(f, 0, NULL, FILE_END);
-    WriteFile(f, text, (DWORD)len, &wrote, NULL);
-    CloseHandle(f);
+    if (fresh && hd_dbg_file != INVALID_HANDLE_VALUE) {
+        CloseHandle(hd_dbg_file);
+        hd_dbg_file = INVALID_HANDLE_VALUE;
+    }
+    if (hd_dbg_file == INVALID_HANDLE_VALUE) {
+        if (vvfp_patcher_file_path_w(path, VVFP_PATCHER_FILES_PATH_CAP, "HD Debug.txt") == 0) return;
+        hd_dbg_file = CreateFileW(path, FILE_APPEND_DATA | (fresh ? GENERIC_WRITE : 0), FILE_SHARE_READ | FILE_SHARE_DELETE,
+                                  NULL, fresh ? CREATE_ALWAYS : OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+        if (hd_dbg_file == INVALID_HANDLE_VALUE) return;
+    }
+    SetFilePointer(hd_dbg_file, 0, NULL, FILE_END);
+    WriteFile(hd_dbg_file, text, (DWORD)len, &wrote, NULL);
 }
 
 /* A line in the log; each message (by its format) at most 40 times. */

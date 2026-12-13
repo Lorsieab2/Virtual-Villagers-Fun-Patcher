@@ -646,9 +646,20 @@ class NoFrameWaitsOnALoad(unittest.TestCase):
         # every texture is filled in bands of rows within the frame's share, a big picture or tile over a few frames
         # (the 2026-12-13 runs: one 4x picture copied whole in a frame froze it 100-217 ms)
         step = self._body(self.art, "static int hd_art_step(")
-        self.assertIn("if (hd_art_frame_bytes >= HD_UPLOAD_FRAME_BYTES) return 0;", step)
-        self.assertIn("int n = (int)(room / unit_bytes) * unit;", step)
-        self.assertIn("if (hd_art_frame_bytes > 0) return 0;", step)
+        self.assertEqual(step.count("if ((hd_art_frame_bytes > 0 || hd_art_frame_ticks > 0) && hd_art_frame_full()) return 0;"), 2)
+        self.assertIn("hd_art_frame_ticks += c1.QuadPart - c0.QuadPart;", step)   # texture creates count too
+        self.assertIn("if (room > HD_UPLOAD_BAND_BYTES) room = HD_UPLOAD_BAND_BYTES;", step)
+        self.assertIn("hd_art_frame_ticks += t1.QuadPart - t0.QuadPart;", step)
+        # bytes and time: the same 8 MB took 25-52 ms on one iGPU as its load varied
+        full = self._body(self.art, "static int hd_art_frame_full(")
+        self.assertIn("hd_art_frame_bytes >= HD_UPLOAD_FRAME_BYTES", full)
+        self.assertIn("hd_art_frame_ticks * 1000 >= (LONGLONG)HD_UPLOAD_FRAME_MS * freq.QuadPart", full)
+        self.assertIn("#define HD_UPLOAD_FRAME_MS 16", self.art)
+        self.assertIn("hd_art_frame_ticks = 0;", self._body(self.art, "static void hd_jobs_sweep("))
+        # the art index is searched with strcmp (a locale compare is ~1 us a call, times thousands of entries)
+        find = self._body(self.art, "static int hd_art_find(")
+        self.assertIn("strcmp(hd_arts[i].name, low) == 0", find)
+        self.assertNotIn("lstrcmpA(hd_arts", find)
         fill = self._body(self.art, "static int hd_art_fill(")
         self.assertIn("CreateOffscreenPlainSurface(dev, w, n, format, D3DPOOL_SYSTEMMEM, &staging, NULL)", fill)
         self.assertIn("IDirect3DDevice9_UpdateSurface(dev, staging, NULL, dst, &at)", fill)
@@ -660,6 +671,14 @@ class NoFrameWaitsOnALoad(unittest.TestCase):
         self.assertIn("if (j->gpu != NULL) IDirect3DTexture9_Release(j->gpu);",
                       self._body(self.art, "static void hd_job_free("))
         self.assertIn("hd_jobs_sweep();", self._body(self.render, "static void hd_frame_end("))
+
+    def test_the_logs_stay_open(self) -> None:
+        # opening and closing a log for each line took 10-200 ms a line (the file is scanned on close)
+        log = self._body(self.render, "static void hd_log(")
+        self.assertIn("if (hd_log_file == INVALID_HANDLE_VALUE) {", log)
+        self.assertNotIn("CloseHandle", log)
+        debug = (NATIVE / "hd_debug.h").read_text(encoding="utf-8")
+        self.assertNotIn("CloseHandle(f);", self._body(debug, "static void hd_dbg_write("))
 
     def test_the_replaced_picture_is_released_frames_later(self) -> None:
         # releasing the game's own picture the frame its HD art lands waited on the GPU (13-132 ms, 2026-12-13 runs)
