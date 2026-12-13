@@ -235,6 +235,9 @@ PATCHER_SETTINGS: frozenset[str] = frozenset({
     # The two 0.1x-10x sliders of v1.35.101 (RUNTIME_SLIDERS), like the five above.
     "VVFP Weather Frequency.txt",
     "VVFP Divine Energy Gain.txt",
+    # Adjustable Max Divine Energy's number (src/vv_fun_patcher.py _write_max_divine_energy_choice), beside "VVFP
+    # Divine Energy Cap.dll".
+    "VVFP Max Divine Energy.txt",
     # Heathen Tribe Expansion and Evolution's Settings window (src/vv_fun_patcher.py _write_heathen_evolution_choices):
     # the two sliders and the options, beside "VVFP Heathen Aging.dll" (native/shared/heathen_evo.h).
     "VVFP Heathen Tribe Births.txt",

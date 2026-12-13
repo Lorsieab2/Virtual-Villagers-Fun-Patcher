@@ -160,6 +160,9 @@ def selections(game: str) -> dict[str, list[str]]:
 # companion installs nothing, native/shared/slider_scale.h) and Hungrier Villagers at a multiplier whose 2 x N is not
 # whole food, which only "VVFP Meal Scale.dll" carries (vfp.meal_in_bytes).
 SLIDERS_MOVED_TO = 2
+# Adjustable Max Divine Energy's number in these builds: moved off the normal game's 1,000, so its companion writes its
+# sites (at 1,000 without "Max Divine Energy Continues to Increase" it writes none).
+MAX_DIVINE_ENERGY_MOVED_TO = 5000
 MEAL_MULTIPLIER = 0.3
 
 
@@ -198,15 +201,18 @@ def folder_files(game: str, selection: tuple[str, ...]) -> dict[str, bytes]:
             if not str(item["destination"]).lower().endswith(".dll") and (ROOT / item["source"]).is_file():
                 out_files[str(vfp._safe_companion_destination(item["destination"]))] = (ROOT / item["source"]).read_bytes()
     saved = {slider.key: vfp.runtime_slider_multiplier(slider.key) for slider in vfp.RUNTIME_SLIDERS}
+    saved_max_energy = vfp.max_divine_energy()
     try:
         for slider in vfp.RUNTIME_SLIDERS:
             vfp.set_runtime_slider_multiplier(slider.key, SLIDERS_MOVED_TO)
+        vfp.set_max_divine_energy(MAX_DIVINE_ENERGY_MOVED_TO)
         with tempfile.TemporaryDirectory() as folder:
             out = Path(folder)
             vfp._write_unicode_font_choice(out, features)
             vfp._write_louder_flutes_choice(out, features)
             vfp._write_island_frequency_choice(out, features)
             vfp._write_runtime_slider_choices(out, features)
+            vfp._write_max_divine_energy_choice(out, features)
             vfp._write_village_solidarity_choice(out, features)
             vfp._write_meal_scale_choice(out, features, MEAL_MULTIPLIER)
             vfp._write_more_companions_choice(out, features)
@@ -220,6 +226,7 @@ def folder_files(game: str, selection: tuple[str, ...]) -> dict[str, bytes]:
     finally:
         for key, value in saved.items():
             vfp.set_runtime_slider_multiplier(key, value)
+        vfp.set_max_divine_energy(saved_max_energy)
 
 
 def started(shipped) -> set[str]:
