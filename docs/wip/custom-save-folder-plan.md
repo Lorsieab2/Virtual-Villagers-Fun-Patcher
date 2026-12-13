@@ -42,9 +42,13 @@ and Fish/Plant Tycoon patchers copy PR #994 (phase 1) and PR #996 (phase 2) as t
      `SHGetSpecialFolderPathW`, `SHGetFolderPathA`, `SHGetFolderPathW`, `SHGetKnownFolderPath`,
      `SHGetKnownFolderIDList`, `SHGetSpecialFolderLocation` and `SHGetFolderLocation` (the 5 padding bytes and the
      `mov edi, edi` entry become `jmp handler` and `jmp $-5`; the original is entered past them).
-   - **All or none.** Every entry is checked, and made writable, before any is written; if one is not an untouched
-     hot-patch point, or cannot be made writable, none is patched and the game runs stock. (Two entries can share a
-     page: the protections are put back, in reverse order, only after all eight are written.) A lookup this Windows
+   - **All or none.** The seven bytes of every entry are written by the shared writer,
+     `native/shared/install_sites.h` (`vvfp_install_sites`), the one way any companion writes code: every entry is
+     checked, and made writable, before any is written; if one is not a hot-patch point, or cannot be made
+     writable, none is patched and the game runs stock. (Two entries can share a page: the protections are put
+     back, in reverse order, only after all are written.) An entry another module of the process already
+     hot-patched the same way (`jmp $-5` after `jmp handler`) is chained: a lookup the companion does not answer
+     goes on to that module's handler, as it did before. A lookup this Windows
      does not export at all (`SHGetKnownFolderIDList` before Windows 8) has no caller to miss and is skipped. No
      import-table fallback.
    - Only the **current user's Documents** is answered: `CSIDL_PERSONAL` (`(csidl & ~0xFF00) == 5`, any
@@ -63,8 +67,8 @@ and Fish/Plant Tycoon patchers copy PR #994 (phase 1) and PR #996 (phase 2) as t
      unplugged, a remade folder that lost its short name), every later lookup goes to Windows for the rest of the
      session, together, and that is logged (no window during play).
    - **Patcher-neutral, copied byte for byte.** The companion includes only `<windows.h>`, its own `save_root.h`
-     and `native/shared/install_sites.h` (the one writer every companion uses: every site checked and made
-     writable before any is written, all or none), and names no game or patcher of its own. It finds its files beside itself, named after its own DLL: the choice is
+     and the shared writer `../shared/install_sites.h` (copied too, where a patcher lacks it), and names no game or
+     patcher. It finds its files beside itself, named after its own DLL: the choice is
      `<its name>.txt` and the log `<its name> Log.txt`. So the only difference between patchers is the DLL's file
      name, which is the choice-file prefix: "VVFP Save Folder.dll" reads "VVFP Save Folder.txt" here; a patcher
      that names it "VFFP Save Folder.dll" gets "VFFP Save Folder.txt". The export is
@@ -76,7 +80,31 @@ and Fish/Plant Tycoon patchers copy PR #994 (phase 1) and PR #996 (phase 2) as t
    `version=1` and `folder=<save root>` required; an empty `folder=` or no file is Documents; any other version, a
    relative or over-long path (150 characters), or a file that does not parse is unusable (the start notice).
    Written atomically (a temporary file, then a replace). Reader: `native/vvfp_save_folder/save_root.h`; the Python
-   reader and writer follow the same rules.
+   reader and writer follow the same rules. The file is at most 16,384 bytes (`SAVE_ROOT_FILE_CAP`).
+
+   **The start notice in the copy's language** (the main VV chat's decision, 2026-12-12; the companion stays
+   patcher-neutral). Two optional lines follow `folder=`:
+
+       notice_title=<the notice's title, translated>
+       notice_text=<its words, translated; the first %s is the folder this session saves in>
+
+   - Each patcher writes them, UTF-8 and already translated through its own translation lookup, in the copy's
+     in-game language (here: the copy's `Translation.txt`, `vv_save_folder.notice_for`). It writes them whenever it
+     writes the choice file, and rewrites them, the folder unchanged, whenever the copy's language changes
+     (`vv_save_folder.refresh_notice`, from `vv_translations.apply_choice`). English, or a string with no
+     translation, writes no line.
+   - Escapes: a line break is `\n`, a backslash `\\`; nothing else is escaped (a tab is written as a space; any
+     other control character, and the line is not written).
+   - Caps, in wide characters (UTF-16 units): the title 64, the text 1,024, counted after unescaping. A longer
+     string is not written.
+   - The companion (`save_root_notice` in `save_root.h`) uses a line only when it is there, non-empty, valid UTF-8,
+     has no other escape and no raw control character, and fits its cap; it fills the first `%s` with
+     `Documents\LDW\<game>`, adds the chosen folder on its own line, and shows the box with the W API. Any other
+     line, or no line, shows its own English: "Save Folder" and "Your chosen save folder couldn't be used; this
+     session saves to %s.". The lines never decide the choice: a bad one never stops the redirect. `version=1`
+     stays (nothing had shipped).
+   - The English is a translation template row (`vvfp.save_folder/vvfp_save_folder.give_up_at_start.s0` and
+     `.s1`), so translators see it; the log stays English.
 3. **The load order**: the startup loader starts the save folder companion **first**, before the Origins companion
    and every other one, and only when the choice file exists. It uses no companion bit. The companion's
    `VvfpStartup` does the hot-patch before `WinMain` runs.
@@ -106,8 +134,11 @@ What each patcher changes in its own code:
   `Documents / "LDW"` of its own.
 - The patcher ships the companion with every build that has the loader, writes the choice file only when a folder
   is given (a re-patch keeps the copy's own file), and lists it among its setting files.
-- It copies `native/vvfp_save_folder/` byte for byte and only names the DLL `<its prefix> Save Folder.dll`. It
-  needs `native/shared/install_sites.h` beside that folder too (copied byte for byte when it has none).
+- It writes the notice lines in the copy's language with the choice file, and rewrites them when the copy's
+  language changes (item 2): its own translation lookup, the same escapes and caps. Its template has the two
+  English rows.
+- It copies `native/vvfp_save_folder/` byte for byte (and `native/shared/install_sites.h`, if it lacks it) and only
+  names the DLL `<its prefix> Save Folder.dll`.
 - Its save-folder window switches folders as in item 6, and its save tools skip `LDW\Save Folder Backups`.
 - First check that the game finds Documents through one of the eight lookups (section 8).
 
@@ -608,4 +639,9 @@ name with a dot.
    originals never moved or deleted). Then **"Ask each time"** for files already in the new folder: one question per
    switch, a verified backup to `LDW\Save Folder Backups` first, and scans that skip it (section 6). Both
    2026-12-11, every patcher, relayed from the main VV chat.
+8. **The start notice in the copy's language, written by the patcher** (the main VV chat, 2026-12-12, every
+   patcher): anything shown to the player is translatable, and the companion stays patcher-neutral, so each
+   patcher writes the translated title and words into the choice file (`notice_title=`, `notice_text=`; item 2 of
+   "For other patchers") and the companion falls back to its English. The companion writes its hooks through
+   `native/shared/install_sites.h`, the one writer every companion uses.
 

@@ -31,6 +31,17 @@ CHOICE_VERSION = 1
 # The longest save root: room under MAX_PATH for "\LDW\<stem>\<the game's and the patcher's files>"
 # (native/vvfp_save_folder/save_root.h SAVE_ROOT_LIMIT is the same number).
 ROOT_LIMIT = 150
+# The file at its longest (save_root.h SAVE_ROOT_FILE_CAP): a longer file is not a choice.
+CHOICE_FILE_CAP = 16384
+# The companion's one notice at start, which it shows in the copy's language when this file carries it
+# (notice_title= and notice_text=, save_root.h; the owner's decision, 2026-12-12: the patcher writes the translated
+# words, so the companion stays the same in every patcher).  The English is the companion's own, and the
+# translation template's (vvfp.save_folder/vvfp_save_folder.give_up_at_start.s0 and .s1); "%s" is the folder the
+# session saves in, which the companion fills in.
+NOTICE_TITLE = "Save Folder"
+NOTICE_TEXT = "Your chosen save folder couldn't be used; this session saves to %s."
+NOTICE_TITLE_CAP = 64       # wide characters (UTF-16 units), as the companion counts them
+NOTICE_TEXT_CAP = 1024
 LDW = "LDW"
 
 # The save roots the player picked for any copy (the patcher window remembers them), so the tools that list every
@@ -49,6 +60,8 @@ class Choice:
 
     root: Path | None
     usable: bool = True
+    notice_title: str | None = None     # the notice's words in the copy's language, when the file has usable ones
+    notice_text: str | None = None
 
 
 def exe_stem(exe: str | os.PathLike[str]) -> str:
@@ -71,6 +84,7 @@ def parse_choice(data: bytes) -> Choice:
         return Choice(None, usable=False)
     version: int | None = None
     folder: str | None = None
+    notice: dict[str, str] = {}
     for raw in text.split("\n"):
         line = raw.rstrip("\r").lstrip(" \t")
         if not line or line.startswith(";"):
@@ -84,15 +98,72 @@ def parse_choice(data: bytes) -> Choice:
             version = int(value)
         elif key.casefold() == "folder":
             folder = value
+        elif key.casefold() in ("notice_title", "notice_text"):
+            notice[key.casefold()] = value
     if version != CHOICE_VERSION or folder is None:
         return Choice(None, usable=False)
+    title = unescape_notice(notice.get("notice_title"), NOTICE_TITLE_CAP)
+    words = unescape_notice(notice.get("notice_text"), NOTICE_TEXT_CAP)
     folder = folder.rstrip(" \t")
     if not folder:
-        return Choice(None)
+        return Choice(None, notice_title=title, notice_text=words)
     try:
-        return Choice(normalize_root(folder))
+        return Choice(normalize_root(folder), notice_title=title, notice_text=words)
     except SaveRootError:
         return Choice(None, usable=False)
+
+
+def _wide_length(text: str) -> int:
+    return len(text.encode("utf-16-le")) // 2
+
+
+def escape_notice(text: str) -> str | None:
+    """A notice line's value: a line break as "\\n", a backslash as "\\\\", nothing else escaped.  None when the
+    text has another control character (a tab is a space), so the companion shows its English."""
+    text = text.replace("\r\n", "\n").replace("\r", "\n").replace("\t", " ")
+    if any(ord(ch) < 0x20 and ch != "\n" or ord(ch) == 0x7F for ch in text):
+        return None
+    return text.replace("\\", "\\\\").replace("\n", "\\n")
+
+
+def unescape_notice(value: str | None, cap: int) -> str | None:
+    """A notice line's text as the companion reads it (save_root.h save_root_notice), or None when it would show its
+    English: missing, empty, another escape, a control character, or longer than `cap`."""
+    if not value:
+        return None
+    out: list[str] = []
+    i = 0
+    while i < len(value):
+        ch = value[i]
+        if ch == "\\":
+            if i + 1 >= len(value) or value[i + 1] not in "n\\":
+                return None
+            out.append("\n" if value[i + 1] == "n" else "\\")
+            i += 2
+            continue
+        if ord(ch) < 0x20 or ord(ch) == 0x7F:
+            return None
+        out.append(ch)
+        i += 1
+    text = "".join(out)
+    return text if _wide_length(text) <= cap else None
+
+
+def notice_for(game_folder: str | os.PathLike[str]) -> tuple[str | None, str | None]:
+    """The notice's title and words in the copy's in-game language (its Translation.txt), each None when it is
+    English, has no translation, or would not fit (the companion then shows its English)."""
+    import vv_translations
+    translation = vv_translations.runtime_path(Path(game_folder))
+    if not translation.is_file():
+        return None, None
+
+    def fitted(english: str, cap: int) -> str | None:
+        text = vv_translations.text_in(translation, english)
+        if text == english or escape_notice(text) is None:
+            return None
+        return text if _wide_length(text) <= cap else None
+
+    return fitted(NOTICE_TITLE, NOTICE_TITLE_CAP), fitted(NOTICE_TEXT, NOTICE_TEXT_CAP)
 
 
 def normalize_root(folder: str | os.PathLike[str]) -> Path:
@@ -123,28 +194,56 @@ def read_choice(exe: str | os.PathLike[str]) -> Choice:
         return Choice(None)
     except OSError:
         return Choice(None, usable=False)
-    if len(data) >= 4096:
+    if len(data) >= CHOICE_FILE_CAP:
         return Choice(None, usable=False)
     return parse_choice(data)
 
 
-def choice_text(root: str | os.PathLike[str] | None) -> str:
-    """The file's text for `root` (None or "" = the default)."""
+def choice_text(root: str | os.PathLike[str] | None,
+                notice: tuple[str | None, str | None] = (None, None)) -> str:
+    """The file's text for `root` (None or "" = the default), with the notice's translated title and words when
+    given (notice_for); a part that is None, or that the companion would not use, is left out."""
     value = "" if root is None or str(root).strip() == "" else str(normalize_root(str(root).strip()))
-    return ("; The folder that stands in for Documents for this copy of the game: its saves are in\n"
+    text = ("; The folder that stands in for Documents for this copy of the game: its saves are in\n"
             "; <folder>\\LDW\\<the game's name>.  Empty = Documents.  Set it in the Virtual Villagers Fun Patcher.\n"
             f"version={CHOICE_VERSION}\nfolder={value}\n")
+    for key, words, cap in (("notice_title", notice[0], NOTICE_TITLE_CAP),
+                            ("notice_text", notice[1], NOTICE_TEXT_CAP)):
+        line = escape_notice(words) if words else None
+        if line is not None and unescape_notice(line, cap) is not None:
+            text += f"{key}={line}\n"
+    return text
 
 
-def write_choice(folder: str | os.PathLike[str], root: str | os.PathLike[str] | None) -> Path:
+def write_choice(folder: str | os.PathLike[str], root: str | os.PathLike[str] | None,
+                 notice: tuple[str | None, str | None] = (None, None)) -> Path:
     """Write the choice file into the patcher's files folder `folder`, atomically (a temporary file, then a
     replace), so the game never reads half a file."""
     target = patcher_files.long_path(Path(folder) / CHOICE_FILE)
     target.parent.mkdir(parents=True, exist_ok=True)
     temporary = target.with_name(target.name + ".tmp")
-    temporary.write_bytes(choice_text(root).encode("utf-8"))
+    temporary.write_bytes(choice_text(root, notice).encode("utf-8"))
     os.replace(temporary, target)
     return target
+
+
+def refresh_notice(game_folder: str | os.PathLike[str]) -> None:
+    """After the copy's language changed (vv_translations.apply_choice): its choice file's notice in the new
+    language, the folder unchanged.  No file, or one that is not a usable choice: left as it is."""
+    target = Path(game_folder) / patcher_files.PATCHER_FILES_FOLDER / CHOICE_FILE
+    try:
+        data = patcher_files.long_path(target).read_bytes()
+    except OSError:
+        return
+    if len(data) >= CHOICE_FILE_CAP:
+        return
+    choice = parse_choice(data)
+    if not choice.usable:
+        return
+    try:
+        write_choice(target.parent, choice.root, notice_for(game_folder))
+    except OSError:
+        pass        # the notice stays in the language it was; the folder is the same either way
 
 
 def documents_folder() -> Path | None:

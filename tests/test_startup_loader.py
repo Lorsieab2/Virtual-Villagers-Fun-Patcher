@@ -353,6 +353,8 @@ class StartupLoaderPlacement(unittest.TestCase):
                 exe, shipped, _ = published(game, "collection_progression",
                                             tuple(i for i in public_ids(game) if i not in POPULATION_256))
                 self.assertIn(vfp.STARTUP_LOADER_DLL, shipped)
+                # Shipped with every loader build, started by its choice file, not by a bit.
+                self.assertIn(vfp.SAVE_FOLDER_DLL, shipped)
                 pe = pefile.PE(data=exe)
                 section = pe.sections[-1]
                 self.assertEqual(section.Name.rstrip(b"\0"), vfp.STARTUP_LOADER_SECTION)

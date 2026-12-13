@@ -14374,7 +14374,10 @@ def _write_save_folder_choice(output_folder: Path, fun_patches: list[FunPatch]) 
             if str(item.get("destination", "")).casefold() != SAVE_FOLDER_DLL.casefold():
                 continue
             dll = patcher_files.long_path(output_folder / _safe_companion_destination(item["destination"]))
-            vv_save_folder.write_choice(dll.parent, _save_folder_choice or None)
+            # The start notice in the copy's language (a language applied after the build refreshes it:
+            # vv_translations.apply_choice).
+            vv_save_folder.write_choice(dll.parent, _save_folder_choice or None,
+                                        vv_save_folder.notice_for(output_folder))
 
 
 def _write_more_companions_choice(output_folder: Path, fun_patches: list[FunPatch]) -> None:

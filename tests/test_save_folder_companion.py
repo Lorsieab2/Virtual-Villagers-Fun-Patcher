@@ -198,23 +198,23 @@ class PatcherNeutralTests(unittest.TestCase):
     """Every patcher ships native/vvfp_save_folder/ byte for byte (the owner, 2026-12-11)."""
 
     def test_the_companion_includes_only_windows_its_own_header_and_the_shared_writer(self) -> None:
-        # The shared writer (native/shared/install_sites.h) is the one way any companion writes code: all of a
-        # feature's sites, or none.  A patcher that copies this folder copies that header with it.
+        # The shared writer (native/shared/install_sites.h) is the one way any companion writes code; every
+        # patcher has it.
         for path in (NATIVE / "vvfp_save_folder.c", NATIVE / "save_root.h"):
             includes = re.findall(r'#include\s+([<"][^>"]+[>"])', path.read_text(encoding="utf-8"))
             with self.subTest(file=path.name):
                 self.assertTrue(set(includes) <= {"<windows.h>", '"save_root.h"', '"../shared/install_sites.h"'},
                                 includes)
 
-    def test_the_lookups_are_written_only_through_the_shared_writer(self) -> None:
+    def test_the_hooks_are_written_by_the_shared_writer(self) -> None:
         code = _code(NATIVE / "vvfp_save_folder.c")
         self.assertIn("vvfp_install_sites(sites, count)", code)
         self.assertNotIn("VirtualProtect", code)
 
     def test_no_game_or_patcher_is_named_in_the_code(self) -> None:
         for path in (NATIVE / "vvfp_save_folder.c", NATIVE / "save_root.h"):
-            code = re.sub(r"\bvvfp_(install_sites|site_write|site_branch)\b|\.\./shared/install_sites\.h", "",
-                          _code(path).replace("VvfpStartup", ""))
+            # The export's name and the shared writer's (native/shared/install_sites.h) are the same in every patcher.
+            code = re.sub(r"\bvvfp_(?:install_sites|site_\w+)\b|VVFP_SITE_\w+", "", _code(path).replace("VvfpStartup", ""))
             with self.subTest(file=path.name):
                 self.assertNotRegex(code, r"(?i)vvfp|virtual villagers|fun patcher")
 
@@ -296,10 +296,14 @@ class SaveFolderCompanionTests(unittest.TestCase):
         for kind in KINDS:
             self.assertEqual(os.path.normcase(answers[f"after_{kind}"]), os.path.normcase(str(root)), kind)
 
-    def assert_one_notice(self, lines: list[str], reason: str) -> None:
-        self.assertEqual(len(lines), 1, lines)
+    def assert_one_notice(self, lines: list[str], reason: str) -> str:
+        """One give-up: its English log line, then (the test build has no box) what the box would show.  Returns
+        that: "[<title>] <text>", a line break written as "\\n"."""
+        self.assertEqual(len(lines), 2, lines)
         self.assertIn(NOTICE, lines[0])
         self.assertIn(reason, lines[0])
+        self.assertIn("  Notice [", lines[1])
+        return lines[1].split("  Notice ", 1)[1]
 
     def test_without_a_choice_file_nothing_changes(self) -> None:
         answers, lines = self.run_game(None, "none")
@@ -351,6 +355,55 @@ class SaveFolderCompanionTests(unittest.TestCase):
         self.assert_documents(answers)
         self.assertFalse(root.exists())
         self.assert_one_notice(lines, "setting could not be read")
+
+    # The notice in the copy's language (the main VV chat's decision, 2026-12-12): the patcher writes it into the
+    # choice file, already translated; the companion shows it, else its English.
+    JA_TITLE = "保存フォルダー"
+    JA_TEXT = "選んだ保存フォルダーを使えませんでした。今回は %s に保存します。"
+
+    def give_up_with(self, notice: str, label: str) -> str:
+        """The unusable-file give-up (version=2), with `notice` lines appended; what the box would show."""
+        choice = f"version=2\nfolder={Path(self.temp.name) / 'never'}\n{notice}".encode("utf-8")
+        answers, lines = self.run_game(choice, label)
+        self.assert_documents(answers)
+        return self.assert_one_notice(lines, "setting could not be read")
+
+    def test_without_notice_lines_the_notice_is_english(self) -> None:
+        shown = self.give_up_with("", "notice english")
+        self.assertEqual(shown, "[Save Folder] " + NOTICE)
+
+    def test_the_notice_lines_are_shown_in_the_copys_language(self) -> None:
+        shown = self.give_up_with(f"notice_title={self.JA_TITLE}\nnotice_text={self.JA_TEXT}\\n\\\\x\n",
+                                  "notice ja")
+        self.assertEqual(shown, f"[{self.JA_TITLE}] 選んだ保存フォルダーを使えませんでした。今回は "
+                                "Documents\\LDW\\My Game に保存します。\\n\\x")
+
+    def test_a_notice_line_that_is_not_usable_is_english_and_the_other_still_shows(self) -> None:
+        for label, notice, title, text in (
+                ("bad escape", f"notice_title={self.JA_TITLE}\nnotice_text=a\\tb\n", self.JA_TITLE, NOTICE),
+                ("ends in a backslash", f"notice_title=T\\\nnotice_text={self.JA_TEXT}\n", "Save Folder", None),
+                ("a raw tab", f"notice_title=T\tU\nnotice_text=\n", "Save Folder", NOTICE),
+                ("title too long", f"notice_title={'x' * 65}\nnotice_text=ok %s\n", "Save Folder",
+                 "ok Documents\\LDW\\My Game")):
+            with self.subTest(case=label):
+                shown = self.give_up_with(notice, f"notice {label}")
+                self.assertTrue(shown.startswith(f"[{title}] "), shown)
+                if text is not None:
+                    self.assertEqual(shown, f"[{title}] {text}")
+
+    def test_the_notice_text_cap_is_1024_wide_characters(self) -> None:
+        fits = "あ" * 1024
+        shown = self.give_up_with(f"notice_text={fits}\n", "notice 1024")
+        self.assertTrue(shown.startswith("[Save Folder] " + "あ" * 900), shown[:40])
+        shown = self.give_up_with(f"notice_text={fits}あ\n", "notice 1025")
+        self.assertEqual(shown, "[Save Folder] " + NOTICE)
+
+    def test_bad_notice_lines_never_stop_the_redirect(self) -> None:
+        root = Path(self.temp.name) / "Notice Lines Ignored"
+        notice = f"notice_title={'x' * 200}\nnotice_text=\\q\xff\n".encode("latin-1")
+        answers, lines = self.run_game(f"version=1\nfolder={root}\n".encode() + notice, "notice redirect")
+        self.assert_root(answers, root)
+        self.assertEqual(lines, [])
 
     def test_one_entry_that_cannot_be_patched_means_none_is(self) -> None:
         for name in ("SHGetSpecialFolderPathA", "SHGetKnownFolderIDList", "SHGetFolderLocation"):

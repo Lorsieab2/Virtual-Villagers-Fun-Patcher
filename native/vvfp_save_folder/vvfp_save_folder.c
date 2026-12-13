@@ -28,8 +28,11 @@
 
    ALL OR NONE, AND NEVER SILENT.  32-bit system functions begin with the hot-patch point "mov edi, edi" after five
    bytes of padding: the padding becomes "jmp handler" and the two bytes "jmp $-5"; the original is entered past
-   them.  Every entry is checked, and made writable, before any is written (native/shared/install_sites.h, the
-   one writer every companion uses); anything unexpected leaves all eight alone (a lookup this Windows does not export at all has no caller to miss).  When the redirect cannot be used at
+   them.  An entry another module of this process already hot-patched the same way is chained: a lookup this
+   companion does not answer goes on to that module's handler, as it did before.  The seven bytes of every entry are
+   written by the shared writer, native/shared/install_sites.h: every entry is checked, and made writable, before
+   any is written; anything unexpected leaves all eight alone (a lookup this Windows does not export at all has no
+   caller to miss).  When the redirect cannot be used at
    start -- an unusable choice file, a root that cannot be made or reached, no ANSI spelling, or a hook that cannot
    be installed -- nothing is patched, the game saves in Documents exactly as the stock game, the reason goes to the
    log, and the player is told ONCE, at start: "Your chosen save folder couldn't be used; this session saves to
@@ -40,7 +43,7 @@
    GetProcAddress. */
 #include <windows.h>
 #include "save_root.h"
-#include "../shared/install_sites.h"     /* every entry written, or none: the one way a companion writes code */
+#include "../shared/install_sites.h"
 
 #define CSIDL_PERSONAL_ID 0x0005
 #define CSIDL_FLAG_MASK_ID 0xFF00
@@ -173,39 +176,89 @@ static HMODULE system_dll(const wchar_t *name) {
     return module != NULL ? module : LoadLibraryW(name);      /* before the KB2533623 search flags */
 }
 
+/* The notice's English; "%s" is the folder this session saves in.  The patcher's translation template has the same
+   words (vvfp.save_folder/vvfp_save_folder.give_up_at_start.s1). */
+static const wchar_t NOTICE_ENGLISH[] = L"Your chosen save folder couldn't be used; this session saves to %s.";
+
+/* `pattern` with its first "%s" made `folder`, in `out` (2 * SAVE_ROOT_TEXT_CAP room). */
+static void fill_notice(wchar_t *out, const wchar_t *pattern, const wchar_t *folder) {
+    const wchar_t *at = pattern;
+    while (*at != L'\0' && !(at[0] == L'%' && at[1] == L's')) {
+        ++at;
+    }
+    lstrcpynW(out, pattern, (int)(at - pattern) + 1);
+    if (*at != L'\0') {
+        lstrcatW(out, folder);
+        lstrcatW(out, at + 2);
+    }
+}
+
 /* The one notice, at start: the save root cannot be used, so this session saves where the stock game would.  The
-   same words go to the log, with the reason. */
+   same words go to the log in English, with the reason.  The player sees the copy's own language when the patcher
+   wrote it into the choice file (save_root.h: notice_title= and notice_text=); else, or when a line is not usable,
+   the English here. */
 static void give_up_at_start(const wchar_t *reason) {
+    static wchar_t title[SAVE_ROOT_TITLE_CAP + 1];
+    static wchar_t words[SAVE_ROOT_TEXT_CAP + 1];
+    static wchar_t english[2 * SAVE_ROOT_TEXT_CAP];
+    static wchar_t shown[2 * SAVE_ROOT_TEXT_CAP];
     wchar_t name[MAX_PATH];
-    wchar_t text[1024];
+    wchar_t folder[MAX_PATH + 16];
+    wchar_t choice[OWN_PATH_CAP];
+    int have_title = 0;
+    int have_words = 0;
     message_box_fn message_box;
     HMODULE user;
     game_name(name, MAX_PATH);
-    lstrcpyW(text, L"Your chosen save folder couldn't be used; this session saves to Documents\\LDW\\");
-    lstrcatW(text, name);
-    lstrcatW(text, L".");
+    lstrcpyW(folder, L"Documents\\LDW\\");
+    lstrcatW(folder, name);
+    fill_notice(english, NOTICE_ENGLISH, folder);
     {
         wchar_t entry[1024];
-        lstrcpyW(entry, text);
+        lstrcpynW(entry, english, 600);
         lstrcatW(entry, L" Save folder: ");
         lstrcatW(entry, save_root[0] != L'\0' ? save_root : L"(not read)");
         lstrcatW(entry, L". Reason: ");
         lstrcpynW(entry + lstrlenW(entry), reason, 1024 - lstrlenW(entry) - 1);
         log_line(entry);
     }
+    if (own_file(choice, OWN_PATH_CAP, L".txt")) {
+        save_root_read_notice(choice, title, &have_title, words, &have_words);
+    }
+    fill_notice(shown, have_words ? words : NOTICE_ENGLISH, folder);
+    if (save_root[0] != L'\0') {
+        lstrcatW(shown, L"\n\n");
+        lstrcatW(shown, save_root);
+    }
 #ifndef SAVE_FOLDER_NO_NOTICE_BOX
     user = system_dll(L"user32.dll");
     message_box = user != NULL ? (message_box_fn)(void *)GetProcAddress(user, "MessageBoxW") : NULL;
     if (message_box != NULL) {
-        if (save_root[0] != L'\0') {
-            lstrcatW(text, L"\n\n");
-            lstrcatW(text, save_root);
-        }
-        message_box(NULL, text, L"Save Folder", MB_OK | MB_ICONWARNING | MB_SETFOREGROUND);
+        message_box(NULL, shown, have_title ? title : L"Save Folder", MB_OK | MB_ICONWARNING | MB_SETFOREGROUND);
     }
 #else
+    /* The test build shows no box: what it would show goes to the log, on one line (a line break as "\\n"). */
     (void)user;
     (void)message_box;
+    {
+        static wchar_t entry[5 * SAVE_ROOT_TEXT_CAP];
+        const wchar_t *from = shown;
+        wchar_t *to;
+        lstrcpyW(entry, L"Notice [");
+        lstrcatW(entry, have_title ? title : L"Save Folder");
+        lstrcatW(entry, L"] ");
+        to = entry + lstrlenW(entry);
+        for (; *from != L'\0'; ++from) {
+            if (*from == L'\n') {
+                *to++ = L'\\';
+                *to++ = L'n';
+            } else {
+                *to++ = *from;
+            }
+        }
+        *to = L'\0';
+        log_line(entry);
+    }
 #endif
 }
 
@@ -426,31 +479,40 @@ static const wchar_t *hook_problem(const wchar_t *what, const char *name) {
     return install_problem;
 }
 
-/* Whether shell32's entry `f` is an untouched hot-patch point: "mov edi, edi" after five bytes of padding. */
-static int patchable(const unsigned char *f) {
+/* Where a lookup at shell32's entry `f` goes on to once our jump is in, or NULL when `f` is neither an untouched
+   hot-patch point ("mov edi, edi" after five bytes of padding: on past it) nor one another module of this process
+   already hot-patched the same way ("jmp $-5" after "jmp handler": on to that handler, so that a lookup this
+   companion does not answer gets the answer it got before). */
+static void *onward(const unsigned char *f) {
     int k;
-    if (f[0] != 0x8B || f[1] != 0xFF) {
-        return 0;
-    }
-    for (k = 1; k <= 5; ++k) {
-        if (f[-k] != 0xCC && f[-k] != 0x90) {
-            return 0;
+    if (f[0] == 0x8B && f[1] == 0xFF) {
+        for (k = 1; k <= 5; ++k) {
+            if (f[-k] != 0xCC && f[-k] != 0x90) {
+                return NULL;
+            }
         }
+        return (void *)(f + 2);
     }
-    return 1;
+    if (f[0] == 0xEB && f[1] == 0xF9 && f[-5] == 0xE9) {
+        return (void *)(f + *(const LONG *)(f - 4));
+    }
+    return NULL;
 }
 
-/* Patch all eight lookups or none.  NULL when every lookup this Windows has is redirected; else why none is. */
+/* Patch all eight lookups or none.  NULL when every lookup this Windows has is redirected; else why none is.  The
+   seven bytes of each entry are written by native/shared/install_sites.h, after every one is checked to still hold
+   what was read here. */
 static const wchar_t *install(void) {
+    static unsigned char expect[HOOK_COUNT][7];
+    static vvfp_site_write sites[HOOK_COUNT];
     void *handlers[HOOK_COUNT];
+    void *next[HOOK_COUNT];
     unsigned char *points[HOOK_COUNT];
-    unsigned char stock[HOOK_COUNT][7];
-    vvfp_site_write sites[HOOK_COUNT];
     HMODULE shell;
     HMODULE ole;
-    int count;
     int i;
     int j;
+    int count = 0;
     handlers[0] = (void *)folder_a;
     handlers[1] = (void *)folder_w;
     handlers[2] = (void *)special_a;
@@ -464,11 +526,13 @@ static const wchar_t *install(void) {
         return L"shell32.dll could not be loaded";
     }
     for (i = 0; i < HOOK_COUNT; ++i) {
+        next[i] = NULL;
         points[i] = (unsigned char *)(void *)GetProcAddress(shell, hook_names[i]);
         if (points[i] == NULL) {
             continue;              /* not on this Windows: nothing can call it */
         }
-        if (!patchable(points[i])) {
+        next[i] = onward(points[i]);
+        if (next[i] == NULL) {
             return hook_problem(L" does not start as expected, so no Documents lookup was redirected", hook_names[i]);
         }
         for (j = 0; j < i; ++j) {
@@ -477,6 +541,16 @@ static const wchar_t *install(void) {
                                     hook_names[i]);
             }
         }
+        /* "jmp handler" in the padding, "jmp $-5" over the two-byte point */
+        CopyMemory(expect[count], points[i] - 5, 7);
+        vvfp_site_branch(&sites[count], (unsigned int)(UINT_PTR)(points[i] - 5), 7, expect[count], 0xE9,
+                         handlers[i]);
+        sites[count].bytes[5] = 0xEB;
+        sites[count].bytes[6] = 0xF9;
+        ++count;
+    }
+    if (count == 0) {
+        return L"shell32 has none of the Documents lookups, so no Documents lookup was redirected";
     }
     if (points[4] != NULL) {
         ole = system_dll(L"ole32.dll");
@@ -491,37 +565,20 @@ static const wchar_t *install(void) {
             return L"shell32's ILCreateFromPathW was not found, so no Documents lookup was redirected";
         }
     }
-    /* Each entry: the padding becomes "jmp handler" and "mov edi, edi" becomes "jmp $-5".  The shared writer checks
-       every entry still holds the bytes read here, makes every one writable before any is written, and puts the
-       protections back last first (two entries may share a page): all eight, or none. */
-    count = 0;
-    for (i = 0; i < HOOK_COUNT; ++i) {
-        if (points[i] == NULL) {
-            continue;
-        }
-        memcpy(stock[count], points[i] - 5, 7);
-        vvfp_site_branch(&sites[count], (unsigned int)(UINT_PTR)(points[i] - 5), 7, stock[count], 0xE9,
-                         handlers[i]);
-        sites[count].bytes[5] = 0xEB;
-        sites[count].bytes[6] = 0xF9;
-        ++count;
-    }
-    if (count == 0) {
-        return NULL;               /* none of the eight on this Windows: nothing can ask for Documents */
-    }
-    /* The originals are entered past the two patched bytes. */
-    real_folder_a = (folder_a_fn)(void *)(points[0] + 2);
-    real_folder_w = (folder_w_fn)(void *)(points[1] + 2);
-    real_special_a = (special_a_fn)(void *)(points[2] + 2);
-    real_special_w = (special_w_fn)(void *)(points[3] + 2);
-    real_known_path = (known_path_fn)(void *)(points[4] + 2);
-    real_known_list = (known_list_fn)(void *)(points[5] + 2);
-    real_special_location = (special_location_fn)(void *)(points[6] + 2);
-    real_folder_location = (folder_location_fn)(void *)(points[7] + 2);
+    /* Where each lookup goes on to: the original past its two bytes, or the handler it was chained from.  Set
+       before any jump is in, since a lookup may come the moment one is. */
+    real_folder_a = (folder_a_fn)next[0];
+    real_folder_w = (folder_w_fn)next[1];
+    real_special_a = (special_a_fn)next[2];
+    real_special_w = (special_w_fn)next[3];
+    real_known_path = (known_path_fn)next[4];
+    real_known_list = (known_list_fn)next[5];
+    real_special_location = (special_location_fn)next[6];
+    real_folder_location = (folder_location_fn)next[7];
     redirect = REDIRECT_ON;
     if (!vvfp_install_sites(sites, count)) {
         redirect = REDIRECT_OFF;
-        return L"the lookups could not be made writable, so no Documents lookup was redirected";
+        return L"shell32's Documents lookups could not be written, so no Documents lookup was redirected";
     }
     return NULL;
 }

@@ -449,5 +449,126 @@ class PatcherTests(unittest.TestCase):
             vfp.set_save_folder_choice("relative")
 
 
+JA_TITLE = "保存フォルダー"
+JA_TEXT = "選んだ保存フォルダーを使えませんでした。今回は %s に保存します。"
+
+
+def japanese(path: Path, title: str | None = JA_TITLE, text: str | None = JA_TEXT) -> Path:
+    """A Japanese Translation.txt with the notice's two template rows (either left untranslated when None)."""
+    import vv_translation_format as fmt
+    tf = fmt.TranslationFile()
+    tf.set_info("@language", "Language", "日本語")
+    tf.set_info("@code", "Language code", "ja")
+    for n, (english, translation) in enumerate(((sf.NOTICE_TITLE, title), (sf.NOTICE_TEXT, text))):
+        tf.rows.append(fmt.Row(fmt.make_key("vvfp.save_folder", f"vvfp_save_folder.give_up_at_start.s{n}", english),
+                               english, translation or ""))
+    fmt.write_file(path, tf)
+    return path
+
+
+class NoticeLineTests(unittest.TestCase):
+    """The start notice in the copy's language (the main VV chat's decision, 2026-12-12): two optional lines of the
+    choice file, notice_title= and notice_text=, written already translated by the patcher.  A line the companion
+    would not use is never written, and the companion shows its English without it."""
+
+    def test_the_english_is_the_companions_and_the_templates(self) -> None:
+        import json
+        source = (ROOT / "native" / "vvfp_save_folder" / "vvfp_save_folder.c").read_text(encoding="utf-8")
+        self.assertIn(f'NOTICE_ENGLISH[] = L"{sf.NOTICE_TEXT}";', source)
+        self.assertIn(f'L"{sf.NOTICE_TITLE}"', source)
+        header = (ROOT / "native" / "vvfp_save_folder" / "save_root.h").read_text(encoding="utf-8")
+        self.assertIn(f"#define SAVE_ROOT_TITLE_CAP {sf.NOTICE_TITLE_CAP}", header)
+        self.assertIn(f"#define SAVE_ROOT_TEXT_CAP {sf.NOTICE_TEXT_CAP}", header)
+        self.assertIn(f"#define SAVE_ROOT_FILE_CAP {sf.CHOICE_FILE_CAP}", header)
+        rows = json.loads((ROOT / "data" / "translations" / "patcher_strings.json").read_text(encoding="utf-8"))
+        english = {r["stem"]: r["english"] for r in rows["strings"]}
+        self.assertEqual(english["vvfp.save_folder/vvfp_save_folder.give_up_at_start.s0"], sf.NOTICE_TITLE)
+        self.assertEqual(english["vvfp.save_folder/vvfp_save_folder.give_up_at_start.s1"], sf.NOTICE_TEXT)
+
+    def test_without_the_lines_the_file_is_as_before(self) -> None:
+        text = sf.choice_text(r"D:\Saves")
+        self.assertNotIn("notice_", text)
+        self.assertEqual(sf.parse_choice(text.encode()), sf.Choice(Path(r"D:\Saves")))
+
+    def test_with_the_lines_they_round_trip(self) -> None:
+        words = JA_TEXT + "\n二行目 \\ と %s"
+        text = sf.choice_text(r"D:\Saves", (JA_TITLE, words))
+        self.assertIn(f"\nnotice_title={JA_TITLE}\n", text)
+        self.assertIn("notice_text=" + JA_TEXT + "\\n二行目 \\\\ と %s\n", text)
+        choice = sf.parse_choice(text.encode("utf-8"))
+        self.assertEqual(choice, sf.Choice(Path(r"D:\Saves"), notice_title=JA_TITLE, notice_text=words))
+        self.assertEqual(sf.parse_choice(sf.choice_text(None, (None, "x")).encode()),
+                         sf.Choice(None, notice_text="x"))
+
+    def test_escapes(self) -> None:
+        self.assertEqual(sf.escape_notice("a\\b\nc"), "a\\\\b\\nc")
+        self.assertEqual(sf.escape_notice("a\r\nb\tc"), "a\\nb c")
+        self.assertIsNone(sf.escape_notice("a\x01b"))
+        self.assertEqual(sf.unescape_notice("a\\\\b\\nc", 64), "a\\b\nc")
+        for bad in ("a\\tb", "a\\", "a\\x", "a\tb", ""):
+            with self.subTest(value=bad):
+                self.assertIsNone(sf.unescape_notice(bad, 64))
+        self.assertIsNone(sf.unescape_notice(None, 64))
+
+    def test_the_caps_count_wide_characters(self) -> None:
+        self.assertEqual(sf.unescape_notice("x" * 64, 64), "x" * 64)
+        self.assertIsNone(sf.unescape_notice("x" * 65, 64))
+        self.assertEqual(sf.unescape_notice("\U0001F600" * 32, 64), "\U0001F600" * 32)   # 64 UTF-16 units
+        self.assertIsNone(sf.unescape_notice("\U0001F600" * 33, 64))
+        self.assertEqual(sf.unescape_notice("\\n" * 1024, 1024), "\n" * 1024)            # counted unescaped
+        text = sf.choice_text(None, ("t" * 65, "あ" * 1025))
+        self.assertNotIn("notice_", text)
+        text = sf.choice_text(None, ("t" * 64, "あ" * 1024))
+        self.assertEqual(sf.parse_choice(text.encode()), sf.Choice(None, notice_title="t" * 64,
+                                                                   notice_text="あ" * 1024))
+        self.assertLess(len(text.encode("utf-8")), sf.CHOICE_FILE_CAP)
+
+    def test_a_bad_line_never_makes_the_choice_unusable(self) -> None:
+        data = f"version=1\nfolder=D:\\Saves\nnotice_title={'x' * 200}\nnotice_text=\\q\n".encode()
+        self.assertEqual(sf.parse_choice(data), sf.Choice(Path(r"D:\Saves")))
+
+    def test_the_patcher_finds_the_copys_language(self) -> None:
+        import vv_translations as vt
+        with tempfile.TemporaryDirectory() as temp:
+            game = Path(temp)
+            self.assertEqual(sf.notice_for(game), (None, None))
+            japanese(vt.runtime_path(game))
+            self.assertEqual(sf.notice_for(game), (JA_TITLE, JA_TEXT))
+            japanese(vt.runtime_path(game), title=None)
+            self.assertEqual(sf.notice_for(game), (None, JA_TEXT))
+            japanese(vt.runtime_path(game), title="長" * 65)
+            self.assertEqual(sf.notice_for(game), (None, JA_TEXT))
+
+    def test_a_language_applied_to_the_copy_rewrites_the_lines(self) -> None:
+        import vv_translations as vt
+        with tempfile.TemporaryDirectory() as temp:
+            game = Path(temp) / "game"
+            files = game / patcher_files.PATCHER_FILES_FOLDER
+            sf.write_choice(files, r"D:\Saves")
+            source = japanese(Path(temp) / "ja.txt")
+            vt.apply_choice(game, source)
+            choice = sf.parse_choice((files / sf.CHOICE_FILE).read_bytes())
+            self.assertEqual(choice, sf.Choice(Path(r"D:\Saves"), notice_title=JA_TITLE, notice_text=JA_TEXT))
+            vt.apply_choice(game, None)
+            self.assertEqual(sf.parse_choice((files / sf.CHOICE_FILE).read_bytes()), sf.Choice(Path(r"D:\Saves")))
+            # A file that is not a usable choice is the player's to fix: left as it is.
+            (files / sf.CHOICE_FILE).write_bytes(b"version=2\nfolder=D:\\X\n")
+            vt.apply_choice(game, source)
+            self.assertEqual((files / sf.CHOICE_FILE).read_bytes(), b"version=2\nfolder=D:\\X\n")
+
+    def test_the_patcher_writes_the_lines_for_a_japanese_copy(self) -> None:
+        import vv_fun_patcher as vfp
+        import vv_translations as vt
+        self.addCleanup(vfp.set_save_folder_choice, None)
+        rows = vfp._attach_save_folder("vv1", [vfp.Record({"id": "vv1_row0",
+                                                           "companion_files": [{"destination": "VVFP A.dll"}]})])
+        with tempfile.TemporaryDirectory() as temp:
+            out = Path(temp)
+            japanese(vt.runtime_path(out))
+            vfp.set_save_folder_choice(r"E:\Saves")
+            vfp._write_save_folder_choice(out, rows)
+            choice = sf.parse_choice((out / patcher_files.PATCHER_FILES_FOLDER / sf.CHOICE_FILE).read_bytes())
+            self.assertEqual(choice, sf.Choice(Path(r"E:\Saves"), notice_title=JA_TITLE, notice_text=JA_TEXT))
+
 if __name__ == "__main__":
     unittest.main()

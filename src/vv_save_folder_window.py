@@ -101,7 +101,7 @@ def change(app, exe: Path, root: str | None, remember: Callable[[Path], None]) -
         return False
     new_folder = new_base / sf.LDW / sf.exe_stem(exe)
     if old_folder is None or os.path.normcase(str(new_folder)) == os.path.normcase(str(old_folder)):
-        sf.write_choice(files, new_root)
+        sf.write_choice(files, new_root, sf.notice_for(exe.parent))
         sf.switch_log(exe, [f"Save root set to {new_root or 'Documents'} (nothing to copy)."])
         if new_root is not None:
             remember(new_root)
@@ -118,7 +118,7 @@ def change(app, exe: Path, root: str | None, remember: Callable[[Path], None]) -
     except (sf.SwitchError, OSError) as exc:
         messagebox.showerror(TITLE, str(exc), parent=app)
         return False
-    sf.write_choice(files, new_root)
+    sf.write_choice(files, new_root, sf.notice_for(exe.parent))
     sf.switch_log(exe, [f"Save root set to {new_root or 'Documents'}; the game now saves in {new_folder}."])
     if new_root is not None:
         remember(new_root)
