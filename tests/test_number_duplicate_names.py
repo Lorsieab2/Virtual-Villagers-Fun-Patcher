@@ -348,7 +348,9 @@ class TheWindows(unittest.TestCase):
         repair = gui[gui.index("    def _repair_logs("):gui.index("    def _repair_checklist(")]
         self.assertIn("lambda: vv_number_names.number_names(folder, number, info.slot, numbering,", repair)
         self.assertIn('number_order_var = tk.StringVar(value=vv_genealogy.NUMBER_ORDERS["appearance"])', checklist)
-        self.assertIn("self.edits.number_order))", offer)
+        # The tree's own order, read before the worker starts (it holds nothing of the window).
+        self.assertIn("order = self.folder, self.game, self.slot, self.edits.number_order", offer)
+        self.assertIn("vv_number_names.number_names(folder, game, slot, order))", offer)
         self.assertLess(repair.index("vv_last_names.give_last_names("), repair.index("vv_number_names.number_names("),
                         "numbered after any last names are given")
 

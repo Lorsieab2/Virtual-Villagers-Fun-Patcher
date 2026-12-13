@@ -207,6 +207,8 @@ class ReleasesLinkTests(unittest.TestCase):
                "vv_scrollbars",
                # Both scroll bars, always shown, on every window (the owner, 2026-12-12; tkinter only).
                "scroll_both",
+               # A worker thread's queue, read on the window's own thread: workers never call Tk (tkinter only).
+               "vv_tk_inbox",
                # Village Solidarity's numbers (the owner, 2026-11-17): the GUI reads its slider's strength from it.
                "vv_village_scores",
                # Village Solidarity and the games' own island events (the owner, 2026-11-20): the tag table.
@@ -693,9 +695,10 @@ class ReleasesLinkTests(unittest.TestCase):
                 # always-on bars (scroll_both, tkinter only; the owner, 2026-12-12).  Any tool that
                 # matches villagers may read the save's Sex Changes log (vv_sex_changes, the save layout only).
                 # Any log reader may skip the records the saved village never held (vv_not_kept, no imports).
+                # Any window may hand a worker thread's results to its own thread (vv_tk_inbox, tkinter only).
                 self.assertEqual(imported - set(sys.stdlib_module_names) - may_import
                                  - {"vv_game_text", "vv_unicode18", "vv_scrollbars", "scroll_both", "vv_sex_changes",
-                                    "vv_not_kept"},
+                                    "vv_not_kept", "vv_tk_inbox"},
                                  set())
         tree = ast.parse((ROOT / "src" / "vv_game_text.py").read_text(encoding="utf-8"))
         own_imports = {alias.name.split(".")[0] for node in ast.walk(tree) if isinstance(node, ast.Import)

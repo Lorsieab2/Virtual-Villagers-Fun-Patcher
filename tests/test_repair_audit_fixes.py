@@ -110,6 +110,9 @@ class CheckOnlyReads(unittest.TestCase):
             def after(self, _ms, _fn):
                 pass
 
+            def bind(self, _sequence, _fn, add=None):
+                pass
+
         class Var:
             def set(self, _text):
                 pass
