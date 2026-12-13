@@ -3,3 +3,4 @@ EXPORTS
     VvfpStartup=_VvfpStartup@8
     VvfpSharpPictureInstalled=_VvfpSharpPictureInstalled@0
     VvfpSharpPictureRect=_VvfpSharpPictureRect@16
+    VvfpHdOffscreen=_VvfpHdOffscreen@16

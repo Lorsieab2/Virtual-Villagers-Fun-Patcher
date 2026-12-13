@@ -130,6 +130,10 @@ from vv_fun_patcher import (
     set_sharp_picture_fit,
     set_sharp_picture_style,
     set_sharp_picture_strength,
+    set_sharp_picture_hd,
+    sharp_picture_hd_or_default,
+    SHARP_PICTURE_HD_GAMES,
+    SHARP_PICTURE_HD_OWNERS_DEFAULT,
     sharp_picture_strength_or_default,
     SHARP_PICTURE_STRENGTH_DEFAULT,
     SHARP_PICTURE_STRENGTH_MAX,
@@ -325,6 +329,48 @@ def saved_picture_styles(data: dict) -> dict[str, str]:
     saved = data.get("picture_styles") if isinstance(data.get("picture_styles"), dict) else {}
     return {game: saved.get(game) if saved.get(game) in SHARP_PICTURE_STYLES else SHARP_PICTURE_STYLE_DEFAULT
             for game, _title in PICTURE_GAMES}
+
+
+# HD art (the owner, 2026-12-11: Disabled / 2x / 4x; Owner's Defaults 4x; each game in SHARP_PICTURE_HD_GAMES): on the game's
+# page of the tab, saved at once, written as "HDScale=" into "Sharp Picture.ini" with the art for that scale.
+# The row is self-contained (build_picture_hd_row into any frame; its own settings key), so the Upscaling tab places
+# it where it likes (docs/wip/hd-patcher-contract.md).
+PICTURE_HD_SETTING_KEY = "picture_hd"
+PICTURE_HD_LABEL = "HD Graphics:"
+PICTURE_HD_CHOICES = ((0, "Disabled"), (2, "2x HD Graphics"), (4, "4x HD Graphics"))
+PICTURE_HD_HELP = ("Draws the game on your graphics card with its art redrawn at 2x or 4x the detail (the same sizes "
+                   "on screen, sharper art). Disabled: the original art, with the AI 4K Filter as set above. With HD "
+                   "Graphics on, the filter is used only if HD cannot start. 4x needs about 1 GB of graphics memory. "
+                   "**Use it with Fix Vanilla Bugs** (its full screen mouse fix puts clicks on the right spot of the "
+                   "HD picture; without it, clicks in full screen or a bigger window land in the wrong place).")
+
+
+def saved_picture_hd(data: dict) -> dict[str, int]:
+    """Each HD game's saved HD art scale; anything else (or none) is 0, Disabled."""
+    saved = data.get(PICTURE_HD_SETTING_KEY) if isinstance(data.get(PICTURE_HD_SETTING_KEY), dict) else {}
+    return {game: sharp_picture_hd_or_default(saved.get(game)) for game in SHARP_PICTURE_HD_GAMES}
+
+
+def build_picture_hd_row(parent, variable, on_change) -> ttk.Frame:
+    """The HD Graphics choice (Disabled / 2x / 4x) for one game, packed into `parent`; `variable` is the game's
+    tk.IntVar (0, 2 or 4); `on_change` runs after a click (saves the settings)."""
+    row = ttk.Frame(parent)
+    row.pack(fill="x", pady=(6, 0))
+    line = ttk.Frame(row)
+    line.pack(fill="x")
+    ttk.Label(line, text=gui_text(PICTURE_HD_LABEL)).pack(side="left", padx=(0, 6))
+    for value, label in PICTURE_HD_CHOICES:
+        ttk.Radiobutton(line, text=gui_text(label), value=value, variable=variable,
+                        command=on_change).pack(side="left", padx=(0, 6))
+    # The dependency in **bold**, as in the patch descriptions (stated, not forced).
+    bold_font = tkfont.nametofont("TkDefaultFont").copy()
+    bold_font.configure(weight="bold")
+    background = ttk.Style().lookup("TFrame", "background") or parent.winfo_toplevel().cget("background")
+    help_text = RichDescription(row, gui_text(PICTURE_HD_HELP), 560, bold_font, tkfont.nametofont("TkDefaultFont"),
+                                background)
+    help_text.bold_font = bold_font   # kept alive with the widget
+    help_text.pack(anchor="w", fill="x", pady=(2, 0))
+    return row
 
 
 def saved_picture_strengths(data: dict) -> dict[str, int]:
@@ -2282,6 +2328,8 @@ class App(tk.Tk):
             # ... and each game's AI 4K Filter Strength (50 by default).
             self.picture_strength_vars = {game: tk.IntVar(value=SHARP_PICTURE_STRENGTH_DEFAULT)
                                           for game, _title in PICTURE_GAMES}
+            # ... and HD art (Disabled by default) where HD covers the game.
+            self.picture_hd_vars = {game: tk.IntVar(value=0) for game in SHARP_PICTURE_HD_GAMES}
             # The tribe's size: a tick to limit it (off unless chosen: no limit but the room kept for believers) and the
             # tribe size (100 when first ticked), the room kept for believers (20) and how often the tribe changes (1).
             self.heathen_tribe_on_var = tk.BooleanVar(value=HEATHEN_TRIBE_MAX_DEFAULT > 0)
@@ -2646,6 +2694,9 @@ class App(tk.Tk):
         for variable in self.picture_strength_vars.values():
             variable.trace_add("write", lambda *_args: self._picture_strengths_changed())
         self._picture_strengths_changed()
+        for variable in self.picture_hd_vars.values():
+            variable.trace_add("write", lambda *_args: self._picture_hd_changed())
+        self._picture_hd_changed()
         self.skin_tone_preferred_var.trace_add("write", lambda *_args: self._skin_tone_preferred_changed())
         self._skin_tone_preferred_changed()
         for variable in (self.skin_tone_random_var, self.skin_tone_random_percent_var):
@@ -3390,6 +3441,8 @@ class App(tk.Tk):
             hd = ttk.Frame(page)
             hd.pack(fill="x", anchor="w")
             self.upscaling_hd_frames[game] = hd
+            if game in SHARP_PICTURE_HD_GAMES:     # HD Graphics (Disabled / 2x / 4x) in the HD art's place
+                self._build_picture_hd(hd, game)
             # The scene runs in the kit's worker thread, so it holds no Tk object (only the game id). The kit (v7)
             # stops the pane on the main thread when it is destroyed, so closing mid-draw needs nothing here.
             pane = filter_preview.PreviewPane(
@@ -3458,13 +3511,14 @@ class App(tk.Tk):
                 App._upscaling_fit(self, game) == "stretch")
 
     def _upscaling_fit_only_ids(self, selected, game_id: str | None = None) -> list[str]:
-        """The filter rows a fit without the filter adds to a patch (never to the saved selection): each game whose
-        Picture size is Stretch to Screen and whose filter is not ticked."""
+        """The filter rows a fit or HD art without the filter adds to a patch (never to the saved selection): each game
+        whose Picture size is Stretch to Screen, or whose HD Graphics is 2x or 4x, and whose filter is not ticked."""
         known = getattr(self, "fun_patch_vars", {})
+        hd = App._picture_hd(self)
         return [f"{game}_sharp_picture" for game, _title in PICTURE_GAMES
                 if (game_id is None or game_id == game) and f"{game}_sharp_picture" in known
                 and f"{game}_sharp_picture" not in selected
-                and upscaling_companion_needed(False, App._upscaling_fit(self, game))]
+                and upscaling_companion_needed(False, App._upscaling_fit(self, game), hd.get(game, 0))]
 
     def _picture_preview_folder(self, game: str) -> str:
         """The game folder the preview reads (read only): the All Games tab's folder for the game, else the One
@@ -3514,6 +3568,31 @@ class App(tk.Tk):
                          command=lambda _value: self._save_settings())
         scale.pack(side="left")
         return scale
+
+    def _build_picture_hd(self, parent, game: str) -> None:
+        """A game's HD Graphics: Disabled, 2x or 4x, saved as chosen."""
+        build_picture_hd_row(parent, self.picture_hd_vars[game], self._save_settings)
+
+    def _picture_hd(self) -> dict[str, int]:
+        """Each HD game's HD art scale (0, Disabled, when unset)."""
+        out = {}
+        for game in SHARP_PICTURE_HD_GAMES:
+            try:
+                value = self.picture_hd_vars[game].get()
+            except (tk.TclError, AttributeError, KeyError):
+                value = 0
+            out[game] = sharp_picture_hd_or_default(value)
+        return out
+
+    def _picture_hd_changed(self) -> None:
+        """HD art changed: the next patch writes it beside the companion."""
+        for game, scale in App._picture_hd(self).items():
+            set_sharp_picture_hd(scale, game)
+
+    def _set_picture_hd(self, scales: dict[str, int]) -> None:
+        """Sets each HD game's HD art (a game left out: Disabled)."""
+        for game, variable in getattr(self, "picture_hd_vars", {}).items():
+            variable.set(scales.get(game, 0))
 
     def _picture_strengths(self) -> dict[str, int]:
         """Each game's AI 4K Filter Strength (50 when unset or not a step of 5 from 0 to 100)."""
@@ -4094,6 +4173,7 @@ class App(tk.Tk):
         App._set_upscaling_fits(self, {})          # Stretch to Screen off in every game: nothing shipped (the filter off)
         App._set_picture_styles(self, {})          # the AI 4K Filter in every game (its row is off here)
         App._set_picture_strengths(self, {})       # Strength 50 in every game, for when the row is ticked
+        App._set_picture_hd(self, {})              # HD art Disabled (the owner, 2026-12-11)
         if hasattr(self, "skin_tone_preferred_var"):
             self.skin_tone_preferred_var.set(SKIN_TONE_PREFERRED_DEFAULT)       # no preference
         if hasattr(self, "skin_tone_random_var"):
@@ -4138,6 +4218,8 @@ class App(tk.Tk):
         App._set_upscaling_fits(self, {})
         App._set_picture_styles(self, {})
         App._set_picture_strengths(self, {})
+        # HD art at 4x (the owner, 2026-12-11: Owner's Defaults "HD 4x + AI 4K Filter at 50").
+        App._set_picture_hd(self, {game: SHARP_PICTURE_HD_OWNERS_DEFAULT for game in SHARP_PICTURE_HD_GAMES})
         if hasattr(self, "skin_tone_preferred_var"):
             # No preference: every tone about equally often, Default/Base Game included, with random inheritance
             # on at 50% (below). The owner confirmed it on 2026-12-06: "no preference, 50% random" (every game).
@@ -4413,6 +4495,7 @@ class App(tk.Tk):
             data, {game: App._upscaling_filter_on(self, game) for game, _title in PICTURE_GAMES}))
         App._set_picture_styles(self, saved_picture_styles(data))
         App._set_picture_strengths(self, saved_picture_strengths(data))
+        App._set_picture_hd(self, saved_picture_hd(data))
         if hasattr(self, "skin_tone_preferred_var"):
             self.skin_tone_preferred_var.set(saved_skin_tone_preferred(data))
         if hasattr(self, "skin_tone_random_var"):
@@ -4493,6 +4576,8 @@ class App(tk.Tk):
             "picture_styles": App._picture_styles(self),
             # ... and each game's AI 4K Filter Strength.
             "picture_strengths": App._picture_strengths(self),
+            # ... and HD art where HD covers the game.
+            PICTURE_HD_SETTING_KEY: App._picture_hd(self),
             "heathen_tribe_max": App._heathen_tribe_max(self),
             "heathen_room_kept": App._heathen_room_kept(self),
             "heathen_change_multiplier": App._heathen_change(self),
