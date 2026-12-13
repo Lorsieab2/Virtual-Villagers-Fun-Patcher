@@ -150,13 +150,22 @@ pictures installed, budget, or "without HD art"); a picture whose HD art was not
 the one the art was made from, the file is missing or damaged, or no graphics memory for it) and that its original
 art is drawn; each time the budget released pictures (budget, MB before, how many; first 20 times); a retry after
 releasing pictures to make room; and why HD stopped (the AI 4K Filter then draws). Each game's art is taken into
-the renderer branch with its address table (hd_render.h's HD_MAPS): A New Home, then The Lost Children (its
-routines are A New Home's, only moved); the others follow one at a time.
+the renderer branch with its address table (hd_render.h's HD_MAPS): A New Home, then The Lost Children and The
+Secret City (their routines are A New Home's, only moved). The Secret City adds two routines that write the screen's
+pixels themselves, hooked too: the fading line 0x403D20 (the rain: each pixel its own alpha, the game's exact walk
+and ramp, checked against the stock routine in unicorn) and the raw copy 0x403610 (the Flash intro's frames: each
+copy is uploaded as it is drawn, so the intro is drawn by HD, at its own 1x detail). The Tree of Life and New
+Believers follow (their routines are the same ones built by a newer compiler: other bytes, the same signatures, struct
+offsets and arithmetic; docs/wip/hd-renderer-vv4-vv5-hook-map.md), with The Secret City's two screen writers (the
+splash video's raw copy, the weather's graded line) and two things of their own: the Focus Window (the magnifier
+lens, a picture made from the screen: hd_focus.h) and, in New Believers, a filled triangle (hd_tri.h). Their art
+(assets/hd_art/vv4 and vv5, 2x and 4x) is made on feat/hd-art-pipeline-vv1 like the others' and read from the same
+place.
 
 ## (c) The Upscaling tab control
 
-On each HD game's page of the Upscaling tab (the games in `SHARP_PICTURE_HD_GAMES`: A New Home and The Lost
-Children so far; the other games follow as their art and address tables land):
+On each HD game's page of the Upscaling tab (the games in `SHARP_PICTURE_HD_GAMES`: A New Home, The Lost
+Children, The Secret City, The Tree of Life and New Believers):
 
 - Label: **HD Graphics:**
 - Choices (radio buttons, one line): **Disabled** / **2x HD Graphics** / **4x HD Graphics**

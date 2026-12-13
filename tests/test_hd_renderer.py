@@ -4,7 +4,8 @@ native/vvfp_sharp_picture/hd_*.h, inside "VVFP Sharp Picture.dll".
 * The unit harness native/vvfp_sharp_picture/hd_unit_harness.c: the surface registry (pointer reuse, pinned frees,
   the LRU budget, font variants), source texels at K = 1, 2 and 4, the game's blends against the GPU's (the Ex
   blitter, the blended rectangle and line, the tint, the colored font), the span table, the Ex blitter's scaled
-  geometry, SDL_UpperBlit's clip and the game's clips, and the diagonal line.
+  geometry, SDL_UpperBlit's clip and the game's clips, the diagonal line, and The Secret City's fading line (its
+  pixels and alphas against the stock routine run in unicorn) and raw copy.
 * The hooked entries (H1-H5, H8) of each game in HD_MAPS: the bytes hd_render.h expects are the game's stock bytes,
   whole instructions, and its SDL_CreateRGBSurface caller ranges hold those calls (when the stock executable is
   present); the patcher's HD games are HD_MAPS's, each with its 2x and 4x art.
@@ -134,11 +135,103 @@ class UnitHarness(unittest.TestCase):
         self.assertLessEqual(int(worst["rect"]), 2)
         self.assertLessEqual(int(worst["tint"]), 2)
         self.assertEqual(int(worst["font_tint"]), 0)
+        self._the_fading_lines_are_the_games(run.stdout)
+
+    def _the_fading_lines_are_the_games(self, stdout: str) -> None:
+        """The Secret City's fading line 0x403D20 (the rain), and The Tree of Life's 0x404280 and New Believers'
+        0x404210 (the weather's streaks), each stock routine run in unicorn on an 800 x 600 screen of varied pixels,
+        against the harness's pixels and alphas (hd_ramp_points) blended the game's way: every byte of the screen the
+        same, for lines steep and shallow, up and down, fading up, down and flat."""
+        for game, ramp in ((3, 0x403D20), (4, 0x404280), (5, 0x404210)):
+            with self.subTest(game=game):
+                self._the_fading_lines_are_the_game_s(stdout, game, ramp)
+
+    def _the_fading_lines_are_the_game_s(self, stdout: str, game: int, RAMP: int) -> None:
+        exe = STOCK_VV1.parent / f"Virtual Villagers - {GAME_TITLES[game]}.exe"
+        try:
+            from unicorn import UC_ARCH_X86, UC_HOOK_CODE, UC_MODE_32, Uc
+            from unicorn.x86_const import (UC_X86_REG_EAX, UC_X86_REG_ECX, UC_X86_REG_EIP, UC_X86_REG_ESP,
+                                           UC_X86_REG_FPCW)
+        except ImportError:
+            self.skipTest("unicorn is not installed")
+        if not exe.is_file():
+            self.skipTest(f"the stock {GAME_TITLES[game]} is not present")
+        import random
+        import struct
+        lines = {int(m[0]): (tuple(int(v) for v in m[1:5]), float(m[5]), float(m[6]))
+                 for m in re.findall(r"^RAMPLINE (\d+) (-?\d+) (-?\d+) (-?\d+) (-?\d+) (\S+) (\S+)$", stdout, re.M)}
+        points: dict[int, list[tuple[int, int, int]]] = {}
+        for i, x, y, a in re.findall(r"^RAMP (\d+) (-?\d+) (-?\d+) (-?\d+)$", stdout, re.M):
+            points.setdefault(int(i), []).append((int(x), int(y), int(a)))
+        self.assertGreaterEqual(len(lines), 9)
+        pe = pefile.PE(str(exe))
+        base = pe.OPTIONAL_HEADER.ImageBase
+        image = pe.get_memory_mapped_image()
+        size = (len(image) + 0xFFF) & ~0xFFF
+
+        def thunk(name: bytes) -> int:   # the game's `jmp [slot]` for an SDL import
+            slot = next(imp.address for entry in pe.DIRECTORY_ENTRY_IMPORT for imp in entry.imports if imp.name == name)
+            at = image.find(b"\xff\x25" + slot.to_bytes(4, "little"))
+            self.assertGreater(at, 0)
+            return base + at
+
+        MAP_RGB, MAP_RGBA, LOCK, UNLOCK = (thunk(n) for n in (b"SDL_MapRGB", b"SDL_MapRGBA", b"SDL_LockSurface",
+                                                               b"SDL_UnlockSurface"))
+        if game == 3:
+            self.assertEqual((MAP_RGB, MAP_RGBA, LOCK, UNLOCK), (0x46E724, 0x46E712, 0x46E718, 0x46E70C))
+        GFX, SURF, FMT, PIXELS, STACK, DONE = 0x10000000, 0x10001000, 0x10002000, 0x11000000, 0x12000000, 0x13000000
+        W, H, PITCH = 800, 600, 3200
+        colors = (0x7F7F7F, 0x5A1EC8)
+        rng = random.Random(1234)
+        start = rng.randbytes(W * H * 4)
+        for color in colors:
+            for i, ((x1, y1, x2, y2), frm, to) in sorted(lines.items()):
+                with self.subTest(color=hex(color), line=i):
+                    uc = Uc(UC_ARCH_X86, UC_MODE_32)
+                    uc.mem_map(base, size)
+                    uc.mem_write(base, image)
+                    for page in (GFX, PIXELS, STACK, DONE):
+                        uc.mem_map(page, 0x200000)
+                    uc.mem_write(GFX + 0x30, struct.pack("<I", SURF))
+                    uc.mem_write(GFX + 0x60, struct.pack("<4i", 0, 0, W - 1, H - 1))
+                    uc.mem_write(SURF + 4, struct.pack("<I", FMT))
+                    uc.mem_write(SURF + 0x10, struct.pack("<iI", PITCH, PIXELS))
+                    uc.mem_write(PIXELS, start)
+
+                    def stub(u, address, _size, _data):
+                        if address not in (MAP_RGB, MAP_RGBA, LOCK, UNLOCK):
+                            return
+                        esp = u.reg_read(UC_X86_REG_ESP)
+                        ret, _fmt, r, g, b = struct.unpack("<5I", u.mem_read(esp, 20))
+                        value = {MAP_RGB: (r & 255) << 16 | (g & 255) << 8 | (b & 255),
+                                 MAP_RGBA: (r & 255) << 16 | (g & 255) << 8 | (b & 255)}.get(address, 0)
+                        u.reg_write(UC_X86_REG_EAX, value)
+                        u.reg_write(UC_X86_REG_ESP, esp + 4)
+                        u.reg_write(UC_X86_REG_EIP, ret)
+                    uc.hook_add(UC_HOOK_CODE, stub, begin=min(MAP_RGB, MAP_RGBA, LOCK, UNLOCK),
+                                end=max(MAP_RGB, MAP_RGBA, LOCK, UNLOCK))
+                    esp = STACK + 0x100000
+                    args = struct.pack("<I4iIff", DONE, x1, y1, x2, y2, color, frm, to)
+                    uc.mem_write(esp, args)
+                    uc.reg_write(UC_X86_REG_ESP, esp)
+                    uc.reg_write(UC_X86_REG_ECX, GFX)
+                    uc.reg_write(UC_X86_REG_FPCW, 0x027F)   # the C runtime's 53-bit precision
+                    uc.emu_start(RAMP, DONE, count=5_000_000)
+                    got = bytes(uc.mem_read(PIXELS, W * H * 4))
+                    want = bytearray(start)
+                    channel = (color & 255, color >> 8 & 255, color >> 16 & 255)   # R, G, B: bytes 2, 1, 0
+                    for x, y, a in points[i]:
+                        at = y * PITCH + x * 4
+                        for byte, c in ((2, channel[0]), (1, channel[1]), (0, channel[2])):
+                            d = want[at + byte]
+                            want[at + byte] = (((a * c) >> 8) + (((255 - a) * d) >> 8)) & 255
+                    self.assertEqual(got, bytes(want))
 
 
 class HookedEntries(unittest.TestCase):
-    """Each game in HD_MAPS: its six entries (H1-H5, H8, in that order) and the two SDL_CreateRGBSurface caller
-    ranges; the bytes are the game's stock bytes, and the ranges hold the screen's maker and the loader."""
+    """Each game in HD_MAPS: its six entries (H1-H5, H8, in that order; The Secret City then H11, H12) and the two
+    SDL_CreateRGBSurface caller ranges; the bytes are the game's stock bytes, and the ranges hold the screen's maker and
+    the loader.  The Tree of Life and New Believers then have H11-H15, New Believers H16 too."""
 
     @staticmethod
     def sites(game: int) -> list[tuple[int, bytes]]:
@@ -177,9 +270,24 @@ class HookedEntries(unittest.TestCase):
                          [0x40A530, 0x403D70, 0x408C60, 0x403240, 0x403460, 0x402510])
         self.assertEqual([va for va, _ in self.sites(2)],
                          [0x40A730, 0x404000, 0x408E60, 0x4034D0, 0x4036F0, 0x4027A0])
+        # The Secret City: the six, then H11 the fading line (the rain) and H12 the raw copy (the Flash intro)
+        self.assertEqual([va for va, _ in self.sites(3)],
+                         [0x40B3D0, 0x404620, 0x4095D0, 0x403730, 0x403950, 0x4027E0, 0x403D20, 0x403610])
         for game, _ in self.maps():
             with self.subTest(game=game):
-                self.assertEqual(len(self.sites(game)), 6)
+                self.assertIn(len(self.sites(game)), (6, 8, 11, 12))
+                # the six are A New Home's own instructions in its first three (The Tree of Life and New Believers
+                # were built by a newer compiler: the same routines, other bytes)
+                if game <= 3:
+                    self.assertEqual([raw for _, raw in self.sites(game)[:6]], [raw for _, raw in self.sites(1)])
+        # The Tree of Life and New Believers: the six, H11 the graded line, H12 the raw copy, H13-H15 the Focus
+        # Window (the blank sprite, the screen grab, the mask alpha copy) and, New Believers only, H16 the triangle
+        self.assertEqual([va for va, _ in self.sites(4)],
+                         [0x40B050, 0x404CB0, 0x408F60, 0x403BC0, 0x403E50, 0x4029C0, 0x404280, 0x403AA0, 0x40B2A0,
+                          0x404640, 0x40B3C0])
+        self.assertEqual([va for va, _ in self.sites(5)],
+                         [0x40B550, 0x404C40, 0x408F40, 0x403B50, 0x403DE0, 0x402950, 0x404210, 0x403A30, 0x40B7A0,
+                          0x4045D0, 0x40B8B0, 0x409350])
 
     def test_the_stock_bytes(self) -> None:
         for game, (screen_lo, screen_hi, loader_lo, loader_hi) in self.maps():
