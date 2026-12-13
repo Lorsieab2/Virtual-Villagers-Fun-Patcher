@@ -59,7 +59,7 @@ static IWICImagingFactory *hd_wic;   /* the decoding thread's (only one thread d
 static IWICImagingFactory *hd_wic_factory(void) {
     static int tried;
     if (hd_wic == NULL && !tried) {
-        HMODULE ole = LoadLibraryW(L"ole32.dll");
+        HMODULE ole = LoadLibraryExW(L"ole32.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
         HRESULT(WINAPI * init)(LPVOID, DWORD) =
             ole != NULL ? (HRESULT(WINAPI *)(LPVOID, DWORD))GetProcAddress(ole, "CoInitializeEx") : NULL;
         HRESULT(WINAPI * create)(REFCLSID, LPUNKNOWN, DWORD, REFIID, LPVOID *) =
@@ -226,7 +226,7 @@ static int hd_art_fill(IDirect3DTexture9 *t, int w, D3DFORMAT format, const unsi
    first band of a frame always goes, at least one row, so every load moves on).  *row: rows copied so far.  1: the
    texture is whole; 0: not yet (the next frames go on); -1: no graphics memory or the copy failed. */
 static unsigned int hd_art_frame_bytes;   /* copied to the GPU this frame */
-#define HD_UPLOAD_FRAME_BYTES (12u << 20)
+#define HD_UPLOAD_FRAME_BYTES (8u << 20)
 static int hd_art_step(IDirect3DTexture9 **t, int *row, int w, int h, D3DFORMAT format, const unsigned char *src,
                        int src_pitch) {
     int unit = format == D3DFMT_DXT5 ? 4 : 1;                           /* rows copied together */
@@ -573,6 +573,18 @@ static unsigned int hd_free_address_mb(void) {
     return GlobalMemoryStatusEx(&m) ? (unsigned int)(m.ullAvailVirtual >> 20) : 0;
 }
 
+/* hd_free_address_mb read once a frame (it asks the system for its memory counters, ~1 ms: a scene's first frame
+   starts or retries hundreds of loads), less what the loads started since then will hold. */
+static unsigned long long hd_free_address_now;
+static unsigned int hd_free_address_frame = 0xFFFFFFFFu;
+static unsigned long long hd_free_address_bytes(void) {
+    if (hd_free_address_frame != hd_reg.frame) {
+        hd_free_address_frame = hd_reg.frame;
+        hd_free_address_now = (unsigned long long)hd_free_address_mb() << 20;
+    }
+    return hd_free_address_now;
+}
+
 /* Starts the entry's load (a draw's first in the queue, a prefetch last), when there is room for it. */
 static void hd_job_start(int idx, const char *name, int drawn) {
     hd_art_entry *e = &hd_arts[idx];
@@ -582,7 +594,7 @@ static void hd_job_start(int idx, const char *name, int drawn) {
     hd_job *j;
     if (e->job != NULL || hd_jobs_all == NULL || hd_jobs_count >= hd_narts) return;
     if (e->ntiles > 0) held = held / (unsigned long long)n * HD_TILES_AHEAD;   /* a few tiles at a time */
-    if (((unsigned long long)hd_free_address_mb() << 20) < held + ((unsigned long long)HD_ADDRESS_RESERVE_MB << 20)) {
+    if (hd_free_address_bytes() < held + ((unsigned long long)HD_ADDRESS_RESERVE_MB << 20)) {
         return;   /* no room in the address space now: the game's own art */
     }
     if (!drawn && (hd_jobs_held + held > HD_PREFETCH_HELD_BYTES ||
@@ -612,6 +624,7 @@ static void hd_job_start(int idx, const char *name, int drawn) {
     e->job = j;
     hd_jobs_all[hd_jobs_count++] = j;
     hd_jobs_held += held;
+    hd_free_address_now = hd_free_address_now > held ? hd_free_address_now - held : 0;
     hd_job_queue(j, drawn);
 }
 
@@ -737,7 +750,9 @@ static int hd_art_upload(hd_surf *s) {
         return 0;
     }
     if ((j = (hd_job *)e->job) == NULL) {
+        HD_PERF_MARK(t0);
         hd_job_start(s->art - 1, s->name, 1);   /* the game's own picture until it is decoded */
+        HD_PERF_ADD(start_ticks, t0);
         if (e->state < 0) s->art = -1;           /* its tile files do not make the picture (logged) */
         return 0;
     }
@@ -746,6 +761,7 @@ static int hd_art_upload(hd_surf *s) {
     hd_job_wanted(j);
     if (!j->done && !(e->ntiles > 0 && j->decoded > 0)) return 0;
     if (!j->planned) {   /* once: the game's file, then the tiles */
+        HD_PERF_MARK(p0);
         if (e->state == 0) {
             e->state = j->fnv != 0 && j->fnv == e->fnv ? 1 : -1;
             if (e->state < 0) {
@@ -772,6 +788,7 @@ static int hd_art_upload(hd_surf *s) {
             j->tiles = tiles;
         }
         j->planned = 1;
+        HD_PERF_ADD(plan_ticks, p0);
     }
     if (j->tiles != NULL) {
         result = hd_job_make_tiles(j, e);
@@ -826,6 +843,7 @@ static int hd_art_upload(hd_surf *s) {
     }
     j->finished = 1;
     hd_job_end(e);   /* the decoded copy goes: the GPU keeps the only one */
+    HD_PERF_MARK(r0);
     if (s->tex != NULL) hd_reg_drop_tex(&hd_reg, s);   /* the game's own picture, drawn while it loaded */
     s->tex = t;
     s->tiles = tiles;
@@ -839,6 +857,7 @@ static int hd_art_upload(hd_surf *s) {
     }
     HD_NOTE("HD art %s: %dx%d", s->name, e->tw, e->th);
     hd_reg_has_tex(&hd_reg, s, bytes);
+    HD_PERF_ADD(reg_ticks, r0);
     HD_COUNT(uploads);
     return 1;
 }

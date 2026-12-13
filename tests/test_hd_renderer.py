@@ -640,7 +640,7 @@ class NoFrameWaitsOnALoad(unittest.TestCase):
             self.assertNotRegex(text, r"if \(s->art > 0\) \{")
 
     def test_the_copy_is_spread_over_frames(self) -> None:
-        self.assertIn("#define HD_UPLOAD_FRAME_BYTES (12u << 20)", self.art)
+        self.assertIn("#define HD_UPLOAD_FRAME_BYTES (8u << 20)", self.art)   # ~3-4 ms a MB on an iGPU: under 50 ms
         # every texture is filled in bands of rows within the frame's share, a big picture or tile over a few frames
         # (the 2026-12-13 runs: one 4x picture copied whole in a frame froze it 100-217 ms)
         step = self._body(self.art, "static int hd_art_step(")
@@ -665,7 +665,12 @@ class NoFrameWaitsOnALoad(unittest.TestCase):
         start = self._body(self.art, "static void hd_job_start(")
         self.assertIn("hd_jobs_held + held > HD_PREFETCH_HELD_BYTES", start)
         self.assertIn("hd_reg.tex_bytes + hd_jobs_held + held > ((unsigned long long)hd_budget_mb << 20)", start)
-        self.assertIn("hd_free_address_mb()", start)
+        # the address space read once a frame, not per load: a scene's first frame starts or retries hundreds of loads
+        # (the 2026-12-13 VV1 4x run: 116-301 ms of load time in frames that copied 7-12 ms)
+        self.assertIn("hd_free_address_bytes() < held + ((unsigned long long)HD_ADDRESS_RESERVE_MB << 20)", start)
+        self.assertNotIn("hd_free_address_mb()", start)
+        self.assertIn("if (hd_free_address_frame != hd_reg.frame) {",
+                      self._body(self.art, "static unsigned long long hd_free_address_bytes("))
 
     def test_the_budget_fits_the_card(self) -> None:
         fit = self._body(self.render, "static void hd_fit_budget(")

@@ -264,19 +264,35 @@ static HWND WINAPI hd_test_get_focus(void) {
     return GetGUIThreadInfo(GetCurrentThreadId(), &info) ? info.hwndFocus : NULL;
 }
 
+/* And TrackMouseEvent does nothing: SDL asks it for WM_MOUSELEAVE, and with the real pointer outside the window that
+   message moves SDL's pointer back to the real one (GetCursorPos), so a posted click would land where the owner's
+   pointer is, outside the game. */
+static BOOL WINAPI hd_test_track_mouse(LPTRACKMOUSEEVENT e) {
+    (void)e;
+    return TRUE;
+}
+
 static void hd_test_focus(HMODULE module) {
-    static unsigned char expect[5];
-    static vvfp_site_write site;
+    static const char *const names[2] = {"GetFocus", "TrackMouseEvent"};
+    static unsigned char expect[2][5];
+    static vvfp_site_write sites[2];
+    void *handlers[2];
     HMODULE user = hd_test_system_dll(L"user32.dll");
-    unsigned char *point = user != NULL ? (unsigned char *)(void *)GetProcAddress(user, "GetFocus") : NULL;
     char v[8];
+    int i;
     (void)module;
-    if (g_test_docs[0] == 0 || GetEnvironmentVariableA("VVFP_TEST_FOCUS", v, sizeof v) == 0 || point == NULL) {
+    handlers[0] = (void *)hd_test_get_focus;
+    handlers[1] = (void *)hd_test_track_mouse;
+    if (g_test_docs[0] == 0 || GetEnvironmentVariableA("VVFP_TEST_FOCUS", v, sizeof v) == 0 || user == NULL) {
         return;
     }
-    memcpy(expect, point, 5);
-    vvfp_site_branch(&site, (unsigned int)(UINT_PTR)point, 5, expect, 0xE9, (void *)hd_test_get_focus);
-    vvfp_install_sites(&site, 1);
+    for (i = 0; i < 2; ++i) {
+        unsigned char *point = (unsigned char *)(void *)GetProcAddress(user, names[i]);
+        if (point == NULL) return;
+        memcpy(expect[i], point, 5);
+        vvfp_site_branch(&sites[i], (unsigned int)(UINT_PTR)point, 5, expect[i], 0xE9, handlers[i]);
+    }
+    vvfp_install_sites(sites, 2);
 }
 
 /* For the harness: 1 when the eight lookups answer VVFP_TEST_DOCUMENTS. */
