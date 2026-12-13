@@ -28,8 +28,8 @@
 
    ALL OR NONE, AND NEVER SILENT.  32-bit system functions begin with the hot-patch point "mov edi, edi" after five
    bytes of padding: the padding becomes "jmp handler" and the two bytes "jmp $-5"; the original is entered past
-   them.  Every entry is checked, and made writable, before any is written; anything unexpected leaves all eight
-   alone (a lookup this Windows does not export at all has no caller to miss).  When the redirect cannot be used at
+   them.  Every entry is checked, and made writable, before any is written (native/shared/install_sites.h, the
+   one writer every companion uses); anything unexpected leaves all eight alone (a lookup this Windows does not export at all has no caller to miss).  When the redirect cannot be used at
    start -- an unusable choice file, a root that cannot be made or reached, no ANSI spelling, or a hook that cannot
    be installed -- nothing is patched, the game saves in Documents exactly as the stock game, the reason goes to the
    log, and the player is told ONCE, at start: "Your chosen save folder couldn't be used; this session saves to
@@ -40,6 +40,7 @@
    GetProcAddress. */
 #include <windows.h>
 #include "save_root.h"
+#include "../shared/install_sites.h"     /* every entry written, or none: the one way a companion writes code */
 
 #define CSIDL_PERSONAL_ID 0x0005
 #define CSIDL_FLAG_MASK_ID 0xFF00
@@ -443,9 +444,11 @@ static int patchable(const unsigned char *f) {
 static const wchar_t *install(void) {
     void *handlers[HOOK_COUNT];
     unsigned char *points[HOOK_COUNT];
-    DWORD protection[HOOK_COUNT];
+    unsigned char stock[HOOK_COUNT][7];
+    vvfp_site_write sites[HOOK_COUNT];
     HMODULE shell;
     HMODULE ole;
+    int count;
     int i;
     int j;
     handlers[0] = (void *)folder_a;
@@ -488,19 +491,23 @@ static const wchar_t *install(void) {
             return L"shell32's ILCreateFromPathW was not found, so no Documents lookup was redirected";
         }
     }
-    /* Every entry is made writable before any is written, and the protections are put back in reverse order
-       only after all are written: two entries may share a page, and the first one's protection, put back early,
-       would make the page read-only again under the second. */
+    /* Each entry: the padding becomes "jmp handler" and "mov edi, edi" becomes "jmp $-5".  The shared writer checks
+       every entry still holds the bytes read here, makes every one writable before any is written, and puts the
+       protections back last first (two entries may share a page): all eight, or none. */
+    count = 0;
     for (i = 0; i < HOOK_COUNT; ++i) {
-        if (points[i] != NULL && !VirtualProtect(points[i] - 5, 7, PAGE_EXECUTE_READWRITE, &protection[i])) {
-            for (j = i - 1; j >= 0; --j) {
-                if (points[j] != NULL) {
-                    VirtualProtect(points[j] - 5, 7, protection[j], &protection[j]);
-                }
-            }
-            return hook_problem(L" could not be made writable, so no Documents lookup was redirected",
-                                hook_names[i]);
+        if (points[i] == NULL) {
+            continue;
         }
+        memcpy(stock[count], points[i] - 5, 7);
+        vvfp_site_branch(&sites[count], (unsigned int)(UINT_PTR)(points[i] - 5), 7, stock[count], 0xE9,
+                         handlers[i]);
+        sites[count].bytes[5] = 0xEB;
+        sites[count].bytes[6] = 0xF9;
+        ++count;
+    }
+    if (count == 0) {
+        return NULL;               /* none of the eight on this Windows: nothing can ask for Documents */
     }
     /* The originals are entered past the two patched bytes. */
     real_folder_a = (folder_a_fn)(void *)(points[0] + 2);
@@ -512,20 +519,9 @@ static const wchar_t *install(void) {
     real_special_location = (special_location_fn)(void *)(points[6] + 2);
     real_folder_location = (folder_location_fn)(void *)(points[7] + 2);
     redirect = REDIRECT_ON;
-    for (i = 0; i < HOOK_COUNT; ++i) {
-        unsigned char *f = points[i];
-        if (f == NULL) {
-            continue;
-        }
-        f[-5] = 0xE9;
-        *(LONG *)(f - 4) = (LONG)((unsigned char *)handlers[i] - f);
-        *(volatile WORD *)f = 0xF9EB;
-        FlushInstructionCache(GetCurrentProcess(), f - 5, 7);
-    }
-    for (i = HOOK_COUNT - 1; i >= 0; --i) {
-        if (points[i] != NULL) {
-            VirtualProtect(points[i] - 5, 7, protection[i], &protection[i]);
-        }
+    if (!vvfp_install_sites(sites, count)) {
+        redirect = REDIRECT_OFF;
+        return L"the lookups could not be made writable, so no Documents lookup was redirected";
     }
     return NULL;
 }

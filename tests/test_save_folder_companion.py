@@ -197,15 +197,24 @@ def _code(path: Path) -> str:
 class PatcherNeutralTests(unittest.TestCase):
     """Every patcher ships native/vvfp_save_folder/ byte for byte (the owner, 2026-12-11)."""
 
-    def test_the_companion_includes_only_windows_and_its_own_header(self) -> None:
+    def test_the_companion_includes_only_windows_its_own_header_and_the_shared_writer(self) -> None:
+        # The shared writer (native/shared/install_sites.h) is the one way any companion writes code: all of a
+        # feature's sites, or none.  A patcher that copies this folder copies that header with it.
         for path in (NATIVE / "vvfp_save_folder.c", NATIVE / "save_root.h"):
             includes = re.findall(r'#include\s+([<"][^>"]+[>"])', path.read_text(encoding="utf-8"))
             with self.subTest(file=path.name):
-                self.assertTrue(set(includes) <= {"<windows.h>", '"save_root.h"'}, includes)
+                self.assertTrue(set(includes) <= {"<windows.h>", '"save_root.h"', '"../shared/install_sites.h"'},
+                                includes)
+
+    def test_the_lookups_are_written_only_through_the_shared_writer(self) -> None:
+        code = _code(NATIVE / "vvfp_save_folder.c")
+        self.assertIn("vvfp_install_sites(sites, count)", code)
+        self.assertNotIn("VirtualProtect", code)
 
     def test_no_game_or_patcher_is_named_in_the_code(self) -> None:
         for path in (NATIVE / "vvfp_save_folder.c", NATIVE / "save_root.h"):
-            code = _code(path).replace("VvfpStartup", "")
+            code = re.sub(r"\bvvfp_(install_sites|site_write|site_branch)\b|\.\./shared/install_sites\.h", "",
+                          _code(path).replace("VvfpStartup", ""))
             with self.subTest(file=path.name):
                 self.assertNotRegex(code, r"(?i)vvfp|virtual villagers|fun patcher")
 
