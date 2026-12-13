@@ -123,9 +123,12 @@ class LongSaveFolder(tl.FolderTest):
 
     OLD = tl.LogWordsTests.OLD
     NEW = tl.LogWordsTests.NEW
+    # How far past 259 characters the shortest older copy runs at least, whatever TEMP's length.
+    MARGIN = 10
 
     def setUp(self) -> None:
         super().setUp()
+        self.documents = self.padded(self.documents)
         self.folder = self.make_folder("huttest", 1, "Modded")
         self.write(self.folder, tl.HISTORY, self.OLD + self.NEW)
         self.write(self.folder, tl.WORDS_DAT.format(game=1),
@@ -137,6 +140,21 @@ class LongSaveFolder(tl.FolderTest):
     def tearDown(self) -> None:
         lp.rmtree(self._tmp.name)
         super().tearDown()
+
+    def padded(self, documents: Path) -> Path:
+        """`documents` under padding folders when TEMP is short.  The copies are long by construction: the
+        shortest runs at least MARGIN characters past 259 at any TEMP length (under a 16-character TEMP
+        it fell short and every test here failed).  Nested folders of at most 50 characters each, so no
+        name comes near the 255-character limit; a TEMP long enough already adds none."""
+        folder = documents / "LDW" / f"{rename.GAMES[0].title} - Modded"
+        shortest = len(os.path.abspath(folder)) + 1 + min(len(rel) for rel in OLD_COPIES)
+        short_by = lp.LIMIT + 1 + self.MARGIN - shortest
+        parent = documents.parent
+        while short_by > 0:
+            name = "padding " + "p" * max(0, min(short_by - 1, 50) - len("padding "))
+            parent /= name
+            short_by -= len(name) + 1
+        return parent / documents.name
 
     def assert_old_copies_as_they_were(self) -> None:
         for k, path in enumerate(self.old.values()):
