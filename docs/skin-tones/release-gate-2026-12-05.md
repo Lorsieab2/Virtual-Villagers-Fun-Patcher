@@ -323,6 +323,41 @@ alone. Nothing the forehead gate would put back is taken out, and no pixel the r
 is put in. For the owner to judge by eye: where A takes the hair's own edge pixels out, a thin rim in the hair's color
 can show at the hairline on Ebony (for example VV5 BigHeads10 row 7 frame 1).
 
+## The re-tone of light face pixels by the eyes (2026-12-13)
+
+`scripts/skin_gate_retone_2026_12_13.py`, pinned by `tests/test_skin_gate_retone.py`. The owner's rules: only the eyes,
+brows, lips and hair stay untoned (2026-12-04); "the eye whites are already correct so the rest of the light pixels
+are skin" (2026-12-10: light forehead pixels are skin); "Make sure all light spots are covered on the face!!!"
+(2026-12-11: no lone specks). Between this audit and 2026-12-13, "light left out" rose from 91 to 111 (VV4) and from
+26 to 46 (VV5). Each newly counted pixel was traced through the marks of #977, #988, #991 and #1006 and checked by eye
+(`notes/skin-retone-43/`). Two groups broke the rules, and 58 pixels in 42 head frames are now skin:
+
+- 37 cream pixels at the bridge of the nose, under the eyes and one on a forehead (VV4 21, VV5 16). The owner's
+  heads gate of 2026-12-08 (`skin_gate_owner_heads_2026_12_08.py` pass D) took them out as an eye's white. They are
+  cream (the audit's chroma 0.05 or more), which the 12-10 sweep's own rule calls skin.
+- 6 lone light pixels at the bridge of the nose (VV4 BigHeads00/10 and VV5 BigHeads00/10 row 22 frame 4, VV5
+  BigHeads00 row 15 frame 4, VV5 BigHeads10 row 10 frame 1). They were never toned and were left as specks when the
+  12-10 sweep and the 12-11 light spots toned the skin round them.
+- 15 more light pixels of the same spots: the rest of a cream bar under an eye, the second bridge pixel and the top of
+  the forehead spot. Toning only the counted pixel left two new lone specks.
+
+Kept as they were: the eye whites inside an eye that pass D took out (8 counted, among them New Believers' man 22, "Fix
+the guys right eye too"), the 6 pixels the 12-10 sweep and the 12-11 light spots hold for the owner, hair, and the fur
+wraps and jewelry #1006 untoned.
+
+| Count (`skin_marks_audit.py`, VV4 / VV5) | Before | After |
+|---|---|---|
+| Light left out | 111 / 46 | 88 / 26 |
+| of it: the cream pixels by the eyes and on a forehead | 21 / 16 | 0 / 0 |
+| of it: the lone bridge specks | 2 / 4 | 0 / 0 |
+| White left out | 735 / 412 | 744 / 418 |
+| Owner-approved exceptions | 1504 / 1216 | 1531 / 1247 |
+| Every other count | | unchanged |
+
+"White left out" grows by the eye whites now bordered by toned skin: the near-white pixels of an eye's own white
+beside a re-toned pixel. Each was looked at, and none is skin. What remains of light left out is hair, cloth and
+trim, eye pixels and pixels held for the owner, and the fur wraps and jewelry #1006 untoned.
+
 ## Left to the owner
 
 These were found but not changed: either the rule cannot tell them apart from cloth or hair, or they may be
