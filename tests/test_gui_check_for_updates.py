@@ -205,6 +205,10 @@ class ReleasesLinkTests(unittest.TestCase):
                "vv_vv2_totems", "vv_vv2_totem_store", "vv_tool_fonts",
                # The horizontal scroll bars every window's scrolling areas share (the owner, 2026-11-11).
                "vv_scrollbars",
+               # Both scroll bars, always shown, on every window (the owner, 2026-12-12; tkinter only).
+               "scroll_both",
+               # A worker thread's queue, read on the window's own thread: workers never call Tk (tkinter only).
+               "vv_tk_inbox",
                # Village Solidarity's numbers (the owner, 2026-11-17): the GUI reads its slider's strength from it.
                "vv_village_scores",
                # Village Solidarity and the games' own island events (the owner, 2026-11-20): the tag table.
@@ -272,7 +276,9 @@ class ReleasesLinkTests(unittest.TestCase):
                # The Picture tab's live preview scene (the owner, 2026-12-09).
                "vv_picture_preview",
                # The patcher's window and taskbar icon, the chosen game's own (the owner, 2026-12-09).
-               "vv_patcher_icon"}
+               "vv_patcher_icon",
+               # Custom Save Folder (the owner, 2026-12-11): the copy's save folder and its window.
+               "vv_save_folder", "vv_save_folder_window"}
         # The picture kit (src/picture_kit, a package copied from the Fish & Plant Tycoon Fix Patcher; its shipped
         # files are listed in build_release.py as src/picture_kit/...; numpy is optional and only tried there).
         allowed = set(sys.stdlib_module_names) | own | {"picture_kit"}
@@ -287,7 +293,8 @@ class ReleasesLinkTests(unittest.TestCase):
         for module, may_import in (
             # Its game-speed changes replay each game's own speed routine (vv_save_clock), which
             # imports nothing of the patcher's.
-            ("vv_save_backup", {"vv_save_clock", "vv3_second_faction", "vv_long_paths"}),
+            ("vv_save_backup", {"vv_save_clock", "vv3_second_faction", "vv_long_paths",
+                                "vv_save_folder"}),  # the copy's save folder, the one resolver (Custom Save Folder, the owner, 2026-12-11)
             ("vv_save_clock", set()),
             # Copy Player Slot: Rename Tribe's slot reading and name rule, Back Up Saves, the per-save layout;
             # function-level: the villagers as Last Names reads them, the refuse-if-running helper, the
@@ -486,7 +493,8 @@ class ReleasesLinkTests(unittest.TestCase):
                                     "vv_vv2_totems",
                                     # the tribe's name binds a file of a village with no villager left
                                     # (function-level, as vv_corrupt_skills's)
-                                    "vv_tribe_rename"}),
+                                    "vv_tribe_rename",
+                                    "vv_save_folder"}),  # the copy's save folder, the one resolver (Custom Save Folder, the owner, 2026-12-11)
             ("vv_family_tree", {"vv_genealogy", "vv_log_tools", "vv_gdiplus", "vv_save_layout", "vv_line_colours",
                                 # each skin tone's head sheet name (function-level, 2026-12-03)
                                 "vv_skin_tone_art"}),
@@ -521,6 +529,7 @@ class ReleasesLinkTests(unittest.TestCase):
             ("vv_repair_copies", {"vv_long_paths", "vv_save_layout"}),
             # Game Mechanics: the slot's save named as every repair tool names it (function-level), and its window.
             ("vv_game_mechanics", {"vv_tribe_rename",
+                                   "vv_save_folder",  # the copy's save folder, the one resolver (Custom Save Folder, the owner, 2026-12-11)
                                    "vv_game_mechanics_tech_time",  # 0.1-10x Tech Cost: the multiplier read from the exe (function-level)
                                    "vv_last_names",    # the villagers, as Last Names reads them (function-level)
                                    "vv_game_mechanics_counts",  # the Village counts group (function-level)
@@ -549,7 +558,8 @@ class ReleasesLinkTests(unittest.TestCase):
             *((f"vv_assets_vv{n}", {"vv_picture_image", "vv_pictures_assets"}) for n in range(1, 6)),
             # ...and the Skin Tones file's kept tones (vv_skin_tones).
             ("vv_pictures_common", {"vv_picture_image", "vv_log_tools", "vv_save_backup", "vv_save_layout",
-                                    "vv_skin_tones"}),
+                                    "vv_skin_tones",
+                                    "vv_save_folder"}),  # the copy's save folder, the one resolver (Custom Save Folder, the owner, 2026-12-11)
             # ...and every item a villager can carry, named (vv_pictures_carried).
             ("vv_pictures_carried", {"vv_picture_image"}),
             *((f"vv_pictures_vv{n}", {"vv_picture_image", "vv_pictures_common", "vv_pictures_carried",
@@ -588,7 +598,9 @@ class ReleasesLinkTests(unittest.TestCase):
                                        # More Children Behaviors' lines.
                                        "vv_game_mechanics_children_play",
                                        # Village Solidarity's lines.
-                                       "vv_game_mechanics_solidarity"}),
+                                       "vv_game_mechanics_solidarity",
+                                       # Adjustable Max Divine Energy's slider file, beside the game.
+                                       "patcher_files"}),
             # More Children Behaviors: the page's words only.
             ("vv_game_mechanics_children_play", {"vv_game_mechanics"}),
             # Village Solidarity: the page's words and the slider's numbers.
@@ -679,12 +691,14 @@ class ReleasesLinkTests(unittest.TestCase):
             with self.subTest(module=module):
                 # Every reader of the games' own text bytes reads them the one way (v1.35.87): Windows-1252,
                 # every byte kept.  vv_game_text imports only the standard library.  Any window may use the
-                # shared horizontal scroll bars (vv_scrollbars, tkinter only; the owner, 2026-11-11).  Any tool that
+                # shared horizontal scroll bars (vv_scrollbars, tkinter only; the owner, 2026-11-11) and the shared
+                # always-on bars (scroll_both, tkinter only; the owner, 2026-12-12).  Any tool that
                 # matches villagers may read the save's Sex Changes log (vv_sex_changes, the save layout only).
                 # Any log reader may skip the records the saved village never held (vv_not_kept, no imports).
+                # Any window may hand a worker thread's results to its own thread (vv_tk_inbox, tkinter only).
                 self.assertEqual(imported - set(sys.stdlib_module_names) - may_import
-                                 - {"vv_game_text", "vv_unicode18", "vv_scrollbars", "vv_sex_changes",
-                                    "vv_not_kept"},
+                                 - {"vv_game_text", "vv_unicode18", "vv_scrollbars", "scroll_both", "vv_sex_changes",
+                                    "vv_not_kept", "vv_tk_inbox"},
                                  set())
         tree = ast.parse((ROOT / "src" / "vv_game_text.py").read_text(encoding="utf-8"))
         own_imports = {alias.name.split(".")[0] for node in ast.walk(tree) if isinstance(node, ast.Import)
@@ -700,6 +714,12 @@ class ReleasesLinkTests(unittest.TestCase):
                         if isinstance(node, ast.ImportFrom) and node.module and node.level == 0}
         self.assertEqual(own_imports - set(sys.stdlib_module_names), set())
         tree = ast.parse((ROOT / "src" / "vv_scrollbars.py").read_text(encoding="utf-8"))
+        own_imports = {alias.name.split(".")[0] for node in ast.walk(tree) if isinstance(node, ast.Import)
+                       for alias in node.names}
+        own_imports |= {node.module.split(".")[0] for node in ast.walk(tree)
+                        if isinstance(node, ast.ImportFrom) and node.module and node.level == 0}
+        self.assertEqual(own_imports - set(sys.stdlib_module_names), {"scroll_both"})
+        tree = ast.parse((ROOT / "src" / "scroll_both.py").read_text(encoding="utf-8"))
         own_imports = {alias.name.split(".")[0] for node in ast.walk(tree) if isinstance(node, ast.Import)
                        for alias in node.names}
         own_imports |= {node.module.split(".")[0] for node in ast.walk(tree)

@@ -288,6 +288,9 @@ FILES = [
     "assets/cause_of_death/VVFP Cause of Death.dll",
     # Loads and arms every companion at game start (any build with a companion DLL).
     "assets/startup/VVFP Startup.dll",
+    # The player's own save folder (src/vv_save_folder.py): the companion and its record, read at run time.
+    "assets/save_folder/VVFP Save Folder.dll",
+    "data/save_folder_companion.json",
     "data/builds.json",
     "data/vv1_origins_feature.json",
     "data/vv2_origins_feature.json",
@@ -438,6 +441,7 @@ FILES = [
     "data/vv5_founder_x_buttons_feature.json",
     # Max Divine Energy Continues to Increase (New Believers).
     "data/vv5_max_divine_energy_increases_feature.json",
+    "data/vv5_adjustable_max_divine_energy_feature.json",
     # Sharp Full Screen Picture (AI 4K Filter) (all five games).
     "data/vv1_sharp_picture_feature.json",
     "data/vv2_sharp_picture_feature.json",
@@ -901,6 +905,8 @@ FILES = [
     "src/vv_answered_questions.py",
     "src/vv_move_old_names.py",
     "src/vv_move_to_save_folders.py",
+    "src/vv_save_folder.py",             # the player's own save folder, and its window
+    "src/vv_save_folder_window.py",
     "src/vv_log_contradictions.py",
     # The always-on read-only reconciliation of records, logs and files, and the pickers' run of it.
     "src/vv_reconcile.py",
@@ -939,6 +945,10 @@ FILES = [
     "src/vv_tool_fonts.py",
     # The horizontal scroll bars every window's scrolling areas share.
     "src/vv_scrollbars.py",
+    # Both scroll bars, always shown, on every window (the owner, 2026-12-12; shared with VF and FP).
+    "src/scroll_both.py",
+    # A worker thread's results handed to the window's own thread (workers never call Tk).
+    "src/vv_tk_inbox.py",
     "src/vv_game_mechanics.py",
     "src/vv_game_mechanics_vv1.py",
     "src/vv_game_mechanics_vv2.py",

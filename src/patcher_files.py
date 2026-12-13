@@ -235,6 +235,9 @@ PATCHER_SETTINGS: frozenset[str] = frozenset({
     # The two 0.1x-10x sliders of v1.35.101 (RUNTIME_SLIDERS), like the five above.
     "VVFP Weather Frequency.txt",
     "VVFP Divine Energy Gain.txt",
+    # Adjustable Max Divine Energy's number (src/vv_fun_patcher.py _write_max_divine_energy_choice), beside "VVFP
+    # Divine Energy Cap.dll".
+    "VVFP Max Divine Energy.txt",
     # Heathen Tribe Expansion and Evolution's Settings window (src/vv_fun_patcher.py _write_heathen_evolution_choices):
     # the two sliders and the options, beside "VVFP Heathen Aging.dll" (native/shared/heathen_evo.h).
     "VVFP Heathen Tribe Births.txt",
@@ -255,6 +258,11 @@ PATCHER_SETTINGS: frozenset[str] = frozenset({
     # ...and its Twins and triplets sliders ("<same> <inherit> <random>"), beside it too
     # (native/vvfp_skin_tones/skin_tone_rules.h VVFP_SKIN_TONE_TWINS_FILE).
     "VVFP Skin Tones Twins.txt",
+    # The copy's save root (src/vv_save_folder.py), beside "VVFP Save Folder.dll": written when a folder is picked,
+    # and rewritten in place when only the folder changes.  (The companion's own "VVFP Save Folder Log.txt", beside
+    # it, is written only when the folder could not be used; the patcher's "VVFP Save Folder Switch Log.txt" records
+    # every switch of folders.)
+    "VVFP Save Folder.txt",
 })
 
 # Files the patcher MAKES at patch time from the player's own game art, so no manifest names them one by one:

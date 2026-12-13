@@ -1445,6 +1445,12 @@ enum { LOG_BIRTHS = 0, LOG_DEATHS = 1, LOG_UNACCOUNTED = 2, LOG_EVENTS = 3 };
                   the kind, who joined (WriteVillageWideRecord)
      STORY        births family, "Story told" -- a retired Heathen elder
                   told a story at the camp: the teller, the listeners
+     FAMILY       births family, "Family time" -- a Heathen called their partner
+                  and children together at the camp: who, who came
+     LEARNED      births family, "Learned from a parent" -- a Heathen child went
+                  along to a parent's job: the child, the parent, the skill
+     MOURNED      births family, "Mourned" -- a Heathen mourned a dead partner,
+                  child or parent at the Shrine: the mourner, for whom
      TIME_WARP    births family, "Time warp" -- Time Warp (and Story Upgrades'
                   Time Skip, which runs it): how much time, the world clock
                   before -> after (WriteVillageWideRecord)
@@ -1459,7 +1465,8 @@ enum {
     KIND_COUPLE_ENDED = 15, KIND_TITLE = 16, KIND_GRAVE_REMOVED = 17, KIND_FAITH = 18,
     KIND_AGE = 19, KIND_SKILLS = 20, KIND_PREFERENCES = 21, KIND_HEALTH = 22, KIND_JOB = 23,
     KIND_VILLAGE = 24, KIND_TIME_WARP = 25,
-    KIND_GATHERING = 27, KIND_STORY = 28                  /* 26 is KIND_DAILY, below */
+    KIND_GATHERING = 27, KIND_STORY = 28,                 /* 26 is KIND_DAILY, below */
+    KIND_FAMILY = 29, KIND_LEARNED = 30, KIND_MOURNED = 31
 };
 
 /* DAILY CHANGES, kept apart from the kinds above (the owner, 2026-12-06: "everything is important and must be
@@ -1482,7 +1489,7 @@ static int kind_is_change(int kind) {
 /* A record the game keeps only at its next save: held until then (emit_record, flush_pending). */
 static int kind_waits_for_save(int kind) {
     return kind == KIND_APPEARANCE || kind == KIND_ISLAND_EVENT || kind == KIND_NAME_CHANGE
-        || (kind >= KIND_COUPLE_ENDED && kind <= KIND_TIME_WARP) || kind == KIND_GATHERING || kind == KIND_STORY;
+        || (kind >= KIND_COUPLE_ENDED && kind <= KIND_TIME_WARP) || (kind >= KIND_GATHERING && kind <= KIND_MOURNED);
 }
 
 /* Each kind's heading, "" for the kinds WriteVillageRecord does not head itself. */
@@ -1501,6 +1508,9 @@ static const char *change_heading(int kind) {
     case KIND_TIME_WARP: return "Time warp\n";
     case KIND_GATHERING: return "Tribe gathering\n";
     case KIND_STORY: return "Story told\n";
+    case KIND_FAMILY: return "Family time\n";
+    case KIND_LEARNED: return "Learned from a parent\n";
+    case KIND_MOURNED: return "Mourned\n";
     default: return "";
     }
 }
@@ -2017,6 +2027,8 @@ static int read_log_header_read(const wchar_t *path, char *out, size_t size, int
         || strncmp(line, "Time warp", 9) == 0 || strncmp(line, "Daily changes", 13) == 0
         || strncmp(line, "Changes between saves", 21) == 0
         || strncmp(line, "Tribe gathering", 15) == 0 || strncmp(line, "Story told", 10) == 0
+        || strncmp(line, "Family time", 11) == 0 || strncmp(line, "Learned from a parent", 21) == 0
+        || strncmp(line, "Mourned", 7) == 0
         || vv_is_birth_heading(line)) {
         *read = 1;
         fclose(file);
@@ -6528,7 +6540,7 @@ __declspec(dllexport) int __stdcall WriteVillageWideRecord(int game_id, int kind
     char record[RECORD_TEXT_MAX];
     int written;
     if (game_id < GAME_VV1 || game_id > GAME_VV5 || (kind != KIND_VILLAGE && kind != KIND_TIME_WARP
-                                                           && kind != KIND_GATHERING && kind != KIND_STORY)
+                                                           && (kind < KIND_GATHERING || kind > KIND_MOURNED))
         || text == NULL || text[0] == '\0') {
         return 0;
     }

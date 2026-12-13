@@ -75705,6 +75705,61 @@
    "route": "key"
   },
   {
+   "stem": "vvfp.heathen_life/vvfp_heathen_life.label.family",
+   "english": "Time with the family",
+   "games": [
+    "vv5"
+   ],
+   "mechanism": "a",
+   "context": "Heathen Tribe Expansion and Evolution: the Details text of a Heathen and their family spending time together at the camp (\"VVFP Heathen Life.dll\")",
+   "notes": "drawn by the game's text routine; at most 38 bytes",
+   "route": "key"
+  },
+  {
+   "stem": "vvfp.heathen_life/vvfp_heathen_life.label.learn",
+   "english": "Learning",
+   "games": [
+    "vv5"
+   ],
+   "mechanism": "a",
+   "context": "Heathen Tribe Expansion and Evolution: a Heathen child's Details text while watching a parent at a job, followed by \"from\" and the parent's name (\"VVFP Heathen Life.dll\")",
+   "notes": "drawn by the game's text routine; at most 38 bytes",
+   "route": "key"
+  },
+  {
+   "stem": "vvfp.heathen_life/vvfp_heathen_life.label.from",
+   "english": "from",
+   "games": [
+    "vv5"
+   ],
+   "mechanism": "a",
+   "context": "Heathen Tribe Expansion and Evolution: joins \"Learning\" to the parent's name in a Heathen child's Details text (\"VVFP Heathen Life.dll\")",
+   "notes": "drawn by the game's text routine; at most 38 bytes",
+   "route": "key"
+  },
+  {
+   "stem": "vvfp.heathen_life/vvfp_heathen_life.label.mourn",
+   "english": "Mourning",
+   "games": [
+    "vv5"
+   ],
+   "mechanism": "a",
+   "context": "Heathen Tribe Expansion and Evolution: a Heathen's Details text at the Shrine to the Ancestors, followed by the name of the partner, child or parent who died (\"VVFP Heathen Life.dll\")",
+   "notes": "drawn by the game's text routine; at most 38 bytes",
+   "route": "key"
+  },
+  {
+   "stem": "vvfp.heathen_life/vvfp_heathen_life.label.rest",
+   "english": "Resting at their family's place",
+   "games": [
+    "vv5"
+   ],
+   "mechanism": "a",
+   "context": "Heathen Tribe Expansion and Evolution: the Details text of a Heathen relaxing at their family's own resting place at the camp (\"VVFP Heathen Life.dll\")",
+   "notes": "drawn by the game's text routine; at most 38 bytes",
+   "route": "key"
+  },
+  {
    "stem": "vvfp.heathen_life/vvfp_heathen_life.label.practice_building",
    "english": "Practicing Building",
    "games": [
@@ -75979,7 +76034,7 @@
   },
   {
    "stem": "vvfp.gui/difficulty_sliders.intro",
-   "english": "Each slider reads -10 to 10: 10 is 10 times, -10 a tenth, -2 half, and 1, in the middle, the normal game. One number is shared by every game that has its patch, and it is used only while that patch is ticked on the main page. Patch again after changing a slider.",
+   "english": "Each slider reads -10 to 10: 10 is 10 times, -10 a tenth, -2 half, and 1, in the middle, the normal game. One number is shared by every game that has its patch, and it is used only while that patch is ticked on the main page. Patch again after changing a slider. Adjustable Max Divine Energy is a number instead: the most Divine Energy, 1,000 (the normal game) to 9,999.",
    "games": [
     "vv1",
     "vv2",
@@ -76007,7 +76062,7 @@
   },
   {
    "stem": "vvfp.gui/difficulty_sliders.guide_1",
-   "english": "Opens the page with every slider: Tech Cost, Hungrier Villagers, Sickness, More Frequent Island Events, Louder Wind Flutes, Village Solidarity and the seven newer ones.",
+   "english": "Opens the page with every slider: Tech Cost, Hungrier Villagers, Sickness, More Frequent Island Events, Louder Wind Flutes, Village Solidarity and the eight newer ones.",
    "games": [
     "vv1",
     "vv2",
@@ -76049,7 +76104,7 @@
   },
   {
    "stem": "vvfp.gui/difficulty_sliders.guide_4",
-   "english": "One number is shared by every game that has the patch. Patch again after changing a slider.",
+   "english": "Adjustable Max Divine Energy is a number instead: the most Divine Energy, 1,000 (the normal game) to 9,999.",
    "games": [
     "vv1",
     "vv2",
@@ -76059,6 +76114,20 @@
    ],
    "mechanism": "b",
    "context": "the Difficulty Sliders \"?\" guide, line 4",
+   "notes": "a patcher window"
+  },
+  {
+   "stem": "vvfp.gui/difficulty_sliders.guide_5",
+   "english": "One number is shared by every game that has the patch. Patch again after changing a slider.",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "the Difficulty Sliders \"?\" guide, line 5",
    "notes": "a patcher window"
   },
   {
@@ -76233,6 +76302,20 @@
    ],
    "mechanism": "b",
    "context": "Game Mechanics window (the tick box beside Auto-refresh: show only the vital statistics and numbers)",
+   "notes": "a patcher window"
+  },
+  {
+   "stem": "vvfp.gui/save_folder.copy_now",
+   "english": "Copy Everything Here Now",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "the Save Folder window (a button: copy every file this copy keeps from its earlier save folder into the one in use, again)",
    "notes": "a patcher window"
   },
   {
@@ -76444,6 +76527,34 @@
    "mechanism": "b",
    "context": "the Upscaling tab's live preview ({error} is the reason, in English)",
    "notes": "a patcher window"
+  },
+  {
+   "stem": "vvfp.save_folder/vvfp_save_folder.give_up_at_start.s0",
+   "english": "Save Folder",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "VVFP Save Folder.dll (the title of its one notice at game start: the chosen save folder could not be used)",
+   "notes": "a patcher window (a Windows message box); at most 64 characters"
+  },
+  {
+   "stem": "vvfp.save_folder/vvfp_save_folder.give_up_at_start.s1",
+   "english": "Your chosen save folder couldn't be used; this session saves to %s.",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "VVFP Save Folder.dll (its one notice at game start, under the title Save Folder; the chosen folder follows on its own line)",
+   "notes": "a patcher window (a Windows message box); %1 = text (the folder this session saves in, Documents\\LDW\\ and the game's name); at most 1024 characters"
   }
  ]
 }

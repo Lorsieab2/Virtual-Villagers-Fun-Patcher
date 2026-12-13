@@ -39,7 +39,7 @@ RUNTIME_SLIDER_LINES = {
 }
 # Both reports are in the patcher's folder beside the executable.
 TRANSPARENCY_RELATIVE_PATH = patcher_files.TRANSPARENCY_RELATIVE_PATH.as_posix()
-PATCHER_VERSION = "v1.35.103"
+PATCHER_VERSION = "v1.35.104"
 
 # The newest version already published as a GitHub release. PATCHER_VERSION
 # must be strictly greater than this before a build is cut, or the artifact
@@ -52,7 +52,7 @@ PATCHER_VERSION = "v1.35.103"
 # would find nothing and pass vacuously. A committed constant is the only
 # source of truth available offline, and updating it is part of cutting a
 # release.
-LAST_PUBLISHED_VERSION = "v1.35.102"
+LAST_PUBLISHED_VERSION = "v1.35.103"
 
 
 def validate_feature_transparency_metadata(features: Iterable[Any]) -> None:
@@ -476,6 +476,10 @@ def render_transparency_text(
         for suffix, (key, name, meaning) in RUNTIME_SLIDER_LINES.items():
             if feature["id"].endswith(suffix) and data.get(f"{key}_multiplier"):
                 lines.append(f"  Multiplier: x{data[f'{key}_multiplier']} (the {name} slider): {meaning}.")
+        if feature["id"] == "vv5_adjustable_max_divine_energy" and data.get("max_divine_energy"):
+            lines.append(f"  Maximum: {data['max_divine_energy']:,} (the Adjustable Max Divine Energy slider): the "
+                         "normal game's final Divine Energy cap of 1,000 becomes this, every step of the cap in "
+                         "proportion, at most 9,999.")
         if feature["id"].endswith("_louder_wind_flutes") and data.get("louder_flutes_multiplier"):
             lines.append(f"  Multiplier: x{data['louder_flutes_multiplier']} (the Louder Wind Flutes slider): the wind "
                          "flutes are that many times louder, held under clipping.")

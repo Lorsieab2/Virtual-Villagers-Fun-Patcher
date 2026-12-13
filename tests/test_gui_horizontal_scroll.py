@@ -1,10 +1,10 @@
 """The main window scrolls sideways (the owner, 2026-11-11: "i wanted the sideways scrolling and vertical scrolling everywhere").
 
-At its usual width (940 pixels) the page fills the window exactly as before and there is no
-sideways bar.  Made narrower (down to the 820-pixel minimum), the page used to be squeezed to the
-window, so the controls past the right edge could not be reached; now it keeps its usual width, a
-horizontal bar appears, and Shift + wheel scrolls it sideways.  In a window wider than the page,
-the page fills it.
+At its usual width (940 pixels) the page fills the window exactly as before and the sideways bar
+is grayed (always on screen: the owner, 2026-12-12).  Made narrower (down to the 820-pixel
+minimum), the page used to be squeezed to the window, so the controls past the right edge could
+not be reached; now it keeps its usual width, the horizontal bar comes alive, and Shift + wheel
+scrolls it sideways.  In a window wider than the page, the page fills it.
 
 The app is built in its own interpreter (Tk cannot build a second App in one process); the test
 skips cleanly when there is no Tk display.
@@ -97,14 +97,15 @@ sections.select(tools)
 settle()
 # The usual size: the page fills the window, no sideways bar.
 result = {"usual_window": app.winfo_width(), "usual_canvas": canvas.winfo_width(),
-          "usual_page": page.winfo_width(), "usual_bar": bool(bar.winfo_ismapped()),
+          "usual_page": page.winfo_width(), "usual_bar": bool(bar.winfo_ismapped()), "usual_live": bar.live,
           "usual_cut": usual_cut, "tabs_checked": tabs_checked}
 app.geometry("820x520")
 settle()
 region = [float(v) for v in str(canvas.cget("scrollregion")).split()]
 result.update({"window_width": app.winfo_width(), "canvas_width": canvas.winfo_width(),
           "page_req": page.winfo_reqwidth(), "page_width": page.winfo_width(),
-          "region_width": int(region[2] - region[0]), "bar_shown": bool(bar.winfo_ismapped())})
+          "region_width": int(region[2] - region[0]), "bar_shown": bool(bar.winfo_ismapped()),
+          "bar_live": bar.live})
 # Every control on the Tools tab: at its full width and inside each frame around it, up to the page.
 controls, cut = 0, []
 for widget in walk(tools):
@@ -145,7 +146,7 @@ wide = min(page.winfo_reqwidth() + app.content_scrollbar.winfo_reqwidth() + 60, 
 app.geometry(f"{max(wide, gui.DEFAULT_WINDOW_WIDTH)}x700")
 settle()
 result.update(wide_canvas_width=canvas.winfo_width(), wide_page_width=page.winfo_width(),
-              wide_bar_shown=bool(bar.winfo_ismapped()))
+              wide_bar_shown=bool(bar.winfo_ismapped()), wide_bar_live=bar.live)
 app.destroy()
 print(json.dumps(result))
 """
@@ -165,10 +166,12 @@ class MainWindowScrollsSideways(unittest.TestCase):
             raise AssertionError(done.stderr[-2000:])
         cls.result = json.loads(done.stdout.strip().splitlines()[-1])
 
-    def test_the_usual_size_has_no_sideways_bar(self) -> None:
+    def test_the_usual_size_has_a_grayed_sideways_bar(self) -> None:
+        # The bar is always on screen (the owner, 2026-12-12), grayed while the page fits.
         r = self.result
         self.assertEqual(r["usual_page"], r["usual_canvas"], r)
-        self.assertFalse(r["usual_bar"], r)
+        self.assertTrue(r["usual_bar"], r)
+        self.assertFalse(r["usual_live"], r)
 
     def test_every_control_on_every_tab_shows_whole_at_the_usual_size(self) -> None:
         # The owner (2026-11-11): the Patches tab's settings row (Patch Selection Settings, Unicode Font
@@ -186,8 +189,9 @@ class MainWindowScrollsSideways(unittest.TestCase):
         # Narrower than usual: the page keeps the usual width (or what it needs, if less), and the bar shows.
         self.assertGreaterEqual(r["page_width"], min(r["page_req"], r["usual_canvas"]), r)
         self.assertGreaterEqual(r["region_width"], r["page_width"], r)
+        self.assertTrue(r["bar_shown"], r)
         if r["page_width"] > r["canvas_width"]:
-            self.assertTrue(r["bar_shown"], r)
+            self.assertTrue(r["bar_live"], r)
 
     def test_wheel_scrolls_down_and_shift_wheel_sideways(self) -> None:
         r = self.result
@@ -198,10 +202,11 @@ class MainWindowScrollsSideways(unittest.TestCase):
         self.assertGreater(r["shift_moves"][0], 0.0, "Shift + wheel scrolls the page sideways")
         self.assertEqual(r["shift_moves"][1], r["plain_moves"][1], "Shift + wheel must not scroll down")
 
-    def test_a_wider_window_is_filled_and_has_no_sideways_bar(self) -> None:
+    def test_a_wider_window_is_filled_and_its_sideways_bar_is_grayed(self) -> None:
         r = self.result
         self.assertEqual(r["wide_page_width"], r["wide_canvas_width"], r)
-        self.assertFalse(r["wide_bar_shown"], r)
+        self.assertTrue(r["wide_bar_shown"], r)
+        self.assertFalse(r["wide_bar_live"], r)
 
 
 if __name__ == "__main__":

@@ -101,10 +101,13 @@ class NoEyeWhiteIsToned(unittest.TestCase):
         # so are the light pixels beside an eye made skin so each eye's white is neat (the owner, 2026-12-10: "the
         # right eye is not a neat circle like the left one. and the smeared eye too."; scripts/
         # skin_gate_eyes_vv45_2026_12_10.py SMEARS) and the pale patches on two male faces (the owner, 2026-12-10:
-        # "why do these two heads have giant white patches on them"; scripts/skin_gate_highlights_left_2026_12_10.py).
+        # "why do these two heads have giant white patches on them"; scripts/skin_gate_highlights_left_2026_12_10.py),
+        # and the light pixels by the eyes and on a forehead re-toned on 2026-12-13 (the same rules; scripts/
+        # skin_gate_retone_2026_12_13.py: the top of VV5 BigHeads00 row 23 frame 3's forehead spot touches dark hair).
         import skin_gate_eyes_vv45_2026_12_10 as V
         import skin_gate_highlights_left_2026_12_10 as P
         import skin_gate_highlights_sweep_2026_12_10 as W   # the light face pixels swept the same day
+        import skin_gate_retone_2026_12_13 as R
         for game in F.TITLES:
             for stem in F.SHEETS:
                 a = F.stock(IMAGES, game, stem)
@@ -115,6 +118,7 @@ class NoEyeWhiteIsToned(unittest.TestCase):
                 mask &= ~V.L.pixels(V.SMEARS, game, stem, mask.shape)
                 mask &= ~P.pixels(game, stem, mask.shape)
                 mask &= ~W.pixels(game, stem, mask.shape)
+                mask &= ~R.pixels(game, stem, mask.shape)
                 with self.subTest(sheet=f"{game} {stem}"):
                     self.assertFalse((eyes & mask).any(), f"{game} {stem}: {int((eyes & mask).sum())} eye whites toned")
 

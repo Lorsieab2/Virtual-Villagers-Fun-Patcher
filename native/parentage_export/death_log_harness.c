@@ -1296,6 +1296,15 @@ int main(int argc, char **argv) {
             CHECK(wide(game, 28, "  Faction: Heathen\n  Told by: Pua\n  Listened: Ana\n"
                                  "  Changed by: Heathen Tribe Expansion and Evolution\n") == 1,
                   "a Story told record is accepted");
+            CHECK(wide(game, 29, "  Faction: Heathen\n  With: Mele\n  Joined: Ana, Kai\n"
+                                 "  Changed by: Heathen Tribe Expansion and Evolution\n") == 1,
+                  "a Family time record is accepted");
+            CHECK(wide(game, 30, "  Faction: Heathen\n  Child: Kai\n  Parent: Mele\n  Skill: Farming\n"
+                                 "  Changed by: Heathen Tribe Expansion and Evolution\n") == 1,
+                  "a Learned from a parent record is accepted");
+            CHECK(wide(game, 31, "  Faction: Heathen\n  Mourner: Ana\n  For: Mele\n"
+                                 "  Changed by: Heathen Tribe Expansion and Evolution\n") == 1,
+                  "a Mourned record is accepted");
             CHECK(wide(game, 16, "  Title: x\n") == 0 && wide(game, 24, "") == 0,
                   "...a villager's kind, or no lines, is refused");
             CHECK(ensure_village(game, VILLAGE, records) == 1, "...the save");
@@ -1310,6 +1319,15 @@ int main(int argc, char **argv) {
             CHECK(strstr(text, "\r\nStory told\r\n  Faction: Heathen\r\n  Told by: Pua\r\n  Listened: Ana\r\n"
                                "  Changed by: Heathen Tribe Expansion and Evolution\r\n\r\n") != NULL,
                   "Story told: the heading and the caller's lines");
+            CHECK(strstr(text, "\r\nFamily time\r\n  Faction: Heathen\r\n  With: Mele\r\n  Joined: Ana, Kai\r\n"
+                               "  Changed by: Heathen Tribe Expansion and Evolution\r\n\r\n") != NULL,
+                  "Family time: the heading and the caller's lines");
+            CHECK(strstr(text, "\r\nLearned from a parent\r\n  Faction: Heathen\r\n  Child: Kai\r\n  Parent: Mele\r\n"
+                               "  Skill: Farming\r\n  Changed by: Heathen Tribe Expansion and Evolution\r\n\r\n") != NULL,
+                  "Learned from a parent: the heading and the caller's lines");
+            CHECK(strstr(text, "\r\nMourned\r\n  Faction: Heathen\r\n  Mourner: Ana\r\n  For: Mele\r\n"
+                               "  Changed by: Heathen Tribe Expansion and Evolution\r\n\r\n") != NULL,
+                  "Mourned: the heading and the caller's lines");
             villager(2, "Cala", 300, 1, 2);
         }
 

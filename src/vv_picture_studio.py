@@ -28,6 +28,7 @@ from pathlib import Path
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
+import scroll_both
 import vv_picture_image as pi
 import vv_pictures_common as common
 from vv_scrollbars import horizontal_bar
@@ -118,15 +119,23 @@ def show_help(parent: tk.Misc) -> tk.Toplevel:
     rows = max(10, min(30, (window.winfo_screenheight() - 200) // 17))
     text = tk.Text(body, width=82, height=rows, wrap="word", font=("Segoe UI", 9), relief="flat", borderwidth=0,
                    background=ttk.Style(window).lookup("TFrame", "background") or "#f0f0f0")
-    scroll = ttk.Scrollbar(body, orient="vertical", command=text.yview)
-    text.configure(yscrollcommand=scroll.set)
-    scroll.pack(side="right", fill="y")
-    text.pack(side="left", fill="both", expand=True)
+    scroll_both.bars(text, body)            # both bars, always shown (the owner, 2026-12-12)
     text.insert("1.0", "\n\n".join(lines))
     text.configure(state="disabled")
     window.help_text = text
     window.bind("<Escape>", lambda _e: window.destroy())
+    scroll_both.always_resizable(window)
     return window
+
+
+def scroll_whole_window(window: tk.Toplevel, padding=0, *, before: tk.Widget | None = None) -> ttk.Frame:
+    """The frame a big window's controls go in (Picture Studio, the Unicode Font tool, the translation editor):
+    scroll_both.scroll_window(fill=True). While the window is at least its content's size the frame fills it,
+    exactly as a plain frame packed to fill and expand would (its lists and pictures grow with the window); made
+    smaller than its content, the content keeps its size and scrolls both ways. Both bars are always shown (the
+    owner, 2026-12-12). `before`: a row already packed side="bottom" in the window (its buttons) that keeps its
+    room under it. The window keeps the size it is given; it is resizable."""
+    return scroll_both.scroll_window(window, padding=padding, before=before, fill=True)
 
 
 def add_text_tab(studio) -> None:
@@ -221,7 +230,6 @@ class PictureStudio:
         screen_w, screen_h = self.window.winfo_screenwidth(), self.window.winfo_screenheight()
         width, height = min(1220, screen_w - 60), min(820, screen_h - 110)
         self.window.geometry(f"{width}x{height}+{max(0, (screen_w - width) // 2)}+{max(0, (screen_h - height) // 3)}")
-        self.window.minsize(min(780, width), min(520, height))
         self.window.bind("<Escape>", lambda _e: self.close())
         self.window.protocol("WM_DELETE_WINDOW", self.close)
 
@@ -250,11 +258,29 @@ class PictureStudio:
         self._build()
         self.game_var.trace_add("write", lambda *_a: self._load_folders())
         self._load_folders()
+        self._open_wide_enough(width, height, screen_w, screen_h)
+
+    def _open_wide_enough(self, width: int, height: int, screen_w: int, screen_h: int) -> None:
+        """Opens wide enough for every tab's controls, when the screen has the room, so the page's horizontal
+        bar starts grayed; a narrower screen keeps the usual width and the bar reaches the rest."""
+        try:
+            self.window.update_idletasks()
+            area = self.page.master.master                      # the page's ScrollFrame
+            need = self.page.winfo_reqwidth() + area.vbar.winfo_reqwidth()
+        except tk.TclError:
+            return
+        wanted = min(max(width, need), screen_w - 60)
+        if wanted > width:
+            self.window.geometry(f"{wanted}x{height}+{max(0, (screen_w - wanted) // 2)}"
+                                 f"+{max(0, (screen_h - height) // 3)}")
 
     # ---- layout
     def _build(self) -> None:
-        outer = ttk.Frame(self.window, padding=12)
-        outer.pack(fill="both", expand=True)
+        # Close stays in view under the rest, which scrolls both ways once the window is smaller than it.
+        bottom = ttk.Frame(self.window, padding=(12, 8, 12, 12))
+        bottom.pack(side="bottom", fill="x")
+        ttk.Button(bottom, text="Close", command=self.close).pack(side="right")
+        outer = self.page = scroll_whole_window(self.window, padding=(12, 12, 12, 0), before=bottom)
         top = ttk.Frame(outer)
         top.pack(fill="x")
         ttk.Label(top, text="Game:").pack(side="left")
@@ -287,9 +313,7 @@ class PictureStudio:
 
         self.body = ttk.Frame(outer)
         self.body.pack(fill="both", expand=True, pady=(8, 0))
-        bottom = ttk.Frame(outer)
-        bottom.pack(fill="x", pady=(8, 0))
-        ttk.Button(bottom, text="Close", command=self.close).pack(side="right")
+        bottom.lift()                           # Tab reaches Close last, as before
 
     def close(self) -> None:
         global _open_window
@@ -392,7 +416,7 @@ class PictureStudio:
                 problems.append(self.renderer.problem)
         self.grey_hair = grey_hair_patched(folders) if game == 1 else None
         save = (f"{self.folder_var.get()}, {self.slot_var.get()}." if self.current_slot() is not None
-                else "No save of this game was found in Documents\\LDW.")
+                else "No save of this game was found in Documents\\LDW or in a chosen save folder's LDW.")
         self.status_var.set(" ".join(x for x in (save, " ".join(problems)) if x))
         self._refresh()
 
@@ -490,7 +514,7 @@ class PictureStudio:
         self.save_tree.heading("what", text="Kind")
         self.save_tree.column("#0", width=380)
         self.save_tree.column("what", width=90, stretch=False)
-        scroll = ttk.Scrollbar(left, orient="vertical", command=self.save_tree.yview)
+        scroll = scroll_both.AlwaysScrollbar(left, orient="vertical", command=self.save_tree.yview)
         self.save_tree.configure(yscrollcommand=scroll.set)
         scroll.pack(side="right", fill="y")
         self.save_tree.pack(side="left", fill="both", expand=True)

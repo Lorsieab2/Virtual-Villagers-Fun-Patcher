@@ -94,8 +94,8 @@
           area field the walk picker 0x477B90 reads: cell >> 4 & 0x7FF), so a walk never aims at a spot the game
           has not drawn;
         a meal, at the encampment: the believers' eating look (0x457D30: animation 0x6F, gestures) and its payoff
-        0x57 done by the game's own routines (THE MEAL EATS THE ISLAND'S FOOD: one food off the village's store, as a
-        believer's meal, pending the owner's answer), often shared with one or two Heathens at the camp (SHARED MEALS);
+        0x57's health point by the game's own routine (THE MEAL: never any food: the owner, 2026-12-12, "Heathen
+        meals = 0 food"), often shared with one or two Heathens at the camp (SHARED MEALS);
         devotion at the mud hut: the believers' praising pose (gesture 0x1E of animation 0x10, as 0x4598A0's) on the walkable ground
         in front of the hovel (2176..2271 x 1576..1599, the Memorial Actions at the Heathen Hovel row's points);
         Devotion practised.
@@ -188,9 +188,18 @@
       there is one) or a meal -- look-only, Heathens only, the puzzle Chief never (section 6 below).  Each gathering
       and each elder's story is one compact record in the Births and Conceptions log (THE TRIBE'S LOG, section 6).
 
-   LOGGED ELSEWHERE.  Apart from THE TRIBE'S LOG, nothing here writes a log: a Heathen's skills, health and sickness
-   go in the Cause of Death companion's "Daily changes" record, as a believer's do
-   (native/vvfp_cause_of_death/cod_daily.inc).
+   7. FAMILIES (the owner, 2026-12-12): an adult sometimes calls their partner and children together at the camp
+      (FAMILY TIME), and a child sometimes goes along with a parent to a job's place, watches and slowly learns that
+      skill (CHILDREN LEARN FROM ADULTS) -- look-only but for the child's own skill, Heathens only, logged (section 7
+      below).
+
+   8. MOURNING AND RESTING PLACES (the owner, 2026-12-12): a dead Heathen's partner, children and parents (adults)
+      each mourn them once at the Shrine to the Ancestors over the next game day; any adult now and then relaxes at
+      the camp, alone or with family ("Anyone, now and then") -- look-only, Heathens only, logged (section 8 below).
+
+   LOGGED ELSEWHERE.  Apart from THE TRIBE'S LOG (families', mourning and resting records included), nothing here
+   writes a log: a Heathen's skills, health and sickness go in the Cause of Death companion's "Daily changes"
+   record, as a believer's do (native/vvfp_cause_of_death/cod_daily.inc).
    Nothing depends on a Heathen's sex.
 
    SAFETY.  Eight splices (0x46F0BA, 8 bytes; the carry setter's two listener calls 0x466434 and 0x466464, 5 each,
@@ -223,6 +232,14 @@
 #define R_SEX 0x1B90u            /* 1 a woman (the partner search 0x470A10 tests it) */
 #define R_NAME 0x1B9Cu
 #define R_NAME_CAP 0x19u
+#define R_HEAD 0x1BB8u           /* a parent is known by name, head and body (Heathen Aging's kin()) */
+#define R_BODY 0x1BBCu
+#define R_FATHER_NAME 0x1BC0u
+#define R_MOTHER_NAME 0x1BD9u
+#define R_FATHER_HEAD 0x1BF4u
+#define R_FATHER_BODY 0x1BF8u
+#define R_MOTHER_HEAD 0x1BFCu
+#define R_MOTHER_BODY 0x1C00u
 #define R_HEALTH 0x1C40u
 #define R_SICK 0x1C48u
 #define R_PREGNANT 0x1C4Cu
@@ -721,8 +738,8 @@ enum {
     /* the owner's rules of 2026-12-05 (Part 2 of the follow-up to PR #926) */
     L_HUT, L_MUD_HUT_FIX, L_TOTEM_FIX, L_CHALKBOARD, L_EMBRACE, L_WAIT_EMBRACE, L_STORY, L_LISTEN, L_CHANT,
     L_DEVOUR, L_HEATHEN_BATH, L_POOL_PARTY,
-    /* the owner, 2026-12-12: the Chief's gatherings (THE TRIBE GATHERS) */
-    L_GATHER
+    /* the owner, 2026-12-12: the Chief's gatherings (THE TRIBE GATHERS), family time and learning (section 7) */
+    L_GATHER, L_FAMILY, L_LEARN, L_MOURN, L_REST
 };
 
 /* THE LABELS (the owner, 2026-12-04: "heathens doig jobs should preferably have the same labels as villagers doing
@@ -857,6 +874,14 @@ static const char *label(int which) {
         return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.love_look_at", "Looking at the love shack", R_DOING_CAP);
     case L_GATHER:                                        /* the believers have no gathering of their own */
         return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.gather", "Gathering the tribe", R_DOING_CAP);
+    case L_FAMILY:                                        /* nor a family time, nor a child learning (section 7) */
+        return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.family", "Time with the family", R_DOING_CAP);
+    case L_LEARN:
+        return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.learn", "Learning", R_DOING_CAP);
+    case L_MOURN:                                         /* section 8 */
+        return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.mourn", "Mourning", R_DOING_CAP);
+    case L_REST:
+        return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.rest", "Resting at their family's place", R_DOING_CAP);
     default: return vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.statue_look", "Looking at the unfinished statue", R_DOING_CAP);
     }
 }
@@ -868,16 +893,19 @@ static const char *label(int which) {
    Kalani", "Telling a story to Mele", "Praising Kalani".  The action words always come whole; a long name is cut to
    what fits LABEL_LONGEST (the longest Details text the game writes itself), and with no room left for a letter of
    the name the label is the action words alone. */
-enum { JOIN_WITH, JOIN_TO, JOIN_NONE };
+enum { JOIN_WITH, JOIN_TO, JOIN_NONE, JOIN_FROM };
 
-static const char *social_label(int id, int join, const unsigned char *partner) {
+/* `words`, the joiner and the partner's name, cut to LABEL_LONGEST (the name left out when it does not fit). */
+static const char *join_label(const char *words, int join, const unsigned char *partner) {
     static char out[R_DOING_CAP];
-    const char *words = stock_text(id), *joiner = "";
+    const char *joiner = "";
     unsigned int n = 0, mark, k;
     if (join == JOIN_WITH) {
         joiner = vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.with", "with", R_DOING_CAP);
     } else if (join == JOIN_TO) {
         joiner = vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.to", "to", R_DOING_CAP);
+    } else if (join == JOIN_FROM) {
+        joiner = vvfp_tr("vvfp.heathen_life/vvfp_heathen_life.label.from", "from", R_DOING_CAP);
     }
     for (k = 0; words != NULL && words[k] != '\0' && n < LABEL_LONGEST; ++k) {
         out[n++] = words[k];
@@ -899,6 +927,10 @@ static const char *social_label(int id, int join, const unsigned char *partner) 
     }
     out[n] = '\0';
     return out;
+}
+
+static const char *social_label(int id, int join, const unsigned char *partner) {
+    return join_label(stock_text(id), join, partner);
 }
 
 /* The talk's seven texts (0x4598A0: rand(7) picks one; the eighth case, never drawn, is "Praising") and the word
@@ -1134,17 +1166,17 @@ static void look_visit(unsigned char *record, int going, int going_text, int are
     start(record);
 }
 
-/* THE MEAL EATS THE ISLAND'S FOOD (the owner, 2026-12-12: shared meals with "the island's food, the game's way",
-   not a camp store of their own).  The believers' meal 0x457D30 ends with its payoff step 0x57, which the work
+/* THE MEAL (the owner, 2026-12-12: shared meals "the game's way", not a camp store of their own; and "Heathen
+   meals = 0 food", "Everything heathens do never takes any resource").  The believers' meal 0x457D30 ends with its payoff step 0x57, which the work
    dispatcher 0x46CE60 runs (its jump table 0x46DEB0, case 0x57 at 0x46CEF6): nothing at all at 100 health or with
    the food store at 0 or below (0x46CEFC, 0x46CF09); else on rand(100) < 50 one point of health (0x4758F0(1, -1)
    on the record's +0x1C34) and the Meals statistic (0x44EF60(0x59) on 0x520F68), then one food off the store
-   (0x41EB40(-1) on 0x51D34C).  A Heathen's meal does the same, by the game's own two routines, as the meal is
-   queued -- except the statistic (Heathens never count in statistics) and the roll, drawn from this companion's
-   own generator (the game's rand is never drawn more often).  Never for a puzzle Heathen (they never reach here).
-   MEAL_FOOD is the food one Heathen meal takes: 1 = a believer's meal, pending the owner's answer (0 makes meals
-   free). */
-#define MEAL_FOOD 1
+   (0x41EB40(-1) on 0x51D34C).  A Heathen's meal gives the same health point, by the game's own routine, as the
+   meal is queued -- never the food (no Heathen action takes any of the village's resources), never the statistic
+   (Heathens never count in statistics), and the roll drawn from this companion's own generator (the game's rand is
+   never drawn more often).  Never for a puzzle Heathen (they never reach here).
+   MEAL_FOOD is the food one Heathen meal takes -- 0: the owner, 2026-12-12: "Heathen meals = 0 food". */
+#define MEAL_FOOD 0
 static void eat(unsigned char *record) {
     if (i32(record, R_HEALTH) >= 100 || *(const volatile int *)(UINT_PTR)G_FOOD <= 0) {
         return;
@@ -1225,11 +1257,16 @@ static int building_area(int site) {
     return area;
 }
 
+/* The record the action being started now planned a practice for, else NULL: a child learns only from the outing
+   that practices a skill, never from a later unrelated one before the next life unit (Codex, PR #1011). */
+static unsigned char *g_planned_now;
+
 static void plan_practice(unsigned char *record, int which) {
     int index = rec_index(record);
     if (index >= 0) {
         g_practice[index] = which + 1;
         g_practice_who[index] = identity(record);
+        g_planned_now = record;
     }
 }
 
@@ -2372,7 +2409,8 @@ static int training(const unsigned char *record) {
 enum { ACT_NONE, ACT_NONI, ACT_CROPS, ACT_FISH, ACT_POOLS, ACT_STATUE, ACT_LAB, ACT_LOVE, ACT_CLOTHING, ACT_MEAL,
        ACT_MUD_HUT, ACT_CHAT, ACT_BUILD, ACT_LEISURE, ACT_TRAINING = ACT_LEISURE + LEISURE_COUNT,
        ACT_FIND, ACT_NURSERY, ACT_SWIM, ACT_MEDICINE, ACT_EXERCISE, ACT_CHALKBOARD, ACT_EMBRACE, ACT_STORY,
-       ACT_LISTEN, ACT_TOTEM, ACT_PARTY, ACT_ELDER_STORY, ACT_GATHERING, ACT_COUNT };
+       ACT_LISTEN, ACT_TOTEM, ACT_PARTY, ACT_ELDER_STORY, ACT_GATHERING, ACT_FAMILY, ACT_LEARN, ACT_MOURN, ACT_REST,
+       ACT_COUNT };
 
 static int g_option_away_max, g_option_same_max, g_option_cooldown, g_option_out_percent;
 
@@ -2840,15 +2878,15 @@ static int pool_party(int *room) {
               poses (0x4575D0: the talking pose or pose 0x24), labeled "Dancing with <the Chief>";
      a story  told by the eldest free retired elder at the camp if there is one, else by the Chief (STORYTELLING
               ELDERS' looks), children listening too;
-     a meal   each with the believers' eating look (0x457D30, its payoff by eat(): one food each off the store,
-              as a believer's meal), labeled "Eating with <the Chief>".
+     a meal   each with the believers' eating look (0x457D30, its health point by eat(), never any food),
+              labeled "Eating with <the Chief>".
    The guests are free Heathens in their camp wander (adults; for a story children too), at random, at most
    GATHER_MAX and a quarter of the tribe's ordinary Heathens (at least 2) -- an elder telling the story is one of
    them (Codex, #1005).  The Chief first stands and calls (the
    talk's four-field gesture, "Gathering the tribe"), then each guest walks to a spot in a ring around the Chief (the
    nearest reachable one) and joins in.  Everything happens at the camp, so nobody counts as out (THE TIME OUT); every
-   step is a walk, pose, gesture, sound stop or text, never a skill check, payoff, carry or drop (a meal's food and
-   health are eat()'s, as the meal is queued).  A story's teller who
+   step is a walk, pose, gesture, sound stop or text, never a skill check, payoff, carry or drop (a meal's health
+   point is eat()'s, as the meal is queued).  A story's teller who
    is not retired practises Parenting, as any story; nothing else is practised.  Never a believer (ONLY HEATHENS
    TOGETHER); never while it rains (the picker gives the stock AI then).
    THE TRIBE'S LOG (the owner, 2026-12-06: "everything is important and must be logged", even what the believers'
@@ -2866,7 +2904,7 @@ static int pool_party(int *room) {
    lives as before. */
 #define GROUP_STORY_MAX 3
 #define GATHER_MAX 6
-#define GATHER_MIN 60                                  /* the pace (6 to 12 hours): pending the owner's answer */
+#define GATHER_MIN 60                                  /* the pace (6 to 12 hours): the owner, 2026-12-12: OK */
 #define GATHER_SPAN 61
 #define HL_KIND_GATHERING 27                          /* village_change_log.h VV_KIND_GATHERING: "Tribe gathering" */
 #define HL_KIND_STORY 28                              /* VV_KIND_STORY: "Story told" */
@@ -3061,8 +3099,7 @@ static int gathering_due(int index, const unsigned char *record) {
 /* SHARED MEALS (the owner, 2026-12-12, gap 3A): a Heathen's meal at the camp is shared on SHARE_MEAL picks in 100,
    when one or two free adult Heathens are at the camp: the Heathen eats where they stand ("Eating with <the first
    guest>") and each guest walks up beside them (the ring, as a gathering) and eats ("Eating with <the Heathen>"),
-   each meal the believers' own with its payoff by eat() -- one food each off the village's store, as a believer's
-   meal.  With nobody free, or on the other picks, the meal is eaten alone (look_meal).  1 when shared. */
+   each meal the believers' own with its health point by eat() and never any food.  With nobody free, or on the other picks, the meal is eaten alone (look_meal).  1 when shared. */
 #define SHARE_MEAL 50
 #define SHARE_MEAL_GUESTS 2
 static int shared_meal(unsigned char *record) {
@@ -3181,6 +3218,344 @@ static int gather(unsigned char *leader, int index) {
     }
     log_who(lines, "  Joined: ", guests, n);
     log_tribe(HL_KIND_GATHERING, lines);
+    return 1;
+}
+
+/* ---- section 7: family time, and children learning from adults ------------------------------------------
+
+   FAMILY TIME (the owner, 2026-12-12; docs/wip/heathen-tribe-plan.md gap 1).  An adult Heathen at the camp
+   sometimes calls their family together, as one of their show actions at the camp: their partner (Heathen Aging's
+   couples, VvfpHeathenAgingCoupleOf) and their children from FAMILY_CHILD_MIN (2 years: Heathen Aging nurses the
+   babies until then) until grown -- this Heathen's own or the partner's, by the child's parent fields (name, head
+   and body, as Heathen Aging's kin() reads them) -- each a free ordinary Heathen in their camp wander; at most
+   FAMILY_MAX come, and at least one must.  The parent stays where they stand and talks (the storyteller's
+   gestures); each one comes to a spot in a ring around them and listens and answers (a child with the believer
+   children's listening poses, an adult with the chat partner's), all labeled "Time with the family".  At the camp,
+   so nobody counts as out.
+   CHILDREN LEARN FROM ADULTS (gap 2).  When an ordinary adult Heathen goes out to a job's place (a show action that
+   practises a skill, away from the camp), one of their own children at the camp (as above) comes along on
+   LEARN_PERCENT of those picks, while the time out allows two more away: the child walks to the same place
+   ("Learning from <parent>"), watches with the believer children's listening poses, and walks back to the camp.
+   At the child's next unit, on 1 in LEARN_ODDS, the child practises that skill by the believers' own rule
+   (practise(), as an adult's practice, section 1): a slow start that the Daily changes record shows like any
+   skill change.  A child never goes to a job's place on their own.
+   Both are look-only (walks, poses, gestures, texts; the only change is the child's own skill float), Heathens only,
+   never a puzzle Heathen.
+   THE FAMILY'S LOG (the owner, 2026-12-06: everything is logged), as THE TRIBE'S LOG:
+       Family time                             Learned from a parent
+         Faction: Heathen                        Faction: Heathen
+         With: Mele                              Child: Kai
+         Joined: Ana, Kai                        Parent: Mele
+         Changed by: Heathen Tribe ...           Skill: Farming
+                                                 Changed by: Heathen Tribe Expansion and Evolution */
+#define FAMILY_MAX 6
+#define FAMILY_CHILD_MIN 40                               /* 2 years (ADULT 280 is 14) */
+#define LEARN_PERCENT 25
+#define LEARN_ODDS 3
+#define HL_KIND_FAMILY 29                                 /* village_change_log.h VV_KIND_FAMILY: "Family time" */
+#define HL_KIND_LEARNED 30                                /* VV_KIND_LEARNED: "Learned from a parent" */
+
+static const char *const SKILL_WORD[6] = { "Farming", "Parenting", "Healing", "Research", "Building", "Devotion" };
+
+static int named_parent(const unsigned char *child, unsigned int name, unsigned int head, unsigned int body,
+                        const unsigned char *parent) {
+    return parent[R_NAME] != 0 && strncmp((const char *)(child + name), (const char *)(parent + R_NAME), R_NAME_CAP) == 0
+        && i32(child, head) == i32(parent, R_HEAD) && i32(child, body) == i32(parent, R_BODY);
+}
+
+/* `parent` is one of `child`'s recorded parents (a same-sex couple's child may hold either in either field). */
+static int parent_of(const unsigned char *parent, const unsigned char *child) {
+    return named_parent(child, R_FATHER_NAME, R_FATHER_HEAD, R_FATHER_BODY, parent)
+        || named_parent(child, R_MOTHER_NAME, R_MOTHER_HEAD, R_MOTHER_BODY, parent);
+}
+
+/* The living partner of the Heathen in record `index` (Heathen Aging's couples), or NULL. */
+static unsigned char *partner_of(int index) {
+    HMODULE aging = GetModuleHandleA(HE_AGING_DLL);
+    he_couple_of_fn couple = aging != NULL ? (he_couple_of_fn)(void *)GetProcAddress(aging, HE_AGING_COUPLE_EXPORT) : NULL;
+    int at = couple != NULL ? couple(index) : -1;
+    return at >= 0 && at < (int)g_slots ? rec_at(at) : NULL;
+}
+
+/* A free ordinary Heathen in their camp wander. */
+static int at_camp_free(int i, const unsigned char *r) {
+    return i >= 0 && free_heathen(i, r) && ordinary(r) && i32(r, R_BEHAVIOUR) == CAMP_WANDER && g_flavour_item[i] == 0;
+}
+
+static int family_child(const unsigned char *r) {
+    int age = i32(r, R_AGE);
+    return age >= FAMILY_CHILD_MIN && age < ADULT;
+}
+
+/* The family at the camp: the partner first (an adult), then the children of either. */
+static int family_at_camp(const unsigned char *parent, int index, unsigned char **out, int max) {
+    unsigned char *partner = partner_of(index);
+    int n = 0, i;
+    if (partner != NULL && i32(partner, R_AGE) >= ADULT && at_camp_free(rec_index(partner), partner)) {
+        out[n++] = partner;
+    }
+    for (i = 0; i < (int)g_slots && n < max; ++i) {
+        unsigned char *r = rec_at(i);
+        if (r != parent && r != partner && family_child(r) && at_camp_free(i, r)
+            && (parent_of(parent, r) || (partner != NULL && parent_of(partner, r)))) {
+            out[n++] = r;
+        }
+    }
+    return n;
+}
+
+/* FAMILY TIME: 1 when queued. */
+static int family_time(unsigned char *parent) {
+    unsigned char *family[FAMILY_MAX];
+    char lines[LOG_CAP];
+    int index = rec_index(parent), n, k, spot[2], x, y, gx, gy;
+    int *at;
+    if (index < 0 || (n = family_at_camp(parent, index, family, FAMILY_MAX)) == 0) {
+        return 0;
+    }
+    at = ((position_fn)(UINT_PTR)G_POSITION)(parent, NULL, spot);
+    x = at[0];
+    y = at[1];
+    for (k = 0; k < n; ++k) {
+        begin(family[k], L_FAMILY);
+        ring_spot(family[k], x, y, k, n, &gx, &gy);
+        walk_point(family[k], gx, gy, 150);
+        listen_steps(family[k]);
+        start(family[k]);
+        went_out(family[k], ACT_FAMILY, 0);
+    }
+    begin(parent, L_FAMILY);
+    wait_for(parent, 4);                                  /* the family walks up */
+    teller_steps(parent);
+    start(parent);
+    log_begin(lines);
+    log_who(lines, "  With: ", &parent, 1);
+    log_who(lines, "  Joined: ", family, n);
+    log_tribe(HL_KIND_FAMILY, lines);
+    return 1;
+}
+
+/* CHILDREN LEARN FROM ADULTS: one of the parent's own children at the camp comes along to `area`, where the parent
+   practises `skill`. */
+static void take_child(unsigned char *parent, int area, int skill) {
+    unsigned char *child = NULL;
+    char lines[LOG_CAP];
+    int i, count = 0, tribe, away, same;
+    if (skill < 0 || skill > 5) {
+        return;
+    }
+    for (i = 0; i < (int)g_slots; ++i) {                 /* no roll at all without a child at the camp */
+        unsigned char *r = rec_at(i);
+        if (family_child(r) && at_camp_free(i, r) && parent_of(parent, r) && rnd(++count) == 0) {
+            child = r;
+        }
+    }
+    if (child == NULL || rnd(100) >= LEARN_PERCENT) {
+        return;
+    }
+    tally(&tribe, &away, &same, ACT_LEARN);
+    if (away + 2 > away_cap(tribe)) {
+        return;                                           /* the parent and the child would be too many out */
+    }
+    begin_with(child, join_label(label(L_LEARN), JOIN_FROM, parent));
+    walk_area(child, area, 150);
+    listen_steps(child);
+    then(child, L_BACK);
+    walk_area(child, A_CAMP, 0x64);
+    start(child);
+    went_out(child, ACT_LEARN, 1);
+    plan_practice(child, skill);
+    log_begin(lines);
+    log_who(lines, "  Child: ", &child, 1);
+    log_who(lines, "  Parent: ", &parent, 1);
+    log_add(lines, "  Skill: ");
+    log_add(lines, SKILL_WORD[skill]);
+    log_add(lines, "\n");
+    log_tribe(HL_KIND_LEARNED, lines);
+}
+
+/* ---- section 8: mourning at the Shrine, and the families' resting places ----------------------------------
+
+   MOURNING (the owner, 2026-12-12; docs/wip/heathen-tribe-plan.md gap 6).  When a Heathen dies, Heathen Aging tells
+   this companion as it makes the death (VvfpHeathenLifeDied, heathen_evo.h, before the partner is forgotten): their
+   partner, their children and their parents -- each a living ordinary ADULT Heathen (the age rules: honoring the
+   dead is an adult's, as the believers' chooser 0x46B0F0) -- will mourn them once over the next game day
+   (MOURN_UNITS of the mourner's own units).  At each of a mourner's picks then, on MOURN_PERCENT, while the time out
+   allows one more away, they walk to the Shrine to the Ancestors -- the ground in front of the mud hut, where the
+   Heathens' graves are kept ("VVFP Heathen Mausoleum.dll") -- and stand in the believers' praising pose (as
+   look_devotion), labeled "Mourning <name>", then walk back to the camp.  Once each, so its log record is never
+   written twice.  Nothing is practised.
+   FAMILY RESTING PLACES (gap 4A; no new art: New Believers has no night or sleeping to follow, so the family's place
+   is used when they relax at the camp).  Each family -- a couple, or one adult -- has its own place, one of the
+   REST_SPOTS camp cells (the camp's own walk area 0x39 cells on the walk map, spread around the fire), the same for
+   both partners (by the lower identity of the two).  Any adult who does not dislike relaxing, alone or with family
+   (the owner, 2026-12-12: "Anyone, now and then"), now and then rests there -- offered on one camp pick in
+   REST_EVERY of each Heathen's, by a count, not a roll, so it is well under the other leisure choices and the
+   picks' random draws stay as they were
+   (the believers' relaxing gestures, 0x459790: "Resting at their family's place"), and each of their family at the
+   camp (FAMILY TIME's) comes to rest beside them on REST_JOIN_PERCENT.
+   THE LOG: each mourning is one "Mourned" record (Faction, Mourner, For); a rest that family joined, a "Family time"
+   record with "Where: their family's resting place" (a rest alone is everyday leisure, as the believers'). */
+#define MOURN_MAX 32
+#define MOURN_UNITS 240                                   /* a game day: 24 hours of HE_UNITS_PER_HOUR */
+#define MOURN_PERCENT 34
+#define REST_SPOTS 8
+#define REST_JOIN_PERCENT 50
+#define REST_EVERY 6                                      /* the rest is offered on 1 camp pick in 6 */
+
+static unsigned char g_rest_turn[256];
+
+static int rest_turn(int index) {                         /* 1 on every REST_EVERY-th camp pick of this Heathen */
+    if (index < 0 || index >= 256) {
+        return 0;
+    }
+    g_rest_turn[index] = (unsigned char)((g_rest_turn[index] + 1u) % REST_EVERY);
+    return g_rest_turn[index] == 0;
+}
+#define HL_KIND_MOURNED 31                                /* village_change_log.h VV_KIND_MOURNED: "Mourned" */
+
+static struct { unsigned int who; int index, until; char dead[R_NAME_CAP + 1]; } g_mourn[MOURN_MAX];
+static const short REST_SPOT[REST_SPOTS][2] = {
+    { 1884, 1604 }, { 1900, 1620 }, { 1924, 1644 }, { 1956, 1644 },
+    { 1988, 1636 }, { 2028, 1628 }, { 2084, 1604 }, { 2076, 1580 }
+};
+
+/* `words` and a name, cut to LABEL_LONGEST. */
+static const char *name_label(const char *words, const char *name) {
+    static char out[R_DOING_CAP];
+    unsigned int n = 0, k;
+    for (k = 0; words[k] != '\0' && n < LABEL_LONGEST; ++k) {
+        out[n++] = words[k];
+    }
+    if (name[0] != '\0' && n + 1u < LABEL_LONGEST) {
+        out[n++] = ' ';
+        for (k = 0; name[k] != '\0' && n < LABEL_LONGEST; ++k) {
+            out[n++] = name[k];
+        }
+    }
+    out[n] = '\0';
+    return out;
+}
+
+static int mourning_open(int k) {
+    int i = g_mourn[k].index;
+    return g_mourn[k].who != 0u && i >= 0 && i < (int)g_slots && i < 256 && identity(rec_at(i)) == g_mourn[k].who
+        && g_units[i] < g_mourn[k].until;
+}
+
+static void mourner_add(int i, const char *dead) {
+    unsigned char *r;
+    int k, at = -1;
+    if (i < 0 || i >= (int)g_slots || i >= 256) {
+        return;
+    }
+    r = rec_at(i);
+    if (!living(r) || !heathen(r) || !ordinary(r) || i32(r, R_AGE) < ADULT) {
+        return;
+    }
+    for (k = 0; k < MOURN_MAX && at < 0; ++k) {
+        if (!mourning_open(k)) {
+            at = k;
+        }
+    }
+    if (at < 0) {
+        at = rnd(MOURN_MAX);                              /* thirty-two griefs at once: one gives way */
+    }
+    g_mourn[at].who = identity(r);
+    g_mourn[at].index = i;
+    g_mourn[at].until = g_units[i] + MOURN_UNITS;
+    memcpy(g_mourn[at].dead, dead, sizeof g_mourn[at].dead);
+}
+
+/* MOURNING: 1 when this Heathen went to mourn. */
+static int mourn(unsigned char *record, int index) {
+    char lines[LOG_CAP];
+    int k, tribe, away, same;
+    for (k = 0; k < MOURN_MAX; ++k) {
+        if (g_mourn[k].index == index && mourning_open(k)) {
+            break;
+        }
+    }
+    if (k == MOURN_MAX || rnd(100) >= MOURN_PERCENT) {
+        return 0;
+    }
+    tally(&tribe, &away, &same, ACT_MOURN);
+    if (away >= away_cap(tribe)) {
+        return 0;
+    }
+    begin_with(record, name_label(label(L_MOURN), g_mourn[k].dead));
+    walk_point(record, 2176 + rnd(96), 1576 + rnd(24), 0x64);
+    gesture(record, 0x1E, 0x10);                          /* the believers' praising pose, as look_devotion */
+    wait_for(record, rnd(4) + 4);
+    gesture(record, 0x1E, 0x10);
+    then(record, L_BACK);
+    walk_area(record, A_CAMP, 0x64);
+    start(record);
+    went_out(record, ACT_MOURN, 1);
+    log_begin(lines);
+    log_who(lines, "  Mourner: ", &record, 1);
+    log_add(lines, "  For: ");
+    log_add(lines, g_mourn[k].dead);
+    log_add(lines, "\n");
+    log_tribe(HL_KIND_MOURNED, lines);
+    g_mourn[k].who = 0u;                                  /* once */
+    return 1;
+}
+
+static void rest_steps(unsigned char *r) {               /* 0x459790's gestures, as look_leisure's relaxing */
+    gesture(r, rnd(20) + 20, 2);
+    if (rnd(2) == 0) {
+        gesture(r, rnd(20) + 20, 9);
+    }
+}
+
+/* FAMILY RESTING PLACES: 1 when queued. */
+static int family_rest(unsigned char *record) {
+    unsigned char *family[FAMILY_MAX], *joined[FAMILY_MAX], *partner;
+    char lines[LOG_CAP];
+    unsigned int key = identity(record);
+    int index = rec_index(record), n, m = 0, k, x, y, gx, gy;
+    if (index < 0) {
+        return 0;
+    }
+    partner = partner_of(index);
+    if (partner != NULL && identity(partner) < key) {
+        key = identity(partner);
+    }
+    x = REST_SPOT[key % REST_SPOTS][0];
+    y = REST_SPOT[key % REST_SPOTS][1];
+    n = family_at_camp(record, index, family, FAMILY_MAX);
+    for (k = 0; k < n; ++k) {
+        if (rnd(100) < REST_JOIN_PERCENT && !prefers(family[k], R_DISLIKES, DISLIKE_RELAX)) {
+            joined[m++] = family[k];
+        }
+    }
+    gx = x;
+    gy = y;
+    rg_reachable_goal(&RG_VV5, record, &gx, &gy);
+    begin(record, L_REST);
+    walk_point(record, gx, gy, 0x64);
+    then(record, L_REST);                                 /* the "there" text, as every look's */
+    rest_steps(record);
+    start(record);
+    for (k = 0; k < m; ++k) {
+        gx = x + 16 * ((k % 3) - 1) + (k < 3 ? 0 : 8);
+        gy = y + (k < 3 ? 16 : -16);
+        rg_reachable_goal(&RG_VV5, joined[k], &gx, &gy);
+        begin(joined[k], L_REST);
+        walk_point(joined[k], gx, gy, 0x64);
+        then(joined[k], L_REST);
+        rest_steps(joined[k]);
+        start(joined[k]);
+        went_out(joined[k], ACT_REST, 0);
+    }
+    if (m > 0) {
+        log_begin(lines);
+        log_who(lines, "  With: ", &record, 1);
+        log_who(lines, "  Joined: ", joined, m);
+        log_add(lines, "  Where: their family's resting place\n");
+        log_tribe(HL_KIND_FAMILY, lines);
+    }
     return 1;
 }
 
@@ -3365,6 +3740,15 @@ static int show(unsigned char *record, int out) {
         if (retired) {
             OFFER(ACT_ELDER_STORY, A_CAMP);               /* STORYTELLING ELDERS */
         }
+        {
+            unsigned char *family[1];
+            if (family_at_camp(record, index, family, 1) > 0) {
+                OFFER(ACT_FAMILY, A_CAMP);                /* FAMILY TIME */
+            }
+        }
+        if (rest_turn(index) && !prefers(record, R_DISLIKES, DISLIKE_RELAX)) {
+            OFFER(ACT_REST, A_CAMP);                      /* FAMILY RESTING PLACES: anyone, now and then */
+        }
         if (!retired) {
             OFFER(ACT_MUD_HUT, A_CAMP);                   /* Devotion practiced: a job's */
         }
@@ -3419,6 +3803,7 @@ static int show(unsigned char *record, int out) {
         && try_embrace(record, index, out)) {
         return 1;                                         /* a Parenting pick, made an embrace (THE EMBRACE) */
     }
+    g_planned_now = NULL;
     switch (act) {
     case ACT_NONI: look_harvest(record, L_NONI_GO, area, 0, 0); plan_practice(record, SKILL_FARMING); break;
     case ACT_CROPS: look_harvest(record, L_CROPS_GO, area, 0, 0); plan_practice(record, SKILL_FARMING); break;
@@ -3459,6 +3844,12 @@ static int show(unsigned char *record, int out) {
             return 0;                                     /* nobody at the camp to listen: the stock Heathen AI */
         }
         break;
+    case ACT_FAMILY:
+        if (!family_time(record)) {
+            return 0;
+        }
+        break;
+    case ACT_REST: (void)family_rest(record); break;
     case ACT_MUD_HUT: look_devotion(record); plan_practice(record, SKILL_DEVOTION); break;
     case ACT_TRAINING: look_training(record, best); plan_practice(record, best); break;
     case ACT_CHAT:
@@ -3470,6 +3861,10 @@ static int show(unsigned char *record, int out) {
         went_out(partner, ACT_CHAT, 0);
         break;
     default: look_leisure(record, act - ACT_LEISURE); break;
+    }
+    if (index >= 0 && area != A_CAMP && g_planned_now == record && g_practice[index] > 0
+        && g_practice_who[index] == identity(record)) {
+        take_child(record, area, g_practice[index] - 1);  /* CHILDREN LEARN FROM ADULTS */
     }
     went_out(record, act, area != A_CAMP);
     return 1;
@@ -3543,6 +3938,9 @@ static int __cdecl pick(unsigned char *record) {
         /* THE TRIBE GATHERS: the Chief's gathering, when due, before anything else of the Chief's. */
         if (chief(index, record) && !retired_elder(index, record) && gathering_due(index, record)
             && gather(record, index)) {
+            return 1;
+        }
+        if (mourn(record, index)) {                       /* MOURNING, over the day after a death */
             return 1;
         }
         if (out && show(record, 1)) {
@@ -3667,8 +4065,8 @@ static void heal(int index, unsigned char *patient) {
    A MORTAL Heathen is an ordinary one (role 0..11) who holds no Chief's or Master's role, real or for show
    (HE_LIFE_HELD); every other Heathen is protected and keeps the life below as before (no starvation, a sick one
    never below the floor, no new sickness for a show role).  A mortal Heathen's unit is the believers' own
-   (0x472C90), reading the village's food store [0x51D34C] and never changing it (only a meal takes food from it, as
-   a believer's meal: THE MEAL EATS THE ISLAND'S FOOD):
+   (0x472C90), reading the village's food store [0x51D34C] and never changing it (nothing a Heathen does takes any
+   of it: THE MEAL):
      low food     0x472D66..0x472D97: at 500 or less, on rand(100) >= 50 (no meal) then rand(100) < 30, one point
                   (cause 1, Starvation);
      no food      0x472DFB..0x472E4B: at 0 or less, on rand(100) <= 75, on the hardest difficulty (+0x17D54 = 2),
@@ -3811,6 +4209,9 @@ static int life_unit(int index, unsigned char *record) {
             practise(record, role_skill(record));
         }
         catch_up_turns(index, record);
+    } else if (record[R_SICK] == 0 && ordinary(record) && g_practice[index] > 0
+               && g_practice_who[index] == identity(record) && rnd(LEARN_ODDS) == 0) {
+        practise(record, g_practice[index] - 1);          /* a child who watched a parent (section 7) */
     }
     g_practice[index] = 0;
     return 0;
@@ -3858,6 +4259,29 @@ int __stdcall VvfpHeathenLifeInstalled(void) {
 
 /* The record index of the Heathen that the Heathen in record `index` embraces now (THE EMBRACE), or -1
    (heathen_evo.h HE_LIFE_EMBRACING_EXPORT: Heathen Aging's births prefer such a pair when one is due). */
+/* heathen_evo.h HE_LIFE_DIED_EXPORT: a Heathen died (Heathen Aging's gone()); `partner` their living partner's record
+   index or -1.  Their partner, children and parents will mourn them (MOURNING, section 8). */
+void __stdcall VvfpHeathenLifeDied(const unsigned char *record, int partner) {
+    char dead[R_NAME_CAP + 1];
+    int i;
+    __try {
+        if (!g_installed || record == NULL) {
+            return;
+        }
+        memcpy(dead, record + R_NAME, R_NAME_CAP);
+        dead[R_NAME_CAP] = '\0';
+        mourner_add(partner, dead);
+        for (i = 0; i < (int)g_slots && i < 256; ++i) {
+            const unsigned char *r = rec_at(i);
+            if (r != record && i != partner && (parent_of(record, r) || parent_of(r, record))) {
+                mourner_add(i, dead);
+            }
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return;
+    }
+}
+
 int __stdcall VvfpHeathenLifeEmbracing(int index) {
     int other = -1;
     __try {

@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import queue
 import struct
 import subprocess
 import sys
@@ -41,8 +42,11 @@ import vv_number_names
 import vv_reconcile
 import vv_reconcile_view
 import vv_save_backup
+import vv_save_folder
+import vv_save_folder_window
 import vv_startup_questions
 import vv_tribe_rename
+import vv_tk_inbox
 import vv_translations
 import vv_translations_window
 import vv_vv2_totem_store
@@ -62,9 +66,10 @@ import vv_patcher_icon
 import vv_unicode_font
 import vv_tool_fonts
 from vv_tree_editor_tools import scrollable_frame
+import scroll_both
 from picture_kit import filter_preview
 from picture_kit import styles as picture_styles
-from vv_scrollbars import fill_or_keep_width, horizontal_bar, page_width, scroll_sideways, scrolled_listbox, shifted
+from vv_scrollbars import horizontal_bar, page_width, scroll_sideways, scrolled_listbox, shifted
 
 # The main window's usual width. Its page needs no more than this (rows wrap or flow), so at it and
 # wider there is no sideways bar; a window made narrower scrolls sideways (the owner, 2026-11-11).
@@ -92,6 +97,11 @@ from vv_fun_patcher import (
     EVENT_REPLACE_OWNERS_DEFAULT,
     EVENT_REPLACE_RANGE,
     set_event_replace_percent,
+    MAX_DIVINE_ENERGY_DEFAULT,
+    MAX_DIVINE_ENERGY_ID,
+    MAX_DIVINE_ENERGY_OWNERS_DEFAULT,
+    MAX_DIVINE_ENERGY_RANGE,
+    set_max_divine_energy,
     RUNTIME_SLIDER_DEFAULT,
     RUNTIME_SLIDER_RANGE,
     RUNTIME_SLIDERS,
@@ -627,6 +637,7 @@ FORMER_VILLAGERS_AGE_ID = "vv5_former_villagers_keep_aging"
 FORMER_SKELETONS_ID = "vv5_former_villager_heathens_leave_skeletons"
 # Max Divine Energy Continues to Increase (New Believers; the owner, 2026-11-25).
 DIVINE_ENERGY_CAP_ID = "vv5_max_divine_energy_increases"
+# Adjustable Max Divine Energy (New Believers; the owner, 2026-12-12) is MAX_DIVINE_ENERGY_ID (vv_fun_patcher).
 # Heathen Masks on the Shrine to the Ancestors and Masks on the Mausoleum's Graves (New Believers; the owner,
 # 2026-12-07).
 GRAVE_MASKS_IDS = ["vv5_shrine_grave_masks", "vv5_mausoleum_grave_masks"]
@@ -801,6 +812,9 @@ DEFAULT_OFF_FUN_PATCH_IDS = frozenset(
     # Max Divine Energy Continues to Increase (New Believers; the owner, 2026-11-25: "owners defaults on only for the
     # divine energy cap"): off here and in Select All, on in Owner's Defaults.
     + [DIVINE_ENERGY_CAP_ID]
+    # Adjustable Max Divine Energy (New Believers; the owner, 2026-12-12: "for owner's defaults = 9999"): off here (the
+    # normal game's 1,000) and in Select All, on in Owner's Defaults with its slider at 9,999.
+    + [MAX_DIVINE_ENERGY_ID]
     # Heathen Masks on the Shrine to the Ancestors and Masks on the Mausoleum's Graves (New Believers; the owner,
     # 2026-12-07: "in owners defaults toggle heathen masks on for shrine to ancestors", and the Mausoleum's toggle
     # too): off here and in Select All, on in Owner's Defaults.
@@ -908,6 +922,8 @@ SELECT_ALL_OFF_FUN_PATCH_IDS = frozenset(
     + [FORMER_VILLAGERS_AGE_ID, FORMER_SKELETONS_ID]
     # Max Divine Energy Continues to Increase: on in Owner's Defaults only (the owner, 2026-11-25).
     + [DIVINE_ENERGY_CAP_ID]
+    # Adjustable Max Divine Energy: on in Owner's Defaults only, at 9,999 (the owner, 2026-12-12).
+    + [MAX_DIVINE_ENERGY_ID]
     # Heathen Masks on the Shrine to the Ancestors and Masks on the Mausoleum's Graves: on in Owner's Defaults only
     # (the owner, 2026-12-07).
     + GRAVE_MASKS_IDS
@@ -1041,6 +1057,15 @@ def saved_event_replace(settings: dict) -> int:
     return value
 
 
+def saved_max_divine_energy(settings: dict) -> int:
+    """Adjustable Max Divine Energy's number a settings file holds: a whole number 1,000 to 9,999 (one out of range goes
+    to its nearest end), else the normal game's 1,000."""
+    value = settings.get("max_divine_energy", MAX_DIVINE_ENERGY_DEFAULT) if isinstance(settings, dict) else None
+    if isinstance(value, bool) or not isinstance(value, int):
+        return MAX_DIVINE_ENERGY_DEFAULT
+    return min(max(value, MAX_DIVINE_ENERGY_RANGE[0]), MAX_DIVINE_ENERGY_RANGE[-1])
+
+
 def saved_meal_multiplier(settings: dict):
     """Hungrier Villagers' multiplier a settings file holds (saved_multiplier; default 2)."""
     return saved_multiplier(settings, "meal_multiplier", MEAL_MULTIPLIER_RANGE, MEAL_MULTIPLIER_DEFAULT)
@@ -1135,7 +1160,8 @@ DIFFICULTY_SLIDERS_BUTTON = "Difficulty Sliders..."
 DIFFICULTY_SLIDERS_INTRO = (
     "Each slider reads -10 to 10: 10 is 10 times, -10 a tenth, -2 half, and 1, in the middle, the normal game. One "
     "number is shared by every game that has its patch, and it is used only while that patch is ticked on the main "
-    "page. Patch again after changing a slider.")
+    "page. Patch again after changing a slider. Adjustable Max Divine Energy is a number instead: the most Divine "
+    "Energy, 1,000 (the normal game) to 9,999.")
 DIFFICULTY_SLIDER_OFF_NOTE = "(its patch is not ticked)"
 # Every line above, and the page's "?" guide, is shown in the player's language (the template rows
 # vvfp.gui/difficulty_sliders.*, scripts/build_patch_text_inventory.py).
@@ -1150,6 +1176,11 @@ def gui_text(english: str, game=None) -> str:
         if shown != english:
             return shown
     return english
+
+
+# The shared scroll-bar module's own words (its question boxes' OK / Cancel and number checks) in the
+# player's language too.
+scroll_both.set_text(lambda _key, english: gui_text(english))
 DIFFICULTY_SLIDERS = (
     ("tech_cost_var", TECH_COST_MULTIPLIER_RANGE, "tech_cost_multiplier", "_tech_cost_multiplier"),
     ("meal_var", MEAL_MULTIPLIER_RANGE, "meal_multiplier", "_hungrier_villagers"),
@@ -1160,7 +1191,12 @@ DIFFICULTY_SLIDERS = (
     # Village Solidarity's strength (the owner's v1.35.97 decision: on this page, 0.1x to 10x); its settings key
     # stays "village_solidarity_strength".
     ("solidarity_var", RUNTIME_SLIDER_RANGE, "village_solidarity_strength", "_village_solidarity"),
-) + tuple((None, RUNTIME_SLIDER_RANGE, f"{slider.key}_multiplier", slider.row_suffix) for slider in RUNTIME_SLIDERS)
+) + tuple((None, RUNTIME_SLIDER_RANGE, f"{slider.key}_multiplier", slider.row_suffix) for slider in RUNTIME_SLIDERS
+          ) + (
+    # Adjustable Max Divine Energy (New Believers; the owner, 2026-12-12: "adjustable max divine energy with slider"): a
+    # whole number, 1,000 to 9,999 (a range, not a multiplier: App._whole_number_box), 1,000 unless moved.
+    ("max_divine_energy_var", MAX_DIVINE_ENERGY_RANGE, "max_divine_energy", "_adjustable_max_divine_energy"),
+)
 
 
 def typed_multiplier(text: str, multipliers):
@@ -1343,7 +1379,9 @@ class VirtualList(ttk.Frame):
         self._offset = 0                                # px scrolled from the top
         self._width = 0
         self._busy = False
-        self.scrollbar = ttk.Scrollbar(self, orient="vertical", command=self.yview)
+        # Always shown, grayed while every row fits (the owner, 2026-12-12). Rows are laid out at the
+        # list's own width, so the page around the list carries the sideways bar.
+        self.scrollbar = scroll_both.AlwaysScrollbar(self, orient="vertical", command=self.yview)
         self.scrollbar.pack(side="right", fill="y")
         self.bind("<Configure>", self._resized)
         # The first rows are drawn once the window is up, not while it is still being built.
@@ -1790,12 +1828,11 @@ class WaitWindow:
         window = tk.Toplevel(parent)
         self._window = window
         window.title(title)
-        window.resizable(False, False)
         # With no on_cancel (the startup splash) the close button does nothing.  With one, the close
         # button and a Cancel button both call it: _run_with_wait decides whether the work may stop.
         window.protocol("WM_DELETE_WINDOW", on_cancel or (lambda: None))
-        frame = ttk.Frame(window, padding=28)
-        frame.pack(fill="both", expand=True)
+        # Both scroll bars always shown, and resizable (the owner, 2026-12-12).
+        frame = scrollable_frame(window, padding=28)
         self._label = ttk.Label(frame, text=message, justify="center")
         self._label.pack()
         self._bar = ttk.Progressbar(frame, mode="indeterminate", length=300)
@@ -1903,6 +1940,34 @@ class WaitWindow:
             self._window.destroy()
         except tk.TclError:
             pass
+
+
+class _CanvasPage:
+    """A list drawn in a canvas of its own inside a window (the last names' rows, the villagers' own
+    rules, the repair questions, the graves): marked for scroll_both.route_wheel, so the wheel over it
+    scrolls it -- up and down, Shift + wheel sideways -- and not the page around it."""
+
+    def __init__(self, canvas: tk.Canvas, page: tk.Widget) -> None:
+        self.canvas = canvas
+        canvas.scroll_both = self
+        page.scroll_both = self
+
+    def scroll(self, event) -> None:
+        units = scroll_both.wheel_units(event)
+        if units and shifted(event):
+            self.canvas.xview_scroll(units, "units")
+        elif units:
+            self.canvas.yview_scroll(units, "units")
+
+
+def _canvas_bars(canvas: tk.Canvas, page: tk.Widget) -> scroll_both.AlwaysScrollbar:
+    """The vertical bar of a canvas list, always shown (the owner, 2026-12-12), and the wheel over the
+    list scrolling it (_CanvasPage). The caller places the bar; horizontal_bar gives the sideways one."""
+    bar = scroll_both.AlwaysScrollbar(canvas.master, orient="vertical", command=canvas.yview)
+    canvas.configure(yscrollcommand=bar.set)
+    _CanvasPage(canvas, page)
+    scroll_both.route_wheel(canvas.winfo_toplevel())
+    return bar
 
 
 def _window_buttons(event) -> None:
@@ -2239,6 +2304,9 @@ class App(tk.Tk):
             # companion.
             self.runtime_slider_vars = {slider.key: tk.DoubleVar(value=RUNTIME_SLIDER_DEFAULT)
                                         for slider in RUNTIME_SLIDERS}
+            # Adjustable Max Divine Energy (New Believers; the owner, 2026-12-12): 1,000 (the normal game) to 9,999,
+            # 1,000 unless moved; on the Difficulty Sliders page, written beside its companion at the next patch.
+            self.max_divine_energy_var = tk.IntVar(value=MAX_DIVINE_ENERGY_DEFAULT)
             # Heathen Tribe Expansion and Evolution's Settings window (New Believers, v1.35.101): the births slider
             # (1 unless moved), the arrivals slider -- a tick "New Heathens arrive" and its number (0 = none: off in
             # Default Patches, on at 1 in Owner's Defaults) -- the show-action percent (25) and "Keep every new
@@ -2314,9 +2382,13 @@ class App(tk.Tk):
     def _run_with_wait(self, message: str, work, cancellable: bool | None = None):
         """Run ``work`` off the main thread while a wait window stays alive.
 
-        ``work`` must not touch Tk.  Every caller therefore reads its Tk
-        variables on the main thread and closes over plain values, because
-        reading a Tk variable from another thread is not safe.
+        ``work`` must not touch Tk, and must hold nothing of a window: every
+        caller reads its Tk variables (and anything made from them, such as
+        _game_folders_for) on the main thread and closes over plain values.
+        A Tk call from another thread can abort the whole patcher (a Tcl
+        panic), and a cancelled read carries on after the window has gone
+        (src/vv_tk_inbox.py).  Its value or its error comes back through a
+        queue, which only this main thread reads.
 
         Pumping the event loop here is what keeps the window painting and the
         progress bar moving, which is the whole point: the same call made
@@ -2351,22 +2423,23 @@ class App(tk.Tk):
         # close handler for the duration and restore it afterwards.
         previous_close = self.protocol("WM_DELETE_WINDOW")
         self.protocol("WM_DELETE_WINDOW", lambda: None)
-        outcome: dict = {}
+        outcome: queue.SimpleQueue = queue.SimpleQueue()
 
-        def run() -> None:
+        def run() -> None:                  # the worker: never touches Tk
             try:
-                outcome["value"] = work()
+                outcome.put(("value", work()))
             except BaseException as exc:  # re-raised on the main thread below
-                outcome["error"] = exc
+                outcome.put(("error", exc))
 
-        worker = threading.Thread(target=run, daemon=True)
-        worker.start()
+        threading.Thread(target=run, daemon=True).start()
+        ended = None
         try:
-            while worker.is_alive() and not state["cancelled"]:
-                self.update()
-                time.sleep(WAIT_POLL_SECONDS)
-            if not state["cancelled"]:
-                worker.join()
+            while ended is None and not state["cancelled"]:
+                try:
+                    ended = outcome.get_nowait()
+                except queue.Empty:
+                    self.update()
+                    time.sleep(WAIT_POLL_SECONDS)
         finally:
             wait.close()
             self.protocol("WM_DELETE_WINDOW", self._close)
@@ -2374,9 +2447,10 @@ class App(tk.Tk):
             if held is not None and held is not self:
                 _regrab(held)               # the dialog that started the work is modal again
             raise WaitCancelled()
-        if "error" in outcome:
-            raise outcome["error"]
-        return outcome["value"]
+        kind, value = ended
+        if kind == "error":
+            raise value
+        return value
 
     def report_callback_exception(self, exc, val, tb) -> None:
         """An error no handler caught, from a button or a "Please wait" worker: shown, never silent (the
@@ -2409,7 +2483,8 @@ class App(tk.Tk):
             borderwidth=0,
             highlightthickness=0,
         )
-        scrollbar = ttk.Scrollbar(
+        # Both bars always shown, grayed while the page fits that way (the owner, 2026-12-12).
+        scrollbar = scroll_both.AlwaysScrollbar(
             viewport,
             orient="vertical",
             command=self.content_canvas.yview,
@@ -2418,7 +2493,7 @@ class App(tk.Tk):
         scrollbar.pack(side="right", fill="y")
         self.content_scrollbar = scrollbar
         self.content_canvas.pack(side="left", fill="both", expand=True)
-        # Content wider than the window keeps its width; this bar (shown only then) reaches the rest.
+        # Content wider than the window keeps its width; this bar reaches the rest.
         self.content_xbar = horizontal_bar(self.content_canvas)
 
         outer = ttk.Frame(self.content_canvas, padding=18)
@@ -2593,6 +2668,8 @@ class App(tk.Tk):
             variable = self.runtime_slider_vars[slider.key]
             variable.trace_add("write", lambda *_args, key=slider.key: self._runtime_slider_changed(key))
             self._runtime_slider_changed(slider.key)    # the saved number, loaded before the window was built
+        self.max_divine_energy_var.trace_add("write", lambda *_args: self._max_divine_energy_changed())
+        self._max_divine_energy_changed()   # the saved number, loaded before the window was built
         # Village Solidarity's strength is on the Difficulty Sliders page (the owner's v1.35.97 decision); what the
         # patch writes follows it however it is moved.
         # (the saved number was set for the patch when the settings were read)
@@ -2985,7 +3062,7 @@ class App(tk.Tk):
     def _build_event_replace(self, box) -> None:
         """The island event replacement chance (the owner, 2026-12-05: "Slider, 50% in OD"): how often each natural
         island event is one of the patcher's new events instead -- More Island Events', the Isola Grand Event
-        Collection's, the Living Event Engine's and the procedural ones -- a slider and a box to type in, 0 to 100
+        Collection's or the Living Event Engine's -- a slider and a box to type in, 0 to 100
         percent in steps of 5, 30 unless moved (Owner's Defaults 50).  One number for every game."""
         group = ttk.Frame(box)
         group.pack(fill="x", pady=(8, 0))
@@ -3628,6 +3705,11 @@ class App(tk.Tk):
             slot_links, "Game Text...", self._game_text_single
         ).pack(side="left", padx=(18, 0))
         self._help_button(slot_links, "game_text").pack(side="left", padx=(3, 0))
+        # Save Folder (the owner, 2026-12-11): where this patched copy saves (src/vv_save_folder_window.py).
+        self._folder_link(
+            slot_links, "Save Folder...", self._save_folder_single
+        ).pack(side="left", padx=(18, 0))
+        self._help_button(slot_links, "save_folder").pack(side="left", padx=(3, 0))
         box = ttk.LabelFrame(tab, text="Each of the five games (their folders on the All 5 Games tab)", padding=10)
         box.pack(fill="x", pady=(10, 0))
         # The save and log links get a grid of their own below: in one row
@@ -3812,6 +3894,35 @@ class App(tk.Tk):
             command=lambda: self._game_text_tool(None),
         ).pack(side="left", padx=(8, 0))
         self._help_button(slot_tools, "game_text").pack(side="left", padx=(2, 0))
+
+    def _save_folder_single(self) -> None:
+        """Save Folder for the copy the One Game tab's game was patched into (the player may pick another)."""
+        exe = None
+        build = self._single_build()
+        if build is not None:
+            try:
+                exe = self._single_output_exe(build)
+            except Exception:  # noqa: BLE001 -- no patched copy found: the player browses to one
+                exe = None
+        vv_save_folder_window.open_save_folder(self, exe, remember=self._remember_save_root)
+
+    def _single_output_exe(self, build) -> Path | None:
+        """The patched copy of `build` in the output folder the window names, when it is there."""
+        root = self.output_root_var.get().strip()
+        if not root:
+            return None
+        folder = Path(root) / f"{build.title} - Modded"
+        name = get_patch_variant(build, self._mode())["output_name"]
+        for candidate in (folder / name, *sorted(Path(root).glob(f"{build.title} - Modded*/{name}"))):
+            if candidate.is_file():
+                return candidate
+        return None
+
+    def _remember_save_root(self, root: Path) -> None:
+        """Remember a picked save root, so the save tools also search its LDW folder."""
+        roots = [*vv_save_folder.remembered_roots(), root]
+        self.save_roots = [str(path) for path in vv_save_folder.remember_roots(roots)]
+        self._save_settings()
 
     def _unicode_font_single(self) -> None:
         """Unicode Font for the game chosen on the One Game tab."""
@@ -4055,6 +4166,8 @@ class App(tk.Tk):
             variable.set(RUNTIME_SLIDER_DEFAULT)
         if hasattr(self, "event_replace_var"):
             self.event_replace_var.set(EVENT_REPLACE_DEFAULT)     # 30% (the owner, 2026-12-05: 50 "in owners defaults only")
+        if hasattr(self, "max_divine_energy_var"):
+            self.max_divine_energy_var.set(MAX_DIVINE_ENERGY_DEFAULT)     # 1,000, the normal game (its row is off)
         # Heathen Tribe Expansion and Evolution's settings as the defaults leave them: no new arrivals (decision 3).
         App._set_heathen_evolution_defaults(self, owners=False)
         App._set_upscaling_fits(self, {})          # Stretch to Screen off in every game: nothing shipped (the filter off)
@@ -4094,6 +4207,9 @@ class App(tk.Tk):
         # The 0.1x-10x sliders at 1, the normal game (their rows are ticked there; the owner, 2026-11-17).
         for variable in getattr(self, "runtime_slider_vars", {}).values():
             variable.set(RUNTIME_SLIDER_DEFAULT)
+        # Adjustable Max Divine Energy (ticked there) at 9,999 (the owner, 2026-12-12: "for owner's defaults = 9999").
+        if hasattr(self, "max_divine_energy_var"):
+            self.max_divine_energy_var.set(MAX_DIVINE_ENERGY_OWNERS_DEFAULT)
         # Heathen Tribe Expansion and Evolution (ticked there): births 1x, new arrivals 1x (decision 3).
         App._set_heathen_evolution_defaults(self, owners=True)
         # Sharp Full Screen Picture (AI 4K Filter) is ticked here (the owner, 2026-12-09: "turn it on at 50% strength
@@ -4330,6 +4446,10 @@ class App(tk.Tk):
         self.game_mechanics_exes = ({str(k): v for k, v in saved_exes.items() if isinstance(v, str)}
                                     if isinstance(saved_exes, dict) else {})
         self.game_mechanics_minimum = data.get("game_mechanics_minimum") is True   # Game Mechanics' Minimum Detail
+        # The save roots picked in the Save Folder window: the save tools search their LDW folders too.
+        saved_roots = data.get("save_roots", [])
+        self.save_roots = [str(path) for path in vv_save_folder.remember_roots(
+            [root for root in saved_roots if isinstance(root, str)] if isinstance(saved_roots, list) else [])]
         # Translations: the language each game uses (vv_translations_window; a file name, "" for English).
         saved_translations = data.get(vv_translations_window.SETTINGS_KEY, {})
         self.translation_choices = saved_translations if isinstance(saved_translations, dict) else {}
@@ -4352,6 +4472,8 @@ class App(tk.Tk):
             self.event_replace_var.set(saved_event_replace(data))
         for key, variable in getattr(self, "runtime_slider_vars", {}).items():
             variable.set(saved_runtime_slider_multiplier(data, key))
+        if hasattr(self, "max_divine_energy_var"):
+            self.max_divine_energy_var.set(saved_max_divine_energy(data))
         if hasattr(self, "heathen_births_var"):
             births, arrivals, show, blue = saved_heathen_evolution(data)
             self.heathen_births_var.set(births)
@@ -4440,6 +4562,7 @@ class App(tk.Tk):
             "event_replace_percent": (App._event_replace(self) if hasattr(self, "event_replace_var")
                                       else EVENT_REPLACE_DEFAULT),
             **{f"{slider.key}_multiplier": App._runtime_slider_number(self, slider.key) for slider in RUNTIME_SLIDERS},
+            "max_divine_energy": App._max_divine_energy(self),
             # Heathen Tribe Expansion and Evolution's Settings window (arrivals 0: none).
             "heathen_tribe_births_multiplier": App._heathen_births(self),
             "heathen_arrivals_multiplier": App._heathen_arrivals(self),
@@ -4470,6 +4593,7 @@ class App(tk.Tk):
             "tree_style": self.tree_style,
             "game_mechanics_exes": self.game_mechanics_exes,
             "game_mechanics_minimum": getattr(self, "game_mechanics_minimum", False) is True,
+            "save_roots": list(getattr(self, "save_roots", [])),
             vv_translations_window.SETTINGS_KEY: getattr(self, "translation_choices", {}),
             "all_game_folders": {
                 build.id: self.all_folder_vars[build.id].get().strip()
@@ -4546,6 +4670,19 @@ class App(tk.Tk):
         """A 0.1x-10x slider's number, kept within 0.1 to 10."""
         return App._slider_number(getattr(self, "runtime_slider_vars", {}).get(key), RUNTIME_SLIDER_RANGE,
                                   RUNTIME_SLIDER_DEFAULT)
+
+    def _max_divine_energy(self) -> int:
+        """Adjustable Max Divine Energy's number: the slider's, kept a whole number within 1,000 to 9,999."""
+        try:
+            value = int(self.max_divine_energy_var.get())
+        except (AttributeError, tk.TclError, ValueError):
+            return MAX_DIVINE_ENERGY_DEFAULT
+        return min(max(value, MAX_DIVINE_ENERGY_RANGE[0]), MAX_DIVINE_ENERGY_RANGE[-1])
+
+    def _max_divine_energy_changed(self) -> int:
+        """The Adjustable Max Divine Energy slider (or its box, the settings, Defaults, Owner's Defaults): its number for
+        the next patch (vv_fun_patcher.set_max_divine_energy)."""
+        return set_max_divine_energy(App._max_divine_energy(self))
 
     def _runtime_slider_changed(self, key: str) -> None:
         """A 0.1x-10x slider moved: the next patch writes its number beside its companion."""
@@ -4982,7 +5119,10 @@ class App(tk.Tk):
     def _multiplier_slider(self, parent, label: str, variable, multipliers, help_key: str):
         """One multiplier setting kept whole on its line: its label, its slider (a logarithmic track of
         SLIDER_STEPS steps; moving it sets the number and saves), its type-in box and its "?".  Returns the slider
-        and the box."""
+        and the box.  A whole-number setting (`multipliers` a range: Adjustable Max Divine Energy) gets a plain slider
+        and box instead (_whole_number_setting)."""
+        if isinstance(multipliers, range):
+            return self._whole_number_setting(parent, label, variable, multipliers, help_key)
         group = ttk.Frame(parent)
         group.pack(side="left", padx=(0, 16))
         ttk.Label(group, text=label).pack(side="left", padx=(0, 4))
@@ -5022,6 +5162,20 @@ class App(tk.Tk):
                         pass
 
         group.bind("<Destroy>", forget, add="+")
+        return scale, box
+
+    def _whole_number_setting(self, parent, label: str, variable, allowed: range, help_key: str):
+        """A whole-number setting on the Difficulty Sliders page: its label, its slider from the range's first to its
+        last number, its box and its "?" (the "?" key names the App's getter, "_<key>", which keeps a number typed in
+        the box whole and within the range).  Returns the slider and the box."""
+        group = ttk.Frame(parent)
+        group.pack(side="left", padx=(0, 16))
+        getter = getattr(App, "_" + help_key)
+        scale, box = self._whole_number_box(group, label, variable, allowed, getter)
+        self._help_button(group, help_key).pack(side="left", padx=(2, 0))
+        # Closing the page keeps the number the box shows, made whole and within the range.
+        getattr(group.winfo_toplevel(), "_vvfp_closers", []).append(
+            lambda: (variable.set(getter(self)), self._save_settings()))
         return scale, box
 
     def _multiplier_box(self, group, variable, multipliers) -> ttk.Entry:
@@ -5546,46 +5700,11 @@ class App(tk.Tk):
         dialog = tk.Toplevel(self)
         dialog.title(title)
         dialog.transient(self)
-        dialog.resizable(True, True)
-        dialog.minsize(760, 480)
         dialog_width = min(1040, max(760, dialog.winfo_screenwidth() - 80))
         dialog_height = min(720, max(480, dialog.winfo_screenheight() - 120))
         dialog.geometry(f"{dialog_width}x{dialog_height}")
-
-        viewport = ttk.Frame(dialog)
-        viewport.pack(fill="both", expand=True)
-        confirmation_canvas = tk.Canvas(
-            viewport,
-            borderwidth=0,
-            highlightthickness=0,
-        )
-        confirmation_scrollbar = ttk.Scrollbar(
-            viewport,
-            orient="vertical",
-            command=confirmation_canvas.yview,
-        )
-        confirmation_canvas.configure(yscrollcommand=confirmation_scrollbar.set)
-        confirmation_scrollbar.pack(side="right", fill="y")
-        confirmation_canvas.pack(side="left", fill="both", expand=True)
-        horizontal_bar(confirmation_canvas)
-
-        frame = ttk.Frame(confirmation_canvas, padding=16)
-        confirmation_window = confirmation_canvas.create_window(
-            (0, 0),
-            window=frame,
-            anchor="nw",
-        )
-        fill_or_keep_width(confirmation_canvas, confirmation_window, frame)
-
-        def scroll_confirmation(event: tk.Event) -> str:
-            if shifted(event):
-                scroll_sideways(confirmation_canvas, event)
-                return "break"
-            direction = -1 if event.delta > 0 else 1
-            confirmation_canvas.yview_scroll(direction, "units")
-            return "break"
-
-        dialog.bind("<MouseWheel>", scroll_confirmation)
+        # Both scroll bars always shown, the rows scrolling both ways; resizable (the owner, 2026-12-12).
+        frame = scrollable_frame(dialog, padding=16)
         ttk.Label(
             frame,
             text="Finished! Open either folder:",
@@ -5632,8 +5751,10 @@ class App(tk.Tk):
                 # Logs\Save N" and "Virtual Villagers Fun Patcher Data" (still read) until the player moves
                 # them with Repair Saves & Logs' "Move Files to Save Folders..."
                 # (src/vv_move_to_save_folders.py); the shared folders older builds wrote stay as they are.
+                # The copy's own save folder: its chosen save root's LDW (src/vv_save_folder.py), else
+                # Documents\LDW; the engine's name ends at the executable's first dot.
                 save_root = (
-                    _documents_folder() / "LDW" / output_exe.stem
+                    vv_save_folder.save_folder_for(output_exe, _documents_folder())
                     / "Virtual Villagers Fun Patcher" / "Save N"
                 )
                 save_folder = save_root / "Logs"
@@ -5722,7 +5843,6 @@ class App(tk.Tk):
         window = tk.Toplevel(self)
         window.title(f"How to use: {guide.title}")
         window.transient(self)
-        window.resizable(False, False)
         frame = scrollable_frame(window, padding=16)
         ttk.Label(
             frame, text=gui_text(guide.title), font=("Segoe UI", 11, "bold"),
@@ -5817,26 +5937,25 @@ class App(tk.Tk):
             show(cache[images])
             return
 
-        done: dict = {}
+        made_queue: queue.SimpleQueue = queue.SimpleQueue()
 
-        def make() -> None:                     # the worker: no Tk call here
+        def make() -> None:                     # the worker: plain values in, the queue out, no Tk call here
             try:
                 made = vv_skin_tone_preview.preview(game, images, zoom=1)
-                done["data"] = (base64.b64encode(made.image.to_png()).decode("ascii"), made.rows, made.names,
-                                made.background)
+                data = (base64.b64encode(made.image.to_png()).decode("ascii"), made.rows, made.names,
+                        made.background)
             except Exception:                   # noqa: BLE001 -- no preview, never a failed window
-                done["data"] = None
+                data = None
+            made_queue.put(("done", data))
 
-        def wait() -> None:                     # the window's own thread looks until it is made
-            if "data" not in done:
-                if holder.winfo_exists():
-                    holder.after(150, wait)
-                return
-            cache[images] = done["data"]
-            show(done["data"])
+        def made(_kind: str, data) -> bool:     # the window's own thread, once it is made
+            cache[images] = data
+            show(data)
+            return True
 
         threading.Thread(target=make, daemon=True).start()
-        holder.after(150, wait)
+        # Stopped, its pending look cancelled, if the guide closes first.
+        vv_tk_inbox.Inbox(holder, made_queue, made, 150).start()
 
     def _folder_link(self, parent, text: str, command):
         """A clickable, underlined link label.
@@ -7011,10 +7130,9 @@ class App(tk.Tk):
         body = ttk.Frame(frame)
         body.pack(fill="both", expand=True)
         text = vv_tool_fonts.tool_text(body, wrap="word", width=110, height=24)
-        scrollbar = ttk.Scrollbar(body, orient="vertical", command=text.yview)
-        text.configure(yscrollcommand=scrollbar.set)
-        scrollbar.pack(side="right", fill="y")
-        text.pack(side="left", fill="both", expand=True)
+        # Both bars always shown (the owner, 2026-12-12); the sideways one stays grayed while the words wrap.
+        scroll_both.bars(text, body)
+        scroll_both.always_resizable(window)
         text.insert("1.0", description)
         text.configure(state="disabled")
         outcome = {"yes": False}
@@ -7123,13 +7241,15 @@ class App(tk.Tk):
 
     def _check_logs(self, parent, folder: Path, number: int, info) -> None:
         """Run the read-only checker off the main thread and show its report."""
+        # Read here, on the main thread (the game folders come from Tk variables): the worker holds plain values.
+        game_folders, numbering_report = self._game_folders_for(folder), self._numbering_report
         try:
             result = self._run_with_wait(
                 "Checking the logs…\n\nNothing is changed.",
-                lambda: vv_log_tools.check_logs(folder, info.slot, number, self._game_folders_for(folder)),
+                lambda: vv_log_tools.check_logs(folder, info.slot, number, game_folders),
             )
             numbering_lines = self._run_with_wait("Checking the names…\n\nNothing is changed.",
-                                                  lambda: self._numbering_report(folder, number, info.slot))
+                                                  lambda: numbering_report(folder, number, info.slot))
         except (vv_log_tools.LogToolError, OSError) as exc:
             _regrab(parent)
             self.status_var.set("Check Saves & Logs: the logs could not be checked.")
@@ -7191,10 +7311,9 @@ class App(tk.Tk):
         body = ttk.Frame(frame)
         body.pack(fill="both", expand=True)
         text = vv_tool_fonts.tool_text(body, wrap="word", width=110, height=30)
-        scrollbar = ttk.Scrollbar(body, orient="vertical", command=text.yview)
-        text.configure(yscrollcommand=scrollbar.set)
-        scrollbar.pack(side="right", fill="y")
-        text.pack(side="left", fill="both", expand=True)
+        # Both bars always shown (the owner, 2026-12-12); the sideways one stays grayed while the words wrap.
+        scroll_both.bars(text, body)
+        scroll_both.always_resizable(window)
         text.tag_configure("WRONG", foreground="#a01010")
         text.tag_configure("ASK", foreground="#8a4b00")
         text.tag_configure("file", font=vv_tool_fonts.BOLD)
@@ -7245,9 +7364,11 @@ class App(tk.Tk):
         # Number villagers who share a name automatically (src/vv_number_names.py): the village's setting,
         # what the player ticks, and the namesakes numbering leaves as they are (and why).
         numbers: dict = {"auto": True, "notes": [], "changed": False}
+        # Read here, on the main thread (the game folders come from Tk variables): the worker holds plain values.
+        game_folders = self._game_folders_for(folder)
 
         def survey():
-            checked = vv_log_tools.check_logs(folder, info.slot, number, self._game_folders_for(folder))
+            checked = vv_log_tools.check_logs(folder, info.slot, number, game_folders)
             try:
                 history["plan"] = vv_history_revision.plan(folder, number, info.slot)
             except (vv_log_tools.LogToolError, ValueError, OSError, struct.error) as exc:
@@ -7328,8 +7449,7 @@ class App(tk.Tk):
                 # Heathen Tribe Expansion and Evolution's top-up offer (src/vv5_heathen_top_up.py; the owner,
                 # 2026-12-04): only with the row installed and its tribe size on, never ticked for the player.
                 try:
-                    skills["heathen_top_up"] = vv5_heathen_top_up.survey(
-                        folder, info.slot, self._game_folders_for(folder))
+                    skills["heathen_top_up"] = vv5_heathen_top_up.survey(folder, info.slot, game_folders)
                 except (vv_last_names.LastNamesError, vv_log_tools.LogToolError, ValueError, OSError,
                         struct.error) as exc:
                     skills["heathen_ages_note"] = (skills.get("heathen_ages_note", "") + " "
@@ -7337,8 +7457,7 @@ class App(tk.Tk):
                                                    f"be read ({exc}).").strip()
                 # The unsolved puzzles' Heathens (src/vv5_heathen_puzzles.py; the owner, 2026-12-05).
                 try:
-                    skills["heathen_puzzles"] = vv5_heathen_puzzles.survey(
-                        folder, info.slot, self._game_folders_for(folder))
+                    skills["heathen_puzzles"] = vv5_heathen_puzzles.survey(folder, info.slot, game_folders)
                 except (vv_last_names.LastNamesError, vv_log_tools.LogToolError, ValueError, OSError,
                         struct.error) as exc:
                     skills["heathen_ages_note"] = (skills.get("heathen_ages_note", "") + " "
@@ -7369,7 +7488,7 @@ class App(tk.Tk):
             # could not be.
             kinds = checked.kinds
             if kinds is None:
-                kinds = vv_log_additions.plan(folder, number, info.slot, self._game_folders_for(folder))
+                kinds = vv_log_additions.plan(folder, number, info.slot, game_folders)
             return (checked, sum(len(f.fixes) for f in old), kinds,
                     cuts, unpaused, speed, misnumbered, graves, lost)
 
@@ -7398,13 +7517,14 @@ class App(tk.Tk):
         if picked is None:
             return
         rearm, chosen, answers, names, numbering, restore_cuts, to_pause, speed_choice, grave_fixes = picked
+        repair_folders = self._game_folders_for(folder)    # as they are now, read on the main thread
         try:
             result = self._run_with_wait(
                 "Repairing the logs…\n\nThe save folder is backed up first.",
                 lambda: vv_log_tools.approve_repair(folder, number, info.slot, chosen=chosen,
                                                     answers=answers, kinds=kinds, rearm=rearm,
                                                     answered_changes=answered_state,
-                                                    game_folders=self._game_folders_for(folder)),
+                                                    game_folders=repair_folders),
             )
         except (vv_log_tools.LogToolError, vv_save_backup.BackupError, OSError) as exc:
             # Markers may already be cleared when a later step fails; the
@@ -8450,8 +8570,12 @@ class App(tk.Tk):
         window = tk.Toplevel(parent)
         window.title("Repair Saves & Logs: remove villagers from the history")
         window.transient(parent)
-        frame = ttk.Frame(window, padding=12)
-        frame.pack(fill="both", expand=True)
+        # The buttons stay under the page; the page (the list, and the unsure villagers' ticks, however
+        # many) scrolls both ways, both bars always shown (the owner, 2026-12-12).
+        buttons = ttk.Frame(window, padding=(12, 0, 12, 12))
+        buttons.pack(side="bottom", anchor="w")
+        frame = scrollable_frame(window, padding=12, before=buttons)
+        buttons.lift()                                  # Tab reaches the buttons after the page
         ttk.Label(frame, wraplength=760, justify="left",
                   text="A tribe started over with the same name: only the villagers PROVEN gone are removed. "
                        "Everyone else not in the save is kept and listed with the reason. Nothing in the save "
@@ -8460,10 +8584,7 @@ class App(tk.Tk):
         body = ttk.Frame(frame)
         body.pack(fill="both", expand=True)
         text = vv_tool_fonts.tool_text(body, wrap="word", width=110, height=30)
-        scrollbar = ttk.Scrollbar(body, orient="vertical", command=text.yview)
-        text.configure(yscrollcommand=scrollbar.set)
-        scrollbar.pack(side="right", fill="y")
-        text.pack(side="left", fill="both", expand=True)
+        scroll_both.bars(text, body)
         text.insert("1.0", plan.describe())
         text.configure(state="disabled")
         outcome: dict = {"yes": False, "ticked": set()}
@@ -8482,8 +8603,6 @@ class App(tk.Tk):
             outcome["ticked"] = {key for key, var in ticks.items() if var.get()}
             window.destroy()
 
-        buttons = ttk.Frame(frame)
-        buttons.pack(anchor="w", pady=(8, 0))
         if ask:
             ttk.Button(buttons, text="Remove the proven gone and the ticked ones", command=remove).pack(side="left")
             cancel = ttk.Button(buttons, text="Cancel", command=window.destroy)
@@ -8513,10 +8632,9 @@ class App(tk.Tk):
         body = ttk.Frame(frame)
         body.pack(fill="both", expand=True)
         text = vv_tool_fonts.tool_text(body, wrap="word", width=110, height=24)
-        scrollbar = ttk.Scrollbar(body, orient="vertical", command=text.yview)
-        text.configure(yscrollcommand=scrollbar.set)
-        scrollbar.pack(side="right", fill="y")
-        text.pack(side="left", fill="both", expand=True)
+        # Both bars always shown (the owner, 2026-12-12); the sideways one stays grayed while the words wrap.
+        scroll_both.bars(text, body)
+        scroll_both.always_resizable(window)
         text.insert("1.0", plan.describe())
         text.configure(state="disabled")
         outcome = {"yes": False}
@@ -8630,11 +8748,10 @@ class App(tk.Tk):
         ttk.Label(frame, textvariable=wrong_var, padding=(12, 4, 12, 0), foreground="#a33", wraplength=700,
                   justify="left").pack(anchor="w")
         canvas = tk.Canvas(frame, width=720, height=420, highlightthickness=0)
-        bar = ttk.Scrollbar(frame, orient="vertical", command=canvas.yview)
         inner = ttk.Frame(canvas, padding=12)
+        bar = _canvas_bars(canvas, inner)
         inner.bind("<Configure>", lambda _e: canvas.configure(scrollregion=canvas.bbox("all")))
         canvas.create_window((0, 0), window=inner, anchor="nw")
-        canvas.configure(yscrollcommand=bar.set)
         rows: list[tuple] = []
         custom = vv_last_names.CUSTOM
         room = vv_last_names.ROOM[number]
@@ -9062,7 +9179,7 @@ class App(tk.Tk):
         window = tk.Toplevel(parent)
         window.title("Repair Saves & Logs: each villager's own rule")
         window.transient(parent)
-        window.resizable(True, True)
+        scroll_both.always_resizable(window)
         ttk.Label(window, padding=(12, 12, 12, 0), wraplength=620, justify="left",
                   text="Where each living villager's children get their last name, if not by the village "
                        "rule. Random last name from the list gives each child, twins and triplets too, a last "
@@ -9086,11 +9203,10 @@ class App(tk.Tk):
         body.pack(side="top", fill="both", expand=True)
         canvas = tk.Canvas(body, width=760, height=max(200, min(460, window.winfo_screenheight() - 300)),
                            highlightthickness=0)
-        bar = ttk.Scrollbar(body, orient="vertical", command=canvas.yview)
         inner = ttk.Frame(canvas, padding=12)
+        bar = _canvas_bars(canvas, inner)       # both bars always shown (the owner, 2026-12-12)
         inner.bind("<Configure>", lambda _e: canvas.configure(scrollregion=canvas.bbox("all")))
         canvas.create_window((0, 0), window=inner, anchor="nw")
-        canvas.configure(yscrollcommand=bar.set)
         bar.pack(side="right", fill="y")
         canvas.pack(side="left", fill="both", expand=True)
         horizontal_bar(canvas)
@@ -9225,12 +9341,12 @@ class App(tk.Tk):
         window = tk.Toplevel(parent)
         window.title("Repair Saves & Logs: your answers")
         window.transient(parent)
+        scroll_both.always_resizable(window)
         canvas = tk.Canvas(window, width=680, height=480, highlightthickness=0)
-        bar = ttk.Scrollbar(window, orient="vertical", command=canvas.yview)
         inner = ttk.Frame(canvas, padding=12)
+        bar = _canvas_bars(canvas, inner)       # both bars always shown (the owner, 2026-12-12)
         inner.bind("<Configure>", lambda _e: canvas.configure(scrollregion=canvas.bbox("all")))
         canvas.create_window((0, 0), window=inner, anchor="nw")
-        canvas.configure(yscrollcommand=bar.set)
         canvas.pack(side="left", fill="both", expand=True)
         bar.pack(side="right", fill="y")
         horizontal_bar(canvas)
@@ -9394,12 +9510,12 @@ class App(tk.Tk):
         window = tk.Toplevel(parent)
         window.title("Repair Saves & Logs: grave information")
         window.transient(parent)
+        scroll_both.always_resizable(window)
         canvas = tk.Canvas(window, width=760, height=500, highlightthickness=0)
-        bar = ttk.Scrollbar(window, orient="vertical", command=canvas.yview)
         inner = ttk.Frame(canvas, padding=12)
+        bar = _canvas_bars(canvas, inner)       # both bars always shown (the owner, 2026-12-12)
         inner.bind("<Configure>", lambda _e: canvas.configure(scrollregion=canvas.bbox("all")))
         canvas.create_window((0, 0), window=inner, anchor="nw")
-        canvas.configure(yscrollcommand=bar.set)
         canvas.pack(side="left", fill="both", expand=True)
         bar.pack(side="right", fill="y")
         horizontal_bar(canvas)
@@ -9650,10 +9766,8 @@ class App(tk.Tk):
         body = ttk.Frame(frame)
         body.pack(fill="both", expand=True)
         text = vv_tool_fonts.tool_text(body, wrap="word", width=110, height=30)
-        scrollbar = ttk.Scrollbar(body, orient="vertical", command=text.yview)
-        text.configure(yscrollcommand=scrollbar.set)
-        scrollbar.pack(side="right", fill="y")
-        text.pack(side="left", fill="both", expand=True)
+        # Both bars always shown (the owner, 2026-12-12); the sideways one stays grayed while the words wrap.
+        scroll_both.bars(text, body)
         text.insert("1.0", found.describe())
         text.configure(state="disabled")
         outcome = {"yes": False}
