@@ -274,7 +274,7 @@ void __stdcall VvfpSharpPictureTestUseModule(HMODULE module) {
 }
 #endif
 
-/* The HD shadow renderer (A New Home; OFF unless HDScale is set): hd_render.h. */
+/* The HD shadow renderer (the games in its HD_MAPS; OFF unless HDScale is set): hd_render.h. */
 #include "hd_render.h"
 
 /* Draws the picture SDL_UpdateTexture uploaded into the window with the kit and presents it (v1.35.103's order: the

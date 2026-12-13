@@ -321,7 +321,7 @@ def saved_picture_styles(data: dict) -> dict[str, str]:
             for game, _title in PICTURE_GAMES}
 
 
-# HD art (the owner, 2026-12-11: Disabled / 2x / 4x; Owner's Defaults 4x; A New Home only for now): on the game's
+# HD art (the owner, 2026-12-11: Disabled / 2x / 4x; Owner's Defaults 4x; each game in SHARP_PICTURE_HD_GAMES): on the game's
 # page of the tab, saved at once, written as "HDScale=" into "Sharp Picture.ini" with the art for that scale.
 # The row is self-contained (build_picture_hd_row into any frame; its own settings key), so the Upscaling tab places
 # it where it likes (docs/wip/hd-patcher-contract.md).

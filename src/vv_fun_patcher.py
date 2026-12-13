@@ -12034,14 +12034,14 @@ def sharp_picture_style(game_id: str) -> str:
     return _sharp_picture_styles.get(game_id, SHARP_PICTURE_STYLE_DEFAULT)
 
 
-# HD art (the owner, 2026-12-11: the Minecraft-style HD renderer, "Disabled / 2x / 4x", Owner's Defaults 4x; A New
-# Home only for now): the HD renderer inside "VVFP Sharp Picture.dll" (native/vvfp_sharp_picture/hd_render.h) draws
+# HD art (the owner, 2026-12-11: the Minecraft-style HD renderer, "Disabled / 2x / 4x", Owner's Defaults 4x; 12-12:
+# all five games, one at a time -- SHARP_PICTURE_HD_GAMES, the games in hd_render.h's HD_MAPS): the HD renderer inside "VVFP Sharp Picture.dll" (native/vvfp_sharp_picture/hd_render.h) draws
 # the game with the packaged art made 2x or 4x (the HD art pipeline), on the GPU.  Written as "HDScale=2" or "=4"
 # into "Sharp Picture.ini" (nothing when Disabled: the AI 4K Filter as released), and the art for that scale is
 # copied into the patcher's files ("HD Art\<k>x", from assets/hd_art/<game>/<k>x when the patcher has it).  With HD
 # on, HD draws the frame alone; the AI 4K Filter draws it only when HD is off or fails.
 SHARP_PICTURE_HD_SCALES = (0, 2, 4)
-SHARP_PICTURE_HD_GAMES = ("vv1",)
+SHARP_PICTURE_HD_GAMES = ("vv1", "vv2")
 SHARP_PICTURE_HD_DEFAULT, SHARP_PICTURE_HD_OWNERS_DEFAULT = 0, 4
 SHARP_PICTURE_HD_ART = ROOT / "assets" / "hd_art"
 # The patcher's own pictures in a game's HD art listing ("vvfp/<name>"): the files the art was made from.

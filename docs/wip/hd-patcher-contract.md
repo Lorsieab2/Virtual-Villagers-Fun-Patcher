@@ -149,13 +149,14 @@ fresh each session, 200 lines at most, written only when something happens (neve
 pictures installed, budget, or "without HD art"); a picture whose HD art was not used (the game's file differs from
 the one the art was made from, the file is missing or damaged, or no graphics memory for it) and that its original
 art is drawn; each time the budget released pictures (budget, MB before, how many; first 20 times); a retry after
-releasing pictures to make room; and why HD stopped (the AI 4K Filter then draws). VV2 and VV3 art is
-committed on `feat/hd-art-pipeline-vv1` but not taken into the renderer branch until their address tables exist.
+releasing pictures to make room; and why HD stopped (the AI 4K Filter then draws). Each game's art is taken into
+the renderer branch with its address table (hd_render.h's HD_MAPS): A New Home, then The Lost Children (its
+routines are A New Home's, only moved); the others follow one at a time.
 
 ## (c) The Upscaling tab control
 
-On each HD game's page of the Upscaling tab (A New Home only for now; the other games follow as their art and
-address tables land):
+On each HD game's page of the Upscaling tab (the games in `SHARP_PICTURE_HD_GAMES`: A New Home and The Lost
+Children so far; the other games follow as their art and address tables land):
 
 - Label: **HD Graphics:**
 - Choices (radio buttons, one line): **Disabled** / **2x HD Graphics** / **4x HD Graphics**

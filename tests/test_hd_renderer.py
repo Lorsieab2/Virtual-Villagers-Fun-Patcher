@@ -1,12 +1,13 @@
-"""The HD shadow renderer (A New Home; the owner's HD renderer spec of 2026-12-11, Phases 2-3):
+"""The HD shadow renderer (the games in HD_MAPS; the owner's HD renderer spec of 2026-12-11, Phases 2-3):
 native/vvfp_sharp_picture/hd_*.h, inside "VVFP Sharp Picture.dll".
 
 * The unit harness native/vvfp_sharp_picture/hd_unit_harness.c: the surface registry (pointer reuse, pinned frees,
   the LRU budget, font variants), source texels at K = 1, 2 and 4, the game's blends against the GPU's (the Ex
   blitter, the blended rectangle and line, the tint, the colored font), the span table, the Ex blitter's scaled
   geometry, SDL_UpperBlit's clip and the game's clips, and the diagonal line.
-* The hooked entries (H1-H5, H8): the bytes hd_render.h expects are A New Home's stock bytes, whole instructions
-  (when the stock executable is present).
+* The hooked entries (H1-H5, H8) of each game in HD_MAPS: the bytes hd_render.h expects are the game's stock bytes,
+  whole instructions, and its SDL_CreateRGBSurface caller ranges hold those calls (when the stock executable is
+  present); the patcher's HD games are HD_MAPS's, each with its 2x and 4x art.
 * No debug code ships: the shipped DLL has none of the debug and test build's strings; the test DLL has them.
 """
 from __future__ import annotations
@@ -26,6 +27,7 @@ RENDER = NATIVE / "hd_render.h"
 DLL = ROOT / "assets" / "sharp_picture" / "VVFP Sharp Picture.dll"
 TEST_DLL = ROOT / "tests" / "test_dlls" / "VVFP Sharp Picture.test.dll"
 STOCK_VV1 = ROOT / "research" / "stock-executables" / "Virtual Villagers - A New Home.exe"
+GAME_TITLES = {1: "A New Home", 2: "The Lost Children", 3: "The Secret City", 4: "The Tree of Life", 5: "New Believers"}
 VS_TOOLS = Path(r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.52.37025")
 if not VS_TOOLS.is_dir():
     VS_TOOLS = max(VS_TOOLS.parent.glob("14.*"), key=lambda p: tuple(int(n) for n in p.name.split(".")),
@@ -135,10 +137,13 @@ class UnitHarness(unittest.TestCase):
 
 
 class HookedEntries(unittest.TestCase):
+    """Each game in HD_MAPS: its six entries (H1-H5, H8, in that order) and the two SDL_CreateRGBSurface caller
+    ranges; the bytes are the game's stock bytes, and the ranges hold the screen's maker and the loader."""
+
     @staticmethod
-    def sites() -> list[tuple[int, bytes]]:
+    def sites(game: int) -> list[tuple[int, bytes]]:
         text = RENDER.read_text(encoding="utf-8")
-        block = text[text.index("HD_VV1[HD_SITES] = {"):]
+        block = text[text.index(f"HD_VV{game}[HD_SITES] = {{"):]
         block = block[:block.index("};")]
         found = []
         for va, length, data in re.findall(r"\{(0x[0-9A-Fa-f]+), (\d+), \{([^}]*)\}\}", block):
@@ -147,17 +152,60 @@ class HookedEntries(unittest.TestCase):
             found.append((int(va, 16), raw))
         return found
 
-    def test_six_sites(self) -> None:
-        self.assertEqual([va for va, _ in self.sites()],
-                         [0x40A530, 0x403D70, 0x408C60, 0x403240, 0x403460, 0x402510])
+    @staticmethod
+    def maps() -> list[tuple[int, list[int]]]:
+        text = RENDER.read_text(encoding="utf-8")
+        block = text[text.index("HD_MAPS[] = {"):]
+        block = block[:block.index("};")]
+        return [(int(game), [int(v, 16) for v in values.split(", ")])
+                for game, values in re.findall(r"\{HD_VV(\d), ((?:0x[0-9A-F]+u(?:, )?){4})\}", block)]
 
-    @unittest.skipUnless(STOCK_VV1.is_file(), "the stock executable is not present")
+    def test_the_games_in_order(self) -> None:
+        import sys
+        sys.path.insert(0, str(ROOT / "src"))
+        import vv_fun_patcher
+        games = [game for game, _ in self.maps()]
+        self.assertEqual(games, list(range(1, len(games) + 1)))      # hd_start indexes HD_MAPS by game - 1
+        self.assertEqual(vv_fun_patcher.SHARP_PICTURE_HD_GAMES, tuple(f"vv{g}" for g in games))
+        for game in games:
+            for k in (2, 4):
+                with self.subTest(game=game, k=k):
+                    self.assertTrue((ROOT / "assets" / "hd_art" / f"vv{game}" / f"{k}x" / "listing.json").is_file())
+
+    def test_six_sites(self) -> None:
+        self.assertEqual([va for va, _ in self.sites(1)],
+                         [0x40A530, 0x403D70, 0x408C60, 0x403240, 0x403460, 0x402510])
+        self.assertEqual([va for va, _ in self.sites(2)],
+                         [0x40A730, 0x404000, 0x408E60, 0x4034D0, 0x4036F0, 0x4027A0])
+        for game, _ in self.maps():
+            with self.subTest(game=game):
+                self.assertEqual(len(self.sites(game)), 6)
+
     def test_the_stock_bytes(self) -> None:
-        pe = pefile.PE(str(STOCK_VV1))
-        base = pe.OPTIONAL_HEADER.ImageBase
-        for va, raw in self.sites():
-            with self.subTest(va=hex(va)):
-                self.assertEqual(pe.get_data(va - base, len(raw)), raw)
+        for game, (screen_lo, screen_hi, loader_lo, loader_hi) in self.maps():
+            exe = STOCK_VV1.parent / f"Virtual Villagers - {GAME_TITLES[game]}.exe"
+            if not exe.is_file():
+                continue
+            pe = pefile.PE(str(exe))
+            base = pe.OPTIONAL_HEADER.ImageBase
+            sites = self.sites(game)
+            for va, raw in sites:
+                with self.subTest(game=game, va=hex(va)):
+                    self.assertEqual(pe.get_data(va - base, len(raw)), raw)
+            with self.subTest(game=game, ranges=True):
+                self.assertEqual(loader_lo, sites[0][0])
+                self.assertLess(screen_lo, screen_hi)
+                self.assertLess(loader_lo, loader_hi)
+                # the screen's maker and the loader each call SDL_CreateRGBSurface (its jump thunk) in their range
+                create = next(imp.address for entry in pe.DIRECTORY_ENTRY_IMPORT for imp in entry.imports
+                              if imp.name == b"SDL_CreateRGBSurface")
+                image = pe.get_memory_mapped_image()
+                thunk = image.find(b"\xff\x25" + create.to_bytes(4, "little"))
+                self.assertGreater(thunk, 0)
+                for lo, hi in ((screen_lo, screen_hi), (loader_lo, loader_hi)):
+                    calls = [off for off in range(lo - base, hi - base - 5) if image[off] == 0xE8 and
+                             off + 5 + int.from_bytes(image[off + 1:off + 5], "little", signed=True) == thunk]
+                    self.assertEqual(len(calls), 1, hex(lo))
 
 
 @unittest.skipUnless(DLL.is_file(), "the shipped DLL is not built")

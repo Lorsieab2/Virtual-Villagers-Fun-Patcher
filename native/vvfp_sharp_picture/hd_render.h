@@ -1,4 +1,4 @@
-/* hd_render.h -- the HD shadow renderer (Virtual Villagers' own; A New Home only for now): the owner's HD renderer
+/* hd_render.h -- the HD shadow renderer (Virtual Villagers' own; the games in HD_MAPS): the owner's HD renderer
    spec of 2026-12-11, Phase 2 (the surface registry and the resources' lifetimes) and Phase 3 (accurate 1x GPU
    rendering with the original art).  OFF unless "Sharp Picture.ini" says HDScale=2 or 4 (HDScale=1, the 1x GPU
    reference, only in the TEST build or one compiled with VVFP_HD_DEBUG).
@@ -53,7 +53,7 @@
 #define HD_DEBUG 0
 #endif
 
-/* ---- the game (A New Home) ----------------------------------------------------------------------------------------- */
+/* ---- the games ----------------------------------------------------------------------------------------------------- */
 
 #define HD_GFX_TARGET 0x30          /* gfx: the surface draws go into (the screen) */
 #define HD_GFX_W 0x08               /* gfx: the logical width and height */
@@ -66,7 +66,9 @@ typedef struct {
     unsigned char bytes[10];
 } hd_site;
 
-/* The entries hooked, with their first whole instructions (checked, then copied to the trampolines). */
+/* The entries hooked, with their first whole instructions (checked, then copied to the trampolines).  The Lost
+   Children's routines are A New Home's, instruction for instruction (and the routines they call: the tint's pre-clip,
+   the Ex blitter's scaled body), only moved; so are its gfx and sprite fields. */
 enum { HD_LOAD, HD_EX, HD_TINT, HD_RECT, HD_LINE, HD_FONT, HD_SITES };
 static const hd_site HD_VV1[HD_SITES] = {
     {0x40A530, 6, {0x81, 0xEC, 0x38, 0x01, 0x00, 0x00}},                           /* sub esp,138h */
@@ -76,12 +78,27 @@ static const hd_site HD_VV1[HD_SITES] = {
     {0x403460, 7, {0x83, 0xEC, 0x18, 0x8B, 0x44, 0x24, 0x24}},                     /* sub esp,18h; mov eax,[esp+24h] */
     {0x402510, 5, {0x83, 0xEC, 0x0C, 0x53, 0x56}},                                 /* sub esp,0Ch; push ebx; push esi */
 };
-/* Callers of SDL_CreateRGBSurface, by their return address: the screen (0x408380), the loader's stand-in for a
-   missing picture (0x40A530). */
-#define HD_SCREEN_MAKER_LO 0x408380u
-#define HD_SCREEN_MAKER_HI 0x408590u
-#define HD_LOADER_LO 0x40A530u
-#define HD_LOADER_HI 0x40A790u
+static const hd_site HD_VV2[HD_SITES] = {
+    {0x40A730, 6, {0x81, 0xEC, 0x38, 0x01, 0x00, 0x00}},                           /* sub esp,138h */
+    {0x404000, 10, {0x83, 0xEC, 0x60, 0xD9, 0x84, 0x24, 0x80, 0x00, 0x00, 0x00}},  /* sub esp,60h; fld [esp+80h] */
+    {0x408E60, 6, {0x83, 0xEC, 0x34, 0x53, 0x8B, 0xD9}},                           /* sub esp,34h; push ebx; mov ebx,ecx */
+    {0x4034D0, 5, {0x83, 0xEC, 0x14, 0x53, 0x56}},                                 /* sub esp,14h; push ebx; push esi */
+    {0x4036F0, 7, {0x83, 0xEC, 0x18, 0x8B, 0x44, 0x24, 0x24}},                     /* sub esp,18h; mov eax,[esp+24h] */
+    {0x4027A0, 5, {0x83, 0xEC, 0x0C, 0x53, 0x56}},                                 /* sub esp,0Ch; push ebx; push esi */
+};
+
+/* Each game's entries, and the callers of SDL_CreateRGBSurface by their return address: the screen's maker (A New
+   Home 0x408380), the loader (its stand-in for a missing picture). */
+typedef struct {
+    const hd_site *sites;
+    unsigned int screen_lo, screen_hi, loader_lo, loader_hi;
+} hd_game_map;
+static const hd_game_map HD_MAPS[] = {
+    {HD_VV1, 0x408380u, 0x408590u, 0x40A530u, 0x40A790u},   /* A New Home */
+    {HD_VV2, 0x408610u, 0x408820u, 0x40A730u, 0x40A990u},   /* The Lost Children */
+};
+#define HD_NMAPS ((int)(sizeof HD_MAPS / sizeof HD_MAPS[0]))
+static const hd_game_map *hd_map = &HD_MAPS[0];
 
 /* SDL 2.0.3's SDL_Surface (32-bit) and SDL_PixelFormat. */
 #define HD_S_FORMAT(s) (*(const unsigned int *const *)((const unsigned char *)(s) + 4))
@@ -898,9 +915,9 @@ static void *__cdecl hd_create(unsigned int flags, int w, int h, int depth, unsi
     unsigned int from = (unsigned int)(UINT_PTR)_ReturnAddress();
     if (s != NULL && hd_hooked && !hd_failed) {
         __try {
-            if (from >= HD_SCREEN_MAKER_LO && from < HD_SCREEN_MAKER_HI) {
+            if (from >= hd_map->screen_lo && from < hd_map->screen_hi) {
                 hd_screen = hd_reg_add(&hd_reg, s, HD_KIND_SCREEN, w, h);
-            } else if (hd_in_load && from >= HD_LOADER_LO && from < HD_LOADER_HI) {
+            } else if (hd_in_load && from >= hd_map->loader_lo && from < hd_map->loader_hi) {
                 hd_load_stand_in = 1;   /* converted next; the loader's hook registers the result */
             } else {
                 hd_reg_add(&hd_reg, s, HD_KIND_TEMP, w, h);
@@ -1341,16 +1358,19 @@ static void hd_trampoline(const hd_site *site, unsigned char *tramp) {
     *(int *)(tramp + site->len + 1) = (int)((at + site->len) - (tramp + site->len + 5));
 }
 
-/* Called from VvfpStartup (A New Home only, HDScale set): the hooks, all or none. */
+/* Called from VvfpStartup (a game in HD_MAPS, HDScale set): the hooks, all or none. */
 static void hd_start(int game, HMODULE module, HMODULE sdl) {
     static void *const HOOKS[HD_SITES] = {(void *)hd_load, (void *)hd_ex, (void *)hd_tint, (void *)hd_rect_hook,
                                           (void *)hd_line, (void *)hd_font};
     void **blit_slot, **free_slot, **create_slot, **convert_slot;
     vvfp_site_write sites[HD_SITES];
+    const hd_site *at;
     unsigned char *tramps;
     int i;
-    if (hd_scale == 0 || game != 1 || hd_hooked) return;
+    if (hd_scale == 0 || game < 1 || game > HD_NMAPS || hd_hooked) return;
     hd_game = game;
+    hd_map = &HD_MAPS[game - 1];
+    at = hd_map->sites;
     hd_sdl.get_blend = (int(__cdecl *)(void *, int *))GetProcAddress(sdl, "SDL_GetSurfaceBlendMode");
     hd_sdl.get_alpha_mod = (int(__cdecl *)(void *, unsigned char *))GetProcAddress(sdl, "SDL_GetSurfaceAlphaMod");
     hd_sdl.get_color_mod = (int(__cdecl *)(void *, unsigned char *, unsigned char *, unsigned char *))GetProcAddress(
@@ -1365,11 +1385,11 @@ static void hd_start(int game, HMODULE module, HMODULE sdl) {
         return;
     }
     for (i = 0; i < HD_SITES; ++i) {
-        if (!vvfp_site_holds(HD_VV1[i].va, HD_VV1[i].bytes, HD_VV1[i].len)) return;
+        if (!vvfp_site_holds(at[i].va, at[i].bytes, at[i].len)) return;
     }
     tramps = vvfp_code_page_alloc(4096);
     if (tramps == NULL) return;
-    for (i = 0; i < HD_SITES; ++i) hd_trampoline(&HD_VV1[i], tramps + 32 * i);
+    for (i = 0; i < HD_SITES; ++i) hd_trampoline(&at[i], tramps + 32 * i);
     if (!vvfp_code_page_seal(tramps, 4096)) return;
     hd_load_orig = (hd_load_fn)(void *)(tramps + 32 * HD_LOAD);
     hd_ex_orig = (hd_ex_fn)(void *)(tramps + 32 * HD_EX);
@@ -1383,7 +1403,7 @@ static void hd_start(int game, HMODULE module, HMODULE sdl) {
     hd_convert_next = (hd_convert_fn)*convert_slot;
     hd_reg_init(&hd_reg, hd_release_surf);
     for (i = 0; i < HD_SITES; ++i) {
-        vvfp_site_branch(&sites[i], HD_VV1[i].va, HD_VV1[i].len, HD_VV1[i].bytes, 0xE9, HOOKS[i]);
+        vvfp_site_branch(&sites[i], at[i].va, at[i].len, at[i].bytes, 0xE9, HOOKS[i]);
     }
     if (!vvfp_install_sites(sites, HD_SITES)) return;
     sp_set(blit_slot, (void *)hd_upper_blit);
