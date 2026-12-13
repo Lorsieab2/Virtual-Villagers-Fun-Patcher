@@ -254,6 +254,42 @@ static void blend_checks(void) {
 
 /* ---- the Ex blitter's scaled geometry and its spans ------------------------------------------------------------ */
 
+/* A frame with far more scaled draws than a tiny GPU table (6 rows: 3 pairs) holds, some repeating earlier
+   rectangles: every draw gets a pair, and at replay the window moved to each draw holds exactly that draw's rows,
+   so no draw is left out or drawn from another's spans. */
+static void span_window_checks(void) {
+    enum { WINDOW = 6, DRAWS = 200, LOOK = WINDOW / 2 };
+    static int keys[DRAWS][6], rows[2 * DRAWS], first[DRAWS], gpu[WINDOW];
+    int npairs = 0, d, base = -1, uploads = 0, ok = 1, shared = 0;
+    for (d = 0; d < DRAWS; ++d) {
+        int key[6], pair, k;
+        for (k = 0; k < 6; ++k) key[k] = (d % 5 == 4 ? d - 1 : d) * 7 + k;   /* every fifth draw repeats the last */
+        pair = hd_span_find((const int(*)[6])keys, npairs, LOOK, key);
+        if (pair < 0) {
+            pair = npairs++;
+            memcpy(keys[pair], key, sizeof key);
+            rows[2 * pair] = key[0];       /* a row's content: its draw's own rectangle */
+            rows[2 * pair + 1] = key[3];
+        } else {
+            ++shared;
+        }
+        first[d] = 2 * pair;
+    }
+    for (d = 0; d < DRAWS; ++d) {   /* the replay */
+        int nb = hd_span_window_base(first[d], base, WINDOW), y, local;
+        if (nb != base) {
+            for (y = 0; y < WINDOW; ++y) gpu[y] = nb + y < 2 * npairs ? rows[nb + y] : -1;
+            base = nb;
+            ++uploads;
+        }
+        local = first[d] - base;
+        ok &= local >= 0 && local + 1 < WINDOW && gpu[local] == (d % 5 == 4 ? d - 1 : d) * 7 &&
+              gpu[local + 1] == (d % 5 == 4 ? d - 1 : d) * 7 + 3;
+    }
+    check(ok && shared == DRAWS / 5 && npairs == DRAWS - DRAWS / 5 && uploads > 1, "span_table_never_full",
+          "a scaled draw past a small span table was left out or read another draw's spans");
+}
+
 static void span_checks(void) {
     static float row[2 * 1024];
     int first, size, n, i, ok = 1, starts[1024], ends[1024];
@@ -287,6 +323,7 @@ static void span_checks(void) {
         }
     }
     check(ok, "nearest_inside_source", "a scaled-up pixel samples outside its source");
+    span_window_checks();
 }
 
 static void ex_checks(void) {

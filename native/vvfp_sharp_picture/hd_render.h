@@ -229,12 +229,17 @@ static IDirect3DVertexShader9 *hd_fit_vs;
 static IDirect3DPixelShader9 *hd_fit_rows, *hd_fit_columns, *hd_fit_sharp;
 static IDirect3DTexture9 *hd_fit_mid;
 static int hd_fit_mid_w, hd_fit_mid_h;
-/* The span table (ps_box, sampler 1): G32R32F, HD_SPANS_W x HD_SPANS_H, rows filled per frame. */
+/* The span table (ps_box, sampler 1): G32R32F, HD_SPANS_W x HD_SPANS_H, rows filled per frame.  Two rows a scaled
+   draw, so one upload holds 512 scaled draws (New Believers' Overview Map makes over 200); draws of the same
+   rectangles share their two rows (hd_span_find).  A frame that makes more grows its rows and the replay moves the
+   GPU window to each draw's pair (hd_span_window_base): no scaled draw is ever left out. */
 #define HD_SPANS_W 1024
-#define HD_SPANS_H 256
+#define HD_SPANS_H 1024
 static IDirect3DTexture9 *hd_spans_tex;
 static float *hd_spans;             /* the frame's rows: HD_SPANS_W (first, last) pairs each */
-static int hd_nspan_rows;
+static int hd_nspan_rows, hd_capspan_rows;
+static int (*hd_span_keys)[6];      /* each row pair's src x, w, dst w, src y, h, dst h */
+static int hd_span_base = -1;       /* the frame's row in the GPU table's first row (-1: none uploaded) */
 static int hd_span_starts[HD_SPANS_W], hd_span_ends[HD_SPANS_W];
 static IDirect3DVertexDeclaration9 *hd_decl;
 static unsigned int hd_max_tex = 2048;
@@ -568,18 +573,45 @@ static D3DCOLOR hd_premul(int A, int r, int g, int b) {
 }
 
 /* Two span table rows (columns, then rows) for a scaled draw of src into dst (logical): the game's own boxes
-   (hd_span_row).  -1: no room this frame (the draw is not made). */
+   (hd_span_row); a pair made earlier this frame for the same rectangles is used again.  The rows grow as the frame
+   needs (never capped).  -1 only when memory runs out or the draw is wider than the table (wider than any screen). */
 static int hd_span_rows(const hd_rect *src, const hd_rect *dst) {
-    int row = hd_nspan_rows;
-    if (dst->w > HD_SPANS_W || dst->h > HD_SPANS_W || row + 2 > HD_SPANS_H) return -1;
-    if (hd_spans == NULL) {
-        hd_spans = (float *)malloc((size_t)HD_SPANS_W * HD_SPANS_H * 2 * sizeof *hd_spans);
-        if (hd_spans == NULL) return -1;
+    int row = hd_nspan_rows, pair;
+    const int key[6] = {src->x, src->w, dst->w, src->y, src->h, dst->h};
+    if (dst->w > HD_SPANS_W || dst->h > HD_SPANS_W) return -1;
+    pair = hd_span_find((const int(*)[6])hd_span_keys, row / 2, HD_SPANS_H / 2, key);
+    if (pair >= 0) return 2 * pair;
+    if (row + 2 > hd_capspan_rows) {
+        int cap = hd_capspan_rows ? hd_capspan_rows * 2 : HD_SPANS_H;
+        float *rows = (float *)realloc(hd_spans, (size_t)HD_SPANS_W * cap * 2 * sizeof *rows);
+        int(*keys)[6];
+        if (rows == NULL) return -1;
+        hd_spans = rows;
+        keys = (int(*)[6])realloc(hd_span_keys, (size_t)(cap / 2) * sizeof *keys);
+        if (keys == NULL) return -1;
+        hd_span_keys = keys;
+        hd_capspan_rows = cap;
     }
     hd_span_row(src->x, src->w, dst->w, hd_spans + (size_t)row * HD_SPANS_W * 2, hd_span_starts, hd_span_ends);
     hd_span_row(src->y, src->h, dst->h, hd_spans + (size_t)(row + 1) * HD_SPANS_W * 2, hd_span_starts, hd_span_ends);
+    memcpy(hd_span_keys[row / 2], key, sizeof key);
     hd_nspan_rows += 2;
     return row;
+}
+
+/* The frame's rows from `base` (as many as the GPU table holds) into it; hd_span_base says which.  0: the lock
+   failed. */
+static int hd_span_upload(int base) {
+    D3DLOCKED_RECT locked;
+    int y, n = hd_nspan_rows - base < HD_SPANS_H ? hd_nspan_rows - base : HD_SPANS_H;
+    if (FAILED(IDirect3DTexture9_LockRect(hd_spans_tex, 0, &locked, NULL, D3DLOCK_DISCARD))) return 0;
+    for (y = 0; y < n; ++y) {
+        memcpy((unsigned char *)locked.pBits + (size_t)y * locked.Pitch,
+               hd_spans + (size_t)(base + y) * HD_SPANS_W * 2, (size_t)HD_SPANS_W * 2 * sizeof *hd_spans);
+    }
+    IDirect3DTexture9_UnlockRect(hd_spans_tex, 0);
+    hd_span_base = base;
+    return 1;
 }
 
 static int hd_recording(void) {
@@ -814,7 +846,7 @@ static void __fastcall hd_ex(void *gfx, void *edx, void *src, int x, int y, int 
                         c->dst = g.dst;
                         c->first = hd_span_rows(&g.src, &g.dst);
                         if (c->first < 0) {
-                            HD_NOTE("a scaled draw from %p: no span table room", _ReturnAddress());
+                            HD_NOTE("a scaled draw from %p: no memory for its spans", _ReturnAddress());
                             c->op = 0;   /* not drawn */
                         }
                         c->blend = HD_BLEND_RGB;
@@ -1415,7 +1447,14 @@ static void hd_draw_cmd(const hd_cmd *c) {
         dk[0] = (float)c->dst.w;
         dk[1] = (float)c->dst.h;
         dk[2] = (float)s->tex_k;
-        dk[3] = (float)c->first;   /* its span table rows */
+        {   /* its span table rows: the GPU window moved to them first when they lie outside it */
+            int base = hd_span_window_base(c->first, hd_span_base, HD_SPANS_H);
+            if (base != hd_span_base) {
+                hd_flush();   /* the quads so far read the window as it was */
+                if (!hd_span_upload(base)) return;
+            }
+            dk[3] = (float)(c->first - hd_span_base);
+        }
         hd_set_source(hd_ps_box, (IDirect3DTexture9 *)s->tex, s->tex_w, s->tex_h, D3DTEXF_POINT);
         hd_quad((float)(c->dst.x * k), (float)(c->dst.y * k), (float)((c->dst.x + c->dst.w) * k),
                 (float)((c->dst.y + c->dst.h) * k), 0, 0, (float)c->dst.w, (float)c->dst.h, c->mod, c->tint, box, dk);
@@ -1469,16 +1508,8 @@ static int hd_replay(void) {
     IDirect3DDevice9 *dev = (IDirect3DDevice9 *)hd_dev;
     int i;
     if (hd_ncmds == 0) return 1;
-    if (hd_nspan_rows > 0) {
-        D3DLOCKED_RECT locked;
-        int y;
-        if (FAILED(IDirect3DTexture9_LockRect(hd_spans_tex, 0, &locked, NULL, D3DLOCK_DISCARD))) return 0;
-        for (y = 0; y < hd_nspan_rows; ++y) {
-            memcpy((unsigned char *)locked.pBits + (size_t)y * locked.Pitch, hd_spans + (size_t)y * HD_SPANS_W * 2,
-                   (size_t)HD_SPANS_W * 2 * sizeof *hd_spans);
-        }
-        IDirect3DTexture9_UnlockRect(hd_spans_tex, 0);
-    }
+    hd_span_base = -1;
+    if (hd_nspan_rows > 0 && !hd_span_upload(0)) return 0;
     if (FAILED(IDirect3DDevice9_BeginScene(dev))) return 0;
     hd_states();
     for (i = 0; i < hd_ncmds; ++i) hd_draw_cmd(&hd_cmds[i]);

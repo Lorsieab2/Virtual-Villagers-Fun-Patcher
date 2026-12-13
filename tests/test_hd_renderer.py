@@ -143,6 +143,8 @@ class UnitHarness(unittest.TestCase):
                      "fit_strength_between_is_its_share", "fit_pixel_sharp_below_target_is_the_fit",
                      "fit_single_pass_rules"):
             self.assertIn(f"PASS {name}", run.stdout)
+        # a frame with far more scaled draws than a tiny span table: none left out (EveryScaledDrawGetsItsSpans)
+        self.assertIn("PASS span_table_never_full", run.stdout)
         self._the_fading_lines_are_the_games(run.stdout)
 
     def _the_fading_lines_are_the_games(self, stdout: str) -> None:
@@ -451,6 +453,38 @@ class HookedEntries(unittest.TestCase):
                     calls = [off for off in range(lo - base, hi - base - 5) if image[off] == 0xE8 and
                              off + 5 + int.from_bytes(image[off + 1:off + 5], "little", signed=True) == thunk]
                     self.assertEqual(len(calls), 1, hex(lo))
+
+
+class EveryScaledDrawGetsItsSpans(unittest.TestCase):
+    """New Believers' Overview Map makes over 200 scaled draws a frame (the clouds, the canopy, every villager's
+    marker); the span table had room for 128, so the rest were not drawn (found in the final live pass).  One upload
+    holds 512 now, draws of the same rectangles share their rows, and a frame that makes more grows its rows while
+    the replay moves the GPU window to each draw: no scaled draw is ever skipped (the coordinator, 2026-12-13).  The
+    window rules with a tiny table: the unit harness's span_table_never_full."""
+
+    def setUp(self) -> None:
+        self.text = RENDER.read_text(encoding="utf-8")
+
+    def _body(self, head: str) -> str:
+        start = self.text.index(head)
+        return self.text[start:self.text.index("\n}\n", start)]
+
+    def test_one_upload_holds_512_scaled_draws(self) -> None:
+        self.assertIn("#define HD_SPANS_H 1024", self.text)
+
+    def test_the_rows_grow_instead_of_running_out(self) -> None:
+        body = self._body("static int hd_span_rows(")
+        self.assertIn("pair = hd_span_find((const int(*)[6])hd_span_keys, row / 2, HD_SPANS_H / 2, key);", body)
+        self.assertIn("int cap = hd_capspan_rows ? hd_capspan_rows * 2 : HD_SPANS_H;", body)
+        self.assertNotIn("row + 2 > HD_SPANS_H", body)
+
+    def test_the_replay_moves_the_window_to_each_draw(self) -> None:
+        box = self._body("static void hd_draw_cmd(")
+        box = box[box.index("case HD_OP_BOX:"):box.index("case HD_OP_FOCUS_GRAB:")]
+        self.assertIn("int base = hd_span_window_base(c->first, hd_span_base, HD_SPANS_H);", box)
+        self.assertLess(box.index("hd_flush();"), box.index("hd_span_upload(base)"))
+        self.assertIn("dk[3] = (float)(c->first - hd_span_base);", box)
+        self.assertIn("if (hd_nspan_rows > 0 && !hd_span_upload(0)) return 0;", self._body("static int hd_replay("))
 
 
 class TheFilterOnTheHdPicture(unittest.TestCase):

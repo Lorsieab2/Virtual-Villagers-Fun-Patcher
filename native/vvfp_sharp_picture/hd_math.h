@@ -150,6 +150,28 @@ static void hd_span_row(int first, int size, int n, float *out, int *scratch_sta
     }
 }
 
+/* The span table's bookkeeping: each scaled draw a pair of rows (columns, then rows), keyed by its rectangles
+   (src x, src w, dst w, src y, src h, dst h).  The frame's rows have no limit (the renderer grows them); the GPU
+   table is a window of `window` rows the replay moves when a draw's pair lies outside it, so no scaled draw is ever
+   left out however many a frame makes. */
+
+/* An earlier pair with the same key among the last `look` of `npairs`: its index, else -1. */
+static int hd_span_find(const int (*keys)[6], int npairs, int look, const int key[6]) {
+    int i, from = npairs > look ? npairs - look : 0, k;
+    for (i = npairs - 1; i >= from; --i) {
+        for (k = 0; k < 6 && keys[i][k] == key[k]; ++k) {
+        }
+        if (k == 6) return i;
+    }
+    return -1;
+}
+
+/* The first row of the GPU window that holds rows `row` and `row` + 1: `base` when it already does (base < 0: no
+   window yet), else `row` (the window then starts at that pair). */
+static int hd_span_window_base(int row, int base, int window) {
+    return base >= 0 && row >= base && row + 1 < base + window ? base : row;
+}
+
 /* ---- SDL 2.0.3's SDL_UpperBlit clipping -------------------------------------------------------------------------- */
 
 /* src_rect NULL: the whole source.  dst_x, dst_y: the destination's top-left (0, 0 when NULL).  clip: the
