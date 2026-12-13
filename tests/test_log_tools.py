@@ -26,10 +26,13 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "tests"))
 
 import vv_log_tools as tools  # noqa: E402
 import vv_save_backup as backup  # noqa: E402
+import vv_save_layout as layout  # noqa: E402
 import vv_tribe_rename as rename  # noqa: E402
+from short_temp import short_spelling  # noqa: E402
 
 FIXTURES = ROOT / "tests" / "fixtures" / "rename_tribe"
 NOW = datetime(2026, 10, 4, 15, 30, 0)
@@ -290,7 +293,25 @@ def approval_pending(folder: Path, number: int, slot: int) -> bool:
 
 
 class ApprovalTests(FolderTest):
+    def setUp(self) -> None:
+        super().setUp()
+        # The shortest spelling of the same folder: a long TEMP must not send the approval to the older
+        # layout (vv_save_layout._fits) in these tests of the save's own folder (tests/short_temp.py).
+        # Here only: tests/test_long_paths.py builds on FolderTest for paths that are long on purpose.
+        self.documents = Path(short_spelling(self._tmp.name)) / "Documents"
+
+    def need_own_folder(self, number: int, suffix: str, slot: int = 1) -> None:
+        """Skip when even the shortest temp folder leaves no room for the save's own folder: the
+        approval would rightly go to the older layout (vv_save_layout._fits), which is not what this
+        test is about."""
+        folder = self.documents / "LDW" / f"{rename.GAMES[number - 1].title} - {suffix}"
+        if not layout._fits(folder / approval_of(number, slot)):
+            self.skipTest(f"the temp folder's path ({self._tmp.name}) is too long for the save's own "
+                          f"folder under the games' MAX_PATH; set TEMP to a shorter folder")
+
     def test_exactly_the_slots_markers_are_cleared_and_its_approval_written_in_every_game(self) -> None:
+        for _tag, number, suffix in CASES:
+            self.need_own_folder(number, suffix)
         for tag, number, suffix in CASES:
             with self.subTest(game=number, variant=suffix):
                 folder = self.make_folder(tag, number, suffix)
@@ -328,6 +349,7 @@ class ApprovalTests(FolderTest):
         # v1.35.63, which then found no parents.  A village an older build wrote keeps its markers in
         # "Cross-Check" and its logs in "Deaths" and "Repairs": the markers are cleared where they are,
         # and nothing is moved or renamed.
+        self.need_own_folder(1, "Modded")
         folder = self.make_folder("huttest", 1, "Modded")
         for old, new in ((f"{DATA}/Cross-Check", f"{DATA}/Log Checks"),
                          (f"{LOGS}/Deaths", f"{LOGS}/Deaths and Disappearances"),
@@ -356,7 +378,6 @@ class ApprovalTests(FolderTest):
         self.assertEqual({k for k in after if k not in before and not k.startswith(new_backup)
                           and k != f"Backups/{backup.BACKUPS_INDEX}"},
                          {approval.rsplit("/", n)[0] for n in range(1, 5)} | {approval})
-        import vv_save_layout as layout
         self.assertEqual(layout.find(folder, f"{DATA}\\Parents (A New Home)\\{parents.name}"), parents)
         self.assertEqual(layout.find(folder, f"{LOGS}\\Deaths and Disappearances"), folder / LOGS / "Deaths")
         self.assertEqual(layout.find(folder, f"{LOGS}\\Repairs Made"), folder / LOGS / "Repairs")
@@ -481,6 +502,7 @@ class ApprovalTests(FolderTest):
         self.assertFalse(approval_pending(folder, 2, 1))
 
     def test_an_approval_that_cannot_be_written_leaves_none_behind(self) -> None:
+        self.need_own_folder(3, "Modded")
         folder = self.make_folder("huttest", 3, "Modded")
         real = Path.write_bytes
 
