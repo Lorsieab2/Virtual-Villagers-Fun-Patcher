@@ -21,6 +21,7 @@ from __future__ import annotations
 import json
 import os
 from fractions import Fraction
+import queue
 import re
 from datetime import datetime
 import tempfile
@@ -45,6 +46,7 @@ import vv_save_backup
 import vv_tribe_rename
 import vv_villager_info
 import vv_tree_editor_tools
+import vv_tk_inbox
 from vv_tree_editor_tools import BOLD_ROLES, CanvasTools, ScrollingTab, picture_scene, panel_colour, scrollable_frame
 from vv_scrollbars import horizontal_bar, scrolled_listbox
 
@@ -1070,7 +1072,10 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         done["closed"] = True
         if "ok" in done and done.get("temp") is not None:     # drawn, but not yet shown
             done["temp"].unlink(missing_ok=True)
-        for name in ("_backdrop_poll", "_write_job", "_backdrop_job"):
+        poll = self.__dict__.pop("_backdrop_poll", None)
+        if poll is not None:                    # the background's Inbox: no more looking for it
+            poll.stop()
+        for name in ("_write_job", "_backdrop_job"):
             job = self.__dict__.pop(name, None)
             if job is not None:
                 try:
@@ -3870,27 +3875,27 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         self._backdrop_n = number = self.__dict__.get("_backdrop_n", 0) + 1
         temp = Path(tempfile.gettempdir()) / f"vvfp-tree-backdrop-{os.getpid()}-{number}.png"
         plain, z, done = ft.Scene(sc.width, sc.height, item.colour, [item]), self.z, {"temp": temp}
+        drawn: queue.SimpleQueue = queue.SimpleQueue()
 
-        def work() -> None:
+        def work() -> None:                     # the worker: plain values in, the queue out, no Tk
             try:
                 done["ok"] = vv_gdiplus.save_scene(plain, {}, temp, scale=z)
             except (OSError, ValueError):
                 done["ok"] = False
             if done.get("closed"):              # the editor closed meanwhile: nobody will show it
                 temp.unlink(missing_ok=True)
+            drawn.put(("done", done["ok"]))
         self._backdrop_done = done
-        thread = threading.Thread(target=work, name="Family Tree background", daemon=True)
-        thread.start()
-        self._backdrop_ready(thread, done, temp, key)
+        threading.Thread(target=work, name="Family Tree background", daemon=True).start()
+        # Looked at every 30 ms on the window's thread; stopped when the editor is destroyed (see destroy).
+        self._backdrop_poll = vv_tk_inbox.Inbox(
+            self, drawn, lambda _kind, ok: self._backdrop_ready(ok, temp, key), 30).start()
 
-    def _backdrop_ready(self, thread, done: dict, temp: Path, key: tuple) -> None:
-        """The background picture shown once GDI+ has drawn it (unless the background changed again)."""
-        self._backdrop_poll = None
-        if thread.is_alive():
-            self._backdrop_poll = self.after(30, lambda: self._backdrop_ready(thread, done, temp, key))
-            return
+    def _backdrop_ready(self, ok: bool, temp: Path, key: tuple) -> bool:
+        """The background picture shown once GDI+ has drawn it (unless the background changed again).  True:
+        nothing more to look for."""
         try:
-            if done.get("ok") and key == self.backdrop_key:
+            if ok and key == self.backdrop_key:
                 self.photos["backdrop"] = vv_tree_editor_tools.load_photo(self, temp)
                 self._same_scene = True         # see-through marks fade into it (_colour_under)
                 self._draw_tree()
@@ -3901,6 +3906,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
                 temp.unlink()
             except OSError:
                 pass
+        return True
 
     def _redraw_backdrop(self, item: ft.Backdrop, sc: ft.Scene, key: tuple) -> None:
         """The background drawn again at the page's new size or zoom, put in place of the old one."""
@@ -4898,10 +4904,12 @@ class TreeEditor(CanvasTools, tk.Toplevel):
             return
         if self.dirty and not self._save_tree():
             return
+        # Plain values for the worker, which holds nothing of the window.
+        folder, game, slot, order = self.folder, self.game, self.slot, self.edits.number_order
         try:
             result, wanted = self.app._run_with_wait(
                 "Numbering the names...\n\nThe save folder is backed up first.",
-                lambda: vv_number_names.number_names(self.folder, self.game, self.slot, self.edits.number_order))
+                lambda: vv_number_names.number_names(folder, game, slot, order))
         except vv_number_names.NothingToNumber as exc:   # no error (the owner, 2026-10-20): said as information
             messagebox.showinfo("Number Duplicate Names", "\n\n".join(
                 ["Nothing in the save needed numbering."] + exc.notes), parent=self)
