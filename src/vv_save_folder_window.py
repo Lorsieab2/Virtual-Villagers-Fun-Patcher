@@ -125,7 +125,27 @@ def change(app, exe: Path, root: str | None, remember: Callable[[Path], None]) -
         if new_root is not None:
             remember(new_root)
         return True
-    plan = sf.plan_switch(old_folder, new_folder, exe=exe, other_roots=known_roots(documents))
+    try:
+        documents_folder = documents / sf.LDW / sf.exe_stem(exe) if documents is not None else None
+        fallback = (sf.newer_fallback_saves(old_folder, documents_folder)
+                    if documents_folder is not None
+                    and os.path.normcase(str(new_folder)) != os.path.normcase(str(documents_folder)) else None)
+        if fallback is not None:
+            sf.switch_log(exe, [f"Switch to {new_folder} refused: {documents_folder} holds files newer than "
+                                f"{old_folder} (newest {fallback}), saved while the chosen folder could not be used."])
+            messagebox.showerror(
+                TITLE,
+                f"While {old_folder.parent.parent} could not be used, the game saved this copy in Documents "
+                f"instead. Those saves ({documents_folder}, newest {fallback}) are newer than the ones in "
+                f"{old_folder}, so switching now would leave them behind.\n\nFirst choose Use Default (Documents) "
+                "and answer No to keep the newer files already in Documents; then choose the new folder.",
+                parent=app)
+            return False
+        plan = sf.plan_switch(old_folder, new_folder, exe=exe, other_roots=known_roots(documents))
+    except sf.SwitchError as exc:
+        sf.switch_log(exe, [str(exc)])
+        messagebox.showerror(TITLE, str(exc), parent=app)
+        return False
     keep = sf.KEEP_COPIED
     if plan.clashes:
         keep = ask_about_clashes(app, plan)
@@ -183,7 +203,13 @@ def copy_now(app, exe: Path) -> bool:
         messagebox.showerror(TITLE, "Close the game first: files can only be copied while it is closed.",
                              parent=app)
         return False
-    plan = sf.plan_switch(source, destination, exe=exe, other_roots=known_roots(documents))
+    try:
+        plan = sf.plan_switch(source, destination, exe=exe, other_roots=known_roots(documents))
+    except sf.SwitchError as exc:
+        message = str(exc).replace("Nothing was switched", "Nothing was copied")
+        sf.switch_log(exe, [f"Copy Everything Here Now: {message}"])
+        messagebox.showerror(TITLE, message, parent=app)
+        return False
     if not plan.files:
         sf.switch_log(exe, [f"Copy Everything Here Now from {previous_base}: nothing new "
                             f"({len(plan.same)} file(s) already here, identical)."])

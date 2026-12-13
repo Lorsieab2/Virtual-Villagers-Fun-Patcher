@@ -349,6 +349,21 @@ class SaveFolderCompanionTests(unittest.TestCase):
         self.assert_one_notice(lines, "could not be made or reached")
         self.assertIn(f"{free}:\\Saves", lines[0])
 
+    def test_a_root_the_game_cannot_write_in_is_documents_with_one_notice(self) -> None:
+        # The folder exists and its name is fine, but writing a file in it is denied (as on a drive made read-only,
+        # or a permission taken away, after the patcher checked it).
+        root = Path(self.temp.name) / "Locked Saves"
+        root.mkdir()
+        user = f"{os.environ.get('USERDOMAIN', '')}\\{os.environ['USERNAME']}".lstrip("\\")
+        denied = subprocess.run(["icacls", str(root), "/deny", f"{user}:(WD,AD)"], capture_output=True, text=True)
+        if denied.returncode != 0:
+            self.skipTest("icacls could not deny writing: " + denied.stdout + denied.stderr)
+        self.addCleanup(subprocess.run, ["icacls", str(root), "/remove:d", user], capture_output=True)
+        answers, lines = self.run_game(f"version=1\nfolder={root}\n".encode(), "locked")
+        self.assert_documents(answers)
+        self.assert_one_notice(lines, "cannot save there")
+        self.assertEqual(list(root.iterdir()), [])
+
     def test_an_unusable_file_is_documents_with_one_notice(self) -> None:
         root = Path(self.temp.name) / "never"
         answers, lines = self.run_game(f"version=2\nfolder={root}\n".encode(), "later")

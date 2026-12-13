@@ -420,16 +420,50 @@ def _digest(path: Path) -> tuple[int, str]:
 
 
 def files_in(folder: Path) -> list[Path]:
-    """Every file under `folder`, relative to it (no junction or link is entered)."""
+    """Every file under `folder`, relative to it (no junction or link is entered).  A folder inside it that cannot
+    be read raises SwitchError: a switch that silently left its files out would report success without them."""
     base = patcher_files.long_path(folder)
     if not base.is_dir():
         return []
     found: list[Path] = []
-    for current, folders, files in os.walk(base, followlinks=False):
+
+    def unreadable(error: OSError) -> None:
+        where = getattr(error, "filename", None) or folder
+        raise SwitchError(f"Nothing was switched: {where} could not be read ({error.strerror or error}).")
+
+    for current, folders, files in os.walk(base, followlinks=False, onerror=unreadable):
         folders[:] = [name for name in folders if not os.path.islink(os.path.join(current, name))]
         for name in files:
             found.append(Path(current, name).relative_to(base))
     return sorted(found)
+
+
+def _newest(folder: Path) -> float | None:
+    newest = None
+    for relative in files_in(folder):
+        try:
+            stamp = patcher_files.long_path(folder / relative).stat().st_mtime
+        except OSError:
+            continue
+        newest = stamp if newest is None or stamp > newest else newest
+    return newest
+
+
+def newer_fallback_saves(in_use: Path, documents_folder: Path) -> str | None:
+    r"""When the chosen save root could not be used, the companion lets the game save in Documents for that session
+    (its log says so).  Those saves are then newer than everything in the folder in use: a switch from the folder in
+    use would leave them behind and copy older ones.  The date of the newest such file ("yyyy-mm-dd hh:mm"), or None
+    when Documents holds nothing newer for this copy.  `in_use` and `documents_folder` are <root>\LDW\<stem>."""
+    import datetime
+    if os.path.normcase(str(in_use)) == os.path.normcase(str(documents_folder)):
+        return None
+    fallback = _newest(documents_folder)
+    if fallback is None:
+        return None
+    current = _newest(in_use)
+    if current is not None and fallback <= current:
+        return None
+    return datetime.datetime.fromtimestamp(fallback).strftime("%Y-%m-%d %H:%M")
 
 
 BACKUPS = "Save Folder Backups"
@@ -502,8 +536,13 @@ def inventory(ldw: Path, stem: str, exe: str | os.PathLike[str] | None = None,
         backups = patcher_files.long_path(root / BACKUPS)
         try:
             names = sorted(entry.name for entry in backups.iterdir() if entry.is_dir() and not entry.is_symlink())
-        except OSError:
+        except (FileNotFoundError, NotADirectoryError):
             continue
+        except OSError as exc:
+            if root is not ldw:
+                continue        # another root's older backups (a drive not connected now): not the folder in use
+            raise SwitchError(f"Nothing was switched: {root / BACKUPS} could not be read "
+                              f"({exc.strerror or exc}).") from exc
         for name in names:
             if pattern.fullmatch(name):
                 for relative in files_in(root / BACKUPS / name):

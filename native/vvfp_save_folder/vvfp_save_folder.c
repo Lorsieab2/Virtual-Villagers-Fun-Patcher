@@ -322,6 +322,31 @@ static int ansi_spelling(const wchar_t *root, char *out) {
         && !lost;
 }
 
+/* Whether a file can be made in the root now: a test file, removed as it is closed.  The patcher checked when the
+   folder was picked, but a drive made read-only or a permission taken away later would leave the game unable to
+   save, with no word to the player.  Checked once, at the game's start. */
+static int can_write(const wchar_t *root) {
+    static const wchar_t probe_name[] = L".save-folder-check.tmp";
+    wchar_t probe[MAX_PATH];
+    int n = lstrlenW(root);
+    HANDLE file;
+    if (n + 1 + lstrlenW(probe_name) >= MAX_PATH) {
+        return 0;
+    }
+    lstrcpyW(probe, root);
+    if (n > 0 && probe[n - 1] != L'\\') {
+        lstrcatW(probe, L"\\");
+    }
+    lstrcatW(probe, probe_name);
+    file = CreateFileW(probe, GENERIC_WRITE | DELETE, 0, NULL, CREATE_ALWAYS,
+                       FILE_ATTRIBUTE_TEMPORARY | FILE_ATTRIBUTE_HIDDEN | FILE_FLAG_DELETE_ON_CLOSE, NULL);
+    if (file == INVALID_HANDLE_VALUE) {
+        return 0;
+    }
+    CloseHandle(file);
+    return 1;
+}
+
 /* Why the root cannot be used right now (made again when missing); NULL when it can, with `ansi` its spelling. */
 static const wchar_t *root_problem(char *ansi) {
     if (!make_folder(save_root)) {
@@ -601,6 +626,9 @@ static void start(void) {
         return;
     }
     problem = root_problem(ansi);
+    if (problem == NULL && !can_write(save_root)) {
+        problem = L"the game cannot save there (the drive is read-only, or writing there is not allowed)";
+    }
     if (problem == NULL) {
         problem = install();
     }

@@ -4,6 +4,7 @@ Every folder here is under a temporary folder: nothing reads or writes the real 
 """
 from __future__ import annotations
 
+import os
 import sys
 import tempfile
 import unittest
@@ -340,6 +341,37 @@ class WindowSwitchTests(unittest.TestCase):
             self.assertFalse(self.window.change(None, self.exe, str(self.root), lambda root: None))
         self.assertEqual(asked.call_count, 1)
         self.assertFalse(self.choice().exists())
+
+    def test_a_folder_that_cannot_be_read_switches_nothing(self) -> None:
+        # Codex (#994): os.walk skipped an unreadable folder silently, so the switch "succeeded" without its files.
+        def refuse(path):
+            raise PermissionError(13, "Access is denied", str(path))
+        with mock.patch.object(sf.os, "scandir", side_effect=refuse):
+            with self.assertRaises(sf.SwitchError):
+                sf.files_in(self.documents / "LDW" / "Virtual Villagers - Modded")
+            self.assertFalse(self.window.change(None, self.exe, str(self.root), lambda root: None))
+        self.assertFalse(self.choice().exists())
+        self.assertFalse((self.root / "LDW" / "Virtual Villagers - Modded").exists())
+        self.assertIn("could not be read", self.window.messagebox.showerror.call_args[0][1])
+
+    def test_saves_made_in_documents_while_the_folder_was_unusable_are_never_left_behind(self) -> None:
+        # Codex (#994): when the chosen folder could not be used, the game saved in Documents for that session; a
+        # switch from the chosen folder would copy its older saves and leave the newer ones behind.
+        self.assertTrue(self.window.change(None, self.exe, str(self.root), lambda root: None))
+        fallback = self.documents / "LDW" / "Virtual Villagers - Modded" / "Virtual Villagers0.ldw"
+        fallback.write_bytes(b"played while the folder was away")
+        later = (self.root / "LDW" / "Virtual Villagers - Modded" / "Virtual Villagers0.ldw").stat().st_mtime + 60
+        os.utime(fallback, (later, later))
+        other = Path(self.temp.name) / "Other"
+        self.assertFalse(self.window.change(None, self.exe, str(other), lambda root: None))
+        self.assertEqual(sf.read_choice(self.exe).root, self.root)
+        self.assertFalse((other / "LDW").exists())
+        self.assertIn("newer", self.window.messagebox.showerror.call_args[0][1])
+        # The way out the message gives: back to Documents, keeping the newer files already there.
+        with mock.patch.object(self.window.messagebox, "askyesnocancel", return_value=False):
+            self.assertTrue(self.window.change(None, self.exe, None, lambda root: None))
+        self.assertEqual(fallback.read_bytes(), b"played while the folder was away")
+        self.assertIsNone(sf.read_choice(self.exe).root)
 
     def test_a_running_game_switches_nothing(self) -> None:
         with mock.patch.object(self.window, "game_running", return_value=True):
