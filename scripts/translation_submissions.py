@@ -142,6 +142,17 @@ def fetch_pr(repo: str, number: int, token: str, work: Path, api=_api) -> list[d
                                     "pull request may change only translation files"})
             continue
         entry = {"path": name, "status": str(item.get("status", "")), "local": ""}
+        if entry["status"] == "renamed":
+            # Codex, #1029: a rename also takes the old path away, so the staged folder (and the manifest made
+            # from it) must lose it too.  The old path is data as well: it must be a translation file path.
+            previous = str(item.get("previous_filename", ""))
+            if not NAME_RE.match(previous):
+                listed.append({"path": name, "status": "refused", "local": "",
+                               # The old path is not echoed: it is pull-request text that failed the check.
+                               "error": f"{name}: renamed from a file that is not a translations/vv1/ .. "
+                                        "translations/vv5/<language code>.tsv file"})
+                continue
+            entry["previous"] = previous
         if entry["status"] != "removed" and not NAME_RE.match(name):
             entry["error"] = (f"{name}: only translations/vv1/ .. translations/vv5/<language code>.tsv files are "
                               "accepted (lowercase letters, digits and hyphens; for example translations/vv3/fr.tsv)")
@@ -189,6 +200,12 @@ def stage(entries: list[dict], root: Path = ROOT) -> list[str]:
         data = None if entry.get("status") == "removed" else _data(entry)
         if data is None and entry.get("status") != "removed":
             raise ValueError(f"{relative}: its contents were not fetched; nothing was staged")
+        previous = entry.get("previous")
+        if previous is not None:
+            # A renamed file: its old path is deleted, as the merge will (Codex, #1029).
+            if not NAME_RE.match(str(previous)):
+                raise ValueError(f"{relative}: renamed from {previous}, not a translation file; nothing was staged")
+            plan.append((str(previous), None))
         plan.append((relative, data))
     for relative, data in plan:
         target = Path(root) / relative

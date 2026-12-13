@@ -499,6 +499,50 @@ class StageTests(unittest.TestCase):
         self.assertEqual((self.root / "translations" / "vv3" / "fr.tsv").read_bytes(), DATA)
         self.assertFalse(old.exists())
 
+    def test_a_renamed_file_loses_its_old_path(self) -> None:
+        """Codex, #1029: a rename deletes the old path in the staged folder, as the merge will, so the manifest made
+        from it lists only the new path; an old path that is not a translation file refuses the whole stage."""
+        old = self.root / "translations" / "vv3" / "fr.tsv"
+        old.parent.mkdir(parents=True)
+        old.write_bytes(b"old")
+        staged = subs.stage([{"path": "translations/vv3/fr-ana.tsv", "status": "renamed", "local": str(self.local),
+                              "previous": "translations/vv3/fr.tsv"}], self.root)
+        self.assertEqual(staged, ["translations/vv3/fr.tsv", "translations/vv3/fr-ana.tsv"])
+        self.assertFalse(old.exists())
+        self.assertEqual((self.root / "translations" / "vv3" / "fr-ana.tsv").read_bytes(), DATA)
+        with self.assertRaises(ValueError):
+            subs.stage([{"path": "translations/vv3/de.tsv", "status": "renamed", "local": str(self.local),
+                         "previous": "translations/manifest.json"}], self.root)
+        self.assertFalse((self.root / "translations" / "vv3" / "de.tsv").exists())
+
+    def test_fetch_keeps_a_renamed_files_old_path_and_refuses_a_bad_one(self) -> None:
+        temp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, temp, True)
+        sha = "a" * 40
+
+        def api(path, token):
+            if path == "/repos/o/r/pulls/7":
+                return json.dumps({"head": {"sha": "d" * 40}}).encode()
+            if "/pulls/7/files" in path:
+                return json.dumps([
+                    {"filename": "translations/vv3/fr-ana.tsv", "status": "renamed", "sha": sha,
+                     "previous_filename": "translations/vv3/fr.tsv"},
+                    {"filename": "translations/vv2/fr.tsv", "status": "renamed", "sha": sha,
+                     "previous_filename": "src/vv_fun_patcher.py"},
+                ]).encode()
+            if path.endswith(f"/git/blobs/{sha}"):
+                return json.dumps({"size": len(DATA), "content": base64.b64encode(DATA).decode()}).encode()
+            raise AssertionError(path)
+
+        listed = subs.fetch_pr("o/r", 7, "token", temp, api=api)
+        self.assertEqual(listed[0]["previous"], "translations/vv3/fr.tsv")
+        self.assertNotIn("error", listed[0])
+        self.assertIn("not a", listed[1]["error"])
+        self.assertNotIn("vv_fun_patcher", json.dumps(listed))               # the bad old path is never echoed
+        with self.assertRaises(ValueError):
+            subs.stage(listed, self.root)
+        self.assertFalse((self.root / "translations").exists())
+
     def test_any_other_path_refuses_the_whole_stage_before_a_file_is_written(self) -> None:
         for bad in ("translations/manifest.json", "translations/README.md", "translations/vv3/../../x.tsv",
                     ".github/workflows/x.yml", "translations/vv6/fr.tsv", "translations/vv3/FR.tsv"):
