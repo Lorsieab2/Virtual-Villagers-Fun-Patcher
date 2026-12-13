@@ -328,7 +328,9 @@ can show at the hairline on Ebony (for example VV5 BigHeads10 row 7 frame 1).
 `scripts/skin_gate_retone_2026_12_13.py`, pinned by `tests/test_skin_gate_retone.py`. The owner's rules: only the eyes,
 brows, lips and hair stay untoned (2026-12-04); "the eye whites are already correct so the rest of the light pixels
 are skin" (2026-12-10: light forehead pixels are skin); "Make sure all light spots are covered on the face!!!"
-(2026-12-11: no lone specks). Between this audit and 2026-12-13, "light left out" rose from 91 to 111 (VV4) and from
+(2026-12-11: no lone specks). The Virtual Villagers chat applied this re-tone under those rules; the owner did not
+pick or review these pixels one by one.
+Between this audit and 2026-12-13, "light left out" rose from 91 to 111 (VV4) and from
 26 to 46 (VV5). Each newly counted pixel was traced through the marks of #977, #988, #991 and #1006 and checked by eye
 (`notes/skin-retone-43/`). Two groups broke the rules, and 58 pixels in 42 head frames are now skin:
 
@@ -353,6 +355,9 @@ wraps and jewelry #1006 untoned.
 | White left out | 735 / 412 | 744 / 418 |
 | Owner-approved exceptions | 1504 / 1216 | 1531 / 1247 |
 | Every other count | | unchanged |
+
+"Owner-approved exceptions" counts pixels covered by the owner's rules; for this re-tone that means the rules above,
+not an approval of each pixel.
 
 "White left out" grows by the eye whites now bordered by toned skin: the near-white pixels of an eye's own white
 beside a re-toned pixel. Each was looked at, and none is skin. What remains of light left out is hair, cloth and

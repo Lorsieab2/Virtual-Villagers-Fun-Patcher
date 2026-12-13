@@ -2,7 +2,8 @@
 are skin (the owner, 2026-12-10: "the eye whites are already correct so the rest of the light pixels are skin", and
 2026-12-11: "Make sure all light spots are covered on the face!!!").  Every listed pixel is marked whole in mask.png
 and at the sprite's own alpha on every tone layer; none is a lip, an eye white kept by an earlier gate, a bald crown's
-share or a pixel an earlier gate holds for the owner; the audit counts them only as owner-approved exceptions.
+share or a pixel an earlier gate holds for the owner; the audit counts them only as owner-approved exceptions
+(covered by the owner's rules; the owner did not pick these pixels one by one).
 """
 from __future__ import annotations
 

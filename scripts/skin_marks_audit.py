@@ -32,8 +32,8 @@ made skin so each eye's white is a neat shape like the other eye mirrored (owner
 VV4/VV5 male faces (owner_highlights_left; the owner, 2026-12-10: "why do these two heads have giant white patches on
 them"), the sweep of every light face pixel that is not an eye white (owner_highlights_sweep), and the light spots
 left on Ebony (owner_light_spots; the owner, 2026-12-11: "Make sure all light spots are covered on the face!!!"),
-and the light face pixels by the eyes and on a forehead re-toned on 2026-12-13 (owner_retone; the same rules), which
-are counted only there.
+and the light face pixels by the eyes and on a forehead re-toned on 2026-12-13 (owner_retone; applied by the Virtual
+Villagers chat under the same rules, not picked by the owner one by one), which are counted only there.
 
 Hair and cloth of a skin-like color cannot be told from skin by numbers alone; those were checked by eye against
 the owner's descriptions (docs/skin-tones/outfit-and-head-descriptions.md).

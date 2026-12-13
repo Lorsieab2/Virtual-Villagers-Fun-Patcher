@@ -3,7 +3,8 @@
 
 The owner's face rule (2026-12-04): only the eyes, brows, lips and hair stay untoned.  The owner, 2026-12-10: "the eye
 whites are already correct so the rest of the light pixels are skin" (light forehead pixels are skin), and
-2026-12-11: "Make sure all light spots are covered on the face!!!" (no lone specks).
+2026-12-11: "Make sure all light spots are covered on the face!!!" (no lone specks).  The Virtual Villagers chat
+applied these pixels under those rules; the owner did not pick or review them one by one.
 
 RETONE lists the pixels made skin, by sheet, row and frame ("y:x0-x1,x2 ..." in the frame's own cell).  They are the
 pixels the release audit (scripts/skin_marks_audit.py) newly counted as "light left out" between 2026-12-08 and
@@ -22,7 +23,8 @@ the pixels the 12-10 sweep and the 12-11 light spots hold for the owner (their D
 stay as they are.
 
 The pixels go in at the sprite's own alpha on mask.png and every tone layer; nothing else changes.  The audit counts
-them only as owner-approved exceptions (skin_marks_audit.owner_retone).  The manifest is pinned again.
+them only as owner-approved exceptions (skin_marks_audit.owner_retone), which here means covered by the
+owner's rules above, not approved pixel by pixel.  The manifest is pinned again.
 
     python scripts/skin_gate_retone_2026_12_13.py [--write]
 """
