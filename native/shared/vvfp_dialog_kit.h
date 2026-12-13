@@ -15,8 +15,11 @@
    (VK_STYLES; vk_dialog_hook adds them itself to a template that lacks
    them).  Then:
 
-   * The smallest size is the template's own (WM_GETMINMAXINFO), where
-     everything was laid out to fit.
+   * Both scroll bars are always shown (native/shared/scroll_both.h; the
+     owner, 2026-12-12): grayed while everything fits, live when the window
+     is smaller than its content.  The smallest size is a third of the
+     opening size (never under 240 x 160); below the template's own size
+     the controls keep the template's layout and the bars reach the rest.
    * Resizing (or maximising) moves every control into the same share of
      the larger window: a control's "slot" is its rectangle scaled by the
      window's growth.  Lists, multi-line text, group boxes, combo boxes and
@@ -51,6 +54,8 @@
 #pragma warning(disable : 4505)   /* a companion uses only part of the kit */
 #pragma comment(lib, "gdi32.lib")  /* the wrapping lists draw their own entries */
 #endif
+
+#include "scroll_both.h"
 
 #define VK_PROP "VvfpDialogKit"
 #define VK_MAX_ITEMS 320
@@ -340,6 +345,13 @@ static void vk_capture(HWND dialog, vk_state *s) {
 static void vk_layout(HWND dialog, vk_state *s, int w, int h) {
     HDWP batch;
     int i;
+    /* never squeezed below the template: a smaller window scrolls to the rest (scroll_both.h) */
+    if (w < s->w0) {
+        w = s->w0;
+    }
+    if (h < s->h0) {
+        h = s->h0;
+    }
     if (!s->captured) {
         vk_capture(dialog, s);
     }
@@ -389,6 +401,8 @@ static int vk_dialog_hook(HWND dialog, UINT message, WPARAM wparam, LPARAM lpara
             SetWindowPos(dialog, NULL, 0, 0, want.right - want.left, want.bottom - want.top,
                          SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
         }
+        /* both scroll bars, always shown (the owner, 2026-12-12); the client area keeps the template's size */
+        scroll_both_attach(dialog);
         /* a taskbar button of its own: a minimised dialog is always found */
         SetWindowLongA(dialog, GWL_EXSTYLE, GetWindowLongA(dialog, GWL_EXSTYLE) | WS_EX_APPWINDOW);
         s = (vk_state *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof *s);
