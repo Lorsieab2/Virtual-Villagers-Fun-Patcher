@@ -12,9 +12,10 @@
    picture's file name, lower case; fnv: FNV-1a 32 of the game's own picture file, so a picture a mod changed (another
    file with that name) keeps its own 1x art.
 
-   The PNGs are decoded with the game's own SDL2_image (already in the process), converted to ARGB8888 with its SDL2;
-   the biggest pictures come as BC3 (DXT5) .dds files the packager made, copied to the GPU as they are. */
+   The PNGs are decoded to ARGB8888 with Windows' WIC on the loading thread (hd_art_decode); the biggest pictures come
+   as BC3 (DXT5) .dds files the packager made, copied to the GPU as they are. */
 
+#include <wincodec.h>   /* WIC: the PNG decoder of the loading thread */
 #include "hd_index.h"   /* index.txt: hd_arts, hd_glyphs, hd_tile_files */
 
 #define hd_art_int hd_index_int
@@ -41,11 +42,40 @@ static void hd_art_tiles_free(void *p) {
 static wchar_t hd_art_dir[MAX_PATH];
 static HMODULE hd_sdl_module;
 
-static struct {
-    void *(__cdecl *img_load)(const char *);
-    void *(__cdecl *convert_format)(void *, unsigned int, unsigned int);
-    void(__cdecl *free_surface)(void *);
-} hd_img;
+/* A decoded art picture: ARGB8888 (B, G, R, A in memory), straight alpha.  Freed with free(). */
+typedef struct {
+    int w, h, pitch;
+    unsigned char *px;
+} hd_pixels;
+
+/* The PNGs are decoded with Windows' own WIC, not the game's SDL2: the decode runs on the loading thread (hd_jobs_main),
+   and the games' SDL 2.0.3 is not safe to call beside the game's own thread (its pixel formats are shared without a
+   lock).  WIC returns the PNG's pixels as stored (no gamma or color management), as SDL2_image's libpng does. */
+static const GUID HD_CLSID_WIC_FACTORY = {0xcacaf262, 0x9370, 0x4615, {0xa1, 0x3b, 0x9f, 0x55, 0x39, 0xda, 0x4c, 0x0a}};
+static const GUID HD_IID_WIC_FACTORY = {0xec5ec8a9, 0xc395, 0x4314, {0x9c, 0x77, 0x54, 0xd7, 0xa9, 0x35, 0xff, 0x70}};
+static const GUID HD_WIC_BGRA = {0x6fddc324, 0x4e03, 0x4bfe, {0xb1, 0x85, 0x3d, 0x77, 0x76, 0x8d, 0xc9, 0x0f}};
+static IWICImagingFactory *hd_wic;   /* the decoding thread's (only one thread decodes) */
+
+static IWICImagingFactory *hd_wic_factory(void) {
+    static int tried;
+    if (hd_wic == NULL && !tried) {
+        HMODULE ole = LoadLibraryW(L"ole32.dll");
+        HRESULT(WINAPI * init)(LPVOID, DWORD) =
+            ole != NULL ? (HRESULT(WINAPI *)(LPVOID, DWORD))GetProcAddress(ole, "CoInitializeEx") : NULL;
+        HRESULT(WINAPI * create)(REFCLSID, LPUNKNOWN, DWORD, REFIID, LPVOID *) =
+            ole != NULL ? (HRESULT(WINAPI *)(REFCLSID, LPUNKNOWN, DWORD, REFIID, LPVOID *))GetProcAddress(
+                              ole, "CoCreateInstance")
+                        : NULL;
+        tried = 1;
+        if (init != NULL && create != NULL) {
+            init(NULL, COINIT_MULTITHREADED);   /* already set up on this thread: its own apartment serves */
+            if (FAILED(create(&HD_CLSID_WIC_FACTORY, NULL, CLSCTX_INPROC_SERVER, &HD_IID_WIC_FACTORY, (LPVOID *)&hd_wic))) {
+                hd_wic = NULL;
+            }
+        }
+    }
+    return hd_wic;
+}
 
 /* The whole of a small file into memory (NUL-terminated).  NULL: none. */
 static char *hd_art_read(const wchar_t *path, DWORD *size) {
@@ -82,14 +112,7 @@ static int hd_art_open(int k) {
     if ((data = hd_art_read(index, &size)) == NULL) return 0;
     hd_index_parse(data, size);
     free(data);
-    if (hd_sdl_module != NULL) {
-        HMODULE image = GetModuleHandleW(L"SDL2_image.dll");
-        hd_img.img_load = image != NULL ? (void *(__cdecl *)(const char *))GetProcAddress(image, "IMG_Load") : NULL;
-        hd_img.convert_format = (void *(__cdecl *)(void *, unsigned int, unsigned int))GetProcAddress(
-            hd_sdl_module, "SDL_ConvertSurfaceFormat");
-        hd_img.free_surface = (void(__cdecl *)(void *))GetProcAddress(hd_sdl_module, "SDL_FreeSurface");
-    }
-    return hd_narts > 0 && hd_img.img_load != NULL && hd_img.convert_format != NULL && hd_img.free_surface != NULL;
+    return hd_narts > 0;
 }
 
 /* The entry for a picture the game loaded as `name` ("Images/x.png", "x.png", ...): by its file name.  -1: none. */
@@ -143,47 +166,89 @@ static unsigned int hd_art_file_fnv(const char *name) {
     return 0;
 }
 
-/* A static GPU texture of the art: filled through a SYSTEMMEM staging texture that is released at once, so no CPU copy
-   of the art stays in the game's 32-bit address space (the GPU keeps the only one).  rows: pixel rows, or 4x4 block
-   rows for DXT5.  NULL: not made. */
-static IDirect3DTexture9 *hd_art_texture(int w, int h, D3DFORMAT format, const unsigned char *src, int src_pitch,
-                                         int rows) {
+/* An empty static GPU texture for the art; when the graphics card has no room for it, once more after every picture
+   not drawn this frame is released (they load again at their next draw).  NULL: not made. */
+static IDirect3DTexture9 *hd_art_create(int w, int h, D3DFORMAT format) {
     IDirect3DDevice9 *dev = (IDirect3DDevice9 *)hd_dev;
-    IDirect3DTexture9 *staging = NULL, *t = NULL;
-    D3DLOCKED_RECT locked;
-    int y, row_bytes = format == D3DFMT_DXT5 ? (w + 3) / 4 * 16 : w * 4;
-    if (FAILED(IDirect3DDevice9_CreateTexture(dev, w, h, 1, 0, format, D3DPOOL_SYSTEMMEM, &staging, NULL))) return NULL;
-    if (SUCCEEDED(IDirect3DTexture9_LockRect(staging, 0, &locked, NULL, 0))) {
-        for (y = 0; y < rows; ++y) {
-            memcpy((unsigned char *)locked.pBits + (size_t)y * locked.Pitch, src + (size_t)y * src_pitch,
-                   (size_t)row_bytes);
-        }
-        IDirect3DTexture9_UnlockRect(staging, 0);
-        if (FAILED(IDirect3DDevice9_CreateTexture(dev, w, h, 1, 0, format, D3DPOOL_DEFAULT, &t, NULL)) ||
-            FAILED(IDirect3DDevice9_UpdateTexture(dev, (IDirect3DBaseTexture9 *)staging, (IDirect3DBaseTexture9 *)t))) {
-            if (t != NULL) IDirect3DTexture9_Release(t);
-            t = NULL;
-        }
-    }
-    IDirect3DTexture9_Release(staging);
-    return t;
-}
-
-/* hd_art_texture; when the graphics card has no room for it, once more after every picture not drawn this frame is
-   released (they load again at their next draw). */
-static IDirect3DTexture9 *hd_art_make(int w, int h, D3DFORMAT format, const unsigned char *src, int src_pitch,
-                                      int rows) {
-    IDirect3DTexture9 *t = hd_art_texture(w, h, format, src, src_pitch, rows);
-    if (t == NULL) {
+    IDirect3DTexture9 *t = NULL;
+    HD_PERF_MARK(t0);
+    if (FAILED(IDirect3DDevice9_CreateTexture(dev, w, h, 1, 0, format, D3DPOOL_DEFAULT, &t, NULL))) {
         unsigned int before = (unsigned int)(hd_reg.tex_bytes >> 20);
-        int released = hd_reg_evict(&hd_reg, 0);
+        int released;
+        HD_PERF_MARK(e0);
+        released = hd_reg_evict(&hd_reg, 0);
+        HD_PERF_ADD(evict_ticks, e0);
+        t = NULL;
         if (released > 0) {
             hd_log("No graphics memory for a %d x %d picture at %u MB: %d pictures not drawn this frame were released "
                    "to make room.", w, h, before, released);
-            t = hd_art_texture(w, h, format, src, src_pitch, rows);
+            if (FAILED(IDirect3DDevice9_CreateTexture(dev, w, h, 1, 0, format, D3DPOOL_DEFAULT, &t, NULL))) t = NULL;
         }
     }
+    HD_PERF_ADD(create_ticks, t0);
     return t;
+}
+
+/* Rows [y, y + n) of the art into its GPU texture, through a SYSTEMMEM staging surface of just those rows that is
+   released at once, so no CPU copy of the art stays in the game's 32-bit address space (the GPU keeps the only one).
+   DXT5: y and n are multiples of 4 (n reaching the bottom may not be), src holds 4x4 block rows.  0: failed. */
+static int hd_art_fill(IDirect3DTexture9 *t, int w, D3DFORMAT format, const unsigned char *src, int src_pitch, int y,
+                       int n) {
+    IDirect3DDevice9 *dev = (IDirect3DDevice9 *)hd_dev;
+    IDirect3DSurface9 *staging = NULL, *dst = NULL;
+    D3DLOCKED_RECT locked;
+    POINT at;
+    int i, ok = 0, dxt = format == D3DFMT_DXT5;
+    int rows = dxt ? (n + 3) / 4 : n, first = dxt ? y / 4 : y, row_bytes = dxt ? (w + 3) / 4 * 16 : w * 4;
+    HD_PERF_MARK(t0);
+    if (FAILED(IDirect3DDevice9_CreateOffscreenPlainSurface(dev, w, n, format, D3DPOOL_SYSTEMMEM, &staging, NULL))) {
+        return 0;
+    }
+    if (SUCCEEDED(IDirect3DSurface9_LockRect(staging, &locked, NULL, 0))) {
+        for (i = 0; i < rows; ++i) {
+            memcpy((unsigned char *)locked.pBits + (size_t)i * locked.Pitch, src + (size_t)(first + i) * src_pitch,
+                   (size_t)row_bytes);
+        }
+        IDirect3DSurface9_UnlockRect(staging);
+        at.x = 0;
+        at.y = y;
+        ok = SUCCEEDED(IDirect3DTexture9_GetSurfaceLevel(t, 0, &dst)) &&
+             SUCCEEDED(IDirect3DDevice9_UpdateSurface(dev, staging, NULL, dst, &at));
+        if (dst != NULL) IDirect3DSurface9_Release(dst);
+    }
+    IDirect3DSurface9_Release(staging);
+    HD_PERF_ADD(copy_ticks, t0);
+    return ok;
+}
+
+/* One frame's part of making a GPU texture of the art: the texture made (empty) when the frame has room, then its rows
+   copied in bands while the frame has room (HD_UPLOAD_FRAME_BYTES: a big picture or tile takes a few frames; the
+   first band of a frame always goes, at least one row, so every load moves on).  *row: rows copied so far.  1: the
+   texture is whole; 0: not yet (the next frames go on); -1: no graphics memory or the copy failed. */
+static unsigned int hd_art_frame_bytes;   /* copied to the GPU this frame */
+#define HD_UPLOAD_FRAME_BYTES (12u << 20)
+static int hd_art_step(IDirect3DTexture9 **t, int *row, int w, int h, D3DFORMAT format, const unsigned char *src,
+                       int src_pitch) {
+    int unit = format == D3DFMT_DXT5 ? 4 : 1;                           /* rows copied together */
+    unsigned int unit_bytes = format == D3DFMT_DXT5 ? (unsigned int)((w + 3) / 4 * 16) : (unsigned int)(w * 4);
+    if (*t == NULL) {
+        if (hd_art_frame_bytes >= HD_UPLOAD_FRAME_BYTES) return 0;       /* this frame is full: made next frame */
+        if ((*t = hd_art_create(w, h, format)) == NULL) return -1;
+        *row = 0;
+    }
+    while (*row < h) {
+        unsigned int room = hd_art_frame_bytes < HD_UPLOAD_FRAME_BYTES ? HD_UPLOAD_FRAME_BYTES - hd_art_frame_bytes : 0;
+        int n = (int)(room / unit_bytes) * unit;
+        if (n <= 0) {
+            if (hd_art_frame_bytes > 0) return 0;                       /* the rest in the next frames */
+            n = unit;
+        }
+        if (n > h - *row) n = h - *row;
+        if (!hd_art_fill(*t, w, format, src, src_pitch, *row, n)) return -1;
+        hd_art_frame_bytes += (unsigned int)((n + unit - 1) / unit) * unit_bytes;
+        *row += n;
+    }
+    return 1;
 }
 
 /* The boxes of one axis (0: x, 1: y) no tile cut may go through, in texels: each sheet cell with its gutters, each
@@ -276,11 +341,11 @@ static hd_art_tiles *hd_art_file_tiles(const hd_art_entry *e, const char *name) 
 
 /* ---- loading in the background (the HD Remaster performance standards: no frame waits on a load) --------------------
 
-   A picture's HD art is read and decoded by one worker thread of its own: a PNG through the game's SDL2_image into
+   A picture's HD art is read and decoded by one worker thread of its own: a PNG through Windows' WIC into
    ARGB8888, a BC3 .dds file as its bytes, and the game's own picture file's FNV-1a when the art was not checked against
    it yet.  The frame that first draws the picture draws the game's own picture (smoothed) while that runs; once
-   decoded, the draws copy it to the GPU, at most HD_UPLOAD_FRAME_BYTES a frame (a tiled picture a few tiles a frame;
-   one picture or tile bigger than that alone in its frame), and draw the HD art from then on.  Each decoded copy is
+   decoded, the draws copy it to the GPU, at most HD_UPLOAD_FRAME_BYTES a frame (hd_art_step: a big picture or tile in
+   bands of rows over a few frames), and draw the HD art from then on.  Each decoded copy is
    freed as soon as it is on the GPU.  A picture installed as tile files is decoded a tile at a time, at most
    HD_TILES_AHEAD tiles ahead of the copy (the worker sets it aside and the next draw picks it up again), so a big sheet
    is never decoded whole in the game's 32-bit address space.
@@ -291,7 +356,6 @@ static hd_art_tiles *hd_art_file_tiles(const hd_art_entry *e, const char *name) 
    HD_ADDRESS_RESERVE_MB with it: the picture keeps the game's own art until there is room.  The budget's LRU
    (hd_reg_evict) releases the textures not drawn lately; a released picture loads again the same way. */
 
-#define HD_UPLOAD_FRAME_BYTES (32u << 20)
 #define HD_PREFETCH_HELD_BYTES (256ull << 20)
 #define HD_ADDRESS_RESERVE_MB 512u
 #define HD_TILES_AHEAD 2
@@ -312,11 +376,13 @@ typedef struct {
     volatile LONG failed;       /* a tile file is missing or damaged */
     int finished;               /* its textures went to a picture (freed once the worker is not on it) */
     int npieces;
-    void **piece;               /* ARGB surfaces: the whole picture, or each tile file in the grid's order */
+    hd_pixels **piece;          /* decoded pictures: the whole picture, or each tile file in the grid's order */
     unsigned char *dds;         /* BC3: the whole file */
     DWORD dds_size;
     hd_art_tiles *tiles;        /* the grid (tile files: planned when started) and the GPU tiles made so far */
     int next;                   /* the next tile to make */
+    IDirect3DTexture9 *gpu;     /* a whole picture's texture while its rows are copied (hd_art_step) */
+    int row;                    /* rows copied so far into the texture being filled (gpu, or the next tile's) */
     unsigned int bytes;         /* the textures' bytes made so far */
     int read_ok;                /* the files were read and are of the right size (else missing or damaged) */
 } hd_job;
@@ -329,7 +395,6 @@ static hd_job **hd_jobs_all;           /* every job not freed yet (main thread) 
 static int hd_jobs_count;
 static unsigned long long hd_jobs_held; /* their decoded bytes (main thread) */
 static volatile LONG hd_jobs_quit;
-static unsigned int hd_art_frame_bytes; /* copied to the GPU this frame */
 
 static int hd_art_is_dds(const hd_art_entry *e) {
     int n = lstrlenA(e->file);
@@ -342,18 +407,39 @@ static void hd_art_path(const char *file, wchar_t *wpath) {
     MultiByteToWideChar(CP_UTF8, 0, file, -1, wpath + lstrlenW(wpath), 160);
 }
 
-/* An art PNG decoded to ARGB8888 (an SDL surface; free it with hd_img.free_surface).  NULL: missing or damaged. */
-static void *hd_art_decode(const char *file) {
+/* An art PNG decoded to ARGB8888 (WIC; free it with free()).  NULL: missing or damaged. */
+static hd_pixels *hd_art_decode(const char *file) {
     wchar_t wpath[MAX_PATH + 160];
-    char path[MAX_PATH * 3];
-    void *loaded, *argb = NULL;
+    IWICImagingFactory *f = hd_wic_factory();
+    IWICBitmapDecoder *dec = NULL;
+    IWICBitmapFrameDecode *frame = NULL;
+    IWICFormatConverter *conv = NULL;
+    UINT w = 0, h = 0;
+    hd_pixels *p = NULL;
+    if (f == NULL) return NULL;
     hd_art_path(file, wpath);
-    if (WideCharToMultiByte(CP_UTF8, 0, wpath, -1, path, sizeof path, NULL, NULL) != 0 &&
-        (loaded = hd_img.img_load(path)) != NULL) {
-        argb = hd_img.convert_format(loaded, HD_PIXELFORMAT_ARGB8888, 0);
-        hd_img.free_surface(loaded);
+    if (SUCCEEDED(IWICImagingFactory_CreateDecoderFromFilename(f, wpath, NULL, GENERIC_READ,
+                                                               WICDecodeMetadataCacheOnDemand, &dec)) &&
+        SUCCEEDED(IWICBitmapDecoder_GetFrame(dec, 0, &frame)) &&
+        SUCCEEDED(IWICImagingFactory_CreateFormatConverter(f, &conv)) &&
+        SUCCEEDED(IWICFormatConverter_Initialize(conv, (IWICBitmapSource *)frame, &HD_WIC_BGRA,
+                                                 WICBitmapDitherTypeNone, NULL, 0.0, WICBitmapPaletteTypeCustom)) &&
+        SUCCEEDED(IWICFormatConverter_GetSize(conv, &w, &h)) && w > 0 && h > 0 && w <= 65536 && h <= 65536 &&
+        (unsigned long long)w * h * 4 < (1ull << 31) &&
+        (p = (hd_pixels *)malloc(sizeof *p + (size_t)w * h * 4)) != NULL) {
+        p->w = (int)w;
+        p->h = (int)h;
+        p->pitch = (int)w * 4;
+        p->px = (unsigned char *)(p + 1);
+        if (FAILED(IWICFormatConverter_CopyPixels(conv, NULL, (UINT)p->pitch, (UINT)((size_t)w * h * 4), p->px))) {
+            free(p);
+            p = NULL;
+        }
     }
-    return argb;
+    if (conv != NULL) IWICFormatConverter_Release(conv);
+    if (frame != NULL) IWICBitmapFrameDecode_Release(frame);
+    if (dec != NULL) IWICBitmapDecoder_Release(dec);
+    return p;
 }
 
 /* The worker's part of a job: read and decode (the entry's fields and the tile grid it reads do not change while it
@@ -367,7 +453,7 @@ static void hd_job_run(hd_job *j) {
     if (j->check && j->fnv != e->fnv) return;            /* not used: nothing to decode */
     if (e->ntiles > 0) {
         while (j->decoded < j->npieces && !j->cancel && j->decoded - j->used < HD_TILES_AHEAD) {
-            void *argb = hd_art_decode(hd_tile_files[j->tiles->file[j->decoded]].file);
+            hd_pixels *argb = hd_art_decode(hd_tile_files[j->tiles->file[j->decoded]].file);
             if (argb == NULL) {                          /* missing or damaged: the art is not used */
                 InterlockedExchange(&j->failed, 1);
                 break;
@@ -456,9 +542,10 @@ static void hd_job_free(hd_art_entry *e) {
     int i;
     if (j == NULL) return;
     for (i = 0; i < j->npieces; ++i) {
-        if (j->piece[i] != NULL) hd_img.free_surface(j->piece[i]);
+        free(j->piece[i]);
     }
     free(j->dds);
+    if (j->gpu != NULL) IDirect3DTexture9_Release(j->gpu);
     hd_art_tiles_free(j->tiles);
     for (i = 0; i < hd_jobs_count; ++i) {
         if (hd_jobs_all[i] == j) {
@@ -514,7 +601,7 @@ static void hd_job_start(int idx, const char *name, int drawn) {
         hd_art_tiles_free(tiles);
         return;
     }
-    j->piece = (void **)(j + 1);
+    j->piece = (hd_pixels **)(j + 1);
     j->npieces = n;
     j->entry = idx;
     j->tiles = tiles;
@@ -580,11 +667,6 @@ static void hd_jobs_sweep(void) {
     }
 }
 
-/* Room in this frame's copy to the GPU for `bytes` more (the first copy of a frame always has room). */
-static int hd_art_frame_room(unsigned int bytes) {
-    return hd_art_frame_bytes == 0 || hd_art_frame_bytes + bytes <= HD_UPLOAD_FRAME_BYTES;
-}
-
 /* The next tiles of a job into their textures, while they are decoded and the frame has room.  0 made all; 1 not all
    yet; 2 a file missing, damaged or of the wrong size; 3 no graphics memory. */
 static int hd_job_make_tiles(hd_job *j, const hd_art_entry *e) {
@@ -592,31 +674,32 @@ static int hd_job_make_tiles(hd_job *j, const hd_art_entry *e) {
     const unsigned char *px = NULL;
     int pitch = 0;
     if (e->ntiles == 0) {   /* one picture cut into tiles here */
-        void *argb = j->piece[0];
-        if (argb == NULL || HD_S_W(argb) != e->tw || HD_S_H(argb) != e->th) return 2;
-        px = (const unsigned char *)HD_S_PIXELS(argb);
-        pitch = HD_S_PITCH(argb);
+        hd_pixels *argb = j->piece[0];
+        if (argb == NULL || argb->w != e->tw || argb->h != e->th) return 2;
+        px = argb->px;
+        pitch = argb->pitch;
     }
     while (j->next < t->nx * t->ny) {
         int n = j->next, ti = n % t->nx, tj = n / t->nx;
         int x0 = t->cx[ti], y0 = t->cy[tj], w = t->cx[ti + 1] - x0, h = t->cy[tj + 1] - y0;
         const unsigned char *src;
+        int made;
         if (e->ntiles > 0 && n >= j->decoded) return j->failed ? 2 : 1;   /* not decoded (yet) */
-        if (!hd_art_frame_room((unsigned int)(w * h * 4))) return 1;
         if (e->ntiles > 0) {   /* tile files cut at patch time: each decoded file is one tile (the grid checked) */
-            void *argb = j->piece[n];
-            if (argb == NULL || HD_S_W(argb) != w || HD_S_H(argb) != h) return 2;
-            src = (const unsigned char *)HD_S_PIXELS(argb);
-            pitch = HD_S_PITCH(argb);
+            hd_pixels *argb = j->piece[n];
+            if (argb == NULL || argb->w != w || argb->h != h) return 2;
+            src = argb->px;
+            pitch = argb->pitch;
         } else {
             src = px + (size_t)y0 * pitch + (size_t)x0 * 4;
         }
-        t->tex[n] = hd_art_make(w, h, D3DFMT_A8R8G8B8, src, pitch, h);
-        if (t->tex[n] == NULL) return 3;
+        made = hd_art_step(&t->tex[n], &j->row, w, h, D3DFMT_A8R8G8B8, src, pitch);
+        if (made < 0) return 3;
+        if (made == 0) return 1;                 /* the tile's rest in the next frames */
+        j->row = 0;
         j->bytes += (unsigned int)(w * h * 4);   /* each tile its own texture, counted in the budget by its own size */
-        hd_art_frame_bytes += (unsigned int)(w * h * 4);
         if (e->ntiles > 0) {   /* its decoded copy is on the GPU now */
-            hd_img.free_surface(j->piece[n]);
+            free(j->piece[n]);
             j->piece[n] = NULL;
             InterlockedIncrement(&j->used);
         }
@@ -708,21 +791,26 @@ static int hd_art_upload(hd_surf *s) {
         unsigned char *dds = j->dds;
         if (dds != NULL && j->dds_size >= 128 + (DWORD)bw * (DWORD)bh * 16 && memcmp(dds, "DDS ", 4) == 0 &&
             *(const int *)(dds + 12) == e->th && *(const int *)(dds + 16) == e->tw && memcmp(dds + 84, "DXT5", 4) == 0) {
-            if (!hd_art_frame_room((unsigned int)(bw * bh * 16))) return 0;
             j->read_ok = 1;
-            t = hd_art_make(e->tw, e->th, D3DFMT_DXT5, dds + 128, bw * 16, bh);
+            result = hd_art_step(&j->gpu, &j->row, e->tw, e->th, D3DFMT_DXT5, dds + 128, bw * 16);
+            if (result == 0) return 0;           /* the rest in the next frames */
+            if (result > 0) {
+                t = j->gpu;
+                j->gpu = NULL;
+            }
             bytes = (unsigned int)(bw * bh * 16);
-            hd_art_frame_bytes += bytes;
         }
     } else {
-        void *argb = j->piece[0];
-        if (argb != NULL && HD_S_W(argb) == e->tw && HD_S_H(argb) == e->th) {
-            if (!hd_art_frame_room((unsigned int)(e->tw * e->th * 4))) return 0;
+        hd_pixels *argb = j->piece[0];
+        if (argb != NULL && argb->w == e->tw && argb->h == e->th) {
             j->read_ok = 1;
-            t = hd_art_make(e->tw, e->th, D3DFMT_A8R8G8B8, (const unsigned char *)HD_S_PIXELS(argb), HD_S_PITCH(argb),
-                            e->th);
+            result = hd_art_step(&j->gpu, &j->row, e->tw, e->th, D3DFMT_A8R8G8B8, argb->px, argb->pitch);
+            if (result == 0) return 0;           /* the rest in the next frames */
+            if (result > 0) {
+                t = j->gpu;
+                j->gpu = NULL;
+            }
             bytes = (unsigned int)(e->tw * e->th * 4);
-            hd_art_frame_bytes += bytes;
         }
     }
     if (t == NULL) {

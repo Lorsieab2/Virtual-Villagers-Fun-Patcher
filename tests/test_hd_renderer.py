@@ -572,10 +572,10 @@ class TooBigForTheCard(unittest.TestCase):
         self.assertIn("hd_art_decode(hd_tile_files[j->tiles->file[j->decoded]].file)", run)
         self.assertIn("j->decoded - j->used < HD_TILES_AHEAD", run)   # a few tiles ahead of the copy, never the sheet
         make = art[art.index("static int hd_job_make_tiles("):art.index("static int hd_art_upload(")]
-        self.assertIn("hd_img.free_surface(j->piece[n]);", make)
-        decode = art[art.index("static void *hd_art_decode("):art.index("static void hd_job_run(")]
-        self.assertIn("hd_img.img_load(path)", decode)
-        self.assertIn("hd_img.free_surface(loaded);", decode)
+        self.assertIn("free(j->piece[n]);", make)
+        decode = art[art.index("static hd_pixels *hd_art_decode("):art.index("static void hd_job_run(")]
+        self.assertIn("IWICImagingFactory_CreateDecoderFromFilename(f, wpath,", decode)
+        self.assertIn("IWICFormatConverter_CopyPixels(conv,", decode)
 
     def test_the_draw_picks_the_tile_holding_the_piece(self) -> None:
         art = self.ART.read_text(encoding="utf-8")
@@ -610,11 +610,22 @@ class NoFrameWaitsOnALoad(unittest.TestCase):
         run = self._body(self.art, "static void hd_job_run(")
         self.assertIn("j->fnv = hd_art_file_fnv(j->name);", run)   # the game's file is read there too
         upload = self._body(self.art, "static int hd_art_upload(")
-        for call in ("hd_art_decode(", "hd_img.img_load(", "hd_art_read(", "hd_art_file_fnv("):
+        for call in ("hd_art_decode(", "hd_art_read(", "hd_art_file_fnv("):
             with self.subTest(call=call):
                 self.assertNotIn(call, upload)   # nothing is read or decoded in a frame
         self.assertIn("hd_job_start(s->art - 1, s->name, 1);", upload)
         self.assertIn("if (!j->done && !(e->ntiles > 0 && j->decoded > 0)) return 0;", upload)
+
+    def test_the_worker_never_calls_the_games_sdl(self) -> None:
+        # The VV1 4x run of 2026-12-13 crashed in SDL2.dll (c0000005) with SDL2_image decoding on the worker: the
+        # games' SDL 2.0.3 is not safe beside the game's own thread.  The worker decodes with Windows' WIC instead.
+        worker = self.art[self.art.index("static void hd_job_run("):self.art.index("static DWORD WINAPI hd_jobs_main(")]
+        decode = self.art[self.art.index("static hd_pixels *hd_art_decode("):self.art.index("static void hd_job_run(")]
+        for text in (worker, decode):
+            for name in ("IMG_Load", "SDL_", "hd_img."):
+                self.assertNotIn(name, text)
+        self.assertNotIn("SDL2_image.dll", self.art)
+        self.assertIn("&HD_WIC_BGRA", decode)   # straight-alpha BGRA bytes, the ARGB8888 the copy expects
 
     def test_the_games_own_picture_meanwhile(self) -> None:
         ready = self._body(self.render, "static int hd_source_ready(")
@@ -629,9 +640,23 @@ class NoFrameWaitsOnALoad(unittest.TestCase):
             self.assertNotRegex(text, r"if \(s->art > 0\) \{")
 
     def test_the_copy_is_spread_over_frames(self) -> None:
-        self.assertIn("#define HD_UPLOAD_FRAME_BYTES (32u << 20)", self.art)
-        self.assertIn("if (!hd_art_frame_room((unsigned int)(w * h * 4))) return 1;",
-                      self._body(self.art, "static int hd_job_make_tiles("))
+        self.assertIn("#define HD_UPLOAD_FRAME_BYTES (12u << 20)", self.art)
+        # every texture is filled in bands of rows within the frame's share, a big picture or tile over a few frames
+        # (the 2026-12-13 runs: one 4x picture copied whole in a frame froze it 100-217 ms)
+        step = self._body(self.art, "static int hd_art_step(")
+        self.assertIn("if (hd_art_frame_bytes >= HD_UPLOAD_FRAME_BYTES) return 0;", step)
+        self.assertIn("int n = (int)(room / unit_bytes) * unit;", step)
+        self.assertIn("if (hd_art_frame_bytes > 0) return 0;", step)
+        fill = self._body(self.art, "static int hd_art_fill(")
+        self.assertIn("CreateOffscreenPlainSurface(dev, w, n, format, D3DPOOL_SYSTEMMEM, &staging, NULL)", fill)
+        self.assertIn("IDirect3DDevice9_UpdateSurface(dev, staging, NULL, dst, &at)", fill)
+        self.assertIn("IDirect3DSurface9_Release(staging);", fill)   # no CPU copy stays
+        tiles = self._body(self.art, "static int hd_job_make_tiles(")
+        self.assertIn("made = hd_art_step(&t->tex[n], &j->row, w, h, D3DFMT_A8R8G8B8, src, pitch);", tiles)
+        upload = self._body(self.art, "static int hd_art_upload(")
+        self.assertEqual(upload.count("hd_art_step(&j->gpu, &j->row,"), 2)   # a whole PNG, a BC3 file
+        self.assertIn("if (j->gpu != NULL) IDirect3DTexture9_Release(j->gpu);",
+                      self._body(self.art, "static void hd_job_free("))
         self.assertIn("hd_jobs_sweep();", self._body(self.render, "static void hd_frame_end("))
 
     def test_prefetch_by_scene(self) -> None:

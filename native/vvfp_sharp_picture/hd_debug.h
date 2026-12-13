@@ -338,6 +338,7 @@ static void hd_dbg_frame(void) {
 static struct {
     LARGE_INTEGER freq, last, window;
     unsigned long long art_ticks;                   /* HD art loading since the last present */
+    unsigned long long create_ticks, copy_ticks, evict_ticks;   /* of it: texture creates, row copies, evictions */
     unsigned int frames, over33, over50, over100, worst_ms, worst_art_ms, worst_frame;
     unsigned int min_free_va_mb, max_tex_mb, max_set_mb, max_set_art_mb, max_set_frame;
 } hd_perf;
@@ -345,6 +346,9 @@ static struct {
 #define HD_PERF_T0 LARGE_INTEGER hd_perf_t0; QueryPerformanceCounter(&hd_perf_t0)
 #define HD_PERF_T1 do { LARGE_INTEGER t1_; QueryPerformanceCounter(&t1_); \
                         hd_perf.art_ticks += (unsigned long long)(t1_.QuadPart - hd_perf_t0.QuadPart); } while (0)
+#define HD_PERF_MARK(v) LARGE_INTEGER v; QueryPerformanceCounter(&v)
+#define HD_PERF_ADD(field, v) do { LARGE_INTEGER t1_; QueryPerformanceCounter(&t1_); \
+                                   hd_perf.field += (unsigned long long)(t1_.QuadPart - (v).QuadPart); } while (0)
 
 static unsigned int hd_perf_free_va_mb(void) {
     MEMORYSTATUSEX m;
@@ -372,11 +376,15 @@ static void hd_perf_frame(void) {
     ++hd_perf.frames;
     if (ms > 33) ++hd_perf.over33;
     if (ms > 50) ++hd_perf.over50;
-    if (ms > 100) {
-        ++hd_perf.over100;
-        HD_NOTE("freeze %u ms before frame %u: %u ms of it loading HD art; %u MB of textures", ms, hd_reg.frame, art_ms,
-                tex_mb);
+    if (ms > 100) ++hd_perf.over100;
+    if (ms > 50 || art_ms > 20) {
+        unsigned long long f = (unsigned long long)hd_perf.freq.QuadPart;
+        HD_NOTE("freeze %u ms before frame %u: %u ms of it loading HD art (texture creates %u ms, row copies %u ms, "
+                "evictions %u ms); %u MB of textures", ms, hd_reg.frame, art_ms,
+                (unsigned int)(hd_perf.create_ticks * 1000 / f), (unsigned int)(hd_perf.copy_ticks * 1000 / f),
+                (unsigned int)(hd_perf.evict_ticks * 1000 / f), tex_mb);
     }
+    hd_perf.create_ticks = hd_perf.copy_ticks = hd_perf.evict_ticks = 0;
     if (ms > hd_perf.worst_ms) {
         hd_perf.worst_ms = ms;
         hd_perf.worst_art_ms = art_ms;

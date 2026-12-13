@@ -265,6 +265,8 @@ static const D3DVERTEXELEMENT9 HD_DECL[] = {
 #else
 #define HD_NOTE(...) ((void)0)
 #define HD_COUNT(what) ((void)0)
+#define HD_PERF_MARK(v) ((void)0)
+#define HD_PERF_ADD(field, v) ((void)0)
 #endif
 
 /* ---- the log ------------------------------------------------------------------------------------------------------ */

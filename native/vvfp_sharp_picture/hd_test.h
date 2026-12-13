@@ -251,39 +251,32 @@ static void hd_test_documents(void) {
     g_test_docs_on = 1;
 }
 
-/* Live runs only (VVFP_TEST_DOCUMENTS and VVFP_TEST_FOCUS set): the game's USER32 GetFocus answers the game's own
-   window, so a game that takes mouse input only while its window has the keyboard focus (The Tree of Life) takes the
-   run's posted clicks while another window is in front.  Nothing else changes. */
-static HWND(WINAPI *hd_test_real_get_focus)(void);
+/* Live runs only (VVFP_TEST_DOCUMENTS and VVFP_TEST_FOCUS set): user32's GetFocus answers the game's own window for
+   the whole process (hot-patched at its entry, as the Documents lookups are), so a game that takes mouse input only
+   while its window has the keyboard focus (The Tree of Life) takes the run's posted clicks while another window is in
+   front.  Nothing else changes.  The 32-bit GetFocus has no hot-patch point, so a jump goes over its first five bytes
+   and nothing calls on into it: before the game's window exists the answer is GetGUIThreadInfo's, which is what
+   GetFocus answers (the focus window of the calling thread's queue). */
 static HWND WINAPI hd_test_get_focus(void) {
-    return g_hwnd != NULL ? g_hwnd : hd_test_real_get_focus();
+    GUITHREADINFO info;
+    if (g_hwnd != NULL) return g_hwnd;
+    info.cbSize = sizeof info;
+    return GetGUIThreadInfo(GetCurrentThreadId(), &info) ? info.hwndFocus : NULL;
 }
 
 static void hd_test_focus(HMODULE module) {
-    const unsigned char *base = (const unsigned char *)module;
-    const IMAGE_NT_HEADERS *nt = (const IMAGE_NT_HEADERS *)(base + ((const IMAGE_DOS_HEADER *)base)->e_lfanew);
-    const IMAGE_DATA_DIRECTORY *dir = &nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
-    const IMAGE_IMPORT_DESCRIPTOR *d;
+    static unsigned char expect[5];
+    static vvfp_site_write site;
+    HMODULE user = hd_test_system_dll(L"user32.dll");
+    unsigned char *point = user != NULL ? (unsigned char *)(void *)GetProcAddress(user, "GetFocus") : NULL;
     char v[8];
-    if (g_test_docs[0] == 0 || GetEnvironmentVariableA("VVFP_TEST_FOCUS", v, sizeof v) == 0 || dir->VirtualAddress == 0) {
+    (void)module;
+    if (g_test_docs[0] == 0 || GetEnvironmentVariableA("VVFP_TEST_FOCUS", v, sizeof v) == 0 || point == NULL) {
         return;
     }
-    for (d = (const IMAGE_IMPORT_DESCRIPTOR *)(base + dir->VirtualAddress); d->Name != 0; ++d) {
-        const IMAGE_THUNK_DATA *names;
-        IMAGE_THUNK_DATA *slots;
-        if (lstrcmpiA((const char *)(base + d->Name), "USER32.dll") != 0 || d->OriginalFirstThunk == 0) continue;
-        names = (const IMAGE_THUNK_DATA *)(base + d->OriginalFirstThunk);
-        slots = (IMAGE_THUNK_DATA *)(base + d->FirstThunk);
-        for (; names->u1.AddressOfData != 0; ++names, ++slots) {
-            if (!IMAGE_SNAP_BY_ORDINAL(names->u1.Ordinal) &&
-                lstrcmpA((const char *)((const IMAGE_IMPORT_BY_NAME *)(base + names->u1.AddressOfData))->Name,
-                         "GetFocus") == 0) {
-                hd_test_real_get_focus = (HWND(WINAPI *)(void))slots->u1.Function;
-                sp_set((void **)&slots->u1.Function, (void *)hd_test_get_focus);
-                return;
-            }
-        }
-    }
+    memcpy(expect, point, 5);
+    vvfp_site_branch(&site, (unsigned int)(UINT_PTR)point, 5, expect, 0xE9, (void *)hd_test_get_focus);
+    vvfp_install_sites(&site, 1);
 }
 
 /* For the harness: 1 when the eight lookups answer VVFP_TEST_DOCUMENTS. */
