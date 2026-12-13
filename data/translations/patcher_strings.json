@@ -76305,6 +76305,20 @@
    "notes": "a patcher window"
   },
   {
+   "stem": "vvfp.gui/save_folder.copy_now",
+   "english": "Copy Everything Here Now",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "the Save Folder window (a button: copy every file this copy keeps from its earlier save folder into the one in use, again)",
+   "notes": "a patcher window"
+  },
+  {
    "stem": "vvfp.gui/upscaling.intro",
    "english": "How each game's picture fills your window or screen, and how it is drawn. Each game has its own settings. Patch again after a change.",
    "games": [
@@ -76513,6 +76527,34 @@
    "mechanism": "b",
    "context": "the Upscaling tab's live preview ({error} is the reason, in English)",
    "notes": "a patcher window"
+  },
+  {
+   "stem": "vvfp.save_folder/vvfp_save_folder.give_up_at_start.s0",
+   "english": "Save Folder",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "VVFP Save Folder.dll (the title of its one notice at game start: the chosen save folder could not be used)",
+   "notes": "a patcher window (a Windows message box); at most 64 characters"
+  },
+  {
+   "stem": "vvfp.save_folder/vvfp_save_folder.give_up_at_start.s1",
+   "english": "Your chosen save folder couldn't be used; this session saves to %s.",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "VVFP Save Folder.dll (its one notice at game start, under the title Save Folder; the chosen folder follows on its own line)",
+   "notes": "a patcher window (a Windows message box); %1 = text (the folder this session saves in, Documents\\LDW\\ and the game's name); at most 1024 characters"
   }
  ]
 }

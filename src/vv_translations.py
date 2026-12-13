@@ -739,11 +739,14 @@ def apply_choice(game_folder: Path, translation: Path | None) -> None:
     if translation is None:
         if target.exists():
             target.unlink()
-        return
-    if not (Path(game_folder) / PATCHER_FILES).is_dir():
-        raise FileNotFoundError(f"{game_folder} is not a patched game (no \"{PATCHER_FILES}\" folder). "
-                                "Patch the game first.")
-    _atomic_copy(Path(translation), target)
+    else:
+        if not (Path(game_folder) / PATCHER_FILES).is_dir():
+            raise FileNotFoundError(f"{game_folder} is not a patched game (no \"{PATCHER_FILES}\" folder). "
+                                    "Patch the game first.")
+        _atomic_copy(Path(translation), target)
+    # The save folder companion's start notice is in the copy's language too (it reads it from its choice file).
+    import vv_save_folder
+    vv_save_folder.refresh_notice(game_folder)
 
 
 # The patcher's local settings, where the Translations window remembers each game's language
@@ -975,7 +978,7 @@ def delete_installed(game, paths, *, shell=None) -> tuple[list[Path], list[str]]
 # on screen -- never for logs or files the patcher writes, which stay in the game's English.
 
 _display_choice: dict[int, Path | None] = {}
-_display_cache: dict[int, tuple[tuple[str, int], dict[str, str]]] = {}
+_display_cache: dict[int | None, tuple[tuple[str, int], dict[str, str]]] = {}
 
 
 def set_display_choice(game, translation: Path | None) -> None:
@@ -985,7 +988,7 @@ def set_display_choice(game, translation: Path | None) -> None:
     _display_cache.pop(number, None)
 
 
-def _display_table(number: int, path: Path) -> dict[str, str]:
+def _display_table(number: int | None, path: Path) -> dict[str, str]:
     try:
         stamp = (str(path), path.stat().st_mtime_ns)
     except OSError:
@@ -998,7 +1001,7 @@ def _display_table(number: int, path: Path) -> dict[str, str]:
         tf = fmt.read_file(path)
     except (OSError, fmt.FormatError):
         tf = None
-    if tf is not None and not fmt.check_info(tf, TITLES[number]):
+    if tf is not None and (number is None or not fmt.check_info(tf, TITLES[number])):
         for row in tf.rows:
             if not row.translation or row.english in table:
                 continue
@@ -1013,6 +1016,12 @@ def _display_table(number: int, path: Path) -> dict[str, str]:
                 continue
     _display_cache[number] = (stamp, table)
     return table
+
+
+def text_in(translation: Path, english: str) -> str:
+    """`english` in the translation file `translation` (a copy's Translation.txt), else `english` itself: the same
+    rules as display_text, for a file already chosen for its game."""
+    return _display_table(None, Path(translation)).get(english, english)
 
 
 def display_text(game, english: str, translation: Path | None = None) -> str:
