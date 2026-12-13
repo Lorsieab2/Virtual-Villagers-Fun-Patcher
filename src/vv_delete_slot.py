@@ -30,7 +30,8 @@ Order and safety
       refuses a batch, everything stops and the result says what went and what did not (every file checked).
     * A path too long for the Recycle Bin (260 characters or more: vv_recycle.RECYCLE_BIN_PATH_LIMIT),
       where Windows could delete it for good instead, is never sent: it stays where it is, the rest still go,
-      and the result names it (`DeleteResult.too_long`).
+      and the result names it (`DeleteResult.too_long`); the save folder's "VVFP Recycle Log.txt" records it
+      (vv_recycle.RECYCLE_LOG).
     * Fast (the owner, 2026-11-25: "almost instant"): one Recycle Bin call for each of those parts, a folder
       that holds nothing but the slot's files (no picture, no other file, no link, no path too long for the
       Recycle Bin), 30 or more, sent whole as one item (Windows takes milliseconds for each file it
@@ -347,8 +348,11 @@ def _remove_empty(folders: list[Path]) -> None:
                 pass
 
 
-def _shell(paths: list[Path]) -> list[Path]:
-    return vv_recycle.recycle(paths)          # the paths too long for the Recycle Bin, left in place
+def _shell(paths: list[Path], folder: Path | None = None, slot: int | None = None) -> list[Path]:
+    """The Recycle Bin call; returns the paths too long for it, left in place (written to the save folder's
+    Recycle Log when ``folder`` is given)."""
+    log = vv_recycle.save_folder_recycle_log(folder) if folder is not None else None
+    return vv_recycle.recycle(paths, log_file=log, context=f"Delete Player Slot, Save {slot} of {folder}")
 
 
 def warm_recycle_bin(folder: Path) -> None:
@@ -454,7 +458,7 @@ def delete_slot(game: rename.GameSaves, folder: Path, slot: int, processes=None,
     left out as too long for the Recycle Bin)."""
     folder = Path(folder)
     controller = processes if processes is not None else vv_save_backup.WindowsProcesses()
-    send = recycle or _shell
+    send = recycle or (lambda paths: _shell(paths, folder, slot))
     when = now or datetime.now()
     _refuse_if_running(folder, controller)
     plan = plan_delete(game, folder, slot)

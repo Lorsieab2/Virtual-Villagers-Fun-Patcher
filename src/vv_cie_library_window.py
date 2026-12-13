@@ -3351,7 +3351,9 @@ class Library:
                           parent=self.window):
             return
         try:
-            refused = vv_recycle.recycle(paths, shell=RECYCLE_SHELL)
+            refused = vv_recycle.recycle(
+                paths, shell=RECYCLE_SHELL, log_file=vv_recycle.save_folder_recycle_log(folder),
+                context=f"Custom Island Event Library, Delete {self.stem}")
         except OSError as exc:
             SHOW_ERROR(TITLE, f"{self.stem} was left in place: {exc}", parent=self.window)
             return

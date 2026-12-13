@@ -58,6 +58,38 @@ _log = logging.getLogger(__name__)
 RECYCLE_BIN_PATH_LIMIT = 260                     # MAX_PATH, the terminating NUL included
 REFUSED_LISTED = 25                              # refused paths named in a message; the rest are counted
 
+# The owner: everything is logged in FILES.  Each refused path is also written, with the date and time and what
+# was being deleted, to "VVFP Recycle Log.txt" in the patcher's own folder where the delete happened -- made only
+# when something is refused, appended to, UTF-8, one line a path (as "VVFP Save Folder Switch Log.txt" is).  None
+# of these deletes is in a game copy, so its "Virtual Villagers Fun Patcher Files" folder does not apply:
+#   * in a save folder (Delete Player Slot, the Custom Island Event Library): "<save folder>\Virtual Villagers Fun
+#     Patcher\", the patcher's own folder there (save_folder_recycle_log);
+#   * a translation (install, Delete...): the patcher's own "Installed translations" folder
+#     (vv_translations.translations_recycle_log; its files are read only from the vv<N> folders inside).
+RECYCLE_LOG = "VVFP Recycle Log.txt"
+SAVE_FOLDER_OWN = "Virtual Villagers Fun Patcher"   # vv_save_layout.SAVES, named here to stay standard-library only
+
+
+def save_folder_recycle_log(save_folder) -> Path:
+    """The Recycle Log of a save folder: in the patcher's own folder there."""
+    return Path(save_folder) / SAVE_FOLDER_OWN / RECYCLE_LOG
+
+
+def _write_recycle_log(log_file, context: str, refused: list[Path]) -> None:
+    """Each refused full path, a line each, appended to ``log_file``.  A log that cannot be written is passed
+    by: the console warning has been given, and the recycle goes on."""
+    import datetime  # noqa: PLC0415
+    stamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    try:
+        log = _long_path(log_file)
+        log.parent.mkdir(parents=True, exist_ok=True)
+        with open(log, "a", encoding="utf-8", newline="\r\n") as handle:
+            for path in refused:
+                handle.write(f"{stamp}  {context or 'Recycle Bin'}: left in place, too long for the Recycle Bin: "
+                             f"{recycle_bin_path(path)}\n")
+    except Exception as exc:                     # noqa: BLE001 -- never let the log stop the recycle
+        _log.warning("The Recycle Log %s could not be written (%s)", log_file, exc)
+
 
 def recycle_bin_path(path) -> str:
     """The pFrom entry the Recycle Bin call hands Windows for ``path``."""
@@ -214,10 +246,11 @@ def _shell_recycle(paths: list[Path]) -> None:
             f"Windows could not move the files to the Recycle Bin (error 0x{result & 0xFFFF:X})")
 
 
-def recycle(paths, *, shell=None) -> list[Path]:
+def recycle(paths, *, shell=None, log_file=None, context: str = "") -> list[Path]:
     """Every path to the Recycle Bin (never a hard delete), in one call; `shell` replaces the Windows call in
     tests.  A path too long for the Recycle Bin (see RECYCLE_BIN_PATH_LIMIT) is left out, left where it is and
-    logged with its full path; the others still go.  Returns the paths left out (refused_message tells the
+    logged with its full path -- on the console, and with `context` (what was being deleted) in `log_file` (see
+    RECYCLE_LOG) when one is given; the others still go.  Returns the paths left out (refused_message tells the
     player); raises OSError when the others cannot all go."""
     paths = [Path(p) for p in paths]
     refused, send = [], []
@@ -225,6 +258,8 @@ def recycle(paths, *, shell=None) -> list[Path]:
         (refused if too_long_for_recycle_bin(path) else send).append(path)
     for path in refused:
         _log.warning("Left in place, too long for the Recycle Bin: %s", recycle_bin_path(path))
+    if refused and log_file is not None:
+        _write_recycle_log(log_file, context, refused)
     if send:
         (shell or _shell_recycle)(send)
     return refused

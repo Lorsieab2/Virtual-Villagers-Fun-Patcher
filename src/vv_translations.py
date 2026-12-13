@@ -698,7 +698,8 @@ def install_file(game, source: Path, *, shell=None) -> Path:
             same = False
         if same:
             try:
-                vv_recycle.recycle([old], shell=shell)     # too long for the Recycle Bin: left out; both stay
+                vv_recycle.recycle([old], shell=shell, log_file=translations_recycle_log(),   # too long: logged
+                                   context=f"Install translation ({TITLES[number]}), replacing the older-layout file")
             except OSError:
                 pass                            # no Recycle Bin: both stay (the newer one is listed first)
     return target
@@ -831,6 +832,12 @@ def export_many(sources, folder: Path) -> tuple[list[Path], list[str]]:
 
 # ---- deleting: to the Recycle Bin, never a hard delete (src/vv_recycle.py) --------------------------------------
 
+def translations_recycle_log() -> Path:
+    """The Recycle Log of the installed translations (vv_recycle.RECYCLE_LOG): in the patcher's own "Installed
+    translations" folder, whose own files are never read as translations (only its vv<N> folders are)."""
+    return TRANSLATIONS_DIR / vv_recycle.RECYCLE_LOG
+
+
 def delete_installed(game, paths, *, shell=None) -> tuple[list[Path], list[str]]:
     """Delete...: the installed translations `paths` of `game` to the Recycle Bin.  Only files in the game's own
     translations folder are touched.  (deleted, problems); a refused Recycle Bin deletes nothing, and a path
@@ -852,7 +859,8 @@ def delete_installed(game, paths, *, shell=None) -> tuple[list[Path], list[str]]
     if not chosen:
         return [], problems
     try:
-        refused = vv_recycle.recycle(chosen, shell=shell)
+        refused = vv_recycle.recycle(chosen, shell=shell, log_file=translations_recycle_log(),
+                                     context=f"Delete translation ({TITLES[game_number(game)]})")
     except vv_recycle.RecycleBinUnavailable as exc:
         return [], problems + [f"Nothing was deleted: {exc}. The files were left where they are."]
     except OSError as exc:
