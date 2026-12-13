@@ -396,7 +396,7 @@ class DeleteSlotCallerTests(tds.Base):
 
     def test_the_slot_delete_goes_through_the_helper(self) -> None:
         module = (ROOT / "src" / "vv_delete_slot.py").read_text(encoding="utf-8")
-        self.assertIn("return vv_translations.recycle(paths)", module)
+        self.assertIn("return vv_translations.recycle(paths, ", module)
         self.assertIn("vv_translations.too_long_for_recycle_bin(folder)", module)
 
 
