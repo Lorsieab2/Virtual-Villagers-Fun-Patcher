@@ -251,6 +251,41 @@ static void hd_test_documents(void) {
     g_test_docs_on = 1;
 }
 
+/* Live runs only (VVFP_TEST_DOCUMENTS and VVFP_TEST_FOCUS set): the game's USER32 GetFocus answers the game's own
+   window, so a game that takes mouse input only while its window has the keyboard focus (The Tree of Life) takes the
+   run's posted clicks while another window is in front.  Nothing else changes. */
+static HWND(WINAPI *hd_test_real_get_focus)(void);
+static HWND WINAPI hd_test_get_focus(void) {
+    return g_hwnd != NULL ? g_hwnd : hd_test_real_get_focus();
+}
+
+static void hd_test_focus(HMODULE module) {
+    const unsigned char *base = (const unsigned char *)module;
+    const IMAGE_NT_HEADERS *nt = (const IMAGE_NT_HEADERS *)(base + ((const IMAGE_DOS_HEADER *)base)->e_lfanew);
+    const IMAGE_DATA_DIRECTORY *dir = &nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+    const IMAGE_IMPORT_DESCRIPTOR *d;
+    char v[8];
+    if (g_test_docs[0] == 0 || GetEnvironmentVariableA("VVFP_TEST_FOCUS", v, sizeof v) == 0 || dir->VirtualAddress == 0) {
+        return;
+    }
+    for (d = (const IMAGE_IMPORT_DESCRIPTOR *)(base + dir->VirtualAddress); d->Name != 0; ++d) {
+        const IMAGE_THUNK_DATA *names;
+        IMAGE_THUNK_DATA *slots;
+        if (lstrcmpiA((const char *)(base + d->Name), "USER32.dll") != 0 || d->OriginalFirstThunk == 0) continue;
+        names = (const IMAGE_THUNK_DATA *)(base + d->OriginalFirstThunk);
+        slots = (IMAGE_THUNK_DATA *)(base + d->FirstThunk);
+        for (; names->u1.AddressOfData != 0; ++names, ++slots) {
+            if (!IMAGE_SNAP_BY_ORDINAL(names->u1.Ordinal) &&
+                lstrcmpA((const char *)((const IMAGE_IMPORT_BY_NAME *)(base + names->u1.AddressOfData))->Name,
+                         "GetFocus") == 0) {
+                hd_test_real_get_focus = (HWND(WINAPI *)(void))slots->u1.Function;
+                sp_set((void **)&slots->u1.Function, (void *)hd_test_get_focus);
+                return;
+            }
+        }
+    }
+}
+
 /* For the harness: 1 when the eight lookups answer VVFP_TEST_DOCUMENTS. */
 int __stdcall VvfpSharpPictureTestDocuments(void) {
     return g_test_docs_on;

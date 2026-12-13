@@ -349,7 +349,7 @@ static void hd_focus_draw_alpha(const hd_cmd *c) {
     hd_set_blend(HD_BLEND_COPY);
     hd_flush();
     IDirect3DDevice9_SetRenderState(dev, D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_ALPHA);
-    if (s->art > 0) {   /* its packaged HD art, cell by cell */
+    if (HD_ART_LOADED(s)) {   /* its packaged HD art, cell by cell */
         hd_art_draw(c, s, k, hd_ps_tex);
     } else {
         hd_texels t;

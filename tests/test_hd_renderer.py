@@ -557,20 +557,25 @@ class TooBigForTheCard(unittest.TestCase):
     def test_a_picture_that_cannot_be_cut_is_refused_and_logged_once(self) -> None:
         art = self.ART.read_text(encoding="utf-8")
         start = art.index("static int hd_art_upload(")
-        body = art[start:art.index("wsprintfW(wpath", start)]
+        body = art[start:art.index("\n}\n", start)]
         self.assertIn("tiles = hd_art_plan_tiles(e, s->name, hd_scale, tile_max);", body)
         self.assertIn("if (tiles == NULL) e->state = -1;", body)   # once: the entry is off for the session
 
     def test_each_tile_is_its_own_texture_and_counted(self) -> None:
         art = self.ART.read_text(encoding="utf-8")
-        self.assertIn("else bytes += (unsigned int)(w * h * 4);", art)
+        self.assertIn("j->bytes += (unsigned int)(w * h * 4);", art)
         self.assertIn("s->tiles = tiles;", art)
         release = RENDER.read_text(encoding="utf-8")
         self.assertIn("hd_art_tiles_free(s->tiles);", release)
-        # tile files cut at patch time: one file decoded at a time, each freed before the next
-        loader = art[art.index("static int hd_art_load_tile_files("):art.index("static int hd_art_upload(")]
-        self.assertIn("hd_img.img_load(path)", loader)
-        self.assertIn("if (argb != NULL) hd_img.free_surface(argb);", loader)
+        # tile files cut at patch time: each file decoded on its own (the worker), each freed once on the GPU
+        run = art[art.index("static void hd_job_run("):art.index("static DWORD WINAPI hd_jobs_main(")]
+        self.assertIn("hd_art_decode(hd_tile_files[j->tiles->file[j->decoded]].file)", run)
+        self.assertIn("j->decoded - j->used < HD_TILES_AHEAD", run)   # a few tiles ahead of the copy, never the sheet
+        make = art[art.index("static int hd_job_make_tiles("):art.index("static int hd_art_upload(")]
+        self.assertIn("hd_img.free_surface(j->piece[n]);", make)
+        decode = art[art.index("static void *hd_art_decode("):art.index("static void hd_job_run(")]
+        self.assertIn("hd_img.img_load(path)", decode)
+        self.assertIn("hd_img.free_surface(loaded);", decode)
 
     def test_the_draw_picks_the_tile_holding_the_piece(self) -> None:
         art = self.ART.read_text(encoding="utf-8")
@@ -582,6 +587,75 @@ class TooBigForTheCard(unittest.TestCase):
         shipped = DLL.read_bytes()
         self.assertIn(b"cannot be cut into tiles", shipped)
         self.assertIn(b"is drawn from %d x %d tiles", shipped)
+
+
+class NoFrameWaitsOnALoad(unittest.TestCase):
+    """The HD Remaster performance standards (owner, 2026-12-11) and the VF1 renderer's measured freezes: HD art is
+    decoded by a worker thread of its own, never in a frame; a picture whose art is not decoded yet draws the game's own
+    picture that frame; the copy to the GPU is spread over frames; the game loading a scene's pictures starts their
+    decode (prefetch) while they fit; the budget holds the whole set when the card has room (VF1's hd_fit_budget); and
+    no load starts when the 32-bit address space is short."""
+
+    def setUp(self) -> None:
+        self.art = (NATIVE / "hd_art.h").read_text(encoding="utf-8")
+        self.render = RENDER.read_text(encoding="utf-8")
+
+    def _body(self, text: str, head: str) -> str:
+        start = text.index(head)
+        return text[start:text.index("\n}\n", start)]
+
+    def test_a_worker_decodes(self) -> None:
+        start = self._body(self.art, "static int hd_jobs_start(")
+        self.assertIn("CreateThread(NULL, 0, hd_jobs_main, NULL, 0, NULL)", start)
+        run = self._body(self.art, "static void hd_job_run(")
+        self.assertIn("j->fnv = hd_art_file_fnv(j->name);", run)   # the game's file is read there too
+        upload = self._body(self.art, "static int hd_art_upload(")
+        for call in ("hd_art_decode(", "hd_img.img_load(", "hd_art_read(", "hd_art_file_fnv("):
+            with self.subTest(call=call):
+                self.assertNotIn(call, upload)   # nothing is read or decoded in a frame
+        self.assertIn("hd_job_start(s->art - 1, s->name, 1);", upload)
+        self.assertIn("if (!j->done && !(e->ntiles > 0 && j->decoded > 0)) return 0;", upload)
+
+    def test_the_games_own_picture_meanwhile(self) -> None:
+        ready = self._body(self.render, "static int hd_source_ready(")
+        self.assertIn("(s->tex == NULL || s->tex_k == 1) && hd_scale > 1 && s->kind == HD_KIND_STATIC && s->art >= 0",
+                      ready)
+        self.assertIn("IDirect3DTexture9 *t = hd_upload_pixels(s->surface);", ready)
+        self.assertIn("if (s->tex != NULL) hd_reg_drop_tex(&hd_reg, s);", self._body(self.art, "static int hd_art_upload("))
+        # a draw uses the HD art's cells only once its texture is the art
+        self.assertIn("#define HD_ART_LOADED(s) ((s)->art > 0 && (s)->tex_k > 1)",
+                      (NATIVE / "hd_registry.h").read_text(encoding="utf-8"))
+        for text in (self.render, (NATIVE / "hd_focus.h").read_text(encoding="utf-8")):
+            self.assertNotRegex(text, r"if \(s->art > 0\) \{")
+
+    def test_the_copy_is_spread_over_frames(self) -> None:
+        self.assertIn("#define HD_UPLOAD_FRAME_BYTES (32u << 20)", self.art)
+        self.assertIn("if (!hd_art_frame_room((unsigned int)(w * h * 4))) return 1;",
+                      self._body(self.art, "static int hd_job_make_tiles("))
+        self.assertIn("hd_jobs_sweep();", self._body(self.render, "static void hd_frame_end("))
+
+    def test_prefetch_by_scene(self) -> None:
+        self.assertIn("hd_art_prefetch(s);", self._body(self.render, "static int __fastcall hd_load("))
+        self.assertIn("hd_art_forget(s);", self._body(self.render, "static void __cdecl hd_free("))
+        start = self._body(self.art, "static void hd_job_start(")
+        self.assertIn("hd_jobs_held + held > HD_PREFETCH_HELD_BYTES", start)
+        self.assertIn("hd_reg.tex_bytes + hd_jobs_held + held > ((unsigned long long)hd_budget_mb << 20)", start)
+        self.assertIn("hd_free_address_mb()", start)
+
+    def test_the_budget_fits_the_card(self) -> None:
+        fit = self._body(self.render, "static void hd_fit_budget(")
+        self.assertIn("need = hd_set_mb + 512;", fit)
+        self.assertIn("if (need > hd_budget_mb && need <= avail / 4 * 3) {", fit)
+        self.assertIn("hd_fit_budget();", self._body(self.render, "static int hd_device("))
+        settings = self._body(self.render, "static void hd_read_settings(")
+        self.assertIn('GetPrivateProfileIntW(L"Sharp Picture", L"HDBudgetMB", -1, ini);', settings)
+        self.assertIn("hd_budget_mb = tex_mb / 4 * 3;", self._body(self.render, "static void hd_frame_end("))
+
+    @unittest.skipUnless(DLL.is_file(), "the shipped DLL is not built")
+    def test_the_choices_are_logged(self) -> None:
+        shipped = DLL.read_bytes()
+        self.assertIn(b"the whole HD set (%u MB) stays loaded", shipped)
+        self.assertIn(b"graphics memory budget lowered to %u MB", shipped)
 
 
 if __name__ == "__main__":

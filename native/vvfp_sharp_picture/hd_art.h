@@ -1,7 +1,8 @@
 /* hd_art.h -- the packaged HD art (the owner's HD renderer spec, Phase 4; "PACKAGE and cache 4x art"): pictures made
    once, offline, by the HD art pipeline (waifu2x swin_unet, 2x and 4x), shipped by the patcher in
-   "Virtual Villagers Fun Patcher Files\HD Art\<k>x\" with an index.txt, and loaded ONCE per picture (at its first draw)
-   into a GPU texture.  Nothing is resized or processed in the game: each draw only samples the texture.
+   "Virtual Villagers Fun Patcher Files\HD Art\<k>x\" with an index.txt, and loaded ONCE per picture (decoded in the
+   background from when the game loads or first draws it; see "loading in the background") into a GPU texture.  Nothing
+   is resized or processed in the game: each draw only samples the texture.
 
    index.txt (written at patch time by src/package_hd_art.py from the art's listing.json), one line a picture, tab-separated:
      P  name  file  kind  logical_w  logical_h  texture_w  texture_h  cell_w  cell_h  cols  rows  gutter  fnv
@@ -273,46 +274,367 @@ static hd_art_tiles *hd_art_file_tiles(const hd_art_entry *e, const char *name) 
     return NULL;
 }
 
-/* Each tile file into its own texture, one at a time (the whole picture is never decoded).  0 made; 1 a file missing,
-   damaged or of the wrong size; 2 no graphics memory.  `bytes`: the textures' bytes. */
-static int hd_art_load_tile_files(hd_art_tiles *t, unsigned int *bytes) {
-    int n;
-    for (n = 0; n < t->nx * t->ny; ++n) {
-        const hd_tile_file *f = &hd_tile_files[t->file[n]];
+/* ---- loading in the background (the HD Remaster performance standards: no frame waits on a load) --------------------
+
+   A picture's HD art is read and decoded by one worker thread of its own: a PNG through the game's SDL2_image into
+   ARGB8888, a BC3 .dds file as its bytes, and the game's own picture file's FNV-1a when the art was not checked against
+   it yet.  The frame that first draws the picture draws the game's own picture (smoothed) while that runs; once
+   decoded, the draws copy it to the GPU, at most HD_UPLOAD_FRAME_BYTES a frame (a tiled picture a few tiles a frame;
+   one picture or tile bigger than that alone in its frame), and draw the HD art from then on.  Each decoded copy is
+   freed as soon as it is on the GPU.  A picture installed as tile files is decoded a tile at a time, at most
+   HD_TILES_AHEAD tiles ahead of the copy (the worker sets it aside and the next draw picks it up again), so a big sheet
+   is never decoded whole in the game's 32-bit address space.
+
+   The game loading a picture (a scene's pictures, as it enters the scene) starts its decode at once, at the back of
+   the queue (a draw's goes first), while the decoded pictures waiting stay under HD_PREFETCH_HELD_BYTES and, with the
+   textures, under the budget.  No load starts while the process's free address space would drop under
+   HD_ADDRESS_RESERVE_MB with it: the picture keeps the game's own art until there is room.  The budget's LRU
+   (hd_reg_evict) releases the textures not drawn lately; a released picture loads again the same way. */
+
+#define HD_UPLOAD_FRAME_BYTES (32u << 20)
+#define HD_PREFETCH_HELD_BYTES (256ull << 20)
+#define HD_ADDRESS_RESERVE_MB 512u
+#define HD_TILES_AHEAD 2
+
+typedef struct {
+    int entry;                  /* hd_arts index */
+    char name[HD_NAME_CAP];     /* the game's picture as it loaded it */
+    int check;                  /* the game's file's FNV-1a is read too (the entry was not checked yet) */
+    unsigned int fnv;
+    unsigned long long held;    /* the decoded bytes it may hold at once (counted when started) */
+    int drawn;                  /* a draw asked for it (else a prefetch) */
+    int cancel;                 /* its picture was freed before the art was used, or it is finished: freed once the
+                                   worker is not on it (hd_jobs_sweep) */
+    int planned;                /* the checks and the tile plan are done (main thread) */
+    volatile LONG done;         /* the worker is not on it (finished, or set aside HD_TILES_AHEAD tiles ahead) */
+    volatile LONG decoded;      /* pieces decoded */
+    volatile LONG used;         /* pieces on the GPU (their decoded copies freed) */
+    volatile LONG failed;       /* a tile file is missing or damaged */
+    int finished;               /* its textures went to a picture (freed once the worker is not on it) */
+    int npieces;
+    void **piece;               /* ARGB surfaces: the whole picture, or each tile file in the grid's order */
+    unsigned char *dds;         /* BC3: the whole file */
+    DWORD dds_size;
+    hd_art_tiles *tiles;        /* the grid (tile files: planned when started) and the GPU tiles made so far */
+    int next;                   /* the next tile to make */
+    unsigned int bytes;         /* the textures' bytes made so far */
+    int read_ok;                /* the files were read and are of the right size (else missing or damaged) */
+} hd_job;
+
+static CRITICAL_SECTION hd_jobs_cs;
+static HANDLE hd_jobs_event, hd_jobs_thread;
+static hd_job **hd_jobs_queue;         /* waiting for the worker, the next first (guarded by hd_jobs_cs) */
+static int hd_jobs_queued;
+static hd_job **hd_jobs_all;           /* every job not freed yet (main thread) */
+static int hd_jobs_count;
+static unsigned long long hd_jobs_held; /* their decoded bytes (main thread) */
+static volatile LONG hd_jobs_quit;
+static unsigned int hd_art_frame_bytes; /* copied to the GPU this frame */
+
+static int hd_art_is_dds(const hd_art_entry *e) {
+    int n = lstrlenA(e->file);
+    return n > 4 && lstrcmpiA(e->file + n - 4, ".dds") == 0;
+}
+
+/* The art folder's file (UTF-8 name) as a wide path. */
+static void hd_art_path(const char *file, wchar_t *wpath) {
+    wsprintfW(wpath, L"%s\\", hd_art_dir);
+    MultiByteToWideChar(CP_UTF8, 0, file, -1, wpath + lstrlenW(wpath), 160);
+}
+
+/* An art PNG decoded to ARGB8888 (an SDL surface; free it with hd_img.free_surface).  NULL: missing or damaged. */
+static void *hd_art_decode(const char *file) {
+    wchar_t wpath[MAX_PATH + 160];
+    char path[MAX_PATH * 3];
+    void *loaded, *argb = NULL;
+    hd_art_path(file, wpath);
+    if (WideCharToMultiByte(CP_UTF8, 0, wpath, -1, path, sizeof path, NULL, NULL) != 0 &&
+        (loaded = hd_img.img_load(path)) != NULL) {
+        argb = hd_img.convert_format(loaded, HD_PIXELFORMAT_ARGB8888, 0);
+        hd_img.free_surface(loaded);
+    }
+    return argb;
+}
+
+/* The worker's part of a job: read and decode (the entry's fields and the tile grid it reads do not change while it
+   runs).  Tile files: from the next undecoded one, while it is fewer than HD_TILES_AHEAD ahead of the copy. */
+static void hd_job_run(hd_job *j) {
+    const hd_art_entry *e = &hd_arts[j->entry];
+    if (j->check && j->fnv == 0) {
+        j->fnv = hd_art_file_fnv(j->name);
+        if (j->fnv == 0) j->fnv = 1;                     /* not found: never the art's */
+    }
+    if (j->check && j->fnv != e->fnv) return;            /* not used: nothing to decode */
+    if (e->ntiles > 0) {
+        while (j->decoded < j->npieces && !j->cancel && j->decoded - j->used < HD_TILES_AHEAD) {
+            void *argb = hd_art_decode(hd_tile_files[j->tiles->file[j->decoded]].file);
+            if (argb == NULL) {                          /* missing or damaged: the art is not used */
+                InterlockedExchange(&j->failed, 1);
+                break;
+            }
+            j->piece[j->decoded] = argb;
+            InterlockedIncrement(&j->decoded);
+        }
+    } else if (hd_art_is_dds(e)) {
         wchar_t wpath[MAX_PATH + 160];
-        char path[MAX_PATH * 3];
-        void *loaded, *argb = NULL;
-        int w = f->x1 - f->x0, h = f->y1 - f->y0, result = 1;
-        wsprintfW(wpath, L"%s\\", hd_art_dir);
-        MultiByteToWideChar(CP_UTF8, 0, f->file, -1, wpath + lstrlenW(wpath), 160);
-        if (WideCharToMultiByte(CP_UTF8, 0, wpath, -1, path, sizeof path, NULL, NULL) != 0 &&
-            (loaded = hd_img.img_load(path)) != NULL) {
-            argb = hd_img.convert_format(loaded, HD_PIXELFORMAT_ARGB8888, 0);
-            hd_img.free_surface(loaded);
+        hd_art_path(e->file, wpath);
+        j->dds = (unsigned char *)hd_art_read(wpath, &j->dds_size);
+        InterlockedExchange(&j->decoded, 1);
+    } else {
+        j->piece[0] = hd_art_decode(e->file);
+        InterlockedExchange(&j->decoded, 1);
+    }
+}
+
+static DWORD WINAPI hd_jobs_main(LPVOID unused) {
+    (void)unused;
+    for (;;) {
+        hd_job *j = NULL;
+        if (hd_jobs_quit) return 0;
+        EnterCriticalSection(&hd_jobs_cs);
+        if (hd_jobs_queued > 0) {
+            j = hd_jobs_queue[0];
+            --hd_jobs_queued;
+            memmove(hd_jobs_queue, hd_jobs_queue + 1, (size_t)hd_jobs_queued * sizeof *hd_jobs_queue);
         }
-        if (argb != NULL && HD_S_W(argb) == w && HD_S_H(argb) == h) {
-            t->tex[n] = hd_art_make(w, h, D3DFMT_A8R8G8B8, (const unsigned char *)HD_S_PIXELS(argb), HD_S_PITCH(argb),
-                                    h);
-            result = t->tex[n] != NULL ? 0 : 2;
-            if (result == 0) *bytes += (unsigned int)(w * h * 4);
+        LeaveCriticalSection(&hd_jobs_cs);
+        if (j == NULL) {
+            WaitForSingleObject(hd_jobs_event, INFINITE);
+            continue;
         }
-        if (argb != NULL) hd_img.free_surface(argb);
-        if (result != 0) return result;
+        __try {
+            hd_job_run(j);
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            /* a damaged file: the pieces decoded so far; the rest stay NULL and the art is not used */
+        }
+        InterlockedExchange(&j->done, 1);
+    }
+}
+
+/* The worker and its queue, once the index is read.  0: no worker (each load then runs in the frame that asks). */
+static int hd_jobs_start(void) {
+    hd_jobs_queue = (hd_job **)calloc((size_t)hd_narts, sizeof *hd_jobs_queue);
+    hd_jobs_all = (hd_job **)calloc((size_t)hd_narts, sizeof *hd_jobs_all);
+    if (hd_jobs_queue == NULL || hd_jobs_all == NULL) return 0;
+    InitializeCriticalSection(&hd_jobs_cs);
+    hd_jobs_event = CreateEventW(NULL, FALSE, FALSE, NULL);
+    if (hd_jobs_event != NULL) hd_jobs_thread = CreateThread(NULL, 0, hd_jobs_main, NULL, 0, NULL);
+    if (hd_jobs_thread != NULL) SetThreadPriority(hd_jobs_thread, THREAD_PRIORITY_BELOW_NORMAL);
+    return hd_jobs_thread != NULL;
+}
+
+/* HD stopped: the worker ends after the job it is on (the jobs' memory is the process's until it exits). */
+static void hd_jobs_stop(void) {
+    if (hd_jobs_thread == NULL) return;
+    InterlockedExchange(&hd_jobs_quit, 1);
+    SetEvent(hd_jobs_event);
+}
+
+/* The job to the worker (a draw's first, a prefetch last); with no worker, run now. */
+static void hd_job_queue(hd_job *j, int first) {
+    InterlockedExchange(&j->done, 0);
+    if (hd_jobs_thread == NULL) {
+        hd_job_run(j);
+        j->done = 1;
+        return;
+    }
+    EnterCriticalSection(&hd_jobs_cs);
+    if (first) {
+        memmove(hd_jobs_queue + 1, hd_jobs_queue, (size_t)hd_jobs_queued * sizeof *hd_jobs_queue);
+        hd_jobs_queue[0] = j;
+    } else {
+        hd_jobs_queue[hd_jobs_queued] = j;
+    }
+    ++hd_jobs_queued;
+    LeaveCriticalSection(&hd_jobs_cs);
+    SetEvent(hd_jobs_event);
+}
+
+/* The job's memory freed and the entry free for a new load.  Only while the worker is not on it (done). */
+static void hd_job_free(hd_art_entry *e) {
+    hd_job *j = (hd_job *)e->job;
+    int i;
+    if (j == NULL) return;
+    for (i = 0; i < j->npieces; ++i) {
+        if (j->piece[i] != NULL) hd_img.free_surface(j->piece[i]);
+    }
+    free(j->dds);
+    hd_art_tiles_free(j->tiles);
+    for (i = 0; i < hd_jobs_count; ++i) {
+        if (hd_jobs_all[i] == j) {
+            hd_jobs_all[i] = hd_jobs_all[--hd_jobs_count];
+            break;
+        }
+    }
+    hd_jobs_held -= j->held;
+    e->job = NULL;
+    free(j);
+}
+
+/* Done with a job: freed now when the worker is not on it, else once it is (hd_jobs_sweep). */
+static void hd_job_end(hd_art_entry *e) {
+    hd_job *j = (hd_job *)e->job;
+    if (j == NULL) return;
+    j->cancel = 1;
+    if (j->done) hd_job_free(e);
+}
+
+/* The process's free address space, in MB (a 32-bit process has 2-4 GB in all). */
+static unsigned int hd_free_address_mb(void) {
+    MEMORYSTATUSEX m;
+    m.dwLength = sizeof m;
+    return GlobalMemoryStatusEx(&m) ? (unsigned int)(m.ullAvailVirtual >> 20) : 0;
+}
+
+/* Starts the entry's load (a draw's first in the queue, a prefetch last), when there is room for it. */
+static void hd_job_start(int idx, const char *name, int drawn) {
+    hd_art_entry *e = &hd_arts[idx];
+    int n = e->ntiles > 0 ? e->ntiles : 1;
+    unsigned long long held = (unsigned long long)e->tw * (unsigned long long)e->th * (hd_art_is_dds(e) ? 1 : 4);
+    hd_art_tiles *tiles = NULL;
+    hd_job *j;
+    if (e->job != NULL || hd_jobs_all == NULL || hd_jobs_count >= hd_narts) return;
+    if (e->ntiles > 0) held = held / (unsigned long long)n * HD_TILES_AHEAD;   /* a few tiles at a time */
+    if (((unsigned long long)hd_free_address_mb() << 20) < held + ((unsigned long long)HD_ADDRESS_RESERVE_MB << 20)) {
+        return;   /* no room in the address space now: the game's own art */
+    }
+    if (!drawn && (hd_jobs_held + held > HD_PREFETCH_HELD_BYTES ||
+                   hd_reg.tex_bytes + hd_jobs_held + held > ((unsigned long long)hd_budget_mb << 20))) {
+        return;   /* a prefetch only while it fits; the draw loads it */
+    }
+    if (e->ntiles > 0) {   /* installed as tile files (cut at patch time, too big to decode whole): the grid first */
+        tiles = hd_art_file_tiles(e, name);
+        if (tiles == NULL) {
+            e->state = -1;
+            return;
+        }
+    }
+    j = (hd_job *)calloc(1, sizeof *j + (size_t)n * sizeof(void *));
+    if (j == NULL) {
+        hd_art_tiles_free(tiles);
+        return;
+    }
+    j->piece = (void **)(j + 1);
+    j->npieces = n;
+    j->entry = idx;
+    j->tiles = tiles;
+    lstrcpynA(j->name, name, HD_NAME_CAP);
+    j->check = e->state == 0;
+    j->held = held;
+    j->drawn = drawn;
+    e->job = j;
+    hd_jobs_all[hd_jobs_count++] = j;
+    hd_jobs_held += held;
+    hd_job_queue(j, drawn);
+}
+
+/* A job a draw now waits for: to the front of the queue if the worker has not taken it yet; set aside (tile files
+   HD_TILES_AHEAD ahead of the copy) with tiles still to decode and room for them: queued again, first. */
+static void hd_job_wanted(hd_job *j) {
+    int i;
+    j->drawn = 1;
+    if (j->done) {
+        if (hd_arts[j->entry].ntiles > 0 && !j->failed && !j->cancel && j->decoded < j->npieces &&
+            j->decoded - j->used < HD_TILES_AHEAD && !(j->check && j->fnv != hd_arts[j->entry].fnv)) {
+            hd_job_queue(j, 1);
+        }
+        return;
+    }
+    if (hd_jobs_thread == NULL) return;
+    EnterCriticalSection(&hd_jobs_cs);
+    for (i = 0; i < hd_jobs_queued; ++i) {
+        if (hd_jobs_queue[i] == j) {
+            memmove(hd_jobs_queue + 1, hd_jobs_queue, (size_t)i * sizeof *hd_jobs_queue);
+            hd_jobs_queue[0] = j;
+            break;
+        }
+    }
+    LeaveCriticalSection(&hd_jobs_cs);
+}
+
+/* The game loaded a picture (its scene's): its HD art starts decoding now, if it fits (hd_job_start). */
+static void hd_art_prefetch(hd_surf *s) {
+    int idx;
+    if (hd_scale < 2 || hd_narts == 0 || s->name[0] == 0 || s->kind != HD_KIND_STATIC) return;
+    if (s->art == 0) {
+        idx = hd_art_find(s->name);
+        s->art = idx < 0 ? -1 : idx + 1;
+    }
+    if (s->art < 0) return;
+    if (hd_arts[s->art - 1].state < 0 || hd_arts[s->art - 1].lw != s->w || hd_arts[s->art - 1].lh != s->h) return;
+    hd_job_start(s->art - 1, s->name, 0);
+}
+
+/* The game freed a picture: a load it started that nothing finished is dropped (hd_jobs_sweep). */
+static void hd_art_forget(const hd_surf *s) {
+    if (s->art > 0 && hd_arts[s->art - 1].job != NULL) ((hd_job *)hd_arts[s->art - 1].job)->cancel = 1;
+}
+
+/* After each frame: the next frame's copy starts empty, and the dropped loads the worker is not on are freed. */
+static void hd_jobs_sweep(void) {
+    int i;
+    hd_art_frame_bytes = 0;
+    for (i = hd_jobs_count - 1; i >= 0; --i) {
+        hd_job *j = hd_jobs_all[i];
+        if (j->cancel && j->done) hd_job_free(&hd_arts[j->entry]);
+    }
+}
+
+/* Room in this frame's copy to the GPU for `bytes` more (the first copy of a frame always has room). */
+static int hd_art_frame_room(unsigned int bytes) {
+    return hd_art_frame_bytes == 0 || hd_art_frame_bytes + bytes <= HD_UPLOAD_FRAME_BYTES;
+}
+
+/* The next tiles of a job into their textures, while they are decoded and the frame has room.  0 made all; 1 not all
+   yet; 2 a file missing, damaged or of the wrong size; 3 no graphics memory. */
+static int hd_job_make_tiles(hd_job *j, const hd_art_entry *e) {
+    hd_art_tiles *t = j->tiles;
+    const unsigned char *px = NULL;
+    int pitch = 0;
+    if (e->ntiles == 0) {   /* one picture cut into tiles here */
+        void *argb = j->piece[0];
+        if (argb == NULL || HD_S_W(argb) != e->tw || HD_S_H(argb) != e->th) return 2;
+        px = (const unsigned char *)HD_S_PIXELS(argb);
+        pitch = HD_S_PITCH(argb);
+    }
+    while (j->next < t->nx * t->ny) {
+        int n = j->next, ti = n % t->nx, tj = n / t->nx;
+        int x0 = t->cx[ti], y0 = t->cy[tj], w = t->cx[ti + 1] - x0, h = t->cy[tj + 1] - y0;
+        const unsigned char *src;
+        if (e->ntiles > 0 && n >= j->decoded) return j->failed ? 2 : 1;   /* not decoded (yet) */
+        if (!hd_art_frame_room((unsigned int)(w * h * 4))) return 1;
+        if (e->ntiles > 0) {   /* tile files cut at patch time: each decoded file is one tile (the grid checked) */
+            void *argb = j->piece[n];
+            if (argb == NULL || HD_S_W(argb) != w || HD_S_H(argb) != h) return 2;
+            src = (const unsigned char *)HD_S_PIXELS(argb);
+            pitch = HD_S_PITCH(argb);
+        } else {
+            src = px + (size_t)y0 * pitch + (size_t)x0 * 4;
+        }
+        t->tex[n] = hd_art_make(w, h, D3DFMT_A8R8G8B8, src, pitch, h);
+        if (t->tex[n] == NULL) return 3;
+        j->bytes += (unsigned int)(w * h * 4);   /* each tile its own texture, counted in the budget by its own size */
+        hd_art_frame_bytes += (unsigned int)(w * h * 4);
+        if (e->ntiles > 0) {   /* its decoded copy is on the GPU now */
+            hd_img.free_surface(j->piece[n]);
+            j->piece[n] = NULL;
+            InterlockedIncrement(&j->used);
+        }
+        ++j->next;
     }
     return 0;
 }
 
-/* The record's HD texture (a STATIC picture with packaged art): 1 made, 0 not (the original art is used). */
+/* The record's HD texture (a STATIC picture with packaged art): 1 made; 0 not now -- still loading (the game's own
+   picture is drawn meanwhile), or not at all (s->art -1: the original art is used for good). */
 static int hd_art_upload(hd_surf *s) {
-    int idx, n;
+    int idx, result;
     unsigned int bytes = 0;
     hd_art_entry *e;
-    char path[MAX_PATH * 3];
-    wchar_t wpath[MAX_PATH + 160];
-    void *loaded, *argb;
+    hd_job *j;
     IDirect3DTexture9 *t = NULL;
     hd_art_tiles *tiles = NULL;
-    int read_ok = 0, tile_max = (int)(hd_max_tex < HD_TILE_CAP ? hd_max_tex : HD_TILE_CAP);
+    int tile_max = (int)(hd_max_tex < HD_TILE_CAP ? hd_max_tex : HD_TILE_CAP);
     if (hd_narts == 0 || s->name[0] == 0) return 0;
 #if HD_DEBUG
     {   /* test build only: a smaller tile (VVFP_HD_TILE), so a by-eye check sees tiles on art that fits one texture */
@@ -327,102 +649,96 @@ static int hd_art_upload(hd_surf *s) {
     }
     if (s->art < 0) return 0;
     e = &hd_arts[s->art - 1];
-    if (e->state >= 0 && e->lw == s->w && e->lh == s->h && e->ntiles > 0) {
-        /* installed as tile files (cut at patch time, too big to decode whole): each file its own texture */
-        tiles = hd_art_file_tiles(e, s->name);
-        if (tiles == NULL) e->state = -1;
-    } else if (e->state >= 0 && e->lw == s->w && e->lh == s->h && (e->tw > tile_max || e->th > tile_max)) {
-        /* bigger than a texture tile (the card's largest texture, at most HD_TILE_CAP): cut into tiles on its cells'
-           edges; when it cannot be, that picture keeps its original art (logged once) */
-        tiles = hd_art_plan_tiles(e, s->name, hd_scale, tile_max);
-        if (tiles == NULL) e->state = -1;
-    }
     if (e->state < 0 || e->lw != s->w || e->lh != s->h) {
-        hd_art_tiles_free(tiles);
         s->art = -1;
         return 0;
     }
-    if (e->state == 0) {
-        unsigned int fnv = hd_art_file_fnv(s->name);
-        e->state = fnv != 0 && fnv == e->fnv ? 1 : -1;
-        if (e->state < 0) {
-            HD_NOTE("HD art for %s not used: the game's file differs (%08X, the art's %08X)", s->name, fnv, e->fnv);
-            hd_log("HD art for %s not used: the game's picture file is not the one the art was made from (another mod "
-                   "changed it?). Its original art is drawn.", s->name);
-            hd_art_tiles_free(tiles);
-            s->art = -1;
-            return 0;
-        }
+    if ((j = (hd_job *)e->job) == NULL) {
+        hd_job_start(s->art - 1, s->name, 1);   /* the game's own picture until it is decoded */
+        if (e->state < 0) s->art = -1;           /* its tile files do not make the picture (logged) */
+        return 0;
     }
-    wsprintfW(wpath, L"%s\\", hd_art_dir);
-    MultiByteToWideChar(CP_UTF8, 0, e->file, -1, wpath + lstrlenW(wpath), 160);
-    n = lstrlenW(wpath);
-    if (e->ntiles > 0) {   /* tile files, one decoded at a time */
-        int result = hd_art_load_tile_files(tiles, &bytes);
-        read_ok = result != 1;
-        if (result == 0) {
-            t = tiles->tex[0];
-        } else {
-            hd_art_tiles_free(tiles);
-            tiles = NULL;
-            bytes = 0;
-        }
-    } else if (n > 4 && lstrcmpiW(wpath + n - 4, L".dds") == 0) {   /* BC3 (DXT5), made by the packager */
-        DWORD size = 0;
-        unsigned char *dds = (unsigned char *)hd_art_read(wpath, &size);
-        int bw = (e->tw + 3) / 4, bh = (e->th + 3) / 4;
-        if (dds != NULL && size >= 128 + (DWORD)bw * (DWORD)bh * 16 && memcmp(dds, "DDS ", 4) == 0 &&
-            *(const int *)(dds + 12) == e->th && *(const int *)(dds + 16) == e->tw && memcmp(dds + 84, "DXT5", 4) == 0) {
-            read_ok = 1;
-            t = hd_art_make(e->tw, e->th, D3DFMT_DXT5, dds + 128, bw * 16, bh);
-            bytes = (unsigned int)(bw * bh * 16);
-        }
-        free(dds);
-    } else if (WideCharToMultiByte(CP_UTF8, 0, wpath, -1, path, sizeof path, NULL, NULL) != 0 &&
-               (loaded = hd_img.img_load(path)) != NULL) {
-        argb = hd_img.convert_format(loaded, HD_PIXELFORMAT_ARGB8888, 0);
-        hd_img.free_surface(loaded);
-        if (argb != NULL && HD_S_W(argb) == e->tw && HD_S_H(argb) == e->th) {
-            const unsigned char *px = (const unsigned char *)HD_S_PIXELS(argb);
-            int pitch = HD_S_PITCH(argb);
-            read_ok = 1;
-            if (tiles == NULL) {
-                t = hd_art_make(e->tw, e->th, D3DFMT_A8R8G8B8, px, pitch, e->th);
-                bytes = (unsigned int)(e->tw * e->th * 4);
-            } else {   /* each tile its own texture, counted in the budget by its own size */
-                int ti, tj, ok = 1;
-                for (tj = 0; tj < tiles->ny && ok; ++tj) {
-                    for (ti = 0; ti < tiles->nx && ok; ++ti) {
-                        int x0 = tiles->cx[ti], y0 = tiles->cy[tj];
-                        int w = tiles->cx[ti + 1] - x0, h = tiles->cy[tj + 1] - y0;
-                        IDirect3DTexture9 *tt = hd_art_make(w, h, D3DFMT_A8R8G8B8, px + (size_t)y0 * pitch + (size_t)x0 * 4,
-                                                            pitch, h);
-                        tiles->tex[tj * tiles->nx + ti] = tt;
-                        if (tt == NULL) ok = 0;
-                        else bytes += (unsigned int)(w * h * 4);
-                    }
-                }
-                if (ok) {
-                    t = tiles->tex[0];
-                } else {
-                    hd_art_tiles_free(tiles);
-                    tiles = NULL;
-                    bytes = 0;
-                }
+    if (j->finished) return 0;                   /* another copy of it just loaded: freed after this frame */
+    j->cancel = 0;
+    hd_job_wanted(j);
+    if (!j->done && !(e->ntiles > 0 && j->decoded > 0)) return 0;
+    if (!j->planned) {   /* once: the game's file, then the tiles */
+        if (e->state == 0) {
+            e->state = j->fnv != 0 && j->fnv == e->fnv ? 1 : -1;
+            if (e->state < 0) {
+                HD_NOTE("HD art for %s not used: the game's file differs (%08X, the art's %08X)", s->name, j->fnv,
+                        e->fnv);
+                hd_log("HD art for %s not used: the game's picture file is not the one the art was made from (another "
+                       "mod changed it?). Its original art is drawn.", s->name);
+                hd_job_end(e);
+                s->art = -1;
+                return 0;
             }
         }
-        if (argb != NULL) hd_img.free_surface(argb);
+        if (e->ntiles == 0 && (e->tw > tile_max || e->th > tile_max)) {
+            /* bigger than a texture tile (the card's largest texture, at most HD_TILE_CAP): cut into tiles on its
+               cells' edges; when it cannot be (or it is a BC3 picture), that picture keeps its original art (logged
+               once) */
+            tiles = hd_art_plan_tiles(e, s->name, hd_scale, tile_max);
+            if (tiles == NULL) e->state = -1;
+            if (e->state < 0) {
+                hd_job_end(e);
+                s->art = -1;
+                return 0;
+            }
+            j->tiles = tiles;
+        }
+        j->planned = 1;
+    }
+    if (j->tiles != NULL) {
+        result = hd_job_make_tiles(j, e);
+        if (result == 1) {
+            hd_job_wanted(j);   /* room for more tiles ahead: the worker goes on */
+            return 0;           /* the rest in the next frames */
+        }
+        if (result == 0) {
+            tiles = j->tiles;
+            j->tiles = NULL;
+            t = tiles->tex[0];
+            bytes = j->bytes;
+        }
+        j->read_ok = result != 2;
+    } else if (hd_art_is_dds(e)) {   /* BC3 (DXT5), made by the packager */
+        int bw = (e->tw + 3) / 4, bh = (e->th + 3) / 4;
+        unsigned char *dds = j->dds;
+        if (dds != NULL && j->dds_size >= 128 + (DWORD)bw * (DWORD)bh * 16 && memcmp(dds, "DDS ", 4) == 0 &&
+            *(const int *)(dds + 12) == e->th && *(const int *)(dds + 16) == e->tw && memcmp(dds + 84, "DXT5", 4) == 0) {
+            if (!hd_art_frame_room((unsigned int)(bw * bh * 16))) return 0;
+            j->read_ok = 1;
+            t = hd_art_make(e->tw, e->th, D3DFMT_DXT5, dds + 128, bw * 16, bh);
+            bytes = (unsigned int)(bw * bh * 16);
+            hd_art_frame_bytes += bytes;
+        }
+    } else {
+        void *argb = j->piece[0];
+        if (argb != NULL && HD_S_W(argb) == e->tw && HD_S_H(argb) == e->th) {
+            if (!hd_art_frame_room((unsigned int)(e->tw * e->th * 4))) return 0;
+            j->read_ok = 1;
+            t = hd_art_make(e->tw, e->th, D3DFMT_A8R8G8B8, (const unsigned char *)HD_S_PIXELS(argb), HD_S_PITCH(argb),
+                            e->th);
+            bytes = (unsigned int)(e->tw * e->th * 4);
+            hd_art_frame_bytes += bytes;
+        }
     }
     if (t == NULL) {
-        hd_art_tiles_free(tiles);
         HD_NOTE("HD art %s could not be read or made", e->file);
         hd_log("HD art %s (%d x %d) could not be loaded (%s; %u MB of pictures in graphics memory). The original art is "
-               "drawn for it this session.", e->ntiles > 0 ? s->name : e->file, e->tw, e->th, read_ok ? "no graphics memory for it" : "its file is missing or damaged",
+               "drawn for it this session.", e->ntiles > 0 ? s->name : e->file, e->tw, e->th,
+               j->read_ok ? "no graphics memory for it" : "its file is missing or damaged",
                (unsigned int)(hd_reg.tex_bytes >> 20));
         e->state = -1;
+        hd_job_end(e);
         s->art = -1;
         return 0;
     }
+    j->finished = 1;
+    hd_job_end(e);   /* the decoded copy goes: the GPU keeps the only one */
+    if (s->tex != NULL) hd_reg_drop_tex(&hd_reg, s);   /* the game's own picture, drawn while it loaded */
     s->tex = t;
     s->tiles = tiles;
     s->tex_w = e->tw;

@@ -459,6 +459,7 @@ void __stdcall VvfpStartup(int game, unsigned int shipped) {
     if (g_test_module != NULL) {
         module = g_test_module;
     }
+    hd_test_focus(module);   /* live runs: VVFP_TEST_FOCUS */
 #endif
     window_slot = sp_import(module, "SDL_CreateWindow");
     if (window_slot == NULL || *window_slot != (void *)GetProcAddress(sdl, "SDL_CreateWindow")) {

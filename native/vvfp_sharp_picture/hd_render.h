@@ -174,6 +174,8 @@ static const hd_game_map *hd_map = &HD_MAPS[0];
 
 static int hd_scale;                 /* 0 off; 1 the 1x reference (debug builds); 2, 4: K screen pixels a logical one */
 static unsigned int hd_budget_mb = 512;
+static int hd_budget_auto;           /* no HDBudgetMB: the whole installed set, when the card has room (hd_fit_budget) */
+static unsigned int hd_set_mb;       /* the installed HD art's textures, all loaded at once */
 static int hd_hooked, hd_failed, hd_game;
 static hd_registry hd_reg;
 static hd_surf *hd_screen;           /* the SCREEN record */
@@ -321,6 +323,8 @@ static int hd_on(void) {
 static void hd_focus_stop(void);
 
 /* HD stops for the session: every GPU object goes; the hooks stay and pass every call straight on. */
+static void hd_jobs_stop(void);
+
 static void hd_stop(const char *why) {
     int i;
     (void)why;
@@ -328,6 +332,7 @@ static void hd_stop(const char *why) {
     HD_NOTE("HD stopped: %s", why);
     hd_log("HD Graphics stopped for this session: %s. The AI 4K Filter draws the game instead.", why);
     hd_failed = 1;
+    hd_jobs_stop();
     for (i = 0; i < hd_ncmds; ++i) {
         if (hd_cmds[i].snap != NULL) IDirect3DTexture9_Release(hd_cmds[i].snap);
     }
@@ -402,6 +407,27 @@ static int hd_make_device(int cw, int ch) {
            SUCCEEDED(IDirect3DDevice9_CreatePixelShader(dev, (const DWORD *)g_sp_pixel_sharp, &hd_fit_sharp));
 }
 
+/* No HDBudgetMB set: the budget holds the whole installed set, with room for the screens, toned rows and letter pages
+   beside it, when that fits in three quarters of the card's texture memory, so no picture is released and loaded
+   again in play.  Else the fixed budget (1024 MB at 4x, else 512).  Once, when the device is first made (the same rule
+   as the Virtual Families 1 Fun Patcher's HD renderer). */
+static void hd_fit_budget(void) {
+    static int done;
+    unsigned int avail, need;
+    if (done || !hd_budget_auto || hd_set_mb == 0 || hd_dev == NULL) return;
+    done = 1;
+    avail = IDirect3DDevice9_GetAvailableTextureMem((IDirect3DDevice9 *)hd_dev) >> 20;
+    need = hd_set_mb + 512;
+    if (need > hd_budget_mb && need <= avail / 4 * 3) {
+        hd_budget_mb = need;
+        hd_log("Graphics memory budget %u MB: the whole HD set (%u MB) stays loaded (the card has %u MB).", need,
+               hd_set_mb, avail);
+    } else if (need > hd_budget_mb) {
+        hd_log("Graphics memory budget %u MB: the whole HD set (%u MB) does not fit in the card's %u MB, so pictures "
+               "not drawn lately are released and load again when drawn.", hd_budget_mb, hd_set_mb, avail);
+    }
+}
+
 /* The device, made at the first need (the window exists before the game's first draw).  0: HD cannot run. */
 static int hd_device(void) {
     int cw, ch;
@@ -411,6 +437,7 @@ static int hd_device(void) {
         hd_stop("no Direct3D 9Ex device with shader model 3 for this window");
         return 0;
     }
+    hd_fit_budget();
     return 1;
 }
 
@@ -479,6 +506,19 @@ static void hd_quad(float x0, float y0, float x1, float y1, float u0, float v0, 
 static void hd_set_source(IDirect3DPixelShader9 *ps, IDirect3DTexture9 *tex, int tex_w, int tex_h, int filter);
 #include "hd_art.h"
 
+/* hd_art_upload; debug builds also count its time toward the frame's (hd_perf). */
+static int hd_art_upload_timed(hd_surf *s) {
+#if HD_DEBUG
+    int made;
+    HD_PERF_T0;
+    made = hd_art_upload(s);
+    HD_PERF_T1;
+    return made;
+#else
+    return hd_art_upload(s);
+#endif
+}
+
 /* The record's texture for drawing FROM it this frame (made at its first draw; a TEMP's pixels again each frame it is
    drawn).  0: nothing to draw from. */
 static int hd_source_ready(hd_surf *s) {
@@ -486,7 +526,9 @@ static int hd_source_ready(hd_surf *s) {
     if (s->kind == HD_KIND_TEMP && s->tex != NULL && s->uploaded_frame != hd_reg.frame) {
         hd_reg_drop_tex(&hd_reg, s);
     }
-    if (s->tex == NULL && hd_scale > 1 && s->kind == HD_KIND_STATIC && hd_art_upload(s)) {
+    /* the HD art, once loaded in the background; until then (and for good when it has none) the game's own picture */
+    if ((s->tex == NULL || s->tex_k == 1) && hd_scale > 1 && s->kind == HD_KIND_STATIC && s->art >= 0 &&
+        hd_art_upload_timed(s)) {
         s->uploaded_frame = hd_reg.frame;
 #if HD_DEBUG
         hd_dbg_uploaded(s);
@@ -715,7 +757,10 @@ static int __fastcall hd_load(void *image, void *edx, const char *name) {
             if (surface != NULL) {
                 hd_surf *s = hd_reg_add(&hd_reg, surface, hd_load_stand_in ? HD_KIND_PLACEHOLDER : HD_KIND_STATIC,
                                         HD_S_W(surface), HD_S_H(surface));
-                if (s != NULL && name != NULL) lstrcpynA(s->name, name, HD_NAME_CAP);
+                if (s != NULL && name != NULL) {
+                    lstrcpynA(s->name, name, HD_NAME_CAP);
+                    hd_art_prefetch(s);   /* the scene's pictures start decoding as the game loads them */
+                }
                 HD_COUNT(loads);
             }
         } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -1078,7 +1123,9 @@ static int __cdecl hd_upper_blit(void *src, int *sr, void *dst, int *dr) {
 static void __cdecl hd_free(void *surface) {
     if (surface != NULL && hd_hooked) {
         __try {
+            hd_surf *s = hd_reg_find(&hd_reg, surface);
             if (hd_screen != NULL && surface == hd_screen->surface) hd_screen = NULL;
+            if (s != NULL) hd_art_forget(s);
             hd_reg_free(&hd_reg, surface);
         } __except (EXCEPTION_EXECUTE_HANDLER) {
         }
@@ -1334,7 +1381,7 @@ static void hd_draw_cmd(const hd_cmd *c) {
                                       : c->blend == HD_BLEND_SDL_PIXEL ? hd_ps_sdl
                                       : c->blend == HD_BLEND_RGB       ? hd_ps_ex
                                                                        : hd_ps_tex;
-            if (s->art > 0) {
+            if (HD_ART_LOADED(s)) {
                 hd_art_draw(c, s, k, ps);
                 break;
             }
@@ -1348,7 +1395,7 @@ static void hd_draw_cmd(const hd_cmd *c) {
         const hd_surf *s = c->src;
         float box[4], dk[4];
         if (s == NULL || s->tex == NULL) return;
-        if (s->art > 0) {   /* the HD art: scaled with filtering (its boxes are the 1x art's) */
+        if (HD_ART_LOADED(s)) {   /* the HD art: scaled with filtering (its boxes are the 1x art's) */
             hd_art_draw(c, s, k, c->blend == HD_BLEND_RGB ? hd_ps_ex : hd_ps_tex);
             break;
         }
@@ -1443,6 +1490,7 @@ static void hd_frame_end(void) {
     hd_npts = 0;
     hd_nspan_rows = 0;
     hd_uploads = 0;
+    hd_jobs_sweep();
     hd_reg_end_frame(&hd_reg);
     {
         static int logged;
@@ -1452,6 +1500,19 @@ static void hd_frame_end(void) {
             ++logged;
             hd_log("Graphics memory budget (%u MB) reached at %u MB: %d pictures not drawn lately were released; they load "
                    "again when the game next draws them.", hd_budget_mb, before, released);
+        }
+    }
+    {   /* once a second: the 32-bit process's address space -- when it runs short, a smaller budget (logged) */
+        static DWORD checked;
+        DWORD now = GetTickCount();
+        if (now - checked >= 1000) {
+            unsigned int free_mb = hd_free_address_mb(), tex_mb = (unsigned int)(hd_reg.tex_bytes >> 20);
+            checked = now;
+            if (free_mb < HD_ADDRESS_RESERVE_MB && tex_mb > 256 && tex_mb / 4 * 3 < hd_budget_mb) {
+                hd_budget_mb = tex_mb / 4 * 3;
+                hd_log("The game's address space is short (%u MB free): graphics memory budget lowered to %u MB.",
+                       free_mb, hd_budget_mb);
+            }
         }
     }
 }
@@ -1597,6 +1658,9 @@ static int hd_present(void) {
     int cw, ch, ok = 0;
     HRESULT hr;
     if (!hd_on()) return 0;
+#if HD_DEBUG
+    hd_perf_frame();
+#endif
     __try {
         if (hd_device()) {
             ok = hd_replay();
@@ -1632,10 +1696,13 @@ static int hd_present(void) {
 
 /* "Sharp Picture.ini": HDScale=0 (off, the default; also any other value), 2 or 4 (K screen pixels a logical one,
    drawn with the packaged HD art for that scale, or the original art where there is none); 1 the 1x GPU reference,
-   debug builds only.  HDBudgetMB: the textures' budget (64-2048; 1024 at 4x, else 512, when missing). */
+   debug builds only.  HDBudgetMB: the textures' budget (64-2048); when missing, the whole installed set if the card
+   has room (hd_fit_budget), else 1024 at 4x, 512 at 2x. */
 static void hd_read_settings(const wchar_t *ini) {
     int scale = GetPrivateProfileIntW(L"Sharp Picture", L"HDScale", 0, ini);
-    int budget = GetPrivateProfileIntW(L"Sharp Picture", L"HDBudgetMB", scale == 4 ? 1024 : 512, ini);
+    int budget = GetPrivateProfileIntW(L"Sharp Picture", L"HDBudgetMB", -1, ini);
+    hd_budget_auto = budget < 0;
+    if (budget < 0) budget = scale == 4 ? 1024 : 512;
     hd_scale = (scale == 2 || scale == 4 || (HD_DEBUG && scale == 1)) ? scale : 0;
     hd_budget_mb = (unsigned int)(budget < 64 ? 64 : (budget > 2048 ? 2048 : budget));
 #if HD_DEBUG
@@ -1720,8 +1787,18 @@ static void hd_start(int game, HMODULE module, HMODULE sdl) {
         hd_log("HD Graphics %dx started without HD art (none installed for %dx): the original art is drawn, smoothed.",
                hd_scale, hd_scale);
     } else if (hd_scale > 1) {
-        hd_log("HD Graphics %dx started: %d HD pictures installed; graphics memory budget %u MB (pictures not drawn "
-               "lately are released past it and load again when drawn).", hd_scale, hd_narts, hd_budget_mb);
+        unsigned long long set = 0;
+        for (i = 0; i < hd_narts; ++i) {
+            if (hd_arts[i].state >= 0) set += (unsigned long long)hd_arts[i].tw * (unsigned long long)hd_arts[i].th * 4;
+        }
+        hd_set_mb = (unsigned int)((set + (1u << 20) - 1) >> 20);
+        if (!hd_jobs_start()) {
+            hd_log("HD art loads in the frame that first draws it (no loading thread could be started).");
+        }
+        hd_log("HD Graphics %dx started: %d HD pictures installed (%u MB of textures); graphics memory budget %u MB "
+               "(pictures not drawn lately are released past it and load again when drawn).", hd_scale, hd_narts,
+               hd_set_mb, hd_budget_mb);
+        if (hd_dev != NULL) hd_fit_budget();
     }
 #if HD_DEBUG
     hd_dbg_started();
