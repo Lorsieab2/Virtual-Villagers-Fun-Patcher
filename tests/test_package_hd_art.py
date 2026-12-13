@@ -303,16 +303,20 @@ class DerivedPictureTests(unittest.TestCase):
         self.assertEqual(made.size, self.hd.size)
         owner = self.texel_owner()
         changed = 0
+        near_change = {(x + dx, y + dy) for x, y in self.changed for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
         for xy, src in owner.items():
-            if src not in self.changed:
-                self.assertEqual(made.getpixel(xy), self.hd.getpixel(xy), xy)    # byte for byte
-            else:
+            if src not in near_change:
+                # outside the change and its edge: the HD art's own, byte for byte
+                self.assertEqual(made.getpixel(xy), self.hd.getpixel(xy), xy)
+            elif src in self.changed:
                 changed += 1
                 self.assertNotEqual(made.getpixel(xy), self.hd.getpixel(xy), xy)
                 self.assertEqual(made.getpixel(xy)[3], self.hd.getpixel(xy)[3])
                 # the changed color plus the HD detail scaled: within the detail's reach of the toned 1x color
                 for got, want in zip(made.getpixel(xy)[:3], self.changed[src][:3]):
                     self.assertLessEqual(abs(got - want), 8 * package_hd_art.DERIVE_SCALE[1] + 1)
+            else:
+                self.assertEqual(made.getpixel(xy)[3], self.hd.getpixel(xy)[3])
         self.assertEqual(changed, 2 * self.K * self.K + self.G * self.K)   # the second sits on its cell's top edge
         index = (self.dest / "index.txt").read_text(encoding="ascii").splitlines()
         line = next(l.split("\t") for l in index if l.startswith("P\tvvfp_skin_10_heads.png\t"))
@@ -349,6 +353,88 @@ class DerivedPictureTests(unittest.TestCase):
         self.assertEqual(row, sorted(row, reverse=True))                       # 100 down to 60, in steps
         self.assertGreater(len(set(row)), 2)
         self.assertTrue(all(60 <= v <= 100 for v in row), row)                 # no 200 from the unchanged pixels
+
+    def _two_part_cell(self, left, right, toned_left):
+        """Cell 0 (4 x 3): pixel columns 0-1 `left`, 2-3 `right`; the copy changes columns 0-1 to `toned_left`; the
+        other cells clear.  Returns (sheet, toned, the flat HD art)."""
+        (cw, ch), k = self.CELL, self.K
+        sheet = Image.new("RGBA", self.sheet.size, (0, 0, 0, 0))
+        sheet.paste(left, (0, 0, 2, ch))
+        sheet.paste(right, (2, 0, cw, ch))
+        toned = sheet.copy()
+        toned.paste(toned_left, (0, 0, 2, ch))
+        return sheet, toned, package_hd_art.spread(sheet, self.entry, k)
+
+    def test_the_edge_follows_the_hd_arts_shapes(self) -> None:
+        """Skin (columns 0-1, toned) beside an eye's white (columns 2-3, kept).  The HD art draws the skin one texel
+        into the white's first pixel and the white one texel into the skin's last pixel: the skin texel is toned, the
+        white texel stays the HD art's own, and the white beyond the edge is untouched."""
+        k, g = self.K, self.G
+        skin, white, toned_skin = (200, 160, 120, 255), (250, 250, 250, 255), (70, 45, 30, 255)
+        sheet, toned, hd = self._two_part_cell(skin, white, toned_skin)
+        for y in range(3 * k + 2 * g):               # the cell's whole height, its gutters too
+            hd.putpixel((g + 2 * k, y), skin)        # skin drawn past the 1x edge
+            hd.putpixel((g + 2 * k - 1, y), white)   # the white drawn into the skin's pixel
+        made = package_hd_art.derive(hd, sheet, toned, self.entry, k)
+        for y in range(g, g + 3 * k):
+            self.assertEqual(made.getpixel((g + 2 * k, y)), toned_skin, y)
+            self.assertEqual(made.getpixel((g + 2 * k - 1, y)), white, y)
+            self.assertEqual(made.getpixel((g + 2 * k + 1, y)), white, y)
+            self.assertEqual(made.getpixel((g, y)), toned_skin, y)
+
+    def test_hair_beside_the_skin_is_never_toned(self) -> None:
+        k, g = self.K, self.G
+        skin, hair = (220, 170, 100, 255), (150, 120, 40, 255)
+        sheet, toned, hd = self._two_part_cell(skin, hair, (70, 45, 30, 255))
+        made = package_hd_art.derive(hd, sheet, toned, self.entry, k)
+        for y in range(g, g + 3 * k):
+            for x in range(g + 2 * k, g + 4 * k):
+                self.assertEqual(made.getpixel((x, y)), hair, (x, y))
+
+    def test_the_skins_soft_rim_the_1x_change_left_is_toned(self) -> None:
+        """A chin's rim: a kept pixel of shaded skin between the changed skin and the clear outside takes the change;
+        a kept pixel of hair in the same place does not (its chroma is not the skin's)."""
+        (cw, ch), k, g = self.CELL, self.K, self.G
+        skin, toned_skin = (220, 170, 100, 255), (70, 45, 30, 255)
+        for rim, toned_expected in (((180, 135, 80, 255), True), ((150, 120, 40, 255), False)):
+            with self.subTest(rim=rim):
+                sheet = Image.new("RGBA", self.sheet.size, (0, 0, 0, 0))
+                sheet.paste(skin, (0, 0, cw, 2))
+                sheet.paste(rim, (0, 2, cw, 3))       # the cell's bottom row, the clear cell 2 below it
+                toned = sheet.copy()
+                toned.paste(toned_skin, (0, 0, cw, 2))
+                hd = package_hd_art.spread(sheet, self.entry, k)
+                made = package_hd_art.derive(hd, sheet, toned, self.entry, k)
+                texel = (g + 1 * k, g + 2 * k + 1)    # inside the rim's pixel
+                self.assertEqual(made.getpixel(texel) != hd.getpixel(texel), toned_expected)
+
+    def test_other_art_under_a_changed_pixel_is_not_carried_as_detail(self) -> None:
+        """A bright highlight in the HD art where the 1x pixel is a lip: the toned texel is not lifted by more than
+        DERIVE_DETAIL times the scale."""
+        k, g = self.K, self.G
+        lip, toned_lip = (150, 40, 50, 255), (90, 20, 25, 255)
+        sheet, toned, hd = self._two_part_cell(lip, lip, toned_lip)
+        toned.paste(toned_lip, (0, 0, 4, 3))
+        hd.putpixel((g + 1, g + 1), (250, 240, 200, 255))
+        made = package_hd_art.derive(hd, sheet, toned, self.entry, k)
+        luma = (lambda r, gr, b: 0.299 * r + 0.587 * gr + 0.114 * b)
+        lo, hi = package_hd_art.DERIVE_SCALE
+        scale = max(lo, min(hi, luma(*toned_lip[:3]) / luma(*lip[:3])))
+        for got, want in zip(made.getpixel((g + 1, g + 1))[:3], toned_lip[:3]):
+            self.assertLessEqual(got - want, package_hd_art.DERIVE_DETAIL * scale + 2)
+
+    def test_a_lone_changed_pixel_keeps_its_whole_block(self) -> None:
+        """A single changed 1x pixel at 2x is a 2 x 2 block, never taken for a speck."""
+        k, g = self.K, self.G
+        sheet = Image.new("RGBA", self.sheet.size, (250, 250, 250, 255))
+        sheet.putpixel((1, 1), (200, 160, 120, 255))
+        toned = sheet.copy()
+        toned.putpixel((1, 1), (70, 45, 30, 255))
+        hd = package_hd_art.spread(sheet, self.entry, k)
+        made = package_hd_art.derive(hd, sheet, toned, self.entry, k)
+        for dx in range(k):
+            for dy in range(k):
+                self.assertEqual(made.getpixel((g + k + dx, g + k + dy)), (70, 45, 30, 255))
 
     def test_made_once_then_cached_and_a_stale_file_removed(self) -> None:
         self.assertEqual(self.install()["derived_made"], 1)
