@@ -18,6 +18,7 @@ from pathlib import Path
 import tkinter as tk
 from tkinter import filedialog, ttk
 
+import scroll_both
 import vv_picture_image as pi
 import vv_pictures_assets as pa
 from vv_scrollbars import horizontal_bar
@@ -60,7 +61,7 @@ class EverythingTab:
         self.tree.heading("count", text="Pictures")
         self.tree.column("#0", width=400)
         self.tree.column("count", width=70, stretch=False, anchor="e")
-        scroll = ttk.Scrollbar(left, orient="vertical", command=self.tree.yview)
+        scroll = scroll_both.AlwaysScrollbar(left, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=scroll.set)
         scroll.pack(side="right", fill="y")
         self.tree.pack(side="left", fill="both", expand=True)

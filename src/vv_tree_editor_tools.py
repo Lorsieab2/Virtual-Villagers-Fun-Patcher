@@ -251,11 +251,13 @@ def choose_font(parent, fonts: list[str], current: str) -> str | None:
     frame = ttk.Frame(window)
     frame.pack(fill="both", expand=True, padx=8, pady=6)
     text = vv_tool_fonts.tool_text(frame, width=42, height=20, wrap="none", cursor="hand2", spacing1=2, spacing3=2)
-    bar = ttk.Scrollbar(frame, command=text.yview)
+    # Both bars always shown (the owner, 2026-12-12), grayed while the list fits.
+    bar = scroll_both.AlwaysScrollbar(frame, orient="vertical", command=text.yview)
     text.configure(yscrollcommand=bar.set)
     bar.pack(side="right", fill="y")
     text.pack(side="left", fill="both", expand=True)
     horizontal_bar(text)
+    scroll_both.always_resizable(window)
     text.tag_configure("pick", background="#cfe3ff")
     shown: list[str] = []
     result = {"font": current}
