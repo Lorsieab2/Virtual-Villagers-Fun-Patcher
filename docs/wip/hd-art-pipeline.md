@@ -194,4 +194,4 @@ The evidence:
 - **No embedded art.** The exes' .rsrc holds only icons and the manifest, and no exe contains an image signature.
 - **No copies elsewhere.** A search of every vanilla VV folder finds none of these names.
 
-**Not covered:** ldw_flash.swf (VV3-VV5, 8 JPEGs). It is the LDW intro, played by the Flash control outside SDL, so the renderer never draws it.
+**Not covered:** ldw_flash.swf (VV3-VV5, 8 JPEGs), the LDW intro. The Flash control renders it into a bitmap, and the game copies each frame onto its screen with its own raw copy routine (The Secret City 0x403610). The renderer hooks that copy and draws each frame as it comes, at the intro's own 1x detail; it has no HD art.
