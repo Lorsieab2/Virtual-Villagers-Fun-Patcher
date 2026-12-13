@@ -1,14 +1,13 @@
 """Village Solidarity on EVERY added event's ending (the owner, 2026-11-20: "add tags to every single event!!!").
 
 Every event the patcher adds -- the Isola Grand Event Collection (each compiled .cieg), the Living Event Engine's
-packs (living-*.pak, the static events' mixer versions among them), the procedural pieces (pieces-*.pcb: each
-outcome piece), the Custom Island Event Library's two examples (data/cie_graphs) and More Island Events' own events
-(its DLL) -- carries a raise / lower / neutral tag on every ending, by the owner's rule (src/vv_solidarity_endings.py).
-The original games' own events are not here (feat/97-solidarity-stock-events).
+packs (living-*.pak, the static events' mixer versions among them), the Custom Island Event Library's examples
+(data/cie_graphs) and More Island Events' own events (its DLL) -- carries a raise / lower / neutral tag on every
+ending, by the owner's rule (src/vv_solidarity_endings.py).  The original games' own events are not here (feat/97-solidarity-stock-events).
 
 What this file proves (each fails without the change):
   * NO SHIPPED ENDING IS UNTAGGED: every ending page of every compiled collection event and every Living variant,
-    every outcome piece, every example ending; an explicit allow-list names the only exceptions (none: a page with
+    every example ending; an explicit allow-list names the only exceptions (none: a page with
     nowhere to go is an ending);
   * THE RULE: spot checks of the classifier (a death lowers, food raises, one villager's skill is neutral, a quarrel
     lowers, a gathering raises, mixed results are neutral), and a raise / lower / neutral ending compiled to its node
@@ -35,7 +34,6 @@ sys.path.insert(0, str(ROOT / "tests"))
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import vv_cie_graph as cg  # noqa: E402
-import vv_procedural as vp  # noqa: E402
 import vv_solidarity_endings as se  # noqa: E402
 
 ASSETS = ROOT / "assets" / "event_collection"
@@ -158,7 +156,7 @@ class TheCollection(unittest.TestCase):
         self.assertGreater(seen, 900)
 
 
-class TheLivingEngineAndThePieces(unittest.TestCase):
+class TheLivingEngine(unittest.TestCase):
     def test_every_living_variant_ending_is_tagged(self) -> None:
         import vv_living_mixer as lm
         packs = sorted(ASSETS.glob("vv*/living-*.pak"))
@@ -180,28 +178,6 @@ class TheLivingEngineAndThePieces(unittest.TestCase):
         living = json.loads(LIVING_TAGS.read_text(encoding="utf-8"))
         self.assertEqual(ids - set(living), set())
         self.assertEqual(lm.solidarity_tag("le_arc_rare_02"), "lower")     # a beloved elder dies
-
-    def test_every_outcome_piece_is_tagged(self) -> None:
-        files = sorted((ASSETS / "pieces").glob("pieces-*.pcb"))
-        self.assertTrue(files)
-        missing, outcomes = [], 0
-        for path in files:
-            for p in vp.read_pcb(path.read_bytes(), path.stem).pieces:
-                if p.kind == vp.KIND_OUTCOME:
-                    outcomes += 1
-                    if vp.solidarity_of(p.flags) is None:
-                        missing.append(f"{path.name} {p.id}")
-                elif p.flags & vp.PF_SOLIDARITY_MASK:
-                    missing.append(f"{path.name} {p.id}: a tag on a piece that is not an outcome")
-        self.assertGreater(outcomes, 1000)
-        self.assertEqual(missing[:20], [])
-
-    def test_the_story_dll_reads_the_piece_tag(self) -> None:
-        src = (ROOT / "native" / "vvfp_story_upgrades" / "story_procedural.inc").read_text(encoding="utf-8")
-        self.assertIn("#define PC_F_SOLIDARITY 0x18u", src)
-        self.assertIn("(((o[6] & PC_F_SOLIDARITY) >> PC_F_SOLIDARITY_SHIFT) << 2)", src)
-        self.assertEqual(vp.PF_SOLIDARITY_MASK, 0x18)
-        self.assertEqual(vp.solidarity_of(vp.solidarity_flags("lower") | vp.PF_AUTO_LINES), "lower")
 
 
 class TheExamples(unittest.TestCase):

@@ -47,6 +47,10 @@ from vv_tree_editor_tools import ScrollingTab
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLE = ROOT / "data" / "cie_graphs" / "the_aspiring_adventurer.json"
 CAVE_EXAMPLE = ROOT / "data" / "cie_graphs" / "the_cave_explorers.json"   # questions anywhere (version 2)
+# The owner (2026-12-11): a player's own event "structured more [like] The Aspiring Adventurer and The Cooking
+# Contest" -- the collection's VV2 contest (data/event_collection/original/vv2_cooking_contest.json) as the engine
+# reads it, its pools of contestants and dishes included.
+COOKING_EXAMPLE = ROOT / "data" / "cie_graphs" / "the_cooking_contest.json"
 
 TITLE = "Custom Island Event Library"
 WIDTH, HEIGHT = 1180, 780
@@ -412,7 +416,8 @@ def new_event(title: str = "A New Island Event") -> dict:
 
 
 def example_event(path: Path = EXAMPLE) -> dict:
-    """A copy of a shipped example: The Aspiring Adventurer, or (CAVE_EXAMPLE) The Cave Explorers."""
+    """A copy of a shipped example: The Aspiring Adventurer, (CAVE_EXAMPLE) The Cave Explorers or
+    (COOKING_EXAMPLE) The Cooking Contest."""
     return cg.normalize(json.loads(path.read_text(encoding="utf-8")))[0]
 
 
@@ -982,16 +987,15 @@ class Library:
                                ("Delete...", self.delete), ("Import...", self.import_event),
                                ("Export...", self.export_event),
                                ("New from The Aspiring Adventurer", self.new_from_example),
-                               ("New from The Cave Explorers", self.new_from_cave)):
+                               ("New from The Cave Explorers", self.new_from_cave),
+                               ("New from The Cooking Contest", self.new_from_cooking)):
             button = ttk.Button(buttons, text=words, command=command)
             button.pack(side="left", padx=(0, 4))
             self.buttons[words] = button
-        # Player Events (src/vv_player_events.py): the event as a player file of the patcher's Player Events
-        # section, or as procedural mixer pieces.
+        # Player Events (src/vv_player_events.py): the event as a player file of the patcher's Player Events section.
         player = ttk.Frame(outer)
         player.pack(fill="x", pady=(4, 0))
-        for words, command in (("Save as Player Event...", self.save_player_event),
-                               ("Export as Mixer Pieces...", self.export_pieces)):
+        for words, command in (("Save as Player Event...", self.save_player_event),):
             button = ttk.Button(player, text=words, command=command)
             button.pack(side="left", padx=(0, 4))
             self.buttons[words] = button
@@ -3232,6 +3236,10 @@ class Library:
         if self._leave_changes():
             self.load_event(example_event(CAVE_EXAMPLE), None, dirty=True)
 
+    def new_from_cooking(self) -> None:
+        if self._leave_changes():
+            self.load_event(example_event(COOKING_EXAMPLE), None, dirty=True)
+
     def open_selected(self) -> None:
         folder = self.save_folder()
         index = self.event_box.current()
@@ -3396,30 +3404,6 @@ class Library:
             SHOW_ERROR(TITLE, f"The event could not be saved as a Player Event: {exc}", parent=self.window)
             return None
         self.status.configure(text=f"Saved as a Player Event: {path}.", foreground="")
-        return Path(path)
-
-    def export_pieces(self) -> Path | None:
-        """The event as procedural mixer pieces (docs/player-events-format.md 6): its first question a setup, each
-        answer an approach, the pages each answer can reach its outcomes."""
-        import vv_player_events
-        try:
-            text = vv_player_events.pieces_file_text(self.g)
-        except (ValueError, KeyError, TypeError) as exc:
-            SHOW_ERROR(TITLE, f"The event could not be made into mixer pieces: {exc}", parent=self.window)
-            return None
-        folder = self._player_folder()
-        folder.mkdir(parents=True, exist_ok=True)
-        path = ASK_SAVE(parent=self.window, title="Export as Mixer Pieces", defaultextension=".txt",
-                        initialdir=str(folder), initialfile=(self.stem or self.copy_stem()) + " pieces.txt",
-                        filetypes=[("Player Event files", "*.txt")])
-        if not path:
-            return None
-        try:
-            write_atomic(Path(path), text.encode("utf-8"))
-        except OSError as exc:
-            SHOW_ERROR(TITLE, f"The pieces could not be exported: {exc}", parent=self.window)
-            return None
-        self.status.configure(text=f"Exported as mixer pieces: {path}.", foreground="")
         return Path(path)
 
     def close(self) -> None:
