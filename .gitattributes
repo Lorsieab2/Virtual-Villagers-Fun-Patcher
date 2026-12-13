@@ -109,6 +109,12 @@ assets/vv4_masks/** -text
 /tests/test_dlls export-ignore
 /tests/test_dlls/** export-ignore
 
+# Review notes (before/after crops and the like, for checking a change by eye) are not part of the patcher:
+# scripts/build_release.py never lists them in the patcher ZIP, and export-ignore keeps them out of the source
+# zip too. The first rule drops the directory entry itself, the second its files.
+/notes export-ignore
+/notes/** export-ignore
+
 # Unicode 18.0 tables (v1.35.90): binary, pinned by SHA-256
 data/unicode18/*.gz -text
 
