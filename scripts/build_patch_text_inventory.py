@@ -246,6 +246,13 @@ def add_gui_rows(strings: list[dict]) -> None:
                     "games": ["vv1", "vv2", "vv3", "vv4", "vv5"], "mechanism": "b",
                     "context": "Game Mechanics window (the tick box beside Auto-refresh: show only the vital statistics "
                                "and numbers)", "notes": "a patcher window"})
+    # The Save Folder window's button that copies everything from the copy's earlier save root again (the owner,
+    # 2026-12-12; src/vv_save_folder_window.py COPY_NOW, shown through its label()).
+    import vv_save_folder_window
+    strings.append({"stem": "vvfp.gui/save_folder.copy_now", "english": vv_save_folder_window.COPY_NOW,
+                    "games": ["vv1", "vv2", "vv3", "vv4", "vv5"], "mechanism": "b",
+                    "context": "the Save Folder window (a button: copy every file this copy keeps from its earlier "
+                               "save folder into the one in use, again)", "notes": "a patcher window"})
     # The Upscaling tab (all five games): its intro, Picture size, the AI 4K Filter's switch, the two styles, the
     # Strength slider and the picture kit's live preview (filter_preview.TEXTS, passed through gui_text; Upscaled
     # Art's note is never shown: not offered).

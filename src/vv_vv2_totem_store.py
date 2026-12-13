@@ -846,14 +846,12 @@ def find_totems_png(places: list[Path]) -> Path | None:
 
 
 def save_folder_of(exe: Path) -> Path | None:
-    """"<My Documents>\\LDW\\<the executable's name>": where the game keeps that copy's saves
-    (native/shared/save_folder.c); None where Windows names no Documents folder."""
+    """"<save root>\\LDW\\<the executable's name up to its first dot>": where the game keeps that copy's saves
+    (src/vv_save_folder.py: the copy's chosen save root, else Documents); None where Windows names no Documents
+    folder."""
+    import vv_save_folder
     try:
-        import ctypes
-        buffer = ctypes.create_unicode_buffer(260)
-        if ctypes.windll.shell32.SHGetFolderPathW(None, 5, None, 0, buffer) != 0:   # CSIDL_PERSONAL
-            return None
-        return Path(buffer.value) / "LDW" / Path(exe).stem
+        return vv_save_folder.save_folder_for(exe)
     except (AttributeError, OSError):
         return None
 
