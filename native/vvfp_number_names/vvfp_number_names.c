@@ -74,6 +74,7 @@
    itself stores.  Every failure leaves the name as the game gave it. */
 #define _CRT_SECURE_NO_WARNINGS
 #include <windows.h>
+#include "../shared/exe_stem.h"   /* the save folder's name, cut as the engine cuts it */
 #include <shlobj.h>
 #include <stdio.h>
 #include <string.h>
@@ -92,18 +93,13 @@ static const unsigned int ROOM[GAMES + 1] = { 0, 27, 23, 23, 23, 23 };
    finds it.  0 when it cannot be named. */
 static int save_folder(char *out, size_t size) {
     char docs[MAX_PATH], exe[MAX_PATH];
-    char *base, *dot;
+    char *base;
     if (!SHGetSpecialFolderPathA(NULL, docs, CSIDL_PERSONAL, FALSE)
         || GetModuleFileNameA(NULL, exe, MAX_PATH) == 0) {
         return 0;
     }
     exe[MAX_PATH - 1] = '\0';
-    base = strrchr(exe, '\\');
-    base = base ? base + 1 : exe;
-    dot = strrchr(base, '.');
-    if (dot != NULL) {
-        *dot = '\0';
-    }
+    base = vv_exe_stem_a(exe);   /* the engine's cut: the first dot (exe_stem.h) */
     if (_snprintf(out, size, "%s\\LDW\\%s", docs, base) <= 0) {
         return 0;
     }

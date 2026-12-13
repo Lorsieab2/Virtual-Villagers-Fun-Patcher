@@ -33,12 +33,12 @@
     {
       "source": "assets/parentage/VVFP VV1 Parentage.dll",
       "destination": "VVFP VV1 Parentage.dll",
-      "sha256": "EF850F128741F899376C2EA3B99421350E481869828799DB7B777600847A9EA2"
+      "sha256": "D091DFEBF8CF6CCE28F354C21479FEE27AD6491B011E3583A63D7169FD32A5AC"
     },
     {
       "source": "assets/number_names/VVFP Number Names.dll",
       "destination": "VVFP Number Names.dll",
-      "sha256": "5AB7EA1F15935DCE485FAFBC706D757FFD4EECF70DFC3011E305A3F01A54DE6D"
+      "sha256": "5C9A71B1404C85C053A844D74FC946F43247367A7EF5A6C89DE34F63531EF632"
     }
   ],
   "patches": []
