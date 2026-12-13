@@ -14,8 +14,8 @@
     {
       "source": "data/candidates/VVFP VV5 Task9 Origins Icons.dll",
       "destination": "VVFP Origins Icons.dll",
-      "sha256": "BC7FACE3ACD9DA261F0A7DA7F72BF7ED6A0A12985314D6A2DF3925B0744CB980",
-      "size": 1912832
+      "sha256": "7FEF92059828D831B0EFA2F235E24294CE3269B068F59AEB78DB18C9476B28C5",
+      "size": 1916928
     },
     {
       "source": "assets/vv5_bighead_masks/bigheads_masks.png",
@@ -26,14 +26,14 @@
     {
       "source": "assets/save_reset/VVFP Save Reset.dll",
       "destination": "VVFP Save Reset.dll",
-      "sha256": "247DF530B5F2E14D1F5D37F501EB5714609AEB6C3DD01850338C1F1A3E93BDF0",
+      "sha256": "F2824ECDE4C182581C3C43CB9CD79E0F6DC64A50C938FE7EAC56CAEB3462B88F",
       "size": 161792
     },
     {
       "source": "assets/head_look/VVFP Head Look.dll",
       "destination": "VVFP Head Look.dll",
-      "sha256": "F77974271309F506E2F276FE77454BA5457B0045B4377B27C9379B2EBE2FC423",
-      "size": 135680
+      "sha256": "5FA09A36622AF0EA200DCDD64509C1FE79C0F81581B27C40F556989954F31AB0",
+      "size": 136192
     }
   ],
   "doubler_evidence": {
@@ -557,8 +557,8 @@
     "experimental_expanded_256_progression"
   ],
   "runtime_player_status": "pending",
-  "base_source_text_sha256": "0656DDAB524FEF64291FD855123A4855F3D651012510A5AEA7ED66A3FD7DC319",
-  "base_file_sha256": "0656DDAB524FEF64291FD855123A4855F3D651012510A5AEA7ED66A3FD7DC319",
+  "base_source_text_sha256": "4A9F69B07A16E9E32B967D930C6ACD674A06D45E6B08D806025019B374A8B056",
+  "base_file_sha256": "4A9F69B07A16E9E32B967D930C6ACD674A06D45E6B08D806025019B374A8B056",
   "task8_overlay_source_text_sha256": "090ED9CA074F02F9321B2F8E0C470FD0AF18B235231DA94B6D38293360BC9510",
   "atomic_core": {
     "commit": "c4e5fe76d1de258d5d4baeac77cbea842b206cd7",
@@ -568,11 +568,11 @@
   "source_bindings": {
     "task9_builder": {
       "path": "scripts/build_vv5_task9_native_actions.py",
-      "source_text_sha256": "8DC0E8CE046482DF5991E2FECF0FE201CA79DAE70C82A2987AF14EC03CCD8094"
+      "source_text_sha256": "CCB275ED2C8AA730F58D4C80122F6AE0C4FC1EF3ECA6C9B3244F814F571FEAE0"
     },
     "companion_c": {
       "path": "native/vv5_task9_origins/vv5_task9_origins.c",
-      "source_text_sha256": "7D6C0384532EC9137A8B0E4D20AEF7065425E36F35900A52E8F55CA941765F7C"
+      "source_text_sha256": "50334A8C55B4E5D362E376A09A74AFF10A81C6A6A06D89B7376D988270A606AD"
     },
     "companion_def": {
       "path": "native/vv5_task9_origins/vv5_task9_origins.def",
@@ -596,7 +596,7 @@
     },
     "active_base": {
       "path": "data/vv5_origins_feature.json",
-      "source_text_sha256": "0656DDAB524FEF64291FD855123A4855F3D651012510A5AEA7ED66A3FD7DC319"
+      "source_text_sha256": "4A9F69B07A16E9E32B967D930C6ACD674A06D45E6B08D806025019B374A8B056"
     },
     "task8_overlay": {
       "path": "data/candidates/vv5_post_prototype_overlay.json",
@@ -852,5 +852,5 @@
       }
     ]
   },
-  "task9_map_canonical_sha256": "EC00297C77555591D14C46A1A19F43A1A6CDBFAAE9272FB609BD1DB1BC4E43EE"
+  "task9_map_canonical_sha256": "46938F23F5486C6499EA7A8D215A072EBD3B0ACDE9C532B55CCDC86D45D95173"
 }

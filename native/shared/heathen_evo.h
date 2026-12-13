@@ -259,6 +259,11 @@ typedef int (__stdcall *he_life_unit_fn)(unsigned char *record, int flags);
    (the owner, 2026-12-05: embraces never raise the birth rate).  Missing: no pair is preferred. */
 #define HE_LIFE_EMBRACING_EXPORT "VvfpHeathenLifeEmbracing"
 typedef int (__stdcall *he_embracing_fn)(int index);
+/* VvfpHeathenLifeDied(record, partner): Heathen Aging tells Heathen Life of a Heathen's death as it makes it (gone(),
+   before anything of the record is cleared), with the record index of their living partner or -1, so the family
+   mourns at the Shrine (MOURNING, vvfp_heathen_life.c section 8).  Missing: nobody mourns. */
+#define HE_LIFE_DIED_EXPORT "VvfpHeathenLifeDied"
+typedef void (__stdcall *he_life_died_fn)(const unsigned char *record, int partner);
 
 #define HE_AGING_DLL "VVFP Heathen Aging.dll"
 #define HE_AGING_COUPLE_EXPORT "VvfpHeathenAgingCoupleOf"

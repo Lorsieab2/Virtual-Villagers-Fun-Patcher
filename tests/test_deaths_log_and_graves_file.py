@@ -152,9 +152,9 @@ class Harnesses(unittest.TestCase):
         # never in the Deaths log, and VillagerChangesLogged's villager once and nothing after; and 3 in each
         # game for the Twins and triplets skin tone line (the owner, 2026-12-08): a twin's outcome, a
         # triplet's outcome, and none for a single baby; and 4 in each game for the Heathen tribe's records (the
-        # owner, 2026-12-12): a Tribe gathering, a Story told, a Family time and a Learned from a parent accepted,
-        # each with its heading and lines.
-        self.assertEqual(len(re.findall(r"^  ok ", result.stdout, re.M)), 429 + 5 * 32 + 5 * 7 + 5 * 3 + 5 * 8,
+        # owner, 2026-12-12): a Tribe gathering, a Story told, a Family time, a Learned from a parent and a Mourned
+        # accepted, each with its heading and lines.
+        self.assertEqual(len(re.findall(r"^  ok ", result.stdout, re.M)), 429 + 5 * 32 + 5 * 7 + 5 * 3 + 5 * 10,
                          result.stdout)
         self.assertEqual(result.stdout.count("  ok   VillagerChangesEnd: four records (age, skills, health, job)"), 5)
         self.assertEqual(result.stdout.count("  ok   Grave removed: in the Deaths log, unnumbered"), 5)

@@ -22,6 +22,7 @@ from typing import Callable
 import tkinter as tk
 from tkinter import messagebox, ttk
 
+import scroll_both
 import vv_copy_slot
 import vv_delete_slot
 import vv_move_slot
@@ -84,11 +85,12 @@ def build_yes_no(parent, title: str, message: str):
     if parent is not None:
         top.transient(parent)
     answer = {"yes": False}
-    frame = ttk.Frame(top, padding=16)
-    frame.pack(fill="both", expand=True)
+    # Yes and No stay in view under the question, which scrolls both ways (both bars always shown, the owner
+    # 2026-12-12) when the window is made smaller than it. Packed first, the buttons keep their room.
+    buttons = ttk.Frame(top, padding=(16, 0, 16, 16))
+    buttons.pack(side="bottom", fill="x")
+    frame = scroll_both.scroll_window(top, padding=16)
     ttk.Label(frame, text=message, wraplength=560, justify="left").pack(anchor="w")
-    buttons = ttk.Frame(frame)
-    buttons.pack(anchor="e", pady=(12, 0))
 
     def say(yes: bool) -> None:
         answer["yes"] = yes
@@ -96,8 +98,8 @@ def build_yes_no(parent, title: str, message: str):
 
     yes = ttk.Button(buttons, text="Yes", command=lambda: say(True))
     no = ttk.Button(buttons, text="No", command=lambda: say(False), default="active")
-    yes.pack(side="left")
-    no.pack(side="left", padx=(8, 0))
+    no.pack(side="right")
+    yes.pack(side="right", padx=(0, 8))
     for key in ("<Return>", "<KP_Enter>", "<Escape>"):
         top.bind(key, lambda _event: say(False))
     top.protocol("WM_DELETE_WINDOW", lambda: say(False))
@@ -187,23 +189,24 @@ def build_preview(parent, title: str, message: str, lines: list[str], question: 
     answer = {"yes": False}
     frame = ttk.Frame(top, padding=16)
     frame.pack(fill="both", expand=True)
-    ttk.Label(frame, text=message, wraplength=640, justify="left").pack(anchor="w")
+    told = ttk.Label(frame, text=message, wraplength=640, justify="left")
+    told.pack(anchor="w")
+    # The message wraps to the window's width, so none of it is cut off when the window is narrowed.
+    frame.bind("<Configure>", lambda event: told.configure(wraplength=max(200, event.width - 32)), add="+")
+    # The list has both bars, always shown (the owner, 2026-12-12), grayed while it fits.
     box = ttk.Frame(frame)
-    box.pack(fill="both", expand=True, pady=(8, 0))
     listing = tk.Text(box, width=96, height=16, wrap="none", font="TkDefaultFont")
-    down = ttk.Scrollbar(box, orient="vertical", command=listing.yview)
-    across = ttk.Scrollbar(box, orient="horizontal", command=listing.xview)
-    listing.configure(yscrollcommand=down.set, xscrollcommand=across.set)
-    listing.grid(row=0, column=0, sticky="nsew")
-    down.grid(row=0, column=1, sticky="ns")
-    across.grid(row=1, column=0, sticky="we")
-    box.rowconfigure(0, weight=1)
-    box.columnconfigure(0, weight=1)
+    scroll_both.bars(listing, box)
     listing.insert("1.0", "\n".join(lines))
     listing.configure(state="disabled")
-    ttk.Label(frame, text=question).pack(anchor="w", pady=(8, 0))
+    asked = ttk.Label(frame, text=question)
     buttons = ttk.Frame(frame)
-    buttons.pack(anchor="e", pady=(12, 0))
+    # The buttons and the question are packed before the list, from the bottom, so a window made smaller
+    # squeezes the list (which scrolls) and never cuts them off.
+    buttons.pack(side="bottom", anchor="e", pady=(12, 0))
+    asked.pack(side="bottom", anchor="w", pady=(8, 0))
+    box.pack(fill="both", expand=True, pady=(8, 0))
+    scroll_both.always_resizable(top)
 
     def say(yes: bool) -> None:
         answer["yes"] = yes

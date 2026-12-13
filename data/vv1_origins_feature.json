@@ -17,17 +17,17 @@
     {
       "source": "assets/origins/VVFP VV1 Origins Icons.dll",
       "destination": "VVFP VV1 Origins Icons.dll",
-      "sha256": "C07A58A09435D3834565F0A37CB6D39096566320F2E40BCCB70C322A630D7DA4"
+      "sha256": "9317FFB1EA5D4202A0F1E330482C272D294494470B8B525AC65396769DD3F1FC"
     },
     {
       "source": "assets/save_reset/VVFP Save Reset.dll",
       "destination": "VVFP Save Reset.dll",
-      "sha256": "247DF530B5F2E14D1F5D37F501EB5714609AEB6C3DD01850338C1F1A3E93BDF0"
+      "sha256": "F2824ECDE4C182581C3C43CB9CD79E0F6DC64A50C938FE7EAC56CAEB3462B88F"
     },
     {
       "source": "assets/head_look/VVFP Head Look.dll",
       "destination": "VVFP Head Look.dll",
-      "sha256": "F77974271309F506E2F276FE77454BA5457B0045B4377B27C9379B2EBE2FC423"
+      "sha256": "5FA09A36622AF0EA200DCDD64509C1FE79C0F81581B27C40F556989954F31AB0"
     },
     {
       "source": "assets/origins/mask_atlas.png",

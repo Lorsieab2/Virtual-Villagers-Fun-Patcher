@@ -1528,9 +1528,10 @@ class GuiSourceTests(unittest.TestCase):
         self.assertIn('self.bind_all("<MouseWheel>", self._scroll_content)', source)
         self.assertIn("def _scroll_content", source)
         self.assertIn("self.content_canvas.yview_scroll(direction, \"units\")", source)
-        self.assertIn("confirmation_canvas", source)
-        self.assertIn("confirmation_scrollbar", source)
-        self.assertIn('dialog.bind("<MouseWheel>", scroll_confirmation)', source)
+        # the folder confirmation scrolls both ways, bars always shown, the wheel routed to it (src/scroll_both.py,
+        # the owner 2026-12-12)
+        confirmation = source[source.index("def _show_folder_confirmation"):]
+        self.assertIn("frame = scrollable_frame(dialog, padding=16)", confirmation[:confirmation.index("\n    def ")])
 
     def test_interface_remembers_a_custom_modded_output_parent(self) -> None:
         source = (ROOT / "src" / "vv_fun_patcher_gui.py").read_text(encoding="utf-8")
@@ -1550,8 +1551,9 @@ class GuiSourceTests(unittest.TestCase):
         # nothing fancy". The GUI previously advertised an HTML log for a
         # feature no manifest defined and no builder emitted.
         self.assertIn("Births and Conceptions Log N.txt:", source)
-        self.assertIn("dialog.resizable(True, True)", source)
-        self.assertIn("dialog.minsize(760, 480)", source)
+        # resizable with a smallest size, through the shared scrolling window (scroll_both.always_resizable)
+        confirmation = source[source.index("def _show_folder_confirmation"):]
+        self.assertIn("scrollable_frame(dialog", confirmation[:confirmation.index("\n    def ")])
         self.assertNotIn('messagebox.showinfo("Modified EXE created"', source)
         self.assertNotIn('messagebox.showinfo("All five modified EXEs created"', source)
 

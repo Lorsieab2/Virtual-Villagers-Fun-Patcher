@@ -14,8 +14,9 @@ import subprocess
 import sys
 import tkinter as tk
 from pathlib import Path
-from tkinter import filedialog, messagebox, simpledialog, ttk
+from tkinter import filedialog, messagebox, ttk
 
+import scroll_both
 import vv_player_events as pe
 from vv_scrollbars import horizontal_bar
 
@@ -24,7 +25,7 @@ ASK_FILE = filedialog.askopenfilename
 SHOW_INFO = messagebox.showinfo
 SHOW_ERROR = messagebox.showerror
 ASK_YES_NO = messagebox.askyesno
-ASK_INTEGER = simpledialog.askinteger
+ASK_INTEGER = scroll_both.ask_integer          # a question box with both scroll bars (the owner, 2026-12-12)
 
 INTRO = ("Your own island events: put text files in this game's Player Events folder (or use Add Event Files...). "
          "At patch time they join the Isola Grand Event Collection and come in the normal draw like any event, "
@@ -86,15 +87,15 @@ def report_window(parent, title: str, body: str) -> tk.Toplevel:
     top.geometry("760x520")
     frame = ttk.Frame(top, padding=8)
     frame.pack(fill="both", expand=True)
-    text = tk.Text(frame, wrap="word", height=24, width=90)
-    bar = ttk.Scrollbar(frame, orient="vertical", command=text.yview)
-    text.configure(yscrollcommand=bar.set)
-    bar.pack(side="right", fill="y")
-    text.pack(side="left", fill="both", expand=True)
+    # Both bars always shown (the owner, 2026-12-12); the words wrap, so the horizontal one stays grayed.
+    holder, text = scroll_both.scrolled(frame, tk.Text, wrap="word", height=24, width=90)
+    holder.pack(fill="both", expand=True)
     text.insert("1.0", body)
     read_only(text)
     buttons = ttk.Frame(top, padding=(8, 0, 8, 8))
-    buttons.pack(fill="x")
+    # Packed ahead of the text, from the bottom: a window made smaller squeezes the text, never the buttons.
+    buttons.pack(side="bottom", fill="x", before=frame)
+    scroll_both.always_resizable(top)
     ttk.Button(buttons, text="Close", command=top.destroy).pack(side="right")
     ttk.Button(buttons, text="Copy All", command=lambda: _copy(top, text.get("1.0", "end-1c"))).pack(
         side="right", padx=(0, 6))
@@ -162,10 +163,11 @@ class PlayerEventsSection:
         rules_box = ttk.Frame(self.frame)
         rules_box.pack(fill="x")
         self.rules = tk.Text(rules_box, height=4, width=80, wrap="word", undo=True)
-        bar = ttk.Scrollbar(rules_box, orient="vertical", command=self.rules.yview)
+        bar = scroll_both.AlwaysScrollbar(rules_box, orient="vertical", command=self.rules.yview)
         self.rules.configure(yscrollcommand=bar.set)
         bar.pack(side="right", fill="y")
         self.rules.pack(side="left", fill="x", expand=True)
+        horizontal_bar(self.rules)                   # both bars always shown; grayed, as the words wrap
         self.rules.insert("1.0", pe.read_rules(game, root))
         self.rules.edit_modified(False)
         editable(self.rules)
@@ -191,10 +193,11 @@ class PlayerEventsSection:
         prompt_box = ttk.Frame(self.frame)
         prompt_box.pack(fill="x")
         self.prompt = tk.Text(prompt_box, height=8, width=80, wrap="word")
-        pbar = ttk.Scrollbar(prompt_box, orient="vertical", command=self.prompt.yview)
+        pbar = scroll_both.AlwaysScrollbar(prompt_box, orient="vertical", command=self.prompt.yview)
         self.prompt.configure(yscrollcommand=pbar.set)
         pbar.pack(side="right", fill="y")
         self.prompt.pack(side="left", fill="x", expand=True)
+        horizontal_bar(self.prompt)                  # both bars always shown; grayed, as the words wrap
         read_only(self.prompt)
         self.files_label = ttk.Label(self.frame, text="", wraplength=640, justify="left")
         self.files_label.pack(anchor="w", pady=(4, 0))
@@ -264,7 +267,7 @@ class PlayerEventsSection:
         box = ttk.Frame(self.theme_frame)
         box.pack(fill="x")
         self.theme_list = tk.Listbox(box, selectmode="multiple", height=5, exportselection=False, width=60)
-        bar = ttk.Scrollbar(box, orient="vertical", command=self.theme_list.yview)
+        bar = scroll_both.AlwaysScrollbar(box, orient="vertical", command=self.theme_list.yview)
         self.theme_list.configure(yscrollcommand=bar.set)
         bar.pack(side="right", fill="y")
         self.theme_list.pack(side="left", fill="x", expand=True)

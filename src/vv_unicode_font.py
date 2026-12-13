@@ -21,6 +21,8 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
 import vv_font_glyphs as vfg
+import scroll_both
+from scroll_both import AlwaysScrollbar, bars
 from vv_scrollbars import horizontal_bar
 
 TITLE = "Unicode Font"
@@ -404,8 +406,13 @@ class UnicodeFontWindow:
             hold(self.window)
 
     def _build(self) -> None:
-        outer = ttk.Frame(self.window, padding=12)
-        outer.pack(fill="both", expand=True)
+        # Save and Close stay in view under the rest, which scrolls both ways once the window is smaller than it
+        # (both bars always shown, the owner, 2026-12-12).
+        bottom = ttk.Frame(self.window, padding=(12, 8, 12, 12))
+        bottom.pack(side="bottom", fill="x")
+        ttk.Button(bottom, text="Save", command=self.save).pack(side="right")
+        ttk.Button(bottom, text="Close", command=self.close).pack(side="right", padx=(0, 8))
+        outer = scroll_both.scroll_window(self.window, padding=(12, 12, 12, 0), before=bottom, fill=True)
         top = ttk.Frame(outer)
         top.pack(fill="x")
         ttk.Label(top, text="Preview game:").pack(side="left")
@@ -432,7 +439,7 @@ class UnicodeFontWindow:
         holder = ttk.Frame(left)
         holder.pack(fill="y", expand=True, pady=(4, 0))
         self.face_list = tk.Listbox(holder, width=34, height=20, exportselection=False)
-        scroll = ttk.Scrollbar(holder, orient="vertical", command=self.face_list.yview)
+        scroll = AlwaysScrollbar(holder, orient="vertical", command=self.face_list.yview)
         self.face_list.configure(yscrollcommand=scroll.set)
         self.face_list.pack(side="left", fill="y")
         scroll.pack(side="left", fill="y")
@@ -444,12 +451,11 @@ class UnicodeFontWindow:
         right = ttk.Frame(middle)
         right.pack(side="left", fill="both", expand=True, padx=(12, 0))
         ttk.Label(right, text="How the game's two fonts will look (drawn as the game will draw them):").pack(anchor="w")
-        self.canvas = tk.Canvas(right, background="#28407a", highlightthickness=0)
-        self.canvas.pack(fill="both", expand=True, pady=(4, 0))
-        bottom = ttk.Frame(outer)
-        bottom.pack(fill="x", pady=(8, 0))
-        ttk.Button(bottom, text="Save", command=self.save).pack(side="right")
-        ttk.Button(bottom, text="Close", command=self.close).pack(side="right", padx=(0, 8))
+        preview = ttk.Frame(right)
+        preview.pack(fill="both", expand=True, pady=(4, 0))
+        self.canvas = tk.Canvas(preview, background="#28407a", highlightthickness=0)
+        bars(self.canvas, preview)              # a long sample or a tall font scrolls both ways
+        bottom.lift()                           # Tab reaches Save and Close last, as before
         self.fill_faces()
 
     def fill_faces(self) -> None:
@@ -493,6 +499,7 @@ class UnicodeFontWindow:
         if folder is None:
             self.canvas.create_text(10, 10, anchor="nw", fill="#ffffff",
                                     text="Find a game with Picture Studio first: the preview draws on the game's own fonts.")
+            self._fit_scroll()
             return
         y = 8
         for font in GAME_FONTS:
@@ -510,6 +517,12 @@ class UnicodeFontWindow:
             self._photos.append(photo)
             self.canvas.create_image(8, y, image=photo, anchor="nw")
             y += picture.height + 14
+        self._fit_scroll()
+
+    def _fit_scroll(self) -> None:
+        """The preview scrolls to everything drawn on it, with the same margin on the right and below."""
+        box = self.canvas.bbox("all")
+        self.canvas.configure(scrollregion=(0, 0, box[2] + 8, box[3] + 8) if box else (0, 0, 0, 0))
 
     def save(self):
         if self.set_choice is None:
