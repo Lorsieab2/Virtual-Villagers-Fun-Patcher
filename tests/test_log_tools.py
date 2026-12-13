@@ -757,7 +757,7 @@ class GuiTests(unittest.TestCase):
 
     def test_the_report_window_scrolls_and_is_read_only(self) -> None:
         body = self.SOURCE[self.SOURCE.index("    def _show_log_report("):self.SOURCE.index("    def _repair_logs(")]
-        self.assertIn("ttk.Scrollbar(body", body)
+        self.assertIn("scroll_both.bars(text, body)", body)    # both bars, always shown (the owner, 2026-12-12)
         self.assertIn('text.configure(state="disabled")', body)
         self.assertIn("result.summary", body)
         self.assertIn("result.text.splitlines()", body)

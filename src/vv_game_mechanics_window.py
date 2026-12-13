@@ -7,7 +7,7 @@ no save, log, data file, report or backup is written (unlike the tribe pickers t
 it runs nothing else), so it may be open while the game runs -- it then shows the save as last written.
 
 The window is resizable: the intro, each tab's pickers and links and the buttons keep their height, and each
-tab's page is a Text box with its own scroll bar that takes the rest, so nothing is ever cut off
+tab's page is a Text box with its own scroll bars (both always shown) that takes the rest, so nothing is ever cut off
 (tests/test_game_mechanics.py, tests/test_window_scrollbars.py).
 
 LIVE (the owner, 2026-10-24; docs/game-mechanics-window.md):
@@ -35,6 +35,7 @@ import tkinter.font as tkfont
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
+import scroll_both
 import vv_game_mechanics as gm
 import vv_save_backup
 import vv_tool_fonts
@@ -49,7 +50,8 @@ WIDTH, HEIGHT = 900, 720
 LABEL_RED = "#b00020"
 # 630, not 600: the Villagers group (v1.35.101) adds an eighth row of group links on a busy save's tab (The Secret
 # City's), which must still leave the page its 80 pixels at the window's smallest (tests/test_game_mechanics.py).
-MIN_WIDTH, MIN_HEIGHT = 600, 630
+# 650, not 630: the tribe list's horizontal bar is always shown now (the owner, 2026-12-12), not only when needed.
+MIN_WIDTH, MIN_HEIGHT = 600, 650
 # 4, not 5: a New Believers save's 24 group links need 607 pixels in 5 columns, more than the 556 the window has at
 # its smallest, so 7 of them were cut (the audit of 2026-10-25); in 4 columns they need 512.
 LINKS_PER_ROW = 4
@@ -360,10 +362,9 @@ def _game_tab(window, notebook, app, title: str, saves, documents, bold) -> dict
     page_frame.pack(fill="both", expand=True, pady=(6, 0))
     # The VF1 patcher's page (src/vv_tool_fonts.py): Segoe UI 10, headings 12 bold, labels 9 bold.
     box = vv_tool_fonts.tool_text(page_frame, wrap="word", height=1, padx=8, pady=8, borderwidth=1, relief="solid")
-    bar = ttk.Scrollbar(page_frame, orient="vertical", command=box.yview)
-    box.configure(yscrollcommand=bar.set, state="disabled")
-    bar.pack(side="right", fill="y")
-    box.pack(side="left", fill="both", expand=True)
+    # Both bars always shown (the owner, 2026-12-12); the words wrap, so the horizontal one stays grayed.
+    scroll_both.bars(box, page_frame)
+    box.configure(state="disabled")
     box.tag_configure("group", font=bold, **vv_tool_fonts.HEADING_SPACING)
     box.tag_configure("unconfirmed", font=vv_tool_fonts.fonts(box)["label"], foreground=LABEL_RED)
     # Bullets (the owner, 2026-10-23): a wrapped line continues under the bullet's text, not under the bullet.
