@@ -345,7 +345,8 @@ static void hd_dbg_frame(void) {
 static struct {
     LARGE_INTEGER freq, last, window;
     unsigned long long art_ticks;                   /* HD art loading since the last present */
-    unsigned long long create_ticks, copy_ticks, evict_ticks, start_ticks, plan_ticks, reg_ticks;   /* of it: texture creates, row copies,
+    unsigned long long create_ticks, copy_ticks, evict_ticks, start_ticks, plan_ticks, reg_ticks, free_ticks,
+        wanted_ticks;   /* of it: texture creates, row copies,
                                                                             evictions, loads started by draws, checks and tile plans,
                                                                             the registry's bookkeeping */
     unsigned int frames, over33, over50, over100, worst_ms, worst_art_ms, worst_frame;
@@ -389,13 +390,14 @@ static void hd_perf_frame(void) {
     if (ms > 50 || art_ms > 20) {
         unsigned long long f = (unsigned long long)hd_perf.freq.QuadPart;
         HD_NOTE("freeze %u ms before frame %u: %u ms of it loading HD art (texture creates %u ms, row copies %u ms, "
-                "evictions %u ms, loads started %u ms, plans %u ms, registry %u ms); %u MB of textures", ms, hd_reg.frame, art_ms,
+                "evictions %u ms, loads started %u ms, plans %u ms, registry %u ms, frees %u ms, queue %u ms); %u MB of textures", ms, hd_reg.frame, art_ms,
                 (unsigned int)(hd_perf.create_ticks * 1000 / f), (unsigned int)(hd_perf.copy_ticks * 1000 / f),
                 (unsigned int)(hd_perf.evict_ticks * 1000 / f), (unsigned int)(hd_perf.start_ticks * 1000 / f),
-                (unsigned int)(hd_perf.plan_ticks * 1000 / f), (unsigned int)(hd_perf.reg_ticks * 1000 / f), tex_mb);
+                (unsigned int)(hd_perf.plan_ticks * 1000 / f), (unsigned int)(hd_perf.reg_ticks * 1000 / f),
+                (unsigned int)(hd_perf.free_ticks * 1000 / f), (unsigned int)(hd_perf.wanted_ticks * 1000 / f), tex_mb);
     }
     hd_perf.create_ticks = hd_perf.copy_ticks = hd_perf.evict_ticks = hd_perf.start_ticks = hd_perf.plan_ticks =
-        hd_perf.reg_ticks = 0;
+        hd_perf.reg_ticks = hd_perf.free_ticks = hd_perf.wanted_ticks = 0;
     if (ms > hd_perf.worst_ms) {
         hd_perf.worst_ms = ms;
         hd_perf.worst_art_ms = art_ms;

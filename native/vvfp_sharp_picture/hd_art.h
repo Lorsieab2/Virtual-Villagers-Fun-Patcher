@@ -813,7 +813,11 @@ static int hd_art_upload(hd_surf *s) {
     }
     if (j->finished) return 0;                   /* another copy of it just loaded: freed after this frame */
     j->cancel = 0;
-    hd_job_wanted(j);
+    {
+        HD_PERF_MARK(w0);
+        hd_job_wanted(j);
+        HD_PERF_ADD(wanted_ticks, w0);
+    }
     if (!j->done && !(e->ntiles > 0 && j->decoded > 0)) return 0;
     if (!j->planned) {   /* once: the game's file, then the tiles */
         HD_PERF_MARK(p0);
@@ -897,7 +901,11 @@ static int hd_art_upload(hd_surf *s) {
         return 0;
     }
     j->finished = 1;
-    hd_job_end(e);   /* the decoded copy goes: the GPU keeps the only one */
+    {
+        HD_PERF_MARK(f0);
+        hd_job_end(e);   /* the decoded copy goes: the GPU keeps the only one */
+        HD_PERF_ADD(free_ticks, f0);
+    }
     HD_PERF_MARK(r0);
     if (s->tex != NULL) {   /* the game's own picture, drawn while it loaded: released a few frames later */
         IDirect3DTexture9 *old = s->tiles == NULL ? s->tex : NULL;
