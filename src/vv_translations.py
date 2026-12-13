@@ -25,6 +25,7 @@ module is the Virtual Villagers side:
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import shutil
@@ -34,6 +35,7 @@ import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import patcher_files
 import vv_translation_format as fmt
 from vv_game_text import GAME_TEXT  # the games' bytes: Windows-1252, every byte kept
 
@@ -676,7 +678,8 @@ def install_file(game, source: Path, *, shell=None) -> Path:
     """Copy a checked translation into the translations folder as <code>.tsv (atomically, never over an
     unreadable file of the same name: that one is moved aside first).  An older-layout file is replaced only when
     it is the same translation -- the same code AND the same @translator -- and then only through the Recycle Bin
-    (never a hard delete; kept when the Recycle Bin refuses).  Another translator's file stays, as a variant.
+    (never a hard delete; kept when the Recycle Bin refuses it, or its path is too long for the Recycle Bin).
+    Another translator's file stays, as a variant.
     Returns the installed path."""
     number = game_number(game)
     tf = fmt.read_file(source)
@@ -697,7 +700,7 @@ def install_file(game, source: Path, *, shell=None) -> Path:
             same = False
         if same:
             try:
-                recycle([old], shell=shell)
+                recycle([old], shell=shell)     # too long for the Recycle Bin: left out, logged, and both stay
             except OSError:
                 pass                            # no Recycle Bin: both stay (the newer one is listed first)
     return target
@@ -834,6 +837,72 @@ class RecycleBinUnavailable(OSError):
     """The file cannot go to the Recycle Bin (none on that drive, or Windows refused): it is left in place."""
 
 
+_log = logging.getLogger(__name__)
+
+# Paths too long for the Recycle Bin.  SHFileOperationW reads pFrom as a list of NUL-terminated paths ended by a
+# second NUL, and the shell handles each path in a MAX_PATH buffer: 260 UTF-16 units INCLUDING the terminating
+# NUL.  So a path of 260 units or more does not fit, and Windows may then delete it for good instead of
+# recycling it -- silently, with FOF_NOCONFIRMATION.  The rule, exactly: a path is refused when
+#     patcher_files.windows_length(recycle_bin_path(path)) >= RECYCLE_BIN_PATH_LIMIT
+# where recycle_bin_path is the very string _shell_recycle puts in pFrom (absolute, resolved) and the length is
+# counted in UTF-16 units as the buffer counts them (a character outside the BMP takes two).  A folder is sent
+# whole and everything in it goes into the Recycle Bin too, so a folder is also refused when any path inside
+# it (its pFrom path + "\" + the path below it) reaches the limit, or when it cannot be listed to check.  A
+# refused path is left where it is: never deleted any other way.
+RECYCLE_BIN_PATH_LIMIT = 260                     # MAX_PATH, the terminating NUL included
+REFUSED_LISTED = 25                              # refused paths named in a message; the rest are counted
+
+
+def recycle_bin_path(path) -> str:
+    """The pFrom entry the Recycle Bin call hands Windows for ``path``."""
+    return str(Path(path).resolve())
+
+
+def _too_long_inside(folder: str) -> bool:
+    """Does any path inside ``folder`` (its pFrom entry) reach the limit, or can a folder in it not be listed?
+    Links and junctions are not entered: the Recycle Bin moves the link, not what it points to."""
+    room = RECYCLE_BIN_PATH_LIMIT - patcher_files.windows_length(folder)
+    pending = [(os.fspath(patcher_files.long_path(folder)), 0)]
+    while pending:
+        here, used = pending.pop()
+        try:
+            with os.scandir(here) as scan:
+                entries = list(scan)
+        except OSError:
+            return True
+        for entry in entries:
+            below = used + 1 + patcher_files.windows_length(entry.name)          # "\" + the name
+            if below >= room:
+                return True
+            try:
+                linked = entry.is_symlink() or getattr(entry.stat(follow_symlinks=False), "st_reparse_tag", 0) \
+                    == 0xA0000003
+                if not linked and entry.is_dir(follow_symlinks=False):
+                    pending.append((entry.path, below))
+            except OSError:
+                return True
+    return False
+
+
+def too_long_for_recycle_bin(path) -> bool:
+    """Would ``path`` -- or, for a folder, anything in it -- be too long for the Recycle Bin (see above)?"""
+    entry = recycle_bin_path(path)
+    if patcher_files.windows_length(entry) >= RECYCLE_BIN_PATH_LIMIT:
+        return True
+    return os.path.isdir(patcher_files.long_path(entry)) and _too_long_inside(entry)
+
+
+def refused_message(refused, show=str) -> str:
+    """What the player is told about the paths ``recycle`` refused: up to REFUSED_LISTED of them, each as
+    ``show`` gives it, then "...and N more"."""
+    lines = [f"  {show(p)}" for p in refused[:REFUSED_LISTED]]
+    if len(refused) > REFUSED_LISTED:
+        lines.append(f"  ...and {len(refused) - REFUSED_LISTED} more")
+    return (f"{len(refused)} path(s) were too long for the Recycle Bin ({RECYCLE_BIN_PATH_LIMIT} characters or "
+            "more, where Windows could delete them for good instead), so they were left where they are:\n"
+            + "\n".join(lines))
+
+
 # Drives already seen to have a Recycle Bin in this run (fixed drives only: a removable or network drive can be
 # swapped under the same letter, so it is asked again every time).  SHQueryRecycleBinW adds up the whole Recycle
 # Bin, so it takes a noticeable time -- the owner (2026-11-25): Delete Player Slot asked it once PER FILE, about a
@@ -905,12 +974,17 @@ def _shell_recycle(paths: list[Path]) -> None:
     """SHFileOperationW(FO_DELETE) with FOF_ALLOWUNDO: the files go to the Recycle Bin, every path in ONE call.
     Raises RecycleBinUnavailable, and deletes nothing, when a drive has no Recycle Bin (SHQueryRecycleBinW
     fails, asked once per drive) -- Windows would otherwise delete them for good.  FOF_WANTNUKEWARNING makes
-    Windows ask rather than destroy a file it cannot recycle."""
+    Windows ask rather than destroy a file it cannot recycle.  A path too long for the Recycle Bin (see
+    RECYCLE_BIN_PATH_LIMIT; `recycle` leaves those out) refuses the whole call before Windows is asked."""
     import ctypes  # noqa: PLC0415
     from ctypes import wintypes  # noqa: PLC0415
 
     if os.name != "nt":
         raise RecycleBinUnavailable("the Recycle Bin needs Windows")
+    entries = [recycle_bin_path(p) for p in paths]
+    if any(patcher_files.windows_length(e) >= RECYCLE_BIN_PATH_LIMIT for e in entries):
+        raise RecycleBinUnavailable(
+            f"a path is {RECYCLE_BIN_PATH_LIMIT} characters or more, too long for the Recycle Bin")
     shell32 = ctypes.WinDLL("shell32")
 
     class SHFILEOPSTRUCTW(ctypes.Structure):
@@ -923,7 +997,7 @@ def _shell_recycle(paths: list[Path]) -> None:
         3, 0x4, 0x10, 0x40, 0x400, 0x4000)
     op = SHFILEOPSTRUCTW()
     op.wFunc = FO_DELETE
-    op.pFrom = "\0".join(str(Path(p).resolve()) for p in paths) + "\0\0"
+    op.pFrom = "\0".join(entries) + "\0\0"
     op.fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI | FOF_WANTNUKEWARNING
     operation = shell32.SHFileOperationW
     operation.argtypes = [ctypes.POINTER(SHFILEOPSTRUCTW)]
@@ -934,16 +1008,26 @@ def _shell_recycle(paths: list[Path]) -> None:
             f"Windows could not move the files to the Recycle Bin (error 0x{result & 0xFFFF:X})")
 
 
-def recycle(paths, *, shell=None) -> None:
-    """Every path to the Recycle Bin (never a hard delete); `shell` replaces the Windows call in tests."""
+def recycle(paths, *, shell=None) -> list[Path]:
+    """Every path to the Recycle Bin (never a hard delete), in one call; `shell` replaces the Windows call in
+    tests.  A path too long for the Recycle Bin (see RECYCLE_BIN_PATH_LIMIT) is left out, left where it is and
+    logged with its full path; the others still go.  Returns the paths left out (refused_message tells the
+    player); raises OSError when the others cannot all go."""
     paths = [Path(p) for p in paths]
-    if paths:
-        (shell or _shell_recycle)(paths)
+    refused, send = [], []
+    for path in paths:
+        (refused if too_long_for_recycle_bin(path) else send).append(path)
+    for path in refused:
+        _log.warning("Left in place, too long for the Recycle Bin: %s", recycle_bin_path(path))
+    if send:
+        (shell or _shell_recycle)(send)
+    return refused
 
 
 def delete_installed(game, paths, *, shell=None) -> tuple[list[Path], list[str]]:
     """Delete...: the installed translations `paths` of `game` to the Recycle Bin.  Only files in the game's own
-    translations folder are touched.  (deleted, problems); a refused Recycle Bin deletes nothing."""
+    translations folder are touched.  (deleted, problems); a refused Recycle Bin deletes nothing, and a path
+    too long for the Recycle Bin stays (named in the problems)."""
     folders = {f.resolve() for f in translation_dirs(game)}
     chosen, problems = [], []
     for path in paths:
@@ -961,13 +1045,15 @@ def delete_installed(game, paths, *, shell=None) -> tuple[list[Path], list[str]]
     if not chosen:
         return [], problems
     try:
-        recycle(chosen, shell=shell)
+        refused = recycle(chosen, shell=shell)
     except RecycleBinUnavailable as exc:
         return [], problems + [f"Nothing was deleted: {exc}. The files were left where they are."]
     except OSError as exc:
         return [], problems + [f"Nothing was deleted: {exc}."]
+    if refused:
+        problems.append(refused_message(refused))
     deleted = [p for p in chosen if not p.exists()]
-    problems += [f"{p.name} is still there." for p in chosen if p.exists()]
+    problems += [f"{p.name} is still there." for p in chosen if p.exists() and p not in refused]
     return deleted, problems
 
 

@@ -9,7 +9,7 @@ Custom Island Events -- the node graphs of src/vv_cie_graph.py -- for one game's
 The .json and the .cieg are each written through a temporary file moved over the old one.  A .cieg is only written for
 an event that passes every check (vv_cie_graph.validate); an event with problems is saved as its .json alone, newer
 than any old .cieg, so the game's picker never lists it until it is fixed.  Delete sends both files to the Recycle Bin
-(never a hard delete) after asking.
+(never a hard delete) after asking; a file whose path is too long for the Recycle Bin stays where it is, named.
 
 The window is one resizable window: never a tall page (the patcher's page-height guard).  Every scrolling area in it
 shows both scroll bars, always (the owner, 2026-12-12), and the controls along the top scroll sideways.  Left, the event
@@ -3351,10 +3351,14 @@ class Library:
                           parent=self.window):
             return
         try:
-            vv_translations.recycle(paths, shell=RECYCLE_SHELL)
+            refused = vv_translations.recycle(paths, shell=RECYCLE_SHELL)
         except OSError as exc:
             SHOW_ERROR(TITLE, f"{self.stem} was left in place: {exc}", parent=self.window)
             return
+        if refused:
+            SHOW_ERROR(TITLE, f"{self.stem}: {vv_translations.refused_message(refused)}", parent=self.window)
+            if len(refused) == len(paths):
+                return                           # nothing went: the event stays as it was
         gone = self.stem
         self.stem = None
         self.dirty = True

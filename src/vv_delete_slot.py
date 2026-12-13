@@ -28,10 +28,14 @@ Order and safety
       fingerprinted (each file's size and time, the slot list's bytes), and anything changed since refuses.
     * The save folder's own files go first, then each backup's, then the set-aside folders.  If Windows
       refuses a batch, everything stops and the result says what went and what did not (every file checked).
+    * A path too long for the Recycle Bin (260 characters or more: vv_translations.RECYCLE_BIN_PATH_LIMIT),
+      where Windows could delete it for good instead, is never sent: it stays where it is, the rest still go,
+      and the result names it (`DeleteResult.too_long`).
     * Fast (the owner, 2026-11-25: "almost instant"): one Recycle Bin call for each of those parts, a folder
-      that holds nothing but the slot's files (no picture, no other file, no link), 30 or more, sent whole
-      as one item (Windows takes milliseconds for each file it recycles), and the drive's "is there a
-      Recycle Bin?" question asked once, while the player reads the list -- not once for every file as before.
+      that holds nothing but the slot's files (no picture, no other file, no link, no path too long for the
+      Recycle Bin), 30 or more, sent whole as one item (Windows takes milliseconds for each file it
+      recycles), and the drive's "is there a Recycle Bin?" question asked once, while the player reads the
+      list -- not once for every file as before.
     * The slot list "<stem>0.ldw" is written LAST ("NEW PLAYER", not in use) -- and also after a failure once
       the slot's save is gone, so the slot is never listed with no save behind it.
     * The slot's folders left empty are removed (empty folders only).
@@ -307,6 +311,7 @@ class DeleteResult:
     name: str | None
     recycled: list[Path] = field(default_factory=list)
     not_recycled: list[Path] = field(default_factory=list)
+    too_long: list[Path] = field(default_factory=list)   # left in place: too long for the Recycle Bin
     pictures: list[Path] = field(default_factory=list)
     backups_touched: int = 0
     asides: list[Path] = field(default_factory=list)
@@ -341,9 +346,9 @@ def _remove_empty(folders: list[Path]) -> None:
                 pass
 
 
-def _shell(paths: list[Path]) -> None:
+def _shell(paths: list[Path]) -> list[Path]:
     import vv_translations
-    vv_translations.recycle(paths)
+    return vv_translations.recycle(paths)          # the paths too long for the Recycle Bin, left in place
 
 
 def warm_recycle_bin(folder: Path) -> None:
@@ -373,7 +378,10 @@ def _recycle_items(root: Path | None, files: list[Path]) -> list[tuple[Path, lis
     least WHOLE_FOLDER_FROM of them goes whole, as ONE item; every other file goes by itself.  The same files
     either way, and the result is still checked file by file.  Windows sends a folder to the Recycle Bin in one
     step but takes several milliseconds for each file (the owner, 2026-11-25: Delete Player Slot must be
-    "almost instant"); ``root`` itself (the save folder, a backup, the Backups folder) is never sent."""
+    "almost instant"); ``root`` itself (the save folder, a backup, the Backups folder) is never sent.  A folder
+    holding a path too long for the Recycle Bin is never sent whole: its files go one by one, and only the long
+    ones are left in place."""
+    import vv_translations
     if root is None:
         return [(p, [p]) for p in files]
     # Plain strings, not Path arithmetic: a slot can be thousands of files.
@@ -421,12 +429,20 @@ def _recycle_items(root: Path | None, files: list[Path]) -> list[tuple[Path, lis
         whole[key] = ok
         return ok
 
+    fits: dict[str, bool] = {}
+
+    def fits_recycle_bin(folder: str) -> bool:
+        key = folder.casefold()
+        if key not in fits:
+            fits[key] = not vv_translations.too_long_for_recycle_bin(folder)
+        return fits[key]
+
     items: dict[str, tuple[Path, list[Path]]] = {}
     for path, parts in zip(files, parts_of):
         place = path
         for depth in range(1, len(parts or ())):
             folder = prefix + os.sep.join(parts[:depth])
-            if ancestors[folder.casefold()] >= WHOLE_FOLDER_FROM and is_whole(folder):
+            if ancestors[folder.casefold()] >= WHOLE_FOLDER_FROM and is_whole(folder) and fits_recycle_bin(folder):
                 place = Path(folder)
                 break
         items.setdefault(str(place).casefold(), (place, []))[1].append(path)
@@ -436,7 +452,8 @@ def _recycle_items(root: Path | None, files: list[Path]) -> list[tuple[Path, lis
 def delete_slot(game: rename.GameSaves, folder: Path, slot: int, processes=None, now: datetime | None = None,
                 expected: tuple | None = None, recycle=None) -> DeleteResult:
     """Send slot ``slot``'s files to the Recycle Bin (see the module's notes).  ``recycle`` replaces the
-    Windows call in tests (a list of paths; raises OSError when they cannot all go)."""
+    Windows call in tests (a list of paths; raises OSError when they cannot all go; may return the paths it
+    left out as too long for the Recycle Bin)."""
     folder = Path(folder)
     controller = processes if processes is not None else vv_save_backup.WindowsProcesses()
     send = recycle or _shell
@@ -452,8 +469,10 @@ def delete_slot(game: rename.GameSaves, folder: Path, slot: int, processes=None,
             items = _recycle_items(group.root, group.files)
             for start in range(0, len(items), BATCH):
                 batch = items[start:start + BATCH]
-                send([place for place, _held in batch])
-                held = [p for _place, files in batch for p in files]
+                refused = {str(p).casefold() for p in send([place for place, _held in batch]) or ()}
+                kept = [p for place, files in batch if str(place).casefold() in refused for p in files]
+                result.too_long += kept
+                held = [p for place, files in batch if str(place).casefold() not in refused for p in files]
                 left = [p for p in held if lp.exists(p)]
                 if left:
                     raise OSError(f"{len(left)} file(s) were still there afterwards")
@@ -486,7 +505,9 @@ def delete_slot(game: rename.GameSaves, folder: Path, slot: int, processes=None,
             vv_save_backup.note_in_backups_index(
                 backups, f"Save {slot} deleted {when:%Y-%m-%d %H%M%S}", KIND_DELETED, when, 1,
                 f"Deleted Player Slot: Save {slot} - {plan.name or 'no village'} - {len(result.recycled)} file(s) "
-                "sent to the Recycle Bin" + ("" if result.problem is None else f", {len(result.not_recycled)} not"))
+                "sent to the Recycle Bin" + ("" if result.problem is None else f", {len(result.not_recycled)} not")
+                + (f", {len(result.too_long)} left in place as too long for the Recycle Bin" if result.too_long
+                   else ""))
     except OSError as exc:
         result.notes.append(f"The Backups index could not be noted ({exc}).")
     return result

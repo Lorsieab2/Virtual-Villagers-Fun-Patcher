@@ -307,6 +307,15 @@ def confirm_and_move(
                                               expected=shown))
 
 
+def too_long_note(result, folder: Path) -> str:
+    """The Delete Player Slot result's files left in place as too long for the Recycle Bin, for its message
+    ("" when none): up to 25 named, each from the save folder, then "...and N more"."""
+    if not result.too_long:
+        return ""
+    import vv_translations
+    return "\n\n" + vv_translations.refused_message(result.too_long, lambda p: Path(p).relative_to(folder))
+
+
 def open_copy_slot(app, build) -> None:
     """The window, for ``build`` (a game from the One Game tab) or, with None, any of the five."""
     from vv_fun_patcher_gui import _regrab
@@ -547,9 +556,12 @@ def open_copy_slot(app, build) -> None:
             return
         notes = ("\n\n" + "\n".join(result.notes)) if result.notes else ""
         kept = f" {len(result.pictures)} picture(s) were kept." if result.pictures else ""
+        notes = too_long_note(result, folder) + notes
         if result.problem is None:
-            app.status_var.set(f"Delete Player Slot: Save {result.slot} sent to the Recycle Bin.")
-            messagebox.showinfo(
+            app.status_var.set(f"Delete Player Slot: Save {result.slot} sent to the Recycle Bin"
+                               + (f", except {len(result.too_long)} file(s) too long for it." if result.too_long
+                                  else "."))
+            (messagebox.showwarning if result.too_long else messagebox.showinfo)(
                 DELETE_TITLE,
                 f"Save {result.slot} ({result.name or 'unreadable'}) was deleted: {len(result.recycled)} file(s), "
                 f"from this save folder and {result.backups_touched} backup(s), are in the Recycle Bin, where they "
