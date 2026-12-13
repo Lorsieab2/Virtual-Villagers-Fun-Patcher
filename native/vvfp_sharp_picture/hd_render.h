@@ -27,6 +27,9 @@
      H9 the frame (the filter's own SDL_UpdateTexture / SDL_RenderPresent hooks)
         and the SDL_CreateRGBSurface / SDL_ConvertSurface imports: which surface is the screen, which a temporary.
      H10 VvfpHdOffscreen (an export): a companion that draws offscreen with SDL directly says so (Village Solidarity).
+     H11 the fading line (The Secret City 0x403D20)   the rain: each pixel its own alpha (HD_OP_RAMP)
+     H12 the raw copy (The Secret City 0x403610)      the Flash intro's frame: copied into a TEMP of its own, drawn
+   (Addresses above are A New Home's; HD_MAPS has each game's.)
    Each draw records the surface it draws INTO (the game's gfx+0x30 at the time): any surface but the screen
    becomes an OFFSCREEN render target, so offscreen compositions need no special case.
 
@@ -66,10 +69,12 @@ typedef struct {
     unsigned char bytes[10];
 } hd_site;
 
-/* The entries hooked, with their first whole instructions (checked, then copied to the trampolines).  The Lost
-   Children's routines are A New Home's, instruction for instruction (and the routines they call: the tint's pre-clip,
-   the Ex blitter's scaled body), only moved; so are its gfx and sprite fields. */
-enum { HD_LOAD, HD_EX, HD_TINT, HD_RECT, HD_LINE, HD_FONT, HD_SITES };
+/* The entries hooked, with their first whole instructions (checked, then copied to the trampolines; an entry of va 0
+   is one the game does not have).  The Lost Children's and The Secret City's routines are A New Home's, instruction
+   for instruction (and the routines they call: the tint's pre-clip, the Ex blitter's scaled body), only moved; so are
+   their gfx and sprite fields.  The Secret City adds two routines that write the screen's pixels themselves: H11 the
+   fading line (the rain) and H12 the raw copy (the Flash intro's frame). */
+enum { HD_LOAD, HD_EX, HD_TINT, HD_RECT, HD_LINE, HD_FONT, HD_RAMP, HD_RAW, HD_SITES };
 static const hd_site HD_VV1[HD_SITES] = {
     {0x40A530, 6, {0x81, 0xEC, 0x38, 0x01, 0x00, 0x00}},                           /* sub esp,138h */
     {0x403D70, 10, {0x83, 0xEC, 0x60, 0xD9, 0x84, 0x24, 0x80, 0x00, 0x00, 0x00}},  /* sub esp,60h; fld [esp+80h] */
@@ -86,6 +91,16 @@ static const hd_site HD_VV2[HD_SITES] = {
     {0x4036F0, 7, {0x83, 0xEC, 0x18, 0x8B, 0x44, 0x24, 0x24}},                     /* sub esp,18h; mov eax,[esp+24h] */
     {0x4027A0, 5, {0x83, 0xEC, 0x0C, 0x53, 0x56}},                                 /* sub esp,0Ch; push ebx; push esi */
 };
+static const hd_site HD_VV3[HD_SITES] = {
+    {0x40B3D0, 6, {0x81, 0xEC, 0x38, 0x01, 0x00, 0x00}},                           /* sub esp,138h */
+    {0x404620, 10, {0x83, 0xEC, 0x60, 0xD9, 0x84, 0x24, 0x80, 0x00, 0x00, 0x00}},  /* sub esp,60h; fld [esp+80h] */
+    {0x4095D0, 6, {0x83, 0xEC, 0x34, 0x53, 0x8B, 0xD9}},                           /* sub esp,34h; push ebx; mov ebx,ecx */
+    {0x403730, 5, {0x83, 0xEC, 0x14, 0x53, 0x56}},                                 /* sub esp,14h; push ebx; push esi */
+    {0x403950, 7, {0x83, 0xEC, 0x18, 0x8B, 0x44, 0x24, 0x24}},                     /* sub esp,18h; mov eax,[esp+24h] */
+    {0x4027E0, 5, {0x83, 0xEC, 0x0C, 0x53, 0x56}},                                 /* sub esp,0Ch; push ebx; push esi */
+    {0x403D20, 7, {0x83, 0xEC, 0x18, 0x8B, 0x44, 0x24, 0x1C}},                     /* sub esp,18h; mov eax,[esp+1Ch] */
+    {0x403610, 5, {0x51, 0x8B, 0x44, 0x24, 0x18}},                                 /* push ecx; mov eax,[esp+18h] */
+};
 
 /* Each game's entries, and the callers of SDL_CreateRGBSurface by their return address: the screen's maker (A New
    Home 0x408380), the loader (its stand-in for a missing picture). */
@@ -96,6 +111,7 @@ typedef struct {
 static const hd_game_map HD_MAPS[] = {
     {HD_VV1, 0x408380u, 0x408590u, 0x40A530u, 0x40A790u},   /* A New Home */
     {HD_VV2, 0x408610u, 0x408820u, 0x40A730u, 0x40A990u},   /* The Lost Children */
+    {HD_VV3, 0x408C40u, 0x408E50u, 0x40B3D0u, 0x40B600u},   /* The Secret City */
 };
 #define HD_NMAPS ((int)(sizeof HD_MAPS / sizeof HD_MAPS[0]))
 static const hd_game_map *hd_map = &HD_MAPS[0];
@@ -130,7 +146,7 @@ static struct {
 
 /* ---- commands ------------------------------------------------------------------------------------------------------ */
 
-enum { HD_OP_DRAW = 1, HD_OP_BOX, HD_OP_FILL, HD_OP_POINTS, HD_OP_INIT };
+enum { HD_OP_DRAW = 1, HD_OP_BOX, HD_OP_FILL, HD_OP_POINTS, HD_OP_INIT, HD_OP_RAMP };
 /* COPY: SDL's NONE and opaque fills; SDL: SDL's BLEND; RGB: the Ex blitter's blend (color only); TRUNC: the game's
    truncating blends (the source's term premultiplied the game's way, ONE / INVSRCALPHA, color only). */
 enum { HD_BLEND_COPY = 0, HD_BLEND_SDL, HD_BLEND_RGB, HD_BLEND_TRUNC, HD_BLEND_SDL_PIXEL };
@@ -142,14 +158,14 @@ typedef struct {
     hd_surf *target, *src;
     hd_rect dst, srect;              /* logical pixels */
     D3DCOLOR mod, tint;              /* see hd_shaders.hlsl */
-    int first, count;                /* HD_OP_POINTS: pixels in hd_pts */
+    int first, count;                /* HD_OP_POINTS: pixels in hd_pts (x, y); HD_OP_RAMP: (x, y, alpha) */
     IDirect3DTexture9 *snap;         /* HD_OP_INIT: the surface's pixels when it became a target (released after) */
     const void *site;                /* the game's call site (for the debug build's report) */
 } hd_cmd;
 
 static hd_cmd *hd_cmds;
 static int hd_ncmds, hd_capcmds;
-static int *hd_pts;                  /* x, y pairs */
+static int *hd_pts;                  /* x, y pairs (HD_OP_RAMP: x, y, alpha) */
 static int hd_npts, hd_cappts;
 #define HD_MAX_CMDS 400000           /* frames are never drawn without a present; this only bounds memory */
 
@@ -590,6 +606,8 @@ typedef void(__fastcall *hd_tint_fn)(void *, void *, void *, int, int, int, int,
 typedef void(__fastcall *hd_rect_fn)(void *, void *, int *, float, float, float, float);
 typedef void(__fastcall *hd_line_fn)(void *, void *, int, int, int, int, float, float, float, float);
 typedef void *(__fastcall *hd_font_fn)(void *, void *, unsigned int);
+typedef void(__fastcall *hd_ramp_fn)(void *, void *, int, int, int, int, unsigned int, float, float);
+typedef void(__fastcall *hd_raw_fn)(void *, void *, int, int, int, int, int, const unsigned int *, int);
 typedef int(__cdecl *hd_blit_fn)(void *, int *, void *, int *);
 typedef void(__cdecl *hd_free_fn)(void *);
 typedef void *(__cdecl *hd_create_fn)(unsigned int, int, int, int, unsigned int, unsigned int, unsigned int,
@@ -601,6 +619,8 @@ static hd_tint_fn hd_tint_orig;
 static hd_rect_fn hd_rect_orig;
 static hd_line_fn hd_line_orig;
 static hd_font_fn hd_font_orig;
+static hd_ramp_fn hd_ramp_orig;
+static hd_raw_fn hd_raw_orig;
 static hd_blit_fn hd_blit_next;
 static hd_free_fn hd_free_next;
 static hd_create_fn hd_create_next;
@@ -841,6 +861,101 @@ static void __fastcall hd_line(void *gfx, void *edx, int x1, int y1, int x2, int
         }
     }
     hd_line_orig(gfx, edx, x1, y1, x2, y2, r, g, b, a);
+}
+
+static void hd_put_alpha_point(void *ctx, int x, int y, int alpha) {
+    (void)ctx;
+    if (hd_npts + 3 > hd_cappts) {
+        int cap = hd_cappts ? hd_cappts * 2 : 4096;
+        int *grown = (int *)realloc(hd_pts, (size_t)cap * sizeof *grown);
+        if (grown == NULL) return;
+        hd_pts = grown;
+        hd_cappts = cap;
+    }
+    hd_pts[hd_npts++] = x;
+    hd_pts[hd_npts++] = y;
+    hd_pts[hd_npts++] = alpha;
+}
+
+/* H11: The Secret City's fading line (thiscall: x1, y1, x2, y2, color (bytes R, G, B), alpha from, alpha to; ret
+   1Ch): the rain.  Every pixel blended the truncating way with its own alpha (hd_ramp_points). */
+static void __fastcall hd_ramp(void *gfx, void *edx, int x1, int y1, int x2, int y2, unsigned int color, float from,
+                               float to) {
+    if (hd_recording() && gfx != NULL) {
+        __try {
+            hd_clip clip;
+            hd_surf *t;
+            hd_cmd *c;
+            int first = hd_npts, n;
+            hd_gfx_clip(gfx, &clip);
+            n = hd_ramp_points(x1, y1, x2, y2, from, to, &clip, hd_put_alpha_point, NULL);
+            if (n > 0 && hd_npts == first + 3 * n && (t = hd_target(hd_gfx_target(gfx), _ReturnAddress())) != NULL &&
+                (c = hd_push(HD_OP_RAMP, t, _ReturnAddress())) != NULL) {
+                c->first = first;
+                c->count = n;
+                c->blend = HD_BLEND_TRUNC;
+                c->tint = color & 0xFFFFFFu;   /* R, G, B; each point's alpha in hd_pts */
+                HD_COUNT(lines);
+            } else {
+                hd_npts = first;
+            }
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            hd_stop("an exception while recording a fading line");
+        }
+    }
+    hd_ramp_orig(gfx, edx, x1, y1, x2, y2, color, from, to);
+}
+
+/* H12: The Secret City's raw copy (thiscall: x, y, w, h, skip, pixels, source pitch in bytes; ret 1Ch): the Flash
+   intro's frame, copied opaque into the target.  Its pixels go into a TEMP of the renderer's own (RGB888, as the
+   screen's), drawn opaque at (x, y); the TEMP's texture is made again each frame it is drawn. */
+static void *hd_raw_surf;
+static void __fastcall hd_raw(void *gfx, void *edx, int x, int y, int w, int h, int skip, const unsigned int *pixels,
+                              int pitch_bytes) {
+    if (hd_recording() && gfx != NULL && pixels != NULL) {
+        __try {
+            hd_clip clip;
+            hd_surf *t, *s;
+            hd_cmd *c;
+            int stride, row;
+            hd_gfx_clip(gfx, &clip);
+            stride = hd_raw_copy_stride(x, y, w, h, skip, pitch_bytes, &clip);
+            if (stride != 0 && (t = hd_target(hd_gfx_target(gfx), _ReturnAddress())) != NULL) {
+                if (hd_raw_surf != NULL && (HD_S_W(hd_raw_surf) != w || HD_S_H(hd_raw_surf) != h)) {
+                    hd_reg_free(&hd_reg, hd_raw_surf);
+                    hd_free_next(hd_raw_surf);
+                    hd_raw_surf = NULL;
+                }
+                if (hd_raw_surf == NULL) {
+                    hd_raw_surf = hd_create_next(0, w, h, 32, 0x00FF0000u, 0x0000FF00u, 0x000000FFu, 0);
+                }
+                /* a new record each copy (the last one's texture stays for the commands that hold it): the
+                   pixels are uploaded now, as they are at this call */
+                if (hd_raw_surf != NULL && (s = hd_reg_add(&hd_reg, hd_raw_surf, HD_KIND_TEMP, w, h)) != NULL) {
+                    unsigned char *out = (unsigned char *)HD_S_PIXELS(hd_raw_surf);
+                    int out_pitch = HD_S_PITCH(hd_raw_surf);
+                    D3DCOLOR mod = 0xFFFFFFFFu;
+                    for (row = 0; row < h; ++row) {
+                        memcpy(out + (size_t)row * out_pitch, pixels + (ptrdiff_t)row * stride, (size_t)w * 4);
+                    }
+                    if ((s = hd_drawn_from(s, t, &mod)) != NULL &&
+                        (c = hd_push(HD_OP_DRAW, t, _ReturnAddress())) != NULL) {
+                        c->src = s;
+                        c->srect.x = c->srect.y = 0;
+                        c->srect.w = c->dst.w = w;
+                        c->srect.h = c->dst.h = h;
+                        c->dst.x = x;
+                        c->dst.y = y;
+                        c->blend = HD_BLEND_COPY;
+                        HD_COUNT(blits);
+                    }
+                }
+            }
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            hd_stop("an exception while recording the raw copy");
+        }
+    }
+    hd_raw_orig(gfx, edx, x, y, w, h, skip, pixels, pitch_bytes);
 }
 
 /* H8: the colored font copy (thiscall: the font, color RGBA; ret 4): white returns the font's own picture; any other
@@ -1123,6 +1238,17 @@ static void hd_draw_cmd(const hd_cmd *c) {
         }
         break;
     }
+    case HD_OP_RAMP: {   /* each pixel a K x K block in the color, its own alpha the game's way (hd_premul) */
+        int i, r = (int)(c->tint & 0xFF), g = (int)((c->tint >> 8) & 0xFF), b = (int)((c->tint >> 16) & 0xFF);
+        hd_set_source(hd_ps_color, NULL, 1, 1, D3DTEXF_POINT);
+        for (i = 0; i < c->count; ++i) {
+            const int *p = hd_pts + c->first + 3 * i;
+            int a = p[2] < 0 ? 0 : (p[2] > 255 ? 255 : p[2]);
+            float x = (float)(p[0] * k), y = (float)(p[1] * k);
+            hd_quad(x, y, x + (float)k, y + (float)k, 0, 0, 0, 0, hd_premul(a, r, g, b), 0, none, none);
+        }
+        break;
+    }
     case HD_OP_INIT:
         hd_set_source(hd_ps_tex, c->snap, c->dst.w, c->dst.h, D3DTEXF_POINT);
         hd_quad(0, 0, (float)c->target->tex_w, (float)c->target->tex_h, 0, 0, 1, 1, 0xFFFFFFFFu, 0, none, none);
@@ -1361,12 +1487,12 @@ static void hd_trampoline(const hd_site *site, unsigned char *tramp) {
 /* Called from VvfpStartup (a game in HD_MAPS, HDScale set): the hooks, all or none. */
 static void hd_start(int game, HMODULE module, HMODULE sdl) {
     static void *const HOOKS[HD_SITES] = {(void *)hd_load, (void *)hd_ex, (void *)hd_tint, (void *)hd_rect_hook,
-                                          (void *)hd_line, (void *)hd_font};
+                                          (void *)hd_line, (void *)hd_font, (void *)hd_ramp, (void *)hd_raw};
     void **blit_slot, **free_slot, **create_slot, **convert_slot;
     vvfp_site_write sites[HD_SITES];
     const hd_site *at;
     unsigned char *tramps;
-    int i;
+    int i, n = 0;
     if (hd_scale == 0 || game < 1 || game > HD_NMAPS || hd_hooked) return;
     hd_game = game;
     hd_map = &HD_MAPS[game - 1];
@@ -1384,12 +1510,14 @@ static void hd_start(int game, HMODULE module, HMODULE sdl) {
         *create_slot == NULL || *convert_slot == NULL) {
         return;
     }
-    for (i = 0; i < HD_SITES; ++i) {
-        if (!vvfp_site_holds(at[i].va, at[i].bytes, at[i].len)) return;
+    for (i = 0; i < HD_SITES; ++i) {   /* va 0: an entry the game does not have */
+        if (at[i].va != 0 && !vvfp_site_holds(at[i].va, at[i].bytes, at[i].len)) return;
     }
     tramps = vvfp_code_page_alloc(4096);
     if (tramps == NULL) return;
-    for (i = 0; i < HD_SITES; ++i) hd_trampoline(&at[i], tramps + 32 * i);
+    for (i = 0; i < HD_SITES; ++i) {
+        if (at[i].va != 0) hd_trampoline(&at[i], tramps + 32 * i);
+    }
     if (!vvfp_code_page_seal(tramps, 4096)) return;
     hd_load_orig = (hd_load_fn)(void *)(tramps + 32 * HD_LOAD);
     hd_ex_orig = (hd_ex_fn)(void *)(tramps + 32 * HD_EX);
@@ -1397,15 +1525,17 @@ static void hd_start(int game, HMODULE module, HMODULE sdl) {
     hd_rect_orig = (hd_rect_fn)(void *)(tramps + 32 * HD_RECT);
     hd_line_orig = (hd_line_fn)(void *)(tramps + 32 * HD_LINE);
     hd_font_orig = (hd_font_fn)(void *)(tramps + 32 * HD_FONT);
+    hd_ramp_orig = (hd_ramp_fn)(void *)(tramps + 32 * HD_RAMP);
+    hd_raw_orig = (hd_raw_fn)(void *)(tramps + 32 * HD_RAW);
     hd_blit_next = (hd_blit_fn)*blit_slot;
     hd_free_next = (hd_free_fn)*free_slot;
     hd_create_next = (hd_create_fn)*create_slot;
     hd_convert_next = (hd_convert_fn)*convert_slot;
     hd_reg_init(&hd_reg, hd_release_surf);
     for (i = 0; i < HD_SITES; ++i) {
-        vvfp_site_branch(&sites[i], at[i].va, at[i].len, at[i].bytes, 0xE9, HOOKS[i]);
+        if (at[i].va != 0) vvfp_site_branch(&sites[n++], at[i].va, at[i].len, at[i].bytes, 0xE9, HOOKS[i]);
     }
-    if (!vvfp_install_sites(sites, HD_SITES)) return;
+    if (!vvfp_install_sites(sites, n)) return;
     sp_set(blit_slot, (void *)hd_upper_blit);
     sp_set(free_slot, (void *)hd_free);
     sp_set(create_slot, (void *)hd_create);
