@@ -75738,6 +75738,28 @@
    "route": "key"
   },
   {
+   "stem": "vvfp.heathen_life/vvfp_heathen_life.label.mourn",
+   "english": "Mourning",
+   "games": [
+    "vv5"
+   ],
+   "mechanism": "a",
+   "context": "Heathen Tribe Expansion and Evolution: a Heathen's Details text at the Shrine to the Ancestors, followed by the name of the partner, child or parent who died (\"VVFP Heathen Life.dll\")",
+   "notes": "drawn by the game's text routine; at most 38 bytes",
+   "route": "key"
+  },
+  {
+   "stem": "vvfp.heathen_life/vvfp_heathen_life.label.rest",
+   "english": "Resting at their family's place",
+   "games": [
+    "vv5"
+   ],
+   "mechanism": "a",
+   "context": "Heathen Tribe Expansion and Evolution: the Details text of a Heathen relaxing at their family's own resting place at the camp (\"VVFP Heathen Life.dll\")",
+   "notes": "drawn by the game's text routine; at most 38 bytes",
+   "route": "key"
+  },
+  {
    "stem": "vvfp.heathen_life/vvfp_heathen_life.label.practice_building",
    "english": "Practicing Building",
    "games": [

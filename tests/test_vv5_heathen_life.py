@@ -1397,8 +1397,10 @@ class Labels(_Base):
         self.assertEqual(sorted(labels), ["Gathering the tribe", "Going back to the camp",
                                           "Going to the heart of their village", "Learning",
                                           "Looking at the love shack", "Looking at the unfinished statue",
-                                          "Practicing Building", "Practicing Farming", "Practicing Healing",
-                                          "Practicing Parenting", "Time with the family", "from", "to", "with"],
+                                          "Mourning", "Practicing Building", "Practicing Farming",
+                                          "Practicing Healing", "Practicing Parenting",
+                                          "Resting at their family's place", "Time with the family", "from",
+                                          "to", "with"],
                          "only where the believers have no text")
         for english in labels:
             shown = english.replace("%s", "")
@@ -1432,8 +1434,8 @@ class StockLabels(unittest.TestCase):
                        if r.get("stem", "").startswith("vvfp.heathen_life/vvfp_heathen_life.label."))
         # camp_heart_go: the walk to the mud hut with Guardians of Isola Rewrite ("their village", PR #925)
         self.assertEqual(stems, ["back", "camp_heart_go", "family", "from", "gather", "learn", "love_look_at",
-                                 "practice_building", "practice_farming", "practice_healing", "practice_parenting",
-                                 "statue_look", "to", "with"])
+                                 "mourn", "practice_building", "practice_farming", "practice_healing",
+                                 "practice_parenting", "rest", "statue_look", "to", "with"])
 
 
 AWAY_FIRST = ({TEXT_NONI, TEXT_CROPS, TEXT_FISH, TEXT_POOLS, TEXT_STATUE, TEXT_LAB, TEXT_SWIM} | DOORS
@@ -3332,6 +3334,11 @@ GATHER = "Gathering the tribe"
 TRIBE_GATHERING, STORY_TOLD = 27, 28                    # parentage_export.c KIND_GATHERING, KIND_STORY
 FAMILY_TIME, LEARNED = 29, 30                           # KIND_FAMILY, KIND_LEARNED
 FAMILY = "Time with the family"
+REST = "Resting at their family's place"
+THEN[REST] = [REST]                                      # the rest's there-text (Labels)
+MOURNED = 31                                            # parentage_export.c KIND_MOURNED
+REST_SPOTS = ((1884, 1604), (1900, 1620), (1924, 1644), (1956, 1644), (1988, 1636), (2028, 1628), (2084, 1604),
+              (2076, 1580))
 FATHER_NAME, MOTHER_NAME = 0x1BC0, 0x1BD9
 SKILL_NAMES = ("Farming", "Parenting", "Healing", "Research", "Building", "Devotion")
 PARENTAGE_MODULE = 0x72000000
@@ -3764,6 +3771,111 @@ class Families(_Kin):
             if checked >= 20:
                 break
         self.assertTrue(checked, "an unrelated outing after a practice, with no unit between")
+
+
+@unittest.skipIf(_skip(), _skip() or "")
+class MourningAndResting(_Kin):
+    """The owner, 2026-12-12 (docs/wip/heathen-tribe-plan.md gaps 6 and 4A): a dead Heathen's adult family mourns them
+    once at the Shrine over the next game day; each family rests at its own place at the camp."""
+
+    def test_the_adult_family_mourns_once_at_the_shrine(self):
+        camp = self._camp()
+        log = self._family(camp, {})
+        dead = camp.villager(3)
+        partner = camp.villager(4, sex=1)
+        son = camp.villager(5)
+        little = camp.villager(6, age=200)
+        stranger = camp.villager(7)
+        mother = camp.villager(8, age=1200)
+        for r in (son, little):
+            self._child_of(camp, r, 3)
+        self._child_of(camp, dead, 8, mother=True)
+        camp.export("VvfpHeathenLifeDied", dead, 4)
+        for r, name in ((partner, "V4"), (son, "V5"), (mother, "V8")):
+            del log[:]
+            seen = self.picks(camp, r, 200, want="Mourning V3")
+            text, steps = seen[-1]
+            self.assertEqual(text, "Mourning V3", name)
+            self.assertTrue(any(2176 <= x <= 2271 and 1576 <= y <= 1599 for _d, x, y in self.walks(steps)),
+                            "to the Shrine's ground in front of the mud hut")
+            self._look_only(steps, name)
+            self.assertEqual(log, [(5, MOURNED, f"  Faction: Heathen\n  Mourner: {name}\n  For: V3\n"
+                                    "  Changed by: Heathen Tribe Expansion and Evolution\n")])
+            texts = [t for t, _ in self.picks(camp, r, 200)]
+            self.assertNotIn("Mourning V3", texts, "once")
+        for r in (little, stranger):
+            texts = [t for t, _ in self.picks(camp, r, 200)]
+            self.assertNotIn("Mourning V3", texts, "never a child (the age rules) or a stranger")
+
+    def test_mourning_ends_with_the_next_game_day(self):
+        camp = self._camp()
+        self._family(camp, {})
+        dead = camp.villager(3)
+        partner = camp.villager(4, sex=1)
+        camp.export("VvfpHeathenLifeDied", dead, 4)
+        for _ in range(240):
+            camp.unit(partner)
+            camp.write(partner + SICK, b"\x00")
+        texts = [t for t, _ in self.picks(camp, partner, 300)]
+        self.assertNotIn("Mourning V3", texts)
+
+    def test_heathen_aging_tells_of_a_death_before_the_partner_is_forgotten(self):
+        source = (ROOT / "native" / "vvfp_heathen_aging" / "vvfp_heathen_aging.c").read_text(encoding="utf-8")
+        body = source[source.index("static int gone(unsigned char *record, int how, int cause) {"):]
+        self.assertLess(body.index("tell_life_died(record);"), body.index("forget_partner(rec_index(record));"))
+        self.assertIn("if (how == HA_DIED || how == HA_TAKEN_DIED) {", body[:body.index("forget_partner(")])
+
+    def test_chats_and_time_out_keep_their_rates_with_resting(self):
+        # the owner, 2026-12-12: resting "now and then" must leave the chats and the time out as they were: the rest is
+        # offered by a count (one camp pick in REST_EVERY), never a roll, so the picks' random draws are unchanged
+        source = (ROOT / "native" / "vvfp_heathen_life" / "vvfp_heathen_life.c").read_text(encoding="utf-8")
+        self.assertIn("if (rest_turn(index) && !prefers(record, R_DISLIKES, DISLIKE_RELAX)) {", source)
+        camp = self._camp()
+        r = camp.villager(3)
+        texts = [t for t, _ in self.picks(camp, r, 1200)]
+        out = sum(t in AWAY_FIRST for t in texts) / len(texts)
+        self.assertGreater(out, 0.10, "time out still happens")
+        self.assertLess(texts.count(REST) / len(texts), 0.125)
+
+    def test_a_family_rests_at_its_own_place(self):
+        camp = self._camp()
+        log = self._family(camp, {3: 4, 4: 3})
+        a = camp.villager(3)
+        b = camp.villager(4, sex=1)
+        texts = [t for t, _ in self.picks(camp, a, 600)]
+        # the owner, 2026-12-12, "Anyone, now and then": alone too, but well under the other leisure choices
+        self.assertIn(REST, texts, "an adult alone rests at the family's place now and then")
+        self.assertLess(texts.count(REST), len(texts) / 8, "now and then only")
+        log.clear()
+        spots = {}
+        for r in (a, b):
+            self._idle(camp, [a, b])                        # the other partner at the camp
+            seen = self.picks(camp, r, 600, want=REST)
+            text, steps = seen[-1]
+            self.assertEqual(text, REST)
+            self._look_only(steps, "resting")
+            walks = self.walks(steps)
+            spots[r] = walks[0][1:]
+        self.assertEqual(spots[a], spots[b], "one place for the couple")
+        x, y = spots[a]
+        self.assertTrue(any(abs(x - sx) <= 24 and abs(y - sy) <= 24 for sx, sy in REST_SPOTS), spots[a])
+        for _game, _kind, lines in log:
+            self.assertIn("\n  Joined: ", lines, "only a rest someone joined is logged")
+        child = self._at_camp(camp, 5, age=200)
+        self._child_of(camp, child, 3)
+        for _ in range(600):
+            self._idle(camp, [child])
+            text, _steps = self.picks(camp, a, 1)[0]
+            if text == REST and camp.cstring(child + DOING) == REST:
+                break
+        else:
+            self.fail("the child never came to rest")
+        game, kind, lines = log[-1]
+        self.assertEqual((game, kind), (5, FAMILY_TIME))
+        self.assertTrue(lines.startswith("  Faction: Heathen\n  With: V3\n  Joined: "), lines)
+        self.assertIn("V5", lines.split("Joined: ")[1].split("\n")[0])
+        self.assertTrue(lines.endswith("  Where: their family's resting place\n"
+                                       "  Changed by: Heathen Tribe Expansion and Evolution\n"), lines)
 
 
 if __name__ == "__main__":

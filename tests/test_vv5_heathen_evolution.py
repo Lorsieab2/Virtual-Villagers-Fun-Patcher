@@ -1935,6 +1935,24 @@ class DeathByAnotherPath(unittest.TestCase):
         v.look(9)
         self.assertEqual(len(v.created), 1, "once")
 
+    def test_an_event_death_tells_heathen_life_of_the_living_partner(self):
+        """MOURNING (the owner, 2026-12-12): an island event's damage leaves the health at 0 before the next look;
+        Heathen Life still hears of the death with the living partner, so the partner mourns (Codex, PR #1014)."""
+        v = Evo(life=True)
+        died: list[tuple[int, int]] = []
+        stub = v.alloc(0x10)
+        v.stub(stub, lambda p: (died.append((p.arg(0), struct.unpack("<i", struct.pack("<I", p.arg(1)))[0])),
+                                (0, 8))[1])
+        v.life_exports = {"VvfpHeathenLifeDied": stub}
+        man, woman = _couple(v)
+        v.villager(9, heathen=True, name="Other")
+        self.assertEqual(v.couple_of(1), 2, "a couple")
+        v.look(9)                                         # both seen alive
+        v.put32(man + HEALTH, 0)                          # a stock event's AddHealth took the last point
+        v.look(9)
+        self.assertEqual(died, [(man, 2)], "told once, with the living partner's record")
+        self.assertEqual(v.couple_of(2), -1, "then the partner is forgotten")
+
     def test_an_old_body_in_a_save_is_never_a_new_death(self):
         v = Evo()
         h = v.villager(1, heathen=True)
