@@ -15,9 +15,15 @@ Commands (each run by .github/workflows/translation-pr.yml, translation-record.y
              exit 1 unless every file is clean.
   validate   every fetched file with scripts/validate_translation.py (the patcher's own validator).  Writes
              $WORK/validate.md; exit 1 on a refusal.
+  stage      (translation-pr.yml's accept job, after both checks passed) every fetched file written into the
+             default branch's checkout at its own path (checked against NAME_RE again; a removed file is deleted),
+             as data, so `record` can regenerate the manifest as it will be after the merge.  Nothing is committed.
   record     on the default branch's checkout: every translations/vv<N>/*.tsv scanned (again when its hash is not
              recorded clean) and validated; translations/manifest.json rewritten with sha256, scan date, verdict,
              language, code, credit and last change.  A file that is not clean and valid is left out of it.
+             A file already recorded clean with the same SHA-256 keeps its recorded last change, and a file not
+             yet committed is dated by the scan, so a manifest regenerated before a merge (the accept workflows
+             upload it; nothing is pushed) is still current after the merge.
 
 Accepted shape (check_shape): translations/vv1/ .. vv5/<name>.tsv, <name> a language code optionally followed by
 "-<credit slug>" ("-2" ...), at most MAX_BYTES, UTF-8.  Anything else under translations/ is refused (README.md
@@ -170,6 +176,31 @@ def _data(entry: dict) -> bytes | None:
     return Path(entry["local"]).read_bytes() if entry.get("local") else None
 
 
+def stage(entries: list[dict], root: Path = ROOT) -> list[str]:
+    """The fetched files written into the checkout at `root`, each at its own translations/vv<N>/<name>.tsv path
+    (a removed one deleted), so `record` sees the folder as it will be after the merge.  Only paths matching
+    NAME_RE are ever written; anything else (or an entry with an error) refuses the whole stage (ValueError)
+    before a file is touched.  The files stay data: they are copied as bytes, never run."""
+    plan = []
+    for entry in entries:
+        relative = str(entry.get("path", ""))
+        if entry.get("error") or not NAME_RE.match(relative):
+            raise ValueError(f"{relative or '(no path)'}: not a checked translation file; nothing was staged")
+        data = None if entry.get("status") == "removed" else _data(entry)
+        if data is None and entry.get("status") != "removed":
+            raise ValueError(f"{relative}: its contents were not fetched; nothing was staged")
+        plan.append((relative, data))
+    for relative, data in plan:
+        target = Path(root) / relative
+        if data is None:
+            if target.is_file():
+                target.unlink()
+        else:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+    return [relative for relative, _data_ in plan]
+
+
 # ---- scan ---------------------------------------------------------------------------------------------------------
 
 def scan(entries: list[dict], scanner=vt_scan.scan_bytes) -> tuple[bool, str, dict]:
@@ -228,7 +259,13 @@ def validate(entries: list[dict], work: Path) -> tuple[bool, str]:
 # ---- record: the manifest on the default branch --------------------------------------------------------------------
 
 def _last_change(relative: str, root: Path) -> str:
+    """The date of the last commit that changed `relative`; "" when the file in the checkout is not committed
+    as it is (an accept run's checked file, written but never committed: record dates it by the scan)."""
     try:
+        pending = subprocess.run(["git", "status", "--porcelain", "--untracked-files=all", "--", relative],
+                                 cwd=root, capture_output=True, text=True, check=True, timeout=60).stdout.strip()
+        if pending:
+            return ""
         out = subprocess.run(["git", "log", "-1", "--format=%cI", "--", relative], cwd=root, capture_output=True,
                              text=True, check=True, timeout=60).stdout.strip()
     except (OSError, subprocess.SubprocessError):
@@ -263,7 +300,8 @@ def record(root: Path = ROOT, scanner=vt_scan.scan_bytes, now=None, last_change=
             continue
         key = relative[len(FOLDER) + 1:]
         previous = old.get(key, {}) if isinstance(old, dict) else {}
-        if previous.get("sha256") == sha and previous.get("verdict") == vt_scan.CLEAN:
+        kept = previous.get("sha256") == sha and previous.get("verdict") == vt_scan.CLEAN
+        if kept:
             entry = dict(previous)
         else:
             verdict = scanner(data, file.name)
@@ -273,7 +311,10 @@ def record(root: Path = ROOT, scanner=vt_scan.scan_bytes, now=None, last_change=
             entry = {"sha256": sha, "scanned": stamp, "verdict": vt_scan.CLEAN, "engines": verdict.engine_count}
         tf = result.tf
         entry.update({"game": f"vv{number}", "language": tf.language, "code": tf.code, "translator": tf.translator,
-                      "test": vtr.is_test(tf), "changed": last_change(relative, root) or entry.get("changed", stamp)})
+                      "test": vtr.is_test(tf)})
+        # The same bytes keep the date they were first recorded with: a manifest regenerated by an accept run
+        # (the file not yet committed, dated by the scan) then still matches once the file is merged.
+        entry["changed"] = (entry.get("changed") if kept else "") or last_change(relative, root) or stamp
         files[key] = entry
     manifest = {
         "about": "Written by .github/workflows/translation-record.yml (scripts/translation_submissions.py record): "
@@ -335,6 +376,16 @@ def main(argv: list[str] | None = None) -> int:
         _output("validate", "accepted" if ok else "refused")
         print("validate:", "accepted" if ok else "refused")
         return 0 if ok else 1
+    if command == "stage":
+        try:
+            staged = stage(_listed(work), ROOT)
+        except ValueError as refused:
+            print(f"refused: {refused}")
+            return 1
+        print(f"{len(staged)} checked file(s) put in place for the manifest:")
+        for relative in staged:
+            print(f"  {relative}")
+        return 0
     if command == "record":
         manifest, problems = record(ROOT)
         work.mkdir(parents=True, exist_ok=True)
@@ -344,7 +395,7 @@ def main(argv: list[str] | None = None) -> int:
         for problem in problems:
             print(validator.mask_emails(problem))
         return 0
-    print("usage: translation_submissions.py fetch-pr|scan|validate|record", file=sys.stderr)
+    print("usage: translation_submissions.py fetch-pr|scan|validate|stage|record", file=sys.stderr)
     return 2
 
 

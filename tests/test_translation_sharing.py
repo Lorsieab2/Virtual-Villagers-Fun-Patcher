@@ -246,12 +246,13 @@ def _run_blocks(text: str) -> list[str]:
     return blocks
 
 
-def test_workflow_permissions_are_exactly_three():
+def test_workflow_permissions_are_exactly_read_and_issues():
+    # It pushes nothing (the branch ruleset refuses the workflow's own pushes), so it never writes contents.
     text = _workflow_text()
     m = re.search(r"^permissions:\n((?:  \S.*\n)+)", text, re.M)
     assert m
     perms = dict(line.strip().split(": ") for line in m.group(1).splitlines())
-    assert perms == {"contents": "write", "pull-requests": "write", "issues": "write"}
+    assert perms == {"contents": "read", "issues": "write"}
     assert len(re.findall(r"^\s*permissions:", text, re.M)) == 1      # no job widens them
     assert set(re.findall(r"secrets\.(\w+)", text)) == {"VT_API_KEY"}      # GITHUB_TOKEN and the scan key only
 
@@ -276,26 +277,56 @@ def test_workflow_parses_as_yaml():
     flow = yaml.safe_load(_workflow_text())
     on = flow.get("on", flow.get(True))          # PyYAML reads the key `on` as True
     assert on == {"issues": {"types": ["labeled"]}}
-    assert flow["permissions"] == {"contents": "write", "pull-requests": "write", "issues": "write"}
+    assert flow["permissions"] == {"contents": "read", "issues": "write"}
     for job in flow["jobs"].values():
         assert "permissions" not in job
         for step in job["steps"]:
             assert "${{" not in step.get("run", "")
             uses = step.get("uses", "")
             if uses:
-                assert uses.split("@")[0] in ("actions/checkout", "actions/setup-python")
+                assert uses.split("@")[0] in ("actions/checkout", "actions/setup-python", "actions/upload-artifact")
+            if uses.startswith("actions/checkout"):
+                assert step["with"]["persist-credentials"] is False
+                assert "ref" not in step["with"]
+            if uses.startswith("actions/upload-artifact"):
+                assert step["with"]["name"] == "translation-issue-${{ github.event.issue.number }}"
+                assert 1 <= int(step["with"]["retention-days"]) <= 90
 
 
-def test_workflow_commits_as_the_bot_and_matches_the_other_workflows_actions():
+def test_workflow_pushes_nothing_and_matches_the_other_workflows_actions():
+    # The branch ruleset covers every branch and github-actions is not in its bypass list: the workflow keeps
+    # the checked file as a download and a maintainer opens the pull request.
     text = _workflow_text()
-    assert 'git config user.name "github-actions[bot]"' in text
-    assert 'git config user.email "41898213+github-actions[bot]@users.noreply.github.com"' in text
-    assert "--author" not in text
+    body = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
+    for forbidden in ("git push", "git commit", "git config", "gh pr", "gh api", "--author"):
+        assert forbidden not in body, forbidden
+    assert re.search(r"persist-credentials: false", body)
     tests_yml = (ROOT / ".github" / "workflows" / "tests.yml").read_text(encoding="utf-8")
     for action in ("actions/checkout", "actions/setup-python"):
         ours = re.search(re.escape(action) + r"@(\S+)", text).group(1)
         theirs = re.search(re.escape(action) + r"@(\S+)", tests_yml).group(1)
         assert ours == theirs
+    record_yml = (ROOT / ".github" / "workflows" / "translation-record.yml").read_text(encoding="utf-8")
+    assert (re.search(r"actions/upload-artifact@(\S+)", text).group(1)
+            == re.search(r"actions/upload-artifact@(\S+)", record_yml).group(1))
+
+
+def test_workflow_keeps_the_checked_file_and_the_manifest_and_comments_the_run():
+    text = _workflow_text()
+    blocks = _run_blocks(text)
+    assert "name: translation-issue-${{ github.event.issue.number }}" in text
+    assert "path: ${{ runner.temp }}/translation/checked" in text
+    assert any("run: python -I scripts/translation_submissions.py record" in line for line in text.splitlines())
+    assert any('cp -- translations/manifest.json "$WORK/checked/translations/manifest.json"' in b for b in blocks)
+    assert any("grep -E '^translations/vv[1-5]/[a-z0-9-]+\\.tsv$'" in b for b in blocks)
+    assert "RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" in text
+    comment = next(b for b in blocks if "accepted.md" in b and "passed the checks" in b)
+    assert '"$RUN_URL"' in comment and "will open the pull request" in comment
+    assert "gh issue comment" in comment
+    # A refusal or a stopped run still comments and removes the label.
+    report = next(b for b in blocks if "report.md" in b)
+    assert "gh issue edit \"$ISSUE_NUMBER\" --remove-label accept-translation" in report
+    assert "if: failure() || steps.prepare.outputs.verdict == 'refused'" in text
 
 
 def test_workflow_download_has_the_size_limit_and_host_allow_list():
