@@ -670,10 +670,44 @@ static void hd_art_forget(const hd_surf *s) {
     if (s->art > 0 && hd_arts[s->art - 1].job != NULL) ((hd_job *)hd_arts[s->art - 1].job)->cancel = 1;
 }
 
-/* After each frame: the next frame's copy starts empty, and the dropped loads the worker is not on are freed. */
+/* A texture the frame being drawn may still read (the game's own picture a load just replaced), released
+   HD_RETIRE_FRAMES frames later: releasing it at once can wait on the GPU (13-132 ms in the 2026-12-13 runs). */
+#define HD_RETIRE_MAX 256
+#define HD_RETIRE_FRAMES 3
+static IDirect3DTexture9 *hd_retired[HD_RETIRE_MAX];
+static unsigned int hd_retired_frame[HD_RETIRE_MAX];
+static int hd_retired_count;
+
+static void hd_art_retire(IDirect3DTexture9 *t) {
+    if (hd_retired_count == HD_RETIRE_MAX) {   /* full: the oldest goes now */
+        IDirect3DTexture9_Release(hd_retired[0]);
+        memmove(hd_retired, hd_retired + 1, (HD_RETIRE_MAX - 1) * sizeof *hd_retired);
+        memmove(hd_retired_frame, hd_retired_frame + 1, (HD_RETIRE_MAX - 1) * sizeof *hd_retired_frame);
+        --hd_retired_count;
+    }
+    hd_retired[hd_retired_count] = t;
+    hd_retired_frame[hd_retired_count++] = hd_reg.frame;
+}
+
+/* The retired textures old enough (all of them when HD stops: all = 1). */
+static void hd_art_retire_sweep(int all) {
+    int i = 0, n;
+    while (i < hd_retired_count && (all || hd_reg.frame - hd_retired_frame[i] >= HD_RETIRE_FRAMES)) {
+        IDirect3DTexture9_Release(hd_retired[i]);
+        ++i;
+    }
+    n = hd_retired_count - i;
+    memmove(hd_retired, hd_retired + i, (size_t)n * sizeof *hd_retired);
+    memmove(hd_retired_frame, hd_retired_frame + i, (size_t)n * sizeof *hd_retired_frame);
+    hd_retired_count = n;
+}
+
+/* After each frame: the next frame's copy starts empty, the retired textures old enough go, and the dropped loads the
+   worker is not on are freed. */
 static void hd_jobs_sweep(void) {
     int i;
     hd_art_frame_bytes = 0;
+    hd_art_retire_sweep(0);
     for (i = hd_jobs_count - 1; i >= 0; --i) {
         hd_job *j = hd_jobs_all[i];
         if (j->cancel && j->done) hd_job_free(&hd_arts[j->entry]);
@@ -844,7 +878,14 @@ static int hd_art_upload(hd_surf *s) {
     j->finished = 1;
     hd_job_end(e);   /* the decoded copy goes: the GPU keeps the only one */
     HD_PERF_MARK(r0);
-    if (s->tex != NULL) hd_reg_drop_tex(&hd_reg, s);   /* the game's own picture, drawn while it loaded */
+    if (s->tex != NULL) {   /* the game's own picture, drawn while it loaded: released a few frames later */
+        IDirect3DTexture9 *old = s->tiles == NULL ? s->tex : NULL;
+        void (*release)(hd_surf *) = hd_reg.release;
+        if (old != NULL) hd_reg.release = NULL;   /* the counts go now, the texture later (hd_art_retire) */
+        hd_reg_drop_tex(&hd_reg, s);
+        hd_reg.release = release;
+        if (old != NULL) hd_art_retire(old);
+    }
     s->tex = t;
     s->tiles = tiles;
     s->tex_w = e->tw;

@@ -326,6 +326,7 @@ static void hd_focus_stop(void);
 
 /* HD stops for the session: every GPU object goes; the hooks stay and pass every call straight on. */
 static void hd_jobs_stop(void);
+static void hd_art_retire_sweep(int all);
 
 static void hd_stop(const char *why) {
     int i;
@@ -340,6 +341,7 @@ static void hd_stop(const char *why) {
     }
     hd_ncmds = hd_npts = hd_nspan_rows = 0;
     hd_reg_clear(&hd_reg);
+    hd_art_retire_sweep(1);
     hd_screen = NULL;
     SP_RELEASE(hd_fit_mid);
     SP_RELEASE(hd_fit_sharp);

@@ -632,7 +632,9 @@ class NoFrameWaitsOnALoad(unittest.TestCase):
         self.assertIn("(s->tex == NULL || s->tex_k == 1) && hd_scale > 1 && s->kind == HD_KIND_STATIC && s->art >= 0",
                       ready)
         self.assertIn("IDirect3DTexture9 *t = hd_upload_pixels(s->surface);", ready)
-        self.assertIn("if (s->tex != NULL) hd_reg_drop_tex(&hd_reg, s);", self._body(self.art, "static int hd_art_upload("))
+        upload = self._body(self.art, "static int hd_art_upload(")
+        self.assertIn("if (s->tex != NULL) {   /* the game's own picture, drawn while it loaded", upload)
+        self.assertIn("hd_reg_drop_tex(&hd_reg, s);", upload)
         # a draw uses the HD art's cells only once its texture is the art
         self.assertIn("#define HD_ART_LOADED(s) ((s)->art > 0 && (s)->tex_k > 1)",
                       (NATIVE / "hd_registry.h").read_text(encoding="utf-8"))
@@ -658,6 +660,14 @@ class NoFrameWaitsOnALoad(unittest.TestCase):
         self.assertIn("if (j->gpu != NULL) IDirect3DTexture9_Release(j->gpu);",
                       self._body(self.art, "static void hd_job_free("))
         self.assertIn("hd_jobs_sweep();", self._body(self.render, "static void hd_frame_end("))
+
+    def test_the_replaced_picture_is_released_frames_later(self) -> None:
+        # releasing the game's own picture the frame its HD art lands waited on the GPU (13-132 ms, 2026-12-13 runs)
+        upload = self._body(self.art, "static int hd_art_upload(")
+        self.assertIn("if (old != NULL) hd_art_retire(old);", upload)
+        self.assertIn("#define HD_RETIRE_FRAMES 3", self.art)
+        self.assertIn("hd_art_retire_sweep(0);", self._body(self.art, "static void hd_jobs_sweep("))
+        self.assertIn("hd_art_retire_sweep(1);", self._body(self.render, "static void hd_stop("))
 
     def test_prefetch_by_scene(self) -> None:
         self.assertIn("hd_art_prefetch(s);", self._body(self.render, "static int __fastcall hd_load("))
