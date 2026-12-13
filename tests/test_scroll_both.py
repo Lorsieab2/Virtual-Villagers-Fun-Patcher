@@ -65,6 +65,15 @@ settle(window)
 result["shrunk"] = [area.vbar.live, area.hbar.live, bool(ok.winfo_ismapped())]
 inside = frame.winfo_children()[0]
 x, y = inside.winfo_rootx() + 2, inside.winfo_rooty() + 2
+# another window over that spot (as on a busy desktop): the wheel sent to this window still scrolls it
+cover = tk.Toplevel(root)
+cover.geometry(f"80x80+{x - 20}+{y - 20}")
+cover.lift()
+settle(cover)
+# its client area (not its title bar) on the spot
+cover.geometry(f"80x80+{2 * x - 20 - cover.winfo_rootx()}+{2 * y - 20 - cover.winfo_rooty()}")
+settle(cover)
+result["covered"] = inside.winfo_containing(x, y) is not None and inside.winfo_containing(x, y).winfo_toplevel() is cover
 inside.event_generate("<MouseWheel>", delta=-120, rootx=x, rooty=y, when="now")
 settle(window, 3)
 result["wheel_y"] = area.canvas.yview()[0]
@@ -211,6 +220,7 @@ class SharedModule(unittest.TestCase):
         self.assertEqual(result["fits"], [1, 1, False, False], result)
         self.assertEqual(result["resizable"], [1, 1], result)
         self.assertEqual(result["shrunk"], [True, True, True], "both bars live, the OK row still on screen")
+        self.assertTrue(result["covered"], result)
         self.assertGreater(result["wheel_y"], 0.0, result)
         self.assertGreater(result["shift_x"], 0.0, result)
         self.assertTrue(result["row_after_area_in_tab"], result)

@@ -301,8 +301,15 @@ def route_wheel(window: tk.Misc) -> None:
             under = event.widget.winfo_containing(event.x_root, event.y_root)
         except (AttributeError, KeyError, tk.TclError):
             under = None
+        mine = event.widget if isinstance(event.widget, tk.Misc) else None
+        try:
+            # another window stacked over this one at that point: the wheel came to this one, so it scrolls here
+            if under is not None and under.winfo_toplevel() is not window.winfo_toplevel():
+                under = mine
+        except (KeyError, tk.TclError):
+            under = mine
         if under is None:
-            under = event.widget if isinstance(event.widget, tk.Misc) else None
+            under = mine
         # Nothing to scroll here: the wheel stops at this window (a window behind it never scrolls),
         # except in the application's main window, whose own bindings may still want it.
         stop = None if isinstance(window, tk.Tk) else "break"
