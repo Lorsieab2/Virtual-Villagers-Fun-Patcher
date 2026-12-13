@@ -75705,6 +75705,39 @@
    "route": "key"
   },
   {
+   "stem": "vvfp.heathen_life/vvfp_heathen_life.label.family",
+   "english": "Time with the family",
+   "games": [
+    "vv5"
+   ],
+   "mechanism": "a",
+   "context": "Heathen Tribe Expansion and Evolution: the Details text of a Heathen and their family spending time together at the camp (\"VVFP Heathen Life.dll\")",
+   "notes": "drawn by the game's text routine; at most 38 bytes",
+   "route": "key"
+  },
+  {
+   "stem": "vvfp.heathen_life/vvfp_heathen_life.label.learn",
+   "english": "Learning",
+   "games": [
+    "vv5"
+   ],
+   "mechanism": "a",
+   "context": "Heathen Tribe Expansion and Evolution: a Heathen child's Details text while watching a parent at a job, followed by \"from\" and the parent's name (\"VVFP Heathen Life.dll\")",
+   "notes": "drawn by the game's text routine; at most 38 bytes",
+   "route": "key"
+  },
+  {
+   "stem": "vvfp.heathen_life/vvfp_heathen_life.label.from",
+   "english": "from",
+   "games": [
+    "vv5"
+   ],
+   "mechanism": "a",
+   "context": "Heathen Tribe Expansion and Evolution: joins \"Learning\" to the parent's name in a Heathen child's Details text (\"VVFP Heathen Life.dll\")",
+   "notes": "drawn by the game's text routine; at most 38 bytes",
+   "route": "key"
+  },
+  {
    "stem": "vvfp.heathen_life/vvfp_heathen_life.label.practice_building",
    "english": "Practicing Building",
    "games": [

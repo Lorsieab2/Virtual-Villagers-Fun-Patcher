@@ -219,10 +219,15 @@ def _heathen_evolution_facts(add, village, where: str) -> None:
         "or a meal; only Heathens take part. Each gathering (who led, the kind, who joined) and each elder's "
         "story (the teller, the listeners) is logged in the Births and Conceptions log.", sub=True)
     # vvfp_heathen_life.c eat(): the payoff 0x57 (0x46CEF6) by its own two routines; shared_meal(): SHARE_MEAL 50.
-    add("Meals: a Heathen's meal at the camp eats the island's food as a villager's meal does: one food off the "
-        "food store, and on 1 roll in 2 a point of health (nothing at full health or with the store empty; the "
-        "Meals statistic never counts it). About half the meals are shared: one or two Heathens at the camp walk up "
+    add("Meals: a Heathen's meal at the camp never takes any food (nothing a Heathen does takes any of your "
+        "village's resources). Like a villager's meal it gives a point of health on 1 roll in 2 (nothing at full "
+        "health or while the food store is empty; the Meals statistic never counts it). About half the meals are shared: one or two Heathens at the camp walk up "
         "and eat too.", sub=True)
+    # vvfp_heathen_life.c section 7: family_time(), take_child(); LEARN_PERCENT 25, LEARN_ODDS 3, FAMILY_MAX 6.
+    add("Families: an adult Heathen sometimes calls their partner and their children (from 2 years old until grown) "
+        "together at the camp for a while (\"Time with the family\"). When a Heathen goes out to a job, one of their "
+        "own children at the camp comes along on 1 job in 4, watches (\"Learning from <parent>\") and on 1 lesson in 3 "
+        "practises that skill by the villagers' rule. Both are logged in the Births and Conceptions log.", sub=True)
     # Heathen Life's unit (vvfp_heathen_life.c): onset 0x465F50; damage 60 in 100, floor 21; recovery +1 (elders 20%);
     # doctors by the skill check 0x46B270's rule; no healer: 1 in 240 a unit.
     add("Sickness: an ordinary Heathen falls sick by the believers' own rule (Medicine 1: 4 in 1,440 a unit; "
