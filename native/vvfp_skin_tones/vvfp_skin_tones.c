@@ -514,14 +514,34 @@ static int st_give(void) {
     return 1;
 }
 
+/* THE FIRST DRAW IS TONED (the owner, 2026-12-11: "loading skin tones on villagers should be instant in all
+   cases").  The store looks at the village at most every HL_SYNC_MS, and st_give at most every HL_SYNC_MS
+   after that, so a villager the last look did not see -- the next founder candidate (Select, Reject: the same
+   record with a new name), a newborn, an arrival, a villager just renamed -- was drawn with the game's own art
+   for up to half a second before their tone showed.  A held record whose villager the store does not know yet,
+   or knows with no tone, is looked at NOW, before it is drawn: once per villager per record (g_asked), so a
+   record that cannot be known (no slot yet, a file that is blocked) never costs a look every frame. */
+static unsigned int g_asked[HL_MAX];    /* by record: the villager a look was made at once for */
+
 /* The kept byte of the villager in `record`, after everyone has a tone; 0 when the village is not known. */
 static unsigned char st_value(const unsigned char *record) {
+    unsigned int id;
     int i;
-    if (record == NULL || !st_give()) {
+    if (record == NULL) {
         return 0;
     }
     i = hl_index(record);
-    if (i < 0 || g_roster[i] == 0 || g_roster[i] != hl_identity(record)) {
+    id = i >= 0 ? hl_identity(record) : 0u;
+    if (i >= 0 && hl_present(record)) {
+        if (g_have_roster && g_roster[i] == id && ST_TONE(g_look[i]) != 0) {
+            g_asked[i] = 0;
+        } else if (g_asked[i] != id) {
+            g_asked[i] = id;
+            g_sync_tick = GetTickCount() - HL_SYNC_MS;      /* look at the village now, not a moment from now */
+            g_give_tried = 0;
+        }
+    }
+    if (!st_give() || i < 0 || g_roster[i] == 0 || g_roster[i] != id) {
         return 0;
     }
     return g_look[i];
@@ -1189,7 +1209,9 @@ static int st_picture_there(const char *name, const char *suffix) {
 }
 
 /* The sheet of `tone` (1..COUNT) for the game's sheet number `k` (0..7, ST_CARRY), or NULL when it is not all there
-   (tried once: a picture added while the game runs shows after a restart). */
+   (tried once: a picture added while the game runs shows after a restart).  The game's own constructor reads and
+   decodes the pictures before it returns (The Tree of Life's 0x40ABA0 asks each loaded picture's width and height),
+   so a toned sheet is complete on the very draw that first needs it: never a frame of the game's own art. */
 static void *st_toned_sheet(int tone, int k) {
     const unsigned int *desc = st_sheet_desc(k);
     const char *own, *ext;

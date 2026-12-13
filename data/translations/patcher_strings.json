@@ -76034,7 +76034,7 @@
   },
   {
    "stem": "vvfp.gui/difficulty_sliders.intro",
-   "english": "Each slider reads -10 to 10: 10 is 10 times, -10 a tenth, -2 half, and 1, in the middle, the normal game. One number is shared by every game that has its patch, and it is used only while that patch is ticked on the main page. Patch again after changing a slider.",
+   "english": "Each slider reads -10 to 10: 10 is 10 times, -10 a tenth, -2 half, and 1, in the middle, the normal game. One number is shared by every game that has its patch, and it is used only while that patch is ticked on the main page. Patch again after changing a slider. Adjustable Max Divine Energy is a number instead: the most Divine Energy, 1,000 (the normal game) to 9,999.",
    "games": [
     "vv1",
     "vv2",
@@ -76062,7 +76062,7 @@
   },
   {
    "stem": "vvfp.gui/difficulty_sliders.guide_1",
-   "english": "Opens the page with every slider: Tech Cost, Hungrier Villagers, Sickness, More Frequent Island Events, Louder Wind Flutes, Village Solidarity and the seven newer ones.",
+   "english": "Opens the page with every slider: Tech Cost, Hungrier Villagers, Sickness, More Frequent Island Events, Louder Wind Flutes, Village Solidarity and the eight newer ones.",
    "games": [
     "vv1",
     "vv2",
@@ -76104,7 +76104,7 @@
   },
   {
    "stem": "vvfp.gui/difficulty_sliders.guide_4",
-   "english": "One number is shared by every game that has the patch. Patch again after changing a slider.",
+   "english": "Adjustable Max Divine Energy is a number instead: the most Divine Energy, 1,000 (the normal game) to 9,999.",
    "games": [
     "vv1",
     "vv2",
@@ -76114,6 +76114,20 @@
    ],
    "mechanism": "b",
    "context": "the Difficulty Sliders \"?\" guide, line 4",
+   "notes": "a patcher window"
+  },
+  {
+   "stem": "vvfp.gui/difficulty_sliders.guide_5",
+   "english": "One number is shared by every game that has the patch. Patch again after changing a slider.",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "the Difficulty Sliders \"?\" guide, line 5",
    "notes": "a patcher window"
   },
   {

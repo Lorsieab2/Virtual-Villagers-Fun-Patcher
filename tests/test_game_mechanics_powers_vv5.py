@@ -92,6 +92,9 @@ class GodPowers(unittest.TestCase):
             # the Divine Energy cap is no longer held at 1,000; no power's cost, range or effect changes (Tech points
             # and effects: vv_game_mechanics_vv5.energy_cap_line)
             "vv5_max_divine_energy_increases",
+            # the cap stretched by the slider (the owner, 2026-12-12); the powers' costs and effects are the game's own
+            # (vv_game_mechanics_vv5.energy_cap_line)
+            "vv5_adjustable_max_divine_energy",
             # the believers' Divine Energy earnings times the 0.1-10x slider (the owner, 2026-11-25); the costs and the
             # cap are the game's own (Divine Energy's own entry: vv_game_mechanics_items_vv5)
             "vv5_divine_energy_gain",

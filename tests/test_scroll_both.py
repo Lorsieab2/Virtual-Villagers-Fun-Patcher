@@ -10,7 +10,9 @@ names no game and imports only tkinter. Checked here on real Tk windows (skipped
 * a row of buttons given as `before` keeps its room when the window is shrunk, after the area in Tab;
 * fill=True: the content fills the window both ways until the window is smaller than it;
 * the wheel over a plain picture canvas scrolls the area around it;
-* ask_string / ask_integer: both bars, and a set_text lookup changes every word they show.
+* ask_string / ask_integer: both bars, and a set_text lookup changes every word they show;
+* a window closed at once (no update between building and destroying it) leaves nothing queued to
+  run: an after_idle left behind runs as a command Tk has deleted, a Tcl background error.
 
 And native/shared/scroll_both.h, the companions' own windows' copy: only the keyboard (Tab, Shift+Tab, an
 arrow key, a mnemonic) scrolls the control it focuses into view; the window activated again (Windows giving
@@ -198,6 +200,93 @@ root.destroy()
 print(json.dumps(result))
 """
 
+# Each window built, then destroyed at once, with no update between; the event loop then runs long enough for
+# anything still queued (an after_idle) to fire. A Tcl background error ("invalid command name ...settle") is
+# what a queued callback of a destroyed window turns into.
+CLOSED_AT_ONCE = r"""
+import json, sys, time, tkinter as tk
+from tkinter import ttk
+sys.path.insert(0, sys.argv[1])
+try:
+    root = tk.Tk()
+except tk.TclError:
+    sys.exit(3)
+root.withdraw()
+import scroll_both as sb
+
+errors = []
+root.tk.createcommand("bgerror", lambda *message: errors.append(" ".join(str(m) for m in message)))
+
+
+def pump(seconds=0.4):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        root.update()
+        time.sleep(0.01)
+
+
+def scroll_window():
+    window = tk.Toplevel(root)
+    ttk.Label(sb.scroll_window(window, padding=8), text="").pack()
+    window.destroy()
+
+
+def scroll_window_fill():
+    window = tk.Toplevel(root)
+    sb.scroll_window(window, fill=True)
+    window.destroy()
+
+
+def scroll_frame():
+    window = tk.Toplevel(root)
+    sb.ScrollFrame(window, padding=4).pack(fill="both", expand=True)
+    window.destroy()
+
+
+def scroll_frame_fill_measuring():
+    window = tk.Toplevel(root)
+    area = sb.ScrollFrame(window, fill=True)
+    area.pack(fill="both", expand=True)
+    area._later()                               # the window's <Configure> came: a measure is queued for idle
+    window.destroy()
+
+
+def scroll_frame_alone():
+    window = tk.Toplevel(root)
+    area = sb.ScrollFrame(window, fill=True)
+    area.pack(fill="both", expand=True)
+    area._later()
+    area.destroy()                              # the area goes, its window stays
+    area._later()                               # the window's <Configure> still reaches it
+    pump()
+    window.destroy()
+
+
+def always_resizable():
+    window = tk.Toplevel(root)
+    sb.always_resizable(window)
+    window.destroy()
+
+
+result = {}
+for case in (scroll_window, scroll_window_fill, scroll_frame, scroll_frame_fill_measuring, scroll_frame_alone,
+             always_resizable):
+    errors.clear()
+    case()
+    pump()
+    result[case.__name__] = list(errors)
+
+# Left open, it still settles: its smallest size is set once it is idle.
+window = tk.Toplevel(root)
+ttk.Label(sb.scroll_window(window, padding=8), text="").pack()
+pump()
+result["settles"] = list(window.minsize())
+window.destroy()
+pump()
+root.destroy()
+print(json.dumps(result))
+"""
+
 
 class SharedModule(unittest.TestCase):
     def test_names_no_game_and_imports_only_tkinter(self):
@@ -248,6 +337,21 @@ class SharedModule(unittest.TestCase):
         self.assertEqual(ask["english"], ["OK", "Cancel", "Please type a whole number.",
                                           "The smallest allowed is {minvalue}.",
                                           "The largest allowed is {maxvalue}."], ask)
+
+    def test_a_window_closed_at_once_leaves_nothing_to_run(self):
+        """VF's Tk check: always_resizable's settle and a fill area's measure were queued with after_idle and
+        never cancelled, so a window closed before it was idle left them to run as deleted commands."""
+        done = subprocess.run([sys.executable, "-c", CLOSED_AT_ONCE, str(SRC)], capture_output=True, text=True,
+                              timeout=180)
+        if done.returncode == NO_TK:
+            self.skipTest("no Tk display: " + done.stderr.strip())
+        self.assertEqual(done.returncode, 0, done.stderr)
+        result = json.loads(done.stdout.strip().splitlines()[-1])
+        for case in ("scroll_window", "scroll_window_fill", "scroll_frame", "scroll_frame_fill_measuring",
+                     "scroll_frame_alone", "always_resizable"):
+            with self.subTest(case=case):
+                self.assertEqual(result[case], [], "a callback ran after its window was destroyed")
+        self.assertGreater(min(result["settles"]), 1, result)
 
 
 class SharedNativeHeader(unittest.TestCase):

@@ -531,6 +531,21 @@ class WorkflowTests(unittest.TestCase):
             self.assertTrue(set(re.findall(r"^\s+(\w[\w-]*): write$", other, re.M))
                             <= {"contents", "pull-requests", "issues"})
 
+    def test_the_record_workflow_pushes_nothing_and_fails_when_the_manifest_is_stale(self) -> None:
+        # The branch ruleset refuses the workflow's own pushes (GH013), so translation-record.yml only checks:
+        # it regenerates the manifest and fails when the committed one differs.
+        text = (ROOT / ".github" / "workflows" / "translation-record.yml").read_text(encoding="utf-8")
+        body = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
+        self.assertEqual(re.findall(r"^\s+([\w-]+): (?:read|write)$", body, re.M), ["contents"])
+        self.assertIn("contents: read", body)
+        self.assertNotRegex(body, r": write\b")
+        for forbidden in ("git push", "git commit", "gh pr", "gh api"):
+            self.assertNotIn(forbidden, body)
+        self.assertIn("run: python -I scripts/translation_submissions.py record", body)
+        self.assertIn('git status --porcelain -- "$manifest"', body)
+        self.assertIn("translation record out of date", body)
+        self.assertIn("exit 1", body)
+
 
 # ---- Download from GitHub... (GitHub mocked) -----------------------------------------------------------------------------
 

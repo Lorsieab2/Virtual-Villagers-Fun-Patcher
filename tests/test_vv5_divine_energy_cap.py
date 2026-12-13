@@ -173,7 +173,8 @@ class TheRow(unittest.TestCase):
             self.skipTest("pefile is not installed")
         pe = pefile.PE(str(DLL))
         names = sorted(e.name.decode() for e in pe.DIRECTORY_ENTRY_EXPORT.symbols if e.name)
-        self.assertEqual(names, ["VvfpDivineEnergyCapInstalled", "VvfpStartup"])
+        # VvfpDivineEnergyCapMax: Adjustable Max Divine Energy's stretch in force (tests/test_vv5_max_divine_energy.py).
+        self.assertEqual(names, ["VvfpDivineEnergyCapInstalled", "VvfpDivineEnergyCapMax", "VvfpStartup"])
         imports = {i.name.decode() for e in pe.DIRECTORY_ENTRY_IMPORT for i in e.imports if i.name}
         self.assertEqual(imports & {"LoadLibraryA", "LoadLibraryW", "OutputDebugStringA", "OutputDebugStringW",
                                     "MessageBoxA", "MessageBoxW", "CreateFileA", "DeleteFileW",
