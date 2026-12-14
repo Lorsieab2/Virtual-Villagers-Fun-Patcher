@@ -88,6 +88,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
+import vv_recycle
 import vv_save_backup
 import vv_long_names
 from vv_game_text import GAME_TEXT  # the games' bytes: Windows-1252, every byte kept
@@ -574,10 +575,25 @@ _POPULATION_PAGE = re.compile(r"^Village Population \d+\.txt$", re.IGNORECASE)
 _HISTORY_FILE = re.compile(r"^Village History(?: (\d+))?\.txt$", re.IGNORECASE)
 
 
-def _files(folder: Path) -> list[Path]:
+def _through_link(path: Path, logs: Path) -> bool:
+    """Is ``path``, or a folder between the log folder ``logs`` and it, a link (vv_recycle.is_link: a junction or
+    symbolic link)?  A log reached through one is outside the save's logs, or another file than it looks."""
+    while path != logs and path.parent != path:
+        if vv_recycle.is_link(path):
+            return True
+        path = path.parent
+    return False
+
+
+def _files(folder: Path, logs: Path) -> list[Path]:
+    """The files right in ``folder``, a folder under the log folder ``logs``, by name.  Never through a link: not
+    when ``folder`` or a folder between ``logs`` and it is one, and never a file that is one -- iterdir and
+    is_file go through a junction, and the notes would be written into files outside the save folder."""
+    if _through_link(folder, logs):
+        return []
     try:
         return sorted(
-            (entry for entry in folder.iterdir() if entry.is_file()),
+            (entry for entry in folder.iterdir() if entry.is_file() and not vv_recycle.is_link(entry)),
             key=lambda entry: entry.name.casefold(),
         )
     except OSError:
@@ -590,10 +606,11 @@ def _village_logs(game: GameSaves, folder: Path, slot: int) -> list[LogTarget]:
     Only the exporters' own folders and file shapes; never the Backups folder.
     """
     targets: list[LogTarget] = []
+    # Each folder with the log folder it is in (the checker's log_roots): a link below one is never followed.
+    shared, legacy, own = folder / LOGS_FOLDER, folder / LEGACY_LOGS_FOLDER, folder / SAVES_FOLDER / f"Save {slot}" / "Logs"
     # The shared folders older builds wrote, then the slot's own "...Logs\Save <slot>\" folder (one
     # folder of logs per save slot, src/vv_save_layout.py): the village's records may be in both.
-    for root in (folder / LOGS_FOLDER, folder / LEGACY_LOGS_FOLDER, folder / LOGS_FOLDER / f"Save {slot}",
-                 folder / SAVES_FOLDER / f"Save {slot}" / "Logs"):
+    for top, root in ((shared, shared), (legacy, legacy), (shared, shared / f"Save {slot}"), (own, own)):
         for sub in (
             "Births and Conceptions",
             "Tribe Parental Records",
@@ -602,25 +619,25 @@ def _village_logs(game: GameSaves, folder: Path, slot: int) -> list[LogTarget]:
             "Unaccounted Villagers",
             "Island Events",
         ):
-            for path in _files(root / sub):
+            for path in _files(root / sub, top):
                 match = _RECORD_LOG.match(path.name)
                 if match and int(match.group(1)) == game.number:
                     targets.append(LogTarget(path, 0))
-        for path in _files(root / "Tribe Population"):
+        for path in _files(root / "Tribe Population", top):
             if _POPULATION_PAGE.match(path.name):
                 targets.append(LogTarget(path, 1))
-    for logs in (folder / LOGS_FOLDER, folder / LOGS_FOLDER / f"Save {slot}", folder / SAVES_FOLDER / f"Save {slot}" / "Logs"):
+    for top, logs in ((shared, shared), (shared, shared / f"Save {slot}"), (own, own)):
         statistics = logs / "Village Statistics" / f"Village Statistics v2 - Save {slot}.txt"
-        if statistics.is_file():
+        if statistics.is_file() and not _through_link(statistics, top):
             targets.append(LogTarget(statistics, 2))
     # The shared Village History is shared by every village of the game, one
     # dated snapshot after another; its note goes in the newest file and names
     # the slot, and it is written whatever the last snapshot's village was.
     # The slot's own Tribe History folder gets the same note in its newest file.
-    for logs in (folder / LOGS_FOLDER, folder / LOGS_FOLDER / f"Save {slot}", folder / SAVES_FOLDER / f"Save {slot}" / "Logs"):
+    for top, logs in ((shared, shared), (shared, shared / f"Save {slot}"), (own, own)):
         history = [
             path
-            for path in _files(logs / "Tribe History")
+            for path in _files(logs / "Tribe History", top)
             if _HISTORY_FILE.match(path.name)
         ]
         if history:
