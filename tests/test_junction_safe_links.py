@@ -3,8 +3,9 @@ test; ported from the Fish & Plant Tycoon Fix Patcher's finding).
 
 os.path.islink and Path.is_symlink do not see a Windows junction, and os.walk, Path.rglob and shutil.copytree all
 enter one: a copy-everything walk could follow a junction out of the save folder, and a junction to its own parent
-would loop.  Every walk here must neither enter nor copy through a junction or symbolic link, and must still copy a
-cloud placeholder (OneDrive), whose reparse tag is not a name surrogate.
+would loop.  Every save-folder walk here must neither enter nor copy through a junction or symbolic link, and must
+still copy a cloud placeholder (OneDrive), whose reparse tag is not a name surrogate.  The copy of the game folder
+still copies through its links (as it always has), and only refuses a link that would make it loop.
 
 The junctions are real (mklink /J, which needs no administrator rights); a test skips when one cannot be made.
 Each is removed by itself (os.rmdir on the link) before its temporary folder is.  Nothing here reads or writes the
@@ -148,7 +149,6 @@ class IsLinkTests(LinkFolder):
         self.assertIs(lp.is_link, vv_recycle.is_link)
         self.assertIs(backup._is_link, vv_recycle.is_link)
         self.assertIs(sf.is_link, vv_recycle.is_link)
-        self.assertIs(vv_fun_patcher.is_link, vv_recycle.is_link)
 
     def test_a_long_junction_is_seen(self) -> None:
         if not WINDOWS:
@@ -286,25 +286,73 @@ class EmptyFolderRemovalTests(LinkFolder):
 
 
 class GameFolderCopyTests(LinkFolder):
-    """The patcher's copy of the game folder (vv_fun_patcher._copy_game_folder_direct) and its transparency
-    comparison."""
+    """The patcher's copy of the game folder (vv_fun_patcher._copy_game_folder_direct) goes THROUGH a link, as it
+    always has: a linked folder is copied as real files.  Only a link back to a folder the copy is already inside
+    is refused, before anything is copied, since copying it would never end."""
 
-    def test_the_game_copy_does_not_copy_through_a_junction(self) -> None:
-        game = self.tmp / "Game"
+    def game(self) -> Path:
+        game = self.tmp / "Games" / "Virtual Villagers"
         write(game / "Virtual Villagers.exe", b"MZ game")
         write(game / "Images" / "picture.png", b"picture")
+        return game
+
+    def copy(self, game: Path, output: Path | None = None) -> Path:
+        output = output or self.tmp / "Output"
+        destination = output / "Virtual Villagers - Modded"
+        self.finishes(lambda: vv_fun_patcher._copy_game_folder_direct(game, destination, False, output))
+        return destination
+
+    def refused(self, game: Path, output: Path | None = None) -> str:
+        output = output or self.tmp / "Output"
+        with self.assertRaises(vv_fun_patcher.PatcherError) as caught:
+            self.finishes(lambda: vv_fun_patcher._copy_game_folder_direct(
+                game, output / "Virtual Villagers - Modded", False, output))
+        self.assertFalse((output / "Virtual Villagers - Modded").exists())
+        return str(caught.exception)
+
+    def test_a_junctioned_folder_is_copied_through_as_real_files(self) -> None:
+        game = self.game()
         self.junction(game / "Images" / "linked", self.outside())
-        self.junction(game / "loop", game)
-        output = self.tmp / "Output"
-        copy = output / "Game - Modded"
-        self.finishes(lambda: vv_fun_patcher._copy_game_folder_direct(game, copy, False, output))
+        copy = self.copy(game)
+        self.assertEqual((copy / "Images" / "linked" / "secret.txt").read_bytes(), b"not a save")
+        self.assertFalse(vv_recycle.is_link(copy / "Images" / "linked"))      # a real folder in the copy
         self.assertTrue((copy / "Images" / "picture.png").is_file())
-        for name in (Path("Images") / "linked", Path("loop")):
-            self.assertFalse(os.path.lexists(copy / name))
         compared = transparency.directory_comparison(game, copy)
         self.assertEqual(compared["removed"], [])
-        self.assertTrue(compared["no_removals_proven"])
-        self.assertEqual(compared["unchanged_count"], 2)
+        self.assertEqual(compared["unchanged_count"], 3)
+
+    def test_a_junction_to_the_game_folder_is_refused(self) -> None:
+        game = self.game()
+        self.junction(game / "Images" / "loop", game)
+        message = self.refused(game)
+        self.assertIn("would never end", message)
+        self.assertIn("Nothing was copied", message)
+        self.assertIn(str(game / "Images" / "loop"), message)
+
+    def test_a_junction_to_a_folder_holding_the_game_folder_is_refused(self) -> None:
+        game = self.game()
+        self.junction(game / "up", game.parent)
+        self.assertIn("would never end", self.refused(game))
+
+    def test_a_loop_inside_a_linked_folder_is_refused(self) -> None:
+        game = self.game()
+        elsewhere = self.outside()
+        self.junction(game / "linked", elsewhere)
+        self.junction(elsewhere / "back", elsewhere)
+        self.assertIn("would never end", self.refused(game))
+
+    def test_the_path_length_check_refuses_the_same_loop_first(self) -> None:
+        game = self.game()
+        self.junction(game / "loop", game)
+        with self.assertRaises(vv_fun_patcher.PatcherError):
+            self.finishes(lambda: vv_fun_patcher._game_opened_relatives([], None, game))
+
+    def test_a_copy_inside_the_game_folder_is_refused(self) -> None:
+        game = self.game()
+        self.refused(game, output=game)
+        self.refused(game, output=game / "Images")
+        # ...also when reached through a junction elsewhere.
+        self.refused(game, output=self.junction(self.tmp / "Shortcut", game))
 
 
 if __name__ == "__main__":
