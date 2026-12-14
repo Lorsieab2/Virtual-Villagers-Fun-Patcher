@@ -10081,4 +10081,8 @@ class App(tk.Tk):
 
 
 if __name__ == "__main__":
-    App().mainloop()
+    try:
+        App().mainloop()
+    finally:
+        # A picker's reconciliation still running ends before the patcher does (src/vv_reconcile_view.py).
+        vv_reconcile_view.wait_for_workers()

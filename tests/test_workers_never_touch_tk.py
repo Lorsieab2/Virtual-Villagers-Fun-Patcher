@@ -106,6 +106,7 @@ def setUpModule() -> None:
 def tearDownModule() -> None:
     if APP is not None:
         APP.destroy()
+        vv_reconcile_view.wait_for_workers()
 
 
 def _png() -> bytes:
@@ -302,16 +303,25 @@ class RepairSurveyTests(Watched, FolderTest):
 
 
 class ReconcileViewTests(WatchedTest):
-    def _watch(self, dialog, release: threading.Event, done: list, folder: Path = Path("F")):
+    def setUp(self) -> None:
+        super().setUp()
+        self.addCleanup(vv_reconcile_view.wait_for_workers)
+
+    def _watch(self, dialog, wait, done: list, written: list, folder: Path = Path("F")):
+        """The pickers' run on `dialog`, its reconciliation stubbed: it runs `wait` first, and each report
+        written goes in `written`."""
         var = tk.StringVar(master=dialog)
         rec = SimpleNamespace(summary=lambda: "Records, logs and files agree.")
 
         def reconcile(*_args):
-            release.wait(10)
+            wait()
             return rec
+
+        def export(made):
+            written.append(made)
+            return folder / "Logs" / "Reconciliation.txt"
         self.patches = [mock.patch.object(vv_reconcile_view.vv_reconcile, "reconcile", reconcile),
-                        mock.patch.object(vv_reconcile_view.vv_reconcile, "export",
-                                          lambda _rec: folder / "Logs" / "Reconciliation.txt")]
+                        mock.patch.object(vv_reconcile_view.vv_reconcile, "export", export)]
         for patch in self.patches:
             patch.start()
             self.addCleanup(patch.stop)
@@ -319,24 +329,78 @@ class ReconcileViewTests(WatchedTest):
         return var
 
     def test_the_summary_is_shown_by_the_main_thread(self) -> None:
-        dialog, release, done = self.toplevel(), threading.Event(), []
-        var = self._watch(dialog, release, done)
+        dialog, release, done, written = self.toplevel(), threading.Event(), [], []
+        var = self._watch(dialog, lambda: release.wait(10), done, written)
         self.assertEqual(var.get(), vv_reconcile_view.WAITING)
         release.set()
         self.assertTrue(self.pump(10, lambda: done))
         self.assertEqual(var.get(), f"Records, logs and files agree. Report: {Path('Logs') / 'Reconciliation.txt'}.")
+        self.assertEqual(written, done, "a run that ends normally writes its report")
         dialog.destroy()
         self.assert_main_thread_only()
 
-    def test_a_picker_closed_mid_work_is_left_alone(self) -> None:
-        dialog, release, done = self.toplevel(), threading.Event(), []
-        self._watch(dialog, release, done)
+    @staticmethod
+    def _worker() -> threading.Thread:
+        """The one reconciliation worker running (each test's cleanup waits for the ones before)."""
+        (worker,) = [t for t in threading.enumerate() if t.name == "vvfp-reconcile"]
+        return worker
+
+    def test_a_picker_closed_mid_work_writes_nothing(self) -> None:
+        dialog, done, written = self.toplevel(), [], []
+        ready, run = threading.Event(), {}
+
+        def until_destroyed() -> None:          # still reconciling until the window is destroyed
+            ready.wait(10)
+            run["stop"].wait(10)                # set by the window's <Destroy>, and by nothing else here
+        self._watch(dialog, until_destroyed, done, written)
+        run["stop"] = dialog._vv_reconcile_stop
+        worker = self._worker()
+        ready.set()
         self.pump(0.2)
-        dialog.destroy()
-        release.set()
-        _join("vvfp-reconcile")
+        self.assertTrue(worker.is_alive())
+        dialog.destroy()                        # the run is stopped and its poll cancelled
+        self.assertTrue(run["stop"].is_set())
+        self.assertTrue(vv_reconcile_view.wait_for_workers(10))
         self.pump(0.5)
+        self.assertEqual(written, [], "a run stopped by the window closing writes no report")
         self.assertEqual(done, [])
+        self.assert_main_thread_only()
+
+    def test_closing_mid_work_never_waits_for_the_worker(self) -> None:
+        dialog, release, done, written = self.toplevel(), threading.Event(), [], []
+        self.addCleanup(release.set)
+        self._watch(dialog, lambda: release.wait(10), done, written)
+        worker = self._worker()
+        self.pump(0.2)
+        self.assertTrue(worker.is_alive())
+        started = time.monotonic()
+        dialog.destroy()                        # the worker is still in its read
+        self.assertLess(time.monotonic() - started, 0.5, "closing the window waited for its worker")
+        self.assertTrue(worker.is_alive())
+        release.set()                           # the read ends after the window has gone
+        self.assertTrue(vv_reconcile_view.wait_for_workers(10))
+        self.pump(0.5)
+        self.assertEqual(written, [], "a run whose window closed writes no report")
+        self.assertEqual(done, [])
+        self.assert_main_thread_only()
+
+    def test_wait_for_workers_waits_for_a_running_worker_within_its_cap(self) -> None:
+        dialog, release, done, written = self.toplevel(), threading.Event(), [], []
+        self.addCleanup(release.set)
+        self._watch(dialog, lambda: release.wait(10), done, written)
+        worker = self._worker()
+        started = time.monotonic()
+        self.assertFalse(vv_reconcile_view.wait_for_workers(0.3), "still running: given up at its cap")
+        self.assertLess(time.monotonic() - started, 3)
+        self.assertTrue(worker.is_alive())
+        timer = threading.Timer(0.3, release.set)
+        timer.start()
+        self.assertTrue(vv_reconcile_view.wait_for_workers(10))
+        timer.join(10)
+        self.assertFalse(worker.is_alive())
+        self.assertEqual(len(written), 1, "the run ended normally: its report is written")
+        self.assertTrue(self.pump(10, lambda: done))
+        dialog.destroy()
         self.assert_main_thread_only()
 
 
