@@ -50,6 +50,7 @@ from datetime import datetime
 from pathlib import Path
 
 import vv_log_tools as tools
+import vv_long_paths as lp
 import vv_save_backup
 import vv_save_layout as layout
 from vv_game_text import GAME_TEXT  # the games' bytes: Windows-1252, every byte kept
@@ -2331,7 +2332,9 @@ def _plan_repairs_logs(result: Plan, folder: Path, game: int, slot: int, by_name
     for root in checker.log_roots(Path(folder)):        # the older layout's, then each save's own
         if not root.is_dir():
             continue
-        for path in sorted(root.rglob("*.txt")):
+        # Never through a link (lp.walk): rglob enters a junction, so a log outside the save folder would be
+        # edited, or the walk would loop; a log that is itself a link is never listed either.
+        for path in sorted(p for p in lp.walk(root, errors=[]) if p.match("*.txt")):
             if path.parent.name not in ("Repairs", layout.REPAIRS_LOGS):
                 continue
             original = path.read_bytes()

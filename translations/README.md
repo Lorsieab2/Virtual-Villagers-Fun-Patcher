@@ -57,8 +57,8 @@ The privacy warning, exactly as the patcher's **Share on GitHub...** button show
 >
 > You will need a Github account to proceed. Continue?
 
-**Every uploaded file is sent to VirusTotal** to be scanned before anyone looks at it, and anything it flags is
-refused. That is one more reason never to put private details in a translation file.
+**Every uploaded file is sent to VirusTotal** to be scanned before the patcher offers it for download, and
+anything it flags is refused. That is one more reason never to put private details in a translation file.
 
 ### Your credit name
 
@@ -69,13 +69,14 @@ address anywhere in it is refused.
 
 ## What happens to an upload
 
-1. **VirusTotal scan** (required, first): the file must be a UTF-8 `.tsv` under `translations/vv1/` ..
-   `translations/vv5/`, at most 2 MB. It is looked up on VirusTotal and, when VirusTotal does not know it,
-   uploaded and analysed. If any engine reports it as malicious or suspicious, or it could not be scanned, the
-   check fails and the pull request gets a comment naming the engines.
-2. **Translation check** (after a clean scan): the patcher's own validator checks the format, the keys, every
-   placeholder, the gender and plural selects, and that there is no email address.
-3. The results are commented on the pull request. The owner accepts it by merging it (the
-   `accept-translation` label scans and checks the files again first).
-4. Accepted files are recorded in `manifest.json` with their SHA-256 and scan result. The patcher only
+1. **File check**: the file must be a UTF-8 `.tsv` under `translations/vv1/` .. `translations/vv5/`, at most
+   2 MB, and the pull request may change nothing outside this folder.
+2. **Translation check** (after the file check): the patcher's own validator checks the format, the keys,
+   every placeholder, the gender and plural selects, and that there is no email address.
+3. The results are commented on the pull request. The owner accepts it by merging it.
+4. **VirusTotal scan** (required, right after the merge): the file is looked up on VirusTotal and, when
+   VirusTotal does not know it, uploaded and analyzed. If any engine reports it as malicious or suspicious,
+   or it could not be scanned, it is left out of `manifest.json` (so the patcher never offers it) and the
+   maintainer removes it.
+5. Clean files are recorded in `manifest.json` with their SHA-256 and scan result. The patcher only
    downloads files listed there as clean.

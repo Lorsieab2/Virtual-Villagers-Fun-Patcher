@@ -54,6 +54,8 @@ except ImportError:                     # run on its own: src/ is beside scripts
 from vv_game_text import GAME_TEXT  # noqa: E402
 # A Conception or Birth the saved village never held (src/vv_not_kept.py): one rule for every reader.
 from vv_not_kept import is_not_kept, is_not_kept_line  # noqa: E402,F401
+# Every file under a folder without entering a link (src/vv_long_paths.py): the logs are walked with it.
+import vv_long_paths as lp  # noqa: E402
 
 GAME_TITLES = {
     1: "A New Home", 2: "The Lost Children", 3: "The Secret City",
@@ -2413,7 +2415,9 @@ def log_files(game_dir: Path) -> list[Path]:
     shared, slots = [], []
     for root in log_roots(game_dir):
         if root.is_dir():
-            for p in sorted(root.rglob("*.txt"), key=_natural):
+            # Never through a link (lp.walk): rglob enters a junction, so a log outside the save folder would be
+            # read -- and edited, by the repairs that rename in every log -- or the walk would loop.
+            for p in sorted((f for f in lp.walk(root, errors=[]) if f.match("*.txt")), key=_natural):
                 if not not_a_log(game_dir, p):
                     (slots if layout.is_slot_folder(p) else shared).append(p)
     return shared + sorted(slots, key=lambda p: (layout.is_slot_folder(p), _natural(p)))
