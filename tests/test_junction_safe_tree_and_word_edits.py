@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -33,6 +34,7 @@ import vv_family_tree as ft  # noqa: E402
 import vv_last_names as ln  # noqa: E402
 import vv_log_tools as tools  # noqa: E402
 import vv_long_paths as lp  # noqa: E402
+import vv_repair_copies as repair_copies  # noqa: E402
 import vv_save_layout as layout  # noqa: E402
 import vv_tribe_rename as rename  # noqa: E402
 from test_junction_safe_links import LinkFolder, placeholder_lstat, write  # noqa: E402
@@ -44,12 +46,20 @@ LOGS = "Virtual Villagers Fun Patcher Logs"
 DATA = "Virtual Villagers Fun Patcher Data"
 BIRTHS = "Births and Conceptions/Virtual Villagers 1 Births and Conceptions Log 1.txt"
 OLD_WORDS = b"Villager 1\r\n  Name: Abc\r\n  Likes: heights\r\n\r\n"
+COPY_TIME = re.compile(rb"\t\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(?=\r?\n)")
 
 
 def files(folder: Path) -> dict[str, bytes]:
     """Every file in ``folder`` but its backups, never through a link."""
     return {path.relative_to(folder).as_posix(): path.read_bytes() for path in lp.walk(folder)
             if "Backups" not in path.relative_to(folder).parts}
+
+
+def untimed(contents: dict[str, bytes]) -> dict[str, bytes]:
+    """`contents` with the time on each line of a Copies Index (src/vv_repair_copies.py) left out: two runs a second
+    apart write the same lines at different times."""
+    return {name: COPY_TIME.sub(b"\t<time>", data) if name.endswith(repair_copies.INDEX) else data
+            for name, data in contents.items()}
 
 
 class SavedTreeLinks(LinkFolder):
@@ -153,7 +163,8 @@ class LogWordLinks(LinkFolder):
         before = files(outside)
         self.finishes(lambda: tools.fix_log_words(folder, 1))
         self.assertEqual(files(outside), before, "nothing outside the save folder is touched")
-        self.assertEqual(files(folder), self.twin(), "the save's own logs are corrected exactly as before")
+        self.assertEqual(untimed(files(folder)), untimed(self.twin()),
+                         "the save's own logs are corrected exactly as before")
 
     def test_a_log_that_is_a_symbolic_link_is_not_edited(self) -> None:
         folder = self.make_save(self.tmp / "Save")
@@ -168,7 +179,8 @@ class LogWordLinks(LinkFolder):
         tools.fix_log_words(folder, 1)
         self.assertEqual(outside.read_bytes(), before, "the linked log is not edited")
         self.assertTrue(os.path.islink(linked), "the link itself is left in place")
-        self.assertEqual({k: v for k, v in files(folder).items() if not k.endswith(outside.name)}, self.twin())
+        self.assertEqual(untimed({k: v for k, v in files(folder).items() if not k.endswith(outside.name)}),
+                         untimed(self.twin()))
 
     def test_a_log_windows_calls_a_symbolic_link_is_not_edited(self) -> None:
         folder = self.make_save(self.tmp / "Save")
@@ -182,7 +194,8 @@ class LogWordLinks(LinkFolder):
         with mock.patch.object(lp, "is_link", is_link):
             tools.fix_log_words(folder, 1)
         self.assertEqual(linked.read_bytes(), OLD_WORDS, "the linked log is not edited")
-        self.assertEqual({k: v for k, v in files(folder).items() if not k.endswith(linked.name)}, self.twin())
+        self.assertEqual(untimed({k: v for k, v in files(folder).items() if not k.endswith(linked.name)}),
+                         untimed(self.twin()))
 
     def test_a_junction_loop_ends(self) -> None:
         folder = self.make_save(self.tmp / "Save")
@@ -193,7 +206,7 @@ class LogWordLinks(LinkFolder):
         self.assertEqual(len(found), 2, found)
         self.assertFalse([p for p in found if "loop" in p.parts], found)
         self.finishes(lambda: tools.fix_log_words(folder, 1))
-        self.assertEqual(files(folder), self.twin())
+        self.assertEqual(untimed(files(folder)), untimed(self.twin()))
 
     def test_the_logs_are_still_corrected(self) -> None:
         after = self.twin()
