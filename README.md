@@ -34,6 +34,7 @@ A full release. **Patch your games again** to get the new patches and fixes (the
   - **HD Graphics** (see below), and the live preview, which follows every choice on the page.
   - Settings saved by an older patcher still work: black bars read as Off and stretch as Stretch to Screen. (#1001)
 - **The AI 4K Filter is as fast as when v1.35.103 first came out** (all five games; the owner: the released filter "had great speed"; "the only changes I'd make to that AI filter is the strength setting slider, with the Owner's defaults being at 50%. that's it"): the Strength slider added after the release made the game copy each picture twice; it now copies it once again, as v1.35.103 did. At Strength 100 the picture is exactly v1.35.103's. **Patch your games again** to get it. (#992)
+- **Which files to download:** this release is several files. `Virtual-Villagers-Fun-Patcher-v1.35.104.zip` is the patcher: extract it as always. The HD art is one more ZIP a game (GitHub takes no file of 2 GB or more, and the art of all five games is over 3 GB): `Virtual-Villagers-Fun-Patcher-v1.35.104-HD-Art-Virtual-Villagers-1.zip` (A New Home) through `...-5.zip` (New Believers). Download only the games you want HD Graphics in and extract each **into the patcher's folder** (the folder with `Launch Virtual Villagers Fun Patcher.bat`), then patch again. Without a game's art the Upscaling tab says "(art not downloaded)" and names the ZIP; a patch leaves HD Graphics off for that game (its own picture, with the AI 4K Filter if ticked) and says so. See [HD art downloads](#hd-art-downloads).
 - **HD Graphics** (all five games, new; the owner: "the hd art is meant to work with the 4k filter"): a Minecraft-style HD renderer, in "VVFP Sharp Picture.dll", draws the game with its art redrawn at 2x or 4x, each picture at its original size on screen. Choose it on each game's page of the Upscaling tab: **HD Graphics: Disabled / 2x HD Graphics / 4x HD Graphics**. Disabled in Default Patches; **4x HD Graphics with the AI 4K Filter at Strength 50 in Owner's Defaults**. The AI 4K Filter works on the HD picture, with the style and Strength set on the same page (at Strength 0 it is Pixel-Sharp alone, with no filter). When you patch, the art for the scale you chose goes into an "HD Art" folder beside "VVFP Sharp Picture.dll", leaving out any picture whose game file is not the one the art was made from. Villagers with a skin tone get HD art in their tone, with no patchy marks; eyes, brows, lips and hair keep the game's colors. The maps and other shrunk pictures never lose a piece in HD (before, New Believers' map lost a cloud and the villager markers once it drew more than 128 shrunk pictures), and the Village Solidarity counter on the Tech screen shows at 2x and 4x, also when it is shrunk to fit. The game never waits for the HD art: its own picture is shown until the HD art is ready. If HD fails, the game uses the AI 4K Filter for the rest of that session. Each game was checked in a running game, against the game's own picture and at 4x with the filter at Strength 50. Not yet seen: The Tree of Life's weather in HD (no rain or rainbow came in 61 minutes at 4x with 10x Weather Changes), the shrunk Village Solidarity counter (no translation needs it yet, so the English text always fits) and The Lost Children's map at 4x since the map fix. (#995)
 
 **All five games: windows and dialogs**
@@ -2879,7 +2880,8 @@ can hang or report a wrong answer.
 
 ## Use
 
-1. Extract the latest release ZIP.
+1. From the latest release page, download `Virtual-Villagers-Fun-Patcher-<version>.zip` and extract it. For HD
+   Graphics, also get the HD art of each game you want it in (see **HD art downloads** below).
 2. Double-click `Launch Virtual Villagers Fun Patcher.bat`.
 3. Select a population mode.
 4. Choose **One Game** or **All 5 Games**.
@@ -2888,6 +2890,30 @@ can hang or report a wrong answer.
    will receive each generated `(Game name) - Modded` folder. Leave it blank to
    keep the original sibling-folder behavior.
 7. Validate, dry run, or create the copied-and-modified game folder set.
+
+### HD art downloads
+
+HD Graphics (the Upscaling tab) needs each game's HD art, which is too big for the patcher's own download: GitHub
+takes no file of 2 GB or more. So each game's art is its own ZIP on the same release page, holding that game's 2x
+and 4x art:
+
+| Game | Download |
+| --- | --- |
+| A New Home | `Virtual-Villagers-Fun-Patcher-<version>-HD-Art-Virtual-Villagers-1.zip` |
+| The Lost Children | `Virtual-Villagers-Fun-Patcher-<version>-HD-Art-Virtual-Villagers-2.zip` |
+| The Secret City | `Virtual-Villagers-Fun-Patcher-<version>-HD-Art-Virtual-Villagers-3.zip` |
+| The Tree of Life | `Virtual-Villagers-Fun-Patcher-<version>-HD-Art-Virtual-Villagers-4.zip` |
+| New Believers | `Virtual-Villagers-Fun-Patcher-<version>-HD-Art-Virtual-Villagers-5.zip` |
+
+Download only the games you want HD in, and use the art ZIPs of the same version as the patcher. Extract each one
+**into the patcher's folder** (the folder with `Launch Virtual Villagers Fun Patcher.bat`), and say yes if Windows
+asks to merge the `assets` folder: the ZIP adds `assets\hd_art\<game>` and changes nothing else. Then open the
+patcher and patch the game again.
+
+Without a game's art, the Upscaling tab marks that game's HD Graphics choices "(art not downloaded)" and names the
+ZIP to get. A patch with HD Graphics chosen (Owner's Defaults chooses 4x) still works: it leaves HD Graphics off for
+that game -- the game shows its own picture, with the AI 4K Filter if it is ticked -- and says so when it is done.
+The patcher never downloads anything by itself.
 
 While the patcher is working -- loading its patches at startup, validating, dry
 running, or copying and patching a game folder -- it shows a **Please wait**

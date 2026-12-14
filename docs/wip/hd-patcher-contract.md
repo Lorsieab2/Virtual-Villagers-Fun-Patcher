@@ -20,7 +20,11 @@ assets/hd_art/<game>/<k>x/bc3/<file>.dds    made at build time, NOT committed (.
   makes a BC3 (DXT5) `.dds` of each big environment picture (kind `whole`, both logical sides 512 or more, texture
   sides multiples of 4) into `bc3/`. Each `.dds` records the `png_sha256` it was made from in its header's reserved
   bytes (offset 32, 32 bytes); one already made from the same PNG is kept, a changed PNG makes it again.
-- The build ships `listing.json`, every PNG, and the `.dds` files (`package_hd_art.shipped_files`).
+- The build ships `listing.json`, every PNG, and the `.dds` files (`package_hd_art.shipped_files`) in one ZIP a
+  game beside the patcher ZIP, never in it (GitHub refuses a release file of 2 GiB or more): named by
+  `src/vv_fun_patcher.py sharp_picture_hd_art_zip`, at the patcher folder's own paths, each refused at 2,000,000,000
+  bytes or more. A game in `SHARP_PICTURE_HD_ART_BY_SCALE` gets one ZIP a scale. Without a game's art for the chosen
+  scale a patch writes no `HDScale=` (HD off) and its warnings name the ZIP.
 - `src/package_hd_art.py` imports nothing patcher-specific (standard library to install; numpy and Pillow only to
   make BC3, Pillow to install a split picture). Another patcher copies it byte for byte.
 
@@ -169,9 +173,10 @@ Children, The Secret City, The Tree of Life and New Believers):
 
 - Label: **HD Graphics:**
 - Choices (radio buttons, one line): **Disabled** / **2x HD Graphics** / **4x HD Graphics**
-- Help text under it: "Draws the game on your graphics card with its art redrawn at 2x or 4x the detail (the same
-  sizes on screen, sharper art). Disabled: the original art, with the AI 4K Filter as set above. With HD Graphics on,
-  the filter is used only if HD cannot start. 4x needs about 1 GB of graphics memory."
+- Help text under it: `PICTURE_HD_HELP` in `src/vv_fun_patcher_gui.py`: what HD does, that the AI 4K Filter works
+  on top of the HD picture with its style and Strength (Strength 0: Pixel-Sharp alone), Owner's Defaults, the
+  fallback to the filter for the session, that HD keeps all its art loaded only when the card has room, and **Use it
+  with Fix Vanilla Bugs** (its full screen mouse fix maps clicks through `VvfpSharpPictureRect`).
 - Saved at once in the patcher's settings under its own key `picture_hd`: `{"vv1": 0|2|4}`; a missing or bad value
   is 0.
 - Default Patches: **Disabled**. Owner's Defaults: **4x HD Graphics**, with the AI 4K Filter on at Strength 50.
@@ -182,10 +187,11 @@ Children, The Secret City, The Tree of Life and New Believers):
 How it combines with the rest of the tab (the owner, 2026-12-11: every picture setting lives only on this tab):
 
 - **HD off:** exactly the released AI 4K Filter at its style and Strength.
-- **HD 2x/4x:** the HD renderer alone draws every frame (the filter's style and Strength are not used), shown with
-  the tab's per-game Picture size (`upscaling_fits`, the same `Stretch=` key). Picture size **Off is never grayed
-  out** (owner ruling, PR #1001): with HD or the filter on, Off keeps the game's shape (`Stretch=0`) and Stretch to
-  Screen fills the window (`Stretch=1`). A saved "bars" value reads as Off.
+- **HD 2x/4x:** the HD renderer draws every frame, and the AI 4K Filter's fit works on top of it in the tab's style
+  and Strength (`hd_show`; Strength 0: Pixel-Sharp alone), shown with the tab's per-game Picture size
+  (`upscaling_fits`, the same `Stretch=` key). Picture size **Off is never grayed out** (owner ruling, PR #1001):
+  with HD or the filter on, Off keeps the game's shape (`Stretch=0`) and Stretch to Screen fills the window
+  (`Stretch=1`). A saved "bars" value reads as Off.
 - Integration with the Upscaling tab (PR #1001): the row packs into `upscaling_hd_frames[game]`; its scale goes to
   `upscaling_companion_needed(filter_on, fit, hd_scale)` (also from `_upscaling_fit_only_ids`), so HD alone ships the
   DLL; `HDScale=` is added in `sharp_picture_ini_text(game)` after the kit's `ini_text` (untouched); the tab's

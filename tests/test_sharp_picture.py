@@ -418,7 +418,7 @@ class TheReleaseChecksTheDefaults(unittest.TestCase):
         release._assert_picture_defaults()          # passes on this tree
         main = (ROOT / "scripts" / "build_release.py").read_text(encoding="utf-8")
         main = main[main.index("def main() -> int:"):]
-        self.assertLess(main.index("_assert_picture_defaults()"), main.index("archive.write("))
+        self.assertLess(main.index("_assert_picture_defaults()"), main.index("_write_zip("))
         # and it notices a wrong selection
         import vv_fun_patcher_gui as gui
         original = gui.owners_default_fun_patch_selection
