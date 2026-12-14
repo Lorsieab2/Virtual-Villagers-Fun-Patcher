@@ -61,6 +61,9 @@ class DirtyTreeLeavesNoReleaseZipTests(unittest.TestCase):
         self.release.ROOT = self.repo
         self.release.OUTPUTS = self.repo / "outputs"
         self.release.FILES = ["README.md", "data/builds.json"]
+        # No public translation in this throwaway tree (the real one's are not here, nor its manifest).
+        self.release.TRANSLATION_FILES = []
+        self.release.TEST_TRANSLATION_FILES = []
 
     def tearDown(self) -> None:
         self._temp.cleanup()

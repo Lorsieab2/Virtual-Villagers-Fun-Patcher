@@ -1236,7 +1236,9 @@ FILES = [
     "data/vv1_visual_mods/base/Images/MapX2Y1.jpg",
 ]
 # The community translations accepted on GitHub, in the public folder translations/vv<N>/<name>.tsv (the
-# accept workflows add them): every one ships and appears in the Translations window -- EXCEPT test files.
+# accept workflows add them): every one ships and appears in the Translations window -- EXCEPT test files.  A
+# shipped one must be listed clean, with its SHA-256, in translations/manifest.json, or the build stops
+# (_assert_translations_in_manifest).
 # The owner, 2026-11-02: "Only exclude TEST files": a file whose language name or credit starts with "(TEST)"
 # stays in the repository (Download from GitHub... can fetch it) and is kept out of every release and payload.
 
@@ -1310,6 +1312,41 @@ def _assert_translations_valid(files: list[str]) -> None:
             problems.append("a (TEST) file never ships")
         if problems:
             raise RuntimeError(f"{relative}: " + "; ".join(problems))
+
+
+def _assert_translations_in_manifest(files: list[str]) -> None:
+    """Every shipped translation is one translations/manifest.json lists as scanned clean, with the SHA-256 of
+    the exact bytes that ship.  translation-record.yml leaves a file VirusTotal flagged, or never scanned, out of
+    the manifest, and Download from GitHub... never offers it (src/vv_translations_github.py); the release refuses
+    it too, by the same rules (listed_clean, sha256_matches), naming every such file."""
+    if not files:
+        return
+    import sys as _sys
+    _sys.path.insert(0, str(ROOT / "src"))
+    import vv_translations_github as _gh
+    manifest = ROOT / "translations" / "manifest.json"
+    try:
+        listed = _gh.manifest_files(json.loads(manifest.read_text(encoding="utf-8")))
+    except (OSError, ValueError) as error:
+        raise RuntimeError(f"translations/manifest.json could not be read ({error}), so no public translation "
+                           "can ship: " + ", ".join(files)) from None
+    problems = []
+    for relative in files:
+        key = relative.removeprefix("translations/")
+        entry = listed.get(key)
+        if entry is None:
+            problems.append(f"{relative} (not listed)")
+        elif not _gh.listed_clean(entry):
+            verdict = entry.get("verdict") if isinstance(entry, dict) else None
+            problems.append(f"{relative} (listed as {verdict!r}, not clean)" if verdict != "clean"
+                            else f"{relative} (listed clean with no SHA-256)")
+        elif not _gh.sha256_matches((ROOT / relative).read_bytes(), entry["sha256"]):
+            problems.append(f"{relative} (its SHA-256 is not the one listed)")
+    if problems:
+        raise RuntimeError(
+            "only translations that translations/manifest.json lists as clean, with a matching SHA-256, can ship; "
+            "commit the manifest from translation-record.yml's translation-manifest download (a file it leaves "
+            "out must be removed) and build again: " + "; ".join(problems))
 
 
 def _assert_no_test_translations(members: list[str]) -> None:
@@ -1506,6 +1543,7 @@ def main() -> int:
     _assert_no_executable_members(FILES)
     _assert_picture_defaults()
     _assert_translations_valid(TRANSLATION_FILES)
+    _assert_translations_in_manifest(TRANSLATION_FILES)
     _assert_no_test_translations(FILES)
     # Refuse a dirty tree before anything is written: see _refuse_dirty_tree.
     _refuse_dirty_tree()

@@ -17,6 +17,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -205,6 +206,117 @@ class ReleaseTests(unittest.TestCase):
         source = (ROOT / "scripts" / "build_release.py").read_text(encoding="utf-8")
         self.assertIn(':(exclude){relative}" for relative in TEST_TRANSLATION_FILES', source)
         self.assertIn("_assert_no_test_translations(members)", source)
+
+
+class ReleaseManifestTests(unittest.TestCase):
+    """A release ships only the public translations translations/manifest.json lists as clean, with the SHA-256
+    of the bytes that ship (the same rules as Download from GitHub...)."""
+
+    SHIPPED = ["translations/vv3/fr.tsv", "translations/vv3/de.tsv", "translations/vv1/fr.tsv"]
+
+    def setUp(self) -> None:
+        import build_release
+        self.release = build_release
+        self.root = Path(tempfile.mkdtemp(prefix="vvfp-release-manifest-"))
+        self.addCleanup(shutil.rmtree, self.root, True)
+        make_file(self.root / "translations" / "vv3" / "fr.tsv")
+        make_file(self.root / "translations" / "vv3" / "de.tsv", language="Deutsch", code="de", translator="Kai")
+        make_file(self.root / "translations" / "vv1" / "fr.tsv", game=tr.TITLES[1])
+        # The manifest as translation-record writes it (VirusTotal mocked: every file clean).
+        clean = lambda data, name: vts.Verdict(vts.CLEAN, hashlib.sha256(data).hexdigest(), [], "", 70)
+        subs.record(self.root, scanner=clean, now=dt.datetime(2026, 12, 1, tzinfo=dt.timezone.utc),
+                    last_change=lambda r, root: "")
+        patcher = mock.patch.object(build_release, "ROOT", self.root)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def edit_manifest(self, change) -> None:
+        path = self.root / "translations" / "manifest.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        change(data["files"])
+        path.write_text(json.dumps(data), encoding="utf-8")
+
+    def refusal(self) -> str:
+        with self.assertRaises(RuntimeError) as caught:
+            self.release._assert_translations_in_manifest(self.SHIPPED)
+        return str(caught.exception)
+
+    def test_every_file_listed_clean_with_its_hash_ships(self) -> None:
+        self.release._assert_translations_in_manifest(self.SHIPPED)
+        self.release._assert_translations_in_manifest([])
+
+    def test_a_file_missing_from_the_manifest_is_refused_by_name(self) -> None:
+        self.edit_manifest(lambda files: files.pop("vv3/de.tsv"))
+        message = self.refusal()
+        self.assertIn("translations/vv3/de.tsv (not listed)", message)
+        self.assertNotIn("translations/vv3/fr.tsv", message)
+        self.assertNotIn("translations/vv1/fr.tsv", message)
+        self.assertIn("translations/manifest.json", message)
+
+    def test_a_file_listed_with_a_verdict_other_than_clean_is_refused_by_name(self) -> None:
+        def flag(files):
+            files["vv3/fr.tsv"]["verdict"] = "flagged"
+            files["vv1/fr.tsv"]["verdict"] = "not scanned"
+        self.edit_manifest(flag)
+        message = self.refusal()
+        self.assertIn("translations/vv3/fr.tsv (listed as 'flagged', not clean)", message)
+        self.assertIn("translations/vv1/fr.tsv (listed as 'not scanned', not clean)", message)
+        self.assertNotIn("translations/vv3/de.tsv", message)
+        self.edit_manifest(lambda files: files.update({"vv3/fr.tsv": dict(files["vv3/fr.tsv"], verdict="clean",
+                                                                          sha256=""),
+                                                       "vv1/fr.tsv": dict(files["vv1/fr.tsv"], verdict="clean")}))
+        self.assertIn("translations/vv3/fr.tsv (listed clean with no SHA-256)", self.refusal())
+
+    def test_a_file_whose_hash_is_not_the_listed_one_is_refused_by_name(self) -> None:
+        make_file(self.root / "translations" / "vv3" / "de.tsv", language="Deutsch", code="de", translator="Ilse")
+        message = self.refusal()
+        self.assertIn("translations/vv3/de.tsv (its SHA-256 is not the one listed)", message)
+        self.assertNotIn("translations/vv3/fr.tsv", message)
+        # Upper-case hex in the manifest is the same hash (as Download from GitHub... compares it).
+        make_file(self.root / "translations" / "vv3" / "de.tsv", language="Deutsch", code="de", translator="Kai")
+        self.edit_manifest(lambda files: files["vv3/de.tsv"].update(sha256=files["vv3/de.tsv"]["sha256"].upper()))
+        self.release._assert_translations_in_manifest(self.SHIPPED)
+
+    def test_no_manifest_refuses_every_shipped_file(self) -> None:
+        (self.root / "translations" / "manifest.json").unlink()
+        message = self.refusal()
+        for relative in self.SHIPPED:
+            self.assertIn(relative, message)
+
+    def test_the_release_build_stops_before_writing_anything(self) -> None:
+        if shutil.which("git") is None:
+            self.skipTest("git is not installed")
+        git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false",
+               "-c", "core.autocrlf=false"]
+        self.edit_manifest(lambda files: files["vv3/de.tsv"].update(verdict="flagged"))
+        subprocess.run(git + ["init", "-q"], cwd=self.root, check=True)
+        subprocess.run(git + ["add", "-A"], cwd=self.root, check=True)
+        subprocess.run(git + ["commit", "-q", "-m", "x"], cwd=self.root, check=True)
+        outputs = self.root / "outputs"
+        with mock.patch.multiple(self.release, OUTPUTS=outputs, FILES=list(self.SHIPPED),
+                                 TRANSLATION_FILES=list(self.SHIPPED), TEST_TRANSLATION_FILES=[]):
+            with self.assertRaisesRegex(RuntimeError, r"translations/vv3/de\.tsv \(listed as 'flagged'"):
+                self.release.main()
+            self.assertFalse(outputs.exists())
+            # The recorded manifest committed: the same files build.
+            clean = lambda data, name: vts.Verdict(vts.CLEAN, hashlib.sha256(data).hexdigest(), [], "", 70)
+            subs.record(self.root, scanner=clean, now=dt.datetime(2026, 12, 1, tzinfo=dt.timezone.utc),
+                        last_change=lambda r, root: "")
+            subprocess.run(git + ["commit", "-q", "-am", "the recorded manifest"], cwd=self.root, check=True)
+            self.assertEqual(self.release.main(), 0)
+            with zipfile.ZipFile(outputs / self.release.NAME) as archive:
+                self.assertEqual(sorted(archive.namelist()), sorted(self.SHIPPED))
+
+    def test_the_release_uses_the_patchers_own_manifest_rules(self) -> None:
+        source = (ROOT / "scripts" / "build_release.py").read_text(encoding="utf-8")
+        body = source[source.index("def _assert_translations_in_manifest("):source.index("def _assert_no_test_")]
+        for call in ("_gh.manifest_files(", "_gh.listed_clean(", "_gh.sha256_matches("):
+            self.assertIn(call, body)
+        self.assertIn("_assert_translations_in_manifest(TRANSLATION_FILES)",
+                      source[source.index("def main("):source.index("OUTPUTS.mkdir(")])
+        github = (ROOT / "src" / "vv_translations_github.py").read_text(encoding="utf-8")
+        self.assertIn("if not listed_clean(entry):", github)
+        self.assertIn("if not sha256_matches(body, remote.sha256):", github)
 
 
 # ---- the README --------------------------------------------------------------------------------------------------------
