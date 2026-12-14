@@ -1773,8 +1773,9 @@ def check_rosters(game_dir: Path, slot: int, game: int, roster: list[Villager], 
                                                               "the game at every save)"))
         else:
             rep.add(label, "UNCHECKED", "not a v1 Village Roster")
+    # Never through a link (lp.walk): rglob enters a junction, so a junction loop would list each file over and over.
     aside = sorted(p for root in (game_dir / DATA, game_dir / layout.save_root(slot) / layout.SAVE_DATA)
-                   for p in root.rglob(f"*Save {slot}.dat.previous-village-*"))
+                   for p in lp.walk(root, errors=[]) if p.match(f"*Save {slot}.dat.previous-village-*"))
     for p in aside:
         rep.add(f"{DATA}\\{p.parent.name}", "NOTE",
                 f"{p.name}: set aside as another village's by the old roster match (it may have been this "
@@ -1992,14 +1993,52 @@ REPAIRS_FOLDERS = ("Repairs", layout.REPAIRS_LOGS)     # "Repairs Made"; "Repair
 # The patcher's own reports in the Logs folders, never a log any reader takes records from: the read-only
 # reconciliation's report (src/vv_reconcile.py), rewritten at every check.
 REPORT_FOLDERS = ("Reconciliation",)
+BACKUPS = "Backups"        # the whole-folder backups in the save folder (src/vv_save_backup.py BACKUPS_FOLDER)
+
+
+def save_content(game_dir: Path) -> list[Path]:
+    """The folders of the save folder that hold no log, only files a log edit must never reach: the older layout's
+    Data, each save's own "Virtual Villagers Fun Patcher\\Save <S>\\Data" (every Copies Made Before Repairs
+    folder, its Copies Index.txt too, is inside one of these), the Backups and the Family Trees
+    (src/vv_save_layout.py)."""
+    game_dir = Path(game_dir)
+    return ([game_dir / layout.DATA]
+            + [game_dir / layout.save_root(s) / layout.SAVE_DATA for s in layout.SLOTS]
+            + [game_dir / BACKUPS, game_dir / layout.TREES])
 
 
 def log_roots(game_dir: Path) -> list[Path]:
     """Every folder whose tree holds logs: the older layout's Logs folders (LOG_FOLDERS), then each
-    save's own "Virtual Villagers Fun Patcher\\Save <S>\\Logs" (src/vv_save_layout.py)."""
+    save's own "Virtual Villagers Fun Patcher\\Save <S>\\Logs" (src/vv_save_layout.py).
+
+    A root that is a junction or link is followed (a player may have moved the logs to another drive and left one),
+    but never one that stands for the save folder itself or a folder holding it (lp.holds): every .txt under it --
+    the Backups' copies, other folders, a whole drive -- would be read as a log, and rewritten by the repairs and
+    renames that edit every log.
+
+    Nor one that, links followed, holds a folder of save content (save_content) or is inside one: Save 2's Logs
+    folder a junction to "Virtual Villagers Fun Patcher\\Save 1", say, would reach Save 1's Data, and its Copies
+    Index.txt would be read as a log and rewritten in the same way.
+
+    A root that is, links followed, an earlier root or a folder inside one ("VVFP Logs" a junction to the Logs
+    folder) is left out too: its logs would be listed twice, and a repair or rename would edit each of them twice
+    from one reading.  The earlier root wins because this order is the one the logs are read in as one history (the
+    older layout's shared folders, then Save 1 to Save 5), so a log is read where that history puts it first, and
+    every walk from these roots (old_words, log_files, Last Names' Repairs-log edits) settles on the same one path
+    for it."""
     game_dir = Path(game_dir)
-    return ([game_dir / top for top in LOG_FOLDERS]
-            + [game_dir / layout.save_root(s) / layout.SAVE_LOGS for s in layout.SLOTS])
+    roots = ([game_dir / top for top in LOG_FOLDERS]
+             + [game_dir / layout.save_root(s) / layout.SAVE_LOGS for s in layout.SLOTS])
+    content = save_content(game_dir)
+    kept: list[Path] = []
+    for root in roots:
+        # Both ways: a root holding a Data folder (a junction to another save's folder) or inside one (a junction to
+        # a Copies Made Before Repairs folder) would reach files that are not logs.
+        if lp.holds(root, game_dir) or any(lp.holds(root, folder) or lp.holds(folder, root) for folder in content):
+            continue
+        if not any(lp.holds(earlier, root) for earlier in kept):
+            kept.append(root)
+    return kept
 
 
 def not_a_log(game_dir: Path, path: Path) -> bool:
@@ -2095,23 +2134,26 @@ def old_words(game_dir: Path, game: int) -> list[OldWords]:
         return []
     bounds = word_boundaries(game_dir, game)
     found = []
-    for root in log_roots(game_dir):
-        if not root.is_dir():
+    # Never through a link (lp.walk): Repair Saves & Logs rewrites these files (vv_log_tools.fix_log_words), and
+    # rglob enters a junction, so a log outside the save folder would be rewritten, or the walk would loop.
+    walked = [path for root in log_roots(game_dir) if root.is_dir()
+              for path in sorted(p for p in lp.walk(root, errors=[]) if p.match("*.txt"))]
+    # Each file once (lp.unique_by_real), by the first path that reaches it: its word offsets are worked out from
+    # one reading, so a second listing would rewrite the already corrected bytes at the old offsets.
+    for path in lp.unique_by_real(walked):
+        if not_a_log(game_dir, path):
             continue
-        for path in sorted(root.rglob("*.txt")):
-            if not_a_log(game_dir, path):
-                continue
-            name = word_key(str(path.relative_to(game_dir)))
-            data = path.read_bytes()
-            boundary = min(bounds.get(name.lower(), len(data)), len(data))
-            changes = []
-            for m in WORD_LINE.finditer(data, 0, boundary):
-                word = m.group(2).decode(GAME_TEXT).strip()
-                new = fixes.get(word, word)
-                if new != word:
-                    changes.append((m.start(2), m.end(2), word, new))
-            if changes:
-                found.append(OldWords(path, name, boundary, changes))
+        name = word_key(str(path.relative_to(game_dir)))
+        data = path.read_bytes()
+        boundary = min(bounds.get(name.lower(), len(data)), len(data))
+        changes = []
+        for m in WORD_LINE.finditer(data, 0, boundary):
+            word = m.group(2).decode(GAME_TEXT).strip()
+            new = fixes.get(word, word)
+            if new != word:
+                changes.append((m.start(2), m.end(2), word, new))
+        if changes:
+            found.append(OldWords(path, name, boundary, changes))
     return found
 
 
@@ -2413,13 +2455,15 @@ def log_files(game_dir: Path) -> list[Path]:
     """Every log file, as one history: the shared folders older builds wrote first, then each save
     slot's own "...Logs\\Save <S>\\" folder, Save 1 to Save 5 (src/vv_save_layout.py)."""
     shared, slots = [], []
-    for root in log_roots(game_dir):
-        if root.is_dir():
-            # Never through a link (lp.walk): rglob enters a junction, so a log outside the save folder would be
-            # read -- and edited, by the repairs that rename in every log -- or the walk would loop.
-            for p in sorted((f for f in lp.walk(root, errors=[]) if f.match("*.txt")), key=_natural):
-                if not not_a_log(game_dir, p):
-                    (slots if layout.is_slot_folder(p) else shared).append(p)
+    # Never through a link (lp.walk): rglob enters a junction, so a log outside the save folder would be
+    # read -- and edited, by the repairs that rename in every log -- or the walk would loop.
+    walked = [p for root in log_roots(game_dir) if root.is_dir()
+              for p in sorted((f for f in lp.walk(root, errors=[]) if f.match("*.txt")), key=_natural)]
+    # Each file once (lp.unique_by_real), by the first path that reaches it: a reader would count its records
+    # twice, and an editor (Last Names' rename in every log) would plan two edits of it from one reading.
+    for p in lp.unique_by_real(walked):
+        if not not_a_log(game_dir, p):
+            (slots if layout.is_slot_folder(p) else shared).append(p)
     return shared + sorted(slots, key=lambda p: (layout.is_slot_folder(p), _natural(p)))
 
 

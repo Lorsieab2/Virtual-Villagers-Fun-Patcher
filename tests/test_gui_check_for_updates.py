@@ -324,8 +324,9 @@ class ReleasesLinkTests(unittest.TestCase):
             # The patcher's data that names the village moves with a rename (function-level imports):
             # the answered questions' decisions, and The Lost Children's ElderTotems.dat.
             # ...and the one link test (vv_recycle.is_link), so a log note is never written through a junction.
+            # ...and each log once, by its real path (vv_long_paths.unique_by_real), when two log folders are one.
             ("vv_tribe_rename", {"vv_save_backup", "vv_log_additions", "vv_log_decisions", "vv_vv2_totem_store", "vv_long_names",
-                                 "vv_recycle"}),
+                                 "vv_recycle", "vv_long_paths"}),
             ("vv_log_tools", {"vv_save_backup", "vv_log_additions", "vv_last_names", "vv_genealogy",
                               "vv_cut_names", "vv_save_layout", "vv_log_decisions",
                               "vv_repair_copies",      # the copies kept before repairs: short names, an index
@@ -409,9 +410,9 @@ class ReleasesLinkTests(unittest.TestCase):
                                   # records the logs never had that the logs prove (2026-12-06)
                                   "vv_log_retro_records"}),
             # Records written into another save's log (2026-10-31): the logs and every slot's village as Repair
-            # reads them (function-level imports).
+            # reads them (function-level imports); each log once, by its real path (vv_long_paths.unique_by_real).
             ("vv_misfiled_records", {"vv_log_additions", "vv_save_layout", "vv_reconcile",
-                                     "vv_answered_questions"}),
+                                     "vv_answered_questions", "vv_long_paths"}),
             # The always-on read-only reconciliation of records, logs and files (the owner, 2026-10-11), and
             # the pickers' background run of it.
             ("vv_reconcile", {"vv_save_layout", "vv_long_paths", "vv_repair_copies", "vv_log_tools", "vv_last_names", "vv_lost_titles",
