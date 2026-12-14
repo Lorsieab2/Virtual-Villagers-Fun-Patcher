@@ -8,11 +8,11 @@ own "Virtual Villagers Fun Patcher\\Save <n>\\Logs\\Reconciliation" folder (an o
 Saves & Logs' picker, which only read (`export=False`; Repair writes it once Repair is pressed).  It never
 changes the save, a log or a data file.
 
-A run that is dropped (another village chosen, no village chosen, the window closed, the patcher exiting)
-writes nothing: its stop flag is looked at under the export gate right before the report is written.  When
-the window is destroyed its worker is also waited for (at most JOIN_SECONDS), and the patcher waits for any
-still running at exit (`wait_for_workers`), so no report is ever written after the window or the patcher
-has gone.
+A run that is dropped (another village chosen, no village chosen, the window closed) writes nothing: its
+stop flag is looked at under the export gate right before the report is written.  A worker already inside
+the gate when its run is dropped finishes the write it started; one that has not reached it writes nothing.
+Closing a window never waits for its worker (no lag); the worker ends on its own.  Only the patcher's exit
+waits for any still running (`wait_for_workers`), so none is cut off partway through a write.
 """
 from __future__ import annotations
 
@@ -27,7 +27,6 @@ import vv_tk_inbox
 
 WAITING = "Reconciling this village's records, logs and files (read-only)..."
 POLL_MS = 150
-JOIN_SECONDS = 10.0                 # how long a destroyed window waits for its worker
 
 # Every report write, and the stop check right before it, is made under this gate: a run whose stop flag is
 # set before it gets here writes nothing.
@@ -47,9 +46,9 @@ def watch(widget, var, folder: Path, game: int, slot: int, on_done=None, export:
     widget._vv_reconcile_key = key
     _drop(widget)                               # another village was chosen: the first run is dropped
     if not getattr(widget, "_vv_reconcile_bound", False):
-        def destroyed(event) -> None:           # the window closed: its run is dropped and waited for
+        def destroyed(event) -> None:           # the window closed: its run is dropped, never waited for
             if event.widget is widget:
-                forget(widget, wait=True)
+                forget(widget)
         widget.bind("<Destroy>", destroyed, add="+")
         widget._vv_reconcile_bound = True
     var.set(WAITING)
@@ -99,34 +98,30 @@ def watch(widget, var, folder: Path, game: int, slot: int, on_done=None, export:
     _WORKERS.difference_update([t for t in _WORKERS if not t.is_alive()])
     _WORKERS.add(thread)
     widget._vv_reconcile_stop = stop
-    widget._vv_reconcile_thread = thread
     thread.start()
     # Looked at every POLL_MS on the window's own thread; stopped when the window is destroyed (closed
     # meanwhile: nothing to show).
     widget._vv_reconcile_inbox = vv_tk_inbox.Inbox(widget, items, show, POLL_MS).start()
 
 
-def forget(widget, wait: bool = False) -> None:
-    """No village chosen: the next choice runs again (a reconciliation still running is dropped, and writes
-    nothing).  `wait` (the window is being destroyed): its worker is also waited for, at most JOIN_SECONDS."""
+def forget(widget) -> None:
+    """No village chosen, or the window closed: the next choice runs again.  A reconciliation still running
+    is dropped and writes nothing (unless already writing); it is not waited for."""
     widget._vv_reconcile_key = None
-    thread = _drop(widget)
-    if wait and thread is not None:
-        thread.join(JOIN_SECONDS)
+    _drop(widget)
 
 
-def _drop(widget) -> threading.Thread | None:
-    """The widget's run, if any: its stop flag set and its poll cancelled.  Returns its worker."""
+def _drop(widget) -> None:
+    """The widget's run, if any: its stop flag set and its poll cancelled."""
     stop = getattr(widget, "_vv_reconcile_stop", None)
     if stop is not None:
         stop.set()
     running = getattr(widget, "_vv_reconcile_inbox", None)
     if running is not None:
         running.stop()
-    return getattr(widget, "_vv_reconcile_thread", None)
 
 
-def wait_for_workers(timeout: float = JOIN_SECONDS) -> bool:
+def wait_for_workers(timeout: float = 10.0) -> bool:
     """Wait, at most `timeout` seconds in all, for every reconciliation still running (the patcher's exit, so
     no report is cut off or written once it has gone).  True when none is left running."""
     deadline = time.monotonic() + timeout

@@ -339,6 +339,12 @@ class ReconcileViewTests(WatchedTest):
         dialog.destroy()
         self.assert_main_thread_only()
 
+    @staticmethod
+    def _worker() -> threading.Thread:
+        """The one reconciliation worker running (each test's cleanup waits for the ones before)."""
+        (worker,) = [t for t in threading.enumerate() if t.name == "vvfp-reconcile"]
+        return worker
+
     def test_a_picker_closed_mid_work_writes_nothing(self) -> None:
         dialog, done, written = self.toplevel(), [], []
         ready, run = threading.Event(), {}
@@ -348,23 +354,41 @@ class ReconcileViewTests(WatchedTest):
             run["stop"].wait(10)                # set by the window's <Destroy>, and by nothing else here
         self._watch(dialog, until_destroyed, done, written)
         run["stop"] = dialog._vv_reconcile_stop
-        worker = dialog._vv_reconcile_thread
+        worker = self._worker()
         ready.set()
         self.pump(0.2)
         self.assertTrue(worker.is_alive())
-        started = time.monotonic()
-        dialog.destroy()                        # the run is stopped, its poll cancelled and its worker waited for
-        self.assertFalse(worker.is_alive(), "the window's <Destroy> waits for its worker")
-        self.assertLess(time.monotonic() - started, vv_reconcile_view.JOIN_SECONDS)
+        dialog.destroy()                        # the run is stopped and its poll cancelled
+        self.assertTrue(run["stop"].is_set())
+        self.assertTrue(vv_reconcile_view.wait_for_workers(10))
         self.pump(0.5)
         self.assertEqual(written, [], "a run stopped by the window closing writes no report")
         self.assertEqual(done, [])
         self.assert_main_thread_only()
 
+    def test_closing_mid_work_never_waits_for_the_worker(self) -> None:
+        dialog, release, done, written = self.toplevel(), threading.Event(), [], []
+        self.addCleanup(release.set)
+        self._watch(dialog, lambda: release.wait(10), done, written)
+        worker = self._worker()
+        self.pump(0.2)
+        self.assertTrue(worker.is_alive())
+        started = time.monotonic()
+        dialog.destroy()                        # the worker is still in its read
+        self.assertLess(time.monotonic() - started, 0.5, "closing the window waited for its worker")
+        self.assertTrue(worker.is_alive())
+        release.set()                           # the read ends after the window has gone
+        self.assertTrue(vv_reconcile_view.wait_for_workers(10))
+        self.pump(0.5)
+        self.assertEqual(written, [], "a run whose window closed writes no report")
+        self.assertEqual(done, [])
+        self.assert_main_thread_only()
+
     def test_wait_for_workers_waits_for_a_running_worker_within_its_cap(self) -> None:
         dialog, release, done, written = self.toplevel(), threading.Event(), [], []
+        self.addCleanup(release.set)
         self._watch(dialog, lambda: release.wait(10), done, written)
-        worker = dialog._vv_reconcile_thread
+        worker = self._worker()
         started = time.monotonic()
         self.assertFalse(vv_reconcile_view.wait_for_workers(0.3), "still running: given up at its cap")
         self.assertLess(time.monotonic() - started, 3)
