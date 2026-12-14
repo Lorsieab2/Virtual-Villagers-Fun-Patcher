@@ -246,6 +246,47 @@ class RestoreTests(MovedLogsTest):
             backup.plan_restore(folder, made.backup_folder)
         self.assertIn("are one file now", str(refused.exception))
 
+    def test_a_restore_is_refused_through_a_link_inside_the_moved_folder(self) -> None:
+        # Codex review on #1046: History/a.txt is backed up, then History becomes a junction to Current, in the
+        # same moved folder.  The backup never enters that junction (moved_log_files), so the restore must not
+        # write through it either: History/a.txt would overwrite Current/a.txt, a file it lists as kept.
+        folder = self.make_save()
+        target = self.move(folder, LOGS)
+        write(target / "History" / "a.txt", b"Village: Hut (Save 1)\r\nas backed up\r\n")
+        made = backup.copy_save_folder(folder, NOW)
+        write(target / "Current" / "a.txt", b"Village: Hut (Save 1)\r\nonly on the other drive\r\n")
+        shutil.rmtree(target / "History")
+        self.junction(target / "History", target / "Current")
+        on_the_drive = files(target)
+        everything = files(folder, backups=True)
+        for restore in (lambda: backup.plan_restore(folder, made.backup_folder),
+                        lambda: backup.restore_backup(folder, made.backup_folder, processes=NoGame(), now=LATER)):
+            with self.assertRaises(backup.RestoreRefused) as refused:
+                restore()
+            self.assertIn(f"{Path(LOGS) / 'History'} in {folder.name} is a link", str(refused.exception))
+            self.assertIn("Nothing was changed", str(refused.exception))
+            # Nothing changed, byte for byte, on the other drive or in the save (no before-restore backup either).
+            self.assertEqual(files(target), on_the_drive)
+            self.assertEqual(files(folder, backups=True), everything)
+            self.assertEqual(len(backup.list_backups(folder)), 1)
+            self.assertTrue(backup._is_link(target / "History"), "the junction is left as it is")
+            self.assert_still_the_link(folder, LOGS, target)
+
+    def test_a_link_inside_the_moved_folder_the_restore_does_not_write_through(self) -> None:
+        # A link below the moved folder that no file of the restore goes through is left alone, as the backup
+        # leaves it, and the restore goes ahead as before.
+        folder = self.make_save()
+        target = self.move(folder, LOGS)
+        write(self.other / "Elsewhere" / "b.txt", b"never copied, never restored")
+        self.junction(target / "Elsewhere", self.other / "Elsewhere")
+        made = backup.copy_save_folder(folder, NOW)
+        self.assertNotIn(Path(LOGS) / "Elsewhere" / "b.txt", [f.relative for f in made.files])
+        (target / "Tribe History" / "Village History 1.txt").write_bytes(b"edited after the backup")
+        backup.restore_backup(folder, made.backup_folder, processes=NoGame(), now=LATER)
+        self.assertEqual(files(target), under(files(made.backup_folder), LOGS))
+        self.assertEqual(lp.read_bytes(self.other / "Elsewhere" / "b.txt"), b"never copied, never restored")
+        self.assertTrue(backup._is_link(target / "Elsewhere"))
+
 
 class LastNamesOverMovedLogs(MovedLogsTest):
     """End to end: Give villagers last names (the GUI's vv_last_names.give_last_names) over a save whose logs were

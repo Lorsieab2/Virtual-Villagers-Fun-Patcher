@@ -1778,7 +1778,9 @@ def plan_restore(save_folder: Path, backup: Path, slot: int | None = None) -> Re
     is: each file goes back through the link to where it really is, and a file
     only there now is kept, never removed through the link (``kept``).  The
     restore is refused, nothing changed, when such logs could only be written
-    somewhere the player did not put them (_refuse_lost_log_links).
+    somewhere the player did not put them (_refuse_lost_log_links), and when a
+    file it would write or remove there is reached through another link below
+    the moved folder (_link_below), which the backup never follows.
     """
     _require_backup_of(save_folder, backup)
     contents = backup_contents(backup)            # a long file kept under a short name: at its own place
@@ -1838,6 +1840,13 @@ def plan_restore(save_folder: Path, backup: Path, slot: int | None = None) -> Re
     # the link stands for.
     for relative in plan.replace + plan.add + plan.remove:
         top = _under(relative, moved)
+        link = None if top is None else _link_below(save_folder, top, relative)
+        if link is not None:
+            raise RestoreRefused(
+                f"This backup cannot be restored: {link} in {save_folder.name} is a link (a junction, say) inside "
+                f"the moved log folder {top}, and a backup never follows such a link, so {relative} cannot be put "
+                "back through it. Nothing was changed."
+            )
         if not (_inside(save_folder, save_folder / relative) if top is None
                 else _inside_moved(save_folder / top, save_folder / relative)):
             raise RestoreRefused(
@@ -1855,6 +1864,18 @@ def _inside_moved(top: Path, target: Path) -> bool:
     except (OSError, ValueError):
         return False
     return place != folder and place.is_relative_to(folder)
+
+
+def _link_below(save_folder: Path, top: Path, relative: Path) -> Path | None:
+    """The first folder below the moved log folder ``top`` on the way to ``relative`` in it, or ``relative``
+    itself, that is a link (_is_link), relative to the save folder; None when there is none.  The backup never
+    follows such a link (moved_log_files), so a restore never writes through one."""
+    place = Path(top)
+    for part in relative.parts[len(top.parts):]:
+        place = place / part
+        if _is_link(save_folder / place):
+            return place
+    return None
 
 
 def _refuse_lost_log_links(save_folder: Path, backup: Path, plan: RestorePlan, moved: list[Path],
