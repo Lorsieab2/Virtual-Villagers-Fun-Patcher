@@ -1997,10 +1997,16 @@ REPORT_FOLDERS = ("Reconciliation",)
 
 def log_roots(game_dir: Path) -> list[Path]:
     """Every folder whose tree holds logs: the older layout's Logs folders (LOG_FOLDERS), then each
-    save's own "Virtual Villagers Fun Patcher\\Save <S>\\Logs" (src/vv_save_layout.py)."""
+    save's own "Virtual Villagers Fun Patcher\\Save <S>\\Logs" (src/vv_save_layout.py).
+
+    A root that is a junction or link is followed (a player may have moved the logs to another drive and left one),
+    but never one that stands for the save folder itself or a folder holding it (lp.holds): every .txt under it --
+    the Backups' copies, other folders, a whole drive -- would be read as a log, and rewritten by the repairs and
+    renames that edit every log."""
     game_dir = Path(game_dir)
-    return ([game_dir / top for top in LOG_FOLDERS]
-            + [game_dir / layout.save_root(s) / layout.SAVE_LOGS for s in layout.SLOTS])
+    roots = ([game_dir / top for top in LOG_FOLDERS]
+             + [game_dir / layout.save_root(s) / layout.SAVE_LOGS for s in layout.SLOTS])
+    return [root for root in roots if not lp.holds(root, game_dir)]
 
 
 def not_a_log(game_dir: Path, path: Path) -> bool:
