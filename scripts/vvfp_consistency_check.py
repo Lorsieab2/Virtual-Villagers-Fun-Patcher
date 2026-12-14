@@ -459,15 +459,22 @@ def game_logs(game_dir: Path, sub: str, stem: str, slot: int | None = None) -> l
 def births_layout_files(game_dir: Path, game: int) -> list[Path]:
     """Every Births and Conceptions file under every layout it has had (native/shared/save_reset.c:
     an upgrade keeps the older ones where they were): the shared "Births and Conceptions", an older
-    build's "Tribe Parental Records", the retired "VVFP Logs" -- then every save slot's own folder."""
+    build's "Tribe Parental Records", the retired "VVFP Logs" -- then every save slot's own folder.
+
+    Repair Saves & Logs rewrites these files (src/vv_log_additions.py apply), so the older layout's Logs folders
+    are only the ones log_roots keeps -- never one that stands for the save folder, holds save content or is an
+    earlier root ("VVFP Logs" a junction to the Logs folder) -- and each file is listed once (lp.unique_by_real), by
+    the first path that reaches it: a file listed twice was edited twice from one reading."""
     game_dir = Path(game_dir)
-    shared = [path for root in (LOGS, "VVFP Logs")
+    kept = log_roots(game_dir)
+    shared = [path for root in LOG_FOLDERS if game_dir / root in kept
               for sub, words in (("Births and Conceptions", "Births and Conceptions Log"),
                                  ("Tribe Parental Records", "Parentage Log"))
               for path in numbered(game_dir / root / sub, f"Virtual Villagers {game} {words}")]
-    return shared + [path for path in game_logs(game_dir, "Births and Conceptions",
-                                                f"Virtual Villagers {game} Births and Conceptions Log")
-                     if layout.is_slot_folder(path)]
+    slots = [path for path in game_logs(game_dir, "Births and Conceptions",
+                                        f"Virtual Villagers {game} Births and Conceptions Log")
+             if layout.is_slot_folder(path)]
+    return lp.unique_by_real(shared + slots)
 
 
 def log_label(path: Path) -> str:

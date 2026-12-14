@@ -216,7 +216,27 @@ def log_folders(folder: Path, sub: str, slot: int | None = None) -> list[Path]:
 
 def numbered_logs(folder: Path, sub: str, stem: str, slot: int | None = None) -> list[Path]:
     """Every existing "<stem> <n>.txt" of `sub`'s logs, folder by folder in log_folders' order and by
-    number within each: the one history a slot's (or, slot None, the game's) records are read from."""
+    number within each: the one history a slot's (or, slot None, the game's) records are read from.
+
+    Each file ONCE, by the first path that reaches it (_real_key): two of the folders read can be one
+    folder behind a junction -- a slot's older "...Logs\\Save <S>\\<sub>" and its own "...\\Save <S>\\
+    Logs\\<sub>", say -- and every log in it was then listed twice, so its records were counted twice (the
+    checker's births numbered twice over, every one a "duplicate")."""
+    files: list[Path] = []
+    seen: set[str] = set()
+    for path in _numbered_logs_as_listed(folder, sub, stem, slot):
+        try:
+            key = _real_key(path)
+        except (OSError, ValueError):
+            key = os.path.normcase(os.path.abspath(path))     # not resolvable: compared as written
+        if key not in seen:
+            seen.add(key)
+            files.append(path)
+    return files
+
+
+def _numbered_logs_as_listed(folder: Path, sub: str, stem: str, slot: int | None = None) -> list[Path]:
+    """numbered_logs' files as each folder lists them: one file twice when two of the folders are one."""
     files: list[Path] = []
     pattern = re.compile(re.escape(stem) + r" (\d+)\.txt", re.I)
     for place in log_folders(folder, sub, slot):
@@ -286,7 +306,9 @@ def append_target(folder: Path, sub: str, stem: str, slot: int, marker: str | No
     "<stem> <n>.txt" while it holds fewer than `per_file` `marker` records and `max_bytes` bytes,
     else the next number ("<stem> 1.txt" when the slot has none).  Never made here."""
     place = slot_log_folder(folder, sub, slot)
-    files = [p for p in numbered_logs(folder, sub, stem, slot) if p.parent == place]
+    # The files as listed, not numbered_logs': when the older slot folder and the routed one are one folder
+    # (a junction), numbered_logs keeps the older path, and none of its files would be under `place`.
+    files = [p for p in _numbered_logs_as_listed(folder, sub, stem, slot) if p.parent == place]
     if not files:
         return place / f"{stem} 1.txt"
     last = files[-1]
@@ -477,6 +499,13 @@ def _followed(path: Path | str) -> Path:
     if os.name == "nt":
         text = _LONG_UNC + text[2:] if text.startswith("\\\\") else _LONG + text
     return Path(_plain(os.path.realpath(text)))
+
+
+def _real_key(path: Path | str) -> str:
+    """Where `path` really is, as Windows compares paths (without case), at any length: two paths with the
+    same key are one file or folder (vv_long_paths.real_key, kept here: this module imports only the
+    standard library).  OSError or ValueError when it cannot be resolved."""
+    return os.path.normcase(str(_followed(path)))
 
 
 def place_in(folder: Path, path: Path) -> Path:
