@@ -15,12 +15,12 @@ from __future__ import annotations
 
 import os
 import shutil
-import stat as _stat
 from pathlib import Path
 from typing import Callable, Iterator
 
 from patcher_files import long_path as extended   # `path` in the extended-length form   # noqa: F401
 from patcher_files import plain_path as plain     # ...and without its prefix                # noqa: F401
+from vv_recycle import is_link                    # a symbolic link or junction, never entered   # noqa: F401
 
 LIMIT = 259                       # the longest path Windows takes without long paths turned on
 
@@ -64,17 +64,6 @@ def mtime(path: os.PathLike | str) -> float:
     return stat(path).st_mtime
 
 
-def is_link(entry_path: os.PathLike | str) -> bool:
-    """A symbolic link or junction (never followed)."""
-    try:
-        st = lstat(entry_path)
-    except OSError:
-        return False
-    if _stat.S_ISLNK(st.st_mode):
-        return True
-    return getattr(st, "st_reparse_tag", 0) == 0xA0000003      # IO_REPARSE_TAG_MOUNT_POINT
-
-
 def walk(root: os.PathLike | str, *, skip: Callable[[Path], bool] | None = None,
          errors: list[str] | None = None, link: Callable[[Path], bool] | None = None) -> Iterator[Path]:
     """Every file under `root`, at any depth and length, as an ordinary path under `root` as given;
@@ -97,8 +86,7 @@ def walk(root: os.PathLike | str, *, skip: Callable[[Path], bool] | None = None,
         for entry in entries:
             here = shown / entry.name
             try:
-                linked = entry.is_symlink() or getattr(entry.stat(follow_symlinks=False), "st_reparse_tag", 0) \
-                    == 0xA0000003
+                linked = is_link(entry)
                 folder_entry = entry.is_dir(follow_symlinks=False)
             except OSError as exc:
                 if errors is None:
@@ -117,6 +105,35 @@ def walk(root: os.PathLike | str, *, skip: Callable[[Path], bool] | None = None,
     if not os.path.isdir(base):
         return
     yield from listed(base, root)
+
+
+def folders(root: os.PathLike | str) -> list[Path]:
+    """Every folder under `root` (not `root` itself), at any depth and length, deepest first, as ordinary paths
+    under `root` as given: for removing the folders a copy, move or delete has emptied.  A link or junction is
+    never entered or listed -- os.walk and Path.rglob enter a junction, and would empty (or loop through) a
+    folder outside `root`.  A folder that cannot be listed is passed by (its own removal fails later anyway)."""
+    root = Path(root)
+    found: list[Path] = []
+
+    def listed(folder: str, shown: Path) -> None:
+        try:
+            with os.scandir(folder) as scan:
+                entries = list(scan)
+        except OSError:
+            return
+        for entry in entries:
+            try:
+                if is_link(entry) or not entry.is_dir(follow_symlinks=False):
+                    continue
+            except OSError:
+                continue
+            found.append(shown / entry.name)
+            listed(os.path.join(folder, entry.name), shown / entry.name)
+
+    base = os.fspath(extended(root))
+    if os.path.isdir(base) and not is_link(root):
+        listed(base, root)
+    return sorted(found, key=lambda p: -len(p.parts))
 
 
 def makedirs(path: os.PathLike | str) -> None:

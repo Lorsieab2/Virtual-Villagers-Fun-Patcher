@@ -341,9 +341,11 @@ def _remove_empty(folders: list[Path]) -> None:
     for root in folders:
         if not lp.is_dir(root) or vv_save_backup._is_link(root):
             continue
-        for dirpath, _dirs, _files in sorted(os.walk(lp.extended(root)), key=lambda w: -len(w[0])):
+        # Never through a link (lp.folders): os.walk enters a junction, and would remove the empty folders of
+        # the tree it points to -- or loop.
+        for sub in lp.folders(root) + [root]:
             try:
-                os.rmdir(dirpath)                        # only an empty folder: anything left in it stays
+                os.rmdir(lp.extended(sub))               # only an empty folder: anything left in it stays
             except OSError:
                 pass
 
@@ -361,15 +363,11 @@ def warm_recycle_bin(folder: Path) -> None:
     vv_recycle.prepare_recycle_bin(folder)
 
 
-def _linked(entry: os.DirEntry) -> bool:
-    return entry.is_symlink() or getattr(entry.stat(follow_symlinks=False), "st_reparse_tag", 0) == 0xA0000003
-
-
 def _holds_no_file(folder: Path) -> bool:
     """An empty folder (or only empty folders in it), no link anywhere."""
     with os.scandir(lp.extended(folder)) as scan:
         for entry in scan:
-            if _linked(entry) or not entry.is_dir(follow_symlinks=False) \
+            if vv_recycle.is_link(entry) or not entry.is_dir(follow_symlinks=False) \
                     or not _holds_no_file(folder / entry.name):
                 return False
     return True
@@ -417,7 +415,7 @@ def _recycle_items(root: Path | None, files: list[Path]) -> list[tuple[Path, lis
         for entry in entries:                    # every entry, so each folder inside is judged too
             here = folder + os.sep + entry.name
             try:
-                if _linked(entry):
+                if vv_recycle.is_link(entry):
                     ok = False
                 elif entry.is_dir(follow_symlinks=False):
                     if here.casefold() in ancestors:

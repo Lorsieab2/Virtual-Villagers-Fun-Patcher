@@ -175,7 +175,7 @@ def slot_everything(game: rename.GameSaves, folder: Path, slot: int) -> list[Pat
     except OSError:
         entries = []
     for entry in entries:
-        if not entry.is_file():
+        if not entry.is_file() or vv_save_backup._is_link(entry):
             continue
         legacy = cs._LEGACY_TOP.match(entry.name)
         top = cs._TOP_STATISTICS.match(entry.name)
@@ -732,8 +732,9 @@ def _remove_empty_folders(plan: Plan, done: _Done) -> None:
         root = plan.folder / top / f"Save {plan.source}"
         if not lp.is_dir(root) or vv_save_backup._is_link(root):
             continue
-        folders = [Path(dirpath) for dirpath, _dirs, _files in os.walk(root)]
-        for sub in sorted(folders, key=lambda p: -len(p.parts)):
+        # Never through a link (lp.folders): os.walk enters a junction, and would remove the empty folders of
+        # the tree it points to -- or loop.
+        for sub in lp.folders(root) + [root]:
             try:
                 if not any(sub.iterdir()):
                     sub.rmdir()

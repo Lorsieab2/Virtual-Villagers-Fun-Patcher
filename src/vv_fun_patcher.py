@@ -20,9 +20,11 @@ from typing import Any
 
 import package_hd_art
 import patcher_files
+import vv_long_paths
 import vv_village_scores
 from picture_kit import styles as picture_styles
 from transparency import write_transparency_artifacts
+from vv_recycle import is_link
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE_TEXT_DIGEST_ALGORITHM = "vvfp.source-text.v1"
@@ -11204,6 +11206,12 @@ def _log_data(
     }
 
 
+def _linked_names(folder: str, names: list[str]) -> set[str]:
+    """shutil.copytree's ignore: the names in `folder` that are links (a junction or symbolic link), never
+    copied or entered."""
+    return {name for name in names if is_link(os.path.join(folder, name))}
+
+
 def _copy_game_folder_direct(
     source_folder: Path,
     destination: Path,
@@ -11237,7 +11245,10 @@ def _copy_game_folder_direct(
     if existed and not overwrite:
         raise PatcherError(f"Modified game folder already exists: {destination}")
     # Copied and checked through long_path: a file deep in the copy (the
-    # player's own, or a patcher log) never fails for its length.
+    # player's own, or a patcher log) never fails for its length.  A link in
+    # the game folder (a junction or symbolic link, vv_recycle.is_link) is
+    # neither copied nor copied through: copytree and rglob enter a junction,
+    # which would copy a tree from outside the folder, or loop forever.
     long_source = patcher_files.long_path(source_folder)
     long_destination = patcher_files.long_path(destination)
     try:
@@ -11247,8 +11258,9 @@ def _copy_game_folder_direct(
             long_destination,
             copy_function=shutil.copy2,
             dirs_exist_ok=overwrite,
+            ignore=_linked_names,
         )
-        for source_path in long_source.rglob("*"):
+        for source_path in vv_long_paths.walk(long_source):
             if not source_path.is_file():
                 continue
             copied_path = long_destination / source_path.relative_to(long_source)
@@ -15022,7 +15034,8 @@ def _game_opened_relatives(
     if source_folder is not None:
         long_source = patcher_files.long_path(source_folder)
         if long_source.is_dir():
-            for path in long_source.rglob("*"):
+            # As _copy_game_folder_direct copies it: never into or through a link.
+            for path in vv_long_paths.walk(long_source, errors=[]):
                 if not path.is_file():
                     continue
                 relative = path.relative_to(long_source)
