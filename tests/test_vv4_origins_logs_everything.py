@@ -73,7 +73,9 @@ WINDOW_APIS = {"GetDlgItem": (0x2222, 8), "ShowWindow": (1, 8), "SetDlgItemTextA
                "SelectObject": (0, 8), "GetSystemMetrics": (0, 4), "MonitorFromWindow": (0, 8),
                "GetMonitorInfoW": (0, 8), "GetWindowLongW": (0, 8), "SetWindowLongW": (0, 12), "SetPropW": (1, 12),
                "GetPropW": (0, 8), "RemovePropW": (0, 8), "IsWindowUnicode": (0, 4), "GetScrollInfo": (0, 12),
-               "SetScrollInfo": (0, 16)}
+               "SetScrollInfo": (0, 16),
+               # Both scroll bars on the menu (native/shared/scroll_both.h).
+               "ShowScrollBar": (1, 12), "RegisterWindowMessageW": (0, 4), "PostMessageW": (1, 16)}
 
 
 def f32(value: float) -> int:
