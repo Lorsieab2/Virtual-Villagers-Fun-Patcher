@@ -1,6 +1,7 @@
 """The public translations/ folder on GitHub (the owner, 2026-11-02): its layout and file names, its README, the
-VirusTotal scan every submission goes through, the pull request checks and the manifest they write, the release
-leaving (TEST) files out, and the patcher's Download from GitHub....
+VirusTotal scan every file goes through (before the issue form's file is kept, and after a pull request's merge),
+the pull request checks, the manifest, the release leaving (TEST) files out, and the patcher's Download from
+GitHub.... tests/test_translation_pr_comment.py pins the pull request workflows' safety.
 
 VirusTotal and GitHub are mocked: nothing here reaches the network, and no file reaches a real Recycle Bin.
 """
@@ -418,11 +419,29 @@ class ShapeTests(unittest.TestCase):
         subs.fetch_pr("o/r", 7, "token", temp, api=steady)
         self.assertEqual((temp / "head.txt").read_text(encoding="utf-8"), "3" * 40)
         workflow = (ROOT / ".github" / "workflows" / "translation-pr.yml").read_text(encoding="utf-8")
-        # validate and accept both re-read the files at the commit the scan read.
-        self.assertEqual(workflow.count("EXPECTED_HEAD: ${{ needs.scan.outputs.head }}"), 2)
-        self.assertIn('[ "$SCANNED" != "$VALIDATED" ]', workflow)
-        self.assertIn("CHECKED: ${{ needs.scan.outputs.head }}", workflow)
+        # One job reads the files once; its result names the commit, which the commenter compares with the run's.
+        self.assertEqual(workflow.count("run: python -I scripts/translation_submissions.py fetch-pr"), 1)
+        self.assertIn("PR_HEAD: ${{ github.event.pull_request.head.sha }}", workflow)
         self.assertNotIn("gh pr merge", workflow)
+
+    def test_the_shape_check_needs_no_virustotal(self) -> None:
+        """translation-pr.yml has no secrets: its shape check is check_shape alone, and refuses a removed
+        maintainer file too."""
+        temp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, temp, True)
+        (temp / "a.bin").write_bytes(DATA)
+        good = {"path": "translations/vv3/fr.tsv", "status": "added", "local": str(temp / "a.bin")}
+        ok, text = subs.shape([good, {"path": "translations/vv1/de.tsv", "status": "removed", "local": ""}])
+        self.assertTrue(ok, text)
+        self.assertIn("### File check", text)
+        for bad in ({"path": "translations/vv3/fr.exe", "status": "added", "local": str(temp / "a.bin")},
+                    {"path": "translations/manifest.json", "status": "removed", "local": ""},
+                    {"path": "(outside translations/)", "status": "refused", "local": "",
+                     "error": "this pull request also changes files outside translations/"}):
+            with self.subTest(path=bad["path"]):
+                ok, text = subs.shape([good, bad])
+                self.assertFalse(ok)
+                self.assertIn("- ", text)
 
     def test_scan_refuses_the_shape_before_virustotal(self) -> None:
         temp = Path(tempfile.mkdtemp())
@@ -472,6 +491,15 @@ class ActionScriptTests(unittest.TestCase):
         self.assertIn("NOT SCANNED", report)
         self.assertIn("VT_API_KEY", report)
 
+    def test_the_shape_step_accepts_a_good_file_without_a_key(self) -> None:
+        done = self.run_script("shape")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertIn("### File check", (self.work / "shape.md").read_text(encoding="utf-8"))
+        entries = json.loads((self.work / "files.json").read_text())
+        entries[0]["path"] = "translations/README.md"
+        (self.work / "files.json").write_text(json.dumps(entries), encoding="utf-8")
+        self.assertEqual(self.run_script("shape").returncode, 1)
+
     def test_a_file_named_for_another_code_is_refused(self) -> None:
         entries = json.loads((self.work / "files.json").read_text())
         entries[0]["path"] = "translations/vv3/de.tsv"
@@ -479,42 +507,8 @@ class ActionScriptTests(unittest.TestCase):
         self.assertFalse(ok)
 
 
-class StageTests(unittest.TestCase):
-    """translation-pr.yml's accept job: the checked files put in the default branch's checkout, as data, only so
-    `record` can regenerate the manifest; nothing outside translations/vv<N>/<name>.tsv is ever written."""
-
-    def setUp(self) -> None:
-        self.root = Path(tempfile.mkdtemp(prefix="vvfp-stage-"))
-        self.addCleanup(shutil.rmtree, self.root, True)
-        self.local = self.root / "work" / "0.bin"
-        self.local.parent.mkdir(parents=True)
-        self.local.write_bytes(DATA)
-
-    def test_checked_files_are_written_and_removed_ones_deleted(self) -> None:
-        old = self.root / "translations" / "vv1" / "de.tsv"
-        old.parent.mkdir(parents=True)
-        old.write_bytes(b"old")
-        staged = subs.stage([{"path": "translations/vv3/fr.tsv", "status": "added", "local": str(self.local)},
-                             {"path": "translations/vv1/de.tsv", "status": "removed", "local": ""}], self.root)
-        self.assertEqual(staged, ["translations/vv3/fr.tsv", "translations/vv1/de.tsv"])
-        self.assertEqual((self.root / "translations" / "vv3" / "fr.tsv").read_bytes(), DATA)
-        self.assertFalse(old.exists())
-
-    def test_a_renamed_file_loses_its_old_path(self) -> None:
-        """Codex, #1029: a rename deletes the old path in the staged folder, as the merge will, so the manifest made
-        from it lists only the new path; an old path that is not a translation file refuses the whole stage."""
-        old = self.root / "translations" / "vv3" / "fr.tsv"
-        old.parent.mkdir(parents=True)
-        old.write_bytes(b"old")
-        staged = subs.stage([{"path": "translations/vv3/fr-ana.tsv", "status": "renamed", "local": str(self.local),
-                              "previous": "translations/vv3/fr.tsv"}], self.root)
-        self.assertEqual(staged, ["translations/vv3/fr.tsv", "translations/vv3/fr-ana.tsv"])
-        self.assertFalse(old.exists())
-        self.assertEqual((self.root / "translations" / "vv3" / "fr-ana.tsv").read_bytes(), DATA)
-        with self.assertRaises(ValueError):
-            subs.stage([{"path": "translations/vv3/de.tsv", "status": "renamed", "local": str(self.local),
-                         "previous": "translations/manifest.json"}], self.root)
-        self.assertFalse((self.root / "translations" / "vv3" / "de.tsv").exists())
+class RenameTests(unittest.TestCase):
+    """Codex, #1029: a renamed translation keeps its old path, which must be a translation file path too."""
 
     def test_fetch_keeps_a_renamed_files_old_path_and_refuses_a_bad_one(self) -> None:
         temp = Path(tempfile.mkdtemp())
@@ -540,24 +534,9 @@ class StageTests(unittest.TestCase):
         self.assertNotIn("error", listed[0])
         self.assertIn("not a", listed[1]["error"])
         self.assertNotIn("vv_fun_patcher", json.dumps(listed))               # the bad old path is never echoed
-        with self.assertRaises(ValueError):
-            subs.stage(listed, self.root)
-        self.assertFalse((self.root / "translations").exists())
-
-    def test_any_other_path_refuses_the_whole_stage_before_a_file_is_written(self) -> None:
-        for bad in ("translations/manifest.json", "translations/README.md", "translations/vv3/../../x.tsv",
-                    ".github/workflows/x.yml", "translations/vv6/fr.tsv", "translations/vv3/FR.tsv"):
-            with self.subTest(path=bad):
-                with self.assertRaises(ValueError):
-                    subs.stage([{"path": "translations/vv3/fr.tsv", "status": "added", "local": str(self.local)},
-                                {"path": bad, "status": "removed", "local": ""}], self.root)
-                self.assertFalse((self.root / "translations").exists())
-        with self.assertRaises(ValueError):
-            subs.stage([{"path": "translations/vv3/fr.tsv", "status": "added", "local": "",
-                         "error": "larger than 2 MB"}], self.root)
-        with self.assertRaises(ValueError):
-            subs.stage([{"path": "(outside translations/)", "status": "refused", "local": ""}], self.root)
-        self.assertFalse((self.root / "translations").exists())
+        ok, text = subs.shape(listed)
+        self.assertFalse(ok)
+        self.assertNotIn("vv_fun_patcher", text)
 
 
 class RecordTests(unittest.TestCase):
@@ -638,17 +617,17 @@ class WorkflowTests(unittest.TestCase):
     def test_the_pull_request_workflow_never_runs_the_pull_requests_code(self) -> None:
         text = (ROOT / ".github" / "workflows" / "translation-pr.yml").read_text(encoding="utf-8")
         body = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
-        self.assertIn("pull_request_target", body)
-        self.assertNotIn("pull_request.head", body)
+        self.assertIn("  pull_request:\n", body)
+        self.assertNotIn("pull_request_target", body)
         self.assertNotIn("github.head_ref", body)
         for ref in re.findall(r"ref: (.+)", body):
             self.assertEqual(ref.strip(), "${{ github.event.repository.default_branch }}")
         for run in re.findall(r"run: (.*)", body):
             self.assertNotIn("${{", run)
-        permissions = set(re.findall(r"^\s+(\w[\w-]*): write$", body, re.M))
-        self.assertTrue(permissions <= {"contents", "pull-requests", "issues"}, permissions)
-        self.assertIn("needs: scan", body)
-        self.assertIn("VT_API_KEY: ${{ secrets.VT_API_KEY }}", body)
+        self.assertNotRegex(body, r": write$")
+        # The scan moved after the merge: a pull request's checks get no secrets.
+        self.assertNotIn("VT_API_KEY", body)
+        self.assertNotIn("secrets.", body)
         for name in ("translation-record.yml", "accept-translation.yml"):
             other = (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
             self.assertIn("VT_API_KEY: ${{ secrets.VT_API_KEY }}", other)
@@ -664,32 +643,32 @@ class WorkflowTests(unittest.TestCase):
         """The branch ruleset covers every branch (creation, update, deletion, pull request) and github-actions is
         not in its bypass list, so the bots push nothing, merge nothing and open nothing: they comment and keep
         what the maintainer needs as a run download (actions/upload-artifact)."""
-        for name in ("accept-translation.yml", "translation-pr.yml"):
+        for name in ("accept-translation.yml", "translation-pr.yml", "translation-pr-comment.yml"):
             with self.subTest(workflow=name):
                 body = self._without_comments(name)
                 for forbidden in ("git push", "git commit", "gh pr merge", "gh pr create"):
                     self.assertNotIn(forbidden, body)
                 self.assertNotRegex(body, r"contents:\s*write")
-                self.assertRegex(body, r"uses: actions/upload-artifact@")
+                self.assertRegex(body, r"uses: actions/(?:upload|download)-artifact@")
                 # Every checkout keeps no credentials.
                 self.assertEqual(len(re.findall(r"uses: actions/checkout@", body)),
                                  body.count("persist-credentials: false"))
 
-    def test_the_label_on_a_pull_request_comments_and_keeps_the_manifest(self) -> None:
+    def test_the_label_is_for_issues_only(self) -> None:
+        """A pull request is accepted by merging; the accept-translation label starts accept-translation.yml on an
+        issue only. translation-pr.yml has no label path (a pull request's run has no key to scan with)."""
         body = self._without_comments("translation-pr.yml")
-        accept = body[body.index("\n  accept:\n"):]
-        self.assertIn("name: translation-manifest", accept)
-        self.assertIn("path: translations/manifest.json", accept)
-        self.assertIn("run: python -I scripts/translation_submissions.py stage", accept)
-        self.assertLess(accept.index("translation_submissions.py stage"), accept.index("translation_submissions.py record"))
-        self.assertLess(accept.index("translation_submissions.py fetch-pr"), accept.index("translation_submissions.py stage"))
-        self.assertIn("a maintainer can merge this pull request", accept)
-        self.assertIn("translation-record will flag the manifest as out of date", accept)
-        self.assertIn("gh pr comment", accept)
-        self.assertIn("--remove-label accept-translation", accept)
-        permissions = re.search(r"    permissions:\n((?:      .*\n)+)", accept).group(1)
-        self.assertEqual(dict(line.strip().split(": ") for line in permissions.splitlines()),
-                         {"contents": "read", "pull-requests": "write", "issues": "write"})
+        self.assertNotIn("labeled", body)
+        self.assertNotIn("accept-translation", body)
+        self.assertNotIn("\n  accept:\n", body)
+        issue = self._without_comments("accept-translation.yml")
+        self.assertIn("types: [labeled]", issue)
+        self.assertIn("github.event.issue.pull_request == null", issue)
+        guide = " ".join((ROOT / "docs" / "translations-for-maintainers.md").read_text(encoding="utf-8").split())
+        self.assertIn("The label does nothing on a pull request", guide)
+        self.assertIn("`accept-translation` acts on issues only", guide)
+        self.assertIn("`translation-pr.yml` no longer uses `pull_request_target`", guide)
+        self.assertIn("translation-pr-comment", guide)
 
     def test_the_record_workflow_pushes_nothing_and_fails_when_the_manifest_is_stale(self) -> None:
         # The branch ruleset refuses the workflow's own pushes (GH013), so translation-record.yml only checks:
