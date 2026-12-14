@@ -1993,6 +1993,18 @@ REPAIRS_FOLDERS = ("Repairs", layout.REPAIRS_LOGS)     # "Repairs Made"; "Repair
 # The patcher's own reports in the Logs folders, never a log any reader takes records from: the read-only
 # reconciliation's report (src/vv_reconcile.py), rewritten at every check.
 REPORT_FOLDERS = ("Reconciliation",)
+BACKUPS = "Backups"        # the whole-folder backups in the save folder (src/vv_save_backup.py BACKUPS_FOLDER)
+
+
+def save_content(game_dir: Path) -> list[Path]:
+    """The folders of the save folder that hold no log, only files a log edit must never reach: the older layout's
+    Data, each save's own "Virtual Villagers Fun Patcher\\Save <S>\\Data" (every Copies Made Before Repairs
+    folder, its Copies Index.txt too, is inside one of these), the Backups and the Family Trees
+    (src/vv_save_layout.py)."""
+    game_dir = Path(game_dir)
+    return ([game_dir / layout.DATA]
+            + [game_dir / layout.save_root(s) / layout.SAVE_DATA for s in layout.SLOTS]
+            + [game_dir / BACKUPS, game_dir / layout.TREES])
 
 
 def log_roots(game_dir: Path) -> list[Path]:
@@ -2004,6 +2016,10 @@ def log_roots(game_dir: Path) -> list[Path]:
     the Backups' copies, other folders, a whole drive -- would be read as a log, and rewritten by the repairs and
     renames that edit every log.
 
+    Nor one that, links followed, holds a folder of save content (save_content) or is inside one: Save 2's Logs
+    folder a junction to "Virtual Villagers Fun Patcher\\Save 1", say, would reach Save 1's Data, and its Copies
+    Index.txt would be read as a log and rewritten in the same way.
+
     A root that is, links followed, an earlier root or a folder inside one ("VVFP Logs" a junction to the Logs
     folder) is left out too: its logs would be listed twice, and a repair or rename would edit each of them twice
     from one reading.  The earlier root wins because this order is the one the logs are read in as one history (the
@@ -2013,9 +2029,14 @@ def log_roots(game_dir: Path) -> list[Path]:
     game_dir = Path(game_dir)
     roots = ([game_dir / top for top in LOG_FOLDERS]
              + [game_dir / layout.save_root(s) / layout.SAVE_LOGS for s in layout.SLOTS])
+    content = save_content(game_dir)
     kept: list[Path] = []
     for root in roots:
-        if not lp.holds(root, game_dir) and not any(lp.holds(earlier, root) for earlier in kept):
+        # Both ways: a root holding a Data folder (a junction to another save's folder) or inside one (a junction to
+        # a Copies Made Before Repairs folder) would reach files that are not logs.
+        if lp.holds(root, game_dir) or any(lp.holds(root, folder) or lp.holds(folder, root) for folder in content):
+            continue
+        if not any(lp.holds(earlier, root) for earlier in kept):
             kept.append(root)
     return kept
 
