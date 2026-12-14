@@ -677,11 +677,11 @@ class RecordTests(unittest.TestCase):
         self.assertTrue(any("flagged" in p for p in problems))
         written = json.loads((root / "translations" / "manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(written["files"], manifest["files"])
-        # Unchanged files are not scanned again.
+        # Every file is scanned again, unchanged ones too: the manifest never vouches for itself.
         calls = []
         subs.record(root, scanner=lambda d, n: calls.append(n) or scanner(d, n), now=now,
                     last_change=lambda r, root: "")
-        self.assertEqual(calls, ["de.tsv"])
+        self.assertEqual(calls, ["fr.tsv", "de.tsv", "fr.tsv"])
 
     def test_a_manifest_regenerated_before_the_merge_is_current_after_it(self) -> None:
         """The accept workflows push nothing: they regenerate the manifest with the checked file not yet
@@ -700,7 +700,7 @@ class RecordTests(unittest.TestCase):
         calls = []
         subs.record(root, scanner=lambda d, n: calls.append(n) or clean(d, n), now=after,
                     last_change=lambda r, root: "2026-12-04T10:00:00+00:00")
-        self.assertEqual(calls, [])
+        self.assertEqual(calls, ["fr.tsv"])                 # scanned again, and clean again: nothing changes
         self.assertEqual((root / "translations" / "manifest.json").read_text(encoding="utf-8"), text)
         # Changed bytes are a new entry, dated by their commit.
         make_file(root / "translations" / "vv3" / "fr.tsv", translator="Zoé")

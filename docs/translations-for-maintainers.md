@@ -102,12 +102,13 @@ not the one listed.** After merging, commit the manifest through a pull request 
 recorded keeps its recorded date, so a manifest regenerated before the merge is still current after it
 (unless other translations changed in between).
 
-`translation-record.yml` runs after every merge into the default branch and pushes nothing either: it scans the
-folder's files again where needed (every file whose SHA-256 is not already recorded clean), regenerates the
-manifest, and **flags it as out of date** (fails) until the regenerated one is committed, keeping it as that
-run's `translation-manifest` download. A file you merge that is flagged, or could not be scanned, is left out of
-the manifest (the run names it), so Download from GitHub... never offers it. Delete a flagged file before
-the next release: the release build collects every `.tsv` here and does not read the manifest. You can
+`translation-record.yml` runs after every merge into the default branch and pushes nothing either: it scans every
+file in the folder again (VirusTotal looks each one up by its SHA-256, so a known file costs one lookup), even
+one the committed manifest already lists clean, so a merged manifest can never vouch for a file by itself; it
+regenerates the manifest, and **flags it as out of date** (fails) until the regenerated one is committed, keeping
+it as that run's `translation-manifest` download. A file you merge that is flagged, or could not be scanned, is
+left out of the manifest (the run names it), so Download from GitHub... never offers it. Delete a flagged file
+before the next release: the release build collects every `.tsv` here and does not read the manifest. You can
 also run `VT_API_KEY=<key> python -I scripts/translation_submissions.py record` in a full clone and commit the
 result, or start the workflow by hand (Actions, translation-record, Run workflow).
 
@@ -121,16 +122,16 @@ GitHub now refuses it on public repositories by default (every run from December
   `run:` script except through environment variables. GitHub runs it as the pull request has it, so a pull
   request that also changes the workflow or the scripts could make its run say anything: nothing it does can
   write, and its result is shown only for a pull request that changes `translations/` alone.
-- `translation-pr-comment.yml` runs as it is on the default branch, with `pull-requests: write` as its only
-  write permission (plus reading `actions` for the download and `contents` for its own checkout). It never
-  checks out or runs anything of the pull request. It downloads the result into the runner's temporary
-  folder (not the checkout), and `scripts/translation_pr_comment.py` reads it as data: one small JSON file,
-  every field checked; the pull request number must be one GitHub lists for the run (when it lists any; it
-  does not for a fork), and that pull request's head commit, read from the API, must be the run's head commit
-  (otherwise nothing is commented); the comment is one of a fixed set of messages, and the report
-  is shown only in a code block (cleaned, at most 20,000 characters), so it cannot mention anyone or add links.
-  It reads the pull request's changed files from the API itself and shows no result for one that changes
-  anything outside `translations/`.
+- `translation-pr-comment.yml` runs as it is on the default branch, with `pull-requests: write` as its only write
+  permission (plus reading `actions` for the download and `contents` for its own checkout). It never checks out
+  or runs anything of the pull request. It downloads the result into the runner's temporary folder (not the
+  checkout), and `scripts/translation_pr_comment.py` reads it as data: one small JSON file, every field checked;
+  the pull request number must be one GitHub lists for the run (when it lists any; it does not for a fork), and
+  that pull request's head commit, read from the API, must be the run's head commit, and its base the
+  repository's default branch (otherwise nothing is commented); the comment is one of a fixed set of messages,
+  and the report is shown only in a code block (cleaned, at most 20,000 characters), so it cannot mention anyone
+  or add links. It reads the pull request's changed files from the API itself and shows no result for one that
+  changes anything outside `translations/`.
 
 Files whose `@language` or `@translator` starts with `(TEST)` are test files: they stay here (and can be
 downloaded), and `scripts/build_release.py` keeps them out of every release. Every other accepted file ships

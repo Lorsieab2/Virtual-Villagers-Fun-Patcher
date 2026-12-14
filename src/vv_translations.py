@@ -480,14 +480,45 @@ def legacy_dir(game) -> Path:
 
 
 TRANSLATION_SUFFIXES = (".tsv", ".txt")
-CODE_RE = re.compile(r"^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$")
+# \Z, not $: "$" also matches before a final newline, so "fr\n" would pass.  Callers use fullmatch.
+CODE_RE = re.compile(r"^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*\Z")
+
+# Windows device names (the same idea as package_hd_art._DEVICES): a file called "aux.tsv" or "con" cannot be
+# made or opened on Windows.
+WINDOWS_DEVICES = frozenset({"con", "prn", "aux", "nul", "conin$", "conout$"}
+                            | {f"{d}{i}" for d in ("com", "lpt") for i in range(10)})
+
+
+def windows_reserved(name: str) -> bool:
+    """True when the file name `name` (or the last part of a "/" path) starts with a Windows device name: the
+    part before its first "." or "-", in any case ("aux", "AUX.tsv", "aux-x.tsv", "com1-ana.tsv").  The one
+    rule for every translation file name the patcher or the repository's workflows accept."""
+    leaf = str(name).replace("\\", "/").rsplit("/", 1)[-1]
+    return re.split(r"[.-]", leaf, maxsplit=1)[0].rstrip(" ").casefold() in WINDOWS_DEVICES
+
+
+_MARKDOWN_SPECIALS = re.compile(r"([\\`|\[\]<>*_#])")
+
+
+def report_text(text) -> str:
+    """Untrusted text (a submitted file's name, or a reason that quotes one) made safe to print in a workflow's
+    log and to put in markdown (a report, a step summary): markdown's special characters escaped; control and
+    format characters, line and paragraph separators shown as \\xNN / \\uNNNN, so no new line can start; "::"
+    broken so it cannot start a workflow command; and "%" before two hex digits written "%25", so a workflow
+    command never decodes it into a line break.  The one helper for every such name."""
+    import unicodedata  # noqa: PLC0415
+    text = _MARKDOWN_SPECIALS.sub(r"\\\1", str(text))
+    text = "".join((f"\\x{ord(ch):02x}" if ord(ch) < 0x100 else f"\\u{ord(ch):04x}")
+                   if unicodedata.category(ch) in ("Cc", "Cf", "Zl", "Zp") else ch for ch in text)
+    text = re.sub(r":(?=:)", ": ", text)
+    return re.sub(r"%(?=[0-9A-Fa-f]{2})", "%25", text)
 
 
 def installed_name(code: str) -> str:
     """The name a translation gets: "<code>.tsv" in lowercase (the shared spec: "pt-br.tsv"); refused for a code
-    that is not one (it would not be a safe file name)."""
+    that is not one (it would not be a safe file name), or that is a Windows device name ("aux", "con")."""
     code = (code or "").strip()
-    if not CODE_RE.match(code):
+    if not CODE_RE.fullmatch(code) or windows_reserved(code):
         raise fmt.FormatError(f"the @code row must be a language code such as fr or pt-BR, not {code!r}")
     return f"{code.lower()}.tsv"
 
