@@ -342,7 +342,11 @@ PICTURE_HD_LABEL = "HD Graphics:"
 PICTURE_HD_CHOICES = ((0, "Disabled"), (2, "2x HD Graphics"), (4, "4x HD Graphics"))
 PICTURE_HD_HELP = ("Draws the game on your graphics card with its art redrawn at 2x or 4x the detail (the same sizes "
                    "on screen, sharper art). Disabled: the original art, with the AI 4K Filter as set above. With HD "
-                   "Graphics on, the filter is used only if HD cannot start. 4x needs about 1 GB of graphics memory. "
+                   "Graphics on, the AI 4K Filter works on top of the HD picture, with its style and Strength (at "
+                   "Strength 0 it is Pixel-Sharp alone, with no filter). Owner's Defaults: 4x HD Graphics with the AI "
+                   "4K Filter at Strength 50. If HD fails, the game uses the AI 4K Filter for the rest of that "
+                   "session. HD keeps all of its art loaded when the graphics card has room for it; otherwise, "
+                   "pictures not drawn lately are let go and loaded again when they are drawn. "
                    "**Use it with Fix Vanilla Bugs** (its full screen mouse fix puts clicks on the right spot of the "
                    "HD picture; without it, clicks in full screen or a bigger window land in the wrong place).")
 
