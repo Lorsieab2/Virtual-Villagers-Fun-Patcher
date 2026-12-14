@@ -530,7 +530,8 @@ class ReleasesLinkTests(unittest.TestCase):
             # The save folder's folder and file names, old and new (the owner, 2026-10-09).
             ("vv_save_layout", set()),
             # Paths of any length (the owner, 2026-11-20), and the copies kept before repairs.
-            ("vv_long_paths", {"patcher_files"}),
+            # ...and the one link test, vv_recycle.is_link (standard library only), so no walk enters a junction.
+            ("vv_long_paths", {"patcher_files", "vv_recycle"}),
             ("vv_repair_copies", {"vv_long_paths", "vv_save_layout"}),
             # Game Mechanics: the slot's save named as every repair tool names it (function-level), and its window.
             ("vv_game_mechanics", {"vv_tribe_rename",

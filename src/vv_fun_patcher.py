@@ -20,6 +20,7 @@ from typing import Any
 
 import package_hd_art
 import patcher_files
+import vv_long_paths
 import vv_village_scores
 from picture_kit import styles as picture_styles
 from transparency import write_transparency_artifacts
@@ -11204,6 +11205,43 @@ def _log_data(
     }
 
 
+def _real_path(path: Path) -> Path:
+    """`path` with every link resolved (realpath on its long form), as an ordinary path."""
+    return Path(patcher_files.plain_path(os.path.realpath(patcher_files.long_path(path))))
+
+
+def _real_folder(path: Path) -> str:
+    """`path` with every link resolved, for a case-insensitive comparison."""
+    return os.path.normcase(os.fspath(_real_path(path))).rstrip("\\/")
+
+
+def _inside_or_same(path: str, folder: str) -> bool:
+    return path == folder or path.startswith(folder + os.sep)
+
+
+def _refuse_looping_links(source_folder: Path) -> None:
+    """The game folder is copied THROUGH its links (a junction or symbolic link is copied as the folder it points
+    to), but never through one that points back at a folder the copy is already inside -- the game folder itself,
+    a folder holding it, or (inside a linked folder) the linked folder or one holding it: copying that would never
+    end.  The links are found without following any (vv_long_paths.links), and each linked folder is checked the
+    same way before it is counted on, so this check cannot loop itself."""
+
+    def check(folder: Path, inside: list[str]) -> None:
+        for link in vv_long_paths.links(folder):
+            target = _real_path(link)
+            real = _real_folder(link)
+            if any(_inside_or_same(place, real) for place in inside + [_real_folder(link.parent)]):
+                raise PatcherError(
+                    f"The game folder could not be copied: {link} is a link (a junction or symbolic link) to "
+                    f"{target}, a folder the copy would already be inside, so the copy would never end. Nothing "
+                    "was copied. Remove that link and patch again (removing a link does not delete what it "
+                    "points to)."
+                )
+            check(target, inside + [real])
+
+    check(Path(source_folder), [_real_folder(Path(source_folder))])
+
+
 def _copy_game_folder_direct(
     source_folder: Path,
     destination: Path,
@@ -11233,6 +11271,8 @@ def _copy_game_folder_direct(
         raise PatcherError(
             "Internal safety check failed: output folder cannot be inside the original game folder"
         )
+    # A link inside the game folder is copied through, but never one back to it.
+    _refuse_looping_links(source_folder)
     existed = destination.exists()
     if existed and not overwrite:
         raise PatcherError(f"Modified game folder already exists: {destination}")
@@ -15077,6 +15117,8 @@ def _game_opened_relatives(
     if source_folder is not None:
         long_source = patcher_files.long_path(source_folder)
         if long_source.is_dir():
+            # As _copy_game_folder_direct copies it: through its links, never one back to it.
+            _refuse_looping_links(source_folder)
             for path in long_source.rglob("*"):
                 if not path.is_file():
                     continue

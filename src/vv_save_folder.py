@@ -25,6 +25,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import patcher_files
+from vv_recycle import is_link   # a junction or symbolic link: never entered or copied through
 
 CHOICE_FILE = "VVFP Save Folder.txt"
 CHOICE_VERSION = 1
@@ -420,8 +421,11 @@ def _digest(path: Path) -> tuple[int, str]:
 
 
 def files_in(folder: Path) -> list[Path]:
-    """Every file under `folder`, relative to it (no junction or link is entered).  A folder inside it that cannot
-    be read raises SwitchError: a switch that silently left its files out would report success without them."""
+    """Every file under `folder`, relative to it.  A link inside it -- a junction or symbolic link, folder or file
+    (vv_recycle.is_link) -- is neither entered nor listed: os.walk enters a junction, which could copy a tree from
+    outside the folder or loop forever.  A cloud placeholder (OneDrive) is not a link and is copied.  A folder
+    inside it that cannot be read raises SwitchError: a switch that silently left its files out would report
+    success without them."""
     base = patcher_files.long_path(folder)
     if not base.is_dir():
         return []
@@ -432,9 +436,10 @@ def files_in(folder: Path) -> list[Path]:
         raise SwitchError(f"Nothing was switched: {where} could not be read ({error.strerror or error}).")
 
     for current, folders, files in os.walk(base, followlinks=False, onerror=unreadable):
-        folders[:] = [name for name in folders if not os.path.islink(os.path.join(current, name))]
+        folders[:] = [name for name in folders if not is_link(os.path.join(current, name))]
         for name in files:
-            found.append(Path(current, name).relative_to(base))
+            if not is_link(os.path.join(current, name)):
+                found.append(Path(current, name).relative_to(base))
     return sorted(found)
 
 
@@ -535,7 +540,7 @@ def inventory(ldw: Path, stem: str, exe: str | os.PathLike[str] | None = None,
     for root in roots:
         backups = patcher_files.long_path(root / BACKUPS)
         try:
-            names = sorted(entry.name for entry in backups.iterdir() if entry.is_dir() and not entry.is_symlink())
+            names = sorted(entry.name for entry in backups.iterdir() if entry.is_dir() and not is_link(entry))
         except (FileNotFoundError, NotADirectoryError):
             continue
         except OSError as exc:
