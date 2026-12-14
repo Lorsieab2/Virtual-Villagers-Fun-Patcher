@@ -206,26 +206,11 @@ def game_exe_name(save_folder: Path) -> str:
 # ---------------------------------------------------------------------------
 
 
-_IO_REPARSE_TAG_MOUNT_POINT = 0xA0000003
-
-
-def _is_link(path: Path) -> bool:
-    """A symbolic link or junction, which the copy never follows.
-
-    A junction is recognised by its reparse tag, which every supported Python
-    reports on Windows (Path.is_junction only exists from Python 3.12). Other
-    reparse points -- OneDrive's cloud files and folders -- are ordinary
-    content and are copied.
-    """
-    # Any length (vv_long_paths): a file deep in an older build's Copies Made Before Repairs can run past 259
-    # characters, where a plain lstat fails (GitHub CI on #769) and a long link would go unseen.
-    try:
-        found = lp.lstat(path)
-    except OSError:
-        return False
-    if stat.S_ISLNK(found.st_mode):
-        return True
-    return getattr(found, "st_reparse_tag", 0) == _IO_REPARSE_TAG_MOUNT_POINT
+# A symbolic link or junction, which the copy never follows: the patcher's one link test (vv_recycle.is_link, as
+# vv_long_paths.is_link), at any length.  Any name-surrogate reparse point is a link; other reparse points --
+# OneDrive's cloud files and folders -- are ordinary content and are copied.  Named here too so a test can stand
+# in for it (the copy looks it up when it runs).
+_is_link = lp.is_link
 
 
 def files_to_back_up(save_folder: Path) -> list[Path]:

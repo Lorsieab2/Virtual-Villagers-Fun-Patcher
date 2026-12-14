@@ -20,6 +20,7 @@ from typing import Any
 
 import package_hd_art
 import patcher_files
+import vv_long_paths
 import vv_village_scores
 from picture_kit import styles as picture_styles
 from transparency import write_transparency_artifacts
@@ -11204,6 +11205,43 @@ def _log_data(
     }
 
 
+def _real_path(path: Path) -> Path:
+    """`path` with every link resolved (realpath on its long form), as an ordinary path."""
+    return Path(patcher_files.plain_path(os.path.realpath(patcher_files.long_path(path))))
+
+
+def _real_folder(path: Path) -> str:
+    """`path` with every link resolved, for a case-insensitive comparison."""
+    return os.path.normcase(os.fspath(_real_path(path))).rstrip("\\/")
+
+
+def _inside_or_same(path: str, folder: str) -> bool:
+    return path == folder or path.startswith(folder + os.sep)
+
+
+def _refuse_looping_links(source_folder: Path) -> None:
+    """The game folder is copied THROUGH its links (a junction or symbolic link is copied as the folder it points
+    to), but never through one that points back at a folder the copy is already inside -- the game folder itself,
+    a folder holding it, or (inside a linked folder) the linked folder or one holding it: copying that would never
+    end.  The links are found without following any (vv_long_paths.links), and each linked folder is checked the
+    same way before it is counted on, so this check cannot loop itself."""
+
+    def check(folder: Path, inside: list[str]) -> None:
+        for link in vv_long_paths.links(folder):
+            target = _real_path(link)
+            real = _real_folder(link)
+            if any(_inside_or_same(place, real) for place in inside + [_real_folder(link.parent)]):
+                raise PatcherError(
+                    f"The game folder could not be copied: {link} is a link (a junction or symbolic link) to "
+                    f"{target}, a folder the copy would already be inside, so the copy would never end. Nothing "
+                    "was copied. Remove that link and patch again (removing a link does not delete what it "
+                    "points to)."
+                )
+            check(target, inside + [real])
+
+    check(Path(source_folder), [_real_folder(Path(source_folder))])
+
+
 def _copy_game_folder_direct(
     source_folder: Path,
     destination: Path,
@@ -11233,6 +11271,8 @@ def _copy_game_folder_direct(
         raise PatcherError(
             "Internal safety check failed: output folder cannot be inside the original game folder"
         )
+    # A link inside the game folder is copied through, but never one back to it.
+    _refuse_looping_links(source_folder)
     existed = destination.exists()
     if existed and not overwrite:
         raise PatcherError(f"Modified game folder already exists: {destination}")
@@ -12161,12 +12201,52 @@ def sharp_picture_hd(game_id: str) -> int:
     return _sharp_picture_hd.get(game_id, 0) if game_id in SHARP_PICTURE_HD_GAMES else 0
 
 
-def sharp_picture_ini_text(game_id: str) -> bytes:
+# The HD art is not in the patcher's own download: GitHub takes no release file of 2 GiB or more, and the art of all
+# five games is over 3 GB (the owner, 2026-12-13: "split per game").  Each game's art is its own zip on the release
+# page, which the player extracts into the patcher's folder: it holds assets/hd_art/<game>/<k>x, where the patcher
+# reads it.  A game in SHARP_PICTURE_HD_ART_BY_SCALE (its 2x and 4x together over the limit) has one zip a scale
+# instead; scripts/build_release.py makes the zips with these names and refuses a zip of 2,000,000,000 bytes or more.
+# The names have no spaces: GitHub turns a space in a release file's name into a dot.
+SHARP_PICTURE_HD_ART_BY_SCALE: frozenset[str] = frozenset()
+SHARP_PICTURE_HD_ART_TITLES = {"vv1": "A New Home", "vv2": "The Lost Children", "vv3": "The Secret City",
+                               "vv4": "The Tree of Life", "vv5": "New Believers"}
+
+
+def sharp_picture_hd_art_zip(game_id: str, scale: int) -> str:
+    """The release file that holds `game_id`'s HD art for `scale` (2 or 4)."""
+    from transparency import PATCHER_VERSION
+    by_scale = f"-{scale}x" if game_id in SHARP_PICTURE_HD_ART_BY_SCALE else ""
+    return f"Virtual-Villagers-Fun-Patcher-{PATCHER_VERSION}-HD-Art-Virtual-Villagers-{game_id[2:]}{by_scale}.zip"
+
+
+def sharp_picture_hd_art_ready(game_id: str, scale: int) -> bool:
+    """Whether the patcher has `game_id`'s HD art for `scale` (its zip extracted into the patcher's folder)."""
+    return (game_id in SHARP_PICTURE_HD_GAMES and scale in (2, 4)
+            and (SHARP_PICTURE_HD_ART / game_id / f"{scale}x" / "listing.json").is_file())
+
+
+def sharp_picture_hd_art_missing_text(game_id: str, scale: int) -> str:
+    """What the patch log and the window say when `game_id`'s HD art for `scale` is not there."""
+    return (f"HD Graphics {scale}x ({SHARP_PICTURE_HD_ART_TITLES.get(game_id, game_id)}): the HD art is not "
+            f"downloaded, so this patch left HD Graphics off for this game; the game shows its own picture, with "
+            f"the AI 4K Filter if it is ticked. To use HD Graphics, download \"{sharp_picture_hd_art_zip(game_id, scale)}\" "
+            f"from the patcher's release page on GitHub, extract it into the patcher's folder (the folder with "
+            f"\"Launch Virtual Villagers Fun Patcher.bat\"), and patch again.")
+
+
+def sharp_picture_hd_in_effect(game_id: str) -> int:
+    """The HD scale a patch writes for `game_id`: the chosen one when its art is there, else 0 (HD off: the game's own
+    picture, with the AI 4K Filter as set -- what the renderer does when HD cannot start)."""
+    hd = sharp_picture_hd(game_id)
+    return hd if hd and sharp_picture_hd_art_ready(game_id, hd) else 0
+
+
+def sharp_picture_ini_text(game_id: str, hd: int | None = None) -> bytes:
     """The "Sharp Picture.ini" written for `game_id`'s build (the picture kit's styles.ini_text): Style=, Stretch= and
-    Strength=, and HDScale= when HD art is on."""
+    Strength=, and HDScale= when HD art is on and its art is there (`hd`: that scale instead, 0 for off)."""
     text = picture_styles.ini_text(sharp_picture_style(game_id), sharp_picture_fit(game_id) == "stretch",
                                    sharp_picture_strength(game_id))
-    hd = sharp_picture_hd(game_id)
+    hd = sharp_picture_hd_in_effect(game_id) if hd is None else hd
     return text + f"HDScale={hd}\r\n".encode("ascii") if hd else text
 
 
@@ -12195,18 +12275,33 @@ def sharp_picture_hd_toned(source: Path, images: Path) -> dict:
 def _copy_sharp_picture_hd_art(files_folder: Path, game_id: str, game_folder: Path) -> None:
     """The HD art for the game's scale into "HD Art/<k>x" (package_hd_art.install: only pictures whose game file is
     the one the art was made from, the skin tone copies' HD art, plus index.txt for the DLL); an older scale's folders
-    are removed."""
-    hd = sharp_picture_hd(game_id)
+    are removed.  HD chosen without its art (its zip not downloaded), or art that cannot be installed (a damaged
+    listing), never fails the patch: HD is left off for the game ("Sharp Picture.ini" without HDScale=, so the game
+    shows its own picture with the AI 4K Filter as set) and the patch log's warnings say why."""
+    chosen = sharp_picture_hd(game_id)
+    hd = sharp_picture_hd_in_effect(game_id)
+    if chosen and not hd:
+        PATCH_WARNINGS.append(sharp_picture_hd_art_missing_text(game_id, chosen))
     for k in (2, 4):
         for old in (files_folder / "HD Art" / f"{k}x", files_folder / "HD Art" / SHARP_PICTURE_HD_TONED.format(k=k)):
             if k != hd and old.is_dir():
                 shutil.rmtree(old)
+    if not hd:
+        return
     source = SHARP_PICTURE_HD_ART / game_id / f"{hd}x"
-    if hd and (source / "listing.json").is_file():
+    try:
         package_hd_art.install(source, game_folder, files_folder / "HD Art" / f"{hd}x",
                                SHARP_PICTURE_HD_PATCHER_ART.get(game_id, {}),
                                derived=sharp_picture_hd_toned(source, game_folder / "Images"),
                                cache=files_folder / "HD Art" / SHARP_PICTURE_HD_TONED.format(k=hd))
+    except Exception as exc:                          # noqa: BLE001 -- never fail a patch over the HD art
+        shutil.rmtree(files_folder / "HD Art" / f"{hd}x", ignore_errors=True)
+        (files_folder / SHARP_PICTURE_INI).write_bytes(sharp_picture_ini_text(game_id, hd=0))
+        PATCH_WARNINGS.append(
+            f"HD Graphics {hd}x ({SHARP_PICTURE_HD_ART_TITLES.get(game_id, game_id)}): the HD art could not be "
+            f"installed ({exc}), so this patch left HD Graphics off for this game; the game shows its own picture, "
+            f"with the AI 4K Filter if it is ticked. Extract \"{sharp_picture_hd_art_zip(game_id, hd)}\" into the "
+            f"patcher's folder again and patch again.")
 
 
 def _write_sharp_picture_choice(output_folder: Path, fun_patches: list[FunPatch]) -> None:
@@ -15022,6 +15117,8 @@ def _game_opened_relatives(
     if source_folder is not None:
         long_source = patcher_files.long_path(source_folder)
         if long_source.is_dir():
+            # As _copy_game_folder_direct copies it: through its links, never one back to it.
+            _refuse_looping_links(source_folder)
             for path in long_source.rglob("*"):
                 if not path.is_file():
                     continue

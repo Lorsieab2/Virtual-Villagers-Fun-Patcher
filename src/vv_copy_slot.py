@@ -885,7 +885,7 @@ def slot_files(game: rename.GameSaves, folder: Path, slot: int) -> list[Path]:
             elif said == slot:
                 out.append(path)
     for entry in sorted(folder.iterdir(), key=lambda p: p.name.casefold()):
-        if not entry.is_file():
+        if not entry.is_file() or vv_save_backup._is_link(entry):
             continue
         match = _LEGACY_TOP.match(entry.name)
         top = _TOP_STATISTICS.match(entry.name)
@@ -1126,7 +1126,8 @@ def _plan_shared_logs(folder: Path, source: int, target: int, headers: set[str],
         and r.parts[1].casefold() == f"save {source}" and "tribe population" in (p.casefold() for p in r.parts)
         for r in relatives)
     try:
-        subs = sorted((p for p in shared.iterdir() if p.is_dir()), key=lambda p: p.name.casefold())
+        subs = sorted((p for p in shared.iterdir() if p.is_dir() and not vv_save_backup._is_link(p)),
+                      key=lambda p: p.name.casefold())
     except OSError:
         return
     for sub in subs:
@@ -1135,7 +1136,8 @@ def _plan_shared_logs(folder: Path, source: int, target: int, headers: set[str],
             continue
         rank = 0 if sub.name.casefold() in _OLDER_NAMES else 1
         try:
-            files = sorted((p for p in sub.iterdir() if p.is_file()), key=lambda p: p.name.casefold())
+            files = sorted((p for p in sub.iterdir() if p.is_file() and not vv_save_backup._is_link(p)),
+                           key=lambda p: p.name.casefold())
         except OSError:
             continue
         for path in files:
@@ -1336,7 +1338,7 @@ def _drop_empty_aside(aside: Path) -> None:
     """A copy rolled back: its set-aside folder, made first, is removed with its Backups-index line when
     nothing is left in it (anything still in it stays, and so does its line)."""
     try:
-        for sub in sorted((p for p in lp.extended(aside).rglob("*") if p.is_dir()), key=lambda p: -len(p.parts)):
+        for sub in lp.folders(lp.extended(aside)):          # never through a link: rglob enters a junction
             if not any(sub.iterdir()):
                 sub.rmdir()
         if not any(lp.extended(aside).iterdir()):

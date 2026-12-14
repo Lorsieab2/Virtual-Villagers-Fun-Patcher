@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import logging
 import os
+import stat
 import threading
 from pathlib import Path
 
@@ -37,6 +38,37 @@ def _long_path(path) -> Path:
     if text.startswith("\\\\"):
         return Path(_LONG_UNC_PREFIX + text[2:])
     return Path(_LONG_PREFIX + text)
+
+
+FILE_ATTRIBUTE_REPARSE_POINT = 0x400
+REPARSE_TAG_NAME_SURROGATE = 0x20000000         # IsReparseTagNameSurrogate: the item stands for another path
+
+
+def is_link(item) -> bool:
+    """Is ``item`` (a path, or an os.DirEntry from a scan) a link: a symbolic link or junction, which no copy, move,
+    backup, delete or listing walk ever enters or copies through?  This is the patcher's ONE link test
+    (vv_long_paths.is_link and vv_save_backup._is_link are this function); it lives here because this module is
+    standard library only, so every module may import it.
+
+    On Windows it is any reparse point whose tag is a name surrogate -- a junction (mount point), a symbolic link,
+    any other item that stands for another path.  Python's own tests miss a junction (os.path.islink,
+    Path.is_symlink) and os.walk and Path.rglob enter one, so a walk could leave the folder or loop forever.  A
+    reparse point that is not a name surrogate -- OneDrive's and other cloud placeholder files and folders -- is
+    the item itself and is copied like any other.  Without those fields (off Windows) it is os.path.islink's
+    answer.  Any length (the extended-length form).  An item that cannot be examined (gone since it was listed)
+    is not a link: there is nothing to follow."""
+    try:
+        if isinstance(item, os.DirEntry):
+            found = item.stat(follow_symlinks=False)
+        else:
+            found = os.lstat(_long_path(item))
+    except OSError:
+        return False
+    attributes = getattr(found, "st_file_attributes", None)
+    tag = getattr(found, "st_reparse_tag", None)
+    if attributes is None or tag is None:
+        return stat.S_ISLNK(found.st_mode)
+    return bool(attributes & FILE_ATTRIBUTE_REPARSE_POINT) and bool(tag & REPARSE_TAG_NAME_SURROGATE)
 
 
 class RecycleBinUnavailable(OSError):
@@ -113,9 +145,7 @@ def _too_long_inside(folder: str) -> bool:
             if below >= room:
                 return True
             try:
-                linked = entry.is_symlink() or getattr(entry.stat(follow_symlinks=False), "st_reparse_tag", 0) \
-                    == 0xA0000003
-                if not linked and entry.is_dir(follow_symlinks=False):
+                if not is_link(entry) and entry.is_dir(follow_symlinks=False):
                     pending.append((entry.path, below))
             except OSError:
                 return True
