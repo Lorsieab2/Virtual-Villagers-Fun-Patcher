@@ -147,6 +147,7 @@ class ParentsRestoreLogs(LinkFolder):
         case = self.village()
         lines = restore.plan(case.folder, trestore.SLOT).lines()
         self.assertTrue(any(line.startswith("Alba Bahati: parents restored") for line in lines), lines)
+        self.assertTrue(any(line.startswith("Fatai Alosaka: parents restored") for line in lines), lines)
         return case, self.listed(case.folder), lines
 
     def test_a_junction_back_to_the_logs_does_not_loop(self) -> None:
@@ -170,8 +171,10 @@ class ParentsRestoreLogs(LinkFolder):
         case = self.village()
         other = case.root / "Other Village" / "Births and Conceptions"
         log = other / "Virtual Villagers 1 Births and Conceptions Log 1.txt"
-        write(log, (trestore.LOG_HEADER + "Birth 1\n  Child: Alba Bahati\n    Sex: Female\n    Head: 4\n"
-                    "    Body: 5\n  Mother: Somebody Else\n    Head: 1\n    Body: 1\n  Father: Nobody Known\n"
+        # A Birth record of that village's own Fatai: read as this one's, it would contradict the copy, and her
+        # parents would not come back.
+        write(log, (trestore.LOG_HEADER + "Birth 1\n  Child: Fatai Alosaka\n    Sex: Female\n    Head: 10\n"
+                    "    Body: 11\n  Mother: Somebody Else\n    Head: 1\n    Body: 1\n  Father: Nobody Known\n"
                     "    Head: 2\n    Body: 2\n\n").encode("latin-1"))
         outside = files(other)
         self.junction(case.folder / LOGS / "Births and Conceptions" / "Other Village", other)
