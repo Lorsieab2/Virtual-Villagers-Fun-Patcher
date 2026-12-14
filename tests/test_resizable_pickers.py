@@ -121,6 +121,8 @@ class RealWindows(unittest.TestCase):
         self.assertIsNotNone(total, out)
         # 11 Story Upgrades dialogs, and the five Origins menus' own
         self.assertGreaterEqual(int(total.group(1)), 11 + 3 * 4 + 2 * 4, out)
+        # and scroll_both.h's focus on the harness's own dialog (tests/test_scroll_both.py)
+        self.assertIn("focus: 12 checks", out)
 
 
 def _cstr(proc, va):

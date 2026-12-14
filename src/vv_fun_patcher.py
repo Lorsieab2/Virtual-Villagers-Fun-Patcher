@@ -1416,10 +1416,10 @@ VV5_TASK9_PATHS = {
 # villager's own colour flags. The believer draw at 0x47279C is stock again,
 # and the flip is closed at both render-function epilogues.
 VV5_TASK9_SOURCE_TEXT_SHA256 = {
-    "manifest": "909716D1CB9F743C9CA657BA27233C6CAB131F66EF20FF71DDA78F9F2C0EFCA5",
-    "map": "8E2FD7526C6FFB50F57AF2537C70501DBC1FF9494632E40247B06BD078DD3528",
+    "manifest": "48352E7C8C08C260E22826BFE8F13B6CB545C7B434BE1697970E49632B2FEC35",
+    "map": "2BE392AFFD29F24E897207F5D5D34686F5B5A8A2FDBFEED37FEB321F8C01C42D",
 }
-VV5_TASK9_DLL_SHA256 = "63817C041610BB768E32541BFB00B6796FE1F677BD330E64EEE8585A74207536"
+VV5_TASK9_DLL_SHA256 = "4F50A1B742500640103070C333822245850330774811B4D2B34BD354FEF0CBAC"
 # Dedicated Details-portrait bighead mask atlas shipped to Images/bigheads_masks.png.
 VV5_TASK9_BIGHEAD_ATLAS_SHA256 = "8E10BE75CBED771DA9F63E8C7DF7A1CA91658A9A4069862D9E4EE53D04FDCB47"
 VV5_TASK9_BIGHEAD_ATLAS_SIZE = 44493
@@ -2501,7 +2501,7 @@ EXPANDED_TIME_WARP_SOURCE_TEXT_SHA256 = {
     # the deeper frozen artifacts; the removed experimental patch modes prevent
     # end-to-end regeneration in the current tree.
     "vv3_builder": "9A193B390E0DF9302F89285463310862A2CEA260D89E869267BE9D1FEB6DDE60",
-    "builder": "472D94C947B928DD0C4F75C65A266300F27DDBA76A5AC2626E3F41F023F9BE53",
+    "builder": "43DBC868FC5394EC2774D56621BC10FB9C54F5100E186409F92C539E102C6BCC",
     "task9_builder": "8DC0E8CE046482DF5991E2FECF0FE201CA79DAE70C82A2987AF14EC03CCD8094",
 }
 EXPANDED_TIME_WARP_ARTIFACT_SHA256 = {
@@ -2514,8 +2514,8 @@ EXPANDED_TIME_WARP_ARTIFACT_SHA256 = {
     # mechanism restored: these artifacts embed the builder's source identity,
     # which changed with it.
     "vv5": {
-        "manifest": "F5EB4B2AF39FA544E22A8DA14E60EB4757F3BE7EA13E03D298DC5118D9BC156F",
-        "map": "266AB422B94A96D820EF102242BDC4BE1B339D26BF487005C9BBB815C5160E5F",
+        "manifest": "B97FF371886B327650C14150C11117EED177475DE5621A64DF1A55247D17EABC",
+        "map": "96204371DD167A7DD5109A1931958A7D864A9BEC7B8AEECC939DF8B7405EA1AE",
     },
 }
 VV5_TASK9_EXPANDED_HOOK = {
@@ -3856,7 +3856,7 @@ def _certified_vv5_task9_record(active_base: dict[str, Any]) -> dict[str, Any]:
         "source": "data/candidates/VVFP VV5 Task9 Origins Icons.dll",
         "destination": "VVFP Origins Icons.dll",
         "sha256": VV5_TASK9_DLL_SHA256,
-        "size": 1916928,
+        "size": 1917440,
     }
     expected_bighead_atlas = {
         "source": "assets/vv5_bighead_masks/bigheads_masks.png",
@@ -4222,7 +4222,7 @@ def _certified_expanded_time_warp_records() -> list[dict[str, Any]]:
         "source": "data/candidates/VVFP VV5 Task9 Origins Icons.dll",
         "destination": "VVFP Origins Icons.dll",
         "sha256": VV5_TASK9_DLL_SHA256,
-        "size": 1916928,
+        "size": 1917440,
     }
     shared_bindings = {
         "builder": "scripts/build_expanded_time_warp.py",
