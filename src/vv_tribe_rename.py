@@ -843,10 +843,11 @@ def plan_data_changes(
             out.append(FileChange(path, original, updated))
     # The Family Tree Maker's saved trees name their tribe ("tribe"), and Last Names re-keys only the
     # trees of the save's tribe (vv_last_names._plan_family_trees): a tree of the old name would stop
-    # following its villagers' renames.  The file keeps its name; only "tribe" changes.
+    # following its villagers' renames.  The file keeps its name; only "tribe" changes.  A tree that is a link
+    # (vv_recycle.is_link) is another file: never edited through it.
     trees = folder / "Virtual Villagers Fun Patcher Family Trees"
     try:
-        tree_files = sorted(p for p in trees.glob("*.vvtree") if p.is_file())
+        tree_files = sorted(p for p in trees.glob("*.vvtree") if p.is_file() and not vv_recycle.is_link(p))
     except OSError:
         tree_files = []
     for path in tree_files:

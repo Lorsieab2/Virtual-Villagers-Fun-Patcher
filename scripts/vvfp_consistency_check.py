@@ -1773,8 +1773,9 @@ def check_rosters(game_dir: Path, slot: int, game: int, roster: list[Villager], 
                                                               "the game at every save)"))
         else:
             rep.add(label, "UNCHECKED", "not a v1 Village Roster")
+    # Never through a link (lp.walk): rglob enters a junction, so a junction loop would list each file over and over.
     aside = sorted(p for root in (game_dir / DATA, game_dir / layout.save_root(slot) / layout.SAVE_DATA)
-                   for p in root.rglob(f"*Save {slot}.dat.previous-village-*"))
+                   for p in lp.walk(root, errors=[]) if p.match(f"*Save {slot}.dat.previous-village-*"))
     for p in aside:
         rep.add(f"{DATA}\\{p.parent.name}", "NOTE",
                 f"{p.name}: set aside as another village's by the old roster match (it may have been this "
@@ -2098,7 +2099,9 @@ def old_words(game_dir: Path, game: int) -> list[OldWords]:
     for root in log_roots(game_dir):
         if not root.is_dir():
             continue
-        for path in sorted(root.rglob("*.txt")):
+        # Never through a link (lp.walk): Repair Saves & Logs rewrites these files (vv_log_tools.fix_log_words), and
+        # rglob enters a junction, so a log outside the save folder would be rewritten, or the walk would loop.
+        for path in sorted(p for p in lp.walk(root, errors=[]) if p.match("*.txt")):
             if not_a_log(game_dir, path):
                 continue
             name = word_key(str(path.relative_to(game_dir)))
