@@ -278,18 +278,18 @@ class TheOrderMatchesItsTwin(unittest.TestCase):
 @emulated
 class TheDraw(unittest.TestCase):
     def test_strict_casting_falls_back_to_the_next_variant(self) -> None:
-        """Personal Expression's first variant needs Healing 50 and Research 50 (nobody has them): the next is
-        queued."""
+        """A village of an elder (60) and a child (8): Oddities' first variant needs an adult villager of 18-54
+        (nobody is one), the later ones a musician and a child: the next is queued."""
         for game in each_game():
             with self.subTest(game=game):
-                run = Living(game)
-                seed = run.ids["living_le_per_01"]
+                run = Living(game, [(0, "m", 60, "Elder", 0, False), (1, "f", 8, "Kid", 0, False)])
+                seed = run.ids["living_le_odd_08"]
                 first = run.pack["seeds"][seed]["first"]
                 run.rolls([0] * 64)                         # the order: pack order
                 order = run.order(seed)
                 self.assertEqual(order[0], first)
                 run.rolls([0] * 64)
-                got = run.arm("living_le_per_01")
+                got = run.arm("living_le_odd_08")
                 self.assertNotEqual(got, first)            # k = 0 cannot be cast ...
                 self.assertIn(got, order[1:])              # ... a later one in the order is queued
                 self.assertNotIn(run.state()["phase"], (IDLE, DONE))
@@ -336,12 +336,22 @@ class Recency(unittest.TestCase):
                 st = run.living_state()                  # six living rows: W = 2
                 self.assertEqual((st["used"], st["armed"], st["left_out"]), (1, 1, 1))
                 # The draw: Personal Expression (row 0) is out; roll 0 is now Celebration and Play's series (row
-                # 1, which nobody can cast here), then the next draw's roll 0 the Art row.
+                # 1), which four adults can cast.
                 run.rolls([0] * 64)
                 armed, trace = run.choose()
                 self.assertTrue(armed)
                 self.assertNotIn(0, trace)
-                self.assertEqual(trace[:2], [1, 2])
+                self.assertEqual(trace, [1])
+                run.idle()
+                st = run.living_state()
+                self.assertEqual((st["used"], st["armed"], st["left_out"]), (2, 2, 2))
+                # Both are out now: roll 0 is the Art row (which nobody can cast here), then the Oddities row.
+                run.rolls([0] * 64)
+                armed, trace = run.choose()
+                self.assertTrue(armed)
+                self.assertNotIn(0, trace)
+                self.assertNotIn(1, trace)
+                self.assertEqual(trace[:2], [2, 3])
 
     def test_the_window_moves_on(self) -> None:
         run = Living("vv4")
@@ -379,25 +389,36 @@ class Moods(unittest.TestCase):
     def test_the_boost_steers_the_draw(self) -> None:
         """After a warm and a serious arm (both left out: W = 2), the series left are Celebration (warm, 1), Art
         (social, 2), Oddities (warm, 1) and the TRA series (serious, 1 -- one of its rows is out): rolls 1 and 2 are
-        both Art, roll 3 Oddities, roll 4 the TRA row left."""
-        run = Living("vv4")
-        run.manifest()
-        for sid in ("living_le_per_01", "living_mc_tra_13"):
-            run.rolls([0] * 64)
-            self.assertGreaterEqual(run.arm(sid), 0)
-            run.idle()
-        for roll in (1, 2):
+        both Art, roll 3 Oddities, roll 4 the TRA row left.  Each roll is drawn from that same state (a draw that
+        arms a row changes the recency window).  Without the boost -- the same two left out, but Art seen once too,
+        so every mood weighs 1 -- roll 2 is Oddities, not Art."""
+
+        def first_tried(roll: int, ring: tuple[str, ...] | None = None) -> int:
+            run = Living("vv4")
+            run.manifest()
+            if ring is None:
+                for sid in ("living_le_per_01", "living_mc_tra_13"):
+                    run.rolls([0] * 64)
+                    self.assertGreaterEqual(run.arm(sid), 0)
+                    run.idle()
+                self.assertEqual(run.living_state()["moods"], [1, mx.MOOD_BOOST, 1])
+            else:
+                h = mx.History(run.pack["roles"], run.pack["archetypes"], run.pack["lenses"],
+                               len(run.pack["variants"]))
+                h.ring = [run.ids[sid] for sid in ring]
+                run.set_file(vleh_write(h, run.pack, run.living_state()["sig"]))
+                self.assertEqual(run.living_state()["moods"], [1, 1, 1])
+            self.assertEqual(run.living_state()["left_out"], 2)
             run.rolls([0, roll] + [0] * 62)                 # the file (the split-file draw), then the series
             armed, trace = run.choose()
-            self.assertEqual(trace[0], 2, roll)          # living_le_art_05
-            run.idle()
-        run.rolls([0, 3] + [0] * 62)
-        armed, trace = run.choose()
-        self.assertEqual(trace[0], 3)                    # living_le_odd_08
-        run.idle()
-        run.rolls([0, 4] + [0] * 62)
-        armed, trace = run.choose()
-        self.assertEqual(trace[0], 4)                    # the TRA series: its row left (tra_08)
+            return trace[0]
+
+        for roll in (1, 2):
+            self.assertEqual(first_tried(roll), 2, roll)  # living_le_art_05
+        self.assertEqual(first_tried(3), 3)              # living_le_odd_08
+        self.assertEqual(first_tried(4), 4)              # the TRA series: its row left (tra_08)
+        unboosted = ("living_le_art_05", "living_le_per_01", "living_mc_tra_13")
+        self.assertEqual(first_tried(2, unboosted), 3)   # without the boost roll 2 is Oddities
 
 
 @emulated

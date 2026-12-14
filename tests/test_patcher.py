@@ -3658,12 +3658,13 @@ class StockIntegrationTests(unittest.TestCase):
                         digest(companion),
                         feature.raw["companion_files"][0]["sha256"],
                     )
-                    # Four: the statistics exporter, the Village Population
+                    # Five: the statistics exporter, the Village Population
                     # roster it calls after a successful save, -- with no
                     # Origins in this build -- the Save Reset DLL the Start
-                    # Over hook the statistics feature carries resolves, and
-                    # the game-start loader every build with a companion
-                    # DLL ships.
+                    # Over hook the statistics feature carries resolves, the
+                    # game-start loader every build with a companion DLL
+                    # ships, and the save root companion that ships with the
+                    # first companion-DLL row (_attach_save_folder).
                     self.assertEqual(
                         sorted(
                             Path(item["path"]).name
@@ -3671,6 +3672,7 @@ class StockIntegrationTests(unittest.TestCase):
                         ),
                         [
                             "VVFP Population Export.dll",
+                            "VVFP Save Folder.dll",
                             "VVFP Save Reset.dll",
                             "VVFP Startup.dll",
                             "VVFP Statistics Export.dll",
