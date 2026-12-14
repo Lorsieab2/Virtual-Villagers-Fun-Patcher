@@ -134,7 +134,8 @@ GitHub now refuses it on public repositories by default (every run from December
 
 Files whose `@language` or `@translator` starts with `(TEST)` are test files: they stay here (and can be
 downloaded), and `scripts/build_release.py` keeps them out of every release. Every other accepted file ships
-in the release's `translations/vv<N>/`.
+in the release's `translations/vv<N>/`, but only once the committed `translations/manifest.json` lists it as
+clean with its SHA-256 (below).
 
 ## What the workflow checks
 
@@ -177,6 +178,16 @@ Exit code 0 means accepted, 1 refused; emails are masked in everything it prints
   which are left out of the release zip and the source zip; nothing to list by hand.
 - The release build checks each one again (`_assert_translations_valid`: it must read, be for the game its
   folder names, and contain no email address) and stops if one fails.
+- **A release ships only the files the committed `translations/manifest.json` lists as clean.** The build
+  (`_assert_translations_in_manifest`) refuses any shipped `.tsv` that the manifest does not list, lists with
+  a verdict other than `clean`, or lists with a SHA-256 other than the file's own, by the same rules as
+  Download from GitHub... (`listed_clean` and `sha256_matches` in `src/vv_translations_github.py`), and names
+  every such file. So a merged file that VirusTotal later flags, or one never recorded, cannot ship.
+- **Commit the manifest before releasing.** After merging translations (or editing one by hand), commit the
+  `translations/manifest.json` from `translation-record.yml`'s `translation-manifest` download (or from
+  `scripts/translation_submissions.py record`) through its own pull request, wait for `translation-record.yml`
+  to pass on the default branch, then build. If the build names a file the record left out (flagged, or not
+  scanned), delete that file rather than editing the manifest by hand.
 - After the next release every player sees it in the game's **Translations** dropdown as
   `<Language>, by <credit>`.
 
@@ -193,7 +204,7 @@ A translator sends the updated file with the form like a new one. Accepting it w
 **replaces** that translator's file (`pr_body.md` says so); the diff shows exactly which lines changed. If a different person sends a translation for
 a language that already exists, it is added beside it as `<code>-<credit slug>.tsv`: both stay, and players
 see both in Download from GitHub..., each with its credit. You can also edit the file yourself in a normal commit; the release build checks
-it the same way.
+it the same way, and its new bytes need a new manifest entry: commit the regenerated manifest before releasing.
 
 To accept a fixed file on the same issue, add the `accept-translation` label again: a new run checks it and
 keeps a new `translation-issue-<N>` download. Use the newest run's download.

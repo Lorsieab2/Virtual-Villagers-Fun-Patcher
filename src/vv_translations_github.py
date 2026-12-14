@@ -98,6 +98,23 @@ def _https_get(url: str) -> tuple[int, dict, bytes]:
             from None
 
 
+def manifest_files(data) -> dict:
+    """translations/manifest.json's {"vv<N>/<name>.tsv": entry} (read as JSON); {} when it is not that shape."""
+    files = data.get("files", {}) if isinstance(data, dict) else {}
+    return files if isinstance(files, dict) else {}
+
+
+def listed_clean(entry) -> bool:
+    """A manifest entry the patcher trusts: scanned with the verdict "clean", and its SHA-256 recorded.
+    scripts/build_release.py ships a public translation only when this holds and sha256_matches its bytes."""
+    return isinstance(entry, dict) and entry.get("verdict") == "clean" and bool(entry.get("sha256"))
+
+
+def sha256_matches(data: bytes, listed: str) -> bool:
+    """`data` is the file that was scanned: its SHA-256 is the one the manifest lists."""
+    return hashlib.sha256(data).hexdigest() == str(listed).lower()
+
+
 class Client:
     def __init__(self, get=None, repo: str = REPO):
         self._get = get or _https_get
@@ -136,8 +153,7 @@ class Client:
             data = json.loads(base64.b64decode(info.get("content", "") or "").decode("utf-8"))
         except (ValueError, UnicodeDecodeError, AttributeError):
             raise RemoteError("The list of scanned translations on GitHub could not be read.") from None
-        files = data.get("files", {}) if isinstance(data, dict) else {}
-        return files if isinstance(files, dict) else {}
+        return manifest_files(data)
 
     def last_change(self, path: str) -> str:
         url = f"{API}/repos/{self.repo}/commits?" + urllib.parse.urlencode({"path": path, "per_page": 1})
@@ -163,7 +179,7 @@ class Client:
             if not name.endswith(".tsv") or Path(name).name != name:
                 continue
             entry = manifest.get(f"vv{number}/{name}")
-            if not isinstance(entry, dict) or entry.get("verdict") != "clean" or not entry.get("sha256"):
+            if not listed_clean(entry):
                 continue                               # not scanned clean: never offered
             url = str(item.get("download_url", "") or "")
             parts = urllib.parse.urlsplit(url)
@@ -190,7 +206,7 @@ class Client:
             raise RemoteError(f"{remote.name} could not be downloaded ({status}).")
         if len(body) > MAX_BYTES:
             raise RemoteError(f"{remote.name} is larger than {MAX_BYTES // (1024 * 1024)} MB and was not installed.")
-        if hashlib.sha256(body).hexdigest() != remote.sha256.lower():
+        if not sha256_matches(body, remote.sha256):
             raise RemoteError(f"{remote.name} is not the file that was scanned (its SHA-256 differs) and was not "
                               "installed.")
         return body
