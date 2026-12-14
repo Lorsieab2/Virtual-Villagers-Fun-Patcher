@@ -1994,17 +1994,21 @@ REPAIRS_FOLDERS = ("Repairs", layout.REPAIRS_LOGS)     # "Repairs Made"; "Repair
 # reconciliation's report (src/vv_reconcile.py), rewritten at every check.
 REPORT_FOLDERS = ("Reconciliation",)
 BACKUPS = "Backups"        # the whole-folder backups in the save folder (src/vv_save_backup.py BACKUPS_FOLDER)
+# The backups Custom Save Folder's switches make (src/vv_save_folder.py BACKUPS): in the LDW folder, beside the
+# save folder rather than inside it.
+SAVE_FOLDER_BACKUPS = "Save Folder Backups"
 
 
 def save_content(game_dir: Path) -> list[Path]:
     """The folders of the save folder that hold no log, only files a log edit must never reach: the older layout's
     Data, each save's own "Virtual Villagers Fun Patcher\\Save <S>\\Data" (every Copies Made Before Repairs
     folder, its Copies Index.txt too, is inside one of these), the Backups and the Family Trees
-    (src/vv_save_layout.py)."""
+    (src/vv_save_layout.py).  With them the LDW folder's Save Folder Backups, beside the save folder: each backup in
+    it is a copy of a save folder, logs and all, and never a log of this one."""
     game_dir = Path(game_dir)
     return ([game_dir / layout.DATA]
             + [game_dir / layout.save_root(s) / layout.SAVE_DATA for s in layout.SLOTS]
-            + [game_dir / BACKUPS, game_dir / layout.TREES])
+            + [game_dir / BACKUPS, game_dir.parent / SAVE_FOLDER_BACKUPS, game_dir / layout.TREES])
 
 
 def log_roots(game_dir: Path) -> list[Path]:
