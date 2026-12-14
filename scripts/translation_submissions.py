@@ -10,20 +10,24 @@ Commands (each run by .github/workflows/translation-pr.yml, translation-record.y
   fetch-pr   the pull request's changed files under translations/, read as DATA through the GitHub API (blob by
              blob; nothing of the pull request is checked out or run) into $WORK/files/, listed in
              $WORK/files.json.  Needs GH_TOKEN, REPO, PR_NUMBER, WORK.
+  shape      (translation-pr.yml) every fetched file's accepted shape (check_shape), without VirusTotal: a pull
+             request's run has no secrets.  Writes $WORK/shape.md; exit 1 unless every file is accepted.
   scan       every fetched file: the accepted shape first (check_shape), then VirusTotal
              (scripts/virustotal_scan.py; key only from VT_API_KEY).  Writes $WORK/scan.md and scan.json;
-             exit 1 unless every file is clean.
+             exit 1 unless every file is clean.  No workflow runs it on a pull request any more; a maintainer
+             can, after fetch-pr, with their own key, to scan a pull request's files before merging it.
   validate   every fetched file with scripts/validate_translation.py (the patcher's own validator).  Writes
              $WORK/validate.md; exit 1 on a refusal.
-  stage      (translation-pr.yml's accept job, after both checks passed) every fetched file written into the
-             default branch's checkout at its own path (checked against NAME_RE again; a removed file is deleted),
-             as data, so `record` can regenerate the manifest as it will be after the merge.  Nothing is committed.
+  result     (translation-pr.yml, always last) the checks' outcomes as $WORK/result/result.json, the run's
+             "translation-check-result" download, which translation-pr-comment.yml reads as data
+             (scripts/translation_pr_comment.py) to comment on the pull request.  Needs PR_NUMBER, PR_HEAD,
+             FETCH, SHAPE, VALIDATE (the steps' outcomes), WORK.
   record     on the default branch's checkout: every translations/vv<N>/*.tsv scanned (again when its hash is not
              recorded clean) and validated; translations/manifest.json rewritten with sha256, scan date, verdict,
              language, code, credit and last change.  A file that is not clean and valid is left out of it.
              A file already recorded clean with the same SHA-256 keeps its recorded last change, and a file not
-             yet committed is dated by the scan, so a manifest regenerated before a merge (the accept workflows
-             upload it; nothing is pushed) is still current after the merge.
+             yet committed is dated by the scan, so a manifest regenerated before a merge (the issue accept
+             workflow uploads it; nothing is pushed) is still current after the merge.
 
 Accepted shape (check_shape): translations/vv1/ .. vv5/<name>.tsv, <name> a language code optionally followed by
 "-<credit slug>" ("-2" ...), at most MAX_BYTES, UTF-8.  Anything else under translations/ is refused (README.md
@@ -56,7 +60,7 @@ import vv_translations as vtr  # noqa: E402
 MAX_BYTES = 2 * 1024 * 1024
 FOLDER = "translations"
 MANIFEST = f"{FOLDER}/manifest.json"
-# Every path is checked against this before its contents are fetched or used (translation-pr.yml rule 3):
+# Every path is checked against this before its contents are fetched or used (translation-pr.yml rule 2):
 # lowercase ASCII letters, digits and hyphens only ("pt-br.tsv", "fr-zoe-b.tsv").
 NAME_RE = re.compile(r"^translations/vv([1-5])/([a-z0-9-]+)\.tsv$")
 MAINTAINER_FILES = {f"{FOLDER}/README.md", MANIFEST}
@@ -116,8 +120,8 @@ def fetch_pr(repo: str, number: int, token: str, work: Path, api=_api) -> list[d
     """Every file the pull request adds or changes under translations/, written to work/files/<n>.bin (never
     under its own name: the name is data too), listed in work/files.json.  The head commit is read before and
     after; when it moved in between, HeadMoved (nothing is checked: the new commit's own run checks it).  The
-    head the files belong to is written to work/head.txt: the accept step merges only that commit (Codex,
-    #682)."""
+    head the files belong to is written to work/head.txt (Codex, #682: a result names only the commit it
+    read)."""
     before = head_sha(repo, number, token, api)
     files = []
     page = 1
@@ -135,16 +139,17 @@ def fetch_pr(repo: str, number: int, token: str, work: Path, api=_api) -> list[d
     for n, item in enumerate(files):
         name = str(item.get("filename", ""))
         if not name.startswith(FOLDER + "/"):
-            # A translation pull request changes translations/ only: accepting it (the label merges it) must never
-            # bring code or workflow changes along.
+            # A translation pull request changes translations/ only: merging it must never bring code or workflow
+            # changes along (and translation-pr.yml runs as the pull request has it, so any other change makes its
+            # results untrustworthy; translation_pr_comment.py checks this itself).
             listed.append({"path": "(outside translations/)", "status": "refused", "local": "",
                            "error": "this pull request also changes files outside translations/; a translation "
                                     "pull request may change only translation files"})
             continue
         entry = {"path": name, "status": str(item.get("status", "")), "local": ""}
         if entry["status"] == "renamed":
-            # Codex, #1029: a rename also takes the old path away, so the staged folder (and the manifest made
-            # from it) must lose it too.  The old path is data as well: it must be a translation file path.
+            # Codex, #1029: a rename also takes the old path away.  The old path is data as well: it must be a
+            # translation file path.
             previous = str(item.get("previous_filename", ""))
             if not NAME_RE.match(previous):
                 listed.append({"path": name, "status": "refused", "local": "",
@@ -187,38 +192,31 @@ def _data(entry: dict) -> bytes | None:
     return Path(entry["local"]).read_bytes() if entry.get("local") else None
 
 
-def stage(entries: list[dict], root: Path = ROOT) -> list[str]:
-    """The fetched files written into the checkout at `root`, each at its own translations/vv<N>/<name>.tsv path
-    (a removed one deleted), so `record` sees the folder as it will be after the merge.  Only paths matching
-    NAME_RE are ever written; anything else (or an entry with an error) refuses the whole stage (ValueError)
-    before a file is touched.  The files stay data: they are copied as bytes, never run."""
-    plan = []
-    for entry in entries:
-        relative = str(entry.get("path", ""))
-        if entry.get("error") or not NAME_RE.match(relative):
-            raise ValueError(f"{relative or '(no path)'}: not a checked translation file; nothing was staged")
-        data = None if entry.get("status") == "removed" else _data(entry)
-        if data is None and entry.get("status") != "removed":
-            raise ValueError(f"{relative}: its contents were not fetched; nothing was staged")
-        previous = entry.get("previous")
-        if previous is not None:
-            # A renamed file: its old path is deleted, as the merge will (Codex, #1029).
-            if not NAME_RE.match(str(previous)):
-                raise ValueError(f"{relative}: renamed from {previous}, not a translation file; nothing was staged")
-            plan.append((str(previous), None))
-        plan.append((relative, data))
-    for relative, data in plan:
-        target = Path(root) / relative
-        if data is None:
-            if target.is_file():
-                target.unlink()
-        else:
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(data)
-    return [relative for relative, _data_ in plan]
+# ---- shape and scan ------------------------------------------------------------------------------------------------
+
+def _shape_problems(entry: dict) -> list[str]:
+    """Why a fetched entry is refused before anything reads it ([] = accepted).  A removed file is checked by its
+    path only: removing README.md or manifest.json is refused too."""
+    if entry.get("error"):
+        return [str(entry["error"])]
+    data = None if entry.get("status") == "removed" else _data(entry)
+    return check_shape(str(entry.get("path", "")), data)
 
 
-# ---- scan ---------------------------------------------------------------------------------------------------------
+def shape(entries: list[dict]) -> tuple[bool, str]:
+    """(every file's shape accepted, the report): check_shape alone, for translation-pr.yml, whose pull request run
+    has no VirusTotal key.  The scan happens after the merge (translation-record.yml)."""
+    problems = [problem for entry in entries for problem in _shape_problems(entry)]
+    text = ["### File check", ""]
+    if problems:
+        text += [f"- {validator.mask_emails(p)}" for p in problems]
+    elif entries:
+        text.append(f"Every changed file is a translations/vv1/ .. translations/vv5/<language code>.tsv file, UTF-8, "
+                    f"at most {MAX_BYTES // (1024 * 1024)} MB.")
+    else:
+        text.append("No translation file changed.")
+    return not problems, "\n".join(text) + "\n"
+
 
 def scan(entries: list[dict], scanner=vt_scan.scan_bytes) -> tuple[bool, str, dict]:
     """(every file clean, the comment, {path: verdict dict})."""
@@ -227,10 +225,10 @@ def scan(entries: list[dict], scanner=vt_scan.scan_bytes) -> tuple[bool, str, di
         if entry.get("status") == "removed":
             continue
         data = _data(entry)
-        shape = [entry["error"]] if entry.get("error") else check_shape(entry["path"], data)
-        if shape:
-            problems += shape
-            verdicts[entry["path"]] = {"status": "refused", "detail": "; ".join(shape)}
+        refused = _shape_problems(entry)
+        if refused:
+            problems += refused
+            verdicts[entry["path"]] = {"status": "refused", "detail": "; ".join(refused)}
             continue
         if data is None:
             continue
@@ -346,6 +344,35 @@ def record(root: Path = ROOT, scanner=vt_scan.scan_bytes, now=None, last_change=
     return manifest, problems
 
 
+# ---- result: what translation-pr-comment.yml reads -------------------------------------------------------------------
+
+RESULT_NAME = "result.json"
+REPORT_LIMIT = 20000          # characters of report kept; translation_pr_comment.py caps it again
+
+
+def _outcome(step: str) -> str:
+    """A step's outcome (success, failure, cancelled, skipped) as the result's word."""
+    return {"success": "passed", "failure": "refused"}.get(step, "not-run")
+
+
+def write_result(work: Path, number: int, head: str, fetch: str, shape_: str, validate_: str) -> Path:
+    """$WORK/result/result.json: the pull request's number, the commit the checks read, each check's result and
+    the reports (shape.md, validate.md, emails masked, cut at REPORT_LIMIT).  Small, flat and plain data: the
+    commenter checks every field and never trusts it further."""
+    reports = []
+    for name in ("shape.md", "validate.md"):
+        path = Path(work) / name
+        if path.is_file():
+            reports.append(path.read_text(encoding="utf-8", errors="replace"))
+    report = validator.mask_emails("\n".join(reports))[:REPORT_LIMIT]
+    result = {"version": 1, "pr": number, "head": head, "fetch": _outcome(fetch), "shape": _outcome(shape_),
+              "validate": _outcome(validate_), "report": report}
+    out = Path(work) / "result"
+    out.mkdir(parents=True, exist_ok=True)
+    (out / RESULT_NAME).write_text(json.dumps(result, indent=1, ensure_ascii=False), encoding="utf-8")
+    return out / RESULT_NAME
+
+
 # ---- the command line ----------------------------------------------------------------------------------------------
 
 def _output(name: str, value: str) -> None:
@@ -393,15 +420,22 @@ def main(argv: list[str] | None = None) -> int:
         _output("validate", "accepted" if ok else "refused")
         print("validate:", "accepted" if ok else "refused")
         return 0 if ok else 1
-    if command == "stage":
-        try:
-            staged = stage(_listed(work), ROOT)
-        except ValueError as refused:
-            print(f"refused: {refused}")
-            return 1
-        print(f"{len(staged)} checked file(s) put in place for the manifest:")
-        for relative in staged:
-            print(f"  {relative}")
+    if command == "shape":
+        ok, text = shape(_listed(work))
+        (work / "shape.md").write_text(text, encoding="utf-8")
+        print("shape:", "accepted" if ok else "refused")
+        return 0 if ok else 1
+    if command == "result":
+        number = os.environ.get("PR_NUMBER", "")
+        head = os.environ.get("PR_HEAD", "")
+        if not number.isdigit() or not re.fullmatch(r"[0-9a-f]{40}", head):
+            print("PR_NUMBER and PR_HEAD must be set", file=sys.stderr)
+            return 2
+        work.mkdir(parents=True, exist_ok=True)
+        path = write_result(work, int(number), head, os.environ.get("FETCH", ""), os.environ.get("SHAPE", ""),
+                            os.environ.get("VALIDATE", ""))
+        written = json.loads(path.read_text(encoding="utf-8"))
+        print("result: " + ", ".join(f"{k}={written[k]}" for k in ("pr", "head", "fetch", "shape", "validate")))
         return 0
     if command == "record":
         manifest, problems = record(ROOT)
@@ -412,7 +446,7 @@ def main(argv: list[str] | None = None) -> int:
         for problem in problems:
             print(validator.mask_emails(problem))
         return 0
-    print("usage: translation_submissions.py fetch-pr|scan|validate|stage|record", file=sys.stderr)
+    print("usage: translation_submissions.py fetch-pr|shape|scan|validate|result|record", file=sys.stderr)
     return 2
 
 

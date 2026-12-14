@@ -13,9 +13,11 @@ tells players how): anyone can use GitHub's **Add file -> Upload files** there, 
 for people without write access. Players download from the same folder with the patcher's **Download from
 GitHub...**.
 
-Nothing is added to the repository until you say so. **Every submitted file is sent to VirusTotal first**
-(the owner, 2026-11-02: "PLEASE RUN EVERY SINGLE USER-SUBMITTED FILE THROUGH VIRUSTOTAL AND REJECT ANYTHING
-THAT IS FLAGGED"); anything flagged, or not scanned for any reason, is refused.
+Nothing is added to the repository until you say so. **Every submitted file is sent to VirusTotal** (the
+owner, 2026-11-02: "PLEASE RUN EVERY SINGLE USER-SUBMITTED FILE THROUGH VIRUSTOTAL AND REJECT ANYTHING THAT IS
+FLAGGED"): a file shared with the issue form before it is kept, and a pull request's files right after the
+merge, before **Download from GitHub...** offers them. Anything flagged, or not scanned for any reason, is
+refused or left out of the download list.
 
 **The workflows push nothing.** The repository's branch ruleset covers every branch (creating, updating,
 deleting, pull requests) and github-actions is not in its bypass list, so no workflow pushes, commits, opens
@@ -26,15 +28,20 @@ or merges a pull request. They check, comment, and keep what you need as a downl
 
 1. **Labels.** Create two labels in the repository (Issues -> Labels): `translation` (the form puts it on
    every submission; GitHub only applies a label that already exists) and `accept-translation` (you add it
-   to accept).
+   to an issue to accept).
 2. **The VirusTotal key.** The scan needs a VirusTotal API key in the repository secret **`VT_API_KEY`**.
-   Without it every submission fails with "not scanned" (never a pass). To add it:
+   Only `accept-translation.yml` and `translation-record.yml` read it; a pull request's checks never get it.
+   Without it every issue submission fails with "not scanned" (never a pass), and `translation-record` leaves
+   every new file out of the manifest. To add it:
    1. sign in at https://www.virustotal.com (a free account is enough; the free API allows 4 requests a
       minute, which the scan respects), open your profile menu -> **API key**, and copy the key;
    2. in this repository: Settings -> Secrets and variables -> Actions -> **New repository secret**, name
       `VT_API_KEY`, paste the key, **Add secret**.
    The key is only ever read by the scan step from its environment: it is never printed, logged, written to a
    file or put on a command line.
+3. **Pull requests from forks.** GitHub may hold a first-time contributor's checks until a maintainer presses
+   **Approve and run** on the pull request. That is safe to press for a translation pull request: the check
+   reads only, has no secrets, and its comment is written by a separate workflow (below).
 
 ## Accepting a translation, step by step
 
@@ -65,48 +72,65 @@ or merges a pull request. They check, comment, and keep what you need as a downl
 
 ## Pull requests into translations/ (translation-pr.yml)
 
-Every pull request that touches `translations/` runs two required checks, in this order, and comments the
-results on the pull request:
+Every pull request that touches `translations/` runs one check, `translation-pr`
+(`.github/workflows/translation-pr.yml`), in two steps:
 
-1. **scan**: each file must be a UTF-8 `.tsv` at `translations/vv1/` .. `translations/vv5/<code>.tsv` (or
-   `<code>-<credit slug>.tsv`), at most 2 MB; `README.md` and `manifest.json` cannot be changed by a
-   submission. Each file is looked up on VirusTotal by its SHA-256 (`GET /api/v3/files/{sha256}`); unknown to
-   VirusTotal, it is uploaded (`POST /api/v3/files`) and its analysis polled (`/api/v3/analyses/{id}`, up to
-   ten minutes, at most 4 requests a minute, waiting longer when VirusTotal says the limit was reached). ANY
-   engine reporting malicious or suspicious fails the check, naming the engines. No key, VirusTotal
-   unreachable, a timeout: **not scanned**, which fails the same way.
-2. **validate** (only after a clean scan): `scripts/validate_translation.py`, as below.
+1. **shape**: each file must be a UTF-8 `.tsv` at `translations/vv1/` .. `translations/vv5/<code>.tsv` (or
+   `<code>-<credit slug>.tsv`), at most 2 MB; `README.md` and `manifest.json` cannot be changed or removed by a
+   submission, and a pull request that changes anything outside `translations/` is refused.
+2. **validate** (only after the shape passed): `scripts/validate_translation.py`, as below.
 
-To accept: **merge** the pull request. Adding the **accept-translation** label first runs both checks again;
-if they pass, the workflow comments that the pull request can be merged (naming the commit it checked; a
-newer commit is checked by its own run) and keeps `translations/manifest.json`, regenerated with the files, as
-the run's **`translation-manifest`** download (30 days). If not, it removes the label and comments why. It
-never merges.
+**There is no VirusTotal scan before the merge.** The check runs on GitHub's plain `pull_request` event, where
+a pull request (from a fork too) gets a read-only token and no secrets, so it cannot read `VT_API_KEY` and
+cannot comment. It keeps its result as the run's **`translation-check-result`** download, and
+`translation-pr-comment` (`.github/workflows/translation-pr-comment.yml`, started when the check finishes)
+posts it as one comment on the pull request, updated on every new commit. The scan happens right after the
+merge (`translation-record`, below), and nothing reaches **Download from GitHub...** before it passes. To scan
+a pull request's files before merging, run `fetch-pr` and then `scan` of `scripts/translation_submissions.py`
+in a clone with your own key (`GH_TOKEN`, `REPO`, `PR_NUMBER`, `WORK` and `VT_API_KEY` set).
+
+To accept: look at **Files changed**, then **merge** the pull request. The label does nothing on a pull
+request: `accept-translation` acts on issues only. A pull request that changes files outside
+`translations/` is not a translation pull request; its comment says so and shows no result, because its check
+may have run its own changed code (see the safety rules below). Review it like any other change.
 
 **`translations/manifest.json`** holds each clean, valid file's SHA-256, scan date, verdict, language, code and
 credit. **Download from GitHub... offers only files listed clean there, and refuses a download whose SHA-256 is
-not the one listed.** After merging, commit the manifest through a pull request of its own: the accept run's
-download, or the one `translation-record.yml` keeps. `translation-pr.yml` refuses `manifest.json` in a
-submission, so its checks fail on that pull request by design. A file whose bytes were recorded keeps its
-recorded date, so a manifest regenerated before the merge is still current after it (unless other
-translations changed in between).
+not the one listed.** After merging, commit the manifest through a pull request of its own: the download
+`translation-record.yml` keeps (or, for an issue, the accept run's download). `translation-pr.yml` refuses
+`manifest.json` in a submission, so its check fails on that pull request by design. A file whose bytes were
+recorded keeps its recorded date, so a manifest regenerated before the merge is still current after it
+(unless other translations changed in between).
 
 `translation-record.yml` runs after every merge into the default branch and pushes nothing either: it scans the
-folder's files again where needed, regenerates the manifest, and **flags it as out of date** (fails) until the
-regenerated one is committed, keeping it as that run's `translation-manifest` download. A file you merge that
-is flagged is left out of the manifest (the run names it): delete it. You can also run
-`VT_API_KEY=<key> python -I scripts/translation_submissions.py record` in a full clone and commit the result,
-or start the workflow by hand (Actions, translation-record, Run workflow).
+folder's files again where needed (every file whose SHA-256 is not already recorded clean), regenerates the
+manifest, and **flags it as out of date** (fails) until the regenerated one is committed, keeping it as that
+run's `translation-manifest` download. A file you merge that is flagged, or could not be scanned, is left out of
+the manifest (the run names it), so Download from GitHub... never offers it. Delete a flagged file before
+the next release: the release build collects every `.tsv` here and does not read the manifest. You can
+also run `VT_API_KEY=<key> python -I scripts/translation_submissions.py record` in a full clone and commit the
+result, or start the workflow by hand (Actions, translation-record, Run workflow).
 
-Why `pull_request_target`: a pull request from a fork gets no secrets under the plain `pull_request` event, so
-every outside submission would fail as "not scanned". `translation-pr.yml` therefore runs as
-`pull_request_target`, which runs the workflow **as it is on the pull request's base branch** (this repository's own), and it checks out **only
-that base commit**: nothing of the pull request is checked out, installed, imported or run. The submitted
-files are read as data through the GitHub API, blob by blob, and only decoded and parsed. Pull request text
-never reaches a `run:` script except through environment variables. Its jobs read `contents` and write only
-`pull-requests` and `issues`, where they comment or remove the label. The label's run copies the checked files
-into its own checkout of the default branch (`scripts/translation_submissions.py stage`, every path checked
-again) only to regenerate the manifest.
+Why not `pull_request_target`: it ran the check with the secret and write access on anyone's pull request, and
+GitHub now refuses it on public repositories by default (every run from December 2026 on failed at startup), so
+`translation-pr.yml` no longer uses `pull_request_target`. Its safety rules now:
+
+- `translation-pr.yml` checks out only the default branch (no credentials kept), reads the submitted files as
+  data through the GitHub API, blob by blob, and only decodes and parses them. Its token reads only
+  (`contents`, `pull-requests`); it names no secret and has no write access. Pull request text never reaches a
+  `run:` script except through environment variables. GitHub runs it as the pull request has it, so a pull
+  request that also changes the workflow or the scripts could make its run say anything: nothing it does can
+  write, and its result is shown only for a pull request that changes `translations/` alone.
+- `translation-pr-comment.yml` runs as it is on the default branch, with `pull-requests: write` as its only
+  write permission (plus reading `actions` for the download and `contents` for its own checkout). It never
+  checks out or runs anything of the pull request. It downloads the result into the runner's temporary
+  folder (not the checkout), and `scripts/translation_pr_comment.py` reads it as data: one small JSON file,
+  every field checked; the pull request number must be one GitHub lists for the run (when it lists any; it
+  does not for a fork), and that pull request's head commit, read from the API, must be the run's head commit
+  (otherwise nothing is commented); the comment is one of a fixed set of messages, and the report
+  is shown only in a code block (cleaned, at most 20,000 characters), so it cannot mention anyone or add links.
+  It reads the pull request's changed files from the API itself and shows no result for one that changes
+  anything outside `translations/`.
 
 Files whose `@language` or `@translator` starts with `(TEST)` are test files: they stay here (and can be
 downloaded), and `scripts/build_release.py` keeps them out of every release. Every other accepted file ships
@@ -178,7 +202,7 @@ keeps a new `translation-issue-<N>` download. Use the newest run's download.
 
 - The workflow runs only when the `accept-translation` label is added to an issue that also has the
   `translation` label. Only people with triage access or more can add labels, so a stranger cannot start
-  it.
+  it. The label does nothing on a pull request.
 - Its token has exactly `contents: read` and `issues: write` (comment, remove the label); the checkout keeps
   no credentials. It pushes, commits and opens nothing. Its only secrets are the workflow's own
   `GITHUB_TOKEN` and `VT_API_KEY`, which reaches only the steps that scan (preparing the file, regenerating
