@@ -11,7 +11,9 @@ exactly what a twin save with no links reads, and the next record still goes to 
 The checker's births_layout_files, whose files Repair Saves & Logs' additions rewrite (vv_log_additions.apply), read
 the older layout's "VVFP Logs" even when it was a junction to the Logs folder (each log edited twice from one reading:
 a second copy before repairs, of the already edited log) or to save content (a backup's log rewritten).  It now reads
-only the Logs folders log_roots keeps, each file once, and leaves the same bytes as a twin save with no links.
+only the Logs folders safe_log_roots keeps, each file once, and leaves the same bytes as a twin save with no links --
+"VVFP Logs" a junction to the Logs folder's Archive included, which log_roots leaves out (Codex, #1049) though nothing
+else lists the Archive's Births folders.
 
 The junctions are real (mklink /J, which needs no administrator rights); a test skips when one cannot be made.  Each
 is removed by itself (os.rmdir on the link) before its temporary folder is.  Nothing here reads or writes the real
@@ -214,6 +216,25 @@ class BirthsLayoutLinks(LinkFolder):
                 linked, decided = self.born_as(self.make(name, self.tmp / f"Save {n}"))
                 self.assertEqual(linked, twin, "byte for byte")
                 self.assertEqual(decided, 2, "each Birth decided once")
+
+    def test_a_junction_to_a_folder_inside_the_logs_folder_is_still_read(self) -> None:
+        """"VVFP Logs" a junction to "...Logs\\Archive": log_roots leaves it out (the Logs folder's tree holds it),
+        but births_layout_files reads only each root's own Births folders, never the Logs folder's Archive -- so it
+        reads "VVFP Logs" all the same, and lists the archived log once."""
+        twin = self.tmp / "Twin"
+        write(twin / "VVFP Logs" / BIRTHS_3, TWINS_BORN)
+        twin_files, decided = self.born_as(twin)
+        self.assertEqual(decided, 2)
+        folder = self.tmp / "Save"
+        write(folder / LOGS / "Archive" / BIRTHS_3, TWINS_BORN)
+        self.junction(folder / "VVFP Logs", folder / LOGS / "Archive")
+        self.assertNotIn(folder / "VVFP Logs", self.checker.log_roots(folder), "log_roots as before")
+        self.assertEqual(self.checker.births_layout_files(folder, 3), [folder / "VVFP Logs" / BIRTHS_3])
+        linked, decided = self.born_as(folder)
+        self.assertEqual(decided, 2, "each archived Birth decided once")
+        # The archived log where the twin's is, its copy before repairs too: byte for byte.
+        linked[f"VVFP Logs/{BIRTHS_3}"] = linked.pop(f"{LOGS}/Archive/{BIRTHS_3}")
+        self.assertEqual(linked, twin_files)
 
 
 class NoLinks(LinkFolder):
