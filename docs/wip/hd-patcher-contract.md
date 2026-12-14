@@ -20,7 +20,11 @@ assets/hd_art/<game>/<k>x/bc3/<file>.dds    made at build time, NOT committed (.
   makes a BC3 (DXT5) `.dds` of each big environment picture (kind `whole`, both logical sides 512 or more, texture
   sides multiples of 4) into `bc3/`. Each `.dds` records the `png_sha256` it was made from in its header's reserved
   bytes (offset 32, 32 bytes); one already made from the same PNG is kept, a changed PNG makes it again.
-- The build ships `listing.json`, every PNG, and the `.dds` files (`package_hd_art.shipped_files`).
+- The build ships `listing.json`, every PNG, and the `.dds` files (`package_hd_art.shipped_files`) in one ZIP a
+  game beside the patcher ZIP, never in it (GitHub refuses a release file of 2 GiB or more): named by
+  `src/vv_fun_patcher.py sharp_picture_hd_art_zip`, at the patcher folder's own paths, each refused at 2,000,000,000
+  bytes or more. A game in `SHARP_PICTURE_HD_ART_BY_SCALE` gets one ZIP a scale. Without a game's art for the chosen
+  scale a patch writes no `HDScale=` (HD off) and its warnings name the ZIP.
 - `src/package_hd_art.py` imports nothing patcher-specific (standard library to install; numpy and Pillow only to
   make BC3, Pillow to install a split picture). Another patcher copies it byte for byte.
 
