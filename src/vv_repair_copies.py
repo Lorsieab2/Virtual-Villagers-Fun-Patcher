@@ -74,16 +74,18 @@ def reason_of(suffix: str) -> str:
 
 
 def copies_folder(folder: Path, path: Path) -> Path:
-    """The Copies Made Before Repairs folder a new copy of `path` (in the save folder) goes in."""
+    """The Copies Made Before Repairs folder a new copy of `path` (in the save folder) goes in.  By the file's
+    place as given (vv_save_layout.place_in): a log behind a junction (its Logs folder moved to another drive)
+    has its copies where an unmoved log's go, in the save folder.  PlaceError when `path` is not in it."""
     folder = Path(folder)
-    relative = Path(path).resolve().relative_to(folder.resolve())
+    relative = layout.place_in(folder, path)
     if layout.older_layout(folder, path) is not None:
         return folder / relative.parts[0] / relative.parts[1] / layout.SAVE_DATA / layout.COPIES
     return folder / layout.DATA / layout.COPIES
 
 
 def _relative(folder: Path, path: Path) -> str:
-    return str(Path(path).resolve().relative_to(Path(folder).resolve()))
+    return str(layout.place_in(folder, path))
 
 
 @dataclass

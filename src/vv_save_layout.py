@@ -445,12 +445,73 @@ def both_places(folder: Path, relative: str) -> list[Path]:
     return out
 
 
+class PlaceError(ValueError):
+    """A path that is not in the save folder, as given or with its links followed."""
+
+
+# The extended-length prefixes (src/vv_long_paths.py extended and plain, kept here: this module imports only
+# the standard library, as the checker that ships beside it does).
+_LONG = "\\\\?\\"
+_LONG_UNC = "\\\\?\\UNC\\"
+
+
+def _plain(path: Path | str) -> str:
+    """`path` without its extended-length prefix (vv_long_paths.plain)."""
+    text = os.fspath(path)
+    if text.startswith(_LONG_UNC):
+        return "\\\\" + text[len(_LONG_UNC):]
+    if text.startswith(_LONG):
+        return text[len(_LONG):]
+    return text
+
+
+def _absolute(path: Path | str) -> Path:
+    """`path` absolute, without its extended-length prefix, no link followed."""
+    return Path(os.path.abspath(_plain(path)))
+
+
+def _followed(path: Path | str) -> Path:
+    """`path` absolute, with every link and junction on its way followed, at any length (realpath on its
+    extended-length form, vv_long_paths.extended), without the prefix."""
+    text = str(_absolute(path))
+    if os.name == "nt":
+        text = _LONG_UNC + text[2:] if text.startswith("\\\\") else _LONG + text
+    return Path(_plain(os.path.realpath(text)))
+
+
+def place_in(folder: Path, path: Path) -> Path:
+    """`path`'s place inside the save folder `folder`, relative to it, from the path AS GIVEN: both made
+    absolute (long-path prefix taken off) without following any link.  A log behind a junction -- a
+    player's Logs folder moved to another drive and linked back -- has the place it would have unmoved,
+    so its copies still go in the save folder's own Copies Made Before Repairs.
+
+    When nothing on the way is a link, the place is the one with the links followed, the names as they
+    are on disk (as before).  The paths with their links followed are used alone only when the paths as
+    given do not relate (a short 8.3 name in one of the two); PlaceError when neither does."""
+    logical = followed = None
+    try:
+        logical = _absolute(path).relative_to(_absolute(folder))
+    except ValueError:
+        pass
+    try:
+        followed = _followed(path).relative_to(_followed(folder))
+    except (OSError, ValueError):
+        pass
+    if logical is not None:
+        same = followed is not None and [p.casefold() for p in followed.parts] == \
+            [p.casefold() for p in logical.parts]
+        return followed if same else logical
+    if followed is not None:
+        return followed
+    raise PlaceError(f"{_plain(path)} is not inside the save folder {_plain(folder)}.")
+
+
 def older_layout(folder: Path, path: Path) -> str | None:
     """Where in the older layout a file of the save's own folder was kept (relative to the save
     folder), or None when `path` is not in a save's own folder."""
     try:
-        parts = Path(path).resolve().relative_to(Path(folder).resolve()).parts
-    except ValueError:
+        parts = place_in(folder, path).parts
+    except PlaceError:
         return None
     if len(parts) < 3 or parts[0].lower() != SAVES.lower() or not re.fullmatch(r"(?i)save [1-5]", parts[1]):
         return None

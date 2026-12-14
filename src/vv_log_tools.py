@@ -65,6 +65,11 @@ class LogToolError(Exception):
     """Nothing was done; the message says why."""
 
 
+class LogPlaceError(LogToolError, ValueError):
+    """A file that is not inside the save folder, as given or with its links followed (a ValueError too,
+    as such a path always was)."""
+
+
 class GameRunning(LogToolError):
     """The game that saves in this folder is running."""
 
@@ -791,15 +796,23 @@ def copy_before_repair(folder: Path, path: Path, suffix: str) -> Path:
     a save's own folder, so deleting the save's folder takes it too -- never a name in use, `suffix`
     (".before-<what>[-<k>]") kept as the reason in that folder's "Copies Index.txt"
     (src/vv_repair_copies.py; the owner, 2026-11-20: no path-too-long errors).  Every call is a new
-    place; the caller writes the copy there."""
-    return copies.new_copy(folder, path, suffix)
+    place; the caller writes the copy there.  A log behind a junction (its Logs folder moved to another
+    drive) is placed as given, so its copy goes where an unmoved log's does (vv_save_layout.place_in)."""
+    try:
+        return copies.new_copy(folder, path, suffix)
+    except layout.PlaceError as exc:
+        raise LogPlaceError(f"{exc} No copy of it could be kept, so nothing was changed in it.") from exc
 
 
 def older_copy_place(folder: Path, path: Path, suffix: str) -> Path:
     """Where an OLDER build kept its copy of `path`: "Data\\Copies Made Before Repairs", at the file's
     own place, "<name><suffix>" (only read; native/shared/save_layout.h vv_layout_copy_path still names
-    the companions' copies so)."""
-    relative = Path(path).resolve().relative_to(Path(folder).resolve())
+    the companions' copies so).  The place is the file's as given (vv_save_layout.place_in): a log
+    behind a junction has an unmoved log's."""
+    try:
+        relative = layout.place_in(folder, path)
+    except layout.PlaceError as exc:
+        raise LogPlaceError(str(exc)) from exc
     if layout.older_layout(folder, path) is not None:
         root = Path(folder) / relative.parts[0] / relative.parts[1]
         target = root / layout.SAVE_DATA / layout.COPIES / Path(*relative.parts[2:])
