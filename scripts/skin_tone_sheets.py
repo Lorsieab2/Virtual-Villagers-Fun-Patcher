@@ -58,6 +58,11 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import skin_tone_preview as core  # noqa: E402
 
+# Every file under a folder without entering a link (src/vv_long_paths.py): rglob enters a junction, and publish
+# deletes what it finds.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+import vv_long_paths as lp  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[1]
 WORKBENCH = Path(os.environ.get("VVFP_SKIN_WORKBENCH",
                                 str(Path.home() / "OneDrive" / "Documents" / "VVFP Skin Tones Workbench")))
@@ -2313,12 +2318,24 @@ def publish_edits(art: Art, edits: Path, out: Path):
     "Skin mask" or the sheet has a learned skin (learned_mask.png) -- each white where skin and nothing else,
     on pixels of the sprite only.  WHERE the skin is
     ships; no colour and nothing of a game's art does.  Then `out`/manifest.json is written again for
-    everything under `out`.  Returns the files written."""
+    everything under `out`.  Returns the files written.
+
+    A link (junction or symbolic link) is never entered, deleted through or written through: the old pictures are
+    found with lp.walk, which lists no link and nothing behind one, and a file whose real place is not inside
+    `out`/<game> is never deleted.  When `out`, `out`/<game> or the folder of a sheet with edits is itself a link,
+    nothing is changed and SystemExit names it."""
     written = []
     target = out / art.game
+    edited = [target / Path(name).stem for name in art.specs if (edits / Path(name).stem).is_dir()]
+    linked = [path for path in [out, target] + edited if lp.is_link(path)]
+    if linked:
+        raise SystemExit(f"publish: {linked[0]} is a link (junction or symbolic link); it is never deleted or written "
+                         "through, so nothing was changed")
     if target.is_dir():
-        for old in sorted(target.rglob("*.png")):
-            old.unlink()
+        inside = os.path.realpath(target)
+        for old in sorted(path for path in lp.walk(target) if path.match("*.png")):
+            if os.path.commonpath([inside, os.path.realpath(old)]) == inside:
+                old.unlink()
     for name in art.specs:
         stem = Path(name).stem
         folder = edits / stem
@@ -2342,10 +2359,11 @@ def publish_edits(art: Art, edits: Path, out: Path):
 
 
 def write_manifest(out: Path):
-    """`out`/manifest.json: {"<game>/<sheet>/<file>.png": its SHA-256} for every picture under `out`."""
+    """`out`/manifest.json: {"<game>/<sheet>/<file>.png": its SHA-256} for every picture under `out`; none behind a
+    link (build_release ships every picture this pins)."""
     out.mkdir(parents=True, exist_ok=True)
     pins = {path.relative_to(out).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
-            for path in sorted(out.rglob("*.png"))}
+            for path in sorted(path for path in lp.walk(out) if path.match("*.png"))}
     (out / "manifest.json").write_text(json.dumps(pins, indent=1, sort_keys=True) + "\n", encoding="utf-8")
 
 
