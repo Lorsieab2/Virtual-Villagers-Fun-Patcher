@@ -8,7 +8,8 @@ never does:
     (or to the save folder, reaching the Backups' copies) counted an entry twice -- hiding a record that was
     really lost;
   * Restore A New Home Parents' logs (vv1_parents_restore _log_files), whose records decide the parents written
-    into the save: a junction to another village's logs steered them, and one back to the logs looped;
+    into the save: a junction to another village's logs steered them, one back to the logs looped, and one from a
+    save's Logs folder to the Logs folder listed each log twice;
   * the backups the second faction is looked for in (vv3_second_faction _candidates): a folder in Backups linked
     to one outside the save folder is not a backup;
   * an interrupted save copy's leftovers (vv_fun_patcher _recover_interrupted_save_copies): a junction under a
@@ -20,10 +21,10 @@ never does:
 Each linked folder is compared with an unlinked twin: the same answers, nothing counted twice, nothing outside
 read or written.  The junctions are real (mklink /J); a test skips when one cannot be made.
 
-Restore A New Home Parents now also reads the retired "VVFP Logs" folder, as the checker's log_roots do: on a save
-with no links, ParentsRestoreVVFPLogs compares its file with the one main's rglob walk writes, case by case, and
-names the cases that differ.  Each link is removed
-by itself (os.rmdir on the link) before its temporary folder is.  Nothing here reads or writes the real Documents.
+Restore A New Home Parents reads the same folders as on main, never the retired "VVFP Logs": on a save with no
+links, ParentsRestoreVVFPLogs compares its file with the one main's rglob walk writes, case by case -- identical
+in every case.  Each link is removed by itself (os.rmdir on the link) before its temporary folder is.  Nothing
+here reads or writes the real Documents.
 """
 from __future__ import annotations
 
@@ -209,16 +210,7 @@ def changed(before: bytes, after: bytes) -> dict[str, tuple]:
             if old.get(name) != new.get(name)}
 
 
-def with_parents(data: bytes, name: str, parents: bytes) -> bytes:
-    """A parentage file's bytes with one villager's parents (looks bytes and the two names) replaced."""
-    t = restore.Table(bytearray(data[:restore.SIZE]), restore.departed_list(data))
-    [at] = [i for i in range(restore.COUNT) if t.identity(i) and t.identity(i)[0] == name]
-    t.put_parents(at, parents)
-    return t.to_bytes()
-
-
 VVFP_BIRTHS = "VVFP Logs/Births and Conceptions/Virtual Villagers 1 Births and Conceptions Log 1.txt"
-NO_PARENTS = bytes(4 + 2 * restore.NAME)
 
 
 def birth(n: int, child: str, head: int, body: int, mother: str, father: str) -> str:
@@ -228,28 +220,28 @@ def birth(n: int, child: str, head: int, body: int, mother: str, father: str) ->
 
 
 class ParentsRestoreVVFPLogs(unittest.TestCase):
-    """#1048's one change of behavior on a save with no links: Restore A New Home Parents now also reads the retired
-    "VVFP Logs" folder (the checker's log_roots), as Check Saves & Logs, the family tree and the renames already did.
+    """On a save with no links, #1048 changes nothing Restore A New Home Parents writes: it reads the same folders
+    as main (the older layout's Logs folder, then each save's own Logs folder) and never the retired "VVFP Logs",
+    whatever that folder holds -- identical in every case.
 
     "VVFP Logs" is the patcher's first name for its logs folder, renamed to "Virtual Villagers Fun Patcher Logs".  The
     parentage exporter moves an older build's Births and Conceptions files out of it into the shared Logs folder,
-    but never over a file of the same number there, so a file left behind holds records found nowhere else.
+    but never over a file of the same number there, so a file left behind can hold records found nowhere else.  Read,
+    such a file would change the parents written (a villager dropped from the file brought back as departed, a
+    contradicting Birth record leaving a villager unrestored, an older unnumbered name written); restore leaves it
+    unread, as on main.
 
     Each case restores two identical saves, normal and unlinked (test_vv1_parents_restore's village), one with
-    main's rglob _log_files and one with this branch's, and compares the parentage file written, byte for byte.
-    Only a Births and Conceptions or Deaths log of A New Home in "VVFP Logs" can change it:
+    main's rglob _log_files and one with this branch's, and compares the parentage file written, byte for byte, with
+    the villagers restored and the conflicts reported:
 
-      IDENTICAL  (a) a copy of the Logs folder; (b) an empty folder, or only logs restore never reads (an older
-                 build's "Parentage Log" stem included); (c) a Birth record found nowhere else that agrees with the
-                 copy, or is another save's; (d) a conflicting Birth record while the copy agrees with the Logs;
-                 (e) an exact older duplicate.
-      DIFFERENT  (b) a Death record found nowhere else: a villager the file dropped comes back as departed;
-                 (c) a Birth record found nowhere else that contradicts the copy: that villager is not restored
-                 (a conflict); an Arrived record found nowhere else: that villager is not restored;
-                 (d) a conflicting Birth record that agrees with the copy while the Logs disagree: that villager IS
-                 restored, and no conflict is reported;
-                 (e) a duplicate from before Number Duplicate Names: the parent's older, unnumbered name is
-                 written, not the Births log's numbered one."""
+      (a) a copy of the Logs folder;
+      (b) an empty folder; only logs restore never reads (an older build's "Parentage Log" stem included); a Death
+          record found nowhere else;
+      (c) a Birth record found nowhere else that agrees with the copy, is another save's, or contradicts the copy;
+          an Arrived record found nowhere else;
+      (d) a conflicting Birth record, while the copy agrees with the Logs or with the record;
+      (e) an exact older duplicate; a duplicate from before Number Duplicate Names."""
 
     def village(self) -> tuple[Path, Path]:
         case = trestore.RestoreTests("test_only_ever_adds")
@@ -275,27 +267,28 @@ class ParentsRestoreVVFPLogs(unittest.TestCase):
             work = restore.restore(folder, trestore.SLOT, processes=trestore.Idle()).plan
         return path.read_bytes(), work
 
-    def twins(self, logs: dict[str, str | None], make=None) -> tuple[tuple[bytes, restore.Plan], ...]:
-        """(before #1048, with #1048): the file written and the plan."""
-        make = make or self.village
-        return self.written(make, logs, rglob_log_files), self.written(make, logs, restore._log_files)
-
     def identical(self, logs: dict[str, str | None], make=None) -> tuple[restore.Plan, restore.Plan]:
-        (before, old), (after, new) = self.twins(logs, make)
-        self.assertEqual(after, before, "the same parents table, byte for byte")
+        """Main's walk and #1048's write the same parents table, byte for byte, from the same plan: (main's plan,
+        #1048's plan)."""
+        make = make or self.village
+        (before, old), (after, new) = self.written(make, logs, rglob_log_files), self.written(make, logs,
+                                                                                             restore._log_files)
+        self.assertEqual(after, before, f"the same parents table, byte for byte: {changed(before, after)}")
         self.assertEqual([(r.name, r.father, r.mother, r.departed) for r in new.restored],
                          [(r.name, r.father, r.mother, r.departed) for r in old.restored])
+        self.assertEqual(new.conflicts, old.conflicts)
         return old, new
 
     # --- the walk itself ------------------------------------------------------------------------------------
 
-    def test_the_vvfp_logs_births_log_is_read_now_and_was_not_before(self) -> None:
+    def test_the_vvfp_logs_births_log_is_never_read(self) -> None:
         folder, _ = self.village()
         self.put(folder, {VVFP_BIRTHS: trestore.LOG_HEADER})
-        self.assertNotIn(folder / VVFP_BIRTHS, rglob_log_files(folder, BIRTHS_PATTERN))
-        self.assertIn(folder / VVFP_BIRTHS, restore._log_files(folder, BIRTHS_PATTERN))
+        listed = restore._log_files(folder, BIRTHS_PATTERN)
+        self.assertNotIn(folder / VVFP_BIRTHS, listed)
+        self.assertEqual(listed, rglob_log_files(folder, BIRTHS_PATTERN), "main's files, in main's order")
 
-    # --- (a) a copy of the Logs: IDENTICAL ------------------------------------------------------------------
+    # --- (a) a copy of the Logs -----------------------------------------------------------------------------
 
     def test_a_a_copy_of_the_logs_is_identical(self) -> None:
         def copied() -> tuple[Path, Path]:
@@ -303,11 +296,10 @@ class ParentsRestoreVVFPLogs(unittest.TestCase):
             shutil.copytree(folder / LOGS, folder / "VVFP Logs")
             return folder, path
 
-        old, new = self.identical({}, copied)
-        self.assertEqual(new.conflicts, old.conflicts)
+        _, new = self.identical({}, copied)
         self.assertIn("Alba Bahati", [r.name for r in new.restored])
 
-    # --- (b) no Births log there: IDENTICAL; a Deaths log there: DIFFERENT ----------------------------------
+    # --- (b) no Births log there ----------------------------------------------------------------------------
 
     def test_b_an_empty_vvfp_logs_is_identical(self) -> None:
         self.identical({"VVFP Logs": None})
@@ -319,22 +311,17 @@ class ParentsRestoreVVFPLogs(unittest.TestCase):
             "VVFP Logs/Village Statistics/Virtual Villagers 1 Village Statistics 1.txt":
                 trestore.LOG_HEADER + "Day 1\n  Population: 5\n\n",
             "VVFP Logs/Tribe Population/Virtual Villagers 1 Tribe Population 1.txt": trestore.LOG_HEADER + "5\n",
-            # An older build's file name ("Parentage Log"): no build of restore reads it, so even a Birth record
-            # that contradicts the copy changes nothing.
+            # An older build's file name ("Parentage Log"): no build of restore reads it.
             "VVFP Logs/Tribe Parental Records/Virtual Villagers 1 Parentage Log 1.txt": contradicting,
         })
 
-    def test_b_a_death_record_found_nowhere_else_differs(self) -> None:
-        # No build wrote a Deaths log into "VVFP Logs" (it was renamed before there was one); a player's copy can.
-        # "Al", an older name the file dropped, has no Death record in the Logs, so is never brought back -- until
-        # one is read here: then the copy's parents come back for "Al" as a departed villager.
-        (before, old), (after, new) = self.twins({
+    def test_b_a_death_record_found_nowhere_else_is_identical(self) -> None:
+        # "Al", an older name the file dropped, has no Death record in the Logs, so is never brought back; one in
+        # "VVFP Logs" is not read, so "Al" stays out.
+        _, new = self.identical({
             "VVFP Logs/Deaths and Disappearances/Virtual Villagers 1 Deaths Log 1.txt":
                 trestore.LOG_HEADER + "Death 1\n  Name: Al\n  Age at death: 1600\n\n"})
-        self.assertNotEqual(after, before)
-        self.assertEqual(changed(before, after), {"Al": (None, ("Bram", "Cora"))})
-        self.assertEqual([r.name for r in new.restored if r.name not in {o.name for o in old.restored}], ["Al"])
-        self.assertTrue(next(r for r in new.restored if r.name == "Al").departed)
+        self.assertNotIn("Al", [r.name for r in new.restored])
 
     # --- (c) a Birth record found nowhere else -------------------------------------------------------------
 
@@ -346,60 +333,34 @@ class ParentsRestoreVVFPLogs(unittest.TestCase):
         self.identical({VVFP_BIRTHS: "Village: Other Tribe (Save 2)\n"
                         + birth(1, "Fatai Alosaka", 10, 11, "Somebody Else", "Nobody Known")})
 
-    def test_c_a_birth_record_that_contradicts_the_copy_differs(self) -> None:
-        # Before: Fatai's parents came back from the copy.  Now: her own Birth record says otherwise, so they are
-        # not given back and the player is told (the module's rule for a Birth record in the Logs).
-        (before, old), (after, new) = self.twins({VVFP_BIRTHS: trestore.LOG_HEADER
-                                                  + birth(1, "Fatai Alosaka", 10, 11, "Somebody Else", "Nobody Known")})
-        self.assertEqual(changed(before, after), {"Fatai Alosaka": (("Ponui Alosaka", "Hawa Bahati"), ("", ""))})
-        self.assertEqual(after, with_parents(before, "Fatai Alosaka", NO_PARENTS), "nothing else differs")
-        self.assertFalse(any("Fatai Alosaka" in c for c in old.conflicts))
-        self.assertTrue(any(c.startswith("Fatai Alosaka -- the copy says father Ponui Alosaka, mother Hawa Bahati; "
-                                         "the Births log says father Nobody Known, mother Somebody Else")
-                            for c in new.conflicts), new.conflicts)
+    def test_c_a_birth_record_that_contradicts_the_copy_is_identical(self) -> None:
+        # Fatai's parents come back from the copy, as on main: her Birth record there is not read.
+        _, new = self.identical({VVFP_BIRTHS: trestore.LOG_HEADER
+                                 + birth(1, "Fatai Alosaka", 10, 11, "Somebody Else", "Nobody Known")})
+        self.assertIn("Fatai Alosaka", [r.name for r in new.restored])
+        self.assertFalse(any("Fatai Alosaka" in c for c in new.conflicts), new.conflicts)
 
-    def test_c_an_arrived_record_found_nowhere_else_differs(self) -> None:
-        # An arrival has no parents (the owner's rule): before, Fatai's came back from the copy; now they do not,
-        # and nothing is reported.
-        (before, old), (after, new) = self.twins({VVFP_BIRTHS: trestore.LOG_HEADER
-                                                  + "Arrived 1\n  Name: Fatai Alosaka\n  How: The Bachelors\n\n"})
-        self.assertEqual(after, with_parents(before, "Fatai Alosaka", NO_PARENTS))
-        self.assertIn("Fatai Alosaka", [r.name for r in old.restored])
-        self.assertNotIn("Fatai Alosaka", [r.name for r in new.restored])
-        self.assertEqual(new.conflicts, old.conflicts)
+    def test_c_an_arrived_record_found_nowhere_else_is_identical(self) -> None:
+        _, new = self.identical({VVFP_BIRTHS: trestore.LOG_HEADER
+                                 + "Arrived 1\n  Name: Fatai Alosaka\n  How: The Bachelors\n\n"})
+        self.assertIn("Fatai Alosaka", [r.name for r in new.restored])
 
     # --- (d) a conflicting Birth record for the same villager ----------------------------------------------
 
     def test_d_a_conflicting_record_while_the_copy_agrees_with_the_logs_is_identical(self) -> None:
-        # Alba: the Logs and the copy say Bram and Cora, "VVFP Logs" another pair; restored either way.  Cleo: the
-        # Logs say Dax and Eda, the copy Bram and Cora, "VVFP Logs" a third pair; a conflict either way -- only the
-        # report now lists both Birth records.
-        old, new = self.identical({VVFP_BIRTHS: trestore.LOG_HEADER
-                                   + birth(1, "Alba Bahati", 4, 5, "Somebody Else", "Nobody Known")
-                                   + birth(2, "Cleo Bahati", 6, 7, "Old Mother", "Old Father")})
-        self.assertEqual([c.split(" -- ")[0] for c in new.conflicts], [c.split(" -- ")[0] for c in old.conflicts])
-        self.assertIn("father Old Father, mother Old Mother", next(c for c in new.conflicts if "Cleo" in c))
+        # Alba: the Logs and the copy say Bram and Cora, "VVFP Logs" another pair.  Cleo: the Logs say Dax and Eda,
+        # the copy Bram and Cora, "VVFP Logs" a third pair.
+        _, new = self.identical({VVFP_BIRTHS: trestore.LOG_HEADER
+                                 + birth(1, "Alba Bahati", 4, 5, "Somebody Else", "Nobody Known")
+                                 + birth(2, "Cleo Bahati", 6, 7, "Old Mother", "Old Father")})
+        self.assertNotIn("Old Father", " ".join(new.conflicts))
 
-    def test_d_a_conflicting_record_that_agrees_with_the_copy_differs(self) -> None:
-        # Cleo: the Logs say Dax and Eda, the copy Bram and Cora.  Before: a conflict, nothing guessed.  With a
-        # Birth record in "VVFP Logs" that says Bram and Cora, the copy agrees with one of her Birth records, so her
-        # parents are written from it -- and the conflict between her two Birth records is not reported.
-        paths: list[Path] = []
-
-        def village() -> tuple[Path, Path]:
-            made = self.village()
-            paths.append(made[1])
-            return made
-
-        (before, old), (after, new) = self.twins({VVFP_BIRTHS: trestore.LOG_HEADER
-                                                  + birth(1, "Cleo Bahati", 6, 7, "Cora Bahati", "Bram Bahati")},
-                                                 village)
-        self.assertEqual(changed(before, after), {"Cleo Bahati": (("", ""), ("Bram Bahati", "Cora Bahati"))})
-        copy = paths[-1].with_name(paths[-1].name + ".before-v1.35.58-repair")      # the fixture's older copy
-        self.assertEqual(after, with_parents(before, "Cleo Bahati", restore.read_table(copy, 1, False).parents(2)),
-                         "nothing else differs")
-        self.assertTrue(any("Cleo Bahati" in c for c in old.conflicts))
-        self.assertFalse(any("Cleo Bahati" in c for c in new.conflicts))
+    def test_d_a_conflicting_record_that_agrees_with_the_copy_is_identical(self) -> None:
+        # Cleo: the Logs say Dax and Eda, the copy Bram and Cora, "VVFP Logs" Bram and Cora: still a conflict,
+        # nothing guessed.
+        _, new = self.identical({VVFP_BIRTHS: trestore.LOG_HEADER
+                                 + birth(1, "Cleo Bahati", 6, 7, "Cora Bahati", "Bram Bahati")})
+        self.assertTrue(any("Cleo Bahati" in c for c in new.conflicts), new.conflicts)
 
     # --- (e) an older duplicate ----------------------------------------------------------------------------
 
@@ -407,11 +368,9 @@ class ParentsRestoreVVFPLogs(unittest.TestCase):
         self.identical({VVFP_BIRTHS: trestore.LOG_HEADER
                         + birth(1, "Alba Bahati", 4, 5, "Cora Bahati", "Bram Bahati")})
 
-    def test_e_a_duplicate_from_before_numbering_differs(self) -> None:
-        # The owner's Awanatas (test_vv1_parents_restore NumberedSinceTheCopy): the copy and an older record say
-        # "Lisha Akikai", the Logs "Lisha Akikai I".  Before: given back as "Lisha Akikai I".  Now the copy's name is
-        # one of the Births logs' own, so it is written as the copy has it.  (The renames edit "VVFP Logs" too, so
-        # such a record is left only where they could not reach it.)
+    def test_e_a_duplicate_from_before_numbering_is_identical(self) -> None:
+        # The owner's Awanatas (test_vv1_parents_restore NumberedSinceTheCopy): the copy and an older record in
+        # "VVFP Logs" say "Lisha Akikai", the Logs "Lisha Akikai I": given back as "Lisha Akikai I", as on main.
         def numbered() -> tuple[Path, Path]:
             case = trestore.NumberedSinceTheCopy("test_given_back_under_the_births_logs_name")
             self.addCleanup(case.doCleanups)
@@ -420,10 +379,9 @@ class ParentsRestoreVVFPLogs(unittest.TestCase):
 
         older = "".join(birth(k + 1, name, 4 + k, 5 + k, "Lisha Akikai", "Tadao Awanata")
                         for k, name in enumerate(trestore.AWANATA))
-        (before, _), (after, _) = self.twins({VVFP_BIRTHS: trestore.LOG_HEADER + older}, numbered)
-        self.assertEqual(changed(before, after),
-                         {name: (("Tadao Awanata", "Lisha Akikai I"), ("Tadao Awanata", "Lisha Akikai"))
-                          for name in trestore.AWANATA})
+        _, new = self.identical({VVFP_BIRTHS: trestore.LOG_HEADER + older}, numbered)
+        self.assertEqual({(r.name, r.father, r.mother) for r in new.restored if r.name in trestore.AWANATA},
+                         {(name, "Tadao Awanata", "Lisha Akikai I") for name in trestore.AWANATA})
 
 
 # ---------------------------------------------------------------------------------------------------------------
