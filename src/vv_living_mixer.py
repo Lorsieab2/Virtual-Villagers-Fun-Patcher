@@ -1523,7 +1523,7 @@ def write_docs() -> None:
 
 FIXTURE = ROOT / "tests" / "data" / "living_fixture"
 FIXTURE_SEEDS = ("le_odd_08", "le_cel_01", "le_per_01", "le_art_05", "mc_tra_13", "mc_tra_08")
-FIXTURE_K = 5                   # le_per_01 k = 4 is the first a village of four adults with no skills can cast
+FIXTURE_K = 5                   # each chosen seed's first five variants (k = 0-4); le_per_01 k = 0 casts in every game
 
 
 def fixture_files(variants: list[Variant], bank: Bank | None = None) -> dict[str, bytes]:
