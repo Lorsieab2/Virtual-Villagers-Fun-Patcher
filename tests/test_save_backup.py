@@ -1292,5 +1292,91 @@ class RestoreGuiTests(unittest.TestCase):
         self.assertIn("askyesno", run)
 
 
+class RestoreQuestionTests(unittest.TestCase):
+    """The restore's Yes / No question (App._restore_question): the kept files of a log folder the player moved
+    are listed after what the restore changes, and the plain MessageBox stays inside the screen."""
+
+    method = GuiTests.method
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        import vv_fun_patcher_gui as gui
+        GuiTests.setUpClass.__func__(cls)
+        cls.app = gui.App
+
+    @staticmethod
+    def plan(replace=0, add=0, remove=0, kept=0) -> backup.RestorePlan:
+        def names(kind, n):
+            return [Path("Logs") / f"{kind} {i}.txt" for i in range(n)]
+        return backup.RestorePlan(Path("save"), Path("backup"), None, replace=names("Village History", replace),
+                                  add=names("Births", add), remove=names("Deaths", remove),
+                                  kept=names("Newer", kept))
+
+    def ask(self, plan) -> str:
+        return self.app._restore_question("the whole save folder", "Game Folder", "14 Dec 2026 9:00", plan)
+
+    @staticmethod
+    def before(plan) -> str:
+        """The question as it was worded before the kept files were listed (#1046's head, a2c391b5)."""
+        lines = (
+            [f"Replace: {path}" for path in plan.replace]
+            + [f"Add: {path}" for path in plan.add]
+            + [f"Remove: {path}" for path in plan.remove]
+        )
+        shown = "\n".join(lines[:20])
+        if len(lines) > 20:
+            shown += f"\n... and {len(lines) - 20} more"
+        return (f"Restore the whole save folder of Game Folder from the backup of 14 Dec 2026 9:00?\n\n"
+                f"{len(plan.replace)} file(s) will be replaced, {len(plan.add)} added and "
+                f"{len(plan.remove)} removed:\n\n{shown}\n\nYour saves as they are now "
+                "are backed up first, so this can be undone.")
+
+    def test_without_kept_files_the_question_is_unchanged(self) -> None:
+        for counts in [(1, 0, 0), (2, 3, 1), (0, 0, 7), (20, 0, 0), (21, 0, 0), (10, 10, 10), (500, 3, 2)]:
+            with self.subTest(counts=counts):
+                plan = self.plan(*counts)
+                self.assertEqual(self.ask(plan).encode("utf-8"), self.before(plan).encode("utf-8"))
+                self.assertNotIn("Kept", self.ask(plan))
+
+    def test_the_kept_files_are_counted_and_named(self) -> None:
+        plan = self.plan(replace=1, kept=2)
+        question = self.ask(plan)
+        newer = [str(Path("Logs") / f"Newer {i}.txt") for i in range(2)]
+        self.assertIn(f"\n\nKept (newer than this backup, never removed): 2 file(s)\n\nKeep: {newer[0]}\n"
+                      f"Keep: {newer[1]}\n\nYour saves as they are now", question)
+        # After what the restore changes, whose words are as before.
+        self.assertTrue(question.startswith(self.before(plan).split("\n\nYour saves")[0] + "\n\nKept ("))
+        self.assertNotIn("more", question)
+        one = self.ask(self.plan(add=1, kept=1))
+        self.assertIn("Kept (newer than this backup, never removed): 1 file(s)\n\nKeep: ", one)
+
+    def test_many_files_stay_inside_the_screen(self) -> None:
+        # A plain Windows MessageBox has no scroll bars (scroll_both leaves it as it is), so it is kept short:
+        # never more than 20 file names in all, the kept files always some of them, each list ending in "more".
+        tallest = len(self.before(self.plan(replace=500)).splitlines())
+        widest = max(len(line) for line in self.before(self.plan(replace=500)).splitlines())
+        for counts in [(0, 0, 1, 500), (500, 0, 0, 500), (3, 0, 0, 500), (19, 0, 0, 500), (500, 500, 500, 2)]:
+            with self.subTest(counts=counts):
+                plan = self.plan(*counts)
+                lines = self.ask(plan).splitlines()
+                named = [line for line in lines if line.startswith(("Replace: ", "Add: ", "Remove: ", "Keep: "))]
+                kept = [line for line in named if line.startswith("Keep: ")]
+                self.assertLessEqual(len(named), self.app.RESTORE_LISTED)
+                self.assertEqual(len(kept), min(len(plan.kept), max(self.app.RESTORE_KEPT_LISTED,
+                                                                    self.app.RESTORE_LISTED - plan.changes)))
+                self.assertIn(f"Kept (newer than this backup, never removed): {len(plan.kept)} file(s)", lines)
+                if len(plan.kept) > len(kept):
+                    self.assertEqual(lines[-3], f"... and {len(plan.kept) - len(kept)} more")
+                if plan.changes > len(named) - len(kept):
+                    self.assertIn(f"... and {plan.changes - (len(named) - len(kept))} more", lines)
+                # At most four lines more than the tallest question without kept files (the heading, a blank
+                # line on each side of it and its own "more"), and no wider.
+                self.assertLessEqual(len(lines), tallest + 4)
+                self.assertLessEqual(max(len(line) for line in lines), widest)
+        run = ast.get_source_segment(self.source, self.method("_run_restore"))
+        self.assertIn("messagebox.askyesno(", run)          # the plain MessageBox, never a window of its own
+        self.assertIn("self._restore_question(", run)
+
+
 if __name__ == "__main__":
     unittest.main()
