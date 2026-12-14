@@ -323,7 +323,9 @@ class ReleasesLinkTests(unittest.TestCase):
                               "vv_last_names", "vv_log_tools", "vv_move_to_save_folders", "vv_genealogy_window"}),
             # The patcher's data that names the village moves with a rename (function-level imports):
             # the answered questions' decisions, and The Lost Children's ElderTotems.dat.
-            ("vv_tribe_rename", {"vv_save_backup", "vv_log_additions", "vv_log_decisions", "vv_vv2_totem_store", "vv_long_names"}),
+            # ...and the one link test (vv_recycle.is_link), so a log note is never written through a junction.
+            ("vv_tribe_rename", {"vv_save_backup", "vv_log_additions", "vv_log_decisions", "vv_vv2_totem_store", "vv_long_names",
+                                 "vv_recycle"}),
             ("vv_log_tools", {"vv_save_backup", "vv_log_additions", "vv_last_names", "vv_genealogy",
                               "vv_cut_names", "vv_save_layout", "vv_log_decisions",
                               "vv_repair_copies",      # the copies kept before repairs: short names, an index
@@ -433,7 +435,8 @@ class ReleasesLinkTests(unittest.TestCase):
                                "vv_startup_questions",
                                "vv_log_decisions",     # its renames kept for the answers (v1.35.80)
                                "vv_titles_file",       # two villagers of one title identity, told apart by the looks it keeps (v1.35.72)
-                               "vv1_parents_restore"}),  # A New Home's parents file's departed list (v1.35.79)
+                               "vv1_parents_restore",  # A New Home's parents file's departed list (v1.35.79)
+                               "vv_long_paths"}),      # the Repairs logs walked without entering a junction
             # The queue of questions the patcher asks when it opens (the owner, v1.35.66).
             ("vv_startup_questions", set()),
             ("patcher_files", set()),
