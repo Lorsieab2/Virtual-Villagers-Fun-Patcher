@@ -18,7 +18,6 @@ from pathlib import Path
 from typing import Any, Iterable
 
 import patcher_files
-import vv_long_paths
 
 TRANSPARENCY_FILENAME = patcher_files.TRANSPARENCY_FILENAME
 # The 0.1x-10x sliders' multiplier lines, by row suffix: (the patch log's key, the slider, what N does) -- the same as
@@ -126,13 +125,12 @@ def directory_comparison(
     excluded = {str(name).replace("\\", "/") for name in generated_names}
 
     def collect(root: Path) -> dict[str, Path]:
-        # Walked through long_path: a file deeper than MAX_PATH is compared too.  Never into or through a link
-        # (a junction or symbolic link): the game folder's copy leaves links out, so the comparison does too.
+        # Walked through long_path: a file deeper than MAX_PATH is compared too.
         result: dict[str, Path] = {}
         root = patcher_files.long_path(root)
         if not root.is_dir():
             return result
-        for path in vv_long_paths.walk(root, errors=[]):
+        for path in root.rglob("*"):
             if not path.is_file():
                 continue
             relative = path.relative_to(root).as_posix()

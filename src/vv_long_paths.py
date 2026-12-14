@@ -136,6 +136,37 @@ def folders(root: os.PathLike | str) -> list[Path]:
     return sorted(found, key=lambda p: -len(p.parts))
 
 
+def links(root: os.PathLike | str) -> list[Path]:
+    """Every link (junction or symbolic link, folder or file) under `root`, at any depth and length, as ordinary
+    paths under `root` as given.  None is entered, so a link back to `root` cannot make the listing loop.  A folder
+    that cannot be listed is passed by."""
+    root = Path(root)
+    found: list[Path] = []
+
+    def listed(folder: str, shown: Path) -> None:
+        try:
+            with os.scandir(folder) as scan:
+                entries = sorted(scan, key=lambda e: e.name.casefold())
+        except OSError:
+            return
+        for entry in entries:
+            here = shown / entry.name
+            if is_link(entry):
+                found.append(here)
+                continue
+            try:
+                folder_entry = entry.is_dir(follow_symlinks=False)
+            except OSError:
+                continue
+            if folder_entry:
+                listed(os.path.join(folder, entry.name), here)
+
+    base = os.fspath(extended(root))
+    if os.path.isdir(base):
+        listed(base, root)
+    return found
+
+
 def makedirs(path: os.PathLike | str) -> None:
     os.makedirs(extended(path), exist_ok=True)
 
