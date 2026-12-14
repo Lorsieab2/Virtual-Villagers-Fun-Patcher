@@ -10,6 +10,9 @@ enter a link below a root, but a root is followed):
     layout's Data, each save's own Data with its Copies Made Before Repairs, the Backups, the Family Trees), is never
     walked either: Save 2's Logs folder a junction to Save 1's folder would have Save 1's Copies Index.txt read as a
     log and rewritten by the word fix and Last Names.  A Logs folder moved out of the save folder is still followed;
+  * the LDW folder's Save Folder Backups (src/vv_save_folder.py) is save content too, though it sits beside the save
+    folder: a Logs folder junctioned to it, or into one backup in it, is never walked, and none of the backups' .txt
+    files is rewritten by the word fix or Last Names.  A Logs folder moved beside it is still followed;
   * two roots that are one folder ("VVFP Logs" a junction to the Logs folder, a save's Logs folder a junction into
     it), or a root that reaches an earlier one's logs again, list each log ONCE (by its real path, the first root's
     path kept): a repair or rename planned from one reading of a log never edits it twice.  The word fix, Last
@@ -394,14 +397,75 @@ class SaveContentRoots(LinkFolder):
                          sorted([folder / LOGS / BIRTHS, own, folder / SAVE_2_LOGS / BIRTHS]))
         self.assertEqual(self.checker.log_files(folder), [folder / LOGS / BIRTHS, own, folder / SAVE_2_LOGS / BIRTHS])
 
+    def save_folder_backups(self) -> tuple[Path, Path, Path]:
+        """<tmp>\\LDW\\Save, its LDW folder's Save Folder Backups, and one backup in it: a copy of the save folder whose
+        logs name the same village (src/vv_save_folder.py)."""
+        folder = self.tmp / "LDW" / "Save"
+        backups = folder.parent / self.checker.SAVE_FOLDER_BACKUPS
+        backup = log_edits.LastNamesLogs.make_save(self, backups / "Save 2026-12-01 09-00")
+        write(backup / LOGS / BIRTHS, OLD_WORDS)
+        write(backup / OWN_LOG, OLD_WORDS)
+        write(backups / "Other Game 2026-11-20 18-30" / LOGS / BIRTHS, OLD_WORDS)
+        return folder, backups, backup
+
+    def test_a_logs_root_junctioned_into_save_folder_backups_is_not_walked(self) -> None:
+        _, backups, backup = self.save_folder_backups()
+        before = edits.files(backups)
+        for n, (root, target) in enumerate((("VVFP Logs", backups), (SAVE_2_LOGS, backup), (LOGS, backup / LOGS))):
+            with self.subTest(root=root, target=target):
+                folder = backups.parent / f"Save {n}"
+                own = write(folder / OWN_LOG, OLD_WORDS)
+                self.junction(folder / root, target)
+                self.assertNotIn(folder / root, self.checker.log_roots(folder))
+                self.assertEqual(self.found(folder), [own])
+                self.assertEqual(self.checker.log_files(folder), [own])
+                self.finishes(lambda: tools.fix_log_words(folder, 1))
+                self.assertEqual(edits.files(backups), before, "nothing in Save Folder Backups is rewritten")
+
+    def test_save_folder_backups_are_not_edited_by_last_names_or_the_word_fix(self) -> None:
+        names = log_edits.LastNamesLogs
+        folder, backups, backup = self.save_folder_backups()
+        names.make_save(self, folder)
+        twin = names.make_save(self, self.tmp / "Twin LDW" / "Save")
+        before = edits.files(backups)
+        self.junction(folder / SAVE_2_LOGS, backup)
+        ln.give_last_names(twin, 3, 1, names.chosen(self, twin), log_edits.NoGame(), log_edits.NOW)
+        tools.fix_log_words(twin, 1)
+        result = self.finishes(lambda: ln.give_last_names(folder, 3, 1, names.chosen(self, folder),
+                                                          log_edits.NoGame(), log_edits.NOW))
+        self.assertEqual(edits.files(backups), before, "Last Names leaves Save Folder Backups as they were")
+        self.assertFalse([p for p in result.files if p.is_relative_to(folder / SAVE_2_LOGS)], result.files)
+        self.finishes(lambda: tools.fix_log_words(folder, 1))
+        self.assertEqual(edits.files(backups), before, "the word fix leaves Save Folder Backups as they were")
+        self.assertEqual(edits.files(folder / LOGS), edits.files(twin / LOGS), "the logs are renamed as before")
+        self.assertIn(b"  Father: Ago Akikai\r\n", edits.files(folder / LOGS)[
+            "Births and Conceptions/Virtual Villagers 3 Births and Conceptions Log 1.txt"])
+
+    def test_logs_moved_beside_save_folder_backups_are_still_listed(self) -> None:
+        folder = self.save_folder_backups()[0]
+        own = write(folder / OWN_LOG, OLD_WORDS)
+        moved = folder.parent / "Moved Logs"
+        write(moved / BIRTHS, OLD_WORDS)
+        write(self.tmp / "Other Drive" / "Save 2 Logs" / BIRTHS, OLD_WORDS)
+        self.junction(folder / LOGS, moved)
+        self.junction(folder / SAVE_2_LOGS, self.tmp / "Other Drive" / "Save 2 Logs")
+        roots = self.checker.log_roots(folder)
+        self.assertIn(folder / LOGS, roots)
+        self.assertIn(folder / SAVE_2_LOGS, roots)
+        self.assertEqual(self.checker.log_files(folder), [folder / LOGS / BIRTHS, own, folder / SAVE_2_LOGS / BIRTHS])
+        self.assertEqual(sorted(self.found(folder)),
+                         sorted([folder / LOGS / BIRTHS, own, folder / SAVE_2_LOGS / BIRTHS]))
+
     def test_save_content(self) -> None:
         import vv_save_backup
-        folder = self.tmp / "Save"
+        import vv_save_folder
+        folder = self.tmp / "LDW" / "Save"
         self.assertEqual(self.checker.BACKUPS, vv_save_backup.BACKUPS_FOLDER)
+        self.assertEqual(self.checker.SAVE_FOLDER_BACKUPS, vv_save_folder.BACKUPS)
         self.assertEqual(self.checker.save_content(folder),
                          [folder / layout.DATA]
                          + [folder / layout.save_root(s) / layout.SAVE_DATA for s in layout.SLOTS]
-                         + [folder / "Backups", folder / layout.TREES])
+                         + [folder / "Backups", self.tmp / "LDW" / "Save Folder Backups", folder / layout.TREES])
 
 
 if __name__ == "__main__":
