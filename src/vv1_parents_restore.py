@@ -244,11 +244,16 @@ class Plan:
 
 
 def _log_files(folder: Path, pattern: str) -> list[Path]:
-    """Every file matching `pattern` under the older layout's Logs folder, then under each save's own
-    "Virtual Villagers Fun Patcher\\Save <S>\\Logs" (src/vv_save_layout.py)."""
-    roots = [Path(folder) / layout.LOGS] + [Path(folder) / layout.save_root(s) / layout.SAVE_LOGS
-                                             for s in layout.SLOTS]
-    return [path for root in roots if root.is_dir() for path in sorted(root.rglob(pattern))]
+    """Every file matching `pattern` under the older layout's Logs folders, then under each save's own
+    "Virtual Villagers Fun Patcher\\Save <S>\\Logs" (src/vv_save_layout.py): the checker's log_roots, each
+    file once.
+
+    Never through a link below a root (lp.walk): rglob enters a junction, so a junction back to the logs would
+    loop, and one to another village's logs would have its records steer the parents written into this save.
+    A file two roots reach (one a junction to the other) is listed once (lp.unique_by_real)."""
+    walked = [path for root in tools.load_checker().log_roots(Path(folder)) if root.is_dir()
+              for path in sorted(p for p in lp.walk(root, errors=[]) if p.match(pattern))]
+    return lp.unique_by_real(walked)
 
 
 def _births_log_parents(folder: Path, slot: int) -> dict[tuple[str, int, int], set[tuple[str, str]]]:

@@ -8632,7 +8632,10 @@ def _recover_interrupted_save_copies(destination: Path) -> list[str]:
     backup_prefix = f".{destination.name}.copy-backup-"
     warnings: list[str] = []
     for backup in sorted(parent.iterdir()):
-        if not backup.name.startswith(backup_prefix) or not backup.is_dir():
+        # Never a link (vv_recycle.is_link): is_dir follows a junction, and the swap would be finished or
+        # undone through it -- saves moved into or out of a folder the patcher never made.
+        if (not backup.name.startswith(backup_prefix) or not backup.is_dir()
+                or vv_long_paths.is_link(backup)):
             continue
         token = backup.name[len(backup_prefix):]
         stage, _ = _save_copy_names(destination, token)
@@ -8667,7 +8670,7 @@ def _recover_interrupted_save_copies(destination: Path) -> list[str]:
     for stage in sorted(parent.iterdir()):
         # A staging folder without a backup was cut off while copying: it
         # holds only copies of the vanilla saves.
-        if stage.name.startswith(stage_prefix) and stage.is_dir():
+        if stage.name.startswith(stage_prefix) and stage.is_dir() and not vv_long_paths.is_link(stage):
             token = stage.name[len(stage_prefix):]
             if not os.path.lexists(_save_copy_names(destination, token)[1]):
                 _remove_tree_best_effort(stage)
@@ -12507,6 +12510,33 @@ def _player_events_relative(relative: "str | os.PathLike[str]") -> bool:
             and vv_player_events._owned(parts[2]))
 
 
+def _carry_over_player_files(output_folder: Path, staging_folder: Path, owned: set[str]) -> None:
+    """Copy the player's files from the patched game folder being replaced into the new staging copy: every file
+    the patcher does not own (`owned`, _patcher_owned_companion_keys), each at its own place, never over a file
+    the staging copy already has.
+
+    Never through a link (vv_long_paths.walk): rglob enters a junction, so a junction in the folder would have
+    files from outside it copied in (or the walk loop).  apply_patch refuses such a folder first
+    (_capture_tree_records), but the copy does not depend on that order.  A file at any length is copied (a
+    player's file, or an older build's log, deeper than MAX_PATH)."""
+    long_staging = patcher_files.long_path(staging_folder)
+    for prior in vv_long_paths.walk(output_folder):
+        relative = prior.relative_to(output_folder)
+        if relative.as_posix().casefold() in owned:
+            continue
+        # The collection's older long-named folder and an earlier patch's Player Events files: the patcher's,
+        # never the player's (this patch writes its own, with short names).
+        if _legacy_collection_relative(relative) and _LEGACY_COLLECTION_FILE.match(relative.name):
+            continue
+        if _player_events_relative(relative):
+            continue
+        target = long_staging / relative
+        if target.exists():
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(patcher_files.long_path(prior), target)
+
+
 def _remove_legacy_collection_folder(game_folder: Path) -> list[dict[str, str]]:
     """The collection's folder under its older, long name ("Virtual Villagers Fun Patcher Files\\Island Event
     Collection", up to v1.35.97's path fix): every file in it the patcher or its companion wrote -- the events
@@ -15648,26 +15678,7 @@ def apply_patch(
             # companions the new selection staged may survive.
             original_records = _capture_tree_records(output_folder)
             owned = _patcher_owned_companion_keys(build, output_folder)
-            # Carried over through long_path: a player's file (or an older
-            # build's log) deeper than MAX_PATH is copied like any other.
-            long_output = patcher_files.long_path(output_folder)
-            for prior in long_output.rglob("*"):
-                if not prior.is_file():
-                    continue
-                relative = prior.relative_to(long_output)
-                if relative.as_posix().casefold() in owned:
-                    continue
-                # The collection's older long-named folder and an earlier patch's Player Events files: the patcher's,
-                # never the player's (this patch writes its own, with short names).
-                if _legacy_collection_relative(relative) and _LEGACY_COLLECTION_FILE.match(relative.name):
-                    continue
-                if _player_events_relative(relative):
-                    continue
-                target = patcher_files.long_path(staging_folder) / relative
-                if target.exists():
-                    continue
-                target.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(prior, target)
+            _carry_over_player_files(output_folder, staging_folder, owned)
             backup_folder = _publish_sibling(output_parent, "backup")
             if os.path.lexists(backup_folder):
                 raise PatcherError(f"Backup destination already exists: {backup_folder}")
