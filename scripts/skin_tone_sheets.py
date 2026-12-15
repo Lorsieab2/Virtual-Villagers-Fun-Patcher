@@ -2322,15 +2322,23 @@ def publish_edits(art: Art, edits: Path, out: Path):
 
     A link (junction or symbolic link) is never entered, deleted through or written through: the old pictures are
     found with lp.walk, which lists no link and nothing behind one, and a file whose real place is not inside
-    `out`/<game> is never deleted.  When `out`, `out`/<game> or the folder of a sheet with edits is itself a link,
-    nothing is changed and SystemExit names it."""
+    `out`/<game> is never deleted.  When `out`, `out`/<game> or the folder of a sheet with edits is itself a link --
+    or any file it would write (a sheet's picture, manifest.json), or any picture under `out`/<game> (lp.walk passes
+    a linked one by, so it would be left for a later save to write through) -- nothing is changed and SystemExit
+    names each link."""
     written = []
     target = out / art.game
-    edited = [target / Path(name).stem for name in art.specs if (edits / Path(name).stem).is_dir()]
-    linked = [path for path in [out, target] + edited if lp.is_link(path)]
+    leaves = {Path(name).stem: _published_leaves(edits / Path(name).stem)
+              for name in art.specs if (edits / Path(name).stem).is_dir()}
+    linked = [path for path in [out, target] + [target / stem for stem in leaves] if lp.is_link(path)]
+    if not linked:
+        outputs = [target / stem / leaf for stem in leaves for leaf in leaves[stem]] + [out / "manifest.json"]
+        linked = [path for path in outputs if lp.is_link(path)]
+        linked += [path for path in lp.links(target) if path.match("*.png") and path not in linked]
     if linked:
-        raise SystemExit(f"publish: {linked[0]} is a link (junction or symbolic link); it is never deleted or written "
-                         "through, so nothing was changed")
+        raise SystemExit("publish: " + ", ".join(str(path) for path in linked)
+                         + (" is a link" if len(linked) == 1 else " are links") + " (junction or symbolic link); "
+                         "none is ever deleted or written through, so nothing was changed")
     if target.is_dir():
         inside = os.path.realpath(target)
         for old in sorted(path for path in lp.walk(target) if path.match("*.png")):
@@ -2338,15 +2346,14 @@ def publish_edits(art: Art, edits: Path, out: Path):
                 old.unlink()
     for name in art.specs:
         stem = Path(name).stem
-        folder = edits / stem
-        if not folder.is_dir():
+        if stem not in leaves:
             continue
         marks = {}
-        if (folder / "mask.png").is_file() or (folder / LEARNED_MASK).is_file():
-            marks["mask.png"] = np.where(art.mask(name), 255, 0).astype(np.uint8)
-        for number in range(1, len(core.TONES) + 1):
-            if (folder / f"skin_{number:02d}.png").is_file():
-                marks[f"skin_{number:02d}.png"] = art.tone_alpha(name, number)     # soft edges ship soft
+        for leaf in leaves[stem]:
+            if leaf == "mask.png":
+                marks[leaf] = np.where(art.mask(name), 255, 0).astype(np.uint8)
+            else:
+                marks[leaf] = art.tone_alpha(name, int(leaf[5:7]))     # soft edges ship soft
         for leaf, alpha in marks.items():
             (target / stem).mkdir(parents=True, exist_ok=True)
             white = np.zeros(alpha.shape + (4,), np.uint8)
@@ -2358,9 +2365,22 @@ def publish_edits(art: Art, edits: Path, out: Path):
     return written
 
 
+def _published_leaves(folder: Path) -> list[str]:
+    """The files publish_edits writes for the sheet whose kept edits are `folder`: mask.png when the owner changed
+    the "Skin mask" or the sheet has a learned skin, and skin_NN.png for each tone whose color layer they painted."""
+    leaves = ["mask.png"] if (folder / "mask.png").is_file() or (folder / LEARNED_MASK).is_file() else []
+    return leaves + [f"skin_{number:02d}.png" for number in range(1, len(core.TONES) + 1)
+                     if (folder / f"skin_{number:02d}.png").is_file()]
+
+
 def write_manifest(out: Path):
     """`out`/manifest.json: {"<game>/<sheet>/<file>.png": its SHA-256} for every picture under `out`; none behind a
-    link (build_release ships every picture this pins)."""
+    link (build_release ships every picture this pins).  When `out` or manifest.json is a link, nothing is written
+    and SystemExit names it."""
+    linked = [path for path in (out, out / "manifest.json") if lp.is_link(path)]
+    if linked:
+        raise SystemExit(f"manifest: {linked[0]} is a link (junction or symbolic link); it is never written through, "
+                         "so nothing was changed")
     out.mkdir(parents=True, exist_ok=True)
     pins = {path.relative_to(out).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
             for path in sorted(path for path in lp.walk(out) if path.match("*.png"))}

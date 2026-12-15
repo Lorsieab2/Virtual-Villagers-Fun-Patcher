@@ -3,7 +3,9 @@
 Path.rglob and shutil.copytree enter a Windows junction (Python 3.13 too), so:
 - scripts/skin_tone_sheets.py publish_edits deleted every .png under assets/skin_tones/owner_edits/<game>, behind
   a junction too: files outside the repository.  It now walks with lp.walk, deletes and writes nothing through a
-  link, and refuses when the folder it writes in is a link.  Real edits publish exactly as before.
+  link, and refuses when the folder it writes in, a file it writes or a picture under the game's folder is a link
+  (lp.walk passes a linked picture by, which would leave it for the save to write through).  Real edits publish
+  exactly as before.
 - scripts/package_vv4_time_warp_only_game_folder.py copied into an existing destination (writing through any junction
   there) and copied a linked source in.  It now takes only a new or empty destination that is not a link, from a
   source that holds no link.
@@ -12,7 +14,9 @@ Path.rglob and shutil.copytree enter a Windows junction (Python 3.13 too), so:
   result as before on a tree without one.
 
 The junctions are real (mklink /J, which needs no administrator rights); a test skips when one cannot be made.  Each
-is removed by itself (os.rmdir on the link) before its temporary folder is.  Every folder is a temporary one.
+is removed by itself (os.rmdir on the link) before its temporary folder is.  A file symbolic link needs a privilege
+most accounts lack, so one test makes a real one (skipped when it cannot) and another reports chosen files as links.
+Every folder is a temporary one.
 """
 from __future__ import annotations
 
@@ -165,6 +169,73 @@ class PublishEdits(LinkFolder):
             self.publish(images, edits, out)
         self.assertEqual(tree(outside), before)
         self.assertEqual(tree(out), earlier, "not even the old pictures are deleted")
+
+    @staticmethod
+    def reported_as_links(*paths: Path):
+        """lp.is_link reporting each of `paths` as a link too, whether asked of a path or of a listed DirEntry (a file
+        symbolic link needs a privilege most accounts lack)."""
+        real = lp.is_link
+        links = {os.path.normcase(os.path.abspath(path)) for path in paths}
+
+        def reported(item) -> bool:
+            return os.path.normcase(os.path.abspath(lp.plain(os.fspath(item)))) in links or real(item)
+
+        return mock.patch.object(lp, "is_link", reported)
+
+    def test_a_picture_symlink_is_refused_and_nothing_changes(self):
+        # A real file symbolic link: lp.walk passes it by, so without the check the save wrote through it.
+        images, edits, out = self.twin("linked")
+        outside = write(self.tmp / "Outside" / "target.png", b"outside picture")
+        picture = out / "vv1" / "carrying" / "skin_03.png"
+        picture.unlink()
+        try:
+            os.symlink(outside, picture)
+        except OSError as exc:
+            self.skipTest(f"a file symbolic link could not be made here ({exc})")
+        earlier = tree(out)
+        with self.assertRaises(SystemExit) as refused:
+            self.publish(images, edits, out)
+        self.assertIn(f"{picture} is a link", str(refused.exception))
+        self.assertEqual(outside.read_bytes(), b"outside picture", "nothing is written through it")
+        self.assertTrue(lp.is_link(picture), "the link itself is left")
+        self.assertEqual(tree(out), earlier, "nothing is deleted or written")
+        self.assertFalse((out / "manifest.json").exists())
+
+    def test_an_output_reported_as_a_link_is_refused_before_any_delete_or_write(self):
+        # Each chosen output reported as a link: a picture it writes, an old picture it deletes, one under a sheet no
+        # longer edited, manifest.json, or two at once.  The picture it writes is a hard link to a file outside, so a
+        # save through it changes that file.
+        for chosen in (["vv1/carrying/skin_03.png"], ["vv1/carrying/skin_05.png"], ["vv1/gone/mask.png"],
+                       ["manifest.json"], ["vv1/carrying/skin_03.png", "manifest.json"]):
+            with self.subTest(chosen=chosen):
+                name = " ".join(chosen).replace("/", " ")
+                images, edits, out = self.twin(f"reported {name}")
+                write(out / "manifest.json", b"earlier manifest")
+                outside = write(self.tmp / f"Outside {name}" / "target.png", b"outside picture")
+                picture = out / "vv1" / "carrying" / "skin_03.png"
+                picture.unlink()
+                try:
+                    os.link(outside, picture)
+                except OSError:
+                    write(picture, b"outside picture")   # no hard link here: the picture itself shows any write
+                earlier = tree(out)
+                with self.reported_as_links(*(out / link for link in chosen)):
+                    with self.assertRaises(SystemExit) as refused:
+                        self.publish(images, edits, out)
+                for link in chosen:
+                    self.assertIn(str(out / link), str(refused.exception))
+                self.assertIn("is a link" if len(chosen) == 1 else "are links", str(refused.exception))
+                self.assertEqual(outside.read_bytes(), b"outside picture", "nothing is written through it")
+                self.assertEqual(tree(out), earlier, "nothing is deleted or written")
+
+    def test_write_manifest_refuses_a_linked_manifest(self):
+        out = self.tmp / "owner_edits"
+        write(out / "vv1" / "carrying" / "skin_03.png", b"picture")
+        write(out / "manifest.json", b"earlier manifest")
+        with self.reported_as_links(out / "manifest.json"):
+            with self.assertRaisesRegex(SystemExit, "manifest.json is a link"):
+                sheets.write_manifest(out)
+        self.assertEqual((out / "manifest.json").read_bytes(), b"earlier manifest")
 
 
 class PackageVV4(LinkFolder):
