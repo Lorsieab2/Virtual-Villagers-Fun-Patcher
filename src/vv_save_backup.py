@@ -46,7 +46,9 @@ Restore
     backed up, labelled "(before restore)". See restore_backup. The logs of a
     log folder the player moved are written back through the link, to where
     they really are; the link is never replaced and nothing there is removed
-    (plan_restore, _refuse_lost_log_links).
+    (plan_restore, _refuse_lost_log_links). No other link in the save folder
+    is ever written or removed through: such a restore is refused, nothing
+    changed (plan_restore, _link_below).
 
 Nothing here touches Tk, so the GUI runs it on a worker thread, and the tests
 drive it with a fake Documents folder and a fake process controller.
@@ -1781,6 +1783,11 @@ def plan_restore(save_folder: Path, backup: Path, slot: int | None = None) -> Re
     somewhere the player did not put them (_refuse_lost_log_links), and when a
     file it would write or remove there is reached through another link below
     the moved folder (_link_below), which the backup never follows.
+
+    No other link is ever written or removed through: the restore is
+    refused, nothing changed, when a folder on the way to a file it would
+    replace, add or remove, or the file itself, is a link (_link_below from
+    the save folder).
     """
     _require_backup_of(save_folder, backup)
     contents = backup_contents(backup)            # a long file kept under a short name: at its own place
@@ -1837,15 +1844,24 @@ def plan_restore(save_folder: Path, backup: Path, slot: int | None = None) -> Re
     # Every file the restore writes or removes stays inside the save folder and out of its Backups, wherever
     # its place came from (the Long Paths index's places are checked in long_places): checked before any write.
     # A log the player moved is written back through the link, to where it really is, and must stay in the folder
-    # the link stands for.
+    # the link stands for.  No other link is ever written or removed through: the backup never follows one, so a
+    # file reached through it is one the restore never compared, and one the "(before restore)" backup would not
+    # hold (A a junction to B: A/a.dat written over B/a.dat, then B/a.dat removed).
+    removed = set(plan.remove)
     for relative in plan.replace + plan.add + plan.remove:
         top = _under(relative, moved)
-        link = None if top is None else _link_below(save_folder, top, relative)
-        if link is not None:
+        link = _link_below(save_folder, Path() if top is None else top, relative)
+        if link is not None and top is not None:
             raise RestoreRefused(
                 f"This backup cannot be restored: {link} in {save_folder.name} is a link (a junction, say) inside "
                 f"the moved log folder {top}, and a backup never follows such a link, so {relative} cannot be put "
                 "back through it. Nothing was changed."
+            )
+        if link is not None:
+            raise RestoreRefused(
+                f"This backup cannot be restored: {link} in {save_folder.name} is a link (a junction, say), and a "
+                f"restore never writes through one, so {relative} cannot be "
+                f"{'removed' if relative in removed else 'put back'}. Nothing was changed."
             )
         if not (_inside(save_folder, save_folder / relative) if top is None
                 else _inside_moved(save_folder / top, save_folder / relative)):
@@ -1867,9 +1883,10 @@ def _inside_moved(top: Path, target: Path) -> bool:
 
 
 def _link_below(save_folder: Path, top: Path, relative: Path) -> Path | None:
-    """The first folder below the moved log folder ``top`` on the way to ``relative`` in it, or ``relative``
-    itself, that is a link (_is_link), relative to the save folder; None when there is none.  The backup never
-    follows such a link (moved_log_files), so a restore never writes through one."""
+    """The first folder below ``top`` on the way to ``relative`` in it, or ``relative`` itself, that is a link
+    (_is_link), relative to the save folder; None when there is none.  ``top`` is a moved log folder, or Path()
+    for the save folder itself.  The backup never follows such a link (files_to_back_up, moved_log_files), so a
+    restore never writes or removes anything through one."""
     place = Path(top)
     for part in relative.parts[len(top.parts):]:
         place = place / part
