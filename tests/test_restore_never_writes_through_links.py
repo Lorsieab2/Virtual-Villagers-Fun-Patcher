@@ -225,6 +225,51 @@ class ThroughALink(MovedLogsTest):
         self.assertIn(f"{Path('A/a.dat')} in {folder.name} is a link (a symbolic link, say)", message)
         self.assertEqual(lp.read_bytes(place), b"changed on the other drive")
 
+    def unchanged_alias(self) -> tuple[Path, Path, Path]:
+        """Codex review on #1051: the backup holds A/a.dat (X) and b.dat (Y); A then moved to the other drive
+        behind a junction and its a.dat changed to Y.  (the save, the backup, A/a.dat on the other drive)."""
+        folder = self.make_save()
+        write(folder / "A" / "a.dat", b"X")
+        write(folder / "b.dat", b"Y")
+        made = backup.copy_save_folder(folder, NOW)
+        target = self.move(folder, "A")
+        (target / "a.dat").write_bytes(b"Y")
+        return folder, made.backup_folder, target / "a.dat"
+
+    def test_an_unchanged_file_that_is_a_link_to_a_file_the_restore_writes_is_refused(self) -> None:
+        # b.dat a symbolic link to A/a.dat: it reads Y, as the backup's b.dat, so it is unchanged -- but putting X
+        # back in A/a.dat would make it X too.
+        folder, made, place = self.unchanged_alias()
+        (folder / "b.dat").unlink()
+        try:
+            os.symlink(place, folder / "b.dat")
+        except OSError:
+            self.skipTest("this account cannot make symbolic links")
+        message = refused_and_unchanged(self, folder, made, self.other)
+        self.assertIn(f"A and b.dat in {folder.name} are links", message)
+        self.assertIn(f"{Path('A/a.dat')} and b.dat are one file now", message)
+        self.assertEqual(lp.read_bytes(place), b"Y")
+        self.assertTrue(os.path.islink(folder / "b.dat"), "the link is left as it is")
+
+    def test_an_unchanged_file_reported_as_a_link_to_a_file_the_restore_writes_is_refused(self) -> None:
+        # The same where symbolic links cannot be made: b.dat (a real file reading Y) is reported as a link that
+        # leads to A/a.dat.
+        folder, made, place = self.unchanged_alias()
+        is_link, real = backup._is_link, backup._real
+        named = os.path.normcase(str(folder / "b.dat"))
+
+        def reported(item) -> bool:
+            return is_link(item) or os.path.normcase(os.fspath(item)) == named
+
+        def leads(path) -> Path:
+            return real(place) if os.path.normcase(os.fspath(path)) == named else real(path)
+
+        with mock.patch.object(backup, "_is_link", reported), mock.patch.object(backup, "_real", leads):
+            message = refused_and_unchanged(self, folder, made, self.other)
+        self.assertIn(f"A and b.dat in {folder.name} are links", message)
+        self.assertIn(f"{Path('A/a.dat')} and b.dat are one file now", message)
+        self.assertEqual(lp.read_bytes(place), b"Y")
+
     def test_unrelated_junctions_change_nothing(self) -> None:
         # Junctions the restore writes through nowhere (one to another folder of the save, whose files it does
         # restore, and one out of it) change nothing: the result is byte for byte that of a twin with no link.

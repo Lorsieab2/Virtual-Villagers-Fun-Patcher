@@ -1929,17 +1929,23 @@ def _refuse_link_on_the_way(save_folder: Path, link: Path, relative: Path) -> bo
 def _refuse_one_file_two_names(save_folder: Path, plan: RestorePlan, in_folder: set[Path]) -> None:
     """RestoreRefused, before anything is changed, when two names the restore knows -- each file it writes or
     removes, each it keeps, each other file of the save it sees (``in_folder``) -- are one real file through a link
-    (A a junction to B: A/a.dat and B/a.dat), and the restore writes or removes either.  Putting one back would
-    overwrite or remove the other (the backup never follows a link, so it never saw them as one)."""
+    (A a junction to B: A/a.dat and B/a.dat; b.dat a symbolic link to A/a.dat), and the restore writes or removes
+    either.  Putting one back would overwrite or remove the other (the backup never follows a link, so it never saw
+    them as one).  Each name is resolved through every link on its way, and through itself when it is a link."""
     touched = set(plan.replace + plan.add + plan.remove)
     names: dict[Path, list[Path]] = {}
     real_folders: dict[Path, Path] = {}
     for relative in sorted(in_folder | touched, key=lambda p: str(p).casefold()):
         parent = relative.parent
         try:
-            if parent not in real_folders:
-                real_folders[parent] = _real(save_folder / parent)
-            key = real_folders[parent] / os.path.normcase(relative.name)
+            if relative not in touched and _is_link(save_folder / relative):
+                # A file the restore leaves as it is that is itself a link (Codex review on #1051): where it leads,
+                # which a file the restore writes could be.  (One it writes or removes was refused before.)
+                key = _real(save_folder / relative)
+            else:
+                if parent not in real_folders:
+                    real_folders[parent] = _real(save_folder / parent)
+                key = real_folders[parent] / os.path.normcase(relative.name)
         except (OSError, ValueError):
             key = save_folder / relative
         names.setdefault(key, []).append(relative)
