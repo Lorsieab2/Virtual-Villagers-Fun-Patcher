@@ -15,6 +15,11 @@ only the Logs folders safe_log_roots keeps, each file once, and leaves the same 
 "VVFP Logs" a junction to the Logs folder's Archive included, which log_roots leaves out (Codex, #1049) though nothing
 else lists the Archive's Births folders.
 
+A reader that wants only some of those folders' files -- a slot's own, as Repair Saves & Logs' misfiled records
+(src/vv_misfiled_records.py) or slot_first_logs do -- picks them from the files as listed and only then keeps each
+once (numbered_logs' `keep`): a save's own Logs folder a junction to the shared Logs folder still has its logs
+found as the slot's own (Codex, #1049), as in a twin save whose own Logs folder holds them.
+
 The junctions are real (mklink /J, which needs no administrator rights); a test skips when one cannot be made.  Each
 is removed by itself (os.rmdir on the link) before its temporary folder is.  Nothing here reads or writes the real
 Documents.
@@ -30,10 +35,12 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tests"))
 
 import test_junction_safe_tree_and_word_edits as edits  # noqa: E402
+import test_misfiled_records as mf  # noqa: E402
 import vv1_parents_restore as parents  # noqa: E402
 import vv_log_additions as additions  # noqa: E402
 import vv_log_tools as tools  # noqa: E402
 import vv_long_paths as lp  # noqa: E402
+import vv_misfiled_records as misfiled  # noqa: E402
 import vv_save_layout as layout  # noqa: E402
 from test_junction_safe_links import LinkFolder, write  # noqa: E402
 
@@ -235,6 +242,66 @@ class BirthsLayoutLinks(LinkFolder):
         # The archived log where the twin's is, its copy before repairs too: byte for byte.
         linked[f"VVFP Logs/{BIRTHS_3}"] = linked.pop(f"{LOGS}/Archive/{BIRTHS_3}")
         self.assertEqual(linked, twin_files)
+
+
+class OwnLogsLinkedToTheSharedLogs(LinkFolder):
+    """Save 1's own Logs folder a junction to the shared Logs folder (a layout test_junction_safe_log_roots also
+    covers): the slot's logs are its own all the same, read and moved as in a twin save with no links."""
+    maxDiff = None
+
+    def fixtures(self) -> tuple[mf.Fixture, mf.Fixture]:
+        """(the twin, the linked save): the same logs, the linked save's Save 1 logs written through the junction."""
+        twin = mf.Fixture(self.tmp / "Twin")
+        twin.build()
+        linked = mf.Fixture(self.tmp / "Save")
+        (linked.folder / LOGS).mkdir(parents=True)
+        self.junction(linked.folder / layout.save_root(1) / layout.SAVE_LOGS, linked.folder / LOGS)
+        linked.build()
+        self.assertTrue((linked.folder / LOGS / BIRTHS / mf.BIRTHS).is_file(), "written into the shared folder")
+        return twin, linked
+
+    @staticmethod
+    def own_logs(fx: mf.Fixture, slot: int) -> list[tuple]:
+        return [(path.relative_to(fx.folder), sub, stem, marker)
+                for path, sub, stem, marker in misfiled._own_logs(fx.folder, 3, slot)]
+
+    def test_the_slot_finds_its_own_logs(self) -> None:
+        twin, linked = self.fixtures()
+        for slot in (1, 2):
+            with self.subTest(slot=slot):
+                self.assertTrue(self.own_logs(twin, slot))
+                self.assertEqual(self.own_logs(linked, slot), self.own_logs(twin, slot))
+                self.assertEqual(misfiled._logged_header(linked.folder, 3, slot),
+                                 misfiled._logged_header(twin.folder, 3, slot))
+        self.assertEqual(misfiled._logged_header(linked.folder, 3, 1), linked.h1)
+
+    def test_a_record_already_moved_there_is_found(self) -> None:
+        twin, linked = self.fixtures()
+        stem = mf.BIRTHS[:-len(" 1.txt")]
+        for fx in (twin, linked):
+            with self.subTest(save=fx.folder.name):
+                [record] = [b for b in additions.blocks(fx.births(2)) if b.heading == "Conception 285"]
+                self.assertFalse(misfiled._already_there(fx.folder, 3, 1, BIRTHS, stem, record))
+                with open(fx.births(1), "ab") as out:
+                    out.write(("\r\n".join(record.lines + [misfiled.moved_note(2)]) + "\r\n\r\n").encode("latin-1"))
+                self.assertTrue(misfiled._already_there(fx.folder, 3, 1, BIRTHS, stem, record))
+
+    def test_held_records_are_offered_and_moved_once_each(self) -> None:
+        twin, linked = self.fixtures()
+        kinds = {fx.folder.name: misfiled.plan(fx.folder, 3, 1) for fx in (twin, linked)}
+        self.assertEqual(sorted(q.text.split(" (")[0] for q in kinds["Twin"].questions.values()),
+                         ["Conception 312", "Conception 316"])
+        for name in ("Twin", "Save"):
+            with self.subTest(save=name):
+                kind = kinds[name]
+                self.assertEqual(sorted(kind.questions), sorted(kinds["Twin"].questions))
+                self.assertEqual(len(kind.inserts), 2, "each held record added once")
+                self.assertEqual(len(kind.removes), 2, "each held record taken out once")
+        for fx in (twin, linked):
+            kind = kinds[fx.folder.name]
+            additions.apply(fx.folder, [kind], {kind.id}, {k: misfiled.MOVE_IT for k in kind.questions})
+        for slot in (1, 2):
+            self.assertEqual(linked.births(slot).read_bytes(), twin.births(slot).read_bytes())
 
 
 class NoLinks(LinkFolder):
