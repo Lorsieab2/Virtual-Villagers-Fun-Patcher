@@ -1059,16 +1059,20 @@ class _Builder:
         folder = Path(self.folder)
         copies_root = folder / layout.DATA / layout.COPIES
         repairs: list[tuple[datetime | None, list[str]]] = []
-        for root in [folder / layout.LOGS, folder / "VVFP Logs"] + [
-                folder / layout.save_root(s) / layout.SAVE_LOGS for s in layout.SLOTS]:
-            if not root.is_dir():
-                continue
-            for p in root.rglob("*.txt"):
-                if p.parent.name in ("Repairs", layout.REPAIRS_LOGS):
-                    try:
-                        repairs += _repair_entries(p.read_bytes().decode(GAME_TEXT))
-                    except OSError:
-                        pass
+        # The roots self.logs.files is read from (the checker's log_roots), never through a link below one
+        # (lp.walk), each file once (lp.unique_by_real): rglob enters a junction, so a junction back to the
+        # logs would loop, and "VVFP Logs" a junction to the Logs folder (or a root that is one to the save
+        # folder, reaching the Backups' copies) would count a Repairs entry twice -- and an allowance counted
+        # twice hides a record that was really lost.
+        checker = _checker()
+        walked = [p for root in checker.log_roots(folder) if root.is_dir()
+                  for p in lp.walk(root, errors=[]) if p.match("*.txt")]
+        for p in lp.unique_by_real(walked):
+            if p.parent.name in ("Repairs", layout.REPAIRS_LOGS):
+                try:
+                    repairs += _repair_entries(lp.read_bytes(p).decode(GAME_TEXT))
+                except OSError:
+                    pass
         for path in self.logs.files:
             try:
                 data = path.read_bytes()
