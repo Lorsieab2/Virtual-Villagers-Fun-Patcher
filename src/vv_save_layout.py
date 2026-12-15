@@ -45,6 +45,7 @@ from __future__ import annotations
 
 import os
 import re
+from collections.abc import Callable
 from pathlib import Path
 
 LOGS = "Virtual Villagers Fun Patcher Logs"
@@ -214,9 +215,38 @@ def log_folders(folder: Path, sub: str, slot: int | None = None) -> list[Path]:
     return out
 
 
-def numbered_logs(folder: Path, sub: str, stem: str, slot: int | None = None) -> list[Path]:
+def numbered_logs(folder: Path, sub: str, stem: str, slot: int | None = None,
+                  keep: Callable[[Path], object] | None = None) -> list[Path]:
     """Every existing "<stem> <n>.txt" of `sub`'s logs, folder by folder in log_folders' order and by
-    number within each: the one history a slot's (or, slot None, the game's) records are read from."""
+    number within each: the one history a slot's (or, slot None, the game's) records are read from.
+
+    Each file ONCE, by the first path that reaches it (_real_key): two of the folders read can be one
+    folder behind a junction -- a slot's older "...Logs\\Save <S>\\<sub>" and its own "...\\Save <S>\\
+    Logs\\<sub>", say -- and every log in it was then listed twice, so its records were counted twice (the
+    checker's births numbered twice over, every one a "duplicate").
+
+    `keep`: only the files whose path, as its folder lists it, it keeps -- the slot's own folders' (with
+    is_slot_folder), say -- each of those once.  A reader that wants only some of the folders picks them
+    here, never from the list returned without it: the save's own Logs folder a junction to the shared
+    one, each of its logs is kept by its first path, the shared folder's, and none would be the slot's
+    (Codex, #1049)."""
+    files: list[Path] = []
+    seen: set[str] = set()
+    for path in _numbered_logs_as_listed(folder, sub, stem, slot):
+        if keep is not None and not keep(path):
+            continue
+        try:
+            key = _real_key(path)
+        except (OSError, ValueError):
+            key = os.path.normcase(os.path.abspath(path))     # not resolvable: compared as written
+        if key not in seen:
+            seen.add(key)
+            files.append(path)
+    return files
+
+
+def _numbered_logs_as_listed(folder: Path, sub: str, stem: str, slot: int | None = None) -> list[Path]:
+    """numbered_logs' files as each folder lists them: one file twice when two of the folders are one."""
     files: list[Path] = []
     pattern = re.compile(re.escape(stem) + r" (\d+)\.txt", re.I)
     for place in log_folders(folder, sub, slot):
@@ -249,8 +279,8 @@ def slot_first_logs(folder: Path, sub: str, stem: str, slot: int) -> list[Path]:
     """For a log the game REWRITES at each save (Tribe Population's "Village Population <n>.txt"): the
     slot folder's numbered files when it has any, else the shared ones (an older build's, read only
     while the slot has none of its own)."""
-    own = [p for p in numbered_logs(folder, sub, stem, slot) if is_slot_folder(p)]
-    return own or [p for p in numbered_logs(folder, sub, stem, slot) if not is_slot_folder(p)]
+    own = numbered_logs(folder, sub, stem, slot, keep=is_slot_folder)
+    return own or numbered_logs(folder, sub, stem, slot, keep=lambda p: not is_slot_folder(p))
 
 
 def marker_numbers(path: Path, marker: str) -> tuple[int, int]:
@@ -286,7 +316,9 @@ def append_target(folder: Path, sub: str, stem: str, slot: int, marker: str | No
     "<stem> <n>.txt" while it holds fewer than `per_file` `marker` records and `max_bytes` bytes,
     else the next number ("<stem> 1.txt" when the slot has none).  Never made here."""
     place = slot_log_folder(folder, sub, slot)
-    files = [p for p in numbered_logs(folder, sub, stem, slot) if p.parent == place]
+    # Picked by `keep`, not from numbered_logs' list: when the older slot folder and the routed one are one
+    # folder (a junction), that list keeps the older path, and none of its files would be under `place`.
+    files = numbered_logs(folder, sub, stem, slot, keep=lambda p: p.parent == place)
     if not files:
         return place / f"{stem} 1.txt"
     last = files[-1]
@@ -477,6 +509,13 @@ def _followed(path: Path | str) -> Path:
     if os.name == "nt":
         text = _LONG_UNC + text[2:] if text.startswith("\\\\") else _LONG + text
     return Path(_plain(os.path.realpath(text)))
+
+
+def _real_key(path: Path | str) -> str:
+    """Where `path` really is, as Windows compares paths (without case), at any length: two paths with the
+    same key are one file or folder (vv_long_paths.real_key, kept here: this module imports only the
+    standard library).  OSError or ValueError when it cannot be resolved."""
+    return os.path.normcase(str(_followed(path)))
 
 
 def place_in(folder: Path, path: Path) -> Path:
