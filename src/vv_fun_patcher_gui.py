@@ -6506,10 +6506,10 @@ class App(tk.Tk):
             # Hashes both copies of every file, which can take a while on a
             # network Documents: off the main thread, behind the wait window.
             # The Secret City: older backups get their second faction's link back first (Codex, #650), so a
-            # backup the saves already match still restores the repaired faction file.
+            # backup the saves already match still restores the repaired faction file -- after every refusal,
+            # so a refused restore changes nothing (prepare_restore).
             def check() -> "vv_save_backup.RestorePlan":
-                vv_save_backup.relink_backups(folder)
-                return vv_save_backup.plan_restore(folder, info.path, slot)
+                return vv_save_backup.prepare_restore(folder, info.path, slot)[0]
 
             plan = self._run_with_wait("Checking the backup\u2026", check)
         except (vv_save_backup.BackupError, OSError) as exc:

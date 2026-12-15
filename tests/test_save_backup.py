@@ -1265,10 +1265,12 @@ class RestoreGuiTests(unittest.TestCase):
 
     def test_restore_planning_runs_off_the_main_thread(self) -> None:
         run = ast.get_source_segment(self.source, self.method("_run_restore"))
-        # Behind the wait window, with The Secret City's backups linked again first (Codex, #650).
+        # Behind the wait window, with The Secret City's backups linked again first (Codex, #650), after every
+        # refusal (prepare_restore: plan, relink, plan again).
         self.assertIn("self._run_with_wait(\"Checking the backup\\u2026\", check)", run)
-        self.assertLess(run.index("vv_save_backup.relink_backups(folder)"), run.index("return vv_save_backup.plan_restore(folder, info.path, slot)"))
-        self.assertEqual(run.count("vv_save_backup.plan_restore("), 1)
+        self.assertIn("return vv_save_backup.prepare_restore(folder, info.path, slot)[0]", run)
+        self.assertEqual(run.count("vv_save_backup.plan_restore("), 0)
+        self.assertEqual(run.count("vv_save_backup.relink_backups("), 0)
 
     def test_long_dialogs_scroll(self) -> None:
         for name in ("_show_backup_chooser", "_show_backup_results"):
@@ -1286,7 +1288,7 @@ class RestoreGuiTests(unittest.TestCase):
         self.assertIn("vv_save_backup.list_backups(", window)
         self.assertIn("vv_save_backup.delete_backup(", window)
         run = ast.get_source_segment(self.source, self.method("_run_restore"))
-        self.assertIn("vv_save_backup.plan_restore(", run)
+        self.assertIn("vv_save_backup.prepare_restore(", run)
         self.assertIn("vv_save_backup.restore_backup(", run)
         self.assertIn("self._run_with_wait(", run)
         self.assertIn("askyesno", run)
