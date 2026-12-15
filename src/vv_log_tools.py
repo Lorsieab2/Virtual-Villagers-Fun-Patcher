@@ -813,11 +813,21 @@ def older_copy_place(folder: Path, path: Path, suffix: str) -> Path:
         relative = layout.place_in(folder, path)
     except layout.PlaceError as exc:
         raise LogPlaceError(str(exc)) from exc
-    if layout.older_layout(folder, path) is not None:
+    return _older_copy_at(folder, relative, suffix)
+
+
+def _older_copy_at(folder: Path, relative: Path, suffix: str) -> Path:
+    """older_copy_place for the place `relative` inside the save folder."""
+    if layout.older_layout_at(relative) is not None:
         root = Path(folder) / relative.parts[0] / relative.parts[1]
         target = root / layout.SAVE_DATA / layout.COPIES / Path(*relative.parts[2:])
     else:
         target = Path(folder) / layout.DATA / layout.COPIES / relative
+    return target.with_name(target.name + suffix)
+
+
+def _older_layout_copy_at(folder: Path, older: str, suffix: str) -> Path:
+    target = Path(folder) / layout.DATA / layout.COPIES / Path(*older.split("\\"))
     return target.with_name(target.name + suffix)
 
 
@@ -826,13 +836,20 @@ def copy_places(folder: Path, path: Path, suffix: str) -> list[Path]:
     copies are found by copies.kept_copies): older_copy_place, and for a file in a save's own folder
     also the older layout's "Data\\Copies Made Before Repairs\\<its older-layout place>", where its
     copies made before Repair Saves & Logs' "Move Files to Save Folders..." stay
-    (src/vv_move_to_save_folders.py)."""
+    (src/vv_move_to_save_folders.py).  For a log behind a junction to another folder inside the save
+    folder also the same two for its place with the links followed, where the builds before
+    vv_save_layout.place_in kept them (Codex review on #1045).  Each place once."""
     out = [older_copy_place(folder, path, suffix)]
     older = layout.older_layout(folder, path)
     if older is not None:
-        target = Path(folder) / layout.DATA / layout.COPIES / Path(*older.split("\\"))
-        out.append(target.with_name(target.name + suffix))
-    return out
+        out.append(_older_layout_copy_at(folder, older, suffix))
+    earlier = layout.earlier_place(folder, path)
+    if earlier is not None:
+        out.append(_older_copy_at(folder, earlier, suffix))
+        older = layout.older_layout_at(earlier)
+        if older is not None:
+            out.append(_older_layout_copy_at(folder, older, suffix))
+    return list(dict.fromkeys(out))
 
 
 def _word_backup(folder: Path, path: Path) -> Path:

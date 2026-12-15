@@ -506,13 +506,35 @@ def place_in(folder: Path, path: Path) -> Path:
     raise PlaceError(f"{_plain(path)} is not inside the save folder {_plain(folder)}.")
 
 
+def earlier_place(folder: Path, path: Path) -> Path | None:
+    """`path`'s place inside the save folder as the builds before place_in gave it (Path.resolve, every link
+    followed), when that is ANOTHER place inside it than place_in's; else None.  Only for reading what those
+    builds wrote: a log behind a junction to another folder inside the save folder ("Moved Logs") had its
+    copies indexed, and an older build's long-named copies kept, at this place (Codex review on #1045).  A new
+    copy never goes by it.  Nothing on the way a link: None (the two places are the same)."""
+    try:
+        earlier = Path(path).resolve().relative_to(Path(folder).resolve())
+    except (OSError, RuntimeError, ValueError):
+        return None
+    try:
+        now = place_in(folder, path)
+    except PlaceError:
+        return earlier
+    return None if [p.casefold() for p in earlier.parts] == [p.casefold() for p in now.parts] else earlier
+
+
 def older_layout(folder: Path, path: Path) -> str | None:
     """Where in the older layout a file of the save's own folder was kept (relative to the save
     folder), or None when `path` is not in a save's own folder."""
     try:
-        parts = place_in(folder, path).parts
+        return older_layout_at(place_in(folder, path))
     except PlaceError:
         return None
+
+
+def older_layout_at(relative: Path) -> str | None:
+    """older_layout for the place `relative` inside the save folder."""
+    parts = Path(relative).parts
     if len(parts) < 3 or parts[0].lower() != SAVES.lower() or not re.fullmatch(r"(?i)save [1-5]", parts[1]):
         return None
     slot = int(parts[1][-1])

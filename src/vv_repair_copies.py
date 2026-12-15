@@ -88,6 +88,24 @@ def _relative(folder: Path, path: Path) -> str:
     return str(layout.place_in(folder, path))
 
 
+def _names(folder: Path, path: Path) -> set[str]:
+    """Every name the index may give `path`'s copies (casefolded): its place (PlaceError when it is not in the
+    save folder) and its older-layout place; for a log behind a junction to another folder inside the save
+    folder also its place with the links followed and that place's older-layout one, which the builds before
+    vv_save_layout.place_in wrote (Codex review on #1045)."""
+    names = {_relative(folder, path).casefold()}
+    older = layout.older_layout(folder, path)
+    if older is not None:
+        names.add(older.casefold())
+    earlier = layout.earlier_place(folder, path)
+    if earlier is not None:
+        names.add(str(earlier).casefold())
+        older = layout.older_layout_at(earlier)
+        if older is not None:
+            names.add(older.casefold())
+    return names
+
+
 @dataclass
 class Kept:
     copy: Path                    # the copy
@@ -162,18 +180,16 @@ def all_kept(folder: Path) -> list[Kept]:
 
 def kept_copies(folder: Path, path: Path, reason: str | None = None, before_only: bool = False) -> list[Path]:
     """The indexed copies of `path` (in the save folder) that are there -- made at its place now, or at its
-    older-layout place before "Move Files to Save Folders..." -- only those made for `reason` when given
+    older-layout place before "Move Files to Save Folders...", or by a build before vv_save_layout.place_in
+    at its place with the links followed (_names), each copy once -- only those made for `reason` when given
     (a caller's suffix or a reason), or with `before_only` only those made before a repair (a reason
     "before-...", as an older build's ".before-..." name said; not a file set aside or copied before a
     move), oldest first."""
     folder = Path(folder)
     try:
-        names = {_relative(folder, path).casefold()}
+        names = _names(folder, path)
     except ValueError:
         return []
-    older = layout.older_layout(folder, path)
-    if older is not None:
-        names.add(older.casefold())
     wanted = reason_of(reason) if reason is not None else None
     return [k.copy for k in all_kept(folder)
             if k.original.casefold() in names and (wanted is None or k.reason == wanted)

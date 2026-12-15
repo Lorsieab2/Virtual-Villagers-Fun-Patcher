@@ -24,11 +24,13 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tests"))
 
+import vv_history_revision as hr  # noqa: E402
 import vv_log_tools as tools  # noqa: E402
 import vv_long_paths as lp  # noqa: E402
 import vv_repair_copies as copies  # noqa: E402
 import vv_save_layout as layout  # noqa: E402
 from short_temp import short_spelling  # noqa: E402
+from test_history_revision import Scene  # noqa: E402
 from test_junction_safe_links import LinkFolder, write  # noqa: E402
 from test_log_tools import DATA, LOGS, NOW, FakeProcesses, FolderTest  # noqa: E402
 
@@ -72,6 +74,15 @@ def old_older_copy_place(folder: Path, path: Path, suffix: str) -> Path:
     else:
         target = Path(folder) / DATA / layout.COPIES / relative
     return target.with_name(target.name + suffix)
+
+
+def old_copy_places(folder: Path, path: Path, suffix: str) -> list[Path]:
+    out = [old_older_copy_place(folder, path, suffix)]
+    older = old_older_layout(folder, path)
+    if older is not None:
+        target = Path(folder) / DATA / layout.COPIES / Path(*older.split("\\"))
+        out.append(target.with_name(target.name + suffix))
+    return out
 
 
 def tree(folder: Path) -> dict[str, bytes]:
@@ -232,6 +243,8 @@ class UnmovedTests(MovedLogs):
                     self.assertEqual(copies.copies_folder(given, path_given), old_copies_folder(given, path_given))
                     self.assertEqual(tools.older_copy_place(given, path_given, tools.WORD_BACKUP_SUFFIX),
                                      old_older_copy_place(given, path_given, tools.WORD_BACKUP_SUFFIX))
+                    self.assertEqual(tools.copy_places(given, path_given, tools.WORD_BACKUP_SUFFIX),
+                                     old_copy_places(given, path_given, tools.WORD_BACKUP_SUFFIX))
 
     def test_a_link_inside_the_save_folder_to_another_place_in_it(self) -> None:
         """The save's own Logs moved within the save folder: still the save's own place, as for an unmoved log."""
@@ -241,6 +254,95 @@ class UnmovedTests(MovedLogs):
         log = folder / OWN_LOGS / HISTORY
         self.assertEqual(copies.copies_folder(folder, log), folder / OWN_COPIES)
         self.assertEqual(copies._relative(folder, log), str(Path(OWN_LOGS) / HISTORY))
+
+
+class EarlierIndexNamesTests(MovedLogs):
+    """A Logs folder linked to another place INSIDE the save folder (Codex review on #1045).  The builds before
+    place_in indexed the copies of a log behind it by its place with every link followed ("Moved Logs\\..."), and
+    an older build kept its long-named copy at that place: they are still found, beside the new copies (indexed
+    by the place as given), each once."""
+
+    def moved_inside(self, logs: str) -> tuple[Path, Path]:
+        """(save folder, its log behind a junction from ``logs`` to the save folder's own "Moved Logs")."""
+        folder = self.tmp / "Save"
+        write(folder / "Moved Logs" / HISTORY, OLD)
+        self.junction(folder / logs, folder / "Moved Logs")
+        log = folder / logs / HISTORY
+        self.assertEqual(old_place(folder, log), Path("Moved Logs") / HISTORY, "the earlier name really differs")
+        return folder, log
+
+    def earlier_copy(self, folder: Path, log: Path) -> Path:
+        """A copy as a build before place_in kept it: in its Copies Made Before Repairs, indexed by the place
+        with every link followed."""
+        place = old_copies_folder(folder, log)
+        copy = write(place / f"{copies.short_name(log.name)}.bak1", OLD)
+        line = "\t".join((copy.name, str(old_place(folder, log)), copies.reason_of(tools.WORD_BACKUP_SUFFIX),
+                          "2026-10-01 10:00:00"))
+        with open(place / copies.INDEX, "ab") as handle:
+            handle.write(line.encode("utf-8") + b"\r\n")
+        return copy
+
+    def test_a_copy_indexed_with_the_links_followed_is_still_found(self) -> None:
+        for logs in (LOGS, OWN_LOGS):
+            with self.subTest(logs=logs):
+                folder, log = self.moved_inside(logs)
+                earlier = self.earlier_copy(folder, log)
+                self.assertEqual(copies.kept_copies(folder, log, tools.WORD_BACKUP_SUFFIX), [earlier])
+                made = tools.copy_before_repair(folder, log, tools.WORD_BACKUP_SUFFIX)
+                made.write_bytes(OLD)
+                self.assertEqual(index_lines(made.parent)[-1][1], str(Path(logs) / HISTORY),
+                                 "a new copy is indexed by the place as given")
+                self.assertEqual(copies.kept_copies(folder, log, tools.WORD_BACKUP_SUFFIX), [earlier, made],
+                                 "both, each once, oldest first")
+                self.assertEqual(copies.kept_copies(folder, log), [earlier, made])
+                self._remove_link(folder / logs)
+                shutil.rmtree(folder)
+
+    def test_an_older_builds_copy_at_the_place_with_the_links_followed(self) -> None:
+        for logs in (LOGS, OWN_LOGS):
+            with self.subTest(logs=logs):
+                folder, log = self.moved_inside(logs)
+                places = tools.copy_places(folder, log, tools.WORD_BACKUP_SUFFIX)
+                self.assertEqual(places[0], tools.older_copy_place(folder, log, tools.WORD_BACKUP_SUFFIX),
+                                 "the place as given first")
+                self.assertIn(old_older_copy_place(folder, log, tools.WORD_BACKUP_SUFFIX), places)
+                self.assertEqual(len(places), len(set(places)), "each place once")
+                self._remove_link(folder / logs)
+                shutil.rmtree(folder)
+
+    def test_undelete_finds_the_copies_a_build_before_made(self) -> None:
+        """vv_history_revision.undo_plan finds a history revision's copies by kept_copies."""
+        root = self.tmp / "Village"
+        root.mkdir()
+        s = Scene(root, 1)
+        folder = s.v.folder
+        shutil.move(str(folder / layout.LOGS), str(folder / "Moved Logs"))
+        self.junction(folder / layout.LOGS, folder / "Moved Logs")
+        s.revise()
+        want = hr.undo_plan(folder, 1, 1)
+        self.assertIsNotNone(want)
+        self.assertGreaterEqual(len(want.files), 3)
+        # Indexed as a build before place_in indexed them: by the place with every link followed.
+        renamed = 0
+        for place in copies._all_copies_folders(folder):
+            index = place / copies.INDEX
+            if not index.is_file():
+                continue
+            lines = index.read_bytes().decode("utf-8").split("\r\n")
+            for k, line in enumerate(lines):
+                parts = line.split("\t")
+                if len(parts) > 1 and parts[1].startswith(layout.LOGS + "\\"):
+                    parts[1] = str(old_place(folder, folder / parts[1]))
+                    self.assertTrue(parts[1].startswith("Moved Logs\\"))
+                    lines[k] = "\t".join(parts)
+                    renamed += 1
+            index.write_bytes("\r\n".join(lines).encode("utf-8"))
+        self.assertGreaterEqual(renamed, len(want.files))
+        got = hr.undo_plan(folder, 1, 1)
+        self.assertIsNotNone(got, "the copies are still found")
+        self.assertEqual(got.refused, [])
+        self.assertEqual([(f.log, f.copy, f.restored) for f in got.files],
+                         [(f.log, f.copy, f.restored) for f in want.files])
 
 
 class RepairWordsTests(MovedLogs, FolderTest):
