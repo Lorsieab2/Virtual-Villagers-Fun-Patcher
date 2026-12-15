@@ -1800,8 +1800,8 @@ def plan_restore(save_folder: Path, backup: Path, slot: int | None = None) -> Re
     never removed.  The restore is refused, nothing changed, when two names it
     knows are one real file through a link and it writes or removes either
     (_refuse_one_file_two_names: A a junction to B, A/a.dat and B/a.dat), and
-    when such a link leads nowhere now or into Backups, or is the file itself
-    (_refuse_link_on_the_way).  A place only the backup's Long Paths index
+    when such a link leads nowhere now or into Backups (_refuse_link_on_the_way),
+    or when a file it would replace, add or remove is itself a link.  A place only the backup's Long Paths index
     names is never written out of the save folder, through a link or not.
     """
     _require_backup_of(save_folder, backup)
@@ -1880,6 +1880,12 @@ def plan_restore(save_folder: Path, backup: Path, slot: int | None = None) -> Re
                 )
             inside = _inside_moved(save_folder / top, save_folder / relative)
         else:
+            if _is_link(save_folder / relative):
+                # The file itself, whatever link is on its way (Codex review on #1051): os.replace would put a real
+                # file in its place, and no backup holds the link.
+                raise RestoreRefused(
+                    f"This backup cannot be restored: {relative} in {save_folder.name} is a link (a symbolic link, "
+                    "say), and a restore never replaces one. Nothing was changed.")
             link = _link_below(save_folder, Path(), relative)
             stored = contents.get(relative)
             indexed = stored is not None and stored.parent == Path(backup) / LONG_PATHS
@@ -1901,13 +1907,10 @@ def _behind_link(save_folder: Path, relative: Path) -> bool:
 
 def _refuse_link_on_the_way(save_folder: Path, link: Path, relative: Path) -> bool:
     """RestoreRefused, nothing changed, when ``relative``, a file the restore writes behind ``link`` (the first link
-    on its way, not a moved log folder), cannot be written through it: the file itself is the link, the link leads
-    to a folder that is not there now, or into the save folder's Backups.  True otherwise (a place to write)."""
+    on its way, not a moved log folder), cannot be written through it: the link leads to a folder that is not there
+    now, or into the save folder's Backups.  True otherwise (a place to write).  (A file that is itself a link is
+    refused before, in plan_restore.)"""
     where = save_folder.name
-    if link == relative:
-        raise RestoreRefused(
-            f"This backup cannot be restored: {relative} in {where} is a link (a symbolic link, say), and a restore "
-            "never replaces one. Nothing was changed.")
     if not lp.is_dir(save_folder / link):
         raise RestoreRefused(
             f"This backup cannot be restored: {link} in {where} is a link to a folder that is not there now (on a "

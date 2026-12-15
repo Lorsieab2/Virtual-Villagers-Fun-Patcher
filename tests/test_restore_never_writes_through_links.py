@@ -26,6 +26,7 @@ import shutil
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
@@ -184,6 +185,45 @@ class ThroughALink(MovedLogsTest):
         self.assertIn(f"{Path(layout.DATA)} in {folder.name} is a link (a junction, say) into its Backups folder",
                       message)
         self.assertEqual(lp.read_bytes(inside / "a.dat"), b"a changed in Backups")
+
+    def linked_file(self) -> tuple[Path, Path, Path]:
+        """A save whose backup holds A/a.dat, A then moved to the other drive behind a junction: (the save, the
+        backup, the file A/a.dat is on the other drive)."""
+        folder = self.make_save()
+        write(folder / "A" / "a.dat", b"a as backed up")
+        made = backup.copy_save_folder(folder, NOW)
+        target = self.move(folder, "A")
+        return folder, made.backup_folder, target / "a.dat"
+
+    def test_a_file_that_is_itself_a_link_behind_a_junction_is_refused(self) -> None:
+        # Codex review on #1051: A is a junction to another drive and A/a.dat itself a symbolic link there.
+        # Replacing it would put a real file in place of the player's link, which no backup could bring back.
+        folder, made, place = self.linked_file()
+        real = write(self.other / "real.dat", b"what the link leads to, changed since")
+        place.unlink()
+        try:
+            os.symlink(real, place)
+        except OSError:
+            self.skipTest("this account cannot make symbolic links")
+        message = refused_and_unchanged(self, folder, made, self.other)
+        self.assertIn(f"{Path('A/a.dat')} in {folder.name} is a link (a symbolic link, say), and a restore never "
+                      "replaces one", message)
+        self.assertTrue(os.path.islink(place), "the link is left as it is")
+
+    def test_a_file_reported_as_a_link_behind_a_junction_is_refused(self) -> None:
+        # The same where symbolic links cannot be made: the link test reports A/a.dat as one (A is a real junction).
+        folder, made, place = self.linked_file()
+        place.write_bytes(b"changed on the other drive")
+        is_link = backup._is_link
+        named = os.path.normcase(str(folder / "A" / "a.dat"))
+
+        def reported(item) -> bool:
+            return is_link(item) or os.path.normcase(os.fspath(item)) == named
+
+        with mock.patch.object(backup, "_is_link", reported):
+            message = refused_and_unchanged(self, folder, made, self.other)
+        self.assertIn(f"{Path('A/a.dat')} in {folder.name} is a link (a symbolic link, say)", message)
+        self.assertEqual(lp.read_bytes(place), b"changed on the other drive")
 
     def test_unrelated_junctions_change_nothing(self) -> None:
         # Junctions the restore writes through nowhere (one to another folder of the save, whose files it does
