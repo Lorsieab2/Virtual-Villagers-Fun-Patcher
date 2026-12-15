@@ -3,8 +3,8 @@ scripts it runs (scripts/validate_translation.py, scripts/accept_translation.py)
 
 The workflow itself cannot run here; these tests pin what can be checked offline: the form's fields, the
 workflow's permissions / trigger / injection safety / identity, and the scripts' verdicts on real files.
-PyYAML is not a project dependency, so the YAML is checked as text and, when PyYAML happens to be installed,
-also parsed.
+The YAML is checked as text and, with PyYAML (requirements-dev.txt), also parsed: without PyYAML the parsed
+checks skip on a developer's machine and FAIL in CI or a release run (tests/workflow_yaml.py).
 """
 from __future__ import annotations
 
@@ -18,8 +18,10 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "tests"))
 
 import vv_translation_format as fmt  # noqa: E402
+from workflow_yaml import need_yaml  # noqa: E402
 
 
 def _load(name: str):
@@ -178,7 +180,7 @@ def test_form_has_the_fields_as_text():
 
 
 def test_form_parses_as_yaml():
-    yaml = pytest.importorskip("yaml")
+    yaml = need_yaml()
     form = yaml.safe_load(_form_text())
     assert form["name"] == "Share a translation"
     assert form["labels"] == ["translation"]
@@ -273,7 +275,7 @@ def test_workflow_never_interpolates_issue_text_in_a_script():
 
 
 def test_workflow_parses_as_yaml():
-    yaml = pytest.importorskip("yaml")
+    yaml = need_yaml()
     flow = yaml.safe_load(_workflow_text())
     on = flow.get("on", flow.get(True))          # PyYAML reads the key `on` as True
     assert on == {"issues": {"types": ["labeled"]}}

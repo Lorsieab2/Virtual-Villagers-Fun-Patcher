@@ -22,12 +22,13 @@ Commands (each run by .github/workflows/translation-pr.yml, translation-record.y
              "translation-check-result" download, which translation-pr-comment.yml reads as data
              (scripts/translation_pr_comment.py) to comment on the pull request.  Needs PR_NUMBER, PR_HEAD,
              FETCH, SHAPE, VALIDATE (the steps' outcomes), WORK.
-  record     on the default branch's checkout: every translations/vv<N>/*.tsv scanned (again when its hash is not
-             recorded clean) and validated; translations/manifest.json rewritten with sha256, scan date, verdict,
-             language, code, credit and last change.  A file that is not clean and valid is left out of it.
-             A file already recorded clean with the same SHA-256 keeps its recorded last change, and a file not
-             yet committed is dated by the scan, so a manifest regenerated before a merge (the issue accept
-             workflow uploads it; nothing is pushed) is still current after the merge.
+  record     on the default branch's checkout: every translations/vv<N>/*.tsv scanned again (every run, every
+             file: the manifest never vouches for itself) and validated; translations/manifest.json rewritten
+             with sha256, scan date, verdict, language, code, credit and last change.  A file that is not clean
+             and valid is left out of it.  A file already recorded clean with the same SHA-256, and clean again,
+             keeps its recorded scan date and last change, and a file not yet committed is dated by the scan, so
+             a manifest regenerated before a merge (the issue accept workflow uploads it; nothing is pushed) is
+             still current after the merge.
 
 Accepted shape (check_shape): translations/vv1/ .. vv5/<name>.tsv, <name> a language code optionally followed by
 "-<credit slug>" ("-2" ...), at most MAX_BYTES, UTF-8.  Anything else under translations/ is refused (README.md
@@ -61,35 +62,44 @@ MAX_BYTES = 2 * 1024 * 1024
 FOLDER = "translations"
 MANIFEST = f"{FOLDER}/manifest.json"
 # Every path is checked against this before its contents are fetched or used (translation-pr.yml rule 2):
-# lowercase ASCII letters, digits and hyphens only ("pt-br.tsv", "fr-zoe-b.tsv").
-NAME_RE = re.compile(r"^translations/vv([1-5])/([a-z0-9-]+)\.tsv$")
+# lowercase ASCII letters, digits and hyphens only ("pt-br.tsv", "fr-zoe-b.tsv").  \Z, not $ ("$" also matches
+# before a final newline); name_match is the one check, and also refuses Windows device names ("aux.tsv").
+NAME_RE = re.compile(r"^translations/vv([1-5])/([a-z0-9-]+)\.tsv\Z")
 MAINTAINER_FILES = {f"{FOLDER}/README.md", MANIFEST}
 
 
+def name_match(relative: str) -> re.Match | None:
+    """The NAME_RE match of a whole translation file path, None for anything else (a Windows device name too:
+    vv_translations.windows_reserved, the patcher's own rule)."""
+    match = NAME_RE.fullmatch(relative)
+    return match if match and not vtr.windows_reserved(match.group(2)) else None
+
+
 def game_of(relative: str) -> int | None:
-    match = NAME_RE.match(relative)
+    match = name_match(relative)
     return int(match.group(1)) if match else None
 
 
 def check_shape(relative: str, data: bytes | None) -> list[str]:
     """Why a submitted file is refused before anything reads it ([] = its shape is accepted)."""
     relative = relative.replace("\\", "/")
+    shown = vtr.report_text(relative)                    # the name is data: never printed as it is
     if relative in MAINTAINER_FILES:
-        return [f"{relative} is kept by the maintainer and the workflow; a submission cannot change it"]
+        return [f"{shown} is kept by the maintainer and the workflow; a submission cannot change it"]
     if not relative.startswith(FOLDER + "/"):
         return []                                        # outside the folder: not a submission
-    if not NAME_RE.match(relative):
-        return [f"{relative}: only translations/vv1/ .. translations/vv5/<language code>.tsv files are accepted "
-                "(for example translations/vv3/fr.tsv)"]
+    if not name_match(relative):
+        return [f"{shown}: only translations/vv1/ .. translations/vv5/<language code>.tsv files are accepted "
+                "(for example translations/vv3/fr.tsv; not a Windows device name such as aux or con)"]
     if data is None:
         return []                                        # a removed file: nothing to scan
     if len(data) > MAX_BYTES:
-        return [f"{relative} is larger than {MAX_BYTES // (1024 * 1024)} MB"]
+        return [f"{shown} is larger than {MAX_BYTES // (1024 * 1024)} MB"]
     body = data[3:] if data.startswith(b"\xef\xbb\xbf") else data
     try:
         body.decode("utf-8")
     except UnicodeDecodeError:
-        return [f"{relative} is not UTF-8 text"]
+        return [f"{shown} is not UTF-8 text"]
     return []
 
 
@@ -151,16 +161,17 @@ def fetch_pr(repo: str, number: int, token: str, work: Path, api=_api) -> list[d
             # Codex, #1029: a rename also takes the old path away.  The old path is data as well: it must be a
             # translation file path.
             previous = str(item.get("previous_filename", ""))
-            if not NAME_RE.match(previous):
+            if not name_match(previous):
                 listed.append({"path": name, "status": "refused", "local": "",
                                # The old path is not echoed: it is pull-request text that failed the check.
-                               "error": f"{name}: renamed from a file that is not a translations/vv1/ .. "
-                                        "translations/vv5/<language code>.tsv file"})
+                               "error": f"{vtr.report_text(name)}: renamed from a file that is not a "
+                                        "translations/vv1/ .. translations/vv5/<language code>.tsv file"})
                 continue
             entry["previous"] = previous
-        if entry["status"] != "removed" and not NAME_RE.match(name):
-            entry["error"] = (f"{name}: only translations/vv1/ .. translations/vv5/<language code>.tsv files are "
-                              "accepted (lowercase letters, digits and hyphens; for example translations/vv3/fr.tsv)")
+        if entry["status"] != "removed" and not name_match(name):
+            entry["error"] = (f"{vtr.report_text(name)}: only translations/vv1/ .. translations/vv5/<language "
+                              "code>.tsv files are accepted (lowercase letters, digits and hyphens, not a Windows "
+                              "device name such as aux or con; for example translations/vv3/fr.tsv)")
         elif entry["status"] != "removed":
             sha = str(item.get("sha", ""))
             if not re.fullmatch(r"[0-9a-f]{40}", sha):
@@ -257,10 +268,10 @@ def validate(entries: list[dict], work: Path) -> tuple[bool, str]:
         number = game_of(entry["path"])
         if number is None or not entry.get("local"):
             ok = False
-            parts.append(f"- `{entry['path']}`: not a translation file")
+            parts.append(f"- {vtr.report_text(entry['path'])}: not a translation file")
             continue
         result = validator.check_file(Path(entry["local"]), game=vtr.TITLES[number])
-        if result.tf is not None and not vtr.CODE_RE.match(result.tf.code or ""):
+        if result.tf is not None and not vtr.CODE_RE.fullmatch(result.tf.code or ""):
             result.refuse("the @code row must be a language code such as fr or pt-BR")
         if result.tf is not None and result.tf.code and \
                 not Path(entry["path"]).stem.startswith(result.tf.code.lower()):
@@ -289,9 +300,11 @@ def _last_change(relative: str, root: Path) -> str:
 
 
 def record(root: Path = ROOT, scanner=vt_scan.scan_bytes, now=None, last_change=_last_change) -> tuple[dict, list[str]]:
-    """translations/manifest.json brought up to date: (the manifest, problems).  A file already recorded clean
-    with the same SHA-256 keeps its entry; every other file is scanned and validated, and recorded only when
-    both pass."""
+    """translations/manifest.json brought up to date: (the manifest, problems).  Every file is validated and
+    scanned (VirusTotal looks a known file up by its SHA-256), and recorded only when both pass.  The committed
+    manifest is never trusted: an entry merged as "clean" for bytes VirusTotal never saw, or now flags, is
+    scanned like any other file.  Only a file recorded clean with the same SHA-256 that is clean again keeps its
+    recorded scan date, engine count and last change, so the regenerated manifest matches the committed one."""
     root = Path(root)
     path = root / MANIFEST
     try:
@@ -306,24 +319,27 @@ def record(root: Path = ROOT, scanner=vt_scan.scan_bytes, now=None, last_change=
         sha = hashlib.sha256(data).hexdigest()
         shape = check_shape(relative, data)
         if shape:
-            problems += shape
+            problems += shape                            # the name is already made safe to print
             continue
         number = game_of(relative)
         result = validator.check_file(file, game=vtr.TITLES[number])
         if not result.accepted or result.tf is None:
-            problems.append(f"{relative}: refused by the validator: " + "; ".join(result.reasons))
+            problems.append(f"{relative}: refused by the validator: " + vtr.report_text("; ".join(result.reasons)))
             continue
         key = relative[len(FOLDER) + 1:]
         previous = old.get(key, {}) if isinstance(old, dict) else {}
+        previous = previous if isinstance(previous, dict) else {}
+        verdict = scanner(data, file.name)
+        if not verdict.clean:
+            problems.append(f"{relative}: " + vtr.report_text(
+                f"{verdict.status}: {verdict.detail} {'; '.join(verdict.engines)}".strip()))
+            continue
         kept = previous.get("sha256") == sha and previous.get("verdict") == vt_scan.CLEAN
+        entry = {"sha256": sha, "scanned": stamp, "verdict": vt_scan.CLEAN, "engines": verdict.engine_count}
         if kept:
-            entry = dict(previous)
-        else:
-            verdict = scanner(data, file.name)
-            if not verdict.clean:
-                problems.append(f"{relative}: {verdict.status}: {verdict.detail} {'; '.join(verdict.engines)}".strip())
-                continue
-            entry = {"sha256": sha, "scanned": stamp, "verdict": vt_scan.CLEAN, "engines": verdict.engine_count}
+            # Clean again: the recorded scan date and engine count stay, so an unchanged folder gives the same
+            # manifest (translation-record.yml fails when the committed one differs).
+            entry.update({k: previous[k] for k in ("scanned", "engines", "changed") if k in previous})
         tf = result.tf
         entry.update({"game": f"vv{number}", "language": tf.language, "code": tf.code, "translator": tf.translator,
                       "test": vtr.is_test(tf)})
