@@ -296,7 +296,8 @@ class ReleasesLinkTests(unittest.TestCase):
             # Its game-speed changes replay each game's own speed routine (vv_save_clock), which
             # imports nothing of the patcher's.
             ("vv_save_backup", {"vv_save_clock", "vv3_second_faction", "vv_long_paths",
-                                "vv_save_folder"}),  # the copy's save folder, the one resolver (Custom Save Folder, the owner, 2026-12-11)
+                                "vv_save_folder",    # the copy's save folder, the one resolver (Custom Save Folder, the owner, 2026-12-11)
+                                "vv_save_layout"}),  # the log folders a player may move (moved logs; standard library only)
             ("vv_save_clock", set()),
             # Copy Player Slot: Rename Tribe's slot reading and name rule, Back Up Saves, the per-save layout;
             # function-level: the villagers as Last Names reads them, the refuse-if-running helper, the

@@ -18,7 +18,11 @@ What is copied
     "Virtual Villagers Fun Patcher" folder (each save's own Logs and Data), the
     older "Virtual Villagers Fun Patcher Logs" and "Virtual Villagers Fun Patcher
     Data" folders with all their subfolders, and any other file the patcher
-    keeps beside the saves -- except the "Backups" folder itself. The copy goes
+    keeps beside the saves -- except the "Backups" folder itself. A link inside
+    the save folder is never followed, except a log folder the player moved to
+    another drive and left a junction or link in place of (moved_log_folders):
+    its logs are copied as real files, at the place they would have if it had
+    not been moved. The copy goes
     into a new "Backups\\YYYY-MM-DD HHMM" folder inside that same save folder
     (its date, time and label in "Backups Index.txt": short_backup_name; older
     builds' "Backups\\Backup <date> (...)" folders are read as before). An
@@ -39,7 +43,10 @@ Pausing
 Restore
     A backup is restored -- the whole save folder, or one save slot -- only
     while the game is closed, and only after the current saves have been
-    backed up, labelled "(before restore)". See restore_backup.
+    backed up, labelled "(before restore)". See restore_backup. The logs of a
+    log folder the player moved are written back through the link, to where
+    they really are; the link is never replaced and nothing there is removed
+    (plan_restore, _refuse_lost_log_links).
 
 Nothing here touches Tk, so the GUI runs it on a worker thread, and the tests
 drive it with a fake Documents folder and a fake process controller.
@@ -63,6 +70,7 @@ from typing import Callable, Iterator, Protocol
 
 import vv_long_paths as lp
 import vv_save_clock
+import vv_save_layout as layout
 import vv3_second_faction
 
 # The folder the backups go into, inside each save folder. Every patcher
@@ -232,6 +240,96 @@ def files_to_back_up(save_folder: Path) -> list[Path]:
                                                   link=_is_link)]
 
 
+# MOVED LOGS (the owner: "Back them up first").  A player may move a save's logs to another drive and leave a
+# junction or symbolic link in their place.  Last Names, Rename Tribe and Repair Saves & Logs edit the logs where
+# they are, through such a link (a log folder itself is followed, scripts/vvfp_consistency_check.py log_roots; a
+# link inside one never is), so the backup each of them takes first copies those logs too: as real files in the
+# backup, at the place they would have if the folder had not been moved.  These are the folders whose files they
+# edit in place: the checker's log_roots (the older layout's two Logs folders, then each save's own Logs), and the
+# Family Trees folder, whose saved trees Last Names and Rename Tribe rewrite.  Every other link is still never
+# followed (files_to_back_up).
+LOG_ROOTS = (
+    Path(layout.LOGS),
+    Path("VVFP Logs"),
+    *(Path(layout.save_root(slot)) / layout.SAVE_LOGS for slot in layout.SLOTS),
+    Path(layout.TREES),
+)
+
+
+def _real(path: Path) -> Path:
+    """``path`` with every link on its way followed and its ".." parts taken out, compared as Windows compares
+    paths (without case), at any length."""
+    return Path(os.path.normcase(lp.plain(os.path.realpath(lp.extended(path)))))
+
+
+def _linked_on_the_way(save_folder: Path, relative: Path) -> bool:
+    """Is a folder on the way from ``save_folder`` to ``relative`` in it, or ``relative`` itself, a link?"""
+    place = Path(save_folder)
+    for part in relative.parts:
+        place = place / part
+        if _is_link(place):
+            return True
+    return False
+
+
+def _under(relative: Path, folders: list[Path]) -> Path | None:
+    """The folder of ``folders`` (relative to the save folder) that ``relative`` is in, compared without case."""
+    parts = [part.casefold() for part in relative.parts]
+    for folder in folders:
+        top = [part.casefold() for part in folder.parts]
+        if parts[:len(top)] == top and len(parts) > len(top):
+            return folder
+    return None
+
+
+def moved_log_folders(save_folder: Path) -> list[Path]:
+    """Each log folder (LOG_ROOTS, relative to the save folder) the player moved: it, or a folder on the way to it
+    inside the save folder, is a link (_is_link) to a folder that is there.  Never one that stands for the save
+    folder, a folder holding it or a folder inside it: a walk from there would copy the save folder (its Backups
+    too) into its own backup, or files the backup already holds at their own place."""
+    root = Path(save_folder)
+    try:
+        home = _real(root)
+    except (OSError, ValueError):
+        return []
+    out: list[Path] = []
+    for relative in LOG_ROOTS:
+        if not _linked_on_the_way(root, relative) or not lp.is_dir(root / relative):
+            continue
+        try:
+            real = _real(root / relative)
+        except (OSError, ValueError):
+            continue
+        if home.is_relative_to(real) or real.is_relative_to(home):
+            continue
+        out.append(relative)
+    return out
+
+
+def _moved_key(real_top: Path, top: Path, relative: Path) -> Path:
+    """The real place of ``relative``, a file in the moved log folder ``top`` whose real place is ``real_top``: no
+    link below ``top`` is followed (lp.walk), so it is ``real_top`` and the rest of the path."""
+    return real_top / os.path.normcase(str(Path(*relative.parts[len(top.parts):])))
+
+
+def moved_log_files(save_folder: Path, folders: list[Path] | None = None) -> list[Path]:
+    """Every file in the moved log folders (moved_log_folders, or ``folders``), relative to the save folder at the
+    place it has through the link.  Never through a link inside one (lp.walk), and each real file once, at the
+    first place that reaches it (two log folders moved to one place): it is copied once, and restored once."""
+    root = Path(save_folder)
+    seen: set[Path] = set()
+    out: list[Path] = []
+    for top in moved_log_folders(root) if folders is None else folders:
+        real_top = _real(root / top)
+        for path in lp.walk(root / top, link=_is_link):
+            relative = path.relative_to(root)
+            key = _moved_key(real_top, top, relative)
+            if key not in seen:
+                seen.add(key)
+                out.append(relative)
+    return out
+
+
 # ---------------------------------------------------------------------------
 # The copy
 # ---------------------------------------------------------------------------
@@ -275,7 +373,7 @@ def unchanged_since(backup: BackupResult) -> bool:
     backup is only ever found unneeded when nothing at all was written after it."""
     folder = Path(backup.save_folder)
     try:
-        now = files_to_back_up(folder)
+        now = files_to_back_up(folder) + moved_log_files(folder)
     except OSError:
         return False
     copied = {Path(f.relative): f for f in backup.files}
@@ -341,14 +439,43 @@ def backups_index(backups: Path) -> dict[str, tuple[str, datetime, int, str]]:
     return out
 
 
-def note_in_backups_index(backups: Path, name: str, kind: str, when: datetime, order: int, label: str) -> None:
-    """One line of the Backups folder's index (made with its heading the first time)."""
+def note_in_backups_index(backups: Path, name: str, kind: str, when: datetime, order: int, label: str,
+                          moved: list[Path] | tuple[Path, ...] = ()) -> None:
+    """One line of the Backups folder's index (made with its heading the first time).  ``moved``: the log folders
+    the backup copied through a link (moved_log_folders), named in one more field after the label, only when there
+    are any; an older build reads the first five fields and passes it by."""
     index = lp.extended(Path(backups) / BACKUPS_INDEX)
     head = b"" if index.exists() else _INDEX_HEAD.encode("utf-8")
-    line = "\t".join((name, kind, when.strftime("%Y-%m-%d %H-%M-%S"), str(order),
-                      label.replace("\t", " ").replace("\r", " ").replace("\n", " "))) + "\r\n"
+    fields = [name, kind, when.strftime("%Y-%m-%d %H-%M-%S"), str(order),
+              label.replace("\t", " ").replace("\r", " ").replace("\n", " ")]
+    if moved:
+        fields.append(_MOVED_FIELD + "|".join(str(folder) for folder in moved))
+    line = "\t".join(fields) + "\r\n"
     with open(index, "ab") as handle:
         handle.write(head + line.encode("utf-8"))
+
+
+_MOVED_FIELD = "moved logs: "
+
+
+def recorded_moved_folders(backup: Path) -> list[Path]:
+    """The log folders a backup copied through a link when it was made, as its line in the Backups index names
+    them (note_in_backups_index).  Only names of LOG_ROOTS are taken, so a damaged or hand-edited line names
+    nothing else."""
+    backup = Path(backup)
+    try:
+        text = lp.read_bytes(backup.parent / BACKUPS_INDEX).decode("utf-8", "replace")
+    except OSError:
+        return []
+    field = ""
+    for line in text.splitlines():
+        parts = line.split("\t")
+        if not line.startswith("#") and len(parts) >= 5 and parts[0].casefold() == backup.name.casefold():
+            field = parts[5] if len(parts) > 5 else ""      # the later line, as backups_index reads it
+    if not field.startswith(_MOVED_FIELD):
+        return []
+    named = {name.casefold() for name in field[len(_MOVED_FIELD):].split("|")}
+    return [folder for folder in LOG_ROOTS if str(folder).casefold() in named]
 
 
 def _forget_in_backups_index(backups: Path, name: str) -> None:
@@ -397,16 +524,17 @@ def _new_backup_folder(save_folder: Path, now: datetime, suffix: str = "") -> Pa
     return new_short_folder(Path(save_folder) / BACKUPS_FOLDER, now)[0]
 
 
-def _finish_backup(staging: Path, now: datetime, suffix: str) -> Path:
+def _finish_backup(staging: Path, now: datetime, suffix: str, moved: list[Path] | tuple[Path, ...] = ()) -> Path:
     """A verified backup becomes one: its line in the Backups index (its order: the number its name ends
-    in, 1 when none)."""
+    in, 1 when none; the log folders it copied through a link, ``moved``)."""
     # Only the " N" short_backup_name adds after the date and time: the bare "YYYY-MM-DD HHMM" is order 1,
     # never its HHMM (Codex review on #769: "2026-11-22 1305" was read as order 1305).
     found = re.fullmatch(r"\d{4}-\d{2}-\d{2} \d{4} (\d+)", staging.name)
     label = suffix.strip()
     if label and not label.startswith("("):
         label = f"({label})"
-    note_in_backups_index(staging.parent, staging.name, KIND_BACKUP, now, int(found.group(1)) if found else 1, label)
+    note_in_backups_index(staging.parent, staging.name, KIND_BACKUP, now, int(found.group(1)) if found else 1, label,
+                          moved)
     return staging
 
 
@@ -590,7 +718,9 @@ def copy_save_folder(
     """
     if not save_folder.is_dir():
         raise BackupError(f"The save folder does not exist: {save_folder}")
-    relatives = files_to_back_up(save_folder)
+    # The logs the player moved to another drive too (moved_log_folders), at their place in the save folder.
+    moved = moved_log_folders(save_folder)
+    relatives = files_to_back_up(save_folder) + moved_log_files(save_folder, moved)
     if not relatives:
         raise BackupError(f"There is nothing to back up in {save_folder}.")
     when = now or datetime.now()
@@ -635,7 +765,7 @@ def copy_save_folder(
                     result.unpaused_bytes[copied.relative] = original
                     if copied.times is not None:
                         _keep_times(place, copied.times)   # the pause rewrote it
-        result.backup_folder = _finish_backup(staging, when, suffix)
+        result.backup_folder = _finish_backup(staging, when, suffix, moved)
     except (OSError, BackupError) as exc:
         where = _set_aside(staging, INCOMPLETE)
         reason = exc if isinstance(exc, BackupError) else f"{type(exc).__name__}: {exc}"
@@ -1612,6 +1742,9 @@ class RestorePlan:
     remove: list[Path] = field(default_factory=list)    # only in the save folder now
     unchanged: list[Path] = field(default_factory=list)
     sources: dict[Path, Path] = field(default_factory=dict)   # each file's place in the backup (backup_contents)
+    # Only in the save folder now, in a log folder the player moved (moved_log_folders): never removed through
+    # the link, so a restore deletes nothing where the logs really are.
+    kept: list[Path] = field(default_factory=list)
 
     @property
     def changes(self) -> int:
@@ -1639,11 +1772,21 @@ def plan_restore(save_folder: Path, backup: Path, slot: int | None = None) -> Re
     each leave the other slots or this one inconsistent; and when a file the
     backup would put back is now another slot's (a log page number reused by
     another village).
+
+    A log folder the player moved to another drive, leaving a link in its place
+    (moved_log_folders), is compared and written as if it were where the link
+    is: each file goes back through the link to where it really is, and a file
+    only there now is kept, never removed through the link (``kept``).  The
+    restore is refused, nothing changed, when such logs could only be written
+    somewhere the player did not put them (_refuse_lost_log_links), and when a
+    file it would write or remove there is reached through another link below
+    the moved folder (_link_below), which the backup never follows.
     """
     _require_backup_of(save_folder, backup)
     contents = backup_contents(backup)            # a long file kept under a short name: at its own place
     in_backup = set(contents)
-    in_folder = set(files_to_back_up(save_folder))
+    moved = moved_log_folders(save_folder)        # the logs the player moved: at their place, as the backup has them
+    in_folder = set(files_to_back_up(save_folder) + moved_log_files(save_folder, moved))
     plan = RestorePlan(save_folder, backup, slot, sources=contents)
     for relative in sorted(in_backup | in_folder, key=lambda p: str(p).casefold()):
         here = relative in in_folder
@@ -1682,21 +1825,107 @@ def plan_restore(save_folder: Path, backup: Path, slot: int | None = None) -> Re
                 plan.replace.append(relative)
         elif there:
             plan.add.append(relative)
+        elif _under(relative, moved) is not None:
+            plan.kept.append(relative)
         else:
             plan.remove.append(relative)
     if slot is not None and not any(
         file_slot(p, backup, contents[p]) == slot for p in in_backup
     ):
         raise RestoreRefused(f"This backup holds nothing for Save {slot}.")
+    _refuse_lost_log_links(save_folder, backup, plan, moved, in_folder)
     # Every file the restore writes or removes stays inside the save folder and out of its Backups, wherever
     # its place came from (the Long Paths index's places are checked in long_places): checked before any write.
+    # A log the player moved is written back through the link, to where it really is, and must stay in the folder
+    # the link stands for.
     for relative in plan.replace + plan.add + plan.remove:
-        if not _inside(save_folder, save_folder / relative):
+        top = _under(relative, moved)
+        link = None if top is None else _link_below(save_folder, top, relative)
+        if link is not None:
+            raise RestoreRefused(
+                f"This backup cannot be restored: {link} in {save_folder.name} is a link (a junction, say) inside "
+                f"the moved log folder {top}, and a backup never follows such a link, so {relative} cannot be put "
+                "back through it. Nothing was changed."
+            )
+        if not (_inside(save_folder, save_folder / relative) if top is None
+                else _inside_moved(save_folder / top, save_folder / relative)):
             raise RestoreRefused(
                 f"This backup cannot be restored: {relative} is not a place inside {save_folder.name}. "
                 "Nothing was changed."
             )
     return plan
+
+
+def _inside_moved(top: Path, target: Path) -> bool:
+    """Does ``target`` -- its ".." parts taken out and any link on its way followed -- stay inside the moved log
+    folder ``top`` (where its link leads)?"""
+    try:
+        folder, place = _real(top), _real(target)
+    except (OSError, ValueError):
+        return False
+    return place != folder and place.is_relative_to(folder)
+
+
+def _link_below(save_folder: Path, top: Path, relative: Path) -> Path | None:
+    """The first folder below the moved log folder ``top`` on the way to ``relative`` in it, or ``relative``
+    itself, that is a link (_is_link), relative to the save folder; None when there is none.  The backup never
+    follows such a link (moved_log_files), so a restore never writes through one."""
+    place = Path(top)
+    for part in relative.parts[len(top.parts):]:
+        place = place / part
+        if _is_link(save_folder / place):
+            return place
+    return None
+
+
+def _refuse_lost_log_links(save_folder: Path, backup: Path, plan: RestorePlan, moved: list[Path],
+                           in_folder: set[Path]) -> None:
+    """RestoreRefused, before anything is changed, when the logs the restore would write into a log folder
+    (LOG_ROOTS) could only go somewhere the player did not put them:
+
+    - the folder, or one on the way to it, is a link the backup does not follow (moved_log_folders): to a folder
+      that is not there now (a drive not plugged in), or to the save folder, a folder holding it or one inside it;
+    - the folder was a link when the backup was made (recorded_moved_folders) and is not there at all now: the
+      restore would make a new, real folder in place of the player's link;
+    - two of its files are one real file through the links (two log folders moved to one place since).
+
+    A real folder where the link was is restored into as any folder is: the player put it there."""
+    writes = plan.replace + plan.add
+    recorded = recorded_moved_folders(backup)
+    for top in LOG_ROOTS:
+        if top in moved or not any(_under(path, [top]) for path in writes):
+            continue
+        place = save_folder / top
+        if _linked_on_the_way(save_folder, top):
+            where = ("a folder that is not there now (on a drive that is not connected, say)"
+                     if not lp.is_dir(place) else "the save folder, a folder holding it or a folder inside it")
+            raise RestoreRefused(
+                f"This backup cannot be restored: {top} in {save_folder.name} is a link to {where}, so its logs "
+                "cannot be put back through it. Nothing was changed.")
+        if top in recorded and not os.path.lexists(lp.extended(place)):
+            raise RestoreRefused(
+                f"This backup cannot be restored: {top} was a link to another folder (the logs moved to another "
+                f"drive, say) when this backup was made, and it is not in {save_folder.name} now, so restoring "
+                "would make a new folder in its place. Put the link back (and connect the drive it leads to) and "
+                "restore again; or, to restore those logs into the save folder itself, make an empty folder named "
+                f"{top.name} there first. Nothing was changed.")
+    reals: dict[Path, Path] = {}
+    real_tops: dict[Path, Path] = {}
+    for relative in sorted(in_folder | set(writes), key=lambda p: str(p).casefold()):
+        top = _under(relative, moved)
+        if top is None:
+            continue
+        try:
+            if top not in real_tops:
+                real_tops[top] = _real(save_folder / top)
+        except (OSError, ValueError):
+            continue
+        key = _moved_key(real_tops[top], top, relative)
+        other = reals.setdefault(key, relative)
+        if other != relative:
+            raise RestoreRefused(
+                f"This backup cannot be restored: {other} and {relative} are one file now (two log folders lead "
+                "to one place), so the backup's copies of both cannot be put back. Nothing was changed.")
 
 
 def _require_backup_of(save_folder: Path, backup: Path) -> None:
@@ -1790,7 +2019,7 @@ def restore_backup(
     if plan.changes == 0:
         return RestoreResult(plan, None, backups_relinked=relinked)
     before = None
-    if files_to_back_up(save_folder):
+    if files_to_back_up(save_folder) or moved_log_files(save_folder):
         before = copy_save_folder(save_folder, now, suffix=BEFORE_RESTORE)
     # The game could have been started while the safety backup was made.
     if _game_running(save_folder, controller):

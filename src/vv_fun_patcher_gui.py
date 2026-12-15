@@ -6523,21 +6523,8 @@ class App(tk.Tk):
             )
             return
         what = "the whole save folder" if slot is None else f"Save {slot} only"
-        lines = (
-            [f"Replace: {path}" for path in plan.replace]
-            + [f"Add: {path}" for path in plan.add]
-            + [f"Remove: {path}" for path in plan.remove]
-        )
-        shown = "\n".join(lines[:20])
-        if len(lines) > 20:
-            shown += f"\n... and {len(lines) - 20} more"
         if not messagebox.askyesno(
-            "Restore Saves",
-            f"Restore {what} of {folder.name} from the backup of {info.label}?\n\n"
-            f"{len(plan.replace)} file(s) will be replaced, {len(plan.add)} added and "
-            f"{len(plan.remove)} removed:\n\n{shown}\n\nYour saves as they are now "
-            "are backed up first, so this can be undone.",
-            parent=parent,
+            "Restore Saves", self._restore_question(what, folder.name, info.label, plan), parent=parent,
         ):
             return
         try:
@@ -6561,6 +6548,40 @@ class App(tk.Tk):
             f"Restored {what} from the backup of {info.label}: every file was "
             f"checked against the backup.{undo}{self._second_faction_words(result)}",
             parent=parent,
+        )
+
+    RESTORE_LISTED = 20       # file names the restore question lists at most, all its lists together
+    RESTORE_KEPT_LISTED = 5   # of them, the kept files always get this many (or all, if fewer)
+
+    @classmethod
+    def _restore_question(cls, what: str, folder_name: str, label: str, plan) -> str:
+        """The restore's Yes / No question: the files it replaces, adds and removes, then the files it keeps
+        (plan.kept: only in a log folder the player moved, newer than the backup, never removed through the link).
+
+        A plain Windows MessageBox, which has no scroll bars (scroll_both leaves it as it is), so it stays inside
+        the screen by listing at most RESTORE_LISTED file names in all, each list ending in "... and N more".
+        With nothing kept the words are exactly what they were before the kept files were listed."""
+        lines = (
+            [f"Replace: {path}" for path in plan.replace]
+            + [f"Add: {path}" for path in plan.add]
+            + [f"Remove: {path}" for path in plan.remove]
+        )
+        kept = [f"Keep: {path}" for path in plan.kept]
+        kept_room = min(len(kept), max(cls.RESTORE_KEPT_LISTED, cls.RESTORE_LISTED - len(lines)))
+        room = cls.RESTORE_LISTED - kept_room
+        shown = "\n".join(lines[:room])
+        if len(lines) > room:
+            shown += f"\n... and {len(lines) - room} more"
+        if kept:
+            shown += (f"\n\nKept (newer than this backup, never removed): {len(kept)} file(s)\n\n"
+                      + "\n".join(kept[:kept_room]))
+            if len(kept) > kept_room:
+                shown += f"\n... and {len(kept) - kept_room} more"
+        return (
+            f"Restore {what} of {folder_name} from the backup of {label}?\n\n"
+            f"{len(plan.replace)} file(s) will be replaced, {len(plan.add)} added and "
+            f"{len(plan.remove)} removed:\n\n{shown}\n\nYour saves as they are now "
+            "are backed up first, so this can be undone."
         )
 
     @staticmethod
