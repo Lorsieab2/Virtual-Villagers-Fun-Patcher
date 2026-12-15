@@ -290,10 +290,13 @@ def moved_log_folders(save_folder: Path) -> list[Path]:
     """Each log folder (LOG_ROOTS, relative to the save folder) the player moved: it, or a folder on the way to it
     inside the save folder, is a link (_is_link) to a folder that is there.  Never one that stands for the save
     folder, a folder holding it or a folder inside it: a walk from there would copy the save folder (its Backups
-    too) into its own backup, or files the backup already holds at their own place."""
+    too) into its own backup, or files the backup already holds at their own place.  Nor one that stands for the
+    Backups folder as it really is (moved to another drive behind a link too), a folder in it or a folder holding
+    it (Codex review on #1051): a backup never copies a backup, and a restore never writes into one."""
     root = Path(save_folder)
     try:
         home = _real(root)
+        backups = _real(root / BACKUPS_FOLDER)
     except (OSError, ValueError):
         return []
     out: list[Path] = []
@@ -306,8 +309,20 @@ def moved_log_folders(save_folder: Path) -> list[Path]:
             continue
         if home.is_relative_to(real) or real.is_relative_to(home):
             continue
+        if backups.is_relative_to(real) or real.is_relative_to(backups):
+            continue
         out.append(relative)
     return out
+
+
+def _into_backups(save_folder: Path, relative: Path) -> bool:
+    """Is ``relative``'s real place (every link on its way followed) in the save folder's Backups folder as it
+    really is -- moved to another drive behind a link too?  (False when either cannot be resolved: each caller
+    resolves the place itself too, and refuses one that cannot be.)"""
+    try:
+        return _real(Path(save_folder) / relative).is_relative_to(_real(Path(save_folder) / BACKUPS_FOLDER))
+    except (OSError, ValueError):
+        return False
 
 
 def _moved_key(real_top: Path, top: Path, relative: Path) -> Path:
@@ -1878,6 +1893,9 @@ def plan_restore(save_folder: Path, backup: Path, slot: int | None = None) -> Re
                     f"inside the moved log folder {top}, and a backup never follows such a link, so {relative} "
                     "cannot be put back through it. Nothing was changed."
                 )
+            if _into_backups(save_folder, relative):
+                # moved_log_folders never takes such a folder; checked again where the file is written.
+                _refuse_into_backups(save_folder, _link_below(save_folder, Path(), top) or top, relative)
             inside = _inside_moved(save_folder / top, save_folder / relative)
         else:
             if _is_link(save_folder / relative):
@@ -1916,14 +1934,30 @@ def _refuse_link_on_the_way(save_folder: Path, link: Path, relative: Path) -> bo
             f"This backup cannot be restored: {link} in {where} is a link to a folder that is not there now (on a "
             f"drive that is not connected, say), so {relative} cannot be put back through it. Nothing was changed.")
     try:
-        backups, place = _real(save_folder / BACKUPS_FOLDER), _real(save_folder / relative)
+        _real(save_folder / relative)
     except (OSError, ValueError):
         return False
-    if place.is_relative_to(backups):
-        raise RestoreRefused(
-            f"This backup cannot be restored: {link} in {where} is a link (a junction, say) into its Backups "
-            f"folder, so {relative} cannot be put back through it. Nothing was changed.")
+    if _into_backups(save_folder, relative):
+        _refuse_into_backups(save_folder, link, relative)
     return True
+
+
+def _holds_moved_backups(save_folder: Path, relative: Path) -> bool:
+    """Does ``relative``'s real place hold the save folder's Backups folder as it really is, but not the save folder
+    (the Backups folder moved to another drive, and a link to a folder holding it)?"""
+    try:
+        real = _real(Path(save_folder) / relative)
+        return (_real(Path(save_folder) / BACKUPS_FOLDER).is_relative_to(real)
+                and not _real(Path(save_folder)).is_relative_to(real))
+    except (OSError, ValueError):
+        return False
+
+
+def _refuse_into_backups(save_folder: Path, link: Path, relative: Path) -> None:
+    """RestoreRefused: ``relative`` is behind ``link`` in the save folder's Backups folder (_into_backups)."""
+    raise RestoreRefused(
+        f"This backup cannot be restored: {link} in {save_folder.name} is a link (a junction, say) into its Backups "
+        f"folder, so {relative} cannot be put back through it. Nothing was changed.")
 
 
 def _refuse_one_file_two_names(save_folder: Path, plan: RestorePlan, in_folder: set[Path]) -> None:
@@ -1991,7 +2025,8 @@ def _refuse_lost_log_links(save_folder: Path, backup: Path, plan: RestorePlan, m
     (LOG_ROOTS) could only go somewhere the player did not put them:
 
     - the folder, or one on the way to it, is a link the backup does not follow (moved_log_folders): to a folder
-      that is not there now (a drive not plugged in), or to the save folder, a folder holding it or one inside it;
+      that is not there now (a drive not plugged in), to the save folder, a folder holding it or one inside it, or
+      into its Backups folder (moved to another drive too) or to a folder holding that;
     - the folder was a link when the backup was made (recorded_moved_folders) and is not there at all now: the
       restore would make a new, real folder in place of the player's link;
     - two of its files are one real file through the links (two log folders moved to one place since).
@@ -2004,8 +2039,12 @@ def _refuse_lost_log_links(save_folder: Path, backup: Path, plan: RestorePlan, m
             continue
         place = save_folder / top
         if _linked_on_the_way(save_folder, top):
-            where = ("a folder that is not there now (on a drive that is not connected, say)"
-                     if not lp.is_dir(place) else "the save folder, a folder holding it or a folder inside it")
+            if lp.is_dir(place) and _into_backups(save_folder, top):
+                _refuse_into_backups(save_folder, _link_below(save_folder, Path(), top) or top,
+                                     next(path for path in writes if _under(path, [top])))
+            where = ("a folder that is not there now (on a drive that is not connected, say)" if not lp.is_dir(place)
+                     else "a folder holding its Backups folder" if _holds_moved_backups(save_folder, top)
+                     else "the save folder, a folder holding it or a folder inside it")
             raise RestoreRefused(
                 f"This backup cannot be restored: {top} in {save_folder.name} is a link to {where}, so its logs "
                 "cannot be put back through it. Nothing was changed.")
