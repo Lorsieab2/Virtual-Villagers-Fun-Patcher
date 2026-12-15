@@ -57,7 +57,7 @@ def run_file(path: str, report: Path, tally: Path | None = None) -> int:
     file whose game-file tests all skip (CI has no game files) is not a failure of its own: the session's guard is
     off (VVFP_ALLOW_NO_FIXTURES) and its counts go to `tally` (VVFP_FIXTURE_TALLY), so the guard is applied to the
     whole shard as one run (shard_verified_nothing)."""
-    cmd = [sys.executable, "-X", "faulthandler", "-m", "pytest", path, "-q", "-rf", "-p", "no:cacheprovider",
+    cmd = [sys.executable, "-X", "faulthandler", "-m", "pytest", path, "-q", "-rfs", "-p", "no:cacheprovider",
            "-o", f"faulthandler_timeout={faulthandler_timeout(path)}", f"--junit-xml={report}"]
     env = dict(os.environ, VVFP_ALLOW_NO_FIXTURES="1")
     if tally is not None:

@@ -11,3 +11,5 @@ unicorn              # emulation, for tests that execute a patched routine
 pefile               # PE section/VA mapping
 pillow               # sprite and mask-atlas comparisons
 pyyaml               # the workflow and issue-form tests parse the YAML (they fail in CI without it)
+numpy                # the skin-tone tools' tests (skin_tone_sheets needs numpy and scipy; without them they skip)
+scipy
