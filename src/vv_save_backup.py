@@ -46,9 +46,11 @@ Restore
     backed up, labelled "(before restore)". See restore_backup. The logs of a
     log folder the player moved are written back through the link, to where
     they really are; the link is never replaced and nothing there is removed
-    (plan_restore, _refuse_lost_log_links). No other link in the save folder
-    is ever written or removed through: such a restore is refused, nothing
-    changed (plan_restore, _link_below).
+    (plan_restore, _refuse_lost_log_links). Any other file behind a link is
+    written back through it the same way, after it is backed up; a restore
+    in which two names are one real file through a link is refused, nothing
+    changed (_refuse_one_file_two_names). Every refusal comes before any file
+    changes, The Secret City's backups too (prepare_restore).
 
 Nothing here touches Tk, so the GUI runs it on a worker thread, and the tests
 drive it with a fake Documents folder and a fake process controller.
@@ -710,9 +712,12 @@ def _inside(save_folder: Path, target: Path) -> bool:
 
 
 def copy_save_folder(
-    save_folder: Path, now: datetime | None = None, suffix: str = ""
+    save_folder: Path, now: datetime | None = None, suffix: str = "", also: list[Path] | tuple[Path, ...] = ()
 ) -> BackupResult:
     """Copy the save folder into a new Backups\\Backup <date> folder inside it.
+
+    ``also``: files behind a link a restore is about to write through (RestorePlan.behind_links), copied at their
+    place in the save folder too, so the "(before restore)" backup holds what the restore writes over.
 
     On any failure the partial backup is renamed "... INCOMPLETE" (never
     deleted, and never left looking like a good backup) and BackupError is
@@ -723,6 +728,8 @@ def copy_save_folder(
     # The logs the player moved to another drive too (moved_log_folders), at their place in the save folder.
     moved = moved_log_folders(save_folder)
     relatives = files_to_back_up(save_folder) + moved_log_files(save_folder, moved)
+    known = set(relatives)
+    relatives += [p for p in also if p not in known]
     if not relatives:
         raise BackupError(f"There is nothing to back up in {save_folder}.")
     when = now or datetime.now()
@@ -1747,6 +1754,9 @@ class RestorePlan:
     # Only in the save folder now, in a log folder the player moved (moved_log_folders): never removed through
     # the link, so a restore deletes nothing where the logs really are.
     kept: list[Path] = field(default_factory=list)
+    # In the backup and in the save folder now behind a link that is not a moved log folder (a folder the player
+    # moved to another drive): compared, copied into the "(before restore)" backup and written back through the link.
+    behind_links: list[Path] = field(default_factory=list)
 
     @property
     def changes(self) -> int:
@@ -1784,17 +1794,27 @@ def plan_restore(save_folder: Path, backup: Path, slot: int | None = None) -> Re
     file it would write or remove there is reached through another link below
     the moved folder (_link_below), which the backup never follows.
 
-    No other link is ever written or removed through: the restore is
-    refused, nothing changed, when a folder on the way to a file it would
-    replace, add or remove, or the file itself, is a link (_link_below from
-    the save folder).
+    A file the backup holds that is behind any other link now (a folder the
+    player moved) is compared, backed up first and written back through the
+    link the same way (``behind_links``); a file only behind such a link is
+    never removed.  The restore is refused, nothing changed, when two names it
+    knows are one real file through a link and it writes or removes either
+    (_refuse_one_file_two_names: A a junction to B, A/a.dat and B/a.dat), and
+    when such a link leads nowhere now or into Backups, or is the file itself
+    (_refuse_link_on_the_way).  A place only the backup's Long Paths index
+    names is never written out of the save folder, through a link or not.
     """
     _require_backup_of(save_folder, backup)
     contents = backup_contents(backup)            # a long file kept under a short name: at its own place
     in_backup = set(contents)
     moved = moved_log_folders(save_folder)        # the logs the player moved: at their place, as the backup has them
     in_folder = set(files_to_back_up(save_folder) + moved_log_files(save_folder, moved))
-    plan = RestorePlan(save_folder, backup, slot, sources=contents)
+    # A file of the backup that is behind another link now (a folder the player moved): seen through it, so it is
+    # compared and backed up first like any other file, and never written over unseen.
+    behind = sorted((p for p in in_backup - in_folder if _under(p, moved) is None and _behind_link(save_folder, p)),
+                    key=lambda p: str(p).casefold())
+    in_folder.update(behind)
+    plan = RestorePlan(save_folder, backup, slot, sources=contents, behind_links=behind)
     for relative in sorted(in_backup | in_folder, key=lambda p: str(p).casefold()):
         here = relative in in_folder
         there = relative in in_backup
@@ -1844,32 +1864,93 @@ def plan_restore(save_folder: Path, backup: Path, slot: int | None = None) -> Re
     # Every file the restore writes or removes stays inside the save folder and out of its Backups, wherever
     # its place came from (the Long Paths index's places are checked in long_places): checked before any write.
     # A log the player moved is written back through the link, to where it really is, and must stay in the folder
-    # the link stands for.  No other link is ever written or removed through: the backup never follows one, so a
-    # file reached through it is one the restore never compared, and one the "(before restore)" backup would not
-    # hold (A a junction to B: A/a.dat written over B/a.dat, then B/a.dat removed).
-    removed = set(plan.remove)
+    # the link stands for.  Any other file behind a link (``behind_links``, or one only in the backup) goes back
+    # through it too, but never into the Backups folder, through a link that leads nowhere now, or over a link
+    # itself -- and a place only the Long Paths index names (which a damaged or hand-edited index could name)
+    # never out of the save folder at all.
     for relative in plan.replace + plan.add + plan.remove:
         top = _under(relative, moved)
-        link = _link_below(save_folder, Path() if top is None else top, relative)
-        if link is not None and top is not None:
-            raise RestoreRefused(
-                f"This backup cannot be restored: {link} in {save_folder.name} is a link (a junction, say) inside "
-                f"the moved log folder {top}, and a backup never follows such a link, so {relative} cannot be put "
-                "back through it. Nothing was changed."
-            )
-        if link is not None:
-            raise RestoreRefused(
-                f"This backup cannot be restored: {link} in {save_folder.name} is a link (a junction, say), and a "
-                f"restore never writes through one, so {relative} cannot be "
-                f"{'removed' if relative in removed else 'put back'}. Nothing was changed."
-            )
-        if not (_inside(save_folder, save_folder / relative) if top is None
-                else _inside_moved(save_folder / top, save_folder / relative)):
+        if top is not None:
+            link = _link_below(save_folder, top, relative)
+            if link is not None:
+                raise RestoreRefused(
+                    f"This backup cannot be restored: {link} in {save_folder.name} is a link (a junction, say) "
+                    f"inside the moved log folder {top}, and a backup never follows such a link, so {relative} "
+                    "cannot be put back through it. Nothing was changed."
+                )
+            inside = _inside_moved(save_folder / top, save_folder / relative)
+        else:
+            link = _link_below(save_folder, Path(), relative)
+            stored = contents.get(relative)
+            indexed = stored is not None and stored.parent == Path(backup) / LONG_PATHS
+            inside = (_inside(save_folder, save_folder / relative) if link is None or indexed
+                      else _refuse_link_on_the_way(save_folder, link, relative))
+        if not inside:
             raise RestoreRefused(
                 f"This backup cannot be restored: {relative} is not a place inside {save_folder.name}. "
                 "Nothing was changed."
             )
+    _refuse_one_file_two_names(save_folder, plan, in_folder)
     return plan
+
+
+def _behind_link(save_folder: Path, relative: Path) -> bool:
+    """Is ``relative`` a file of the save folder now, reached through a link on its way (_link_below)?"""
+    return _link_below(save_folder, Path(), relative) is not None and lp.is_file(save_folder / relative)
+
+
+def _refuse_link_on_the_way(save_folder: Path, link: Path, relative: Path) -> bool:
+    """RestoreRefused, nothing changed, when ``relative``, a file the restore writes behind ``link`` (the first link
+    on its way, not a moved log folder), cannot be written through it: the file itself is the link, the link leads
+    to a folder that is not there now, or into the save folder's Backups.  True otherwise (a place to write)."""
+    where = save_folder.name
+    if link == relative:
+        raise RestoreRefused(
+            f"This backup cannot be restored: {relative} in {where} is a link (a symbolic link, say), and a restore "
+            "never replaces one. Nothing was changed.")
+    if not lp.is_dir(save_folder / link):
+        raise RestoreRefused(
+            f"This backup cannot be restored: {link} in {where} is a link to a folder that is not there now (on a "
+            f"drive that is not connected, say), so {relative} cannot be put back through it. Nothing was changed.")
+    try:
+        backups, place = _real(save_folder / BACKUPS_FOLDER), _real(save_folder / relative)
+    except (OSError, ValueError):
+        return False
+    if place.is_relative_to(backups):
+        raise RestoreRefused(
+            f"This backup cannot be restored: {link} in {where} is a link (a junction, say) into its Backups "
+            f"folder, so {relative} cannot be put back through it. Nothing was changed.")
+    return True
+
+
+def _refuse_one_file_two_names(save_folder: Path, plan: RestorePlan, in_folder: set[Path]) -> None:
+    """RestoreRefused, before anything is changed, when two names the restore knows -- each file it writes or
+    removes, each it keeps, each other file of the save it sees (``in_folder``) -- are one real file through a link
+    (A a junction to B: A/a.dat and B/a.dat), and the restore writes or removes either.  Putting one back would
+    overwrite or remove the other (the backup never follows a link, so it never saw them as one)."""
+    touched = set(plan.replace + plan.add + plan.remove)
+    names: dict[Path, list[Path]] = {}
+    real_folders: dict[Path, Path] = {}
+    for relative in sorted(in_folder | touched, key=lambda p: str(p).casefold()):
+        parent = relative.parent
+        try:
+            if parent not in real_folders:
+                real_folders[parent] = _real(save_folder / parent)
+            key = real_folders[parent] / os.path.normcase(relative.name)
+        except (OSError, ValueError):
+            key = save_folder / relative
+        names.setdefault(key, []).append(relative)
+    for group in names.values():
+        if len(group) < 2 or not touched.intersection(group):
+            continue
+        first, second = group[0], group[1]
+        links = list(dict.fromkeys(link for link in (_link_below(save_folder, Path(), first),
+                                                     _link_below(save_folder, Path(), second)) if link is not None))
+        named = (f"{' and '.join(map(str, links))} in {save_folder.name} "
+                 f"{'is a link' if len(links) == 1 else 'are links'} (a junction, say), so " if links else "")
+        raise RestoreRefused(
+            f"This backup cannot be restored: {named}{first} and {second} are one file now, and putting back one "
+            "would overwrite or remove the other. Nothing was changed.")
 
 
 def _inside_moved(top: Path, target: Path) -> bool:
@@ -1886,7 +1967,7 @@ def _link_below(save_folder: Path, top: Path, relative: Path) -> Path | None:
     """The first folder below ``top`` on the way to ``relative`` in it, or ``relative`` itself, that is a link
     (_is_link), relative to the save folder; None when there is none.  ``top`` is a moved log folder, or Path()
     for the save folder itself.  The backup never follows such a link (files_to_back_up, moved_log_files), so a
-    restore never writes or removes anything through one."""
+    restore never writes through one below a moved log folder."""
     place = Path(top)
     for part in relative.parts[len(top.parts):]:
         place = place / part
@@ -2008,6 +2089,21 @@ def _game_running(save_folder: Path, processes: ProcessController) -> int:
     return len(processes.find(game_exe_name(save_folder)))
 
 
+def prepare_restore(save_folder: Path, backup: Path,
+                    slot: int | None = None) -> tuple[RestorePlan, dict[str, dict[int, bool]]]:
+    """The plan of a restore (plan_restore), and The Secret City's backups linked again (relink_backups).
+
+    Backups made before the patcher kept the second faction's link get it back first (the owner, 2026-10-27:
+    "retroactively fix ... the recent backups"), so the one restored has it too -- but only after the plan is made
+    once: every refusal comes before any file changes, so a refused restore changed nothing, in Backups either.  The
+    plan is made again when a backup was linked (its faction file changed).  (plan, relink_backups' answer)."""
+    plan = plan_restore(save_folder, backup, slot)
+    relinked = relink_backups(save_folder)
+    if any(linked for found in relinked.values() for linked in found.values()):
+        plan = plan_restore(save_folder, backup, slot)
+    return plan, relinked
+
+
 def restore_backup(
     save_folder: Path,
     backup: Path,
@@ -2029,15 +2125,12 @@ def restore_backup(
             "menu first: a running game writes its village over the restored save "
             "when it quits. Nothing was changed."
         )
-    # The Secret City: backups made before the patcher kept the second faction's link get it back first
-    # (the owner, 2026-10-27: "retroactively fix ... the recent backups"), so the one restored has it too.
-    relinked = relink_backups(save_folder)
-    plan = plan_restore(save_folder, backup, slot)
+    plan, relinked = prepare_restore(save_folder, backup, slot)
     if plan.changes == 0:
         return RestoreResult(plan, None, backups_relinked=relinked)
     before = None
-    if files_to_back_up(save_folder) or moved_log_files(save_folder):
-        before = copy_save_folder(save_folder, now, suffix=BEFORE_RESTORE)
+    if files_to_back_up(save_folder) or moved_log_files(save_folder) or plan.behind_links:
+        before = copy_save_folder(save_folder, now, suffix=BEFORE_RESTORE, also=plan.behind_links)
     # The game could have been started while the safety backup was made.
     if _game_running(save_folder, controller):
         raise RestoreRefused(
