@@ -88,6 +88,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
+import vv_long_paths as lp
 import vv_recycle
 import vv_save_backup
 import vv_long_names
@@ -645,7 +646,10 @@ def _village_logs(game: GameSaves, folder: Path, slot: int) -> list[LogTarget]:
                 match = _HISTORY_FILE.match(path.name)
                 return int(match.group(1)) if match and match.group(1) else 0
             targets.append(LogTarget(max(history, key=number), -1, with_slot=True))
-    return targets
+    # Each file once (lp.unique_by_real), by the first path that reaches it: these folders can be one folder
+    # ("VVFP Logs" a junction to the Logs folder), and a second note planned for the same log from the same
+    # reading would find the file already grown, so the rename would always fail and be put back.
+    return lp.unique_by_real(targets, path=lambda target: target.path)
 
 
 def _read_text(path: Path) -> str:

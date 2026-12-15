@@ -36,6 +36,7 @@ import re
 from pathlib import Path
 
 import vv_log_additions as additions
+import vv_long_paths as lp
 import vv_save_layout as layout
 
 KIND_ID = "misfiled"
@@ -144,7 +145,10 @@ def _own_logs(folder: Path, game: int, slot: int) -> list[tuple[Path, str, str, 
         for path in layout.numbered_logs(folder, sub, stem, slot):
             if layout.is_slot_folder(path) == slot:
                 out.append((path, sub, stem, marker))
-    return out
+    # Each file once (lp.unique_by_real), by the first path that reaches it: the slot's older "...Logs\Save <S>"
+    # folder and its own "...\Save <S>\Logs" folder can be one folder (a junction), and a held record listed
+    # twice would be moved twice -- added to the other save's log twice, and taken out here twice from one reading.
+    return lp.unique_by_real(out, path=lambda entry: entry[0])
 
 
 def _logged_header(folder: Path, game: int, slot: int) -> str | None:
