@@ -2063,6 +2063,8 @@ def _plan_family_trees(result: Plan, folder: Path, game: int, slot: int, renames
     trees = Path(folder) / ft.TREES
     if trees.is_dir():
         for path in sorted(trees.glob(f"*{ft.TREE_SUFFIX}")):
+            if lp.is_link(path):                # a tree that is a link is another file: never edited through it
+                continue
             try:
                 data = json.loads(path.read_text(encoding="utf-8"))
             except (OSError, ValueError):
