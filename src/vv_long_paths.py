@@ -167,6 +167,18 @@ def links(root: os.PathLike | str) -> list[Path]:
     return found
 
 
+def holds(root: os.PathLike | str, folder: os.PathLike | str) -> bool:
+    """Is `root` -- any link or junction on its way followed -- `folder` itself or a folder that holds it?  A walk
+    from such a root covers all of `folder` (its Backups too) or more.  Compared as Windows compares paths (without
+    case), at any length; a path that cannot be resolved holds nothing."""
+    def real(path: os.PathLike | str) -> Path:
+        return Path(os.path.normcase(plain(os.path.realpath(extended(path)))))
+    try:
+        return real(folder).is_relative_to(real(root))
+    except (OSError, ValueError):
+        return False
+
+
 def makedirs(path: os.PathLike | str) -> None:
     os.makedirs(extended(path), exist_ok=True)
 

@@ -1993,14 +1993,44 @@ REPAIRS_FOLDERS = ("Repairs", layout.REPAIRS_LOGS)     # "Repairs Made"; "Repair
 # The patcher's own reports in the Logs folders, never a log any reader takes records from: the read-only
 # reconciliation's report (src/vv_reconcile.py), rewritten at every check.
 REPORT_FOLDERS = ("Reconciliation",)
+BACKUPS = "Backups"        # the whole-folder backups in the save folder (src/vv_save_backup.py BACKUPS_FOLDER)
+# The backups Custom Save Folder's switches make (src/vv_save_folder.py BACKUPS): in the LDW folder, beside the
+# save folder rather than inside it.
+SAVE_FOLDER_BACKUPS = "Save Folder Backups"
+
+
+def save_content(game_dir: Path) -> list[Path]:
+    """The folders of the save folder that hold no log, only files a log edit must never reach: the older layout's
+    Data, each save's own "Virtual Villagers Fun Patcher\\Save <S>\\Data" (every Copies Made Before Repairs
+    folder, its Copies Index.txt too, is inside one of these), the Backups and the Family Trees
+    (src/vv_save_layout.py).  With them the LDW folder's Save Folder Backups, beside the save folder: each backup in
+    it is a copy of a save folder, logs and all, and never a log of this one."""
+    game_dir = Path(game_dir)
+    return ([game_dir / layout.DATA]
+            + [game_dir / layout.save_root(s) / layout.SAVE_DATA for s in layout.SLOTS]
+            + [game_dir / BACKUPS, game_dir.parent / SAVE_FOLDER_BACKUPS, game_dir / layout.TREES])
 
 
 def log_roots(game_dir: Path) -> list[Path]:
     """Every folder whose tree holds logs: the older layout's Logs folders (LOG_FOLDERS), then each
-    save's own "Virtual Villagers Fun Patcher\\Save <S>\\Logs" (src/vv_save_layout.py)."""
+    save's own "Virtual Villagers Fun Patcher\\Save <S>\\Logs" (src/vv_save_layout.py).
+
+    A root that is a junction or link is followed (a player may have moved the logs to another drive and left one),
+    but never one that stands for the save folder itself or a folder holding it (lp.holds): every .txt under it --
+    the Backups' copies, other folders, a whole drive -- would be read as a log, and rewritten by the repairs and
+    renames that edit every log.
+
+    Nor one that, links followed, holds a folder of save content (save_content) or is inside one: Save 2's Logs
+    folder a junction to "Virtual Villagers Fun Patcher\\Save 1", say, would reach Save 1's Data, and its Copies
+    Index.txt would be read as a log and rewritten in the same way."""
     game_dir = Path(game_dir)
-    return ([game_dir / top for top in LOG_FOLDERS]
-            + [game_dir / layout.save_root(s) / layout.SAVE_LOGS for s in layout.SLOTS])
+    roots = ([game_dir / top for top in LOG_FOLDERS]
+             + [game_dir / layout.save_root(s) / layout.SAVE_LOGS for s in layout.SLOTS])
+    content = save_content(game_dir)
+    # Both ways: a root holding a Data folder (a junction to another save's folder) or inside one (a junction to a
+    # Copies Made Before Repairs folder) would reach files that are not logs.
+    return [root for root in roots if not lp.holds(root, game_dir)
+            and not any(lp.holds(root, folder) or lp.holds(folder, root) for folder in content)]
 
 
 def not_a_log(game_dir: Path, path: Path) -> bool:
