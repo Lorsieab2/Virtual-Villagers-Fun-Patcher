@@ -330,6 +330,40 @@ class MovedLogsStillRestore(MovedLogsTest):
         self.assert_still_the_link(folder, layout.SAVES, target)
 
 
+class LogsIntoBackups(MovedLogsTest):
+    """Codex review on #1051: Backups moved to another drive behind a junction, and the save's Logs a junction into
+    one of those backups.  That is no moved log folder: a backup never copies a backup's files, and a restore never
+    writes into one."""
+
+    def test_a_restore_never_writes_into_a_backup_through_the_logs(self) -> None:
+        folder = self.make_save()
+        history = Path(layout.LOGS) / "Tribe History" / "Village History 1.txt"
+        first = backup.copy_save_folder(folder, NOW).backup_folder.name
+        (folder / history).write_bytes(b"Village: Hut (Save 1)\r\nthe second backup's\r\n")
+        second = backup.copy_save_folder(folder, LATER).backup_folder.name
+        backups = self.move(folder, backup.BACKUPS_FOLDER)
+        shutil.rmtree(folder / layout.LOGS)
+        self.junction(folder / layout.LOGS, backups / second / layout.LOGS)
+        # The backup side: no moved log folder, so a new backup would not copy the second backup's logs.
+        self.assertEqual(backup.moved_log_folders(folder), [])
+        save, elsewhere = files(folder), files(self.other)
+        for restore in (lambda: backup.plan_restore(folder, folder / backup.BACKUPS_FOLDER / first),
+                        lambda: backup.restore_backup(folder, folder / backup.BACKUPS_FOLDER / first,
+                                                      processes=NoGame(), now=LATER + (LATER - NOW))):
+            with self.assertRaises(backup.RestoreRefused) as refused:
+                restore()
+            # Both backups (on the other drive) and the save, byte for byte; no "(before restore)" backup.
+            self.assertEqual(files(self.other), elsewhere)
+            self.assertEqual(files(folder), save)
+            self.assertEqual(len(backup.list_backups(folder)), 2)
+            message = str(refused.exception)
+            self.assertIn(f"{Path(layout.LOGS)} in {folder.name} is a link (a junction, say) into its Backups "
+                          "folder", message)
+            self.assertIn("Nothing was changed", message)
+        self.assert_still_the_link(folder, backup.BACKUPS_FOLDER, backups)
+        self.assert_still_the_link(folder, layout.LOGS, backups / second / layout.LOGS)
+
+
 class SecretCityRefusal(MovedLogsTest):
     """The Secret City: a refused restore links no backup again first (relink_backups), so nothing changed."""
 
