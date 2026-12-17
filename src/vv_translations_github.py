@@ -176,8 +176,8 @@ class Client:
             if not isinstance(item, dict) or item.get("type") != "file":
                 continue
             name = str(item.get("name", ""))
-            if not name.endswith(".tsv") or Path(name).name != name:
-                continue
+            if not name.endswith(".tsv") or Path(name).name != name or tr.windows_reserved(name):
+                continue                               # not a translation file name the patcher can keep
             entry = manifest.get(f"vv{number}/{name}")
             if not listed_clean(entry):
                 continue                               # not scanned clean: never offered

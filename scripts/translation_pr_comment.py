@@ -18,6 +18,8 @@ stranger, and this script trusts nothing in it:
   is empty for a fork), and its head commit, read from the API, must be the run's head commit (the lookup that
   also covers forks).  Otherwise nothing is commented: a pull request with a newer commit gets its comment from
   that commit's own run.
+* The pull request must be into this repository's default branch (its base, and the default branch, both read
+  from the API).  A pull request into any other branch gets no comment.
 * The pull request's changed files are read from the API: when any is outside translations/, the run may have run
   the pull request's own workflow or scripts, so its result is not shown at all (the OUTSIDE template).  Only a
   pull request that changes translations/ alone ran this repository's own checks.
@@ -150,6 +152,18 @@ def code_block(text: str) -> str:
     return f"{fence}text\n{text.rstrip()}\n{fence}"
 
 
+def into_default_branch(api, repo: str, pull: dict) -> bool:
+    """The pull request's base is this repository's default branch: its base repository is `repo` and its base
+    branch is the default branch GitHub names for `repo` (read from the API, never from the artifact)."""
+    base = pull.get("base") if isinstance(pull.get("base"), dict) else {}
+    base_repo = base.get("repo") if isinstance(base.get("repo"), dict) else {}
+    if not isinstance(base_repo.get("full_name"), str) or base_repo["full_name"].casefold() != repo.casefold():
+        return False
+    info = api("GET", f"/repos/{repo}")
+    default = info.get("default_branch") if isinstance(info, dict) else None
+    return isinstance(default, str) and bool(default) and base.get("ref") == default
+
+
 def changes_only_translations(api, repo: str, number: int) -> bool:
     page = 1
     while True:
@@ -218,6 +232,8 @@ def run(env, api) -> str:
     pull = api("GET", f"/repos/{repo}/pulls/{number}")
     if not isinstance(pull, dict):
         raise Refused(f"pull request #{number} does not exist here")
+    if not into_default_branch(api, repo, pull):
+        return f"skipped: pull request #{number} is not into the repository's default branch"
     head = (pull.get("head") or {}).get("sha")
     if head != run_head:
         # A newer commit (its own run comments) or, for a fork, possibly another pull request: nothing either way.

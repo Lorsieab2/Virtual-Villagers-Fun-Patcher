@@ -80,7 +80,7 @@ NO_RESPONSE = "_No response_"
 MAX_BYTES = fmt.MAX_FILE_BYTES                      # 4 MB, the same limit the patcher applies
 SCAN_MAX_BYTES = 2 * 1024 * 1024                    # the public folder's limit (translation_submissions.py)
 MAX_LANGUAGE_CHARS = 60
-ATTACHMENT_RE = re.compile(r"^https://github\.com/user-attachments/files/\d+/[^\s/?#]+\.txt$", re.IGNORECASE)
+ATTACHMENT_RE = re.compile(r"^https://github\.com/user-attachments/files/\d+/[^\s/?#]+\.txt\Z", re.IGNORECASE)
 REDIRECT_HOSTS = frozenset({"objects.githubusercontent.com"})
 MAX_REDIRECTS = 3
 _URL_RE = re.compile(r"https?://[^\s<>()\[\]\"']+", re.IGNORECASE)
@@ -141,7 +141,7 @@ def find_attachment(section: str) -> str:
     if len(urls) > 1:
         raise Refused(f"the \"Translation file\" box has {len(urls)} links; attach exactly one .txt file")
     url = urls[0]
-    if not ATTACHMENT_RE.match(url):
+    if not ATTACHMENT_RE.fullmatch(url):
         raise Refused("the \"Translation file\" box must hold one .txt file dragged into it on GitHub "
                       "(a github.com/user-attachments/files/... link); links to other sites are not used")
     return url
@@ -156,7 +156,7 @@ def _allowed_redirect(url: str) -> bool:
 def download(url: str, dest: Path, run=subprocess.run) -> None:
     """Fetch `url` into `dest` with curl: https only, every redirect checked against the allow-list, at most
     MAX_BYTES.  `run` is subprocess.run (replaced in tests)."""
-    if not ATTACHMENT_RE.match(url):
+    if not ATTACHMENT_RE.fullmatch(url):
         raise Refused("the attachment link is not a GitHub file attachment")
     dest = Path(dest)
     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -350,8 +350,9 @@ def main() -> int:
     if output:
         with open(output, "a", encoding="utf-8") as handle:
             handle.write(f"verdict={verdict}\n")
-    message = f"{verdict}: {outcome.relative_path}" if outcome.accepted else \
-        verdict + "".join(f"\n  {reason}" for reason in outcome.reasons)
+    # The reasons can quote the issue's text or the file's: each is one line, never a workflow command.
+    message = f"{verdict}: {vtr.report_text(outcome.relative_path)}" if outcome.accepted else \
+        verdict + "".join(f"\n  {vtr.report_text(reason)}" for reason in outcome.reasons)
     sys.stdout.buffer.write((vt.mask_emails(message) + "\n").encode("utf-8", "replace"))
     return 0
 

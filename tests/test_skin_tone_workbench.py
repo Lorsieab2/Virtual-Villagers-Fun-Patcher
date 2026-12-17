@@ -837,7 +837,10 @@ class Guides(unittest.TestCase):
 
     def test_written_then_up_to_date(self):
         self.assertEqual(sheets.write_guides(self.bench), {"README.txt": "written", sheets.TUTORIAL_NAME: "written"})
-        self.assertEqual((self.bench / sheets.TUTORIAL_NAME).read_bytes(), sheets.TUTORIAL.read_bytes())
+        # write_guides writes the tutorial's text with LF line ends, whatever line ends the checkout gave
+        # docs/ (a Windows checkout may have CRLF), so the copy is compared with the text, not the bytes.
+        self.assertEqual((self.bench / sheets.TUTORIAL_NAME).read_bytes(),
+                         sheets.TUTORIAL.read_text(encoding="utf-8").encode("utf-8"))
         self.assertEqual(set(sheets.write_guides(self.bench).values()), {"up to date"})
 
     def test_an_older_one_of_ours_is_brought_up_to_date(self):

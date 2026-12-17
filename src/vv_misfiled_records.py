@@ -141,10 +141,17 @@ def _own_logs(folder: Path, game: int, slot: int) -> list[tuple[Path, str, str, 
     out = []
     for sub, stem_tail, marker in FAMILIES:
         stem = f"Virtual Villagers {game} {stem_tail}"
-        for path in layout.numbered_logs(folder, sub, stem, slot):
-            if layout.is_slot_folder(path) == slot:
-                out.append((path, sub, stem, marker))
+        out += [(path, sub, stem, marker) for path in _slot_logs(folder, sub, stem, slot)]
     return out
+
+
+def _slot_logs(folder: Path, sub: str, stem: str, slot: int) -> list[Path]:
+    """The slot's own numbered `sub` logs, each once (layout.numbered_logs), picked by where each folder lists
+    it: the slot's older "...Logs\\Save <S>" folder and its own "...\\Save <S>\\Logs" folder can be one folder
+    (a junction), and a held record listed twice would be moved twice -- added to the other save's log twice,
+    and taken out here twice from one reading; and the save's own Logs folder can be a junction to the shared
+    one, whose path would be kept first and is no slot's (Codex, #1049)."""
+    return layout.numbered_logs(folder, sub, stem, slot, keep=lambda path: layout.is_slot_folder(path) == slot)
 
 
 def _logged_header(folder: Path, game: int, slot: int) -> str | None:
@@ -152,9 +159,7 @@ def _logged_header(folder: Path, game: int, slot: int) -> str | None:
     "Village: <name> (Save <slot>)" of its Village Population pages and Village History."""
     found = None
     for sub, stem in (("Tribe History", "Village History"), ("Tribe Population", "Village Population")):
-        for path in layout.numbered_logs(folder, sub, stem, slot):
-            if layout.is_slot_folder(path) != slot:
-                continue
+        for path in _slot_logs(folder, sub, stem, slot):
             try:
                 lines = additions.read_lines(path)
             except OSError:
@@ -173,9 +178,7 @@ def stem_of(path: Path) -> str:
 
 def _already_there(folder: Path, game: int, home: int, sub: str, stem: str, b: additions.Block) -> bool:
     """Whether the other slot's own logs of this kind already hold this record, moved there before."""
-    for path in layout.numbered_logs(folder, sub, stem, home):
-        if layout.is_slot_folder(path) != home:
-            continue
+    for path in _slot_logs(folder, sub, stem, home):
         try:
             found = additions.blocks(path)
         except OSError:

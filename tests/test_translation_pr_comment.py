@@ -2,8 +2,9 @@
 repositories: translation-pr.yml (plain pull_request: read-only, no secrets) and translation-pr-comment.yml
 (workflow_run: comments the first run's result, read as data by scripts/translation_pr_comment.py).
 
-The workflows cannot run here; these tests pin their safety properties as text (PyYAML is not a project
-dependency) and, when PyYAML is installed, as parsed YAML too. GitHub is mocked for the comment script.
+The workflows cannot run here; these tests pin their safety properties as text and as parsed YAML too (PyYAML,
+requirements-dev.txt: without it the parsed checks skip on a developer's machine and FAIL in CI or a release run,
+tests/workflow_yaml.py). GitHub is mocked for the comment script.
 """
 from __future__ import annotations
 
@@ -20,13 +21,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = ROOT / ".github" / "workflows"
 sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "tests"))
 
 import translation_pr_comment as tpc  # noqa: E402
-
-try:
-    import yaml
-except ImportError:                                       # not a project dependency: the text checks still run
-    yaml = None
+from workflow_yaml import need_yaml  # noqa: E402
 
 HEAD = "a" * 40
 NEWER = "b" * 40
@@ -73,7 +71,7 @@ def _top_permissions(body: str) -> dict:
 
 
 def _load(name: str) -> dict:
-    flow = yaml.safe_load((WORKFLOWS / name).read_text(encoding="utf-8"))
+    flow = need_yaml().safe_load((WORKFLOWS / name).read_text(encoding="utf-8"))
     flow["on"] = flow.pop("on", flow.pop(True, None))     # PyYAML reads the key `on` as True
     return flow
 
@@ -91,7 +89,6 @@ class NoPullRequestTargetTests(unittest.TestCase):
             with self.subTest(workflow=path.name):
                 self.assertNotIn("pull_request_target", _without_comments(path.read_text(encoding="utf-8")))
 
-    @unittest.skipUnless(yaml, "PyYAML is not installed")
     def test_no_workflow_triggers_on_pull_request_target_parsed(self) -> None:
         for path in sorted(WORKFLOWS.glob("*.y*ml")):
             with self.subTest(workflow=path.name):
@@ -142,7 +139,6 @@ class PullRequestWorkflowTests(unittest.TestCase):
         self.assertIn("name: translation-check-result", body)
         self.assertIn("path: ${{ runner.temp }}/submission/result/result.json", body)
 
-    @unittest.skipUnless(yaml, "PyYAML is not installed")
     def test_parsed(self) -> None:
         flow = _load(self.NAME)
         self.assertEqual(list(flow["on"]), ["pull_request"])
@@ -203,11 +199,11 @@ class CommentWorkflowTests(unittest.TestCase):
         for action in ("actions/checkout", "actions/setup-python"):
             self.assertEqual(re.search(re.escape(action) + r"@(\S+)", text).group(1),
                              re.search(re.escape(action) + r"@(\S+)", tests_yml).group(1))
+        # The two artifact actions are different repositories (different commits): the same major release.
         upload = (WORKFLOWS / "translation-pr.yml").read_text(encoding="utf-8")
-        self.assertEqual(re.search(r"actions/download-artifact@(\S+)", text).group(1),
-                         re.search(r"actions/upload-artifact@(\S+)", upload).group(1))
+        self.assertEqual(re.search(r"actions/download-artifact@\S+\s+#\s+(v\d+)\.", text).group(1),
+                         re.search(r"actions/upload-artifact@\S+\s+#\s+(v\d+)\.", upload).group(1))
 
-    @unittest.skipUnless(yaml, "PyYAML is not installed")
     def test_parsed(self) -> None:
         flow = _load(self.NAME)
         self.assertEqual(flow["on"], {"workflow_run": {"workflows": ["translation-pr"], "types": ["completed"]}})
@@ -230,14 +226,19 @@ class CommentWorkflowTests(unittest.TestCase):
 # ---- the comment script (GitHub mocked) ----------------------------------------------------------------------------------
 
 class FakeGitHub:
-    def __init__(self, *, head=HEAD, files=("translations/vv3/fr.tsv",), comments=(), exists=True):
+    def __init__(self, *, head=HEAD, files=("translations/vv3/fr.tsv",), comments=(), exists=True, base="main",
+                 base_repo=REPO, default_branch="main"):
         self.head, self.files, self.comments, self.exists = head, list(files), list(comments), exists
+        self.base, self.base_repo, self.default_branch = base, base_repo, default_branch
         self.calls = []
 
     def __call__(self, method, path, body=None):
         self.calls.append((method, path, body))
+        if method == "GET" and path == f"/repos/{REPO}":
+            return {"full_name": REPO, "default_branch": self.default_branch}
         if method == "GET" and path == f"/repos/{REPO}/pulls/7":
-            return {"head": {"sha": self.head}} if self.exists else None
+            pull = {"head": {"sha": self.head}, "base": {"ref": self.base, "repo": {"full_name": self.base_repo}}}
+            return pull if self.exists else None
         if method == "GET" and path.startswith(f"/repos/{REPO}/pulls/7/files"):
             return [{"filename": name} for name in self.files] if "page=1" in path else []
         if method == "GET" and path.startswith(f"/repos/{REPO}/issues/7/comments"):

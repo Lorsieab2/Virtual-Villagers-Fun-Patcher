@@ -545,7 +545,7 @@ class PickAndLibrary(unittest.TestCase):
                 run.manifest()
                 rows = {line.split("\t")[0]: line.split("\t")[6] for line in manifest_text(run.n).splitlines()}
                 got = self.entries(run)
-                self.assertEqual(got[rows["living_le_per_01"]][1], "")     # its fifth variant casts
+                self.assertEqual(got[rows["living_le_per_01"]][1], "")     # its first variant casts
                 self.assertNotEqual(got[rows["living_le_art_05"]][1], "")  # none casts: what it needs
 
     def test_the_library_casts_its_own_way_and_records(self) -> None:

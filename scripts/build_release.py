@@ -1260,10 +1260,17 @@ def _public_translation_files() -> tuple[list[str], list[str]]:
 TRANSLATION_FILES, TEST_TRANSLATION_FILES = _public_translation_files()
 FILES += TRANSLATION_FILES
 
+
+def _files_under(folder: Path) -> list[str]:
+    """Every file under `folder`, as sorted repository paths.  A link (junction or symbolic link) is never entered
+    (src/vv_long_paths.py walk; rglob enters a junction), so nothing from outside the repository is shipped."""
+    import vv_long_paths as lp
+    return sorted(path.relative_to(ROOT).as_posix() for path in lp.walk(folder) if path.is_file())
+
+
 # The Isola Grand Event Collection's compiled events, each game's manifest.txt and the credits
 # (scripts/build_event_collection_features.py writes them; the five rows pin each one).
-FILES += sorted(path.relative_to(ROOT).as_posix() for path in (ROOT / "assets" / "event_collection").rglob("*")
-                if path.is_file())
+FILES += _files_under(ROOT / "assets" / "event_collection")
 
 # Skin Tones: the owner's marking of the skin, every picture its manifest pins (white marks only; published with
 # `scripts/skin_tone_sheets.py publish`; tests/test_skin_tone_owner_edits.py).  The patcher reads them when it makes

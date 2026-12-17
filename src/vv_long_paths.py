@@ -16,13 +16,14 @@ from __future__ import annotations
 import os
 import shutil
 from pathlib import Path
-from typing import Callable, Iterator
+from typing import Callable, Iterable, Iterator, TypeVar
 
 from patcher_files import long_path as extended   # `path` in the extended-length form   # noqa: F401
 from patcher_files import plain_path as plain     # ...and without its prefix                # noqa: F401
 from vv_recycle import is_link                    # a symbolic link or junction, never entered   # noqa: F401
 
 LIMIT = 259                       # the longest path Windows takes without long paths turned on
+T = TypeVar("T")
 
 
 def too_long(path: os.PathLike | str) -> bool:
@@ -165,6 +166,43 @@ def links(root: os.PathLike | str) -> list[Path]:
     if os.path.isdir(base):
         listed(base, root)
     return found
+
+
+def real_key(path: os.PathLike | str) -> str:
+    """Where `path` really is -- every link or junction on its way followed -- as Windows compares paths (without
+    case), at any length: two paths with the same key are one file or folder.  OSError or ValueError when it
+    cannot be resolved."""
+    return os.path.normcase(plain(os.path.realpath(extended(path))))
+
+
+def holds(root: os.PathLike | str, folder: os.PathLike | str) -> bool:
+    """Is `root` -- any link or junction on its way followed -- `folder` itself or a folder that holds it?  A walk
+    from such a root covers all of `folder` (its Backups too) or more.  Compared as Windows compares paths (without
+    case), at any length; a path that cannot be resolved holds nothing."""
+    try:
+        return Path(real_key(folder)).is_relative_to(Path(real_key(root)))
+    except (OSError, ValueError):
+        return False
+
+
+def unique_by_real(items: Iterable[T], path: Callable[[T], os.PathLike | str] | None = None) -> list[T]:
+    """`items` in their order, each file or folder once: of the items whose paths (`path(item)`, or the item itself)
+    are one file by real_key -- two log folders where one is a junction to the other, say -- only the first is
+    kept.  A plan built from such a list never edits one file twice (each edit is worked out from one reading of
+    the file, so a second would be applied to bytes it was not worked out for).  A path that cannot be resolved
+    is compared as written."""
+    seen: set[str] = set()
+    out: list[T] = []
+    for item in items:
+        where = item if path is None else path(item)
+        try:
+            key = real_key(where)
+        except (OSError, ValueError):
+            key = os.path.normcase(os.path.abspath(os.fspath(where)))
+        if key not in seen:
+            seen.add(key)
+            out.append(item)
+    return out
 
 
 def makedirs(path: os.PathLike | str) -> None:

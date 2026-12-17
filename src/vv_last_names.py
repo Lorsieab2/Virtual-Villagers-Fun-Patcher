@@ -2063,6 +2063,8 @@ def _plan_family_trees(result: Plan, folder: Path, game: int, slot: int, renames
     trees = Path(folder) / ft.TREES
     if trees.is_dir():
         for path in sorted(trees.glob(f"*{ft.TREE_SUFFIX}")):
+            if lp.is_link(path):                # a tree that is a link is another file: never edited through it
+                continue
             try:
                 data = json.loads(path.read_text(encoding="utf-8"))
             except (OSError, ValueError):
@@ -2329,32 +2331,34 @@ def _plan_repairs_logs(result: Plan, folder: Path, game: int, slot: int, by_name
     # never touches "Kaula Bahati" (review, 2026-10-07).
     pattern = re.compile(r"(?:^|(?<=[\s:]))(" + "|".join(re.escape(n) for n in sorted(unique, key=len, reverse=True))
                          + r")(?=\s--|\s\(|[,);]|\scleared\b|\s*$)")
-    for root in checker.log_roots(Path(folder)):        # the older layout's, then each save's own
-        if not root.is_dir():
+    # The older layout's roots, then each save's own.  Never through a link (lp.walk): rglob enters a junction, so a
+    # log outside the save folder would be edited, or the walk would loop; a log that is itself a link is never
+    # listed either.
+    walked = [p for root in checker.log_roots(Path(folder)) if root.is_dir()
+              for p in sorted(f for f in lp.walk(root, errors=[]) if f.match("*.txt"))]
+    # Each file once (lp.unique_by_real), by the first path that reaches it: two changes of one file, each worked
+    # out from the same reading, would be written one over the other.
+    for path in lp.unique_by_real(walked):
+        if path.parent.name not in ("Repairs", layout.REPAIRS_LOGS):
             continue
-        # Never through a link (lp.walk): rglob enters a junction, so a log outside the save folder would be
-        # edited, or the walk would loop; a log that is itself a link is never listed either.
-        for path in sorted(p for p in lp.walk(root, errors=[]) if p.match("*.txt")):
-            if path.parent.name not in ("Repairs", layout.REPAIRS_LOGS):
+        original = path.read_bytes()
+        crlf = b"\r\n" in original
+        lines = original.decode(GAME_TEXT).replace("\r\n", "\n").split("\n")
+        n = 0
+        for b in additions.blocks(path, lines):
+            if not b.of(slot, game, villages):
                 continue
-            original = path.read_bytes()
-            crlf = b"\r\n" in original
-            lines = original.decode(GAME_TEXT).replace("\r\n", "\n").split("\n")
-            n = 0
-            for b in additions.blocks(path, lines):
-                if not b.of(slot, game, villages):
-                    continue
-                for k in range(len(b.lines)):
-                    line = lines[b.start + k]
-                    new_line, count = pattern.subn(lambda m: unique[m.group(1)], line)
-                    if count:
-                        lines[b.start + k] = new_line
-                        n += count
-            if n:
-                text = "\n".join(lines)
-                if crlf:
-                    text = text.replace("\n", "\r\n")
-                result.changes.append(Change(path, original, text.encode(GAME_TEXT), "the Repairs log"))
+            for k in range(len(b.lines)):
+                line = lines[b.start + k]
+                new_line, count = pattern.subn(lambda m: unique[m.group(1)], line)
+                if count:
+                    lines[b.start + k] = new_line
+                    n += count
+        if n:
+            text = "\n".join(lines)
+            if crlf:
+                text = text.replace("\n", "\r\n")
+            result.changes.append(Change(path, original, text.encode(GAME_TEXT), "the Repairs log"))
 
 
 # ---------------------------------------------------------------------------

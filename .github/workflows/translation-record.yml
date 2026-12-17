@@ -1,10 +1,12 @@
 name: translation-record
 
 # When translations/ changes on the default branch (the owner merged a translation pull request, or committed
-# one), every file there is scanned again with VirusTotal where its SHA-256 is not already recorded clean, and
-# validated; translations/manifest.json is regenerated with each clean, valid file's sha256, scan date and
-# verdict. The patcher's Download from GitHub... offers only files listed clean in it, and refuses any file
-# whose hash is not. A flagged or unscanned file is simply left out (and named in the run's log).
+# one), every file there is scanned again with VirusTotal (looked up by its SHA-256, uploaded when VirusTotal
+# does not know it), even one the committed manifest already lists clean: the manifest never vouches for
+# itself. Each file is validated; translations/manifest.json is regenerated with each clean, valid file's
+# sha256, scan date and verdict. The patcher's Download from GitHub... offers only files listed clean in it,
+# and refuses any file whose hash is not. A flagged or unscanned file is simply left out (and named in the
+# run's log).
 #
 # This workflow pushes NOTHING. It used to commit the manifest and `git push origin HEAD` to main, which the
 # repository's branch ruleset refuses (GH013: changes must be made through a pull request; the ruleset also
@@ -43,12 +45,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           # The manifest's "changed" dates come from `git log`, so the whole history is needed.
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: '3.12'
       - name: Scan and validate every translation; write the manifest
@@ -86,7 +88,7 @@ jobs:
           exit 1
       - name: Keep the regenerated manifest
         if: failure() && steps.check.outcome == 'failure'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: translation-manifest
           path: translations/manifest.json
