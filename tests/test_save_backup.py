@@ -1344,13 +1344,15 @@ class RestoreQuestionTests(unittest.TestCase):
         plan = self.plan(replace=1, kept=2)
         question = self.ask(plan)
         newer = [str(Path("Logs") / f"Newer {i}.txt") for i in range(2)]
-        self.assertIn(f"\n\nKept (newer than this backup, never removed): 2 file(s)\n\nKeep: {newer[0]}\n"
+        self.assertIn(f"\n\nKept (not in this backup, never removed): 2 file(s)\n\nKeep: {newer[0]}\n"
                       f"Keep: {newer[1]}\n\nYour saves as they are now", question)
         # After what the restore changes, whose words are as before.
         self.assertTrue(question.startswith(self.before(plan).split("\n\nYour saves")[0] + "\n\nKept ("))
         self.assertNotIn("more", question)
         one = self.ask(self.plan(add=1, kept=1))
-        self.assertIn("Kept (newer than this backup, never removed): 1 file(s)\n\nKeep: ", one)
+        self.assertIn("Kept (not in this backup, never removed): 1 file(s)\n\nKeep: ", one)
+        # A backup made before moved logs were backed up has none of them, old ones too: never called "newer".
+        self.assertNotIn("newer than", question + one)
 
     def test_many_files_stay_inside_the_screen(self) -> None:
         # A plain Windows MessageBox has no scroll bars (scroll_both leaves it as it is), so it is kept short:
@@ -1366,7 +1368,7 @@ class RestoreQuestionTests(unittest.TestCase):
                 self.assertLessEqual(len(named), self.app.RESTORE_LISTED)
                 self.assertEqual(len(kept), min(len(plan.kept), max(self.app.RESTORE_KEPT_LISTED,
                                                                     self.app.RESTORE_LISTED - plan.changes)))
-                self.assertIn(f"Kept (newer than this backup, never removed): {len(plan.kept)} file(s)", lines)
+                self.assertIn(f"Kept (not in this backup, never removed): {len(plan.kept)} file(s)", lines)
                 if len(plan.kept) > len(kept):
                     self.assertEqual(lines[-3], f"... and {len(plan.kept) - len(kept)} more")
                 if plan.changes > len(named) - len(kept):

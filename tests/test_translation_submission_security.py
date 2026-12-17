@@ -153,6 +153,23 @@ class WindowsDeviceNameTests(unittest.TestCase):
                 tr.public_name(code, "Ana", {})
         self.assertEqual(tr.public_name("fr", "Ana", {}), "fr.tsv")
 
+    def test_a_device_code_is_refused_for_the_real_reason(self) -> None:
+        # "con" is a real language code (Cofán), so "must be a language code" would be untrue: the player is told
+        # it is a Windows device name, in the words of the GitHub submission check.
+        for code in ("con", "aux", "nul", "prn", "con-US", "aux-419"):
+            with self.subTest(code=code), self.assertRaises(fmt.FormatError) as caught:
+                tr.installed_name(code)
+            words = str(caught.exception)
+            self.assertIn("Windows device name such as aux or con", words)
+            self.assertIn(repr(code), words)
+            self.assertNotIn("must be a language code", words)
+        # Not language codes at all (com1 and lpt9 have digits, AUX capitals): that is what they are told.
+        for code in ("", "f", "fr_FR", "x/y","com1", "lpt9", "AUX"):
+            with self.subTest(code=code), self.assertRaises(fmt.FormatError) as caught:
+                tr.installed_name(code)
+            self.assertIn("must be a language code such as fr or pt-BR", str(caught.exception))
+        self.assertEqual(tr.installed_name("pt-BR"), "pt-br.tsv")
+
     def test_download_from_github_never_offers_a_device_name(self) -> None:
         temp = _temp(self)
         for name, value in (("TRANSLATIONS_DIR", temp / "Installed translations"), ("LEGACY_DIR", temp / "t")):

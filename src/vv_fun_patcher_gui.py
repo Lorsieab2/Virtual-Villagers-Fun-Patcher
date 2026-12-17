@@ -6556,7 +6556,8 @@ class App(tk.Tk):
     @classmethod
     def _restore_question(cls, what: str, folder_name: str, label: str, plan) -> str:
         """The restore's Yes / No question: the files it replaces, adds and removes, then the files it keeps
-        (plan.kept: only in a log folder the player moved, newer than the backup, never removed through the link).
+        (plan.kept: only in a log folder the player moved, not in the backup, never removed through the link; not
+        always newer: a backup made before moved logs were backed up has none of them, old ones too).
 
         A plain Windows MessageBox, which has no scroll bars (scroll_both leaves it as it is), so it stays inside
         the screen by listing at most RESTORE_LISTED file names in all, each list ending in "... and N more".
@@ -6573,7 +6574,7 @@ class App(tk.Tk):
         if len(lines) > room:
             shown += f"\n... and {len(lines) - room} more"
         if kept:
-            shown += (f"\n\nKept (newer than this backup, never removed): {len(kept)} file(s)\n\n"
+            shown += (f"\n\nKept (not in this backup, never removed): {len(kept)} file(s)\n\n"
                       + "\n".join(kept[:kept_room]))
             if len(kept) > kept_room:
                 shown += f"\n... and {len(kept) - kept_room} more"
