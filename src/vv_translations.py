@@ -516,10 +516,14 @@ def report_text(text) -> str:
 
 def installed_name(code: str) -> str:
     """The name a translation gets: "<code>.tsv" in lowercase (the shared spec: "pt-br.tsv"); refused for a code
-    that is not one (it would not be a safe file name), or that is a Windows device name ("aux", "con")."""
+    that is not one (it would not be a safe file name), or that is a Windows device name ("aux", "con"; "con" is a
+    real language code too, so that refusal says why, in the words of the GitHub submission check)."""
     code = (code or "").strip()
-    if not CODE_RE.fullmatch(code) or windows_reserved(code):
+    if not CODE_RE.fullmatch(code):
         raise fmt.FormatError(f"the @code row must be a language code such as fr or pt-BR, not {code!r}")
+    if windows_reserved(code):
+        raise fmt.FormatError(f"the @code row cannot be {code!r}: a translation file is named after its code, and "
+                              "a Windows device name such as aux or con cannot be a file name")
     return f"{code.lower()}.tsv"
 
 
