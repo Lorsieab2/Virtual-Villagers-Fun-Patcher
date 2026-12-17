@@ -2020,7 +2020,7 @@ def save_content(game_dir: Path) -> list[Path]:
             + [game_dir / BACKUPS, game_dir.parent / SAVE_FOLDER_BACKUPS, game_dir / layout.TREES])
 
 
-def safe_log_roots(game_dir: Path) -> list[Path]:
+def safe_log_roots(game_dir: Path, keys: dict | None = None) -> list[Path]:
     """Every folder whose tree holds logs: the older layout's Logs folders (LOG_FOLDERS), then each
     save's own "Virtual Villagers Fun Patcher\\Save <S>\\Logs" (src/vv_save_layout.py).
 
@@ -2034,16 +2034,18 @@ def safe_log_roots(game_dir: Path) -> list[Path]:
     Index.txt would be read as a log and rewritten in the same way.
 
     Two of these may still be one folder, or one inside the other: a reader that walks each root's whole tree takes
-    log_roots, a reader that lists only some folders of each root dedupes the files it lists (lp.unique_by_real)."""
+    log_roots, a reader that lists only some folders of each root dedupes the files it lists (lp.unique_by_real).
+    `keys` (lp.holds) resolves each folder once."""
     game_dir = Path(game_dir)
+    keys = {} if keys is None else keys
     roots = ([game_dir / top for top in LOG_FOLDERS]
              + [game_dir / layout.save_root(s) / layout.SAVE_LOGS for s in layout.SLOTS])
     content = save_content(game_dir)
     # Both ways: a root holding a Data folder (a junction to another save's folder) or inside one (a junction to a
     # Copies Made Before Repairs folder) would reach files that are not logs.
     return [root for root in roots
-            if not (lp.holds(root, game_dir) or any(lp.holds(root, folder) or lp.holds(folder, root)
-                                                    for folder in content))]
+            if not (lp.holds(root, game_dir, keys) or any(lp.holds(root, folder, keys) or lp.holds(folder, root, keys)
+                                                          for folder in content))]
 
 
 def log_roots(game_dir: Path) -> list[Path]:
@@ -2057,8 +2059,9 @@ def log_roots(game_dir: Path) -> list[Path]:
     every walk from these roots (old_words, log_files, Last Names' Repairs-log edits) settles on the same one path
     for it."""
     kept: list[Path] = []
-    for root in safe_log_roots(game_dir):
-        if not any(lp.holds(earlier, root) for earlier in kept):
+    keys: dict = {}
+    for root in safe_log_roots(game_dir, keys):
+        if not any(lp.holds(earlier, root, keys) for earlier in kept):
             kept.append(root)
     return kept
 
@@ -2483,7 +2486,7 @@ def log_files(game_dir: Path) -> list[Path]:
               for p in sorted((f for f in lp.walk(root, errors=[]) if f.match("*.txt")), key=_natural)]
     # Each file once (lp.unique_by_real), by the first path that reaches it: a reader would count its records
     # twice, and an editor (Last Names' rename in every log) would plan two edits of it from one reading.
-    for p in lp.unique_by_real(walked):
+    for p in lp.unique_by_real(walked, walked=True):
         if not not_a_log(game_dir, p):
             (slots if layout.is_slot_folder(p) else shared).append(p)
     return shared + sorted(slots, key=lambda p: (layout.is_slot_folder(p), _natural(p)))
