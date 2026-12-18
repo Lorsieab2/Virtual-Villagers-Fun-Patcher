@@ -175,28 +175,57 @@ def real_key(path: os.PathLike | str) -> str:
     return os.path.normcase(plain(os.path.realpath(extended(path))))
 
 
-def holds(root: os.PathLike | str, folder: os.PathLike | str) -> bool:
+def _key(path: os.PathLike | str, keys: dict | None) -> str:
+    """real_key(path), worked out once per path in `keys` (when given), its OSError or ValueError too: each
+    real_key is a file open (realpath), and with 1,000 logs those opens made a check three times slower."""
+    if keys is None:
+        return real_key(path)
+    name = os.fspath(path)
+    if name not in keys:
+        try:
+            keys[name] = real_key(path)
+        except (OSError, ValueError) as exc:
+            keys[name] = exc
+    if isinstance(keys[name], Exception):
+        raise keys[name]
+    return keys[name]
+
+
+def holds(root: os.PathLike | str, folder: os.PathLike | str, keys: dict | None = None) -> bool:
     """Is `root` -- any link or junction on its way followed -- `folder` itself or a folder that holds it?  A walk
     from such a root covers all of `folder` (its Backups too) or more.  Compared as Windows compares paths (without
-    case), at any length; a path that cannot be resolved holds nothing."""
+    case), at any length; a path that cannot be resolved holds nothing.  `keys`, one dict passed to every call of
+    one check, resolves each path once (_key)."""
     try:
-        return Path(real_key(folder)).is_relative_to(Path(real_key(root)))
+        return Path(_key(folder, keys)).is_relative_to(Path(_key(root, keys)))
     except (OSError, ValueError):
         return False
 
 
-def unique_by_real(items: Iterable[T], path: Callable[[T], os.PathLike | str] | None = None) -> list[T]:
+def unique_by_real(items: Iterable[T], path: Callable[[T], os.PathLike | str] | None = None, *,
+                   walked: bool = False) -> list[T]:
     """`items` in their order, each file or folder once: of the items whose paths (`path(item)`, or the item itself)
     are one file by real_key -- two log folders where one is a junction to the other, say -- only the first is
     kept.  A plan built from such a list never edits one file twice (each edit is worked out from one reading of
     the file, so a second would be applied to bytes it was not worked out for).  A path that cannot be resolved
-    is compared as written."""
+    is compared as written.
+
+    `walked`: every path is one `walk` listed, so none is a link and where it really is is where its folder
+    really is, under its own name -- each folder is resolved once, not each file (the same keys)."""
     seen: set[str] = set()
     out: list[T] = []
+    folders: dict = {}
     for item in items:
         where = item if path is None else path(item)
         try:
-            key = real_key(where)
+            if walked:
+                folder, name = os.path.split(os.fspath(where))
+                try:
+                    key = os.path.join(_key(folder or os.curdir, folders), os.path.normcase(name))
+                except (OSError, ValueError):
+                    key = real_key(where)          # its folder cannot be resolved: the file itself, as before
+            else:
+                key = real_key(where)
         except (OSError, ValueError):
             key = os.path.normcase(os.path.abspath(os.fspath(where)))
         if key not in seen:
