@@ -695,7 +695,13 @@ class NoFrameWaitsOnALoad(unittest.TestCase):
         self.assertIn("strcmp(hd_arts[i].name, low) == 0", find)
         self.assertNotIn("lstrcmpA(hd_arts", find)
         fill = self._body(self.art, "static int hd_art_fill(")
-        self.assertIn("CreateOffscreenPlainSurface(dev, w, n, format, D3DPOOL_SYSTEMMEM, &staging, NULL)", fill)
+        # A BC3 picture's staging is a texture's surface: Intel's driver refuses a DXT5 plain surface at every size.
+        dxt, _, plain = fill.partition("} else if (FAILED(IDirect3DDevice9_CreateOffscreenPlainSurface(")
+        self.assertIn("if (dxt) {", dxt)
+        self.assertIn("CreateTexture(dev, w, rows * 4, 1, 0, format, D3DPOOL_SYSTEMMEM, &holder, NULL)", dxt)
+        self.assertIn("IDirect3DTexture9_Release(holder);", dxt)
+        self.assertTrue(plain.startswith("dev, w, n, format, D3DPOOL_SYSTEMMEM, &staging,"))
+        self.assertEqual(fill.count("CreateOffscreenPlainSurface("), 1)
         self.assertIn("IDirect3DDevice9_UpdateSurface(dev, staging, NULL, dst, &at)", fill)
         self.assertIn("IDirect3DSurface9_Release(staging);", fill)   # no CPU copy stays
         tiles = self._body(self.art, "static int hd_job_make_tiles(")
