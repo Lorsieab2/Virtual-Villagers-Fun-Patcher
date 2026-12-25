@@ -191,17 +191,28 @@ static IDirect3DTexture9 *hd_art_create(int w, int h, D3DFORMAT format) {
 
 /* Rows [y, y + n) of the art into its GPU texture, through a SYSTEMMEM staging surface of just those rows that is
    released at once, so no CPU copy of the art stays in the game's 32-bit address space (the GPU keeps the only one).
-   DXT5: y and n are multiples of 4 (n reaching the bottom may not be), src holds 4x4 block rows.  0: failed. */
+   DXT5: y and n are multiples of 4 (n reaching the bottom may not be), src holds 4x4 block rows.  Its staging surface
+   is a SYSTEMMEM texture's: Intel's driver (32.0.101.6629) refuses a DXT5 plain surface at every size
+   (D3DERR_INVALIDCALL), so no BC3 picture loaded there and the original art was drawn.  0: failed. */
 static int hd_art_fill(IDirect3DTexture9 *t, int w, D3DFORMAT format, const unsigned char *src, int src_pitch, int y,
                        int n) {
     IDirect3DDevice9 *dev = (IDirect3DDevice9 *)hd_dev;
     IDirect3DSurface9 *staging = NULL, *dst = NULL;
+    IDirect3DTexture9 *holder = NULL;
     D3DLOCKED_RECT locked;
     POINT at;
     int i, ok = 0, dxt = format == D3DFMT_DXT5;
     int rows = dxt ? (n + 3) / 4 : n, first = dxt ? y / 4 : y, row_bytes = dxt ? (w + 3) / 4 * 16 : w * 4;
     HD_PERF_MARK(t0);
-    if (FAILED(IDirect3DDevice9_CreateOffscreenPlainSurface(dev, w, n, format, D3DPOOL_SYSTEMMEM, &staging, NULL))) {
+    if (dxt) {
+        if (FAILED(IDirect3DDevice9_CreateTexture(dev, w, rows * 4, 1, 0, format, D3DPOOL_SYSTEMMEM, &holder, NULL))) {
+            return 0;
+        }
+        if (FAILED(IDirect3DTexture9_GetSurfaceLevel(holder, 0, &staging))) staging = NULL;
+        IDirect3DTexture9_Release(holder);                              /* its surface keeps it */
+        if (staging == NULL) return 0;
+    } else if (FAILED(IDirect3DDevice9_CreateOffscreenPlainSurface(dev, w, n, format, D3DPOOL_SYSTEMMEM, &staging,
+                                                                   NULL))) {
         return 0;
     }
     if (SUCCEEDED(IDirect3DSurface9_LockRect(staging, &locked, NULL, 0))) {
