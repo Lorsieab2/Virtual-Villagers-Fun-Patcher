@@ -90,6 +90,75 @@ class PackageHdArtTests(unittest.TestCase):
         self.assertTrue(any("Images__face.png.png" in m for m in result["damaged"]))
 
 
+@unittest.skipUnless(HAS_NUMPY, "the BC3 encoder needs numpy")
+class Bc3ColorTests(unittest.TestCase):
+    """The compressed copy is what the game shows of a big picture, so its colors are the picture's own."""
+
+    def through(self, pixels):
+        """The picture (rows of RGBA) as a BC3 decoder shows it."""
+        h, w, _ = pixels.shape
+        return package_hd_art.bc3_decode(package_hd_art.bc3_blocks(pixels), w, h)
+
+    def test_two_colors_in_a_block_both_stay(self) -> None:
+        """Red flowers on green leaves came out gray and brown: the box around a block's colors runs from its darkest
+        red, green and blue to its lightest, and red and green are not on that line."""
+        for one, two in (((220, 30, 20), (20, 200, 30)), ((230, 20, 230), (30, 160, 40)), ((250, 210, 10), (20, 60, 200)),
+                         ((0, 180, 190), (90, 140, 0))):
+            with self.subTest(colors=(one, two)):
+                block = numpy.zeros((4, 4, 4), numpy.uint8)
+                block[..., 3] = 255
+                block[..., :3] = one
+                block[1:3, :, :3] = two
+                away = numpy.abs(self.through(block)[..., :3] - block[..., :3].astype(float))
+                self.assertLessEqual(away.max(), 6)
+
+    def test_a_flat_color_stays(self) -> None:
+        """Every flat color within 2 of 255 (a sky came out 3 bluer)."""
+        for value in range(0, 256, 5):
+            for color in ((value, 128, 255 - value), (148, 201, value), (value, value, value)):
+                block = numpy.full((4, 4, 4), 255, numpy.uint8)
+                block[..., :3] = color
+                away = numpy.abs(self.through(block)[..., :3] - block[..., :3].astype(float))
+                self.assertLessEqual(away.max(), 2, color)
+
+    def test_never_worse_than_the_box_and_alpha_as_before(self) -> None:
+        rng = numpy.random.default_rng(7)
+        colors = rng.integers(0, 256, (400, 16, 3)).astype(numpy.float32)
+        colors[:200] = numpy.clip(rng.integers(0, 256, (200, 1, 3)) + rng.normal(0, 9, (200, 16, 3)), 0, 255)
+        hi, lo = colors.max(1), colors.min(1)
+        inset = (hi - lo) / 16
+        _, box = package_hd_art._nearest_colors(colors, package_hd_art._to565(hi - inset), package_hd_art._to565(lo + inset))
+        c0, c1, code = package_hd_art.bc3_colors(colors)
+        again, error = package_hd_art._nearest_colors(colors, c0, c1)
+        self.assertTrue((error <= box + 1e-3).all())
+        self.assertTrue((again == code).all())
+        self.assertLess(error.sum(), 0.8 * box.sum())
+        ramp = numpy.zeros((8, 8, 4), numpy.uint8)
+        ramp[..., 3] = numpy.arange(64).reshape(8, 8) * 4
+        self.assertLessEqual(numpy.abs(self.through(ramp)[..., 3] - ramp[..., 3].astype(float)).max(), 9)
+
+    def test_a_copy_from_the_encoder_before_is_made_again(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            art = Path(tmp)
+            picture = Image.new("RGBA", (1024, 1024), (200, 30, 20, 255))
+            picture.save(art / "a.png")
+            sha = _sha((art / "a.png").read_bytes())
+            listing = {"format": package_hd_art.FORMAT, "version": 1, "game": "vv1", "scale": 2, "pictures": [
+                {"file": "a.png", "source": "Images/a.png", "source_sha256": sha, "scale": 2, "kind": "whole",
+                 "logical_w": 512, "logical_h": 512, "texture_w": 1024, "texture_h": 1024, "gutter": 0, "cell_w": 512,
+                 "cell_h": 512, "cols": 1, "rows": 1, "png_sha256": sha}]}
+            (art / "listing.json").write_text(json.dumps(listing), encoding="utf-8")
+            self.assertEqual(package_hd_art.make_bc3(art)["made"], 1)
+            dds = art / package_hd_art.bc3_name(package_hd_art.read_listing(art)["pictures"][0])
+            data = bytearray(dds.read_bytes())
+            self.assertEqual(bytes(data[64:76]), package_hd_art.BC3_ENCODER)
+            data[64:76] = bytes(12)                                      # as v1.35.104's were
+            dds.write_bytes(data)
+            self.assertEqual(package_hd_art.dds_png_sha256(dds), sha)    # still a good copy to install
+            self.assertEqual(package_hd_art.make_bc3(art)["made"], 1)
+            self.assertEqual(package_hd_art.make_bc3(art)["kept"], 1)
+
+
 class TooBigTests(unittest.TestCase):
     def test_textures_over_16384_are_named(self) -> None:
         listing = {"pictures": [{"source": "Images/a.png", "texture_w": 16384, "texture_h": 16384},
