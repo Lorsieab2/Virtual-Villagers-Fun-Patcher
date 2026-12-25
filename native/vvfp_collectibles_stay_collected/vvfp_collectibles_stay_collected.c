@@ -17,7 +17,8 @@
          itself with the same slot and callback 32 + the mushroom's kind ([manager + 0xACB0], the manager
          [esi + 0x3E010] the pick has just written), exactly as the job's own end-of-trip step would (the job
          0x444500 queues callback 0x20 / 0x21 by that kind; Super-Secret Golden Mushroom's kind 2 reaches its own
-         callback 34 the same way), then runs the stock epilogue.
+         callback 34 the same way), then runs the stock epilogue.  With All Children Collect a Dropped-On Item, a child
+         its drop already credited with this mushroom is not paid again (VvfpAllChildrenCollectPaid).
        * 0x444670, the job's `call 0x4399F0` that queues that end-of-trip award step, becomes `call
          vv1_no_award_step` (`ret 0x1C`: its seven pushed arguments are dropped, the step is never queued).  Nothing
          after it reads eax.
@@ -74,10 +75,25 @@ static int g_installed;
 
 /* ---- A New Home ------------------------------------------------------------------------------------------- */
 
+typedef int (__stdcall *vv1_paid_fn)(void *villagers, int slot);
+
+/* 1 when "VVFP All Children Collect.dll" (if it is loaded) already credited this child with this mushroom. */
+static int __cdecl vv1_already_paid(void *villagers, int slot) {
+    HMODULE other = GetModuleHandleA("VVFP All Children Collect.dll");
+    vv1_paid_fn paid = other != NULL ? (vv1_paid_fn)GetProcAddress(other, "VvfpAllChildrenCollectPaid") : NULL;
+    return paid != NULL && paid(villagers, slot);
+}
+
 /* Reached by the pick's epilogue: esi the job array (this), the stack as the epilogue found it -- [esp] edi,
    [esp+4] ebp, [esp+8] ebx, [esp+0xC] esi, [esp+0x10] the dispatcher's return, [esp+0x14] the slot. */
 __declspec(naked) static void vv1_pick_tail(void) {
     __asm {
+        push dword ptr [esp + 0x14]         /* the slot */
+        push esi
+        call vv1_already_paid
+        add esp, 8
+        test eax, eax
+        jnz done
         mov eax, dword ptr [esi + 0x3E010]
         mov eax, dword ptr [eax + 0xACB0]
         add eax, 0x20
@@ -86,6 +102,7 @@ __declspec(naked) static void vv1_pick_tail(void) {
         mov ecx, esi
         mov eax, VV1_DISPATCH
         call eax
+    done:
         pop edi
         pop ebp
         pop ebx

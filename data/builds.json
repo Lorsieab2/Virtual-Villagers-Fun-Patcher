@@ -5104,7 +5104,7 @@
         {
           "source": "assets/collectibles_stay_collected/VVFP Collectibles Stay Collected.dll",
           "destination": "VVFP Collectibles Stay Collected.dll",
-          "sha256": "CF55251C97C7DB7C326BFFBA2D5143F95EC4C88DC2672AC02A7FC9C58021E1C6"
+          "sha256": "FE8B9A48417001D1780E99959BB9F2A7791CCC952A581860726799B0D3AD5786"
         }
       ],
       "runtime_detours": [
@@ -5178,7 +5178,7 @@
         {
           "source": "assets/collectibles_stay_collected/VVFP Collectibles Stay Collected.dll",
           "destination": "VVFP Collectibles Stay Collected.dll",
-          "sha256": "CF55251C97C7DB7C326BFFBA2D5143F95EC4C88DC2672AC02A7FC9C58021E1C6"
+          "sha256": "FE8B9A48417001D1780E99959BB9F2A7791CCC952A581860726799B0D3AD5786"
         }
       ],
       "runtime_detours": [

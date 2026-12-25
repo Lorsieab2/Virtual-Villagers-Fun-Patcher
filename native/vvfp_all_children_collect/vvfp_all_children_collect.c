@@ -31,13 +31,15 @@
    A New Home (one mushroom at a time, in the world: top-left +0xACA4/+0xACA8, end time +0xACAC (0 none, 1 taken),
    kind +0xACB0, 1 the rare one).  The drop on the mushroom's map area 0x21 calls the job 0x444500 (thiscall
    (villagers, slot)) at 0x4251CC (the job's only caller); that call comes here.  The job (stock) is run for the
-   dropped child; its award steps (step 0xE, callback 0x20 / 0x21) are taken out of its queue (record +0x44, 29
+   dropped child; its award steps (step 0xE, callback 0x20 + the kind: 0x20 / 0x21, or the golden mushroom's 0x22) are taken out of its queue (record +0x44, 29
    entries of 24 bytes; step 0 is empty) and its pick (step 0xE, callback 42: end time 1 and the map update 0x416380)
    is kept, so the mushroom goes when the child picks it; and each child is credited by the dispatcher 0x43A230
-   (thiscall (villagers, slot, callback 0x20 + (kind != 0)): 8 or 45 food, Mushrooms Found, the food tip; it reads
-   neither the slot nor the place).  The mushroom is known by its top-left and its end time (the clock + 0x3C at
+   (thiscall (villagers, slot, callback 0x20 + kind): 8 or 45 food, the golden mushroom's 100, Mushrooms Found, the
+   food tip; it reads neither the slot nor the place).  The mushroom is known by its top-left and its end time (the clock + 0x3C at
    0x423534, fixed while it is up).  A later drop on that mushroom: a child it credited gets the job without the award
-   steps, any other the stock job.  Who: in use (+0x28), not in the hand (+0x2A), alive (+0x344 > 0), under 0x118
+   steps, any other the stock job.  Picked Up Collectibles Stay Collected pays at the pick itself, not by an award step:
+   its companion asks VvfpAllChildrenCollectPaid first, and a child credited for that mushroom is paid nothing more.
+   Who: in use (+0x28), not in the hand (+0x2A), alive (+0x344 > 0), under 0x118
    (+0x348), not holding a baby (+0x358): the drop's own tests.  The others with empty hands (+0x3C = 0x13) get the
    job 0x444500 too, every step 0xE (pick and award) taken out, a walk (step 3, speed 100) to the mushroom pushed in
    front (0x4399F0 mode 2) and the queue started again (0x43DEF0).
@@ -165,10 +167,11 @@ static void credited_set(credited *c, int id, int x, int y, int when) {
 }
 
 static credited g_old_item = { -1 };
+static unsigned char g_old_prepaid[AC_MAX];     /* A New Home: the child's trip under way was credited at its drop */
 
 /* The award steps (pick 0: the dropped child, who picks the item itself) or the pick and award steps (pick 1: a
    cosmetic run) out of a child's queue: A New Home step 0xE (a job-step callback: in a pick job only 42, the pick,
-   and 0x20 / 0x21, the award), The Lost Children step 0x11 with the pick (0x3E, 0x3F) or award (39, 40, 41)
+   and 0x20 / 0x21 / 0x22, the award), The Lost Children step 0x11 with the pick (0x3E, 0x3F) or award (39, 40, 41)
    callbacks.  The rest keep their order; the queue's end is emptied. */
 static void old_strip(const old_game *g, unsigned char *array, int i, int pick) {
     int *q = (int *)(old_record(g, array, i) + g->queue);
@@ -177,7 +180,7 @@ static void old_strip(const old_game *g, unsigned char *array, int i, int pick) 
         int *e = q + 6 * from;
         int drop;
         if (g == &OLD1) {
-            drop = e[0] == 0xE && (pick || e[5] == 0x20 || e[5] == 0x21);
+            drop = e[0] == 0xE && (pick || (e[5] >= 0x20 && e[5] <= 0x22));
         } else {
             drop = e[0] == 0x11
                    && ((pick && (e[5] == 0x3E || e[5] == 0x3F)) || e[5] == 39 || e[5] == 40 || e[5] == 41);
@@ -221,16 +224,19 @@ static int __fastcall vv1_job(void *self, void *edx, int slot) {
     y = *(const int *)(world + 0xACA8);
     when = *(const int *)(world + 0xACAC);
     kind = *(const int *)(world + 0xACB0);
-    callback = kind != 0 ? 0x21 : 0x20;
+    callback = kind == 0 ? 0x20 : kind == 2 ? 0x22 : 0x21;      /* 2: the golden mushroom's own award */
     result = ((tc1_fn)0x444500u)(array, NULL, slot);
+    g_old_prepaid[slot] = 0;
     if (g_old_item.id == kind && g_old_item.x == x && g_old_item.y == y && g_old_item.when == when) {
         if (credited_has(&g_old_item, slot)) {
             old_strip(&OLD1, array, slot, 0);                   /* credited at the first drop: it only picks */
+            g_old_prepaid[slot] = 1;
         }
         return result;
     }
     credited_set(&g_old_item, kind, x, y, when);
     old_strip(&OLD1, array, slot, 0);                           /* its own pick (callback 42) takes the mushroom */
+    g_old_prepaid[slot] = 1;
     for (i = 0; i < AC_MAX; ++i) {
         unsigned char *r = old_record(&OLD1, array, i);
         if (i != slot && vv1_collector(r) && *(const int *)(r + 0x3C) == 0x13) {
@@ -246,6 +252,25 @@ static int __fastcall vv1_job(void *self, void *edx, int slot) {
         }
     }
     return result;
+}
+
+/* A New Home, asked by "VVFP Collectibles Stay Collected.dll" when a villager picks the mushroom (that companion pays
+   at the pick): 1 when the drop that sent this child already credited it, else 0.  Asked once a trip: the answer is used
+   up, so a later pick no drop sent it on (a Custom Island Event's "Picking a mushroom") is paid.  The pick has set the
+   end time to 1 by then, so the mushroom is known by its kind and place. */
+int __stdcall VvfpAllChildrenCollectPaid(void *villagers, int slot) {
+    const unsigned char *world;
+    if (!g_installed || g_game != 1 || villagers == NULL || slot < 0 || slot >= AC_MAX) {
+        return 0;
+    }
+    if (!g_old_prepaid[slot]) {
+        return 0;
+    }
+    g_old_prepaid[slot] = 0;
+    world = *(unsigned char *const *)((const unsigned char *)villagers + 0x3E010);
+    return world != NULL && g_old_item.id != -1 && g_old_item.id == *(const int *)(world + 0xACB0)
+           && g_old_item.x == *(const int *)(world + 0xACA4) && g_old_item.y == *(const int *)(world + 0xACA8)
+           && credited_has(&g_old_item, slot);
 }
 
 /* The Lost Children: the drop's tests (0x4308D0) and the grab's (alive). */

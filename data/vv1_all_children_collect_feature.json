@@ -9,8 +9,8 @@
   "output_tag": "All Children Collect a Dropped-On Item",
   "dependencies": [],
   "behavior_changes": [
-    "The drop on the mushroom's map area 0x21 calls the job 0x444500 at 0x4251CC (its only caller); that call goes to the companion. The stock job runs for the dropped child; its award steps (step 0xE, callback 0x20 / 0x21) are taken out of its queue (record +0x44, 29 entries) and its pick (step 0xE, callback 42: end time +0xACAC = 1, the map update 0x416380) stays, so the mushroom leaves the island when the child picks it.",
-    "Each child in use (+0x28), not in the hand (+0x2A), alive (+0x344 > 0), under 0x118 (+0x348) and not holding a baby (+0x358), the dropped child included, is credited once by the dispatcher 0x43A230 with callback 0x20 (0x21 for the rare mushroom). The mushroom (its top-left and end time) is remembered with the children credited: a later drop on it gives a child it credited the job without its award steps, any other child the stock job.",
+    "The drop on the mushroom's map area 0x21 calls the job 0x444500 at 0x4251CC (its only caller); that call goes to the companion. The stock job runs for the dropped child; its award steps (step 0xE, callback 0x20 + the kind) are taken out of its queue (record +0x44, 29 entries) and its pick (step 0xE, callback 42: end time +0xACAC = 1, the map update 0x416380) stays, so the mushroom leaves the island when the child picks it.",
+    "Each child in use (+0x28), not in the hand (+0x2A), alive (+0x344 > 0), under 0x118 (+0x348) and not holding a baby (+0x358), the dropped child included, is credited once by the dispatcher 0x43A230 with callback 0x20 + the mushroom's kind. Picked Up Collectibles Stay Collected pays at the pick: its companion asks this one first, and a child credited for that mushroom is paid nothing more. The mushroom (its top-left and end time) is remembered with the children credited: a later drop on it gives a child it credited the job without its award steps, any other child the stock job.",
     "The others with empty hands (+0x3C = 0x13) get the job 0x444500, every step 0xE (pick and award) taken out, a walk (step 3, speed 100) to the mushroom pushed in front (0x4399F0 mode 2) and the queue started again (0x43DEF0)."
   ],
   "explicit_non_changes": [
@@ -24,7 +24,7 @@
     {
       "source": "assets/all_children_collect/VVFP All Children Collect.dll",
       "destination": "VVFP All Children Collect.dll",
-      "sha256": "80BC2D99EF135CA0C0CC07AEA9A66647F3AC1AE18182308E635EFA6B7F4E114B"
+      "sha256": "40EABA255BE24474B6B13140921A195B65EDCBB9043999D850B03FCC41C64C1E"
     }
   ],
   "patches": [],
