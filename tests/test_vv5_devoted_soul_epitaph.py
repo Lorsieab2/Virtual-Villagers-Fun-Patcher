@@ -90,7 +90,7 @@ class ManifestTests(unittest.TestCase):
     def test_the_manifest_is_what_the_generator_writes(self):
         stock = stock_bytes()
         expected = json.dumps(gen.feature(gen.build_block(), gen.stock_block(stock)), indent=2, ensure_ascii=False) + "\n"
-        self.assertEqual(MANIFEST.read_bytes().decode("utf-8"), expected)
+        self.assertEqual(MANIFEST.read_bytes().decode("utf-8").replace("\r\n", "\n"), expected)  # git may check it out CRLF
 
     def test_the_text_fits_the_grave_epitaph(self):
         block = gen.build_block()
