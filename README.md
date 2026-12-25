@@ -22,6 +22,16 @@ dependency-first selection. API and command-line requests that omit a required
 prerequisite are rejected before any copied game folder or EXE is written.
 
 
+## What's new in v1.35.106
+
+One fix for HD Graphics' speed, on top of everything in v1.35.105. **Patch your games again** to get it (the patcher keeps your saves and settings).
+
+**Which files to download:** `Virtual-Villagers-Fun-Patcher-v1.35.106.zip` is the patcher: extract it as always. **The HD art is the same as v1.35.105's**: if you extract the new patcher over your v1.35.105 folder, the HD art you put there keeps working. If you come from an older version, or extract into a new folder, also download your games' HD art: `Virtual-Villagers-Fun-Patcher-v1.35.106-HD-Art-Virtual-Villagers-1.zip` (A New Home) through `...-5.zip` (New Believers). See [HD art downloads](#hd-art-downloads).
+
+- **HD Graphics: pictures on the screen are no longer loaded again and again** (all five games; most likely in New Believers and The Tree of Life at 4x): when a scene needed more graphics memory than HD Graphics allows itself, it could drop pictures it had just drawn and load them again every frame, which slowed the game down. Pictures on the screen now stay loaded, so HD Graphics can use more graphics memory than before. (#1065)
+
+**Not yet seen in a running game:** this fix, and those of v1.35.105. It was checked with the renderer's own code outside the games.
+
 ## What's new in v1.35.105
 
 A fix release: HD Graphics looks like the original art, and A New Home's mushrooms pay each child once. **Patch your games again** to get the fixes (the patcher keeps your saves and settings). None of these fixes has been seen in a running game yet (see the end of this section).
