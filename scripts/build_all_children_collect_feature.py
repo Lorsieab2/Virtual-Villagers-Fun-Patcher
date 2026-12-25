@@ -107,11 +107,12 @@ CHEAT = (" **With the VV1 Mushroom/Collectible Duplication Cheat also ticked, mo
 BEHAVIOR = {
     1: ["The drop on the mushroom's map area 0x21 calls the job 0x444500 at 0x4251CC (its only caller); that call "
         "goes to the companion. The stock job runs for the dropped child; its award steps (step 0xE, callback 0x20 "
-        "/ 0x21) are taken out of its queue (record +0x44, 29 entries) and its pick (step 0xE, callback 42: end time "
+        "+ the kind) are taken out of its queue (record +0x44, 29 entries) and its pick (step 0xE, callback 42: end time "
         "+0xACAC = 1, the map update 0x416380) stays, so the mushroom leaves the island when the child picks it.",
         "Each child in use (+0x28), not in the hand (+0x2A), alive (+0x344 > 0), under 0x118 (+0x348) and not "
         "holding a baby (+0x358), the dropped child included, is credited once by the dispatcher 0x43A230 with "
-        "callback 0x20 (0x21 for the rare mushroom). The mushroom (its top-left and end time) is remembered with "
+        "callback 0x20 + the mushroom's kind. Picked Up Collectibles Stay Collected pays at the pick: its companion asks "
+        "this one first, and a child credited for that mushroom is paid nothing more. The mushroom (its top-left and end time) is remembered with "
         "the children credited: a later drop on it gives a child it credited the job without its award steps, any "
         "other child the stock job.",
         "The others with empty hands (+0x3C = 0x13) get the job 0x444500, every step 0xE (pick and award) taken "

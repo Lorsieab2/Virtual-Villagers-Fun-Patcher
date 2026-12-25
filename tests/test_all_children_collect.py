@@ -48,6 +48,8 @@ except ImportError:  # pragma: no cover - environment dependent
 
 DLL_NAME = "VVFP All Children Collect.dll"
 DLL = ROOT / "assets" / "all_children_collect" / DLL_NAME
+STAY_DLL = ROOT / "assets" / "collectibles_stay_collected" / "VVFP Collectibles Stay Collected.dll"
+SECOND_BASE = 0x60000000                 # where the second companion is loaded
 ROW = "vv{}_all_children_collect"
 MODES = ("stock", "collection_progression", "immediate_fixed")
 POINT = (517, 611)                       # the test's one point of the delivery area
@@ -72,6 +74,34 @@ def exe_for(game: int, mode: str = "stock", rows: bool = True) -> bytes:
     if rows and _rows_exist():
         return render(game, with_requirements(game, [ROW.format(game)]), mode)
     return stock_path(game).read_bytes()
+
+
+def load_beside(m, path: Path) -> dict[str, int]:
+    """Load a second companion into the machine, as the game holds both; its exports.  It finds the first one by name
+    (GetModuleHandleA, GetProcAddress)."""
+    import pefile
+    pe = pefile.PE(str(path))
+    pe.relocate_image(SECOND_BASE)
+    image = pe.get_memory_mapped_image()
+    size = (pe.OPTIONAL_HEADER.SizeOfImage + 0xFFF) & ~0xFFF
+    m.mu.mem_map(SECOND_BASE, size)
+    m.write(SECOND_BASE, image[:size])
+    stubs = {name: at for at, name in m.api_names.items()}
+    old_base = pefile.PE(str(path), fast_load=True).OPTIONAL_HEADER.ImageBase
+    for entry in pefile.PE(str(path)).DIRECTORY_ENTRY_IMPORT:
+        for imp in entry.imports:
+            name = imp.name.decode()
+            if name not in stubs:
+                at = max(m.api_names) + 16
+                m.write(at, b"\xC3")
+                m.api_names[at] = name
+                stubs[name] = at
+            m.put32(imp.address - old_base + SECOND_BASE, stubs[name])
+    m.api_handlers["GetModuleHandleA"] = lambda p: (
+        p.dll_base if p.arg(0) and p.cstring(p.arg(0)) == DLL_NAME else 0, 4)
+    m.api_handlers["GetProcAddress"] = lambda p: (
+        p.exports.get(p.cstring(p.arg(1)), 0) if p.arg(0) == p.dll_base else 0, 8)
+    return {s.name.decode(): SECOND_BASE + s.address for s in pe.DIRECTORY_ENTRY_EXPORT.symbols if s.name}
 
 
 # ---- The Secret City, The Tree of Life, New Believers --------------------------------------------------------------
@@ -516,11 +546,12 @@ MUSHROOM_AT = (700, 200)
 
 
 def _vv1_job(kind: int) -> list[tuple]:
-    """A New Home's mushroom job 0x444500, step by step (callback 42 the pick, 0x20 / 0x21 the award)."""
+    """A New Home's mushroom job 0x444500, step by step (callback 42 the pick, 0x20 + kind the award: 0x22
+    the golden mushroom's)."""
     return [(0xC, 0, 0, 0, 0, 0x13), (8, 0, 0, 1, 0, 1), (0x12, 0, 0, 0, 0, 0x14), (0xE, 0, 0, 0, 0, 0x2A),
             (0xC, 0, 0, 0, 0, 0xD + kind), (0x13, 0, 0, 0, 0, 0), (3, 1206, 1134, 0, 0, 100),
             (0x12, 0, 0, 0, 0, 0xC), (8, 0, 0, 2, 0, 1), (0x13, 0, 0, 0, 0, 0), (0xD, 0, 0, 0, 0, 0),
-            (0xE, 0, 0, 0, 0, 0x20 + (kind != 0))]
+            (0xE, 0, 0, 0, 0, 0x20 + kind)]
 
 
 def _vv2_job(kind: int) -> list[tuple]:
@@ -638,7 +669,7 @@ def _has_pick(game: int, queue: list[tuple]) -> bool:
 
 def _has_award(game: int, queue: list[tuple]) -> bool:
     if game == 1:
-        return any(e[0] == 0xE and e[5] in (0x20, 0x21) for e in queue)
+        return any(e[0] == 0xE and e[5] in (0x20, 0x21, 0x22) for e in queue)
     return any(e[0] == 0x11 and e[5] in (39, 40, 41) for e in queue)
 
 
@@ -745,6 +776,82 @@ class FirstGames(unittest.TestCase):
                 self.assertEqual(lab.m.u32(lab.v.world + 0xACAC), 1, "taken when the child picks it")
                 self.assertEqual(len(_named(lab.take(), "map")), 1)
 
+    def _new_home_with_stay_collected(self, kind: int) -> Old:
+        """A New Home with both companions loaded and started, in the game's order, and the golden mushroom's row."""
+        rows = [ROW.format(1), "vv1_collectibles_stay_collected", "vv1_super_secret_golden_mushroom"]
+        lab = Old(self, 1, kind, companion=False, exe=render(1, with_requirements(1, rows), "stock"))
+        stay = load_beside(lab.m, STAY_DLL)
+        lab.m.call(stay["VvfpStartup"], [1, 0])
+        self.assertEqual(lab.m.call(stay["VvfpCollectiblesStayCollectedInstalled"]), 1)
+        lab.m.export("VvfpStartup", 1, 0)
+        self.assertEqual(lab.m.export("VvfpAllChildrenCollectInstalled"), 1)
+        return lab
+
+    def _pick(self, lab: Old, slot: int) -> list[int]:
+        """The child's own pick step runs; the food it pays."""
+        lab.m.call(OLD[1]["dispatch"], [slot, 42], ecx=lab.v.array)
+        return [c[2] for c in _named(lab.take(), "food")]
+
+    @unittest.skipUnless(STAY_DLL.is_file(), "companion not built")
+    def test_a_new_home_with_stay_collected_running_pays_each_child_once(self) -> None:
+        """Issue #1058: with both rows the drop paid the child, and its own pick paid it again."""
+        for kind, food in ((0, 8), (1, 45), (2, 100)):
+            with self.subTest(kind=kind):
+                lab = self._new_home_with_stay_collected(kind)
+                for i in range(3):
+                    lab.kid(i)
+                found = lab.found()
+                lab.drop(0)
+                self.assertEqual([c[2] for c in _named(lab.take(), "food")], [food] * 3)
+                self.assertFalse(_has_award(1, lab.queue(0)))
+                self.assertEqual(self._pick(lab, 0), [], "paid at the drop, so its pick pays nothing")
+                self.assertEqual(lab.m.u32(lab.v.world + 0xACAC), 1, "the pick still takes the mushroom")
+                self.assertEqual(lab.found() - found, 3, "Mushrooms Found")
+
+    @unittest.skipUnless(STAY_DLL.is_file(), "companion not built")
+    def test_a_new_home_with_stay_collected_the_events_own_trip_is_paid(self) -> None:
+        """The game's own job, called as "Picking a mushroom" calls it, after a paid trip cut short."""
+        lab = self._new_home_with_stay_collected(1)
+        lab.kid(0)
+        lab.drop(0)
+        lab.take()
+        x, y = struct.unpack("<ii", lab.m.read(lab.v.world + 0xACA4, 8))
+        lab.m.write(lab.v.world + 0xACA4, struct.pack("<iiii", x, y, 9000, 1))
+        del lab.m.stubs[0x444500]                                    # the game's own code from here
+        text = lab.m.alloc(0x20)
+        lab.m.stub(0x433970, lambda p: (text, 4))                    # the action's text
+        lab.m.stub(0x402F10, lambda p: (0, 0))                       # the random number in the walk back
+        lab.m.call(0x444500, [0], ecx=lab.v.array)
+        self.assertEqual([c[0] for c in lab.take()], ["start"], "the job itself pays nothing")
+        self.assertTrue(_has_pick(1, lab.queue(0)))
+        self.assertFalse(_has_award(1, lab.queue(0)))
+        self.assertEqual(self._pick(lab, 0), [45])
+
+    @unittest.skipUnless(STAY_DLL.is_file(), "companion not built")
+    def test_a_new_home_with_stay_collected_an_unpaid_child_is_still_paid_at_its_pick(self) -> None:
+        lab = self._new_home_with_stay_collected(1)
+        for i in range(2):
+            lab.kid(i)
+        lab.drop(0)
+        lab.take()
+        lab.kid(2)                                                   # it could not pick at the first drop
+        lab.drop(2)
+        self.assertEqual(_named(lab.take(), "food"), [])
+        self.assertEqual(self._pick(lab, 2), [45], "paid once, at its own pick")
+        self.assertEqual(self._pick(lab, 0), [], "the first child stays paid once")
+        lab.m.write(lab.v.world + 0xACA4, struct.pack("<iiii", 300, 900, 7000, 0))   # the next mushroom
+        self.assertEqual(self._pick(lab, 0), [8], "another mushroom, not from a drop: the row's own payment")
+
+    def test_a_new_home_the_golden_mushroom_pays_its_own_award_once(self) -> None:
+        rows = [ROW.format(1), "vv1_super_secret_golden_mushroom"]
+        lab = Old(self, 1, 2, exe=render(1, with_requirements(1, rows), "stock"))
+        for i in range(3):
+            lab.kid(i)
+        lab.drop(0)
+        self.assertEqual([c[2] for c in _named(lab.take(), "food")], [100] * 3)
+        self.assertTrue(_has_pick(1, lab.queue(0)))
+        self.assertFalse(_has_award(1, lab.queue(0)), "its delivery pays nothing more")
+
     # Rows that put a jump at the job-step dispatcher's entry: credit goes through them.
     DISPATCHER_ROWS = {1: ["vv1_school_lessons_grant_skill"],
                        2: ["vv2_teaching_children_grants_skill", "vv2_hospital_recovery_heals"]}
@@ -828,6 +935,169 @@ class FirstGames(unittest.TestCase):
                     lab = Old(self, game, 0x30 if game == 2 else 0, companion=False, exe=bytes(exe))
                     lab.m.export("VvfpStartup", game, 0)
                     self.assertEqual(lab.m.export("VvfpAllChildrenCollectInstalled"), 0)
+
+
+
+# ---- A New Home's two companions together, without the game --------------------------------------------------------
+def _stand_in_game(pieces: list[tuple[int, bytes]]) -> bytes:
+    """A small 32-bit program at the game's base holding only `pieces` (address, bytes): the stock bytes the two
+    companions check and write.  No game file is needed, so this runs in CI."""
+    base, size = 0x400000, 0x60000
+    code = bytearray(size)
+    for va, data in pieces:
+        code[va - base - 0x1000:va - base - 0x1000 + len(data)] = data
+    header = bytearray(0x200)
+    header[0:2] = b"MZ"
+    struct.pack_into("<I", header, 0x3C, 0x40)
+    struct.pack_into("<4sHHIIIHH", header, 0x40, b"PE\0\0", 0x14C, 1, 0, 0, 0, 0xE0, 0x102)
+    struct.pack_into("<HBBIIIIIIIII", header, 0x58, 0x10B, 14, 0, size, 0, 0, 0x1000, 0x1000, 0x1000, base, 0x1000,
+                     0x200)
+    struct.pack_into("<HHHHHHIIIIHH", header, 0x58 + 40, 6, 0, 0, 0, 6, 0, 0, size + 0x1000, 0x200, 0, 2, 0)
+    struct.pack_into("<IIIIII", header, 0x58 + 72, 0x100000, 0x1000, 0x100000, 0x1000, 0, 16)
+    struct.pack_into("<8sIIIIIIHHI", header, 0x58 + 0xE0, b".text", size, 0x1000, size, 0x200, 0, 0, 0, 0, 0xE0000020)
+    return bytes(header) + bytes(code)
+
+
+@unittest.skipUnless(HAVE_EMULATOR and DLL.is_file() and STAY_DLL.is_file(), "emulator or companions missing")
+class NewHomeCompanionsTogether(unittest.TestCase):
+    """Issue #1058, on the companions' real code; the game's routines they call are stood in for."""
+
+    def setUp(self) -> None:
+        import re
+        text = (ROOT / "native" / "vvfp_all_children_collect" / "pins.inc").read_text(encoding="utf-8")
+        table = text[text.index("AC_PINS_1"):]
+        table = table[:table.index("};")]
+        pins = [(int(va, 16), bytes(int(b, 16) for b in re.findall(r"0x([0-9A-Fa-f]{1,2})\b", row)))
+                for va, row in re.findall(r"\{\s*0x([0-9A-Fa-f]+)u?\s*,\s*\{([^}]*)\}", table)]
+        self.assertTrue(pins)
+        self.m = m = Machine(_stand_in_game(pins + [
+            (0x43A24B, bytes.fromhex("8B8610E00300C780ACAC0000010000008B8E24E00300E81AC1FDFF5F5D5B5EC20800")),
+            (0x444670, bytes.fromhex("E87B53FFFF")),
+            (0x4251CC, b"\xE8" + struct.pack("<i", 0x444500 - 0x4251D1))]), DLL)
+        self.villagers, self.world = m.alloc(0x40000), m.alloc(0x10000)
+        m.put32(self.villagers + 0x3E010, self.world)
+        self.paid: list[tuple[int, int]] = []
+
+        def award(p):
+            self.paid.append((p.arg(0), p.arg(1)))
+            return 0, 8
+
+        def job(p):
+            q = self.villagers + p.arg(0) * 0x3D8 + 0x44
+            m.write(q, bytes(24 * 29))
+            for n, step in enumerate(_vv1_job(m.u32(self.world + 0xACB0))):
+                m.write(q + 24 * n, struct.pack("<6i", *step))
+            return 0, 4
+        m.stub(0x43A230, award)
+        m.stub(0x444500, job)
+        m.stub(0x4399F0, lambda p: (0, 0x1C))
+        m.stub(0x43DEF0, lambda p: (0, 4))
+        stay = load_beside(m, STAY_DLL)
+        m.call(stay["VvfpStartup"], [1, 0])
+        self.assertEqual(m.call(stay["VvfpCollectiblesStayCollectedInstalled"]), 1)
+
+    def start_all_children(self) -> None:
+        self.m.export("VvfpStartup", 1, 0)
+        self.assertEqual(self.m.export("VvfpAllChildrenCollectInstalled"), 1)
+
+    def mushroom(self, kind: int, x: int = 700, y: int = 200, when: int = 5000) -> None:
+        self.m.write(self.world + 0xACA4, struct.pack("<iiii", x, y, when, kind))
+
+    def kid(self, i: int) -> None:
+        r = self.villagers + i * 0x3D8
+        self.m.write(r + 0x28, b"\1")
+        self.m.put32(r + 0x344, 100)
+        self.m.put32(r + 0x348, 100)
+        self.m.put32(r + 0x3C, 0x13)
+
+    def drop(self, slot: int) -> list[tuple[int, int]]:
+        esp = STACK_TOP - 0x3004
+        self.m.put32(esp, slot)
+        self.m.set_reg("ecx", self.villagers)
+        self.m.set_reg("esp", esp)
+        self.m.run(0x4251CC, 0x4251D1)
+        self.assertEqual(self.m.reg("esp"), esp + 4)
+        return self.take()
+
+    def pick(self, slot: int) -> list[tuple[int, int]]:
+        """The pick step's end: the mushroom marked taken, then the dispatcher's own way out (0x43A266)."""
+        self.m.put32(self.world + 0xACAC, 1)
+        esp, back = STACK_TOP - 0x3100, 0x450000
+        self.m.write(esp, struct.pack("<7I", 0x11, 0x22, 0x33, 0x44, back, slot, 42))
+        self.m.set_reg("esi", self.villagers)
+        self.m.set_reg("esp", esp)
+        self.m.run(0x43A266, back)
+        self.assertEqual(self.m.reg("esp"), esp + 28, "the stack as the stock way out leaves it")
+        self.assertEqual([self.m.reg(r) for r in ("edi", "ebp", "ebx", "esi")], [0x11, 0x22, 0x33, 0x44])
+        return self.take()
+
+    def take(self) -> list[tuple[int, int]]:
+        out, self.paid = self.paid, []
+        return out
+
+    def test_each_child_is_paid_once_with_the_mushrooms_own_award(self) -> None:
+        self.start_all_children()
+        for kind in (0, 1, 2):
+            with self.subTest(kind=kind):
+                self.mushroom(kind, when=5000 + kind)
+                for i in range(3):
+                    self.kid(i)
+                self.assertEqual(self.drop(0), [(i, 0x20 + kind) for i in range(3)])
+                q = [struct.unpack("<6i", self.m.read(self.villagers + 0x44 + 24 * n, 24)) for n in range(29)]
+                self.assertTrue(_has_pick(1, q))
+                self.assertFalse(_has_award(1, q), "the delivery pays nothing more")
+                self.assertEqual(self.pick(0), [], "nor does the pick")
+
+    def test_a_child_not_paid_at_the_drop_and_another_mushroom_are_paid_at_the_pick(self) -> None:
+        self.start_all_children()
+        self.mushroom(1)
+        self.kid(0)
+        self.drop(0)
+        self.kid(2)
+        self.assertEqual(self.drop(2), [])
+        self.assertEqual(self.pick(2), [(2, 0x21)])
+        self.assertEqual(self.pick(0), [])
+        self.mushroom(0, 300, 900, 7000)
+        self.assertEqual(self.pick(0), [(0, 0x20)])
+
+    def test_a_pick_no_drop_sent_the_child_on_is_paid(self) -> None:
+        """A Custom Island Event's "Picking a mushroom" runs the job itself: an old credit never holds its pay back."""
+        self.start_all_children()
+        self.mushroom(1)
+        self.kid(0)
+        self.assertEqual(self.drop(0), [(0, 0x21)])
+        self.assertEqual(self.drop(0), [], "dropped again on the same mushroom")
+        self.assertEqual(self.pick(0), [])
+        self.mushroom(1, when=9000)                                  # the same kind at the same place, later
+        self.assertEqual(self.pick(0), [(0, 0x21)])
+
+    def new_trip(self, slot: int) -> None:
+        """The job's end-of-trip call (0x444670), which every trip's job runs, with its seven arguments."""
+        esp = STACK_TOP - 0x3200
+        self.m.write(esp, struct.pack("<7I", slot, 0xE, 0, 0, 0, 0, 0x21))
+        self.m.set_reg("ecx", self.villagers)
+        self.m.set_reg("esp", esp)
+        self.m.run(0x444670, 0x444675)
+        self.assertEqual(self.m.reg("esp"), esp + 28, "its arguments dropped")
+
+    def test_a_trip_cut_short_leaves_no_mark_for_a_later_one(self) -> None:
+        """Codex on #1059: a child paid at its drop and taken off before its pick, then sent by the event to a later
+        mushroom of the same kind at the same place, is paid for that one."""
+        self.start_all_children()
+        self.mushroom(1)
+        self.kid(0)
+        self.assertEqual(self.drop(0), [(0, 0x21)])
+        self.mushroom(1, when=9000)
+        self.new_trip(0)
+        self.assertEqual(self.pick(0), [(0, 0x21)])
+
+    def test_without_all_children_collect_the_pick_pays_as_before(self) -> None:
+        for loaded in (True, False):                                 # loaded but not started, and not there at all
+            with self.subTest(loaded=loaded):
+                if not loaded:
+                    self.m.api_handlers["GetModuleHandleA"] = lambda p: (0, 4)
+                self.mushroom(1)
+                self.assertEqual(self.pick(0), [(0, 0x21)])
 
 
 if __name__ == "__main__":
