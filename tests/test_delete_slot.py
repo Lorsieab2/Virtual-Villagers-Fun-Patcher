@@ -22,6 +22,7 @@ import test_move_slot as tm  # noqa: E402
 import vv_copy_slot as cs  # noqa: E402
 import vv_copy_slot_window as window  # noqa: E402
 import vv_delete_slot as ds  # noqa: E402
+from patcher_files import long_path  # noqa: E402
 import vv_move_slot as ms  # noqa: E402
 import vv_repair_copies as rc  # noqa: E402
 import vv_save_backup as backup  # noqa: E402
@@ -49,7 +50,7 @@ class FakeBin:
         for path in paths:
             self.files += sorted(p for p in path.rglob("*") if p.is_file()) if path.is_dir() else [path]
             stored = self.place / f"{sum(len(c) for c in self.calls)}-{len(os.listdir(self.place))}-{path.name}"
-            os.rename(path, stored)
+            os.rename(long_path(path), long_path(stored))
             self.kept.append((path, stored))
 
     @property
@@ -61,8 +62,8 @@ class FakeBin:
     def restore_all(self) -> None:
         """Windows' "Restore all items": every file back at its own place (its folder made again)."""
         for original, stored in self.kept:
-            original.parent.mkdir(parents=True, exist_ok=True)
-            os.rename(stored, original)
+            long_path(original.parent).mkdir(parents=True, exist_ok=True)
+            os.rename(long_path(stored), long_path(original))
         self._kept = []
 
     @property
