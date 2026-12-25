@@ -809,6 +809,25 @@ class FirstGames(unittest.TestCase):
                 self.assertEqual(lab.found() - found, 3, "Mushrooms Found")
 
     @unittest.skipUnless(STAY_DLL.is_file(), "companion not built")
+    def test_a_new_home_with_stay_collected_the_events_own_trip_is_paid(self) -> None:
+        """The game's own job, called as "Picking a mushroom" calls it, after a paid trip cut short."""
+        lab = self._new_home_with_stay_collected(1)
+        lab.kid(0)
+        lab.drop(0)
+        lab.take()
+        x, y = struct.unpack("<ii", lab.m.read(lab.v.world + 0xACA4, 8))
+        lab.m.write(lab.v.world + 0xACA4, struct.pack("<iiii", x, y, 9000, 1))
+        del lab.m.stubs[0x444500]                                    # the game's own code from here
+        text = lab.m.alloc(0x20)
+        lab.m.stub(0x433970, lambda p: (text, 4))                    # the action's text
+        lab.m.stub(0x402F10, lambda p: (0, 0))                       # the random number in the walk back
+        lab.m.call(0x444500, [0], ecx=lab.v.array)
+        self.assertEqual([c[0] for c in lab.take()], ["start"], "the job itself pays nothing")
+        self.assertTrue(_has_pick(1, lab.queue(0)))
+        self.assertFalse(_has_award(1, lab.queue(0)))
+        self.assertEqual(self._pick(lab, 0), [45])
+
+    @unittest.skipUnless(STAY_DLL.is_file(), "companion not built")
     def test_a_new_home_with_stay_collected_an_unpaid_child_is_still_paid_at_its_pick(self) -> None:
         lab = self._new_home_with_stay_collected(1)
         for i in range(2):
@@ -1050,6 +1069,26 @@ class NewHomeCompanionsTogether(unittest.TestCase):
         self.assertEqual(self.drop(0), [], "dropped again on the same mushroom")
         self.assertEqual(self.pick(0), [])
         self.mushroom(1, when=9000)                                  # the same kind at the same place, later
+        self.assertEqual(self.pick(0), [(0, 0x21)])
+
+    def new_trip(self, slot: int) -> None:
+        """The job's end-of-trip call (0x444670), which every trip's job runs, with its seven arguments."""
+        esp = STACK_TOP - 0x3200
+        self.m.write(esp, struct.pack("<7I", slot, 0xE, 0, 0, 0, 0, 0x21))
+        self.m.set_reg("ecx", self.villagers)
+        self.m.set_reg("esp", esp)
+        self.m.run(0x444670, 0x444675)
+        self.assertEqual(self.m.reg("esp"), esp + 28, "its arguments dropped")
+
+    def test_a_trip_cut_short_leaves_no_mark_for_a_later_one(self) -> None:
+        """Codex on #1059: a child paid at its drop and taken off before its pick, then sent by the event to a later
+        mushroom of the same kind at the same place, is paid for that one."""
+        self.start_all_children()
+        self.mushroom(1)
+        self.kid(0)
+        self.assertEqual(self.drop(0), [(0, 0x21)])
+        self.mushroom(1, when=9000)
+        self.new_trip(0)
         self.assertEqual(self.pick(0), [(0, 0x21)])
 
     def test_without_all_children_collect_the_pick_pays_as_before(self) -> None:

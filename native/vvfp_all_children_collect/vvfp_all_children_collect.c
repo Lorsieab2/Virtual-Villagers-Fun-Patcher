@@ -256,8 +256,9 @@ static int __fastcall vv1_job(void *self, void *edx, int slot) {
 
 /* A New Home, asked by "VVFP Collectibles Stay Collected.dll" when a villager picks the mushroom (that companion pays
    at the pick): 1 when the drop that sent this child already credited it, else 0.  Asked once a trip: the answer is used
-   up, so a later pick no drop sent it on (a Custom Island Event's "Picking a mushroom") is paid.  The pick has set the
-   end time to 1 by then, so the mushroom is known by its kind and place. */
+   up, so a later pick no drop sent it on (a Custom Island Event's "Picking a mushroom") is paid.  That companion also
+   asks as each new trip's job runs, which drops a mark left by a trip cut short.  The pick has set the end time to 1
+   by then, so the mushroom is known by its kind and place. */
 int __stdcall VvfpAllChildrenCollectPaid(void *villagers, int slot) {
     const unsigned char *world;
     if (!g_installed || g_game != 1 || villagers == NULL || slot < 0 || slot >= AC_MAX) {

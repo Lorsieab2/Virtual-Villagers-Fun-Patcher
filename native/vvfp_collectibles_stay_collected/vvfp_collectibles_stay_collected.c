@@ -21,7 +21,8 @@
          its drop already credited with this mushroom is not paid again (VvfpAllChildrenCollectPaid).
        * 0x444670, the job's `call 0x4399F0` that queues that end-of-trip award step, becomes `call
          vv1_no_award_step` (`ret 0x1C`: its seven pushed arguments are dropped, the step is never queued).  Nothing
-         after it reads eax.
+         after it reads eax.  Every trip's job runs through it, whatever started the trip, so it also drops what All
+         Children Collect remembers of the child's trip before (one cut short, never picked).
 
      The Lost Children -- the award step queued right after the carry step:
        * 0x45BE4D (the mushroom job 0x45BCA0) and 0x45C09A (the collectible job 0x45BF10): the `call 0x449B70` that
@@ -111,9 +112,15 @@ __declspec(naked) static void vv1_pick_tail(void) {
     }
 }
 
-/* Takes the place of the job's end-of-trip `call 0x4399F0`: the step is not queued, its arguments are dropped. */
+/* Takes the place of the job's end-of-trip `call 0x4399F0` (ecx the job array, [esp+4] the slot): the step is not
+   queued, its arguments are dropped.  A new trip begins here, so the answer kept for the child's last one is used up;
+   a drop All Children Collect credits marks the new trip after the job returns. */
 __declspec(naked) static void vv1_no_award_step(void) {
     __asm {
+        push dword ptr [esp + 4]            /* the slot */
+        push ecx
+        call vv1_already_paid
+        add esp, 8
         ret 0x1C
     }
 }
