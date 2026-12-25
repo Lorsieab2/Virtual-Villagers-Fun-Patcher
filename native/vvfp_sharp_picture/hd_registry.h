@@ -222,6 +222,23 @@ static int hd_reg_evict(hd_registry *r, unsigned long long budget) {
     return n;
 }
 
+/* As hd_reg_evict, between two frames: never one drawn in the last `keep` frames, even over the budget.  hd_reg_evict
+   does not hold those there -- it spares the pictures of the frame being built, which has none yet -- so a screen that
+   needs more than the budget lost pictures just drawn and loaded them again every frame. */
+static int hd_reg_evict_idle(hd_registry *r, unsigned long long budget, unsigned int keep) {
+    hd_surf *s = r->lru_tail;
+    int n = 0;
+    while (s != NULL && r->tex_bytes > budget) {
+        hd_surf *prev = s->lru_prev;
+        if (r->frame - s->used_frame > keep && s->kind != HD_KIND_SCREEN && s->kind != HD_KIND_OFFSCREEN) {
+            hd_reg_drop_tex(r, s);
+            ++n;
+        }
+        s = prev;
+    }
+    return n;
+}
+
 /* The frame was drawn: the records freed while pinned go, and the next frame starts. */
 static void hd_reg_end_frame(hd_registry *r) {
     hd_surf *s = r->dead;

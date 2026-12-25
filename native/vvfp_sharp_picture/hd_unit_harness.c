@@ -108,6 +108,34 @@ static void registry_checks(void) {
         check(s[0]->tex != NULL && s[2]->tex != NULL && s[1]->tex != NULL && s[3]->tex != NULL,
               "registry_evict_never_pinned_or_targets", "a pinned texture, the screen or an offscreen target went");
     }
+    /* a screen that needs more than the budget (ten pictures and the screen on a budget of three): each picture loads
+       once, one no longer drawn goes, and only a critical address space takes the drawn ones, never the screen */
+    hd_reg_clear(&r);
+    hd_reg_init(&r, fake_release);
+    released = 0;
+    {
+        hd_surf *s[12];
+        int i, frame, loads = 0;
+        for (i = 0; i < 12; ++i) s[i] = hd_reg_add(&r, &surfaces[i], i == 11 ? HD_KIND_SCREEN : HD_KIND_STATIC, 10, 10);
+        for (frame = 0; frame < 100; ++frame) {
+            for (i = 0; i < 12; ++i) {
+                if (i == 10 && frame > 0) continue;        /* drawn in the first frame only */
+                if (i == 9 && frame % 20 != 0) continue;   /* drawn now and then */
+                hd_reg_touch(&r, s[i]);
+                if (s[i]->tex == NULL) {
+                    give_tex(&r, s[i], 100);
+                    ++loads;
+                }
+            }
+            hd_reg_end_frame(&r);
+            hd_reg_evict_idle(&r, 300, 30);                /* as hd_frame_end calls it */
+        }
+        check(loads == 12 && released == 1 && s[10]->tex == NULL, "registry_screen_over_budget_stays_loaded",
+              "a picture on the screen was released and loaded again, or one not drawn lately stayed");
+        hd_reg_evict_idle(&r, 0, 0);
+        check(r.with_tex == 1 && s[11]->tex != NULL, "registry_critical_releases_all_but_the_screen",
+              "a picture stayed when the address space ran out, or the screen went");
+    }
     hd_reg_clear(&r);
     check(r.live == 0 && r.with_tex == 0 && r.tex_bytes == 0 && r.lru_head == NULL, "registry_clear",
           "records left after clear");

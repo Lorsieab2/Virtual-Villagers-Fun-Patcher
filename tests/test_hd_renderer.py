@@ -750,6 +750,15 @@ class NoFrameWaitsOnALoad(unittest.TestCase):
         self.assertIn('GetPrivateProfileIntW(L"Sharp Picture", L"HDBudgetMB", -1, ini);', settings)
         self.assertIn("hd_budget_mb = tex_mb / 4 * 3;", self._body(self.render, "static void hd_frame_end("))
 
+    def test_the_pictures_on_the_screen_stay_loaded_over_the_budget(self) -> None:
+        """The frame's end starts the next frame before it releases, so hd_reg_evict there spared nothing just drawn:
+        a screen over the budget loaded its pictures again every frame.  (The unit harness runs the function.)"""
+        end = self._body(self.render, "static void hd_frame_end(")
+        self.assertLess(end.index("hd_reg_end_frame(&hd_reg);"), end.index("hd_reg_evict_idle(&hd_reg,"))
+        self.assertIn("critical ? 0 : HD_KEEP_FRAMES", end)
+        self.assertIn("critical = free_mb < HD_ADDRESS_CRITICAL_MB;", end)
+        self.assertNotIn("hd_reg_evict(", end)
+
     @unittest.skipUnless(DLL.is_file(), "the shipped DLL is not built")
     def test_the_choices_are_logged(self) -> None:
         shipped = DLL.read_bytes()
