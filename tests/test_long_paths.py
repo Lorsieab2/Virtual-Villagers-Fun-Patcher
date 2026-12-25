@@ -151,7 +151,7 @@ class LongSaveFolder(tl.FolderTest):
         short_by = lp.LIMIT + 1 + self.MARGIN - shortest
         parent = documents.parent
         while short_by > 0:
-            name = "padding " + "p" * max(0, min(short_by - 1, 50) - len("padding "))
+            name = "padding-" + "p" * max(0, min(short_by - 1, 50) - len("padding-"))
             parent /= name
             short_by -= len(name) + 1
         return parent / documents.name
