@@ -27,9 +27,33 @@ import ast
 import json
 import os
 import sys
+import tempfile
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+
+def _delete_temporary_folders_of_any_depth() -> None:
+    """tempfile.TemporaryDirectory's cleanup, for folders deeper than 260 characters.
+
+    Several tests build such folders.  Where Windows has long paths turned off (its default), the cleanup cannot
+    see into them and fails with "The directory is not empty", on a test that passed.  Deleting by the extended
+    form of the name works at any length."""
+    if os.name != "nt" or not hasattr(tempfile.TemporaryDirectory, "_rmtree"):
+        return
+    stock = tempfile.TemporaryDirectory._rmtree.__func__
+
+    def _rmtree(cls, name, *args, **kwargs):
+        text = os.path.abspath(os.fspath(name))
+        if not text.startswith("\\\\"):
+            text = "\\\\?\\" + text
+        return stock(cls, text, *args, **kwargs)
+
+    tempfile.TemporaryDirectory._rmtree = classmethod(_rmtree)
+
+
+_delete_temporary_folders_of_any_depth()
 
 # Directories holding gitignored game binaries. A path under any of these that
 # cannot be opened is a missing input, not a defect.

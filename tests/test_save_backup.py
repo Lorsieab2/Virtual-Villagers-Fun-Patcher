@@ -422,8 +422,10 @@ class WindowsProcessesTests(unittest.TestCase):
             "    open(sys.argv[1], 'w').write(str(n))\n"
             "    time.sleep(0.02)\n"
         )
-        self.child = subprocess.Popen([sys.executable, "-c", code, str(self.ticks)])
-        self.exe_name = Path(sys.executable).name
+        # In a virtual environment sys.executable only starts the real Python and waits: pausing it pauses nothing.
+        python = getattr(sys, "_base_executable", None) or sys.executable
+        self.child = subprocess.Popen([python, "-c", code, str(self.ticks)])
+        self.exe_name = Path(python).name
         deadline = time.time() + 10
         while not self.ticks.exists() and time.time() < deadline:
             time.sleep(0.05)
