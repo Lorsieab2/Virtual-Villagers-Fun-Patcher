@@ -141,7 +141,7 @@
    "cols": 1,
    "rows": 1,
    "mapping": "texel = logical * k",
-   "png_sha256": "ef38b65c9bcaa95cfdf8b16112a5efc0af8f55d6c966a822e692582ba53f4207",
+   "png_sha256": "7601d70251e3db44a8461fdcc312e2297849e47c3bc1b1c34ce0393c7b270493",
    "note": "resource 0x9f (whole)"
   },
   {
@@ -164,7 +164,7 @@
    "cols": 1,
    "rows": 1,
    "mapping": "texel = logical * k",
-   "png_sha256": "dd0c23064efdffecc50133c0768d0c851cac7266a2b9a714cf788c8ff77d1c9b",
+   "png_sha256": "e49f2a5acc0a268f6ce77687711964b64e5df3f35db2825e447961763f4df119",
    "note": "resource 0xa0 (whole)"
   },
   {
@@ -325,7 +325,7 @@
    "cols": 5,
    "rows": 2,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "a87fc41ff7c4e0f87aa2eb82226e8339d8aa78fc5014e40d679ce4d52d01aab1",
+   "png_sha256": "3fa8cb49dd9669829829dc0a63d8793c4a4212dadbcdbb71f4dcc298db703580",
    "note": "resource 0xb4 (atlas)"
   },
   {
@@ -486,7 +486,7 @@
    "cols": 12,
    "rows": 1,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "5509d1090459a80c751ffef49e222549320115dd9addd26c0a941614f8083cb3",
+   "png_sha256": "36d801f4df355e83ddb0a2af6b3e32ec7483a88f1cf22383b54a7770c24530a7",
    "note": "resource 0xac (atlas)"
   },
   {
@@ -670,7 +670,7 @@
    "cols": 3,
    "rows": 1,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "55fff37da100464ff8fa47924778871d07f2fbd8a39a57bfbbf0e2cc5c387546",
+   "png_sha256": "d53cfbeea74ae99673324a51d4b32381e6725882c5afe7271a1d082263544ff8",
    "note": "resource 0x0f (atlas)"
   },
   {
@@ -785,7 +785,7 @@
    "cols": 1,
    "rows": 1,
    "mapping": "texel = logical * k",
-   "png_sha256": "a7af66d0c3cc2cbce31789364aba2ba7c83fe61acad4b14b9d4f6a3d37325ac8",
+   "png_sha256": "139e2518fdf97417b0ebc98bf740897a5d2904e194fc83fdce077317f5a96236",
    "note": "resource 0x60 (atlas)"
   },
   {
@@ -808,7 +808,7 @@
    "cols": 13,
    "rows": 4,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "72a5f4a538a2712807e177f4611f86fea34f779398d3c500706b23835c3650b4",
+   "png_sha256": "9197c1720cbd03eef8107fc80c87c05425d2b279362ed56869715fc169cc1140",
    "note": "resource 0x71 (atlas)"
   },
   {
@@ -854,7 +854,7 @@
    "cols": 1,
    "rows": 1,
    "mapping": "texel = logical * k",
-   "png_sha256": "f4d8852c3f58a80e157caf08a8ac8cf3f46180a4ba8e2fd18c1157995f09dfd6",
+   "png_sha256": "36b3366ed51c326887487e52c748e6608c937d9131dcb314a518f30fb716c0eb",
    "note": "resource 0x18 (whole)"
   },
   {
@@ -1295,7 +1295,7 @@
    "cols": 17,
    "rows": 10,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "4af889dbcbb093578399f8e250c8c631c6dd613f73fb20c8525464eb46ff470a",
+   "png_sha256": "cd3477bbb4f77375e0b371a7623389a7ee236c6574b11b48934be8c3128d8c71",
    "note": "resource 0x87 (atlas)"
   },
   {
@@ -1318,7 +1318,7 @@
    "cols": 17,
    "rows": 10,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "d62266375d04ac3662fccad11d84b31fe10ac089d372b5fb0a64d38feeb3978e",
+   "png_sha256": "3fc4a630e1b897affe69c96fe8c94e49dbee5a756e3f3699b53e676b1aa9e15d",
    "note": "resource 0x87 (atlas)"
   },
   {
@@ -1341,7 +1341,7 @@
    "cols": 17,
    "rows": 10,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "b78cc56885a4580a767779d8e181388d7e813c80582e60c42f4c02590c535a8c",
+   "png_sha256": "5992f19e32036a07159b2bd9d0e52acfbd66a7f77b3e2ada79625009ca881155",
    "note": "resource 0x87 (atlas)"
   },
   {
@@ -1364,7 +1364,7 @@
    "cols": 16,
    "rows": 10,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "d5c2951d70b15be9383ffee98e1863b6373119cfd05a167bf119d1a2f1a9168a",
+   "png_sha256": "0b7ac4db95a80ee3f966c6333af5edd1c7fd997d8ab6f4afe50f83c5b51cc026",
    "note": "resource 0x86 (atlas)"
   },
   {
@@ -1387,7 +1387,7 @@
    "cols": 16,
    "rows": 10,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "f5cae87ac14225239a3ac45a7fa080c7045f9f20fbf24d41967ceed0db71f74b",
+   "png_sha256": "34cf9121cd17dc62947613463b47ad2def597f1f8135799079a52f4e164228e0",
    "note": "resource 0x86 (atlas)"
   },
   {
@@ -1410,7 +1410,7 @@
    "cols": 16,
    "rows": 10,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "0ecb6eae4c13cd011f6dec83f74c7e62ff6c6c2e8e85e53fe7d960abfd52c576",
+   "png_sha256": "b6800af8cea93dbb312f7fabe9eb3f981601a3c0147124960430bda107cd7aef",
    "note": "resource 0x86 (atlas)"
   },
   {
@@ -1433,7 +1433,7 @@
    "cols": 16,
    "rows": 10,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "14e218b585c4d31592cc4c2e75114ae38b6f3e2d7fa7536ed8645a1ec7e3b7d8",
+   "png_sha256": "0d003fcd452015913c917f756c76be642c8201708d8f6229ed1faee62a0640c8",
    "note": "resource 0x86 (atlas)"
   },
   {
@@ -1456,7 +1456,7 @@
    "cols": 16,
    "rows": 10,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "dd41457af896fc781a29ce835f7e23260f03de593ca57e616e95e369d100854c",
+   "png_sha256": "701c5a7baf566dcea2861b485aa4ee1f4abbc30b1b797599ffbf8d2f4ea21f8e",
    "note": "resource 0x86 (atlas)"
   },
   {
@@ -1479,7 +1479,7 @@
    "cols": 16,
    "rows": 10,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "f826d76d4760a7c2e55f5e85a478b568472dd850c843a9ab57a9f0f4622e08cf",
+   "png_sha256": "5e0a0915f05d374b60bac87bf53a27003e2cb8b64e2ae621fa96a6c35340e63e",
    "note": "resource 0x86 (atlas)"
   },
   {
@@ -1502,7 +1502,7 @@
    "cols": 8,
    "rows": 30,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "10d354d4f43777cf385932ba37de00093d1911fbd42044214ce14e3b23f23275",
+   "png_sha256": "87cd2f8ae432b718829c8607b68919a4b9d489660d6db2e02e9210eeb8c80222",
    "note": "resource 0x84 (atlas)"
   },
   {
@@ -1525,7 +1525,7 @@
    "cols": 8,
    "rows": 30,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "3aa40405f6f5f8e30ba75949825bdf4d1a87da054fee282a8ea810426852393a",
+   "png_sha256": "4639be8b35332450cd541dfda77364c342593b20f8078a54d41acf99606086f0",
    "note": "resource 0x85 (atlas)"
   },
   {
@@ -1594,7 +1594,7 @@
    "cols": 1,
    "rows": 1,
    "mapping": "texel = logical * k",
-   "png_sha256": "dfaeba90a4c912e59bfe154e142f0515f9707dd4852f20a2613872ecc293c1bb",
+   "png_sha256": "1962cde63d674bfe92d000ef6f9fcab03636e4055bff70e46c0b2e8d205661be",
    "note": "resource 0x24 (whole)"
   },
   {
@@ -1778,7 +1778,7 @@
    "cols": 1,
    "rows": 1,
    "mapping": "texel = logical * k",
-   "png_sha256": "2dcaaeae94bb25bd8285e5e515fe75fbca63fa56f9689fa16fb96282bc72c160",
+   "png_sha256": "102e76ff9d3036a331ac32d73114c4ed79198c1694b2be3f4420eb11c03e3132",
    "note": "resource 0x01 (whole)"
   },
   {
@@ -1939,7 +1939,7 @@
    "cols": 1,
    "rows": 1,
    "mapping": "texel = logical * k",
-   "png_sha256": "30eec85f5d02aa02133b347bd584925b42fbcaefa521bc03b82f9c3aeaa4e90c",
+   "png_sha256": "4fa83484f51a4b1231f5a317565b356f1f59e6af1a7aaee85d9a57711d8dd615",
    "note": "resource 0x99 (whole)"
   },
   {
@@ -8531,7 +8531,7 @@
    "cols": 17,
    "rows": 10,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "baef1bd155e9b2f2102002f6341f99e556ed5edd9c11ebac48e09c05a0cebc24",
+   "png_sha256": "90aa387b16ef9d4f305d487d4c38b6bfdc806eaa3edb5be031a2d1f65b0ab94b",
    "note": "resource 0x8b (atlas)"
   },
   {
@@ -8554,7 +8554,7 @@
    "cols": 17,
    "rows": 10,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "3693b95ca32b1482d617eb69096491f3d5af375ca8b859fd4138c675b146a5b0",
+   "png_sha256": "42fb190629945d047fad23c33d7a7c71772eecef7e99183b784c0a45c4bd19f5",
    "note": "resource 0x8b (atlas)"
   },
   {
@@ -8577,7 +8577,7 @@
    "cols": 17,
    "rows": 10,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "f7d6aa807db82fac0e387fad0d22990662c4ae67c038eb29080ac1e819287516",
+   "png_sha256": "3e3992f6fbdafb44ce813ebe82943dbfde8695c0007efb8fa4b3ee6c7aed1888",
    "note": "resource 0x8b (atlas)"
   },
   {
@@ -8600,7 +8600,7 @@
    "cols": 16,
    "rows": 10,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "4b0b081b597cb5d8925c11576d491912acbce70cff9d696112f9e01aa3f443a2",
+   "png_sha256": "b4d19b505c0613970289746e9ae10051c9c22ee1b4544d1f5497442b674ece5b",
    "note": "resource 0x8a (atlas)"
   },
   {
@@ -8623,7 +8623,7 @@
    "cols": 16,
    "rows": 10,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "bacaac2f60b2c676eef6eebc6689678a0d81f0364d0b1c75236c97c8fb187d56",
+   "png_sha256": "00f0d9ee2c0914aff1a95e76c4c62653558e393b7a506136d8823fdd8156598a",
    "note": "resource 0x8a (atlas)"
   },
   {
@@ -8646,7 +8646,7 @@
    "cols": 16,
    "rows": 10,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "381f32f367d57ee653f49301bd95185817674d9e8a54095d4a24ba9968e86a2c",
+   "png_sha256": "fdd432ef1eae64d0366d45424ce6b1050969caa9c6d6779e723f05fbc1e04f7e",
    "note": "resource 0x8a (atlas)"
   },
   {
@@ -8669,7 +8669,7 @@
    "cols": 16,
    "rows": 10,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "17ea47046dfbfe11193eb8d4f83d5fca452658606f7ce83ce7993a9d4b04af0c",
+   "png_sha256": "73543e70aa63505ec3e800723337a9de34db87db8f03906495be4f17986468ca",
    "note": "resource 0x8a (atlas)"
   },
   {
@@ -8692,7 +8692,7 @@
    "cols": 16,
    "rows": 10,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "e7691197c103a49e8cf23dddf309ea6b61ff3902f267684b84aa8a57371b1d2c",
+   "png_sha256": "579ceaba2a9967e9e89222e3fba159b09f68920df622c74531cc759f411e8350",
    "note": "resource 0x8a (atlas)"
   },
   {
@@ -8715,7 +8715,7 @@
    "cols": 16,
    "rows": 10,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "f3d364fa9978231f56166a06ceab9474e579a4c097a88905148b5992bb4bcee4",
+   "png_sha256": "2efd99c7e76a8cbe9fcc0b966a2fd51a089a2aab37181737a7057c8ba449fa37",
    "note": "resource 0x8a (atlas)"
   },
   {
@@ -8738,7 +8738,7 @@
    "cols": 8,
    "rows": 30,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "c65ad88876762c9cef925cb20d46a09a1b5999396660d7473cc9539a20761279",
+   "png_sha256": "2f39a0aa8b03e2ea934faaa1f4bd04c942badfc35ad14c29883884c9204f252d",
    "note": "resource 0x88 (atlas)"
   },
   {
@@ -8761,7 +8761,7 @@
    "cols": 8,
    "rows": 30,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "f57151d14d115cd1d06fa23d5fe34afd51d30f41a78b4a41b062d3074c17fce2",
+   "png_sha256": "08499b17a35fb841f94aa1758235374fdd0387e6bc74eee04af2878bb7dbd3a6",
    "note": "resource 0x89 (atlas)"
   },
   {
@@ -8926,7 +8926,7 @@
    "cols": 5,
    "rows": 1,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "3c223d46c0ac1dd3062f3553e046ec0ea7cd560a410361f5862bf10a7bbeeecf",
+   "png_sha256": "78de73611affe17511d25f6fc8e61024ce6cd21f76aedc8775f42f54341eb56b",
    "note": "resource 0x5f (atlas)"
   },
   {
@@ -9463,7 +9463,7 @@
    "cols": 3,
    "rows": 1,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "433c2e88970f945aef3deb197942cdf605ed6ab8a3c04d9d9de0fa5dc6d54f31",
+   "png_sha256": "514e463d21c535bf61758374a1057931f494cd7b6a18435efcda4a4ec3101553",
    "note": "resource 0x06 (atlas)"
   },
   {
@@ -9486,7 +9486,7 @@
    "cols": 3,
    "rows": 1,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "5d71b12dad1d3ba7dc3a4c7347b2a2cc7b2158fc58c0a20b8b45f49d1da8f54f",
+   "png_sha256": "f5cecf5eb0da5c4c0be8d835ec80d63ab3ad275f41a8aa588887d63b4bcf6651",
    "note": "resource 0x07 (atlas)"
   },
   {
@@ -9509,7 +9509,7 @@
    "cols": 3,
    "rows": 1,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "3513e925c0887bea1743ddd541e435a5e8deab7218ea791020a56ff04690aca8",
+   "png_sha256": "e90ba366b140def98a91b9b328423578aba43dc88a6d7e642e83b470405741e2",
    "note": "resource 0x08 (atlas)"
   },
   {
@@ -9670,7 +9670,7 @@
    "cols": 1,
    "rows": 1,
    "mapping": "texel = logical * k",
-   "png_sha256": "10cf748a89c12a87c621d45c175c6c2732e482ab1616f34ee243d695da8d624d",
+   "png_sha256": "0a0b52982542deb191de4664f79e98e455835eabd330cef064fa8c3a5a435006",
    "note": "resource 0xa9 (whole)"
   },
   {
@@ -9716,7 +9716,7 @@
    "cols": 12,
    "rows": 3,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "5daab079cb3b162bdeef34e76ab698f183939a25c67083789faa0eb8a653b2cd",
+   "png_sha256": "93c3899f93f4805ebce5b2c61d68389d610a16499f67e220c2fe9f708c1f13ce",
    "note": "resource 0x6d (atlas)"
   },
   {
@@ -10226,7 +10226,7 @@
    "cols": 3,
    "rows": 1,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "da5778b9ceb0d404890ace139fdafa23dc8ab8ee384c42ed19056d9500cc218f",
+   "png_sha256": "1df5196f718ed7d2664b6861c2b88f31ebc023e092760469743e483f161d5409",
    "note": "resource 0x9a (atlas)"
   },
   {
@@ -10318,7 +10318,7 @@
    "cols": 1,
    "rows": 1,
    "mapping": "texel = logical * k",
-   "png_sha256": "03805ba455caaf718f747c6ada84d2de80b69a6ed0dbb17fe33ecddca71fcd73",
+   "png_sha256": "9c05a9f86da75fd9030c9197e92f69b9d1abec0fdf5ad56da9823df9a6dcd3a1",
    "note": "resource 0x1a (whole)"
   },
   {

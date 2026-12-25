@@ -554,7 +554,7 @@
    "cols": 1,
    "rows": 1,
    "mapping": "texel = logical * k",
-   "png_sha256": "f4d8852c3f58a80e157caf08a8ac8cf3f46180a4ba8e2fd18c1157995f09dfd6"
+   "png_sha256": "36b3366ed51c326887487e52c748e6608c937d9131dcb314a518f30fb716c0eb"
   },
   {
    "file": "Images__CloudBack.png.png",
@@ -823,7 +823,7 @@
    "cols": 9,
    "rows": 10,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "cba12e8203cd45dcf25f4ad3bd78626fc3743337ede9810ce3f8c1e144580492",
+   "png_sha256": "dbd7c2b27f7826a369fe7d496915928131c50a2633e3eb29edebff0011cf6a59",
    "note": "part of the female_actions grid (1 x 2 files)"
   },
   {
@@ -846,7 +846,7 @@
    "cols": 9,
    "rows": 10,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "7a76b4a2ccf266a9e57fdc3915ba077847ff8ba21d2c8e58ce63803facba0bef",
+   "png_sha256": "9966a8b68c330fa4a97bfde005f474011a125a00f8775bfe4674b5ffda8ce663",
    "note": "part of the female_actions grid (1 x 2 files)"
   },
   {
@@ -869,7 +869,7 @@
    "cols": 16,
    "rows": 10,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "911773192d82f88143ed3bc8249326e97bc93b9b525981ba6beda3c14b2a87b9",
+   "png_sha256": "4853f2a6c027575cb8d6b693b355dfdc39ea85a2fbfb3c543e92b464ea8b60ee",
    "note": "part of the female_bodies grid (2 x 2 files)"
   },
   {
@@ -892,7 +892,7 @@
    "cols": 16,
    "rows": 10,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "980cf6c9160f0c7bcabfbcd9278dedbe0658d095137077a52ec36f43c8f42d6c",
+   "png_sha256": "a78696e60c37504fe38f419e178d6971c25eadfeeb84ca7556be2064562d96b8",
    "note": "part of the female_bodies grid (2 x 2 files)"
   },
   {
@@ -915,7 +915,7 @@
    "cols": 16,
    "rows": 10,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "9e1f9f8aaca92c7d3c76c1f980a27439696ac20b77f3a846f188dcf94a81c9df",
+   "png_sha256": "5a8a01a7b11fbe99447baf562c0cd60180c7db55e4c309514fb0126fcf86e57a",
    "note": "part of the female_bodies grid (2 x 2 files)"
   },
   {
@@ -938,7 +938,7 @@
    "cols": 16,
    "rows": 10,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "17a4520e49e2504857eeeabd93ffde699dd60560c453ff96ae8b7e3a9a51301e",
+   "png_sha256": "02500f3ce5dbb0b4341fd893a852d0b29e6f69a5f28ca4d56e73c84ed5fd9729",
    "note": "part of the female_bodies grid (2 x 2 files)"
   },
   {
@@ -961,7 +961,7 @@
    "cols": 7,
    "rows": 20,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "685afa8511e5cc5f643138c7113bc374f83cc948b3bb6f104339f87debe8383f"
+   "png_sha256": "f729ac0e1438c392883777591c1f2f04bc51d6aeea5d4b860473f39f4b770c8e"
   },
   {
    "file": "Images__focus_circle.png.png",
@@ -983,7 +983,7 @@
    "cols": 1,
    "rows": 1,
    "mapping": "texel = logical * k",
-   "png_sha256": "aa1120b9055bf072fc6b107c9af9f001afedd7dd45adf0c1322ec039dcc4afac"
+   "png_sha256": "92c31971bcd4722089972726442c8b912d9b14d5757e1871b278ce26432cec14"
   },
   {
    "file": "Images__food1.png.png",
@@ -1203,7 +1203,7 @@
    "cols": 1,
    "rows": 1,
    "mapping": "texel = logical * k",
-   "png_sha256": "2dcaaeae94bb25bd8285e5e515fe75fbca63fa56f9689fa16fb96282bc72c160"
+   "png_sha256": "102e76ff9d3036a331ac32d73114c4ed79198c1694b2be3f4420eb11c03e3132"
   },
   {
    "file": "Images__healthBarbulb.png.png",
@@ -3919,7 +3919,7 @@
    "cols": 1,
    "rows": 1,
    "mapping": "texel = logical * k",
-   "png_sha256": "1b329af0db97deb0ce98d1bc9359b439a377cd55f386d67b1da4d0d935c67bfc"
+   "png_sha256": "8c1a48416b3c86d65c5b0dcc5dec39b6fc24f7d805fbab7b099be867913d6f6d"
   },
   {
    "file": "Images__main_BG.png.png",
@@ -4013,7 +4013,7 @@
    "cols": 9,
    "rows": 10,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "c38b9fa5ad591a4fa77ca7da657f374fc78f9d2e636e48542b9b3075618d9b9f",
+   "png_sha256": "fc885a1c2b7a56a6e40097523ab558ec97eb44d3ebc46010df2020d31f48e8fe",
    "note": "part of the male_actions grid (1 x 2 files)"
   },
   {
@@ -4036,7 +4036,7 @@
    "cols": 9,
    "rows": 10,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "2f218cd807c030cef9b5a9ad05d20c3e7c9bc8cab7a2667170d35ca71c8f0e6c",
+   "png_sha256": "a74f01712788f6d593174e4c391bda9a8ff7e09d2b023fea7b1987f23c48cdd9",
    "note": "part of the male_actions grid (1 x 2 files)"
   },
   {
@@ -4059,7 +4059,7 @@
    "cols": 16,
    "rows": 10,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "53a04adc9dde1302702398bf925c6b341bcbc35c36f8cec72b79b8bed792dee0",
+   "png_sha256": "07c2336a6c425805f2d64851873b7b23697ae44b4c547b7eec3b420de5f3b95f",
    "note": "part of the male_bodies grid (2 x 2 files)"
   },
   {
@@ -4082,7 +4082,7 @@
    "cols": 16,
    "rows": 10,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "9716613606d8bdeb0f5e2088c8d890af38b38a0ade2f7e7d5e5d86b2afd5b8f0",
+   "png_sha256": "ea9784b20b20dbc5c2c6220a0d50543c93daae6b71e7a2f7ebc8c9e3d1b4ce7d",
    "note": "part of the male_bodies grid (2 x 2 files)"
   },
   {
@@ -4105,7 +4105,7 @@
    "cols": 16,
    "rows": 10,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "56a24bbbbac9ca89a7ab9cd81c5846f6f8fc8ac84ea00569bc639c5d2e966991",
+   "png_sha256": "4f8afc224f18277adae87f40b8d22825678ed4eefe2060df99f8333fd0c5387e",
    "note": "part of the male_bodies grid (2 x 2 files)"
   },
   {
@@ -4128,7 +4128,7 @@
    "cols": 16,
    "rows": 10,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "7af88af90c218d7a510ef8be34c166bed60de5b17cac16e42510b60b3f5be978",
+   "png_sha256": "04ca77619f655f8f6b30494fdb7728b257bff1eafca8157ddc32afd8fe46e98f",
    "note": "part of the male_bodies grid (2 x 2 files)"
   },
   {
@@ -4151,7 +4151,7 @@
    "cols": 7,
    "rows": 20,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "9b2525fa5c27fc8e823ba3279c39ba6746a5abc7d7421fe57cb5fc6ec48922e3"
+   "png_sha256": "a4b80b1c5e09dcba128d3efcff1c0c7a928014d26943de6b89be1743771219ef"
   },
   {
    "file": "Images__MapX0Y0.jpg.png",
@@ -4999,7 +4999,7 @@
    "cols": 1,
    "rows": 1,
    "mapping": "texel = logical * k",
-   "png_sha256": "03805ba455caaf718f747c6ada84d2de80b69a6ed0dbb17fe33ecddca71fcd73"
+   "png_sha256": "9c05a9f86da75fd9030c9197e92f69b9d1abec0fdf5ad56da9823df9a6dcd3a1"
   },
   {
    "file": "Images__smallHut.png.png",
@@ -5418,7 +5418,7 @@
    "cols": 7,
    "rows": 20,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "d1f04f2e0a4f4d446a366311e5bfbf144b6463febdd975997afa1ca1b2d4cdf1",
+   "png_sha256": "775116313170e14ac4823c108c1320ceca587aefa28cf507dd95770efd324e5a",
    "note": "patcher art"
   },
   {
