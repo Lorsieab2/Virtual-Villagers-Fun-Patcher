@@ -1520,8 +1520,14 @@ static int hd_replay(void) {
     return 1;
 }
 
+/* A picture drawn in the last HD_KEEP_FRAMES frames stays loaded, even over the budget.  Only when the address space is
+   nearly used up (HD_ADDRESS_CRITICAL_MB) may those go too; no load starts until HD_ADDRESS_RESERVE_MB is free. */
+#define HD_KEEP_FRAMES 30u
+#define HD_ADDRESS_CRITICAL_MB 256u
+
 /* The frame is done with: the commands, the INIT pictures, the records freed during it. */
 static void hd_frame_end(void) {
+    static int critical;        /* the address space was nearly used up at the last look */
     int i;
     for (i = 0; i < hd_ncmds; ++i) {
         if (hd_cmds[i].snap != NULL) IDirect3DTexture9_Release(hd_cmds[i].snap);
@@ -1535,7 +1541,8 @@ static void hd_frame_end(void) {
     {
         static int logged;
         unsigned int before = (unsigned int)(hd_reg.tex_bytes >> 20);
-        int released = hd_reg_evict(&hd_reg, (unsigned long long)hd_budget_mb << 20);
+        int released = hd_reg_evict_idle(&hd_reg, (unsigned long long)hd_budget_mb << 20,
+                                         critical ? 0 : HD_KEEP_FRAMES);
         if (released > 0 && logged < 20) {
             ++logged;
             hd_log("Graphics memory budget (%u MB) reached at %u MB: %d pictures not drawn lately were released; they load "
@@ -1548,6 +1555,7 @@ static void hd_frame_end(void) {
         if (now - checked >= 1000) {
             unsigned int free_mb = hd_free_address_mb(), tex_mb = (unsigned int)(hd_reg.tex_bytes >> 20);
             checked = now;
+            critical = free_mb < HD_ADDRESS_CRITICAL_MB;
             if (free_mb < HD_ADDRESS_RESERVE_MB && tex_mb > 256 && tex_mb / 4 * 3 < hd_budget_mb) {
                 hd_budget_mb = tex_mb / 4 * 3;
                 hd_log("The game's address space is short (%u MB free): graphics memory budget lowered to %u MB.",
