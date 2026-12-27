@@ -23,6 +23,7 @@ import os
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import NamedTuple
 
 import patcher_files
 from vv_recycle import is_link   # a junction or symbolic link: never entered or copied through
@@ -443,32 +444,73 @@ def files_in(folder: Path) -> list[Path]:
     return sorted(found)
 
 
-def _newest(folder: Path) -> float | None:
-    newest = None
+def _same_content(one: Path, other: Path) -> bool:
+    """Whether two files hold the same bytes, before anything is copied.  One that cannot be read (locked by another
+    program, or not allowed) raises SwitchError naming it, so the player is told what stopped the switch."""
+    digests = []
+    for path in (one, other):
+        try:
+            digests.append(_digest(path))
+        except OSError as exc:
+            raise SwitchError(f"Nothing was switched: {path} could not be read ({exc.strerror or exc}).") from exc
+    return digests[0] == digests[1]
+
+
+def _times(folder: Path) -> dict[str, tuple[Path, os.stat_result]]:
+    found = {}
     for relative in files_in(folder):
         try:
-            stamp = patcher_files.long_path(folder / relative).stat().st_mtime
+            found[os.path.normcase(str(relative))] = (relative, patcher_files.long_path(folder / relative).stat())
         except OSError:
             continue
-        newest = stamp if newest is None or stamp > newest else newest
-    return newest
+    return found
 
 
-def newer_fallback_saves(in_use: Path, documents_folder: Path) -> str | None:
+TIME_SLACK = 2.0        # seconds: a FAT or network folder keeps times this coarsely
+
+
+class NewerSaves(NamedTuple):
+    files: tuple[Path, ...]     # what Documents holds newer than the folder in use, relative, newest first
+    newest: str                 # the date of the newest of them, "yyyy-mm-dd hh:mm"
+    mixed: bool                 # the folder in use holds newer files too, so neither folder has the newest of all
+
+
+def newer_fallback_saves(in_use: Path, documents_folder: Path) -> NewerSaves | None:
     r"""When the chosen save root could not be used, the companion lets the game save in Documents for that session
-    (its log says so).  Those saves are then newer than everything in the folder in use: a switch from the folder in
-    use would leave them behind and copy older ones.  The date of the newest such file ("yyyy-mm-dd hh:mm"), or None
-    when Documents holds nothing newer for this copy.  `in_use` and `documents_folder` are <root>\LDW\<stem>."""
+    (its log says so): a switch from the folder in use would leave those saves behind and copy older ones.  Compared
+    file by file, so one village played later in the folder in use hides nothing (as the Virtual Families patchers
+    do): a file counts when it is newer than, and different from, its namesake there, or has none there and was
+    written after that folder was made (an older one was removed there since).  None when nothing counts.  `in_use`
+    and `documents_folder` are <root>\LDW\<stem>."""
     import datetime
     if os.path.normcase(str(in_use)) == os.path.normcase(str(documents_folder)):
         return None
-    fallback = _newest(documents_folder)
-    if fallback is None:
+    here, there = _times(in_use), _times(documents_folder)
+    made = None
+    if here:
+        info = patcher_files.long_path(in_use).stat()
+        made = min(getattr(info, "st_birthtime", info.st_ctime), max(s.st_mtime for _r, s in here.values()))
+    newer: list[tuple[float, Path]] = []
+    mixed = False
+    for key, (relative, info) in there.items():
+        if key not in here:
+            if made is None or info.st_mtime > made + TIME_SLACK:
+                newer.append((info.st_mtime, relative))
+            continue
+        used, current = here[key]
+        if abs(info.st_mtime - current.st_mtime) <= TIME_SLACK:
+            continue
+        if info.st_size == current.st_size and _same_content(documents_folder / relative, in_use / used):
+            continue
+        if info.st_mtime > current.st_mtime:
+            newer.append((info.st_mtime, relative))
+        else:
+            mixed = True
+    if not newer:
         return None
-    current = _newest(in_use)
-    if current is not None and fallback <= current:
-        return None
-    return datetime.datetime.fromtimestamp(fallback).strftime("%Y-%m-%d %H:%M")
+    newer.sort(key=lambda item: (-item[0], str(item[1])))
+    return NewerSaves(tuple(relative for _when, relative in newer),
+                      datetime.datetime.fromtimestamp(newer[0][0]).strftime("%Y-%m-%d %H:%M"), mixed)
 
 
 BACKUPS = "Save Folder Backups"
@@ -611,7 +653,7 @@ def plan_switch(source: Path, destination: Path, now=None, exe: str | os.PathLik
         there = patcher_files.long_path(target / relative)
         if not there.exists():
             files.append(relative)
-        elif there.is_file() and _digest(path) == _digest(target / relative):
+        elif there.is_file() and _same_content(path, target / relative):
             same.append(relative)
         else:
             files.append(relative)
