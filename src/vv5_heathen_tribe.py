@@ -20,6 +20,7 @@ Logs from before the patcher marked Heathens (2026-11-22) carry no mark, and tho
 from __future__ import annotations
 
 import struct
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -134,31 +135,47 @@ def _couples(folder: Path, slot: int, data: bytes, living: list[gen.Person]) -> 
     return out
 
 
-def _count_logs(folder: Path, slot: int) -> tuple[Counts, list[Dead]]:
-    counts, dead = Counts(), []
+def _records(folder: Path, slot: int) -> list:
+    """Every record of the slot's current village, each once: an upgrade may leave a record word for word in an older
+    log folder ("Deaths", "Tribe Parental Records") and the newer one, and that is one record (as the checker's
+    deaths_records counts it).  Two alike in ONE folder are two."""
     villages = additions.current_villages(folder, GAME, slot)
+    out, kept = [], Counter()               # kept: how many of each text have been taken, over every folder
+    here: dict[Path, Counter] = {}          # ...and how many this folder has shown so far
     for path in tools.load_checker().log_files(folder):
+        shown = here.setdefault(path.parent, Counter())
         for b in additions.blocks(path):
             if not b.of(slot, GAME, villages) or b.not_kept:
                 continue
-            heathen = additions.is_heathen_record(b)
-            if b.heading.startswith("Arrived"):
-                how = (b.value("How") or "").strip()
-                counts.joined_yours += how in CONVERTED_HOWS
-                counts.arrivals += is_heathen_arrival(how)
-            elif b.heading.startswith("Disappeared"):
-                left = (b.value("What happened") or "").strip() in gen.LEFT_RECORDS
-                counts.came_from_yours += left
-                counts.disappeared += heathen and not left
-            elif heathen and additions.is_birth(b.heading):
-                counts.births += 1
-            elif heathen and b.heading == "Couple formed":
-                counts.couples_formed += 1
-            elif heathen and b.heading.startswith("Death"):
-                counts.deaths += 1
-                cause = (b.value("Cause of death") or "").strip()
-                dead.append(Dead(b.value("Name") or "(no name)", b.int_value("Age at death"),
-                                 "" if cause.startswith("(") else cause))
+            text = "\n".join(line.rstrip() for line in b.lines)
+            shown[text] += 1
+            if shown[text] > kept[text]:
+                kept[text] += 1
+                out.append(b)
+    return out
+
+
+def _count_logs(folder: Path, slot: int) -> tuple[Counts, list[Dead]]:
+    counts, dead = Counts(), []
+    for b in _records(folder, slot):
+        heathen = additions.is_heathen_record(b)
+        if b.heading.startswith("Arrived"):
+            how = (b.value("How") or "").strip()
+            counts.joined_yours += how in CONVERTED_HOWS
+            counts.arrivals += is_heathen_arrival(how)
+        elif b.heading.startswith("Disappeared"):
+            left = (b.value("What happened") or "").strip() in gen.LEFT_RECORDS
+            counts.came_from_yours += left
+            counts.disappeared += heathen and not left
+        elif heathen and additions.is_birth(b.heading):
+            counts.births += 1
+        elif heathen and b.heading == "Couple formed":
+            counts.couples_formed += 1
+        elif heathen and b.heading.startswith("Death"):
+            counts.deaths += 1
+            cause = (b.value("Cause of death") or "").strip()
+            dead.append(Dead(b.value("Name") or "(no name)", b.int_value("Age at death"),
+                             "" if cause.startswith("(") else cause))
     return counts, dead
 
 

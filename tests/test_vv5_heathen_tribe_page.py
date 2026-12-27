@@ -173,6 +173,22 @@ class WhatHappened(Camp):
                 self.assertIn("Olda, died at 65, Old age\n", text)
                 self.assertNotIn("Ourdead", text)
 
+    def test_a_record_kept_in_an_older_folder_too_counts_once(self) -> None:
+        """Codex, PR #1066: an upgrade may keep the same records in both folder names."""
+        v, _at, h, _ = self.camp()
+        dead = marked(death(1, "Olda", 6, 6, age=1300), "  Cause of death: Old age\n" + HEATHEN)
+        births = birth(1, "Kidlo", h[0], h[1], HEATHEN)
+        pair = couple(h[0], h[1])
+        shared = v.folder / "Virtual Villagers Fun Patcher Logs"
+        for path, old in ((v.deaths(dead), "Deaths"), (v.births(births + pair + pair), "Tribe Parental Records")):
+            copy = shared / old / path.name.replace("Births and Conceptions Log", "Parentage Log")
+            copy.parent.mkdir(parents=True)
+            copy.write_bytes(path.read_bytes())
+        tribe = page.load(v.folder, 1)
+        self.assertEqual((tribe.counts.deaths, tribe.counts.births, tribe.counts.couples_formed), (1, 1, 2),
+                         "two alike in one folder stay two")
+        self.assertEqual([d.name for d in tribe.dead], ["Olda"])
+
     def test_another_villages_records_in_the_slot_are_not_counted(self) -> None:
         v, _at, h, _ = self.camp()
         path = v.births(birth(1, "Kidlo", h[0], h[1], HEATHEN))
