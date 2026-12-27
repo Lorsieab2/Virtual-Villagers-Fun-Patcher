@@ -33,6 +33,7 @@ import vv_corrupt_skills
 import vv_golden_child_revive
 import vv5_heathen_ages
 import vv5_heathen_top_up
+import vv5_heathen_tribe_window
 import vv5_heathen_puzzles
 import vv_graves
 import vv_history_revision
@@ -358,7 +359,9 @@ PICTURE_HD_NOT_DOWNLOADED = "(art not downloaded)"
 PICTURE_HD_MISSING = ("The HD art for this game is not downloaded, so a patch leaves HD Graphics off for it (the game "
                       "shows its own picture, with the AI 4K Filter if it is ticked). To use HD Graphics, download "
                       "{zip} from the patcher's release page on GitHub, extract it into this patcher's folder (the "
-                      "folder with \"Launch Virtual Villagers Fun Patcher.bat\"), and open the patcher again.")
+                      "folder with \"Launch Virtual Villagers Fun Patcher.bat\"), and open the patcher again. Keep the "
+                      "ZIP's folders as they are, so the art ends up in {folder} here; do not put it in the game's "
+                      "folder.")
 
 
 def picture_hd_missing_scales(game: str) -> list[int]:
@@ -371,7 +374,8 @@ def picture_hd_missing_text(game: str) -> str:
     zips = sorted({sharp_picture_hd_art_zip(game, scale) for scale in picture_hd_missing_scales(game)})
     if not zips:
         return ""
-    return gui_text(PICTURE_HD_MISSING).replace("{zip}", " and ".join(f"\"{name}\"" for name in zips))
+    return gui_text(PICTURE_HD_MISSING).replace("{zip}", " and ".join(f"\"{name}\"" for name in zips)) \
+        .replace("{folder}", f"\"assets\\hd_art\\{game}\"")
 
 
 def saved_picture_hd(data: dict) -> dict[str, int]:
@@ -3901,6 +3905,13 @@ class App(tk.Tk):
             command=lambda: vv_skin_tones_window.open_skin_tones(self, None),
         ).pack(side="left", padx=(8, 0))
         self._help_button(stew_tools, "skin_tones_everyone").pack(side="left", padx=(2, 0))
+        # Heathen Tribe (the owner, 2026-12-27): New Believers' Heathen camp on a page of its own, reading only.
+        ttk.Button(
+            stew_tools,
+            text="Heathen Tribe...",
+            command=lambda: vv5_heathen_tribe_window.open_heathen_tribe(self, None),
+        ).pack(side="left", padx=(8, 0))
+        self._help_button(stew_tools, "heathen_tribe").pack(side="left", padx=(2, 0))
         # The Custom Island Event Library sits under each game's "More Island Events and Creator" row (the owner,
         # 2026-11-16).
         slot_tools = ttk.Frame(box)

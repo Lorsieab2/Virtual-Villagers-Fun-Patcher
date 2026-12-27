@@ -418,6 +418,100 @@ class WindowSwitchTests(unittest.TestCase):
         self.assertEqual(fallback.read_bytes(), b"played while the folder was away")
         self.assertIsNone(sf.read_choice(self.exe).root)
 
+    def test_a_newer_save_in_documents_is_not_hidden_by_another_village_played_later(self) -> None:
+        # The Virtual Families patchers' finding (2026-12-27): the newest file of each WHOLE folder was compared.
+        self.assertTrue(self.window.change(None, self.exe, str(self.root), lambda root: None))
+        name = "Virtual Villagers - Modded"
+        used, documents = self.root / "LDW" / name, self.documents / "LDW" / name
+        base = (used / "Virtual Villagers0.ldw").stat().st_mtime
+        (documents / "Virtual Villagers0.ldw").write_bytes(b"played while the folder was away")
+        os.utime(documents / "Virtual Villagers0.ldw", (base + 60, base + 60))
+        (used / "Virtual Villagers3.ldw").write_bytes(b"another village, played later")
+        os.utime(used / "Virtual Villagers3.ldw", (base + 600, base + 600))
+        (documents / "Virtual Villagers3.ldw").write_bytes(b"that village before")
+        os.utime(documents / "Virtual Villagers3.ldw", (base - 600, base - 600))
+        found = sf.newer_fallback_saves(used, documents)
+        self.assertEqual((found.files, found.mixed), ((Path("Virtual Villagers0.ldw"),), True))
+        other = Path(self.temp.name) / "Other"
+        with mock.patch.object(self.window.messagebox, "askyesno", return_value=False) as asked:
+            self.assertFalse(self.window.change(None, self.exe, str(other), lambda root: None))
+        self.assertIn("Virtual Villagers0.ldw", asked.call_args[0][1])
+        self.assertFalse((other / "LDW").exists())
+        self.assertEqual(sf.read_choice(self.exe).root, self.root)
+        with mock.patch.object(self.window.messagebox, "askyesno", return_value=True):
+            self.assertTrue(self.window.change(None, self.exe, str(other), lambda root: None))
+        self.assertEqual((documents / "Virtual Villagers0.ldw").read_bytes(), b"played while the folder was away")
+
+    def test_a_village_started_in_the_folder_in_use_makes_it_mixed(self) -> None:
+        # Codex, PR #1067: it has no namesake in Documents, so nothing said that Documents lacks it.
+        self.assertTrue(self.window.change(None, self.exe, str(self.root), lambda root: None))
+        name = "Virtual Villagers - Modded"
+        used, documents = self.root / "LDW" / name, self.documents / "LDW" / name
+        now = used.stat().st_mtime
+        (documents / "Virtual Villagers0.ldw").write_bytes(b"played while the folder was away")
+        os.utime(documents / "Virtual Villagers0.ldw", (now + 60, now + 60))
+        self.assertFalse(sf.newer_fallback_saves(used, documents).mixed)
+        started = used / "Virtual Villagers4.ldw"
+        started.write_bytes(b"a village started here")
+        os.utime(started, (now - 90000, now - 90000))
+        self.assertFalse(sf.newer_fallback_saves(used, documents).mixed, "copied in with the switch: not newer")
+        os.utime(started, (now + 30, now + 30))
+        found = sf.newer_fallback_saves(used, documents)
+        self.assertEqual((found.files, found.mixed), ((Path("Virtual Villagers0.ldw"),), True))
+        with mock.patch.object(self.window.messagebox, "askyesno", return_value=False) as asked:
+            self.assertFalse(self.window.change(None, self.exe, str(Path(self.temp.name) / "Other"),
+                                                lambda root: None))
+        asked.assert_called_once()
+
+    def test_files_only_in_documents_count_only_when_written_after_the_switch(self) -> None:
+        self.assertTrue(self.window.change(None, self.exe, str(self.root), lambda root: None))
+        name = "Virtual Villagers - Modded"
+        used, documents = self.root / "LDW" / name, self.documents / "LDW" / name
+        extra = documents / "Virtual Villagers4.ldw"
+        extra.write_bytes(b"x")
+        now = used.stat().st_mtime
+        os.utime(extra, (now - 90000, now - 90000))
+        old = [os.utime(p, (now - 80000, now - 80000)) for p in used.rglob("*") if p.is_file()]
+        self.assertTrue(old)
+        for p in documents.rglob("*"):
+            if p.is_file() and p != extra:
+                os.utime(p, (now - 80000, now - 80000))
+        self.assertIsNone(sf.newer_fallback_saves(used, documents), "older: removed from the folder in use since")
+        os.utime(extra, (now + 60, now + 60))
+        found = sf.newer_fallback_saves(used, documents)
+        self.assertEqual((found.files, found.mixed), ((Path("Virtual Villagers4.ldw"),), False))
+
+    def test_files_deeper_than_windows_short_limit_are_compared(self) -> None:
+        # Codex, PR #1067: with long paths off in Windows, a plain open() of such a path fails.
+        base = Path(self.temp.name)
+        deep = Path(*["a deep folder of the patcher's logs"] * 8, "log.txt")
+        seen = []
+        real = sf._digest
+        for name in ("One", "Two"):
+            path = sf.patcher_files.long_path(base / name / deep)
+            path.parent.mkdir(parents=True)
+            path.write_bytes(b"same")
+        self.addCleanup(__import__("shutil").rmtree, str(sf.patcher_files.long_path(base / "One")), True)
+        self.addCleanup(__import__("shutil").rmtree, str(sf.patcher_files.long_path(base / "Two")), True)
+        os.utime(sf.patcher_files.long_path(base / "Two" / deep), (1, 1))
+        with mock.patch.object(sf, "_digest", side_effect=lambda path: (seen.append(str(path)), real(path))[1]):
+            self.assertIsNone(sf.newer_fallback_saves(base / "Two", base / "One"), "the same bytes")
+        self.assertEqual(len(seen), 2)
+        self.assertTrue(all(path.startswith("\\\\?\\") for path in seen), seen)
+
+    def test_a_locked_file_stops_the_switch_with_a_message(self) -> None:
+        there = self.root / "LDW" / "Virtual Villagers - Modded" / "Virtual Villagers0.ldw"
+        there.parent.mkdir(parents=True)
+        there.write_bytes(b"already here")
+
+        def locked(path):
+            raise PermissionError(13, "The process cannot access the file", str(path))
+        with mock.patch.object(sf, "_digest", side_effect=locked):
+            self.assertFalse(self.window.change(None, self.exe, str(self.root), lambda root: None))
+        self.assertIn("could not be read", self.window.messagebox.showerror.call_args[0][1])
+        self.assertFalse(self.choice().exists())
+        self.assertEqual(there.read_bytes(), b"already here")
+
     def test_a_running_game_switches_nothing(self) -> None:
         with mock.patch.object(self.window, "game_running", return_value=True):
             self.assertFalse(self.window.change(None, self.exe, str(self.root), lambda root: None))

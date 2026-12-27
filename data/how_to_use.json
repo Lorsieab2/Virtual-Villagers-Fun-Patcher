@@ -2101,6 +2101,17 @@
         "Changes show in red. Nothing is saved until Apply: the game must be closed, the save folder is backed up first, and each change is written to the Births and Conceptions log."
       ]
     },
+    "heathen_tribe": {
+      "title": "Heathen Tribe",
+      "guide": [
+        "Shows how the Heathens of a New Believers village are doing, on a page of their own.",
+        "Choose the save folder and the tribe. The page lists the tribe's size, eldest, couples, skill masters and generations, and everyone living at the camp with their parents.",
+        "It also counts the births, new arrivals, couples and deaths in the patcher's logs, and who left for your tribe or came from it.",
+        "Most of it needs the Heathen Tribe Expansion and Evolution patch in the game. Without it the Heathens never age, pair or have children.",
+        "Heathens are never counted in your Village Statistics. This page only reads your save and logs, and changes nothing.",
+        "Refresh reads the village again after the game has saved."
+      ]
+    },
     "custom_island_event_library": {
       "title": "Custom Island Event Library",
       "guide": [

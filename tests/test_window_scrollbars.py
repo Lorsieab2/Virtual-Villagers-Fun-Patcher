@@ -27,7 +27,8 @@ SRC = ROOT / "src"
 HELPER = "scrollable_frame"
 HELPER_MODULE = "vv_tree_editor_tools.py"
 WINDOW_MODULES = ["vv_fun_patcher_gui.py", "vv_genealogy_window.py", "vv_game_mechanics_window.py",
-                  "vv_stew_recipes_window.py", "vv_cie_library_window.py", "vv_skin_tones_window.py", HELPER_MODULE]
+                  "vv_stew_recipes_window.py", "vv_cie_library_window.py", "vv_skin_tones_window.py",
+                  "vv5_heathen_tribe_window.py", HELPER_MODULE]
 NO_TK = 3
 
 # file::enclosing function (Class.method, nested as outer.inner), or file::ClassName for a
@@ -62,6 +63,9 @@ EXEMPT = {
     "vv_stew_recipes_window.py::open_stew_recipes":
         "resizable: the intro and Close keep their height, each tab's page is a Text box with both bars that "
         "takes the rest, and a minimum size keeps them on screen (tests/test_stew_recipes.py builds it)",
+    "vv5_heathen_tribe_window.py::show_page":
+        "resizable: the note and the buttons keep their height, the page is a Text box with both bars that takes the "
+        "rest, and a minimum size keeps them on screen (tests/test_vv5_heathen_tribe_page.py builds it)",
     "vv_skin_tones_window.py::SkinTonesWindow.__init__":
         "resizable, never a tall page: the people are a Treeview with its own scroll bars both ways, the controls "
         "around it keep their height, and a minimum size keeps them on screen (tests/test_skin_tones_window.py)",

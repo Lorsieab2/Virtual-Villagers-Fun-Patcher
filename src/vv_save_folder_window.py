@@ -42,6 +42,8 @@ def label(english: str) -> str:
             return shown
     return english
 
+NEWER_SHOWN = 10        # newer files in Documents named in the question
+
 
 def known_roots(documents: Path | None) -> list[Path]:
     """Documents and every save root the player picked: where earlier Save Folder Backups of a copy may be."""
@@ -131,13 +133,33 @@ def change(app, exe: Path, root: str | None, remember: Callable[[Path], None]) -
         fallback = (sf.newer_fallback_saves(old_folder, documents_folder)
                     if documents_folder is not None
                     and os.path.normcase(str(new_folder)) != os.path.normcase(str(documents_folder)) else None)
-        if fallback is not None:
+        if fallback is not None and fallback.mixed:
+            shown = [str(relative) for relative in fallback.files[:NEWER_SHOWN]]
+            if len(fallback.files) > NEWER_SHOWN:
+                shown.append(f"...and {len(fallback.files) - NEWER_SHOWN} more")
+            one = len(fallback.files) == 1
+            go = messagebox.askyesno(
+                TITLE,
+                f"While {old_folder.parent.parent} could not be used, the game saved this copy in Documents instead. "
+                f"{len(fallback.files)} file{'' if one else 's'} in {documents_folder} {'is' if one else 'are'} newer "
+                f"than in {old_folder}, but other files are newer in {old_folder}, so neither folder has the newest "
+                "of everything:\n\n" + "\n".join(shown) + "\n\n"
+                f"Switch anyway? Only the files in {old_folder} are copied. The newer ones above stay in Documents, "
+                f"untouched. To keep one of them, answer No and copy it into {old_folder} yourself first.",
+                icon="warning", default="no", parent=app)
+            sf.switch_log(exe, [f"Switch to {new_folder} {'goes on' if go else 'cancelled'}: these files in "
+                                f"{documents_folder} are newer than in {old_folder} and stay there: "
+                                + "; ".join(map(str, fallback.files))])
+            if not go:
+                return False
+        elif fallback is not None:
             sf.switch_log(exe, [f"Switch to {new_folder} refused: {documents_folder} holds files newer than "
-                                f"{old_folder} (newest {fallback}), saved while the chosen folder could not be used."])
+                                f"{old_folder} (newest {fallback.newest}), saved while the chosen folder could not be "
+                                "used."])
             messagebox.showerror(
                 TITLE,
                 f"While {old_folder.parent.parent} could not be used, the game saved this copy in Documents "
-                f"instead. Those saves ({documents_folder}, newest {fallback}) are newer than the ones in "
+                f"instead. Those saves ({documents_folder}, newest {fallback.newest}) are newer than the ones in "
                 f"{old_folder}, so switching now would leave them behind.\n\nFirst choose Use Default (Documents) "
                 "and answer No to keep the newer files already in Documents; then choose the new folder.",
                 parent=app)

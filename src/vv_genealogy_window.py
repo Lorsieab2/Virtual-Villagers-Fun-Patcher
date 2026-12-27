@@ -502,22 +502,25 @@ LOOK = "look:"                          # a Portrait text tag drawing the words 
 # Picking a village
 # ---------------------------------------------------------------------------
 
-def pick_village(app, build, title: str, intro: str, go_text: str, on_go, ask_game_folder: bool) -> None:
+def pick_village(app, build, title: str, intro: str, go_text: str, on_go, ask_game_folder: bool,
+                 only_game: int | None = None) -> None:
     """A game, its save folder and a tribe (and, for the tree, the game folder the heads come
-    from), then on_go(dialog, folder, game number, slot info, game title, images or None)."""
+    from), then on_go(dialog, folder, game number, slot info, game title, images or None).
+    `only_game`: a tool of one game offers that game alone."""
     documents = vv_save_backup.documents_folder()
     if documents is None:
         messagebox.showerror(title, "Windows did not report where your Documents folder is, so the "
                                     "save folders cannot be found.", parent=app)
         return
-    titles = [item.title for item in app.builds]
+    titles = [item.title for item in app.builds
+              if only_game is None or vv_tribe_rename.game_for_title(item.title).number == only_game]
     dialog = tk.Toplevel(app)
     dialog.title(title)
     dialog.transient(app)
     frame = scrollable_frame(dialog, padding=16)
     ttk.Label(frame, text=intro, wraplength=560, justify="left").grid(row=0, column=0, columnspan=3,
                                                                        sticky="w", pady=(0, 10))
-    game_var = tk.StringVar(value=build.title if build is not None else titles[0])
+    game_var = tk.StringVar(value=build.title if build is not None and build.title in titles else titles[0])
     folder_var = tk.StringVar()
     images_var = tk.StringVar()
     problem_var = tk.StringVar()
