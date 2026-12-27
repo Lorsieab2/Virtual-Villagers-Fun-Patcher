@@ -8,6 +8,7 @@ import tkinter as tk
 import unicodedata
 from tkinter import colorchooser, ttk
 
+import scroll_both
 import vv_picture_image as pi
 import vv_pictures_text as text
 from vv_scrollbars import horizontal_bar
@@ -145,7 +146,7 @@ class TextTab:
         box = ttk.Frame(left)
         box.pack(fill="both", expand=True, pady=(8, 0))
         self.text_box = tk.Text(box, height=7, width=60, wrap="none", undo=True, font=("Segoe UI", 11))
-        scroll = ttk.Scrollbar(box, orient="vertical", command=self.text_box.yview)
+        scroll = scroll_both.AlwaysScrollbar(box, orient="vertical", command=self.text_box.yview)
         self.text_box.configure(yscrollcommand=scroll.set)
         scroll.pack(side="right", fill="y")
         self.text_box.pack(side="left", fill="both", expand=True)
@@ -175,12 +176,7 @@ class TextTab:
         holder.pack(fill="both", expand=True, pady=(6, 0))
         self.canvas = tk.Canvas(holder, width=PREVIEW_W, height=PREVIEW_H, highlightthickness=1,
                                 highlightbackground="#c0c0c0", background=BACKGROUNDS["Dark"])
-        xs = ttk.Scrollbar(holder, orient="horizontal", command=self.canvas.xview)
-        ys = ttk.Scrollbar(holder, orient="vertical", command=self.canvas.yview)
-        self.canvas.configure(xscrollcommand=xs.set, yscrollcommand=ys.set)
-        self.canvas.grid(row=0, column=0, sticky="nsew")
-        ys.grid(row=0, column=1, sticky="ns")
-        xs.grid(row=1, column=0, sticky="ew")
+        scroll_both.bars(self.canvas, holder)  # both bars, always shown (the owner, 2026-12-12)
         self.info = ttk.Label(right, text="", wraplength=PREVIEW_W, justify="left")
         self.info.pack(anchor="w", pady=(6, 0))
         legend = ttk.Frame(right)
@@ -432,8 +428,8 @@ class CharacterPicker:
         w.title("Insert character")
         w.transient(tab.window)
         w.bind("<Escape>", lambda _e: w.destroy())
-        outer = ttk.Frame(w, padding=10)
-        outer.pack(fill="both", expand=True)
+        # Both scroll bars always shown, the content scrolling both ways once the window is smaller than it.
+        outer = scroll_both.scroll_window(w, padding=10)
         search = ttk.Frame(outer)
         search.pack(fill="x")
         ttk.Label(search, text="Search (a name like \"e acute\", \"smiling face\", or a code like U+00E9):").pack(anchor="w")
@@ -445,7 +441,7 @@ class CharacterPicker:
         lists = ttk.Frame(outer)
         lists.pack(fill="both", expand=True, pady=(6, 0))
         self.results = tk.Listbox(lists, height=10, width=70, font=("Segoe UI", 11))
-        scroll = ttk.Scrollbar(lists, orient="vertical", command=self.results.yview)
+        scroll = scroll_both.AlwaysScrollbar(lists, orient="vertical", command=self.results.yview)
         self.results.configure(yscrollcommand=scroll.set)
         scroll.pack(side="right", fill="y")
         self.results.pack(side="left", fill="both", expand=True)

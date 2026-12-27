@@ -983,8 +983,8 @@ stay as recorded.
   other change. Text written with the plain word "mother" stays as written (an owner's sentence is never rewritten).
 - **Any sex carries** (the owner, 2026-11-26: "Remove it, any sex"; the born-female rule of 2026-11-15 is gone): a
   nursing_parent role, and the role a baby_lost effect names, cast a villager of any sex; a pregnant / nursing
-  effect makes a carrier of any sex (18 or more, not expecting). `any_birth_sex` (flags bit 0) and the procedural
-  slot flag bit 5 are still read and written, so old files load unchanged, but no longer change anything. No
+  effect makes a carrier of any sex (18 or more, not expecting). `any_birth_sex` (flags bit 0) is still read and
+  written, so old files load unchanged, but no longer changes anything. No
   companion blocks the game's own conceptions for any sex.
 - **A cross-sex body look** keeping the sex field is section 31 (code 23): the gender presentation.
 
@@ -1517,9 +1517,7 @@ Every added event's every ending is tagged (the owner, 2026-11-20: "add tags to 
 rule as code (`src/vv_solidarity_endings.py`: the effects first, then the words of the village as a whole): the
 collection's (`solidarity_tags.json`, with the reviewed judgement calls in `solidarity_review.json` and the Living
 Culture drafts' own `[Solidarity: ...]` tags), the Living Event Engine's (`data/living_events/solidarity_tags.json`:
-each outcome archetype and MC outcome, written on every variant's ending), the procedural pieces' (an outcome piece's
-flags bits 3-4, the same codes, which the Story companion writes into the composed page's node flags bits 2-3), the
-Custom Island Event Library's two examples (`data/cie_graphs`), and More Island Events' own endings (its DLL calls
+each outcome archetype and MC outcome, written on every variant's ending), the Custom Island Event Library's two examples (`data/cie_graphs`), and More Island Events' own endings (its DLL calls
 `VvfpVillageScoreTag` once with each ending's effects, only when the companion is loaded).
 `tests/test_solidarity_added_events.py` fails on any untagged shipped ending.
 
@@ -1593,8 +1591,7 @@ villagers and life happens to them too."
   also go in any event. They can be only heathens, only believers, a mix of both, outsiders etc all the
   combinations"); SAME-FACTION -> "kin"; ALREADY (an Isolan's `heathen_ok` role) and an event with no villager role
   unchanged: 4,307 events, 7,185 "allowed" roles and 295 "kin" ones.  The Living Event Engine's variants
-  (`src/vv_living_mixer.py with_heathens`) and the procedural compositions (`story_procedural.inc`,
-  `vv_procedural.py role_json`; not a conversion role) are "allowed" too.  More Island Events: the table
+  (`src/vv_living_mixer.py with_heathens`) are "allowed" too.  More Island Events: the table
   `ADV_HEATHEN_ROLES` (native/vvfp_more_island_events/adv_core.inc): The Aspiring Adventurer's adventurer and friend;
   it asks Story / Cheat Upgrades' `VvfpStoryHeathensRow`.
 - **"kin" (byte 13 bits 5 and 3, `0x28`):** as "allowed", and the role and its family are one faction -- the role its

@@ -200,11 +200,17 @@ class ReleasesLinkTests(unittest.TestCase):
                "vv_move_slot",
                # Delete Player Slot (the owner, 2026-11-23), its Delete choice.
                "vv_delete_slot",
+               # The Recycle Bin call every delete shares, paths too long for it refused (standard library only).
+               "vv_recycle",
                # Backups (the owner, 2026-11-09): each backup's vital statistics and its window.
                "vv_backup_details", "vv_backup_details_window",
                "vv_vv2_totems", "vv_vv2_totem_store", "vv_tool_fonts",
                # The horizontal scroll bars every window's scrolling areas share (the owner, 2026-11-11).
                "vv_scrollbars",
+               # Both scroll bars, always shown, on every window (the owner, 2026-12-12; tkinter only).
+               "scroll_both",
+               # A worker thread's queue, read on the window's own thread: workers never call Tk (tkinter only).
+               "vv_tk_inbox",
                # Village Solidarity's numbers (the owner, 2026-11-17): the GUI reads its slider's strength from it.
                "vv_village_scores",
                # Village Solidarity and the games' own island events (the owner, 2026-11-20): the tag table.
@@ -272,7 +278,9 @@ class ReleasesLinkTests(unittest.TestCase):
                # The Picture tab's live preview scene (the owner, 2026-12-09).
                "vv_picture_preview",
                # The patcher's window and taskbar icon, the chosen game's own (the owner, 2026-12-09).
-               "vv_patcher_icon"}
+               "vv_patcher_icon",
+               # Custom Save Folder (the owner, 2026-12-11): the copy's save folder and its window.
+               "vv_save_folder", "vv_save_folder_window"}
         # The picture kit (src/picture_kit, a package copied from the Fish & Plant Tycoon Fix Patcher; its shipped
         # files are listed in build_release.py as src/picture_kit/...; numpy is optional and only tried there).
         allowed = set(sys.stdlib_module_names) | own | {"picture_kit"}
@@ -287,7 +295,9 @@ class ReleasesLinkTests(unittest.TestCase):
         for module, may_import in (
             # Its game-speed changes replay each game's own speed routine (vv_save_clock), which
             # imports nothing of the patcher's.
-            ("vv_save_backup", {"vv_save_clock", "vv3_second_faction", "vv_long_paths"}),
+            ("vv_save_backup", {"vv_save_clock", "vv3_second_faction", "vv_long_paths",
+                                "vv_save_folder",    # the copy's save folder, the one resolver (Custom Save Folder, the owner, 2026-12-11)
+                                "vv_save_layout"}),  # the log folders a player may move (moved logs; standard library only)
             ("vv_save_clock", set()),
             # Copy Player Slot: Rename Tribe's slot reading and name rule, Back Up Saves, the per-save layout;
             # function-level: the villagers as Last Names reads them, the refuse-if-running helper, the
@@ -297,11 +307,14 @@ class ReleasesLinkTests(unittest.TestCase):
                               "vv_genealogy_window"}),   # a copied tree named as the Family Tree Maker names it
             # Its window: the copy, the slot reading, and the GUI's grab and scrolled page (function-level).
             ("vv_copy_slot_window", {"vv_copy_slot", "vv_delete_slot", "vv_move_slot", "vv_save_backup",
-                                     "vv_tribe_rename", "vv_fun_patcher_gui", "vv_tree_editor_tools"}),
-            # Delete Player Slot: Move's discovery, the repair copies' index, Back Up Saves; function-level: the
-            # Recycle Bin call it shares with the translations.
+                                     "vv_tribe_rename", "vv_fun_patcher_gui", "vv_tree_editor_tools",
+                                     "vv_recycle"}),   # the Delete result's paths too long for the Recycle Bin
+            # Delete Player Slot: Move's discovery, the repair copies' index, Back Up Saves, and the Recycle Bin
+            # call it shares with the translations and the Custom Island Event Library.
             ("vv_delete_slot", {"vv_copy_slot", "vv_long_paths", "vv_move_slot", "vv_repair_copies", "vv_save_backup",
-                                "vv_tribe_rename", "vv_translations"}),
+                                "vv_tribe_rename", "vv_recycle"}),
+            # The Recycle Bin call: the standard library only, so every delete may import it.
+            ("vv_recycle", set()),
             # Move Player Slot: Copy Player Slot's transforms, Back Up Saves, the per-save layout; function-
             # level: the villagers as Last Names reads them, the Repairs log, the shared words boundaries, the
             # Family Tree Maker's tree name.
@@ -311,7 +324,10 @@ class ReleasesLinkTests(unittest.TestCase):
                               "vv_last_names", "vv_log_tools", "vv_move_to_save_folders", "vv_genealogy_window"}),
             # The patcher's data that names the village moves with a rename (function-level imports):
             # the answered questions' decisions, and The Lost Children's ElderTotems.dat.
-            ("vv_tribe_rename", {"vv_save_backup", "vv_log_additions", "vv_log_decisions", "vv_vv2_totem_store", "vv_long_names"}),
+            # ...and the one link test (vv_recycle.is_link), so a log note is never written through a junction.
+            # ...and each log once, by its real path (vv_long_paths.unique_by_real), when two log folders are one.
+            ("vv_tribe_rename", {"vv_save_backup", "vv_log_additions", "vv_log_decisions", "vv_vv2_totem_store", "vv_long_names",
+                                 "vv_recycle", "vv_long_paths"}),
             ("vv_log_tools", {"vv_save_backup", "vv_log_additions", "vv_last_names", "vv_genealogy",
                               "vv_cut_names", "vv_save_layout", "vv_log_decisions",
                               "vv_repair_copies",      # the copies kept before repairs: short names, an index
@@ -395,9 +411,9 @@ class ReleasesLinkTests(unittest.TestCase):
                                   # records the logs never had that the logs prove (2026-12-06)
                                   "vv_log_retro_records"}),
             # Records written into another save's log (2026-10-31): the logs and every slot's village as Repair
-            # reads them (function-level imports).
+            # reads them (function-level imports); each log once, by its real path (vv_long_paths.unique_by_real).
             ("vv_misfiled_records", {"vv_log_additions", "vv_save_layout", "vv_reconcile",
-                                     "vv_answered_questions"}),
+                                     "vv_answered_questions", "vv_long_paths"}),
             # The always-on read-only reconciliation of records, logs and files (the owner, 2026-10-11), and
             # the pickers' background run of it.
             ("vv_reconcile", {"vv_save_layout", "vv_long_paths", "vv_repair_copies", "vv_log_tools", "vv_last_names", "vv_lost_titles",
@@ -421,7 +437,8 @@ class ReleasesLinkTests(unittest.TestCase):
                                "vv_startup_questions",
                                "vv_log_decisions",     # its renames kept for the answers (v1.35.80)
                                "vv_titles_file",       # two villagers of one title identity, told apart by the looks it keeps (v1.35.72)
-                               "vv1_parents_restore"}),  # A New Home's parents file's departed list (v1.35.79)
+                               "vv1_parents_restore",  # A New Home's parents file's departed list (v1.35.79)
+                               "vv_long_paths"}),      # the Repairs logs walked without entering a junction
             # The queue of questions the patcher asks when it opens (the owner, v1.35.66).
             ("vv_startup_questions", set()),
             ("patcher_files", set()),
@@ -486,7 +503,8 @@ class ReleasesLinkTests(unittest.TestCase):
                                     "vv_vv2_totems",
                                     # the tribe's name binds a file of a village with no villager left
                                     # (function-level, as vv_corrupt_skills's)
-                                    "vv_tribe_rename"}),
+                                    "vv_tribe_rename",
+                                    "vv_save_folder"}),  # the copy's save folder, the one resolver (Custom Save Folder, the owner, 2026-12-11)
             ("vv_family_tree", {"vv_genealogy", "vv_log_tools", "vv_gdiplus", "vv_save_layout", "vv_line_colours",
                                 # each skin tone's head sheet name (function-level, 2026-12-03)
                                 "vv_skin_tone_art"}),
@@ -517,10 +535,12 @@ class ReleasesLinkTests(unittest.TestCase):
             # The save folder's folder and file names, old and new (the owner, 2026-10-09).
             ("vv_save_layout", set()),
             # Paths of any length (the owner, 2026-11-20), and the copies kept before repairs.
-            ("vv_long_paths", {"patcher_files"}),
+            # ...and the one link test, vv_recycle.is_link (standard library only), so no walk enters a junction.
+            ("vv_long_paths", {"patcher_files", "vv_recycle"}),
             ("vv_repair_copies", {"vv_long_paths", "vv_save_layout"}),
             # Game Mechanics: the slot's save named as every repair tool names it (function-level), and its window.
             ("vv_game_mechanics", {"vv_tribe_rename",
+                                   "vv_save_folder",  # the copy's save folder, the one resolver (Custom Save Folder, the owner, 2026-12-11)
                                    "vv_game_mechanics_tech_time",  # 0.1-10x Tech Cost: the multiplier read from the exe (function-level)
                                    "vv_last_names",    # the villagers, as Last Names reads them (function-level)
                                    "vv_game_mechanics_counts",  # the Village counts group (function-level)
@@ -549,7 +569,8 @@ class ReleasesLinkTests(unittest.TestCase):
             *((f"vv_assets_vv{n}", {"vv_picture_image", "vv_pictures_assets"}) for n in range(1, 6)),
             # ...and the Skin Tones file's kept tones (vv_skin_tones).
             ("vv_pictures_common", {"vv_picture_image", "vv_log_tools", "vv_save_backup", "vv_save_layout",
-                                    "vv_skin_tones"}),
+                                    "vv_skin_tones",
+                                    "vv_save_folder"}),  # the copy's save folder, the one resolver (Custom Save Folder, the owner, 2026-12-11)
             # ...and every item a villager can carry, named (vv_pictures_carried).
             ("vv_pictures_carried", {"vv_picture_image"}),
             *((f"vv_pictures_vv{n}", {"vv_picture_image", "vv_pictures_common", "vv_pictures_carried",
@@ -588,7 +609,9 @@ class ReleasesLinkTests(unittest.TestCase):
                                        # More Children Behaviors' lines.
                                        "vv_game_mechanics_children_play",
                                        # Village Solidarity's lines.
-                                       "vv_game_mechanics_solidarity"}),
+                                       "vv_game_mechanics_solidarity",
+                                       # Adjustable Max Divine Energy's slider file, beside the game.
+                                       "patcher_files"}),
             # More Children Behaviors: the page's words only.
             ("vv_game_mechanics_children_play", {"vv_game_mechanics"}),
             # Village Solidarity: the page's words and the slider's numbers.
@@ -679,12 +702,14 @@ class ReleasesLinkTests(unittest.TestCase):
             with self.subTest(module=module):
                 # Every reader of the games' own text bytes reads them the one way (v1.35.87): Windows-1252,
                 # every byte kept.  vv_game_text imports only the standard library.  Any window may use the
-                # shared horizontal scroll bars (vv_scrollbars, tkinter only; the owner, 2026-11-11).  Any tool that
+                # shared horizontal scroll bars (vv_scrollbars, tkinter only; the owner, 2026-11-11) and the shared
+                # always-on bars (scroll_both, tkinter only; the owner, 2026-12-12).  Any tool that
                 # matches villagers may read the save's Sex Changes log (vv_sex_changes, the save layout only).
                 # Any log reader may skip the records the saved village never held (vv_not_kept, no imports).
+                # Any window may hand a worker thread's results to its own thread (vv_tk_inbox, tkinter only).
                 self.assertEqual(imported - set(sys.stdlib_module_names) - may_import
-                                 - {"vv_game_text", "vv_unicode18", "vv_scrollbars", "vv_sex_changes",
-                                    "vv_not_kept"},
+                                 - {"vv_game_text", "vv_unicode18", "vv_scrollbars", "scroll_both", "vv_sex_changes",
+                                    "vv_not_kept", "vv_tk_inbox"},
                                  set())
         tree = ast.parse((ROOT / "src" / "vv_game_text.py").read_text(encoding="utf-8"))
         own_imports = {alias.name.split(".")[0] for node in ast.walk(tree) if isinstance(node, ast.Import)
@@ -700,6 +725,12 @@ class ReleasesLinkTests(unittest.TestCase):
                         if isinstance(node, ast.ImportFrom) and node.module and node.level == 0}
         self.assertEqual(own_imports - set(sys.stdlib_module_names), set())
         tree = ast.parse((ROOT / "src" / "vv_scrollbars.py").read_text(encoding="utf-8"))
+        own_imports = {alias.name.split(".")[0] for node in ast.walk(tree) if isinstance(node, ast.Import)
+                       for alias in node.names}
+        own_imports |= {node.module.split(".")[0] for node in ast.walk(tree)
+                        if isinstance(node, ast.ImportFrom) and node.module and node.level == 0}
+        self.assertEqual(own_imports - set(sys.stdlib_module_names), {"scroll_both"})
+        tree = ast.parse((ROOT / "src" / "scroll_both.py").read_text(encoding="utf-8"))
         own_imports = {alias.name.split(".")[0] for node in ast.walk(tree) if isinstance(node, ast.Import)
                        for alias in node.names}
         own_imports |= {node.module.split(".")[0] for node in ast.walk(tree)

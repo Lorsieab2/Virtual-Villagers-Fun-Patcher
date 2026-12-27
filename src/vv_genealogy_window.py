@@ -21,6 +21,7 @@ from __future__ import annotations
 import json
 import os
 from fractions import Fraction
+import queue
 import re
 from datetime import datetime
 import tempfile
@@ -28,8 +29,9 @@ import threading
 import tkinter as tk
 from pathlib import Path
 from types import SimpleNamespace
-from tkinter import colorchooser, filedialog, font as tkfont, messagebox, simpledialog, ttk
+from tkinter import colorchooser, filedialog, font as tkfont, messagebox, ttk
 
+import scroll_both
 import vv_family_tree as ft
 import vv_gdiplus
 import vv_tool_fonts
@@ -44,6 +46,7 @@ import vv_save_backup
 import vv_tribe_rename
 import vv_villager_info
 import vv_tree_editor_tools
+import vv_tk_inbox
 from vv_tree_editor_tools import BOLD_ROLES, CanvasTools, ScrollingTab, picture_scene, panel_colour, scrollable_frame
 from vv_scrollbars import horizontal_bar, scrolled_listbox
 
@@ -1053,6 +1056,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         self.heathens_hidden = edits.hide_heathens
         self.village = self._shown_village(village)
         self.geometry(self.window.get("geometry", "1400x860"))
+        scroll_both.always_resizable(self)      # the drawing canvas and the tabs scroll both ways themselves
         install_tips(self)
         self._build()
         self._follow_looks()
@@ -1068,7 +1072,10 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         done["closed"] = True
         if "ok" in done and done.get("temp") is not None:     # drawn, but not yet shown
             done["temp"].unlink(missing_ok=True)
-        for name in ("_backdrop_poll", "_write_job", "_backdrop_job"):
+        poll = self.__dict__.pop("_backdrop_poll", None)
+        if poll is not None:                    # the background's Inbox: no more looking for it
+            poll.stop()
+        for name in ("_write_job", "_backdrop_job"):
             job = self.__dict__.pop(name, None)
             if job is not None:
                 try:
@@ -1244,8 +1251,9 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         body.pack(fill="both", expand=True)
         left = ttk.Frame(body)
         self.canvas = tk.Canvas(left, background=OUTSIDE, highlightthickness=0)
-        xs = ttk.Scrollbar(left, orient="horizontal", command=self.canvas.xview)
-        ys = ttk.Scrollbar(left, orient="vertical", command=self.canvas.yview)
+        # Both bars always shown (the owner, 2026-12-12), grayed while the tree fits.
+        xs = scroll_both.AlwaysScrollbar(left, orient="horizontal", command=self.canvas.xview)
+        ys = scroll_both.AlwaysScrollbar(left, orient="vertical", command=self.canvas.yview)
         self.canvas.configure(xscrollcommand=xs.set, yscrollcommand=ys.set)
         self.canvas.grid(row=0, column=0, sticky="nsew")
         ys.grid(row=0, column=1, sticky="ns")
@@ -3229,11 +3237,12 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         box = ttk.Frame(frame)
         box.pack(fill="both", expand=True)
         canvas = tk.Canvas(box, highlightthickness=0, borderwidth=0, height=min(420, 34 * len(changed)), width=520)
-        bar = ttk.Scrollbar(box, orient="vertical", command=canvas.yview)
+        bar = scroll_both.AlwaysScrollbar(box, orient="vertical", command=canvas.yview)
         canvas.configure(yscrollcommand=bar.set)
         bar.pack(side="right", fill="y")
         canvas.pack(side="left", fill="both", expand=True)
-        horizontal_bar(canvas)
+        horizontal_bar(canvas)                  # both bars always shown (the owner, 2026-12-12)
+        scroll_both.always_resizable(window)
         rows = ttk.Frame(canvas)
         canvas.create_window(0, 0, window=rows, anchor="nw")
         rows.bind("<Configure>", lambda _e: canvas.configure(scrollregion=canvas.bbox("all")))
@@ -3866,27 +3875,27 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         self._backdrop_n = number = self.__dict__.get("_backdrop_n", 0) + 1
         temp = Path(tempfile.gettempdir()) / f"vvfp-tree-backdrop-{os.getpid()}-{number}.png"
         plain, z, done = ft.Scene(sc.width, sc.height, item.colour, [item]), self.z, {"temp": temp}
+        drawn: queue.SimpleQueue = queue.SimpleQueue()
 
-        def work() -> None:
+        def work() -> None:                     # the worker: plain values in, the queue out, no Tk
             try:
                 done["ok"] = vv_gdiplus.save_scene(plain, {}, temp, scale=z)
             except (OSError, ValueError):
                 done["ok"] = False
             if done.get("closed"):              # the editor closed meanwhile: nobody will show it
                 temp.unlink(missing_ok=True)
+            drawn.put(("done", done["ok"]))
         self._backdrop_done = done
-        thread = threading.Thread(target=work, name="Family Tree background", daemon=True)
-        thread.start()
-        self._backdrop_ready(thread, done, temp, key)
+        threading.Thread(target=work, name="Family Tree background", daemon=True).start()
+        # Looked at every 30 ms on the window's thread; stopped when the editor is destroyed (see destroy).
+        self._backdrop_poll = vv_tk_inbox.Inbox(
+            self, drawn, lambda _kind, ok: self._backdrop_ready(ok, temp, key), 30).start()
 
-    def _backdrop_ready(self, thread, done: dict, temp: Path, key: tuple) -> None:
-        """The background picture shown once GDI+ has drawn it (unless the background changed again)."""
-        self._backdrop_poll = None
-        if thread.is_alive():
-            self._backdrop_poll = self.after(30, lambda: self._backdrop_ready(thread, done, temp, key))
-            return
+    def _backdrop_ready(self, ok: bool, temp: Path, key: tuple) -> bool:
+        """The background picture shown once GDI+ has drawn it (unless the background changed again).  True:
+        nothing more to look for."""
         try:
-            if done.get("ok") and key == self.backdrop_key:
+            if ok and key == self.backdrop_key:
                 self.photos["backdrop"] = vv_tree_editor_tools.load_photo(self, temp)
                 self._same_scene = True         # see-through marks fade into it (_colour_under)
                 self._draw_tree()
@@ -3897,6 +3906,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
                 temp.unlink()
             except OSError:
                 pass
+        return True
 
     def _redraw_backdrop(self, item: ft.Backdrop, sc: ft.Scene, key: tuple) -> None:
         """The background drawn again at the page's new size or zoom, put in place of the old one."""
@@ -4894,10 +4904,12 @@ class TreeEditor(CanvasTools, tk.Toplevel):
             return
         if self.dirty and not self._save_tree():
             return
+        # Plain values for the worker, which holds nothing of the window.
+        folder, game, slot, order = self.folder, self.game, self.slot, self.edits.number_order
         try:
             result, wanted = self.app._run_with_wait(
                 "Numbering the names...\n\nThe save folder is backed up first.",
-                lambda: vv_number_names.number_names(self.folder, self.game, self.slot, self.edits.number_order))
+                lambda: vv_number_names.number_names(folder, game, slot, order))
         except vv_number_names.NothingToNumber as exc:   # no error (the owner, 2026-10-20): said as information
             messagebox.showinfo("Number Duplicate Names", "\n\n".join(
                 ["Nothing in the save needed numbering."] + exc.notes), parent=self)
@@ -5787,7 +5799,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         """A ready-made mark (or the name typed in its box), given to the selected villagers."""
         label = self.preset_mark.get().strip()
         if not label or label == CUSTOM_MARK:
-            label = (simpledialog.askstring("Special mark", "Name the mark (for example: Tribal Chief):",
+            label = (scroll_both.ask_string("Special mark", "Name the mark (for example: Tribal Chief):",
                                             parent=self) or "").strip()
             if not label:
                 return
@@ -5804,7 +5816,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
                         else f"{label} added.  Select villagers, then click Give mark on the Villagers tab.")
 
     def _add_mark(self) -> None:
-        label = simpledialog.askstring("New mark", "What is the mark for?  (for example: Tribal Chief)", parent=self)
+        label = scroll_both.ask_string("New mark", "What is the mark for?  (for example: Tribal Chief)", parent=self)
         if not label or not label.strip():
             return
         label = label.strip()
@@ -5819,7 +5831,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         if old is None:
             return
         if new is None:
-            new = simpledialog.askstring("Rename mark", "The mark's new name:", initialvalue=old, parent=self)
+            new = scroll_both.ask_string("Rename mark", "The mark's new name:", initialvalue=old, parent=self)
         if not new or not new.strip() or new.strip() == old or new.strip() in self.edits.marks:
             return
         new = new.strip()
@@ -6220,7 +6232,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         box = tk.Text(holder, width=96, height=44, wrap="none", font=("Consolas", 10))
         box.insert("1.0", CONTROLS)
         box.configure(state="disabled")
-        box_bar = ttk.Scrollbar(holder, orient="vertical", command=box.yview)
+        box_bar = scroll_both.AlwaysScrollbar(holder, orient="vertical", command=box.yview)
         box.configure(yscrollcommand=box_bar.set)
         box_bar.pack(side="right", fill="y")
         box.pack(side="left", fill="both", expand=True)
@@ -6425,10 +6437,13 @@ def _show_text(parent, title: str, text: str, path: Path, refresh=None) -> None:
     saved = ttk.Label(top, text=f"Also saved as {path}", wraplength=700)
     saved.pack(side="left", anchor="w")
     box = vv_tool_fonts.tool_text(frame, wrap="word")
-    scroll = ttk.Scrollbar(frame, command=box.yview)
+    # Both bars always shown (the owner, 2026-12-12): the words wrap, so the horizontal one stays grayed.
+    scroll = scroll_both.AlwaysScrollbar(frame, orient="vertical", command=box.yview)
     box.configure(yscrollcommand=scroll.set)
     scroll.pack(side="right", fill="y")
     box.pack(fill="both", expand=True)
+    horizontal_bar(box)
+    scroll_both.always_resizable(window)
     # Every villager's number, name and age in bold, men blue and women pink (the owner).
     bold = tkfont.nametofont(box.cget("font")).copy()
     bold.configure(weight="bold")

@@ -6,14 +6,15 @@ each person's own tone, and a tone or Random for the whole generation.  A tone c
 changed by a whole-generation Set or Random.  Anyone who can not be matched safely is grayed out with the reason.
 Changes show in red bold, and nothing is written until Apply.
 
-The window is resizable: the people are a list with its own scroll bars (never a tall page), and the controls around
-it keep their height (tests/test_window_scrollbars.py).
+The window is resizable: the people are a list with its own scroll bars, both always shown (never a tall page), and
+the controls around it keep their height, a minimum size keeping them on screen (tests/test_window_scrollbars.py).
 """
 from __future__ import annotations
 
 import tkinter as tk
 from tkinter import font as tkfont, messagebox, ttk
 
+import scroll_both
 import vv_skin_tones as st
 import vv_skin_tones_everyone as everyone
 
@@ -68,9 +69,14 @@ class SkinTonesWindow:
         outer.pack(fill="both", expand=True)
         intro = ttk.Label(outer, text=INTRO, wraplength=width - 60, justify="left")
         intro.pack(anchor="w")
-        outer.bind("<Configure>", lambda event: intro.configure(wraplength=max(200, event.width - 32)))
+        wrapped = [intro]
         for note in people.notes:
-            ttk.Label(outer, text=note, wraplength=width - 60, justify="left").pack(anchor="w", pady=(4, 0))
+            label = ttk.Label(outer, text=note, wraplength=width - 60, justify="left")
+            label.pack(anchor="w", pady=(4, 0))
+            wrapped.append(label)
+        # The intro and notes wrap to the window's width, so none of their words are cut off when it is narrowed.
+        outer.bind("<Configure>", lambda event: [label.configure(wraplength=max(200, event.width - 32))
+                                                 for label in wrapped])
 
         line = ttk.Frame(outer)
         line.pack(fill="x", pady=(10, 2))
@@ -129,14 +135,8 @@ class SkinTonesWindow:
         for key, heading, size in COLUMNS:
             self.tree.heading(key, text=heading, anchor="w")
             self.tree.column(key, width=size, minwidth=60, stretch=key == "why")
-        down = ttk.Scrollbar(table, orient="vertical", command=self.tree.yview)
-        across = ttk.Scrollbar(table, orient="horizontal", command=self.tree.xview)
-        self.tree.configure(yscrollcommand=down.set, xscrollcommand=across.set)
-        self.tree.grid(row=0, column=0, sticky="nsew")
-        down.grid(row=0, column=1, sticky="ns")
-        across.grid(row=1, column=0, sticky="ew")
-        table.rowconfigure(0, weight=1)
-        table.columnconfigure(0, weight=1)
+        # Both bars always shown (the owner, 2026-12-12), grayed while the list fits.
+        scroll_both.bars(self.tree, table)
         self.tree.tag_configure("grayed", foreground=GRAY)
         self.tree.tag_configure("changed", foreground=RED, font=self.bold)
         self.refresh()
@@ -232,22 +232,24 @@ class SkinTonesWindow:
         dialog.transient(self.window)
         dialog.geometry("640x420")
         dialog.minsize(420, 260)
+        dialog.resizable(True, True)
         frame = ttk.Frame(dialog, padding=10)
         frame.pack(fill="both", expand=True)
-        ttk.Label(frame, text=f"Save these {len(lines)} skin tone{'s' if len(lines) != 1 else ''}? The save folder is "
-                              "backed up first. The game must be closed.", wraplength=600,
-                  justify="left").pack(anchor="w")
+        question = ttk.Label(frame, text=f"Save these {len(lines)} skin tone{'s' if len(lines) != 1 else ''}? The save "
+                                         "folder is backed up first. The game must be closed.", wraplength=600,
+                             justify="left")
+        question.pack(anchor="w")
+        # The question wraps to the window's width, so none of it is cut off when the window is narrowed.
+        frame.bind("<Configure>", lambda event: question.configure(wraplength=max(200, event.width - 24)), add="+")
         answer = {"yes": False}
         row = ttk.Frame(frame)
         row.pack(side="bottom", fill="x", pady=(8, 0))
         ttk.Button(row, text="Cancel", command=dialog.destroy).pack(side="right")
         ttk.Button(row, text="Apply", command=lambda: (answer.update(yes=True), dialog.destroy())).pack(
             side="right", padx=(0, 8))
-        box = tk.Text(frame, wrap="word", height=10)
-        bar = ttk.Scrollbar(frame, orient="vertical", command=box.yview)
-        box.configure(yscrollcommand=bar.set)
-        bar.pack(side="right", fill="y", pady=(6, 0))
-        box.pack(side="left", fill="both", expand=True, pady=(6, 0))
+        # Both bars always shown (the owner, 2026-12-12); the words wrap, so the horizontal one stays grayed.
+        holder, box = scroll_both.scrolled(frame, tk.Text, wrap="word", height=10)
+        holder.pack(side="left", fill="both", expand=True, pady=(6, 0))
         box.insert("1.0", "\n".join(lines))
         box.configure(state="disabled")
         dialog.grab_set()

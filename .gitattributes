@@ -40,6 +40,10 @@ assets/text-changes/vv4-sm-base.xml -text
 # never let autocrlf rewrite line endings (would break the manifest pins).
 data/guardians_of_isola/** -text
 
+# Shared translations are listed in translations/manifest.json by exact-byte SHA-256, and Download from
+# GitHub... refuses a file whose hash differs; never let autocrlf rewrite their line endings.
+translations/**/*.tsv -text
+
 # VV4 Heathen-mask head atlases (masked + base) are pinned by exact-byte
 # hashes in data/vv4_origins_feature.json; keep blobs byte-identical.
 assets/vv4_masks/** -text
@@ -108,6 +112,12 @@ assets/vv4_masks/** -text
 # the second its files. See tests/test_shipped_dlls_have_no_test_hooks.py.
 /tests/test_dlls export-ignore
 /tests/test_dlls/** export-ignore
+
+# Review notes (before/after crops and the like, for checking a change by eye) are not part of the patcher:
+# scripts/build_release.py never lists them in the patcher ZIP, and export-ignore keeps them out of the source
+# zip too. The first rule drops the directory entry itself, the second its files.
+/notes export-ignore
+/notes/** export-ignore
 
 # Unicode 18.0 tables (v1.35.90): binary, pinned by SHA-256
 data/unicode18/*.gz -text
@@ -199,3 +209,6 @@ assets/grave_masks/*.txt -text
 # The picture kit (src/picture_kit, copied byte for byte from the Fish & Plant Tycoon Fix Patcher, SHA256SUMS): never
 # convert its line endings.
 src/picture_kit/** -text
+
+# HD art (docs/wip/hd-art-pipeline.md): exact bytes; listing.json records each PNG's sha256.
+assets/hd_art/** -text

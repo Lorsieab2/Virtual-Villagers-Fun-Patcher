@@ -2,3 +2,4 @@ LIBRARY "VVFP All Children Collect"
 EXPORTS
     VvfpStartup
     VvfpAllChildrenCollectInstalled
+    VvfpAllChildrenCollectPaid

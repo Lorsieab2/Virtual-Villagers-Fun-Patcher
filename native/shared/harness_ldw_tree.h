@@ -45,6 +45,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <wchar.h>
+#include "exe_stem.h"   /* the save folder's name, cut as the engine cuts it */
 #include "harness_redirect_documents.h"   /* the whole process's Documents is a %TEMP% folder */
 
 #ifndef HARNESS_LDW_DOCUMENTS
@@ -130,7 +131,7 @@ static void harness_ldw_refuse(const wchar_t *why, const wchar_t *what) {
 /* Call first in main(), before anything can write under Documents\LDW. */
 static void harness_ldw_tree_begin(void) {
     wchar_t docs[MAX_PATH], exe[HARNESS_LDW_PATH], name[64];
-    wchar_t *base, *dot, *c;
+    wchar_t *base, *c;
     HANDLE mutex;
     int n;
     if (harness_ldw_ready) return;
@@ -147,10 +148,7 @@ static void harness_ldw_tree_begin(void) {
         harness_ldw_refuse(L"cannot resolve this executable's name", L"");
     }
     exe[HARNESS_LDW_PATH - 1] = 0;
-    base = wcsrchr(exe, L'\\');
-    base = base != NULL ? base + 1 : exe;
-    dot = wcsrchr(base, L'.');
-    if (dot != NULL) *dot = 0;
+    base = vv_exe_stem_w(exe);   /* the engine's cut: the first dot (exe_stem.h) */
     n = _snwprintf(harness_ldw_root, HARNESS_LDW_PATH, L"%ls\\LDW", docs);
     harness_ldw_root[HARNESS_LDW_PATH - 1] = 0;
     if (*base == 0 || n <= 0 || n >= HARNESS_LDW_PATH

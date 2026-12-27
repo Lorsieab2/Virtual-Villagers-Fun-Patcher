@@ -542,8 +542,12 @@ def apply(doc: dict) -> dict:
 
 
 def collection_files() -> dict[str, Path]:
+    # Every file under the folder without entering a link (src/vv_long_paths.py): rglob enters a junction, and the
+    # files found here are written again.
+    sys.path.insert(0, str(ROOT / "src"))
+    import vv_long_paths as lp  # noqa: E402
     out = {}
-    for p in sorted(COLLECTION_DIR.rglob("*.json")):
+    for p in sorted(p for p in lp.walk(COLLECTION_DIR) if p.match("*.json")):
         if p.name in ("manifest.json", "shared_pools.json"):
             continue
         doc = json.loads(p.read_text(encoding="utf-8"))

@@ -176,7 +176,7 @@ class BrowsePersistence(unittest.TestCase):
         def fake():
             return types.SimpleNamespace(
                 _mode=lambda: "standard", exe_var=Var(), output_root_var=Var(), check_logs_var=Var(True),
-                _selected_fun_patch_ids=lambda: [], pair_rules={}, tree_window={}, tree_style={}, builds=[],
+                _selected_fun_patch_ids=lambda **_kwargs: [], pair_rules={}, tree_window={}, tree_style={}, builds=[],
                 all_folder_vars={}, patch_modes=[], patch_mode_var=Var(), game_mechanics_exes={})
 
         with mock.patch.object(gui, "SETTINGS", settings):

@@ -30,10 +30,10 @@ import re
 import shutil
 import struct
 import tempfile
-import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import vv_recycle
 import vv_translation_format as fmt
 from vv_game_text import GAME_TEXT  # the games' bytes: Windows-1252, every byte kept
 
@@ -480,15 +480,50 @@ def legacy_dir(game) -> Path:
 
 
 TRANSLATION_SUFFIXES = (".tsv", ".txt")
-CODE_RE = re.compile(r"^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$")
+# \Z, not $: "$" also matches before a final newline, so "fr\n" would pass.  Callers use fullmatch.
+CODE_RE = re.compile(r"^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*\Z")
+
+# Windows device names (the same idea as package_hd_art._DEVICES): a file called "aux.tsv" or "con" cannot be
+# made or opened on Windows.
+WINDOWS_DEVICES = frozenset({"con", "prn", "aux", "nul", "conin$", "conout$"}
+                            | {f"{d}{i}" for d in ("com", "lpt") for i in range(10)})
+
+
+def windows_reserved(name: str) -> bool:
+    """True when the file name `name` (or the last part of a "/" path) starts with a Windows device name: the
+    part before its first "." or "-", in any case ("aux", "AUX.tsv", "aux-x.tsv", "com1-ana.tsv").  The one
+    rule for every translation file name the patcher or the repository's workflows accept."""
+    leaf = str(name).replace("\\", "/").rsplit("/", 1)[-1]
+    return re.split(r"[.-]", leaf, maxsplit=1)[0].rstrip(" ").casefold() in WINDOWS_DEVICES
+
+
+_MARKDOWN_SPECIALS = re.compile(r"([\\`|\[\]<>*_#])")
+
+
+def report_text(text) -> str:
+    """Untrusted text (a submitted file's name, or a reason that quotes one) made safe to print in a workflow's
+    log and to put in markdown (a report, a step summary): markdown's special characters escaped; control and
+    format characters, line and paragraph separators shown as \\xNN / \\uNNNN, so no new line can start; "::"
+    broken so it cannot start a workflow command; and "%" before two hex digits written "%25", so a workflow
+    command never decodes it into a line break.  The one helper for every such name."""
+    import unicodedata  # noqa: PLC0415
+    text = _MARKDOWN_SPECIALS.sub(r"\\\1", str(text))
+    text = "".join((f"\\x{ord(ch):02x}" if ord(ch) < 0x100 else f"\\u{ord(ch):04x}")
+                   if unicodedata.category(ch) in ("Cc", "Cf", "Zl", "Zp") else ch for ch in text)
+    text = re.sub(r":(?=:)", ": ", text)
+    return re.sub(r"%(?=[0-9A-Fa-f]{2})", "%25", text)
 
 
 def installed_name(code: str) -> str:
     """The name a translation gets: "<code>.tsv" in lowercase (the shared spec: "pt-br.tsv"); refused for a code
-    that is not one (it would not be a safe file name)."""
+    that is not one (it would not be a safe file name), or that is a Windows device name ("aux", "con"; "con" is a
+    real language code too, so that refusal says why, in the words of the GitHub submission check)."""
     code = (code or "").strip()
-    if not CODE_RE.match(code):
+    if not CODE_RE.fullmatch(code):
         raise fmt.FormatError(f"the @code row must be a language code such as fr or pt-BR, not {code!r}")
+    if windows_reserved(code):
+        raise fmt.FormatError(f"the @code row cannot be {code!r}: a translation file is named after its code, and "
+                              "a Windows device name such as aux or con cannot be a file name")
     return f"{code.lower()}.tsv"
 
 
@@ -676,7 +711,8 @@ def install_file(game, source: Path, *, shell=None) -> Path:
     """Copy a checked translation into the translations folder as <code>.tsv (atomically, never over an
     unreadable file of the same name: that one is moved aside first).  An older-layout file is replaced only when
     it is the same translation -- the same code AND the same @translator -- and then only through the Recycle Bin
-    (never a hard delete; kept when the Recycle Bin refuses).  Another translator's file stays, as a variant.
+    (never a hard delete; kept when the Recycle Bin refuses it, or its path is too long for the Recycle Bin).
+    Another translator's file stays, as a variant.
     Returns the installed path."""
     number = game_number(game)
     tf = fmt.read_file(source)
@@ -697,7 +733,8 @@ def install_file(game, source: Path, *, shell=None) -> Path:
             same = False
         if same:
             try:
-                recycle([old], shell=shell)
+                vv_recycle.recycle([old], shell=shell, log_file=translations_recycle_log(),   # too long: logged
+                                   context=f"Install translation ({TITLES[number]}), replacing the older-layout file")
             except OSError:
                 pass                            # no Recycle Bin: both stay (the newer one is listed first)
     return target
@@ -739,11 +776,14 @@ def apply_choice(game_folder: Path, translation: Path | None) -> None:
     if translation is None:
         if target.exists():
             target.unlink()
-        return
-    if not (Path(game_folder) / PATCHER_FILES).is_dir():
-        raise FileNotFoundError(f"{game_folder} is not a patched game (no \"{PATCHER_FILES}\" folder). "
-                                "Patch the game first.")
-    _atomic_copy(Path(translation), target)
+    else:
+        if not (Path(game_folder) / PATCHER_FILES).is_dir():
+            raise FileNotFoundError(f"{game_folder} is not a patched game (no \"{PATCHER_FILES}\" folder). "
+                                    "Patch the game first.")
+        _atomic_copy(Path(translation), target)
+    # The save folder companion's start notice is in the copy's language too (it reads it from its choice file).
+    import vv_save_folder
+    vv_save_folder.refresh_notice(game_folder)
 
 
 # The patcher's local settings, where the Translations window remembers each game's language
@@ -825,122 +865,18 @@ def export_many(sources, folder: Path) -> tuple[list[Path], list[str]]:
     return done, problems
 
 
-# ---- deleting: to the Recycle Bin, never a hard delete ---------------------------------------------------------
+# ---- deleting: to the Recycle Bin, never a hard delete (src/vv_recycle.py) --------------------------------------
 
-class RecycleBinUnavailable(OSError):
-    """The file cannot go to the Recycle Bin (none on that drive, or Windows refused): it is left in place."""
-
-
-# Drives already seen to have a Recycle Bin in this run (fixed drives only: a removable or network drive can be
-# swapped under the same letter, so it is asked again every time).  SHQueryRecycleBinW adds up the whole Recycle
-# Bin, so it takes a noticeable time -- the owner (2026-11-25): Delete Player Slot asked it once PER FILE, about a
-# third of a second each, minutes for a slot of a thousand files.  Now: once per drive per call, and a fixed
-# drive once per run.
-_recycle_bin_roots: set[str] = set()
-_recycle_bin_lock = threading.Lock()         # one question at a time: a check already asking is waited for
-DRIVE_FIXED = 3
-
-
-def _drive_is_fixed(root: str) -> bool:
-    import ctypes  # noqa: PLC0415
-    try:
-        return ctypes.windll.kernel32.GetDriveTypeW(ctypes.c_wchar_p(root)) == DRIVE_FIXED
-    except (AttributeError, OSError):
-        return False
-
-
-def _drive_root(path) -> str:
-    return (os.path.splitdrive(str(path))[0] + "\\").casefold()
-
-
-def _check_recycle_bins(shell32, paths) -> None:
-    """Raises RecycleBinUnavailable when the drive of any of ``paths`` has no Recycle Bin (SHQueryRecycleBinW
-    fails): each drive asked once, a fixed drive once per run."""
-    import ctypes  # noqa: PLC0415
-    from ctypes import wintypes  # noqa: PLC0415
-
-    class SHQUERYRBINFO(ctypes.Structure):
-        _fields_ = [("cbSize", wintypes.DWORD), ("i64Size", ctypes.c_longlong), ("i64NumItems", ctypes.c_longlong)]
-
-    query = shell32.SHQueryRecycleBinW
-    query.argtypes = [ctypes.c_wchar_p, ctypes.POINTER(SHQUERYRBINFO)]
-    query.restype = ctypes.c_long
-    with _recycle_bin_lock:
-        for root in dict.fromkeys(_drive_root(path) for path in paths):
-            if root in _recycle_bin_roots:
-                continue
-            info = SHQUERYRBINFO()
-            info.cbSize = ctypes.sizeof(SHQUERYRBINFO)
-            result = query(root, ctypes.byref(info))
-            if result != 0:
-                raise RecycleBinUnavailable(
-                    f"the drive {root.upper()} has no Recycle Bin (Windows error 0x{result & 0xFFFFFFFF:08X})")
-            if _drive_is_fixed(root):
-                _recycle_bin_roots.add(root)
-
-
-def prepare_recycle_bin(path) -> threading.Thread | None:
-    """Ask, off the main thread, whether the drive of ``path`` has a Recycle Bin, so the question is already
-    answered when the files are sent (Delete Player Slot asks it while the player reads the list).  Only
-    reads; a drive with no Recycle Bin is still refused when the files are sent."""
-    if os.name != "nt" or _drive_root(path) in _recycle_bin_roots:
-        return None
-
-    def ask() -> None:
-        import ctypes  # noqa: PLC0415
-        try:
-            _check_recycle_bins(ctypes.WinDLL("shell32"), [path])
-        except OSError:
-            pass                                 # said again, and refused, when the files are sent
-
-    thread = threading.Thread(target=ask, name="Recycle Bin check", daemon=True)
-    thread.start()
-    return thread
-
-
-def _shell_recycle(paths: list[Path]) -> None:
-    """SHFileOperationW(FO_DELETE) with FOF_ALLOWUNDO: the files go to the Recycle Bin, every path in ONE call.
-    Raises RecycleBinUnavailable, and deletes nothing, when a drive has no Recycle Bin (SHQueryRecycleBinW
-    fails, asked once per drive) -- Windows would otherwise delete them for good.  FOF_WANTNUKEWARNING makes
-    Windows ask rather than destroy a file it cannot recycle."""
-    import ctypes  # noqa: PLC0415
-    from ctypes import wintypes  # noqa: PLC0415
-
-    if os.name != "nt":
-        raise RecycleBinUnavailable("the Recycle Bin needs Windows")
-    shell32 = ctypes.WinDLL("shell32")
-
-    class SHFILEOPSTRUCTW(ctypes.Structure):
-        _fields_ = [("hwnd", wintypes.HWND), ("wFunc", wintypes.UINT), ("pFrom", ctypes.c_wchar_p),
-                    ("pTo", ctypes.c_wchar_p), ("fFlags", ctypes.c_ushort), ("fAnyOperationsAborted", wintypes.BOOL),
-                    ("hNameMappings", ctypes.c_void_p), ("lpszProgressTitle", ctypes.c_wchar_p)]
-
-    _check_recycle_bins(shell32, paths)
-    FO_DELETE, FOF_SILENT, FOF_NOCONFIRMATION, FOF_ALLOWUNDO, FOF_NOERRORUI, FOF_WANTNUKEWARNING = (
-        3, 0x4, 0x10, 0x40, 0x400, 0x4000)
-    op = SHFILEOPSTRUCTW()
-    op.wFunc = FO_DELETE
-    op.pFrom = "\0".join(str(Path(p).resolve()) for p in paths) + "\0\0"
-    op.fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI | FOF_WANTNUKEWARNING
-    operation = shell32.SHFileOperationW
-    operation.argtypes = [ctypes.POINTER(SHFILEOPSTRUCTW)]
-    operation.restype = ctypes.c_int
-    result = operation(ctypes.byref(op))
-    if result != 0 or op.fAnyOperationsAborted:
-        raise RecycleBinUnavailable(
-            f"Windows could not move the files to the Recycle Bin (error 0x{result & 0xFFFF:X})")
-
-
-def recycle(paths, *, shell=None) -> None:
-    """Every path to the Recycle Bin (never a hard delete); `shell` replaces the Windows call in tests."""
-    paths = [Path(p) for p in paths]
-    if paths:
-        (shell or _shell_recycle)(paths)
+def translations_recycle_log() -> Path:
+    """The Recycle Log of the installed translations (vv_recycle.RECYCLE_LOG): in the patcher's own "Installed
+    translations" folder, whose own files are never read as translations (only its vv<N> folders are)."""
+    return TRANSLATIONS_DIR / vv_recycle.RECYCLE_LOG
 
 
 def delete_installed(game, paths, *, shell=None) -> tuple[list[Path], list[str]]:
     """Delete...: the installed translations `paths` of `game` to the Recycle Bin.  Only files in the game's own
-    translations folder are touched.  (deleted, problems); a refused Recycle Bin deletes nothing."""
+    translations folder are touched.  (deleted, problems); a refused Recycle Bin deletes nothing, and a path
+    too long for the Recycle Bin stays (named in the problems)."""
     folders = {f.resolve() for f in translation_dirs(game)}
     chosen, problems = [], []
     for path in paths:
@@ -958,13 +894,16 @@ def delete_installed(game, paths, *, shell=None) -> tuple[list[Path], list[str]]
     if not chosen:
         return [], problems
     try:
-        recycle(chosen, shell=shell)
-    except RecycleBinUnavailable as exc:
+        refused = vv_recycle.recycle(chosen, shell=shell, log_file=translations_recycle_log(),
+                                     context=f"Delete translation ({TITLES[game_number(game)]})")
+    except vv_recycle.RecycleBinUnavailable as exc:
         return [], problems + [f"Nothing was deleted: {exc}. The files were left where they are."]
     except OSError as exc:
         return [], problems + [f"Nothing was deleted: {exc}."]
+    if refused:
+        problems.append(vv_recycle.refused_message(refused))
     deleted = [p for p in chosen if not p.exists()]
-    problems += [f"{p.name} is still there." for p in chosen if p.exists()]
+    problems += [f"{p.name} is still there." for p in chosen if p.exists() and p not in refused]
     return deleted, problems
 
 
@@ -975,7 +914,7 @@ def delete_installed(game, paths, *, shell=None) -> tuple[list[Path], list[str]]
 # on screen -- never for logs or files the patcher writes, which stay in the game's English.
 
 _display_choice: dict[int, Path | None] = {}
-_display_cache: dict[int, tuple[tuple[str, int], dict[str, str]]] = {}
+_display_cache: dict[int | None, tuple[tuple[str, int], dict[str, str]]] = {}
 
 
 def set_display_choice(game, translation: Path | None) -> None:
@@ -985,7 +924,7 @@ def set_display_choice(game, translation: Path | None) -> None:
     _display_cache.pop(number, None)
 
 
-def _display_table(number: int, path: Path) -> dict[str, str]:
+def _display_table(number: int | None, path: Path) -> dict[str, str]:
     try:
         stamp = (str(path), path.stat().st_mtime_ns)
     except OSError:
@@ -998,7 +937,7 @@ def _display_table(number: int, path: Path) -> dict[str, str]:
         tf = fmt.read_file(path)
     except (OSError, fmt.FormatError):
         tf = None
-    if tf is not None and not fmt.check_info(tf, TITLES[number]):
+    if tf is not None and (number is None or not fmt.check_info(tf, TITLES[number])):
         for row in tf.rows:
             if not row.translation or row.english in table:
                 continue
@@ -1013,6 +952,12 @@ def _display_table(number: int, path: Path) -> dict[str, str]:
                 continue
     _display_cache[number] = (stamp, table)
     return table
+
+
+def text_in(translation: Path, english: str) -> str:
+    """`english` in the translation file `translation` (a copy's Translation.txt), else `english` itself: the same
+    rules as display_text, for a file already chosen for its game."""
+    return _display_table(None, Path(translation)).get(english, english)
 
 
 def display_text(game, english: str, translation: Path | None = None) -> str:

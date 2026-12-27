@@ -605,7 +605,9 @@ def _remove_empty(folder: Path, result: MoveResult) -> None:
             continue
         if _files_under(old):
             continue
-        for path in sorted((p for p in old.rglob("*") if p.is_dir()), key=lambda p: -len(p.parts)) + [old]:
+        # Never through a link (lp.folders): rglob enters a junction, and would remove the empty folders of the
+        # tree it points to -- or loop.
+        for path in lp.folders(old) + [old]:
             if _is_link(path) or any(path.iterdir()):
                 break
             try:

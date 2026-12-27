@@ -219,6 +219,9 @@ class DefaultPatchSelectionTests(unittest.TestCase):
                   # Max Divine Energy Continues to Increase (New Believers, new 2026-11-25: on in Owner's Defaults
                   # only).
                   or p == "vv5_max_divine_energy_increases"
+                  # Adjustable Max Divine Energy (New Believers, new 2026-12-12: on in Owner's Defaults only, at
+                  # 9,999).
+                  or p == "vv5_adjustable_max_divine_energy"
                   # Heathen Masks on the Shrine to the Ancestors and Masks on the Mausoleum's Graves (New Believers,
                   # new 2026-12-07: off by default and in Select All, on in Owner's Defaults).
                   or p in ("vv5_shrine_grave_masks", "vv5_mausoleum_grave_masks")
@@ -296,6 +299,15 @@ class DefaultPatchSelectionTests(unittest.TestCase):
         """The owner (2026-11-25): "owners defaults on only for the divine energy cap" -- off by default and, like
         every new option of this round, in Select All; on in Owner's Defaults."""
         patch_id = "vv5_max_divine_energy_increases"
+        self.assertIn(patch_id, fun_patch_ids())
+        self.assertFalse(default_fun_patch_selection(patch_id))
+        self.assertTrue(owners_default_fun_patch_selection(patch_id))
+        self.assertFalse(select_all_fun_patch_selection(patch_id))
+
+    def test_adjustable_max_divine_energy_is_on_in_owners_defaults_only(self) -> None:
+        """The owner (2026-12-12): "for owner's defaults = 9999" -- off (the normal game's 1,000) by default and in
+        Select All; on in Owner's Defaults, its slider at 9,999 (tests/test_vv5_max_divine_energy.py)."""
+        patch_id = "vv5_adjustable_max_divine_energy"
         self.assertIn(patch_id, fun_patch_ids())
         self.assertFalse(default_fun_patch_selection(patch_id))
         self.assertTrue(owners_default_fun_patch_selection(patch_id))
@@ -544,6 +556,8 @@ class DefaultPatchSelectionTests(unittest.TestCase):
         held_back |= {"vv5_former_villagers_keep_aging", "vv5_former_villager_heathens_leave_skeletons"}
         # ...and Max Divine Energy Continues to Increase (the owner, 2026-11-25: on in Owner's Defaults only).
         held_back |= {"vv5_max_divine_energy_increases"}
+        # ...and Adjustable Max Divine Energy (the owner, 2026-12-12: on in Owner's Defaults only, at 9,999).
+        held_back |= {"vv5_adjustable_max_divine_energy"}
         # ...and Skin Tones (the owner, 2026-11-28: on in Owner's Defaults only).
         held_back |= {f"vv{n}_skin_tones" for n in range(1, 6)}
         self.assertEqual(set(SELECT_ALL_OFF_FUN_PATCH_IDS), held_back)

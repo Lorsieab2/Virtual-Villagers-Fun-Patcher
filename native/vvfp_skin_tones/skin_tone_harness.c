@@ -157,6 +157,7 @@ static void new_session(void) {
     memset(g_look_id, 0, sizeof g_look_id);
     memset(g_roster, 0, sizeof g_roster);
     memset(g_stable, 0, sizeof g_stable);
+    memset(g_asked, 0, sizeof g_asked);
     memset(&g_gate, 0, sizeof g_gate);
     g_have_roster = 0;
     g_sync_tried = 0;
@@ -864,6 +865,78 @@ int main(void) {
         (void)tone(0);
         check(VvfpSkinToneLogged(GAME, rec(3)) == 0, "a cleared record names no tone: never a guess");
         g_drawn = 0;
+    }
+
+    printf("The first draw is toned\n");
+    {
+        /* The owner, 2026-12-11: "loading skin tones on villagers should be instant in all cases" -- the founder
+           pick, the Details screen, held babies.  Each draw below comes at once, with no time passing since the
+           last look at the village (never later()): the villager's tone is there on its first draw. */
+        unsigned int sync_was;
+        fresh_village(2, "Now", 9001u);
+        for (i = 0; i < 12; ++i) {
+            (void)tone(i);
+        }
+        /* Select: the next candidate is made in the next free record and drawn that frame. */
+        villager(12, "Pick", 300, "", "");
+        t = VvfpSkinToneGet(GAME, rec(12));
+        a = VvfpSkinToneOf(GAME, rec(12)) & 0xFF;
+        check(vvfp_skin_tone_is(a) && t == st_drawn_tone((unsigned char)a),
+              "a new candidate (Select) is drawn in its own tone on its first draw");
+        /* Reject: the same record holds a new candidate at once. */
+        villager(12, "Pick2", 300, "", "");
+        t = VvfpSkinToneGet(GAME, rec(12));
+        b = VvfpSkinToneOf(GAME, rec(12)) & 0xFF;
+        check(vvfp_skin_tone_is(b) && t == st_drawn_tone((unsigned char)b),
+              "the next candidate in the same record (Reject) is drawn in its own tone on its first draw");
+        /* The pick screen before anyone is chosen: the only villager there is replaced (another village to the store). */
+        fresh_village(3, "Solo", 31337u);
+        clear_village();
+        villager(0, "Cand1", 300, "", "");
+        (void)tone(0);
+        for (k = 0; k < 6; ++k) {
+            wsprintfA(name, "Cand%d", k + 2);
+            villager(0, name, 300, "", "");
+            t = VvfpSkinToneGet(GAME, rec(0));
+            a = VvfpSkinToneOf(GAME, rec(0)) & 0xFF;
+            if (!vvfp_skin_tone_is(a) || t != st_drawn_tone((unsigned char)a)) {
+                break;
+            }
+        }
+        check(k == 6, "each re-rolled candidate with nobody chosen yet is toned on its first draw (six in a row)");
+        /* A newborn: the baby the mother held, drawn the moment it is a villager, in exactly the promised tone. */
+        fresh_village(4, "Born", 4711u);
+        for (i = 0; i < 12; ++i) {
+            (void)tone(i);
+        }
+        t = VvfpSkinToneConceived(GAME, rec(0), rec(1));
+        later();
+        check(VvfpSkinToneHeld(GAME, rec(0)) == st_drawn_tone((unsigned char)t), "(the held baby shows the promise)");
+        villager(20, "Babe", 0, (const char *)rec(1) + LAYOUT[GAME].name, (const char *)rec(0) + LAYOUT[GAME].name);
+        k = VvfpSkinToneGet(GAME, rec(20));
+        check(vvfp_skin_tone_is(t) && k == st_drawn_tone((unsigned char)t)
+              && (VvfpSkinToneOf(GAME, rec(20)) & 0xFF) == t,
+              "a newborn is drawn in the promised tone on its first draw");
+        /* A rename (the Details screen, Last Names): the same villager, the same tone, on the first draw after it. */
+        a = VvfpSkinToneOf(GAME, rec(5)) & 0xFF;
+        later();
+        (void)tone(5);
+        lstrcpynA((char *)rec(5) + LAYOUT[GAME].name, "Renamed", (int)LAYOUT[GAME].name_bytes);
+        t = VvfpSkinToneGet(GAME, rec(5));
+        check(vvfp_skin_tone_is(a) && t == st_drawn_tone((unsigned char)a)
+              && (VvfpSkinToneOf(GAME, rec(5)) & 0xFF) == a,
+              "a villager just renamed keeps their tone on the first draw after the rename");
+        /* A record that cannot be known (no slot yet) is looked at once, not on every draw. */
+        g_harness_slot = 0;
+        villager(30, "Nobody", 300, "", "");
+        (void)VvfpSkinToneGet(GAME, rec(30));
+        sync_was = g_sync_tick;
+        g_ticks += 5;
+        (void)VvfpSkinToneGet(GAME, rec(30));
+        (void)VvfpSkinToneGet(GAME, rec(30));
+        check(g_sync_tick == sync_was, "a villager that cannot be known costs one look, not one every draw");
+        g_harness_slot = 4;
+        gone(30);
     }
 
     remove_tree(g_root);

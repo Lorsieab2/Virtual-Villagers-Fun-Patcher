@@ -3,8 +3,8 @@ scripts it runs (scripts/validate_translation.py, scripts/accept_translation.py)
 
 The workflow itself cannot run here; these tests pin what can be checked offline: the form's fields, the
 workflow's permissions / trigger / injection safety / identity, and the scripts' verdicts on real files.
-PyYAML is not a project dependency, so the YAML is checked as text and, when PyYAML happens to be installed,
-also parsed.
+The YAML is checked as text and, with PyYAML (requirements-dev.txt), also parsed: without PyYAML the parsed
+checks skip on a developer's machine and FAIL in CI or a release run (tests/workflow_yaml.py).
 """
 from __future__ import annotations
 
@@ -18,8 +18,10 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "tests"))
 
 import vv_translation_format as fmt  # noqa: E402
+from workflow_yaml import need_yaml  # noqa: E402
 
 
 def _load(name: str):
@@ -178,7 +180,7 @@ def test_form_has_the_fields_as_text():
 
 
 def test_form_parses_as_yaml():
-    yaml = pytest.importorskip("yaml")
+    yaml = need_yaml()
     form = yaml.safe_load(_form_text())
     assert form["name"] == "Share a translation"
     assert form["labels"] == ["translation"]
@@ -246,12 +248,13 @@ def _run_blocks(text: str) -> list[str]:
     return blocks
 
 
-def test_workflow_permissions_are_exactly_three():
+def test_workflow_permissions_are_exactly_read_and_issues():
+    # It pushes nothing (the branch ruleset refuses the workflow's own pushes), so it never writes contents.
     text = _workflow_text()
     m = re.search(r"^permissions:\n((?:  \S.*\n)+)", text, re.M)
     assert m
     perms = dict(line.strip().split(": ") for line in m.group(1).splitlines())
-    assert perms == {"contents": "write", "pull-requests": "write", "issues": "write"}
+    assert perms == {"contents": "read", "issues": "write"}
     assert len(re.findall(r"^\s*permissions:", text, re.M)) == 1      # no job widens them
     assert set(re.findall(r"secrets\.(\w+)", text)) == {"VT_API_KEY"}      # GITHUB_TOKEN and the scan key only
 
@@ -272,30 +275,60 @@ def test_workflow_never_interpolates_issue_text_in_a_script():
 
 
 def test_workflow_parses_as_yaml():
-    yaml = pytest.importorskip("yaml")
+    yaml = need_yaml()
     flow = yaml.safe_load(_workflow_text())
     on = flow.get("on", flow.get(True))          # PyYAML reads the key `on` as True
     assert on == {"issues": {"types": ["labeled"]}}
-    assert flow["permissions"] == {"contents": "write", "pull-requests": "write", "issues": "write"}
+    assert flow["permissions"] == {"contents": "read", "issues": "write"}
     for job in flow["jobs"].values():
         assert "permissions" not in job
         for step in job["steps"]:
             assert "${{" not in step.get("run", "")
             uses = step.get("uses", "")
             if uses:
-                assert uses.split("@")[0] in ("actions/checkout", "actions/setup-python")
+                assert uses.split("@")[0] in ("actions/checkout", "actions/setup-python", "actions/upload-artifact")
+            if uses.startswith("actions/checkout"):
+                assert step["with"]["persist-credentials"] is False
+                assert "ref" not in step["with"]
+            if uses.startswith("actions/upload-artifact"):
+                assert step["with"]["name"] == "translation-issue-${{ github.event.issue.number }}"
+                assert 1 <= int(step["with"]["retention-days"]) <= 90
 
 
-def test_workflow_commits_as_the_bot_and_matches_the_other_workflows_actions():
+def test_workflow_pushes_nothing_and_matches_the_other_workflows_actions():
+    # The branch ruleset covers every branch and github-actions is not in its bypass list: the workflow keeps
+    # the checked file as a download and a maintainer opens the pull request.
     text = _workflow_text()
-    assert 'git config user.name "github-actions[bot]"' in text
-    assert 'git config user.email "41898213+github-actions[bot]@users.noreply.github.com"' in text
-    assert "--author" not in text
+    body = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
+    for forbidden in ("git push", "git commit", "git config", "gh pr", "gh api", "--author"):
+        assert forbidden not in body, forbidden
+    assert re.search(r"persist-credentials: false", body)
     tests_yml = (ROOT / ".github" / "workflows" / "tests.yml").read_text(encoding="utf-8")
     for action in ("actions/checkout", "actions/setup-python"):
         ours = re.search(re.escape(action) + r"@(\S+)", text).group(1)
         theirs = re.search(re.escape(action) + r"@(\S+)", tests_yml).group(1)
         assert ours == theirs
+    record_yml = (ROOT / ".github" / "workflows" / "translation-record.yml").read_text(encoding="utf-8")
+    assert (re.search(r"actions/upload-artifact@(\S+)", text).group(1)
+            == re.search(r"actions/upload-artifact@(\S+)", record_yml).group(1))
+
+
+def test_workflow_keeps_the_checked_file_and_the_manifest_and_comments_the_run():
+    text = _workflow_text()
+    blocks = _run_blocks(text)
+    assert "name: translation-issue-${{ github.event.issue.number }}" in text
+    assert "path: ${{ runner.temp }}/translation/checked" in text
+    assert any("run: python -I scripts/translation_submissions.py record" in line for line in text.splitlines())
+    assert any('cp -- translations/manifest.json "$WORK/checked/translations/manifest.json"' in b for b in blocks)
+    assert any("grep -E '^translations/vv[1-5]/[a-z0-9-]+\\.tsv$'" in b for b in blocks)
+    assert "RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" in text
+    comment = next(b for b in blocks if "accepted.md" in b and "passed the checks" in b)
+    assert '"$RUN_URL"' in comment and "will open the pull request" in comment
+    assert "gh issue comment" in comment
+    # A refusal or a stopped run still comments and removes the label.
+    report = next(b for b in blocks if "report.md" in b)
+    assert "gh issue edit \"$ISSUE_NUMBER\" --remove-label accept-translation" in report
+    assert "if: failure() || steps.prepare.outputs.verdict == 'refused'" in text
 
 
 def test_workflow_download_has_the_size_limit_and_host_allow_list():

@@ -142,7 +142,9 @@ def _candidates(save_folder: Path, slot: int, base: str) -> list[tuple[Path, Pat
         index = backup.backups_index(backups)
         found = []
         for p in backups.iterdir():
-            entry = backup._backup_entry(index, p.name) if p.is_dir() else None
+            # Never a link (as list_backups): is_dir follows a junction, and a "backup" linked to a folder
+            # outside the save folder would decide what is written into this save's faction file.
+            entry = backup._backup_entry(index, p.name) if p.is_dir() and not backup._is_link(p) else None
             if entry is not None:
                 found.append((entry[0], entry[1], p))
         readable = backup.lp.readable                      # any length (vv_long_paths)

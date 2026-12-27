@@ -666,7 +666,10 @@ def _patcher() -> list[Entry]:
                               "Heathen mask are chosen from the game's own art.", VERIFIED_C),
         ("Pick Island Event", f"{st}: 0 tech points ({_tp(30_000)} with \"{cost}\" ticked, as it is by default "
                               "with it): the player picks which stock island event comes, and how it turns out, from "
-                              "the game's own list; it runs through the game's own island event code.", VERIFIED_C),
+                              "the game's own list; it runs through the game's own island event code. A paid pick "
+                              "that never comes (it could not happen when it was due, did not come within ten "
+                              "minutes, or could not be put back when the village was loaded again) gives back "
+                              "exactly the tech points it cost, once.", VERIFIED_C),
         ("Custom Island Event", f"{st}: 0 tech points ({_tp(30_000)} with \"{cost}\" ticked): an island event the "
                                 "player writes -- food, tech points, new villagers and what this game's own code can "
                                 "change. Its \"Refill the food sources\" fills the blackberry bushes to 1,000 and, "

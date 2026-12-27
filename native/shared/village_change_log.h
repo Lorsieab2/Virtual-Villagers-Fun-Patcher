@@ -24,7 +24,10 @@
    changed", "Health changed" and "Job changed" records, each "  <What>: <old> -> <new>" line in its own words.
 
    The whole village (vv_change_log_village): "Village changed" (food, tech, collections, technologies) or
-   "Time warp" (how much time, the world clock before -> after), the caller's lines only.
+   "Time warp" (how much time, the world clock before -> after), the caller's lines only; New Believers' Heathen
+   tribe: "Tribe gathering" (who led, the kind, who joined), "Story told" (the teller, the listeners), "Family
+   time" (who, who came, where), "Learned from a parent" (the child, the parent, the skill) and "Mourned" (the
+   mourner, for whom).
 
    Logging needs the Parentage Export: without it (its row off) every call does nothing and returns 0, and the
    feature works as before.  Nothing here changes the game. */
@@ -48,6 +51,11 @@
 #define VV_KIND_JOB 23
 #define VV_KIND_VILLAGE 24
 #define VV_KIND_TIME_WARP 25
+#define VV_KIND_GATHERING 27
+#define VV_KIND_STORY 28
+#define VV_KIND_FAMILY 29
+#define VV_KIND_LEARNED 30
+#define VV_KIND_MOURNED 31
 
 typedef int (__stdcall *vv_change_record_fn)(int, int, const void *, int, const char *, const char *, int);
 typedef int (__stdcall *vv_change_wide_fn)(int, int, const char *);
@@ -84,7 +92,7 @@ static int vv_change_log_villager(int game, int kind, const void *record, int li
     return write_record(game, kind, record, live ? 1 : 0, lines, NULL, 1);
 }
 
-/* The whole village's record (VV_KIND_VILLAGE or VV_KIND_TIME_WARP). */
+/* The whole village's record (VV_KIND_VILLAGE, VV_KIND_TIME_WARP, VV_KIND_GATHERING .. VV_KIND_MOURNED). */
 static int vv_change_log_village(int game, int kind, const char *lines) {
     static vv_change_wide_fn write_wide;
     static int looked;

@@ -115,13 +115,14 @@ def _heathen_evolution_facts(add, village, where: str) -> None:
         "(the save folder is backed up first).", sub=True)
     tribe = _option(village, "tribe_max", 0) if getattr(village, "exe", None) is not None else None
     room = _option(village, "room_kept", 20) if getattr(village, "exe", None) is not None else None
-    # Embraces: only with a tribe size (tribe_max 0: no conceptions); the births' timer (heathen_evo.h section 2:
-    # HE_BIRTH_WAIT_MIN..MAX units at 1x, then 1 or 2 due); the litter by Medicine.
+    # Embraces: with a tribe size or without (the owner, 2026-12-11: "independent of the population growth rules";
+    # tribe_max 0: no limit but the room kept); the births' timer (heathen_evo.h section 2: HE_BIRTH_WAIT_MIN..MAX
+    # units at 1x, then 1 or 2 due); the litter by Medicine.
     births_words = ("set by its slider" if births is None else f"at {births}x")
     if tribe == 0:
-        births_words += "; the tribe does not grow: none conceived"
-    add(f"Babies ({births_words}): only while \"Heathen tribe grows\" is ticked (unticked, no Heathen is conceived; "
-        "babies already on the way are still born, and island events and arrivals can still bring Heathens). A "
+        births_words += "; no size limit: only the room kept for believers stops them"
+    add(f"Babies ({births_words}): whether or not the tribe's size is limited, and apart from your villagers' own "
+        "population rules (the room kept for believers always stays free). A "
         "Heathen couple of a woman and a man -- or a Heathen whose title says Parent with any Heathen of the other "
         "sex who is not kin -- walk together and embrace as believers do (into the Love Shack once it is built, else "
         "where they stand), and the baby is conceived then. The tribe has 1 or 2 babies every 4 to 8 hours on "
@@ -137,7 +138,8 @@ def _heathen_evolution_facts(add, village, where: str) -> None:
         "children of their own. Births go on after The Last Heathen while a Heathen woman and man are alive.", sub=True)
     tribe_words = ("set in its Settings" if tribe is None else "Off" if tribe == 0 else f"at most {tribe} Heathens")
     room_words = "the room kept for believers" if room is None else f"{max(10, min(100, room))} villager records"
-    add(f"Tribe size ({tribe_words}): Off, the tribe does not grow by births. With a tribe size, conceptions and "
+    add(f"Tribe size ({tribe_words}): Off, there is no size limit: births go on while the room kept for believers "
+        "stays free. With a tribe size, conceptions and "
         "arrivals add Heathens only while the living "
         "Heathens and the babies on the way are under it; a group is cut to the places left and none comes at the "
         "limit, and nobody is removed. \"How often the tribe changes\" then paces the growth: at 1x with births and arrivals "
@@ -208,6 +210,29 @@ def _heathen_evolution_facts(add, village, where: str) -> None:
         "never retires, nor a puzzle Heathen before the puzzle is solved. With nobody younger the elder keeps the "
         "role. Elder Heathens walk at their normal pace; elder believers walk at "
         "the slow pace (40) as in the game.", sub=True)
+    # vvfp_heathen_life.c section 6: elder_story(), gather(); GATHER_MIN 60 + rand(61) units, GATHER_MAX 6.
+    add("The tribe together: a retired Heathen elder tells stories at the camp to one to three Heathens there, "
+        "children first, who walk up and listen; the elder gains no skill. About every 6 to 12 hours on the game's "
+        "clock the Chief (the Chief for show, or one in the Chief's role once the Chief's puzzle is solved; never the "
+        "puzzle Chief before that) gathers two to six Heathens at the camp, at most a quarter of the tribe, for a "
+        "dance (never a Heathen who dislikes dancing), a story told by the eldest retired Heathen (else the Chief) "
+        "or a meal; only Heathens take part. Each gathering (who led, the kind, who joined) and each elder's "
+        "story (the teller, the listeners) is logged in the Births and Conceptions log.", sub=True)
+    # vvfp_heathen_life.c eat(): the payoff 0x57 (0x46CEF6) by its own two routines; shared_meal(): SHARE_MEAL 50.
+    add("Meals: a Heathen's meal at the camp never takes any food (nothing a Heathen does takes any of your "
+        "village's resources). Like a villager's meal it gives a point of health on 1 roll in 2 (nothing at full "
+        "health or while the food store is empty; the Meals statistic never counts it). About half the meals are shared: one or two Heathens at the camp walk up "
+        "and eat too.", sub=True)
+    # vvfp_heathen_life.c section 7: family_time(), take_child(); LEARN_PERCENT 25, LEARN_ODDS 3, FAMILY_MAX 6.
+    add("Families: an adult Heathen sometimes calls their partner and their children (from 2 years old until grown) "
+        "together at the camp for a while (\"Time with the family\"). When a Heathen goes out to a job, one of their "
+        "own children at the camp comes along on 1 job in 4, watches (\"Learning from <parent>\") and on 1 lesson in 3 "
+        "practises that skill by the villagers' rule. Both are logged in the Births and Conceptions log.", sub=True)
+    # vvfp_heathen_life.c section 8: VvfpHeathenLifeDied, mourn(), family_rest(); MOURN_UNITS 240, MOURN_PERCENT 34.
+    add("Mourning: when a Heathen dies, their partner, grown children and parents each go once to the Shrine to the "
+        "Ancestors at the mud hut over the next game day to mourn them (\"Mourning <name>\"), logged as a "
+        "\"Mourned\" record. Each Heathen family also has its own resting place at the camp, where any adult "
+        "Heathen now and then relaxes, alone or with family who join them.", sub=True)
     # Heathen Life's unit (vvfp_heathen_life.c): onset 0x465F50; damage 60 in 100, floor 21; recovery +1 (elders 20%);
     # doctors by the skill check 0x46B270's rule; no healer: 1 in 240 a unit.
     add("Sickness: an ordinary Heathen falls sick by the believers' own rule (Medicine 1: 4 in 1,440 a unit; "
@@ -216,8 +241,7 @@ def _heathen_evolution_facts(add, village, where: str) -> None:
         "of it; one who is not sick gains 1 a unit (an elder on 1 roll in 5). The camp's doctor is the ordinary adult "
         "Heathen with the best Healing (never the puzzle's Heathen Doctor): they walk to the patient and the "
         "believers' Healing check decides (a roll of 0 to 99 at or under Healing + 33); with nobody able, a sick "
-        "Heathen gets well on their own on 1 unit in 240. Heathen cures never count in People Cured. Heathens never "
-        "eat from the food store and never starve.", sub=True)
+        "Heathen gets well on their own on 1 unit in 240. Heathen cures never count in People Cured.", sub=True)
     show_words = "a share set in the row's Settings window" if show is None else f"{show}%"
     add(f"Show actions ({show_words} of an idle ordinary adult Heathen's choices, when it is not raining; the rest "
         "are the game's own Heathen life): harvesting noni once the Fence is built, crops once the Hydroponic Farm is "

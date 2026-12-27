@@ -475,9 +475,11 @@ class TheRowsReadAsTheLastNamesWindow(unittest.TestCase):
         self.assertIn("for row, (v, who) in enumerate(zip(people, last_name_rows(people, parents))):", main)
         self.assertIn("shown = [v for v in people if v.alive]", own)
         self.assertIn("for row, (v, who) in enumerate(zip(shown, last_name_rows(shown, parents))):", own)
-        self.assertIn("window.resizable(True, True)", own)
-        self.assertIn('bar = ttk.Scrollbar(body, orient="vertical", command=canvas.yview)', own)
-        self.assertIn("canvas.configure(yscrollcommand=bar.set)", own)
+        self.assertIn("scroll_both.always_resizable(window)", own)
+        # Both bars always shown (the owner, 2026-12-12): _canvas_bars gives the vertical one, horizontal_bar the other.
+        self.assertIn("bar = _canvas_bars(canvas, inner)", own)
+        self.assertIn('bar.pack(side="right", fill="y")', own)
+        self.assertIn("horizontal_bar(canvas)", own)
         for text in (main, own):
             self.assertNotRegex(text, r"head \{|body \{|v\.head\}|v\.body\}")
 

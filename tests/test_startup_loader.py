@@ -160,6 +160,9 @@ def selections(game: str) -> dict[str, list[str]]:
 # companion installs nothing, native/shared/slider_scale.h) and Hungrier Villagers at a multiplier whose 2 x N is not
 # whole food, which only "VVFP Meal Scale.dll" carries (vfp.meal_in_bytes).
 SLIDERS_MOVED_TO = 2
+# Adjustable Max Divine Energy's number in these builds: moved off the normal game's 1,000, so its companion writes its
+# sites (at 1,000 without "Max Divine Energy Continues to Increase" it writes none).
+MAX_DIVINE_ENERGY_MOVED_TO = 5000
 MEAL_MULTIPLIER = 0.3
 
 
@@ -198,15 +201,18 @@ def folder_files(game: str, selection: tuple[str, ...]) -> dict[str, bytes]:
             if not str(item["destination"]).lower().endswith(".dll") and (ROOT / item["source"]).is_file():
                 out_files[str(vfp._safe_companion_destination(item["destination"]))] = (ROOT / item["source"]).read_bytes()
     saved = {slider.key: vfp.runtime_slider_multiplier(slider.key) for slider in vfp.RUNTIME_SLIDERS}
+    saved_max_energy = vfp.max_divine_energy()
     try:
         for slider in vfp.RUNTIME_SLIDERS:
             vfp.set_runtime_slider_multiplier(slider.key, SLIDERS_MOVED_TO)
+        vfp.set_max_divine_energy(MAX_DIVINE_ENERGY_MOVED_TO)
         with tempfile.TemporaryDirectory() as folder:
             out = Path(folder)
             vfp._write_unicode_font_choice(out, features)
             vfp._write_louder_flutes_choice(out, features)
             vfp._write_island_frequency_choice(out, features)
             vfp._write_runtime_slider_choices(out, features)
+            vfp._write_max_divine_energy_choice(out, features)
             vfp._write_village_solidarity_choice(out, features)
             vfp._write_meal_scale_choice(out, features, MEAL_MULTIPLIER)
             vfp._write_more_companions_choice(out, features)
@@ -220,12 +226,24 @@ def folder_files(game: str, selection: tuple[str, ...]) -> dict[str, bytes]:
     finally:
         for key, value in saved.items():
             vfp.set_runtime_slider_multiplier(key, value)
+        vfp.set_max_divine_energy(saved_max_energy)
 
 
 def started(shipped) -> set[str]:
-    """The shipped DLLs the loader starts: all but those another companion
-    loads by itself when it needs them (vfp.STARTUP_LOADER_ON_DEMAND)."""
-    return {n for n in shipped if n not in vfp.STARTUP_LOADER_ON_DEMAND}
+    """The shipped DLLs the loader starts from the companion bits: all but those another companion
+    loads by itself when it needs them (vfp.STARTUP_LOADER_ON_DEMAND), and the save root companion,
+    which has no bit: VVFP Startup.dll starts it only when its choice file is beside it
+    (native/vvfp_startup/vvfp_startup.c, SAVE_FOLDER_CHOICE; see save_folder_started)."""
+    return {n for n in shipped if n not in vfp.STARTUP_LOADER_ON_DEMAND and n != vfp.SAVE_FOLDER_DLL}
+
+
+def save_folder_started(folder) -> bool:
+    """Whether the loader starts "VVFP Save Folder.dll": shipped, with "VVFP Save Folder.txt" beside it
+    (the player chose a folder, or Documents, for this copy).  A build is published without the file
+    unless a folder was chosen for it (vfp.set_save_folder_choice), so by default it is not started."""
+    names = {str(n).casefold() for n in folder}
+    return (vfp.SAVE_FOLDER_DLL.casefold() in names
+            and vfp.SAVE_FOLDER_CHOICE_FILE.casefold() in names)
 
 
 # On-demand companions that their loader starts at game start, from its own VvfpStartup, so they are
@@ -239,15 +257,17 @@ STARTED_BY_A_COMPANION = {"VVFP VV1 Golden Child Safe.dll": "VVFP Speed Change T
 
 def loaded_at_winmain(shipped) -> set[str]:
     """The shipped DLLs in the process when WinMain is entered: those the loader starts, and those
-    a started companion loads and starts itself at game start (never one whose loader is missing).
+    a started companion loads and starts itself at game start (never one whose loader is missing),
+    and the save root companion when its choice file is there (save_folder_started).
     The third word's companions are started by VVFP More Companions.dll from the number the patcher
     writes into "VVFP More Companions.txt" at publish (folder_files): only when it is there."""
     third = set(vfp.STARTUP_LOADER_COMPANIONS_3)
     first = started(shipped) - third
     if vfp.MORE_COMPANIONS_DLL in first:
         first |= started(shipped) & third
-    return first | {name for name, loader in STARTED_BY_A_COMPANION.items()
-                    if name in shipped and loader in first}
+    return (first | {name for name, loader in STARTED_BY_A_COMPANION.items()
+                     if name in shipped and loader in first}
+            | ({vfp.SAVE_FOLDER_DLL} if save_folder_started(shipped) else set()))
 
 
 # Declared sites in the game's writable data (StaticGameData): The Tree of Life's island-event table slot 19
@@ -340,6 +360,8 @@ class StartupLoaderPlacement(unittest.TestCase):
                 exe, shipped, _ = published(game, "collection_progression",
                                             tuple(i for i in public_ids(game) if i not in POPULATION_256))
                 self.assertIn(vfp.STARTUP_LOADER_DLL, shipped)
+                # Shipped with every loader build, started by its choice file, not by a bit.
+                self.assertIn(vfp.SAVE_FOLDER_DLL, shipped)
                 pe = pefile.PE(data=exe)
                 section = pe.sections[-1]
                 self.assertEqual(section.Name.rstrip(b"\0"), vfp.STARTUP_LOADER_SECTION)
@@ -364,6 +386,22 @@ class StartupLoaderPlacement(unittest.TestCase):
                 code_offset = vfp._startup_loader_layout(mask_2 != 0)[1]
                 self.assertEqual(pe.get_data(call_va - 0x400000, 5),
                                  b"\xE8" + struct.pack("<i", va + code_offset - (call_va + 5)))
+
+    def test_the_save_folder_companion_has_no_bit_and_its_choice_file_starts_it(self):
+        # The owner's "Full coverage" decision (docs/wip/custom-save-folder-plan.md): the choice file drives the
+        # save root companion.  It has no companion bit in any word; the loader starts it, before every other
+        # companion, only when "VVFP Save Folder.txt" is beside it.
+        for words in (vfp.STARTUP_LOADER_COMPANIONS, vfp.STARTUP_LOADER_COMPANIONS_2,
+                      vfp.STARTUP_LOADER_COMPANIONS_3):
+            self.assertNotIn(vfp.SAVE_FOLDER_DLL, words)
+        loader = (ROOT / "native" / "vvfp_startup" / "vvfp_startup.c").read_text(encoding="utf-8")
+        self.assertIn(f'SAVE_FOLDER[] = "{vfp.SAVE_FOLDER_DLL}"', loader)
+        self.assertIn(f'SAVE_FOLDER_CHOICE[] = "{vfp.SAVE_FOLDER_CHOICE_FILE}"', loader)
+        self.assertIn("if (vvfp_patcher_file_exists(SAVE_FOLDER_CHOICE)) {", loader)
+        shipped = {vfp.SAVE_FOLDER_DLL: "", "VVFP Startup.dll": ""}
+        self.assertNotIn(vfp.SAVE_FOLDER_DLL, started(shipped))
+        self.assertNotIn(vfp.SAVE_FOLDER_DLL, loaded_at_winmain(shipped))
+        self.assertIn(vfp.SAVE_FOLDER_DLL, loaded_at_winmain(dict(shipped, **{vfp.SAVE_FOLDER_CHOICE_FILE: ""})))
 
     def test_the_check_logs_setting_is_bit_31_and_on_by_default(self):
         self.assertEqual(vfp.STARTUP_LOADER_CHECK_LOGS, 0x80000000)

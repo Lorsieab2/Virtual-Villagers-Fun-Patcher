@@ -65,7 +65,7 @@ def installed_paths() -> dict[str, str]:
     # Player Events: the longest names it can write (a group of GROUP_NAME_MAX, a four-digit event number), its
     # report, and the references a player opens.
     group = "x" * pe.GROUP_NAME_MAX
-    for leaf in (f"{group}{pe.MANIFEST_EXT}", f"{group}.pcb", f"{pe.PLAYER_FILE_PREFIX}9999.cieg"):
+    for leaf in (f"{group}{pe.MANIFEST_EXT}", f"{pe.PLAYER_FILE_PREFIX}9999.cieg"):
         out[f"{FOLDER}/{pe.COLLECTION_FOLDER}/{leaf}"] = "Player Events"
     for leaf in ("Player Events Report.txt", pe.PROMPT_NAME) + pe.OWNER_FILES:
         out[f"{FOLDER}/{pe.INSTALLED_FOLDER}/{leaf}"] = "Player Events"

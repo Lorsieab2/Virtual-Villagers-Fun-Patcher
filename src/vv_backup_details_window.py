@@ -4,7 +4,8 @@ it (src/vv_backup_details.py).  Opened from the Tools tab (each game's row, and 
 Saves (Details..., for the backup chosen there) and from Repair Saves & Logs.
 
 It only reads: no save, backup, log or setting is written, so it may be open while the game runs.  The window is
-resizable; the pickers and buttons keep their height and the list and the details scroll on their own, so nothing
+resizable; the pickers and buttons keep their height and the list and the details scroll on their own (both bars,
+always shown), so nothing
 is ever cut off and the patcher's page is not made any taller.
 """
 from __future__ import annotations
@@ -17,6 +18,7 @@ import vv_backup_details as details
 import vv_save_backup
 import vv_tool_fonts
 import vv_tribe_rename
+from scroll_both import AlwaysScrollbar
 from vv_scrollbars import horizontal_bar
 
 TITLE = "Backups"
@@ -89,17 +91,18 @@ def show_backup_details(parent, game=None, save_folder: Path | None = None, back
     list_row = ttk.Frame(list_pane)
     list_row.pack(fill="both", expand=True)
     listbox = tk.Listbox(list_row, height=5, exportselection=False, font=fonts["text"])
-    list_bar = ttk.Scrollbar(list_row, orient="vertical", command=listbox.yview)
+    list_bar = AlwaysScrollbar(list_row, orient="vertical", command=listbox.yview)
     listbox.configure(yscrollcommand=list_bar.set)
     list_bar.pack(side="right", fill="y")
     listbox.pack(side="left", fill="both", expand=True)
     horizontal_bar(listbox)                     # a long backup name scrolls sideways
     body = ttk.Frame(paned)
     text = vv_tool_fonts.tool_text(body, wrap="word", height=8, relief="flat", padx=8, pady=6)
-    text_bar = ttk.Scrollbar(body, orient="vertical", command=text.yview)
+    text_bar = AlwaysScrollbar(body, orient="vertical", command=text.yview)
     text.configure(yscrollcommand=text_bar.set)
     text_bar.pack(side="right", fill="y")
     text.pack(side="left", fill="both", expand=True)
+    horizontal_bar(text)                        # both bars always shown (the owner, 2026-12-12); grayed, as it wraps
     text.tag_configure("heading", font=fonts["heading"])
     text.tag_configure("slot", font=fonts["bold"])
     paned.add(list_pane, minsize=fonts["bold"].metrics("linespace") + 10 + 3 * line, stretch="always")
@@ -153,7 +156,7 @@ def show_backup_details(parent, game=None, save_folder: Path | None = None, back
         state["backups"] = []
         index = folder_box.current()
         if index < 0 or not state["folders"]:
-            show(["No save folder of this game was found in Documents\\LDW."
+            show(["No save folder of this game was found in Documents\\LDW or in a chosen save folder's LDW."
                   if documents is not None else
                   "Windows did not report where your Documents folder is, so the save folders cannot be found."])
             return

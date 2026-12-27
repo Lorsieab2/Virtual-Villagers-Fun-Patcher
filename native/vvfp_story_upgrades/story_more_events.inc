@@ -20,7 +20,6 @@
 #define SM_ROW 0x10000                  /* a list entry's data: SM_ROW + the registry index */
 #define SM_MAX STORY_TABLE_LIMIT                     /* list entries: the registry's, then the collection's (cie-v6-binary.md 26) */
 #define SM_COLL_BASE 0x4000             /* a list entry's k for collection entry i: SM_COLL_BASE + i */
-#define SM_PROC_BASE 0x40000000         /* ... for a procedural event's row r (story_procedural.inc): SM_PROC_BASE + r */
 #define SM_INDEX 0x3E                   /* A New Home / The Lost Children: the family's index of a More pick */
 #define SM_QUEUE_BASE (-1000)           /* the queue file's pick_index of a More pick: SM_QUEUE_BASE - k */
 #define SM_TEXT 400
@@ -132,7 +131,6 @@ static void sm_fill(int game) {
     sm_fill_more(game);
     cg_batch_begin();                  /* the village stays as it is while the list is filled */
     (void)sc_pick_fill(game);
-    (void)pc_pick_fill(game);          /* the procedural events: each setup one row, "<title> (varies)" */
     cg_batch_end();
 }
 
@@ -207,6 +205,7 @@ static int sm_arm(int game, int k) {
     pick_more = k;
     pick_more_override = sc_pick_override;
     pick_natural = 0;
+    pick_paid = 0;                      /* VvfpStoryPickIslandEvent sets it once the price is taken */
     return 1;
 }
 
@@ -259,19 +258,18 @@ __declspec(dllexport) void __stdcall VvfpStoryMoreEventDone(int game, int delive
         STORY_COUNT(refused);
         last_failed_event = pick_natural ? NULL : &sm_event;
         last_failed_lapsed = 0;
+        last_failed_refund = 0;
         if (!pick_natural) {
-            pl_undelivered(game, &sm_event);   /* "Pick Island Event: could not happen" */
+            last_failed_refund = pl_undelivered(game, &sm_event);   /* "Pick Island Event: could not happen", refunded */
         }
     }
+    pick_paid = 0;
 }
 
 /* The purchase of registry entry `k` once chosen in the list: confirmed, checked again, armed. */
 static int sm_buy(int game, HWND owner, int k) {
     char message[1800];
     int state;
-    if (k >= SM_PROC_BASE) {
-        return pc_pick_buy(game, owner, k - SM_PROC_BASE);   /* a procedural event (story_procedural.inc) */
-    }
     if (k >= SM_COLL_BASE) {
         return sc_pick_buy(game, owner, k - SM_COLL_BASE);   /* an Isola Grand Event Collection event */
     }

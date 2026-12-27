@@ -45,6 +45,7 @@ from __future__ import annotations
 
 import os
 import re
+from collections.abc import Callable
 from pathlib import Path
 
 LOGS = "Virtual Villagers Fun Patcher Logs"
@@ -214,9 +215,38 @@ def log_folders(folder: Path, sub: str, slot: int | None = None) -> list[Path]:
     return out
 
 
-def numbered_logs(folder: Path, sub: str, stem: str, slot: int | None = None) -> list[Path]:
+def numbered_logs(folder: Path, sub: str, stem: str, slot: int | None = None,
+                  keep: Callable[[Path], object] | None = None) -> list[Path]:
     """Every existing "<stem> <n>.txt" of `sub`'s logs, folder by folder in log_folders' order and by
-    number within each: the one history a slot's (or, slot None, the game's) records are read from."""
+    number within each: the one history a slot's (or, slot None, the game's) records are read from.
+
+    Each file ONCE, by the first path that reaches it (_real_key): two of the folders read can be one
+    folder behind a junction -- a slot's older "...Logs\\Save <S>\\<sub>" and its own "...\\Save <S>\\
+    Logs\\<sub>", say -- and every log in it was then listed twice, so its records were counted twice (the
+    checker's births numbered twice over, every one a "duplicate").
+
+    `keep`: only the files whose path, as its folder lists it, it keeps -- the slot's own folders' (with
+    is_slot_folder), say -- each of those once.  A reader that wants only some of the folders picks them
+    here, never from the list returned without it: the save's own Logs folder a junction to the shared
+    one, each of its logs is kept by its first path, the shared folder's, and none would be the slot's
+    (Codex, #1049)."""
+    files: list[Path] = []
+    seen: set[str] = set()
+    for path in _numbered_logs_as_listed(folder, sub, stem, slot):
+        if keep is not None and not keep(path):
+            continue
+        try:
+            key = _real_key(path)
+        except (OSError, ValueError):
+            key = os.path.normcase(os.path.abspath(path))     # not resolvable: compared as written
+        if key not in seen:
+            seen.add(key)
+            files.append(path)
+    return files
+
+
+def _numbered_logs_as_listed(folder: Path, sub: str, stem: str, slot: int | None = None) -> list[Path]:
+    """numbered_logs' files as each folder lists them: one file twice when two of the folders are one."""
     files: list[Path] = []
     pattern = re.compile(re.escape(stem) + r" (\d+)\.txt", re.I)
     for place in log_folders(folder, sub, slot):
@@ -249,8 +279,8 @@ def slot_first_logs(folder: Path, sub: str, stem: str, slot: int) -> list[Path]:
     """For a log the game REWRITES at each save (Tribe Population's "Village Population <n>.txt"): the
     slot folder's numbered files when it has any, else the shared ones (an older build's, read only
     while the slot has none of its own)."""
-    own = [p for p in numbered_logs(folder, sub, stem, slot) if is_slot_folder(p)]
-    return own or [p for p in numbered_logs(folder, sub, stem, slot) if not is_slot_folder(p)]
+    own = numbered_logs(folder, sub, stem, slot, keep=is_slot_folder)
+    return own or numbered_logs(folder, sub, stem, slot, keep=lambda p: not is_slot_folder(p))
 
 
 def marker_numbers(path: Path, marker: str) -> tuple[int, int]:
@@ -286,7 +316,9 @@ def append_target(folder: Path, sub: str, stem: str, slot: int, marker: str | No
     "<stem> <n>.txt" while it holds fewer than `per_file` `marker` records and `max_bytes` bytes,
     else the next number ("<stem> 1.txt" when the slot has none).  Never made here."""
     place = slot_log_folder(folder, sub, slot)
-    files = [p for p in numbered_logs(folder, sub, stem, slot) if p.parent == place]
+    # Picked by `keep`, not from numbered_logs' list: when the older slot folder and the routed one are one
+    # folder (a junction), that list keeps the older path, and none of its files would be under `place`.
+    files = numbered_logs(folder, sub, stem, slot, keep=lambda p: p.parent == place)
     if not files:
         return place / f"{stem} 1.txt"
     last = files[-1]
@@ -445,13 +477,103 @@ def both_places(folder: Path, relative: str) -> list[Path]:
     return out
 
 
+class PlaceError(ValueError):
+    """A path that is not in the save folder, as given or with its links followed."""
+
+
+# The extended-length prefixes (src/vv_long_paths.py extended and plain, kept here: this module imports only
+# the standard library, as the checker that ships beside it does).
+_LONG = "\\\\?\\"
+_LONG_UNC = "\\\\?\\UNC\\"
+
+
+def _plain(path: Path | str) -> str:
+    """`path` without its extended-length prefix (vv_long_paths.plain)."""
+    text = os.fspath(path)
+    if text.startswith(_LONG_UNC):
+        return "\\\\" + text[len(_LONG_UNC):]
+    if text.startswith(_LONG):
+        return text[len(_LONG):]
+    return text
+
+
+def _absolute(path: Path | str) -> Path:
+    """`path` absolute, without its extended-length prefix, no link followed."""
+    return Path(os.path.abspath(_plain(path)))
+
+
+def _followed(path: Path | str) -> Path:
+    """`path` absolute, with every link and junction on its way followed, at any length (realpath on its
+    extended-length form, vv_long_paths.extended), without the prefix."""
+    text = str(_absolute(path))
+    if os.name == "nt":
+        text = _LONG_UNC + text[2:] if text.startswith("\\\\") else _LONG + text
+    return Path(_plain(os.path.realpath(text)))
+
+
+def _real_key(path: Path | str) -> str:
+    """Where `path` really is, as Windows compares paths (without case), at any length: two paths with the
+    same key are one file or folder (vv_long_paths.real_key, kept here: this module imports only the
+    standard library).  OSError or ValueError when it cannot be resolved."""
+    return os.path.normcase(str(_followed(path)))
+
+
+def place_in(folder: Path, path: Path) -> Path:
+    """`path`'s place inside the save folder `folder`, relative to it, from the path AS GIVEN: both made
+    absolute (long-path prefix taken off) without following any link.  A log behind a junction -- a
+    player's Logs folder moved to another drive and linked back -- has the place it would have unmoved,
+    so its copies still go in the save folder's own Copies Made Before Repairs.
+
+    When nothing on the way is a link, the place is the one with the links followed, the names as they
+    are on disk (as before).  The paths with their links followed are used alone only when the paths as
+    given do not relate (a short 8.3 name in one of the two); PlaceError when neither does."""
+    logical = followed = None
+    try:
+        logical = _absolute(path).relative_to(_absolute(folder))
+    except ValueError:
+        pass
+    try:
+        followed = _followed(path).relative_to(_followed(folder))
+    except (OSError, ValueError):
+        pass
+    if logical is not None:
+        same = followed is not None and [p.casefold() for p in followed.parts] == \
+            [p.casefold() for p in logical.parts]
+        return followed if same else logical
+    if followed is not None:
+        return followed
+    raise PlaceError(f"{_plain(path)} is not inside the save folder {_plain(folder)}.")
+
+
+def earlier_place(folder: Path, path: Path) -> Path | None:
+    """`path`'s place inside the save folder as the builds before place_in gave it (Path.resolve, every link
+    followed), when that is ANOTHER place inside it than place_in's; else None.  Only for reading what those
+    builds wrote: a log behind a junction to another folder inside the save folder ("Moved Logs") had its
+    copies indexed, and an older build's long-named copies kept, at this place (Codex review on #1045).  A new
+    copy never goes by it.  Nothing on the way a link: None (the two places are the same)."""
+    try:
+        earlier = Path(path).resolve().relative_to(Path(folder).resolve())
+    except (OSError, RuntimeError, ValueError):
+        return None
+    try:
+        now = place_in(folder, path)
+    except PlaceError:
+        return earlier
+    return None if [p.casefold() for p in earlier.parts] == [p.casefold() for p in now.parts] else earlier
+
+
 def older_layout(folder: Path, path: Path) -> str | None:
     """Where in the older layout a file of the save's own folder was kept (relative to the save
     folder), or None when `path` is not in a save's own folder."""
     try:
-        parts = Path(path).resolve().relative_to(Path(folder).resolve()).parts
-    except ValueError:
+        return older_layout_at(place_in(folder, path))
+    except PlaceError:
         return None
+
+
+def older_layout_at(relative: Path) -> str | None:
+    """older_layout for the place `relative` inside the save folder."""
+    parts = Path(relative).parts
     if len(parts) < 3 or parts[0].lower() != SAVES.lower() or not re.fullmatch(r"(?i)save [1-5]", parts[1]):
         return None
     slot = int(parts[1][-1])

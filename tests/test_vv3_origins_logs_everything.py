@@ -71,7 +71,11 @@ QUIET = {"GetDlgItem": 8, "ShowWindow": 8, "SetDlgItemTextA": 12, "EnableWindow"
          "SetWindowPos": 28, "SetPropA": 12, "GetWindow": 8, "MonitorFromWindow": 8, "GetMonitorInfoA": 8,
          "SetForegroundWindow": 4, "MapWindowPoints": 16, "MapDialogRect": 8, "SendMessageA": 16,
          "SetWindowTextW": 8, "SetDlgItemTextW": 12, "GetActiveWindow": 0, "InvalidateRect": 12,
-         "GetPropA": 8, "RemovePropA": 8, "SetWindowTextA": 8}
+         "GetPropA": 8, "RemovePropA": 8, "SetWindowTextA": 8,
+         # Both scroll bars on the menu (native/shared/scroll_both.h).
+         "GetPropW": 8, "IsWindowUnicode": 4, "SetPropW": 12, "GetWindowLongW": 8, "GetSystemMetrics": 4,
+         "GetMonitorInfoW": 8, "SetWindowLongW": 12, "ShowScrollBar": 12, "RemovePropW": 8,
+         "RegisterWindowMessageW": 4, "PostMessageW": 16}
 
 
 class Game:

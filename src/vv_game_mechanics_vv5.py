@@ -15,6 +15,7 @@ stock game are not listed.
 from __future__ import annotations
 
 import struct
+from pathlib import Path
 
 import vv_game_mechanics as gm
 import vv_game_mechanics_children_play as children_play
@@ -25,6 +26,7 @@ import vv_game_mechanics_faith_vv5 as faith
 import vv_game_mechanics_life as life
 import vv_game_mechanics_nursery as nursery
 import vv_game_mechanics_powers_vv5 as powers
+import patcher_files
 import vv_save_backup
 
 GAME = 5
@@ -63,16 +65,56 @@ ENERGY_CAP_RULE = (
     "pieces), then a flat +90 once all 24 are owned (the 24th piece adds 21)")
 
 
-def energy_cap_line(has: bool | None) -> str:
-    """The cap's rule, with Max Divine Energy Continues to Increase when it is (or may be) in the game."""
-    if has is False:
+# Adjustable Max Divine Energy (off by default; Owner's Defaults ticks it at 9,999; the owner, 2026-12-12): the same
+# companion stretches the stored cap by the slider / 1,000 (0x4250E2), its number in MAX_ENERGY_FILE beside it.
+MAX_ENERGY_ROW = "vv5_adjustable_max_divine_energy"
+MAX_ENERGY_FILE = "VVFP Max Divine Energy.txt"
+
+
+def max_energy_number(village) -> int | None:
+    """The Adjustable Max Divine Energy slider's number in the game's folder (MAX_ENERGY_FILE's "max_energy=N", as
+    native/vvfp_divine_energy_cap ec_read_choice reads it: 1,000 to 9,999, 1,000 with no number), or None when the
+    exe is not known or the file cannot be read."""
+    exe = getattr(village, "exe", None)
+    if exe is None:
+        return None
+    try:
+        text = (Path(exe).parent / patcher_files.PATCHER_FILES_FOLDER / MAX_ENERGY_FILE).read_bytes()[:255]
+    except OSError:
+        return None
+    for line in text.decode("ascii", "replace").split("\n"):
+        key, equals, value = line.strip().partition("=")
+        if key.strip() == "max_energy" and equals:
+            digits = ""
+            for ch in value.strip():
+                if not ("0" <= ch <= "9"):
+                    break
+                digits += ch
+            return min(9999, max(1000, int(digits[:6]))) if digits else 1000
+    return 1000
+
+
+def energy_cap_line(has: bool | None, adjustable: bool | None = False, maximum: int | None = None) -> str:
+    """The cap's rule, with Max Divine Energy Continues to Increase (`has`) and Adjustable Max Divine Energy
+    (`adjustable`, its slider at `maximum` when known) when they are (or may be) in the game."""
+    if has is False and adjustable is False:
         return ENERGY_CAP_RULE + "; at most 1,000."
-    where = "in this game" if has else gm.UNTOLD
-    # native/vvfp_divine_energy_cap: 0x4250BA's jle made a jmp; the HUD's bar call 0x44321E scaled above 1,000.
-    return (ENERGY_CAP_RULE + "; the normal game holds it at most 1,000 (reached at 120 believers with every bonus). "
-            f"With \"{gm.feature_name(ENERGY_CAP_ROW)}\" ({where}) it is no longer held at 1,000: it keeps growing, "
-            "1,150 with 150 believers and every bonus and 1,680 with 256, and the Divine Energy bar shows the energy "
-            "as a share of the cap, so a full bar is still full.")
+    line = ENERGY_CAP_RULE + "; the normal game holds it at most 1,000 (reached at 120 believers with every bonus)."
+    if has is not False:
+        where = "in this game" if has else gm.UNTOLD
+        # native/vvfp_divine_energy_cap: 0x4250BA's jle made a jmp; the HUD's bar call 0x44321E scaled above 1,000.
+        line += (f" With \"{gm.feature_name(ENERGY_CAP_ROW)}\" ({where}) it is no longer held at 1,000: it keeps "
+                 "growing, 1,150 with 150 believers and every bonus and 1,680 with 256, and the Divine Energy bar shows "
+                 "the energy as a share of the cap, so a full bar is still full.")
+    if adjustable is not False:
+        where = "in this game" if adjustable else gm.UNTOLD
+        number = (f"{maximum:,}" if maximum else "the slider's number, 1,000 to 9,999")
+        # native/vvfp_divine_energy_cap: 0x4250E2 stretches the stored cap by the slider / 1,000, at most 9,999.
+        line += (f" With \"{gm.feature_name(MAX_ENERGY_ROW)}\" ({where}) every part of it counts "
+                 f"{number} / 1,000 times (rounded, at most 9,999), so the normal game's 1,000 becomes {number}"
+                 + ("; with both, it keeps growing past that, up to 9,999." if has is not False else ".")
+                 + " The God Powers' costs stay the same.")
+    return line
 
 # The audit of 2026-10-25 removed the Other group's sickness, health, conception and skill-check lines: each repeated
 # the exact one under Chances or Births and gender (and the sickness line had Medicine 2 as 0.16%, the code's
@@ -350,7 +392,8 @@ def facts(village: gm.Village) -> list[gm.Fact]:
         "and on the fourth only if the Devotion check succeeds."), gm.RUNNING)
     out.append(gm.Fact("Tech points and effects", (
         # A sub-line, not "The cap: ...": the general page drops a "<Name>: <number>" line as a save's amount.
-        energy_cap_line(village.has(ENERGY_CAP_ROW))), gm.RUNNING, True))
+        energy_cap_line(village.has(ENERGY_CAP_ROW), village.has(MAX_ENERGY_ROW),
+                        max_energy_number(village) if village.has(MAX_ENERGY_ROW) else None)), gm.RUNNING, True))
     out.extend(nursery.lines(village, 5))       # the Nursery School and why children or Heathens gain skills
     out.extend(powers.lines(village))
 

@@ -855,7 +855,7 @@ class Popup(unittest.TestCase):
         q.tick(story)
         data = q.queue_file(story)
         self.assertTrue(data, "the armed popup is in the queue's file")
-        self.assertEqual(struct.unpack_from("<I", data, 4)[0], 3)
+        self.assertEqual(struct.unpack_from("<I", data, 4)[0], 4)   # version 4 since 2026-12-11 (the pick's price)
         p.export("VvfpStoryProbeQueueSaved")                # the quit's save
         again = q.fresh("vv5")                              # a new process: nothing of the last one's memory
         island_ready(again)

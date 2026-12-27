@@ -951,14 +951,22 @@ def _sha256(path: Path) -> str:
 
 def _game_exes(save_folder: Path, game_folders: list[Path]) -> list[Path]:
     """The executables of the game that saves into `save_folder`: each of `game_folders` named like the save
-    folder (Documents\\LDW\\<exe stem>) and holding "<name>.exe" (the repair window's _game_folders_for)."""
+    folder (<save root>\\LDW\\<exe name up to its first dot>) and holding "<name>.exe", or an executable whose name
+    the engine cuts to it (the repair window's _game_folders_for)."""
+    import vv_save_folder
     name = Path(save_folder).name
     found: list[Path] = []
     for folder in game_folders:
         folder = Path(folder)
-        exe = folder / f"{name}.exe"
-        if folder.name.casefold() == name.casefold() and exe.is_file():
-            if all(exe.resolve() != other.resolve() for other in found):
+        if folder.name.casefold() != name.casefold():
+            continue
+        exes = [folder / f"{name}.exe"]
+        try:
+            exes += sorted(p for p in folder.glob("*.exe") if vv_save_folder.exe_stem(p).casefold() == name.casefold())
+        except OSError:
+            pass
+        for exe in exes:
+            if exe.is_file() and all(exe.resolve() != other.resolve() for other in found):
                 found.append(exe)
     return found
 

@@ -279,6 +279,7 @@ the biggest cells were looked at in the art and in Ebony. Nothing needed a chang
 | Dark toned, not on the edge: VV4 135, VV5 214 (VV1-VV3 0-3) | Heads: 43 (VV4) and 52 (VV5), nearly all the dark line inside a BigHeads mouth or between the lips (38 and 45 of them), the rest a nostril or eye-corner shadow. No brow or lash is toned. Bodies: 1 to 8 pixels a frame of deep skin shading: the gap between the legs and feet, an armpit, an elbow crease. One small item for the owner: VV5 BigBodies row 14 frame 1 (7 pixels) is a dark wrist band toned with the arm. | Explained; the wrist band is listed below |
 | Part shares: VV4 332 (all other games 0) | Exactly the option A bald crowns: BigHeads10 rows 11 and 13 (280) and male_heads10 row 13 (52), partial on tones 6-10 by the owner's choice. | Explained (owner decision "sure A") |
 | Light left out: 26-91 a game | Light pixels of hair, cloth or trim closed in by skin: a yellow hair strand by an eye (VV1 female_heads row 12 frame 6), the yellow trim of a headband (VV4 BigHeads00 row 27 frame 2), a pale hair edge on a cheek (VV1 female_heads row 1 frame 3). The biggest cells (6 and 4 pixels) are VV4 man 28's cream fur wrap and boots (male_actions02 row 8 frames 8 and 16), already an owner question below. | Explained |
+| Light left out since this audit: VV4 91 to 111, VV5 26 to 46 (`skin_marks_audit.py` on main 081018534, 2026-12-13) | 83 pixels are newly counted (VV4 55, VV5 28) and 43 drop out (VV4 35, VV5 8). Explained, 40 of the 83: VV4 man 28's cream fur wraps (male_actions02 and male_bodies12 row 8, 22 pixels) and one bead of an orange necklace (female_actions01 row 7 frame 0), untoned by #1006 by the owner's rule ("FUR WRAPS", jewelry stays untoned); 8 eye-white pixels inside an eye that the owner's December 8 eye pass (#977) took out, among them New Believers' man 22, "Fix the guys right eye too" (VV5 male_heads00 row 22 frame 1; also VV4 BigHeads00/10 and VV5 BigHeads00 row 19 frame 3, VV4 female_heads00/10 row 29 frame 0, VV5 male_heads00/10 row 28 frame 1); 6 pixels beside an eye held for the owner in the DOUBTFUL lists of the 12-10 sweep and the 12-11 light spots (VV4 and VV5 male_heads00/10 row 7 frame 6, VV4 female_heads10 row 26 frame 7, VV5 female_heads00 row 28 frame 6); and 3 hair pixels that were never toned and are now closed in by toned skin (VV4 female_heads00 row 11 frame 7, female_heads10 row 24 frame 4, VV5 BigHeads00 row 28 frame 4). The other 43 are open: an owner question, not explained here. | 40 explained; 43 open |
 
 ## The owner's heads: hair patches, light foreheads, black-bead eyes, the held baby (2026-12-08)
 
@@ -322,6 +323,46 @@ The option A crowns, the owner's "tone" boxes, the pinned pale specks and the ow
 alone. Nothing the forehead gate would put back is taken out, and no pixel the release tests count as an eye white
 is put in. For the owner to judge by eye: where A takes the hair's own edge pixels out, a thin rim in the hair's color
 can show at the hairline on Ebony (for example VV5 BigHeads10 row 7 frame 1).
+
+## The re-tone of light face pixels by the eyes (2026-12-13)
+
+`scripts/skin_gate_retone_2026_12_13.py`, pinned by `tests/test_skin_gate_retone.py`. The owner's rules: only the eyes,
+brows, lips and hair stay untoned (2026-12-04); "the eye whites are already correct so the rest of the light pixels
+are skin" (2026-12-10: light forehead pixels are skin); "Make sure all light spots are covered on the face!!!"
+(2026-12-11: no lone specks). The Virtual Villagers chat applied this re-tone under those rules; the owner did not
+pick or review these pixels one by one.
+Between this audit and 2026-12-13, "light left out" rose from 91 to 111 (VV4) and from
+26 to 46 (VV5). Each newly counted pixel was traced through the marks of #977, #988, #991 and #1006 and checked by eye
+(`notes/skin-retone-43/`). Two groups broke the rules, and 58 pixels in 42 head frames are now skin:
+
+- 37 cream pixels at the bridge of the nose, under the eyes and one on a forehead (VV4 21, VV5 16). The owner's
+  heads gate of 2026-12-08 (`skin_gate_owner_heads_2026_12_08.py` pass D) took them out as an eye's white. They are
+  cream (the audit's chroma 0.05 or more), which the 12-10 sweep's own rule calls skin.
+- 6 lone light pixels at the bridge of the nose (VV4 BigHeads00/10 and VV5 BigHeads00/10 row 22 frame 4, VV5
+  BigHeads00 row 15 frame 4, VV5 BigHeads10 row 10 frame 1). They were never toned and were left as specks when the
+  12-10 sweep and the 12-11 light spots toned the skin round them.
+- 15 more light pixels of the same spots: the rest of a cream bar under an eye, the second bridge pixel and the top of
+  the forehead spot. Toning only the counted pixel left two new lone specks.
+
+Kept as they were: the eye whites inside an eye that pass D took out (8 counted, among them New Believers' man 22, "Fix
+the guys right eye too"), the 6 pixels the 12-10 sweep and the 12-11 light spots hold for the owner, hair, and the fur
+wraps and jewelry #1006 untoned.
+
+| Count (`skin_marks_audit.py`, VV4 / VV5) | Before | After |
+|---|---|---|
+| Light left out | 111 / 46 | 88 / 26 |
+| of it: the cream pixels by the eyes and on a forehead | 21 / 16 | 0 / 0 |
+| of it: the lone bridge specks | 2 / 4 | 0 / 0 |
+| White left out | 735 / 412 | 744 / 418 |
+| Owner-approved exceptions | 1504 / 1216 | 1531 / 1247 |
+| Every other count | | unchanged |
+
+"Owner-approved exceptions" counts pixels covered by the owner's rules; for this re-tone that means the rules above,
+not an approval of each pixel.
+
+"White left out" grows by the eye whites now bordered by toned skin: the near-white pixels of an eye's own white
+beside a re-toned pixel. Each was looked at, and none is skin. What remains of light left out is hair, cloth and
+trim, eye pixels and pixels held for the owner, and the fur wraps and jewelry #1006 untoned.
 
 ## Left to the owner
 

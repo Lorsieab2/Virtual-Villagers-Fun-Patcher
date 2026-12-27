@@ -1,7 +1,7 @@
 """Village Solidarity: the tag of an added event's ENDING (the owner, 2026-11-20: "add tags to every single event").
 
-Every ending of every event the patcher adds (the Isola Grand Event Collection, the Living Event Engine, the
-procedural pieces, More Island Events' own events, the Custom Island Event examples) carries one tag, read from the
+Every ending of every event the patcher adds (the Isola Grand Event Collection, the Living Event Engine, More
+Island Events' own events, the Custom Island Event examples) carries one tag, read from the
 ending's text AND its effects, by the owner's rule (the same as the stock events' tags):
 
   RAISE    good for the whole village: food, tech or a tech level gained, everyone healed or cured, new villagers,
@@ -15,7 +15,7 @@ ending's text AND its effects, by the owner's rule (the same as the stock events
 huts always lower; village gains raise, village losses lower, both neutral), then the words of the page (a gathering,
 a reconciliation or a whole village's joy raise; a quarrel, a feud or a divided village lower; both or neither
 neutral).  scripts/tag_village_solidarity.py applies it to the collection (with the reviewed judgement calls in
-data/event_collection/solidarity_review.json); src/vv_living_mixer.py and scripts/procedural_pieces.py to theirs.
+data/event_collection/solidarity_review.json); src/vv_living_mixer.py to its own.
 """
 from __future__ import annotations
 

@@ -4,3 +4,4 @@ EXPORTS
     VvfpHeathenLifeInstalled=_VvfpHeathenLifeInstalled@0
     VvfpHeathenLifeUnit=_VvfpHeathenLifeUnit@8
     VvfpHeathenLifeEmbracing=_VvfpHeathenLifeEmbracing@4
+    VvfpHeathenLifeDied=_VvfpHeathenLifeDied@8

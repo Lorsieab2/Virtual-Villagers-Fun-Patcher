@@ -1918,7 +1918,7 @@ static void pair_one_couple(void) {
    both records are checked against the couple's own saved identities every time (Codex, #883: a partner who
    vanished in an island event can have their record reused by a replacement before the next look -- the newcomer
    is never taken for the partner). */
-static unsigned char *partner_of(const unsigned char *record) {
+static unsigned char *partner_found(const unsigned char *record, int dead) {
     int at = rec_index(record), m, c;
     unsigned int me, other;
     unsigned char *partner;
@@ -1926,7 +1926,7 @@ static unsigned char *partner_of(const unsigned char *record) {
         return NULL;
     }
     partner = rec_at(m);
-    if (record[R_FACTION] == 0 || !living(record) || partner[R_FACTION] == 0 || !living(partner)
+    if (record[R_FACTION] == 0 || (!dead && !living(record)) || partner[R_FACTION] == 0 || !living(partner)
         || i32(partner, R_AGE) < ADULT || g_partner[m] != at) {
         return NULL;
     }
@@ -1936,6 +1936,17 @@ static unsigned char *partner_of(const unsigned char *record) {
     }
     other = g_couples[c].first == me ? g_couples[c].second : g_couples[c].first;
     return identity(partner) == other ? partner : NULL;
+}
+
+static unsigned char *partner_of(const unsigned char *record) {
+    return partner_found(record, 0);
+}
+
+/* The living partner of a Heathen who has just died (gone()): the same identity-checked couple, without asking the
+   dead Heathen to be alive -- an island event's damage leaves the health at 0 before catch_dead() sees it (Codex,
+   PR #1014). */
+static unsigned char *partner_of_dead(const unsigned char *record) {
+    return partner_found(record, 1);
 }
 
 /* A Heathen in record `index` left the camp (a death, an island event, a conversion): neither they nor their
@@ -2845,8 +2856,22 @@ static void tell_babies_lost(const unsigned char *record, int how) {
     }
 }
 
+/* MOURNING (the owner, 2026-12-12): Heathen Life hears of a death as it is made, with the partner still known. */
+static void tell_life_died(const unsigned char *record) {
+    HMODULE life = GetModuleHandleA(HE_LIFE_DLL);
+    he_life_died_fn died = life != NULL ? (he_life_died_fn)(void *)GetProcAddress(life, HE_LIFE_DIED_EXPORT) : NULL;
+    const unsigned char *partner;
+    if (died != NULL) {
+        partner = partner_of_dead(record);
+        died(record, partner != NULL ? rec_index(partner) : -1);
+    }
+}
+
 static int gone(unsigned char *record, int how, int cause) {
     tell_babies_lost(record, how);         /* before anything of hers is cleared */
+    if (how == HA_DIED || how == HA_TAKEN_DIED) {
+        tell_life_died(record);            /* before the partner is forgotten */
+    }
     known_drop(identity(record), KIND_EXPECTING);
     forget_partner(rec_index(record));     /* before a replacement can take the record */
     if (rec_index(record) >= 0 && rec_index(record) < 256) {

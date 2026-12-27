@@ -33,26 +33,6 @@ import vv_player_events as pe  # noqa: E402
 NOW = 1_800_000_000.0
 
 
-class MixerPieceRoles(unittest.TestCase):
-    def piece(self, roles: int) -> str:
-        return ("Piece: crowd\nKind: Flavour\n" + "".join(f"Role r{k}: villager\n" for k in range(roles))
-                + "Text: The whole village gathers.\n")
-
-    def test_more_than_64_roles_is_left_out_with_a_problem(self) -> None:
-        ok = pe.parse_text(self.piece(pe.PIECE_MAX_SLOTS), "p.txt")
-        self.assertFalse([str(p) for i in ok for p in i.problems])
-        big = pe.parse_text(self.piece(pe.PIECE_MAX_SLOTS + 1) + "\n" + self.piece(2).replace("crowd", "pair"),
-                            "p.txt")
-        self.assertTrue(any("at most 64 roles" in p.text for p in big[0].problems))
-        self.assertFalse(big[1].problems)
-        data, _probs = pe.compile_pieces(big, 1)
-        count = struct.unpack_from("<I", data, 20)[0]
-        self.assertEqual(count, 1, "only the piece the engine can load is written")
-        self.assertEqual(pe.PIECE_MAX_SLOTS, int(next(
-            line.split()[2] for line in (ROOT / "native" / "vvfp_story_upgrades" / "story_procedural.inc")
-            .read_text(encoding="utf-8").splitlines() if line.startswith("#define PC_MAX_SLOTS"))))
-
-
 class NoLossesRule(unittest.TestCase):
     def event(self, effect: dict) -> types.SimpleNamespace:
         return types.SimpleNamespace(kind="event", graph={"nodes": {"a": {"effects": [effect]}}}, piece=None)

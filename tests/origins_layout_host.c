@@ -256,6 +256,9 @@ int main(int argc, char **argv) {
     printf("{\"client\": [%ld, %ld], \"window\": [%ld, %ld, %ld, %ld], \"work\": [%ld, %ld, %ld, %ld], ",
            client.right, client.bottom, window.left, window.top, window.right, window.bottom, monitor.rcWork.left,
            monitor.rcWork.top, monitor.rcWork.right, monitor.rcWork.bottom);
+    /* both scroll bars, always shown (scroll_both.h): 1 when the window carries both */
+    printf("\"both_bars\": %d, ",
+           (GetWindowLongW(dialog, GWL_STYLE) & (WS_HSCROLL | WS_VSCROLL)) == (WS_HSCROLL | WS_VSCROLL));
     scrolls = (GetWindowLongW(dialog, GWL_STYLE) & WS_VSCROLL) != 0;
     if (scrolls) {
         SCROLLINFO info;

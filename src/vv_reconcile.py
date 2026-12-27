@@ -95,7 +95,7 @@ RECORD_HEAD = re.compile(r"^(Birth(?: \d+)?|Conception \d+|Arrived \d+|Death \d+
                          r"Appearance changed|Name changed|Epitaph changed|Couple formed|Took the role|Retired to the encampment|"
                          r"Mask changed|Couple ended|Title earned|Grave removed|Faith changed|Age changed|"
                          r"Skills changed|Likes and dislikes changed|Health changed|Job changed|Village changed|"
-                         r"Time warp|Daily changes|Changes between saves|=== .* ===)\s*$")
+                         r"Time warp|Daily changes|Changes between saves|Tribe gathering|Story told|Family time|Learned from a parent|Mourned|=== .* ===)\s*$")
 # A villager's change recorded by a feature (the owner, 2026-12-06: everything is logged; parentage_export.c
 # kinds 15-23): each "  <What>: <old> -> <new>" line is a change the game made, as an island event's is.
 CHANGE_RECORD = re.compile(r"^(Age changed|Skills changed|Likes and dislikes changed|Health changed|Job changed|"
@@ -1059,16 +1059,20 @@ class _Builder:
         folder = Path(self.folder)
         copies_root = folder / layout.DATA / layout.COPIES
         repairs: list[tuple[datetime | None, list[str]]] = []
-        for root in [folder / layout.LOGS, folder / "VVFP Logs"] + [
-                folder / layout.save_root(s) / layout.SAVE_LOGS for s in layout.SLOTS]:
-            if not root.is_dir():
-                continue
-            for p in root.rglob("*.txt"):
-                if p.parent.name in ("Repairs", layout.REPAIRS_LOGS):
-                    try:
-                        repairs += _repair_entries(p.read_bytes().decode(GAME_TEXT))
-                    except OSError:
-                        pass
+        # The roots self.logs.files is read from (the checker's log_roots), never through a link below one
+        # (lp.walk), each file once (lp.unique_by_real): rglob enters a junction, so a junction back to the
+        # logs would loop, and "VVFP Logs" a junction to the Logs folder (or a root that is one to the save
+        # folder, reaching the Backups' copies) would count a Repairs entry twice -- and an allowance counted
+        # twice hides a record that was really lost.
+        checker = _checker()
+        walked = [p for root in checker.log_roots(folder) if root.is_dir()
+                  for p in lp.walk(root, errors=[]) if p.match("*.txt")]
+        for p in lp.unique_by_real(walked):
+            if p.parent.name in ("Repairs", layout.REPAIRS_LOGS):
+                try:
+                    repairs += _repair_entries(lp.read_bytes(p).decode(GAME_TEXT))
+                except OSError:
+                    pass
         for path in self.logs.files:
             try:
                 data = path.read_bytes()

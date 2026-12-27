@@ -26,10 +26,13 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "tests"))
 
 import vv_log_tools as tools  # noqa: E402
 import vv_save_backup as backup  # noqa: E402
+import vv_save_layout as layout  # noqa: E402
 import vv_tribe_rename as rename  # noqa: E402
+from short_temp import short_spelling  # noqa: E402
 
 FIXTURES = ROOT / "tests" / "fixtures" / "rename_tribe"
 NOW = datetime(2026, 10, 4, 15, 30, 0)
@@ -290,7 +293,25 @@ def approval_pending(folder: Path, number: int, slot: int) -> bool:
 
 
 class ApprovalTests(FolderTest):
+    def setUp(self) -> None:
+        super().setUp()
+        # The shortest spelling of the same folder: a long TEMP must not send the approval to the older
+        # layout (vv_save_layout._fits) in these tests of the save's own folder (tests/short_temp.py).
+        # Here only: tests/test_long_paths.py builds on FolderTest for paths that are long on purpose.
+        self.documents = Path(short_spelling(self._tmp.name)) / "Documents"
+
+    def need_own_folder(self, number: int, suffix: str, slot: int = 1) -> None:
+        """Skip when even the shortest temp folder leaves no room for the save's own folder: the
+        approval would rightly go to the older layout (vv_save_layout._fits), which is not what this
+        test is about."""
+        folder = self.documents / "LDW" / f"{rename.GAMES[number - 1].title} - {suffix}"
+        if not layout._fits(folder / approval_of(number, slot)):
+            self.skipTest(f"the temp folder's path ({self._tmp.name}) is too long for the save's own "
+                          f"folder under the games' MAX_PATH; set TEMP to a shorter folder")
+
     def test_exactly_the_slots_markers_are_cleared_and_its_approval_written_in_every_game(self) -> None:
+        for _tag, number, suffix in CASES:
+            self.need_own_folder(number, suffix)
         for tag, number, suffix in CASES:
             with self.subTest(game=number, variant=suffix):
                 folder = self.make_folder(tag, number, suffix)
@@ -328,6 +349,7 @@ class ApprovalTests(FolderTest):
         # v1.35.63, which then found no parents.  A village an older build wrote keeps its markers in
         # "Cross-Check" and its logs in "Deaths" and "Repairs": the markers are cleared where they are,
         # and nothing is moved or renamed.
+        self.need_own_folder(1, "Modded")
         folder = self.make_folder("huttest", 1, "Modded")
         for old, new in ((f"{DATA}/Cross-Check", f"{DATA}/Log Checks"),
                          (f"{LOGS}/Deaths", f"{LOGS}/Deaths and Disappearances"),
@@ -356,7 +378,6 @@ class ApprovalTests(FolderTest):
         self.assertEqual({k for k in after if k not in before and not k.startswith(new_backup)
                           and k != f"Backups/{backup.BACKUPS_INDEX}"},
                          {approval.rsplit("/", n)[0] for n in range(1, 5)} | {approval})
-        import vv_save_layout as layout
         self.assertEqual(layout.find(folder, f"{DATA}\\Parents (A New Home)\\{parents.name}"), parents)
         self.assertEqual(layout.find(folder, f"{LOGS}\\Deaths and Disappearances"), folder / LOGS / "Deaths")
         self.assertEqual(layout.find(folder, f"{LOGS}\\Repairs Made"), folder / LOGS / "Repairs")
@@ -481,6 +502,7 @@ class ApprovalTests(FolderTest):
         self.assertFalse(approval_pending(folder, 2, 1))
 
     def test_an_approval_that_cannot_be_written_leaves_none_behind(self) -> None:
+        self.need_own_folder(3, "Modded")
         folder = self.make_folder("huttest", 3, "Modded")
         real = Path.write_bytes
 
@@ -677,11 +699,15 @@ class GuiTests(unittest.TestCase):
 
     def test_both_run_off_the_main_thread_through_the_module(self) -> None:
         self.assertIn("import vv_log_tools", self.SOURCE)
-        self.assertIn("lambda: vv_log_tools.check_logs(folder, info.slot, number, self._game_folders_for(folder))", self.SOURCE)
+        # The game folders come from Tk variables: read on the main thread, handed to the worker as values
+        # (tests/test_workers_never_touch_tk.py).
+        self.assertIn("game_folders, numbering_report = self._game_folders_for(folder), self._numbering_report",
+                      self.SOURCE)
+        self.assertIn("lambda: vv_log_tools.check_logs(folder, info.slot, number, game_folders)", self.SOURCE)
         # Repair Saves & Logs surveys (the check, the old words, the additions' plan) and repairs
         # through the module, both off the main thread.
-        self.assertIn("checked = vv_log_tools.check_logs(folder, info.slot, number, self._game_folders_for(folder))", self.SOURCE)
-        self.assertIn("vv_log_additions.plan(folder, number, info.slot, self._game_folders_for(folder))", self.SOURCE)
+        self.assertIn("checked = vv_log_tools.check_logs(folder, info.slot, number, game_folders)", self.SOURCE)
+        self.assertIn("vv_log_additions.plan(folder, number, info.slot, game_folders)", self.SOURCE)
         self.assertIn("lambda: vv_log_tools.approve_repair(folder, number, info.slot, chosen=chosen,", self.SOURCE)
         self.assertRegex(self.SOURCE, r'self\._run_with_wait\(\s*"Checking the logs')
 
@@ -757,7 +783,7 @@ class GuiTests(unittest.TestCase):
 
     def test_the_report_window_scrolls_and_is_read_only(self) -> None:
         body = self.SOURCE[self.SOURCE.index("    def _show_log_report("):self.SOURCE.index("    def _repair_logs(")]
-        self.assertIn("ttk.Scrollbar(body", body)
+        self.assertIn("scroll_both.bars(text, body)", body)    # both bars, always shown (the owner, 2026-12-12)
         self.assertIn('text.configure(state="disabled")', body)
         self.assertIn("result.summary", body)
         self.assertIn("result.text.splitlines()", body)
@@ -777,14 +803,17 @@ class GuiTests(unittest.TestCase):
         # Its own modules, the save folder's names (src/vv_save_layout.py) and the Custom Titles file's
         # reader (src/vv_titles_file.py, v1.35.70), and the games' text decoding (src/vv_game_text.py, v1.35.87),
         # ship beside it and are themselves stdlib-only; so is the rule for the records the saved village never
-        # held (src/vv_not_kept.py, v1.35.97).
+        # held (src/vv_not_kept.py, v1.35.97); so is the walk that never enters a junction (src/vv_long_paths.py,
+        # with the paths of any length and the one link test it imports).
         self.assertEqual(imports(ROOT / "scripts" / "vvfp_consistency_check.py"),
-                         {"vv_save_layout", "vv_titles_file", "vv_game_text", "vv_not_kept"})
+                         {"vv_save_layout", "vv_titles_file", "vv_game_text", "vv_not_kept", "vv_long_paths"})
+        self.assertEqual(imports(ROOT / "src" / "vv_long_paths.py"), {"patcher_files", "vv_recycle"})
         # vv_game_text reads the Unicode 18.0 tables through vv_unicode18 (v1.35.90), also stdlib-only.
         self.assertEqual(imports(ROOT / "src" / "vv_game_text.py"), {"vv_unicode18"})
         self.assertEqual(imports(ROOT / "src" / "vv_unicode18.py"), set())
-        for module in ("vv_save_layout", "vv_titles_file", "vv_game_text", "vv_unicode18", "vv_not_kept"):
-            if module not in ("vv_game_text",):
+        for module in ("vv_save_layout", "vv_titles_file", "vv_game_text", "vv_unicode18", "vv_not_kept",
+                       "vv_long_paths", "patcher_files", "vv_recycle"):
+            if module not in ("vv_game_text", "vv_long_paths"):
                 self.assertEqual(imports(ROOT / "src" / f"{module}.py"), set())
             self.assertIn(f'"src/{module}.py"', (ROOT / "scripts" / "build_release.py").read_text(encoding="utf-8"))
 

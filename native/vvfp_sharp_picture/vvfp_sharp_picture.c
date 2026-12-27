@@ -274,6 +274,9 @@ void __stdcall VvfpSharpPictureTestUseModule(HMODULE module) {
 }
 #endif
 
+/* The HD shadow renderer (the games in its HD_MAPS; OFF unless HDScale is set): hd_render.h. */
+#include "hd_render.h"
+
 /* Draws the picture SDL_UpdateTexture uploaded into the window with the kit and presents it (v1.35.103's order: the
    device for this window size, the uploaded picture drawn, the test build's copy taken, presented).  0: our device
    failed. */
@@ -349,6 +352,9 @@ static void *__cdecl sp_create_window(const char *title, int x, int y, int w, in
 
 static int __cdecl sp_update_texture(void *texture, const void *rect, const void *pixels, int pitch) {
     int result = g_update_texture(texture, rect, pixels, pitch);   /* SDL keeps a current picture, always */
+    if (g_active && rect == NULL && pixels != NULL && hd_take_frame(pixels, pitch)) {
+        return result;   /* HD draws this frame: no upload */
+    }
     if (g_active && sp_frame != NULL && rect == NULL && pixels != NULL) {
         /* straight into our frame texture, one copy (v1.35.103) */
         if (sp_upload(pixels, pitch)) {
@@ -373,6 +379,9 @@ static int __cdecl sp_render_copy(void *renderer, void *texture, const void *fro
 static void __cdecl sp_render_present(void *renderer) {
     if (g_active) {
         int ok = 0;
+        if (hd_present()) {
+            return;   /* HD drew and presented the frame */
+        }
         __try {
             ok = sp_draw();
         } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -400,6 +409,7 @@ static void sp_read_settings(void) {
     }
     sp_style = sp_read_style(ini);
     sp_stretch = GetPrivateProfileIntW(L"Sharp Picture", L"Stretch", 0, ini) == 1;
+    hd_read_settings(ini);
 }
 
 static void sp_dpi_aware(void) {
@@ -434,6 +444,9 @@ void __stdcall VvfpStartup(int game, unsigned int shipped) {
                                                "SDL_RenderPresent"};
     int i;
     (void)shipped;
+#ifdef VVFP_TEST
+    hd_test_documents();    /* first: the whole process's Documents is VVFP_TEST_DOCUMENTS, or the process ends */
+#endif
     if (g_installed || game < 1 || game > 5) {
         return;
     }
@@ -446,6 +459,7 @@ void __stdcall VvfpStartup(int game, unsigned int shipped) {
     if (g_test_module != NULL) {
         module = g_test_module;
     }
+    hd_test_focus(module);   /* live runs: VVFP_TEST_FOCUS */
 #endif
     window_slot = sp_import(module, "SDL_CreateWindow");
     if (window_slot == NULL || *window_slot != (void *)GetProcAddress(sdl, "SDL_CreateWindow")) {
@@ -480,6 +494,7 @@ void __stdcall VvfpStartup(int game, unsigned int shipped) {
     sp_set(frame_slots[2], (void *)sp_render_copy);
     sp_set(frame_slots[3], (void *)sp_render_present);
     g_installed = 1;
+    hd_start(game, module, sdl);
 }
 
 BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID reserved) {

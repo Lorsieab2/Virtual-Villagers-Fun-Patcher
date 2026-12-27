@@ -45,3 +45,5 @@ junit-parts/
 # Player Events: the player's own event files, rules and settings (src/vv_player_events.py); the AI prompt and
 # the tone reference beside them ship.
 Player Events/VV*/
+# The HD art's BC3 copies (src/package_hd_art.py make_bc3): made from the committed PNGs at build time, never committed
+/assets/hd_art/*/*/bc3/

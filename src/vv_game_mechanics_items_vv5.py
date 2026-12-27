@@ -716,7 +716,9 @@ def _patcher_entries() -> list[Entry]:
         "event happens if its own condition holds, with the game's odds) and Custom Island Event."), VERIFIED_C,
         ((f"{_feature(STORY_COST)}: the Origins upgrades keep their prices, Pick Island Event and Custom Island Event "
           "cost 30,000 tech points each, and Choose Time Skip Amount 50,000, taken once when the skip starts; ticking "
-          "Story / Cheat Upgrades ticks this too.", VERIFIED_C),)))
+          "Story / Cheat Upgrades ticks this too. A paid Pick Island Event that never comes (it could not happen "
+          "when it was due, did not come within ten minutes, or could not be put back when the village was loaded "
+          "again) gives back exactly the tech points it cost, once.", VERIFIED_C),)))
     return out
 
 

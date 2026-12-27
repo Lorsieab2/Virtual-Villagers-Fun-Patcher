@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 import vv_copy_slot as cs  # noqa: E402
+from patcher_files import long_path  # noqa: E402
 import vv_copy_slot_window as window  # noqa: E402
 import vv_save_backup as backup  # noqa: E402
 import vv_tribe_rename as rename  # noqa: E402
@@ -72,9 +73,10 @@ class Base(unittest.TestCase):
 
     def put(self, folder: Path, relative: str, data: bytes) -> Path:
         path = folder / relative
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(data)
-        os.utime(path, ns=(OLD_TIME, OLD_TIME))
+        real = long_path(path)                 # past 260 characters where the temp folder's own name is long
+        real.parent.mkdir(parents=True, exist_ok=True)
+        real.write_bytes(data)
+        os.utime(real, ns=(OLD_TIME, OLD_TIME))
         return path
 
     def make(self, tag: str, number: int, suffix: str):

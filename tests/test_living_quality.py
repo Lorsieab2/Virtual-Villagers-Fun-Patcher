@@ -62,11 +62,12 @@ class Compat(unittest.TestCase):
                         self.assertTrue(BANK.role_allows_personality(rid, p))
 
     def test_the_bank_table_is_applied_to_the_pairs(self) -> None:
+        # Since 2026-12-11 every cast is one the premise names (vv_living_sense R1): two of the same role only where
+        # the premise is about two of them (two siblings, two cooks, two storytellers ...).
+        casts = mx.sense(BANK)
         for v in LE:
             a, b = v.plan["roles"]
-            if v.flags & mx.FLAG_MIX:
-                continue
-            self.assertNotEqual(a, b)
+            self.assertIn((a, b), casts.casts(v.seed), (v.seed, v.k))
             self.assertFalse(mx.is_stranger(BANK, a))
 
     def test_an_elder_outcome_has_an_elder(self) -> None:
@@ -153,31 +154,35 @@ class NeverCombined(unittest.TestCase):
 
     def test_mix_alternatives_keep_the_owners_original(self) -> None:
         """Owner (2026-11-15): where an earlier rule swapped a MIX piece, the owner's original and the replacement
-        are both kept, as equal alternatives."""
+        are both kept, as equal alternatives -- since 2026-12-11 (vv_living_sense) each only where it still fits the
+        premise, its cast and its button (mix_sensible; the report lists every one left out)."""
         alts = [c for c in mx.MIX_CHANGES if c["rule"] == mx.ALT_RULE]
-        self.assertEqual(len(alts), sum(len(d) for d in mx.MIX_ALTERNATIVES.values()))
-        self.assertEqual(len(alts), 52)
+        self.assertLessEqual(len(alts), 52)
+        kept = 0
         for v in LE:
             if not v.flags & mx.FLAG_MIX:
                 continue
-            code = next(m["code"] for m in BANK.mix if m["id"] == v.plan["mix"])
-            for key, new in mx.MIX_ALTERNATIVES.get(code, {}).items():
-                if key in ("first", "second"):
-                    pool = pools(v)["PA" if key == "first" else "PB"]
-                    orig = v.plan["personalities"][0 if key == "first" else 1]
-                    self.assertEqual(pool, [orig, new], (code, key))
-                    continue
-                i, j = int(key[0]), int(key[1])
-                orig = v.plan["outcomes"][i][j]
-                kids = v.graph["nodes"][f"c{i + 1}"]["children"]
-                pair = [k for k in kids if k["next"] in ("o_" + orig[7:], "o_" + new[7:])]
-                self.assertEqual([(k["next"], k["weight"]) for k in pair],
-                                 [("o_" + orig[7:], mx.W_ALT), ("o_" + new[7:], mx.W_ALT)], (code, key))
+            for slot, new in v.plan["alt_personalities"].items():
+                pool = pools(v)["PA" if slot == "first" else "PB"]
+                orig = v.plan["personalities"][0 if slot == "first" else 1]
+                self.assertEqual(pool, [orig, new], (v.seed, slot))
+                kept += 1
+            for i, trio in enumerate(v.plan["shown"]):
+                for slot in trio[:2]:
+                    if not isinstance(slot, tuple):
+                        continue
+                    orig, new = slot
+                    kids = v.graph["nodes"][f"c{i + 1}"]["children"]
+                    pair = [k for k in kids if k["next"] in ("o_" + orig[7:], "o_" + new[7:])]
+                    self.assertEqual([(k["next"], k["weight"]) for k in pair],
+                                     [("o_" + orig[7:], mx.W_ALT), ("o_" + new[7:], mx.W_ALT)], (v.seed, i))
+                    kept += 1
+        self.assertGreater(kept, 0)
 
     def test_named_cases(self) -> None:
         """The rules on the cases they were written for."""
         # S7 / C9: a love letter never casts a minor
-        self.assertFalse(mx.possible_pair(BANK, BANK.seed["le_fam_05"], "le_role_cook", "le_role_teenager"))
+        self.assertFalse(mx.sensible_pair(BANK, BANK.seed["le_fam_05"], "le_role_cook", "le_role_teenager"))
         # S7: no secret kept between a minor and an adult
         self.assertFalse(mx.approach_allowed(BANK, BANK.seed["le_odd_09"], "le_app_withdraw_03", "le_role_cook",
                                              "le_role_child"))

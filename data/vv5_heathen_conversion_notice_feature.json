@@ -27,7 +27,7 @@
     {
       "source": "assets/faith_notice/VVFP Faith Notice.dll",
       "destination": "VVFP Faith Notice.dll",
-      "sha256": "B520C843C6A22C17BFD3DCF0497DC9179FE205E13C2CC3DFD07E914D23B51376"
+      "sha256": "FEAEC79981F740CA055191A9ED3B3EA23C106CE5E4B93AA67470FCE39A65BF79"
     }
   ],
   "patches": [],

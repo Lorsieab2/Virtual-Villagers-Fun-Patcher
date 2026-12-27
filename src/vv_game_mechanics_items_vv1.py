@@ -624,7 +624,9 @@ ORIGINS = (
          "default) is unticked.", C),
         ("Pick Island Event (0, or 30,000 tech points): choose which of 40 island events comes next and, where the "
          "event rolls for it, how it turns out (its result, every amount, who it hits, its strength 1 to 10); the "
-         "game's event code runs it. One pending event at a time.", C),
+         "game's event code runs it. One pending event at a time. A paid pick that never comes (it could not "
+         "happen when it was due, did not come within ten minutes, or could not be put back when the village was "
+         "loaded again) gives back exactly the tech points it cost, once.", C),
         ("Custom Island Event (0, or 30,000 tech points): an event you write: food and tech points added, taken or "
          "set to 0, the berry bush and crops refilled, new villagers, deaths, sickness, pregnancies, likes, looks, "
          "skills, titles, masks and villager actions, or a question with two choices and up to four outcomes each "

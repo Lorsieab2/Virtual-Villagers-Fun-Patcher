@@ -2,9 +2,9 @@
 
 1. A role's pronoun is the engine's placeholder, never literal text.  The owner writes "(healer: his/her)"; the engine
    writes "(healer.his/her)".  Left as written it was escaped ("\\(healer: his/her\\)") and the player saw the
-   brackets and the slash in all five games (The Weaver's Pattern, The Midwife's Dream).  No event text, label or
-   procedural piece holds a role-colon pronoun or an escaped pronoun placeholder -- in the sources or in the built
-   files the games read (assets/event_collection: .cieg, .pak, .pcb).
+   brackets and the slash in all five games (The Weaver's Pattern, The Midwife's Dream).  No event text or label holds a
+   role-colon pronoun or an escaped pronoun placeholder -- in the sources or in the built files the games read
+   (assets/event_collection: .cieg, .pak).
 
 2. One award of a kind per outcome (the owner, 2026-11-22: keep the NORMAL tech award, drop the SMALL one).  The
    text-implied food / tech pass (scripts/food_tech_additions.py) and the outcome pass (scripts/outcome_effects.py)
@@ -22,7 +22,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 COLLECTION = ROOT / "data" / "event_collection"
-PIECES = ROOT / "data" / "procedural_pieces"
 ASSETS = ROOT / "assets" / "event_collection"
 
 PRONOUNS = r"(?:he/she|his/her|him/her|himself/herself|his/hers|she/he|her/his|her/him|herself/himself)"
@@ -44,8 +43,6 @@ def strings(node, where=""):
 
 def json_files():
     for path in sorted(COLLECTION.rglob("*.json")):
-        yield path
-    for path in sorted(PIECES.glob("*.json")):
         yield path
 
 
@@ -69,7 +66,7 @@ class RolePronouns(unittest.TestCase):
         self.assertEqual(bad, [])
 
     def test_no_built_event_file_holds_a_literal_role_pronoun(self):
-        files = [p for p in ASSETS.rglob("*") if p.suffix in (".cieg", ".pak", ".pcb")]
+        files = [p for p in ASSETS.rglob("*") if p.suffix in (".cieg", ".pak")]
         if not files:
             self.skipTest("no built event files in this checkout")
         bad = [f"{p.relative_to(ROOT)}: {m.group(0)!r}" for p in sorted(files)

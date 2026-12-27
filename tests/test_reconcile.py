@@ -29,6 +29,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 import vv_last_names as ln  # noqa: E402
 import vv_log_tools as tools  # noqa: E402
+from patcher_files import long_path  # noqa: E402
 import vv_reconcile as rc  # noqa: E402
 import vv_tribe_rename as rename  # noqa: E402
 
@@ -697,12 +698,12 @@ class FileLevelLoss(Base):
         mirror.parent.mkdir(parents=True, exist_ok=True)
         t1, t2 = datetime(2026, 10, 11, 20, 0, 0), datetime(2026, 10, 11, 21, 0, 0)
         first = mirror.with_name(path.name + ".before-first-repair")
-        first.write_bytes(path.read_bytes())                             # 5, before repair 1 (took 2)
-        os.utime(first, (t1.timestamp(),) * 2)
+        long_path(first).write_bytes(path.read_bytes())                             # 5, before repair 1 (took 2)
+        os.utime(long_path(first), (t1.timestamp(),) * 2)
         v.births("".join(records[:3]))                                   # 3 after repair 1
         second = mirror.with_name(path.name + ".before-second-repair")
-        second.write_bytes(path.read_bytes())                            # 3, before repair 2 (took none)
-        os.utime(second, (t2.timestamp(),) * 2)
+        long_path(second).write_bytes(path.read_bytes())                            # 3, before repair 2 (took none)
+        os.utime(long_path(second), (t2.timestamp(),) * 2)
         v.births("".join(records[:2]))                                   # 2 now: one record lost
         repairs = (self._repair(v, 1, t1, f"  Duplicate records removed: {rel} -- 2 record(s)\n")
                    + self._repair(v, 2, t2, "  Contradicting records taken out or renumbered: "
@@ -739,7 +740,7 @@ class FileLevelLoss(Base):
         v = self.village("huttest", 3)
         kept = v.folder / DATA / "Copies Made Before Repairs" / DATA / "Custom Titles"
         kept.mkdir(parents=True)
-        (kept / "Custom Titles - Save 1.dat.before-titles-record-repair").write_bytes(b"VCT1")
+        long_path(kept / "Custom Titles - Save 1.dat.before-titles-record-repair").write_bytes(b"VCT1")
         texts = [f.text for f in rc.reconcile(v.folder, 3, 1).questions if f.topic == "file"]
         self.assertTrue(any(t.startswith("Custom Titles - Save 1.dat is missing") for t in texts), texts)
         # With the file in its place, nothing is missing.

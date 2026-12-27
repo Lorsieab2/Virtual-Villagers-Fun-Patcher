@@ -617,49 +617,56 @@ def emulate_route(image: bytes, game: str, scenario: Scenario, route_name: str) 
             if record + layout.preference <= address < record + layout.preference + 4:
                 outcome.preference_reads.append(address)
 
-    mu.hook_add(UC_HOOK_CODE, on_code)
-    mu.hook_add(
+    # Each hook holds a closure over `mu`, and `mu` holds its hooks: a reference loop that only the garbage collector
+    # breaks, and it cannot see the native engine behind it (the mapped image, the translated code).  Thousands of
+    # dead engines then pile up (a MemoryError in a long run).  The hooks are removed on the way out, so the engine
+    # is closed as soon as this function returns.
+    hooks = [mu.hook_add(UC_HOOK_CODE, on_code)]
+    hooks.append(mu.hook_add(
         UC_HOOK_MEM_READ_UNMAPPED | UC_HOOK_MEM_WRITE_UNMAPPED | UC_HOOK_MEM_FETCH_UNMAPPED,
         on_unmapped,
-    )
-    mu.hook_add(UC_HOOK_MEM_READ, on_read, begin=DATA, end=DATA + DATA_SIZE - 1)
+    ))
+    hooks.append(mu.hook_add(UC_HOOK_MEM_READ, on_read, begin=DATA, end=DATA + DATA_SIZE - 1))
+    try:
+        def run(start: int, stop: int, esp: int) -> None:
+            mu.reg_write(UC_X86_REG_ESP, esp)
+            try:
+                mu.emu_start(start, stop, count=400000)
+            except UcError as exc:
+                faults.append(f"{exc} at {mu.reg_read(UC_X86_REG_EIP):#x}")
+            if faults:
+                raise AssertionError("; ".join(faults))
 
-    def run(start: int, stop: int, esp: int) -> None:
-        mu.reg_write(UC_X86_REG_ESP, esp)
-        try:
-            mu.emu_start(start, stop, count=400000)
-        except UcError as exc:
-            faults.append(f"{exc} at {mu.reg_read(UC_X86_REG_EIP):#x}")
-        if faults:
-            raise AssertionError("; ".join(faults))
-
-    base_esp = STACK + STACK_SIZE // 2
-    if routes.init is not None:  # the game's own static initialiser fills the action table
-        w32(base_esp, SENTINEL)
-        run(routes.init, SENTINEL, base_esp)
-    for reg, symbol in route.regs:
-        mu.reg_write(regs[reg], symbols[symbol])
-    # The route starts in the middle of its own function: below ESP is that frame.
-    run(route.start, route.stop, base_esp - 0x400)
-    if outcome.conceived or route.next_step is None:
-        if not outcome.conceived and mu.reg_read(UC_X86_REG_EIP) != route.stop:
-            raise AssertionError("the route neither conceived nor returned")
+        base_esp = STACK + STACK_SIZE // 2
+        if routes.init is not None:  # the game's own static initialiser fills the action table
+            w32(base_esp, SENTINEL)
+            run(routes.init, SENTINEL, base_esp)
+        for reg, symbol in route.regs:
+            mu.reg_write(regs[reg], symbols[symbol])
+        # The route starts in the middle of its own function: below ESP is that frame.
+        run(route.start, route.stop, base_esp - 0x400)
+        if outcome.conceived or route.next_step is None:
+            if not outcome.conceived and mu.reg_read(UC_X86_REG_EIP) != route.stop:
+                raise AssertionError("the route neither conceived nor returned")
+            return outcome
+        # Autonomous: the pairing step waits behind the walk to the partner.
+        outcome.head_step_after_start = r32(dropped + routes.step_code_offset)
+        if outcome.handler_entered:
+            raise AssertionError("the autonomous route reached the handler before its walk")
+        # The walk arrives: the game's own pop-and-dispatch moves on to the pairing step.
+        esp = base_esp - 0x800
+        w32(esp, SENTINEL)
+        for i, value in enumerate(route.next_step_args):
+            w32(esp + 4 + 4 * i, symbols[value] if isinstance(value, str) else value)
+        mu.reg_write(UC_X86_REG_ECX, symbols[route.next_step_ecx] if route.next_step_ecx != "dropped"
+                     or layout.array_stride is not None else dropped)
+        run(route.next_step, SENTINEL, esp)
+        if not outcome.conceived and mu.reg_read(UC_X86_REG_EIP) != SENTINEL:
+            raise AssertionError("the walk's arrival neither conceived nor returned")
         return outcome
-    # Autonomous: the pairing step waits behind the walk to the partner.
-    outcome.head_step_after_start = r32(dropped + routes.step_code_offset)
-    if outcome.handler_entered:
-        raise AssertionError("the autonomous route reached the handler before its walk")
-    # The walk arrives: the game's own pop-and-dispatch moves on to the pairing step.
-    esp = base_esp - 0x800
-    w32(esp, SENTINEL)
-    for i, value in enumerate(route.next_step_args):
-        w32(esp + 4 + 4 * i, symbols[value] if isinstance(value, str) else value)
-    mu.reg_write(UC_X86_REG_ECX, symbols[route.next_step_ecx] if route.next_step_ecx != "dropped"
-                 or layout.array_stride is not None else dropped)
-    run(route.next_step, SENTINEL, esp)
-    if not outcome.conceived and mu.reg_read(UC_X86_REG_EIP) != SENTINEL:
-        raise AssertionError("the walk's arrival neither conceived nor returned")
-    return outcome
+    finally:
+        for hook in hooks:
+            mu.hook_del(hook)
 
 
 def emulate_drop(image: bytes, game: str, scenario: Scenario) -> Outcome:

@@ -185,18 +185,11 @@ The last five rows (v1.35.98) are the faction sense (the villagers an event can 
 "believers" -> "tribe members", "a believer" -> "a tribe member", "a Heathen" -> "an Isolan" (`cg_believers_word`,
 `cg_auto_guardians`).
 
-## Procedural events (v1.35.98)
+## Procedural events (v1.35.98, removed 2026-12-11)
 
-A procedural event (story_procedural.inc) is composed from pieces cut from the events above. Until v1.35.98 every
-piece kept the patch-off wording, so with the patch New Believers' composed events still said Heathen and believer(s).
-Now each piece New Believers can draw that says one of these words carries its Guardians form (VPCB piece flag 0x20:
-the form is the string right after the text and after the label): the text with its own event's pairs above made (a
-Living Engine bank piece: the bank's pairs), nothing else changed. `scripts/procedural_pieces.py` (guardians_forms)
-writes them and fails the build if a piece is left with such a word. One piece has wording of its own that no
-collection text has; the owner gave its pair (2026-11-22, procedural_pieces.py GUARDIANS_PIECE_PAIRS):
-
-- s027_isolan_fire's procedural setup: "...and sits on the very edge of the believers' circle with
-  (isolan.his/her) hands held out to the warmth." -> "...the faithful's circle...".
+The in-game composer that built events from pieces cut from the events above is gone (the owner, 2026-12-11: mixed
+pieces often did not make sense), and with it the pieces' Guardians forms. Every event it drew from ships whole, with
+its own Guardians wording above.
 
 ## Other New Believers texts (the owner, 2026-11-22)
 

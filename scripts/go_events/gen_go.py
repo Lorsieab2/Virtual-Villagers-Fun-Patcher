@@ -1,7 +1,6 @@
-"""Write the owner's GO files (collection_lib.GO_SOURCES) as collection events, their mixer seeds as procedural pieces,
-then format and check them:
+"""Write the owner's GO files (collection_lib.GO_SOURCES) as collection events, then format and check them:
 
-    python scripts/go_events/gen_go.py                 # both files: events, docs tables, pieces; then the checks
+    python scripts/go_events/gen_go.py                 # both files: events and docs tables; then the checks
     python scripts/go_events/gen_go.py --report        # the events left out and the EFFECT phrases kept as story
 
   rewrites  Isola Rewritten Events S001-MY115.txt   315 events (S001-S100, NEW-001..NEW-100, MY-001..MY-115)
@@ -26,10 +25,10 @@ owner's numbers, not the skill table's sizes); food and tech use the owner's siz
 GRAMMAR (the owner: "fix any grammar mistakes automatically"): a doubled word ("the the") and "a" before a vowel
 sound ("a apple" -> "an apple").  Nothing stylistic.
 
-MIXER SEEDS.  Each "MIXER SEED" block becomes procedural pieces (a setup, its approaches, its outcome pool, its
-flavour lines) in data/procedural_pieces/go_seeds.json, the procedural pieces' input for these files (its own
-families, one per seed); the static event's own mixer versions come from scripts/living_from_static.py as for every
-collection event.
+MIXER SEEDS.  A "MIXER SEED" block is a ledger note only: the procedural pieces it once became were removed with the
+in-game composer (the owner, 2026-12-11: mixed pieces often did not make sense; the note's wording is kept so the
+event files stay as they are).  The static event's own mixer versions come from scripts/living_from_static.py as for
+every collection event.
 
 Nothing here touches a game, a save or an exe.
 """
@@ -52,7 +51,6 @@ import vv_player_events as pe  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import go_role_fixes as role_fixes  # noqa: E402
 
-PIECES_OUT = ROOT / "data" / "procedural_pieces" / "go_seeds.json"
 GRAMMAR_MARK = ("<!-- GO grammar fixes: written by scripts/go_events/gen_go.py -->",
                 "<!-- end of GO grammar fixes -->")
 GUARDIANS_MARK = ("<!-- GO Guardians wording: written by scripts/go_events/gen_go.py -->",
@@ -563,8 +561,6 @@ class Build:
         self.problems: list[str] = []
         self.unmapped: list[str] = []
         self.gpairs: list[tuple[str, str, str]] = []
-        self.pieces: list[dict] = []
-        self.left_pieces: list[str] = []
 
     def note(self, lines, kind: str, why: str, text: str | None = None) -> None:
         e = {"src": span_src(lines) if isinstance(lines, list) else L(lines), "kind": kind}
@@ -632,7 +628,6 @@ class Build:
         if lay.seed:
             self.note(list(range(lay.seed[0], lay.seed[1] + 1)), "note",
                       "the MIXER SEED: built as procedural pieces (data/procedural_pieces/go_seeds.json)")
-            self.seed_pieces(items[1:])
         # ---- the pages' src --------------------------------------------------------------------------------------
         nodes = g["nodes"]
         roles = g["roles"]
@@ -791,28 +786,6 @@ class Build:
             col["cast_only"] = unused
         return doc
 
-    def seed_pieces(self, items: list) -> None:
-        for it in items:
-            p = copy.deepcopy(it.piece)
-            p["slots"] = {k: v[0] for k, v in p["slots"].items()}
-            p["effects"] = [e for _ln, e in p["effects"]] if p["effects"] and isinstance(p["effects"][0], tuple) \
-                else p["effects"]
-            p["src"] = L(it.line)
-            p["source"] = self.sid
-            p["event"] = self.row["id"]
-            p["family"] = p.get("family") or ""
-            for k in ("text", "label"):
-                if p.get(k):
-                    p[k] = role_pronouns(p[k])
-            # the importer's stricter label rule ("Walk, and Follow") is not the collection's
-            # (collection_lib.title_case_label): such a label is kept; any other problem leaves the piece out
-            bad = [str(q) for q in it.problems if "not in Title Case" not in str(q)]
-            if bad:
-                self.left_pieces += [f"{self.row['id']} piece {p['id']}: {q}" for q in bad]
-                continue
-            p["label"] = lib.title_case_label(p["label"]) if p.get("label") and p["kind"] == 2 else p.get("label", "")
-            self.pieces.append(p)
-
 
 # ---- The files --------------------------------------------------------------------------------------------------------
 
@@ -841,8 +814,8 @@ def cell(s: str) -> str:
 def main(argv: list[str]) -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     report = argv[:1] == ["--report"]
-    want = list(lib.GO_SOURCES)          # always both: the docs tables and the pieces file hold both files
-    docs, problems, unmapped, gram, guard, pieces, left_pieces = [], [], [], [], [], [], []
+    want = list(lib.GO_SOURCES)          # always both: the docs tables hold both files
+    docs, problems, unmapped, gram, guard = [], [], [], [], []
     for sid in lib.GO_SOURCES:
         if sid not in want:
             continue
@@ -856,8 +829,6 @@ def main(argv: list[str]) -> int:
                     continue
                 problems += b.problems
                 unmapped += b.unmapped
-                pieces += b.pieces
-                left_pieces += b.left_pieces
                 for f in b.fixes:
                     gram.append(f"| {sid} {f['src']} | `{f['before']}` | `{f['after']}` | {cell(r['title'])} | "
                                 f"{f['why']} |")
@@ -870,8 +841,6 @@ def main(argv: list[str]) -> int:
     if report:
         for p in problems:
             print("LEFT OUT" if "LeftOut" in p else "PROBLEM", p)
-        for p in left_pieces:
-            print("PIECE LEFT OUT", p)
         for u in unmapped:
             print("STORY ONLY", u)
         return 0
@@ -889,10 +858,7 @@ def main(argv: list[str]) -> int:
     lib.guardians_pairs.cache_clear()
     for p in problems:
         print("LEFT OUT" if "LeftOut" in p else "PROBLEM", p)
-    for p in left_pieces:
-        print("PIECE LEFT OUT", p)
-    print(f"{len(docs)} events written, {len(unmapped)} EFFECT phrases kept as story, {len(gram)} grammar fixes, "
-          f"{len(pieces)} pieces")
+    print(f"{len(docs)} events written, {len(unmapped)} EFFECT phrases kept as story, {len(gram)} grammar fixes")
     paths = []
     for sid in want:          # a file of an event now left out never lingers
         for old in (lib.COLLECTION_DIR / sid).glob("*/*.json"):
@@ -901,10 +867,6 @@ def main(argv: list[str]) -> int:
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(cc.canonical(doc), encoding="utf-8", newline="\n")
         paths.append(str(p))
-    PIECES_OUT.parent.mkdir(parents=True, exist_ok=True)
-    body = ",\n".join(json.dumps(p, ensure_ascii=False, sort_keys=True) for p in pieces)   # one piece a line
-    PIECES_OUT.write_text('{"format": "vvfp-go-pieces", "version": 1, "pieces": [\n' + body + "\n]}\n",
-                          encoding="utf-8", newline="\n")
     rc = cc.main(["--format", *paths])      # in process: 675 paths are too long for one command line
     return rc or (1 if [p for p in problems if "LeftOut" not in p] else 0)
 

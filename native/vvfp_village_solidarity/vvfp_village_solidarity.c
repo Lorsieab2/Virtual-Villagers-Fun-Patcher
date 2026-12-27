@@ -553,6 +553,22 @@ static int sol_sdl(void) {
     return g_sdl.blit_scaled != NULL;
 }
 
+/* HD Graphics (Sharp Picture's renderer) sees only the game's own draws; what this file does with SDL directly it
+   tells the renderer through Sharp Picture's VvfpHdOffscreen export (op 1 fill, op 2 scaled blit, op 3 free), when
+   that DLL is loaded.  Looked up once; no DLL is loaded for it. */
+typedef void (__stdcall *sol_hd_offscreen_fn)(int op, void *surface, void *target, const int *args);
+
+static sol_hd_offscreen_fn sol_hd_offscreen(void) {
+    static int tried;
+    static sol_hd_offscreen_fn fn;
+    if (!tried) {
+        HMODULE sharp = GetModuleHandleW(L"VVFP Sharp Picture.dll");
+        tried = 1;
+        fn = sharp != NULL ? (sol_hd_offscreen_fn)(void *)GetProcAddress(sharp, "VvfpHdOffscreen") : NULL;
+    }
+    return fn;
+}
+
 /* The scale at which a `w` x `h` line fits `room_w` x `room_h`: 1 when it does, never below 0.5. */
 static float sol_fit_scale(int w, int h, int room_w, int room_h) {
     float s = 1.0f;
@@ -572,8 +588,9 @@ static void sol_draw_scaled(void *wrapper, unsigned int draw, int centred, void 
                             int x, int y, float scale, unsigned int argb) {
     unsigned char *ctx = wrapper != NULL ? *(unsigned char **)wrapper : NULL;
     void *surface, *target;
-    int clip[4], sw = w + 4, sh = h + 4;
+    int clip[4], sw = w + 4, sh = h + 4, hd_args[6];
     sol_rect dst;
+    sol_hd_offscreen_fn hd;
     if (ctx == NULL || text == NULL || text[0] == '\0') {
         return;
     }
@@ -589,6 +606,11 @@ static void sol_draw_scaled(void *wrapper, unsigned int draw, int centred, void 
     }
     /* Transparent, in the text's own colour: the scaled edges blend with no dark fringe. */
     g_sdl.fill(surface, NULL, argb & 0x00FFFFFFu);
+    hd = sol_hd_offscreen();
+    if (hd != NULL) {
+        hd_args[0] = (int)(argb & 0x00FFFFFFu);
+        hd(1, surface, NULL, hd_args);
+    }
     memcpy(clip, ctx + 0x60, sizeof clip);
     *(void **)(ctx + 0x30) = surface;
     ((int *)(ctx + 0x60))[0] = 0;
@@ -605,6 +627,16 @@ static void sol_draw_scaled(void *wrapper, unsigned int draw, int centred, void 
     dst.w = (int)((float)sw * scale + 0.5f);
     dst.h = (int)((float)sh * scale + 0.5f);
     g_sdl.blit_scaled(surface, NULL, target, &dst);
+    if (hd != NULL) {
+        hd_args[0] = dst.x;
+        hd_args[1] = dst.y;
+        hd_args[2] = dst.w;
+        hd_args[3] = dst.h;
+        hd_args[4] = (int)((argb >> 24) != 0u ? argb >> 24 : 255u);
+        hd_args[5] = 1;                                 /* SDL_BLENDMODE_BLEND, as set above */
+        hd(2, surface, target, hd_args);
+        hd(3, surface, NULL, NULL);                     /* before the free: the pointer may come back at once */
+    }
     g_sdl.release(surface);
 }
 

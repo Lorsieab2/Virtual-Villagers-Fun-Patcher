@@ -1204,9 +1204,12 @@ class SourceAndLayout(unittest.TestCase):
         queue = (src / "story_queue.inc").read_text(encoding="utf-8")
         # Version 2 since the simple editor's text grew (2026-11-17); version 3 since the armed
         # Breaking Point's log entry is kept with the queued popup (2026-11-22).  Versions 1 and 2
-        # are still read (tests/test_unlimited_editor_text.py, tests/test_faith_notice.py).
+        # are still read (tests/test_unlimited_editor_text.py, tests/test_faith_notice.py); version 4 since a
+        # paid pick's price is kept with it, so a pick that never comes gives back what it cost (2026-12-11),
+        # version 3 still read (tests/test_pick_island_event_refund.py).
         # A graph's run never changes it.
-        self.assertIn("#define SQ_VERSION 3u", queue)
+        self.assertIn("#define SQ_VERSION 4u", queue)
+        self.assertIn("#define SQ_VERSION_3 3u", queue)
         self.assertIn("#define SQ_VERSION_2 2u", queue)
         self.assertIn("#define SQ_VERSION_1 1u", queue)
         self.assertIn("!cg_owns_armed(game)", queue, "a graph's page is never written into it")

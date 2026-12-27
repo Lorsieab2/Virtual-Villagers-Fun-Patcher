@@ -140,8 +140,13 @@ class MixAnchor(unittest.TestCase):
         self.assertTrue(conflicts <= {c["mix"] for c in self.changes})      # every conflicting MIX is changed
 
     def test_each_mix_reproduced_with_exactly_the_documented_changes(self) -> None:
+        """Section 7's changes, then the repairs the sense rules made (the owner, 2026-12-11: "just make the combos
+        make sense"; each one in docs/event-collection/mixer-sense-report.md), and nothing else."""
         lines = lc.source_lines()
         self.assertEqual(len(self.variant0), 60)
+        mx.SENSE_REPORT.clear()
+        mx.generate(BANK)
+        sense = mx.sense(BANK)
         for mix in BANK.mix:
             with self.subTest(mix=mix["code"]):
                 n = int(mix["setup_src"][1:])
@@ -178,6 +183,37 @@ class MixAnchor(unittest.TestCase):
                         i, j = "ABCD".index(cm[1]), int(cm[2]) - 1
                         self.assertEqual(outs[i][j], [c["before"]])
                         outs[i][j].append(c["after"])
+                # the sense repairs, each read from its note (vv_living_mixer.mix_sensible)
+                plan, _changes = mx.mix_plan(BANK, mix)
+                idents = [ident for _k, ident in plan["choices"]]
+                pooled = {"first": False, "second": False}
+                gone = set()
+                for note in mx.SENSE_REPORT[mix["seed"]]["mix_notes"]:
+                    if cm := re.fullmatch(r"cast \S+ / \S+ -> (\S+) / (\S+)", note):
+                        ra, rb = (BANK.role["le_role_" + x]["text"] for x in (cm[1], cm[2]))
+                    elif cm := re.fullmatch(r"(first|second) personality \S+ -> pool", note):
+                        pooled[cm[1]] = True
+                    elif cm := re.fullmatch(r"(first|second) personality alternative \S+ left out", note):
+                        del pers[cm[1]][1:]
+                    elif cm := re.fullmatch(r"button (\S+) left out( \(no fitting ending\))?", note):
+                        gone.add(idents.index(cm[1]))
+                    elif cm := re.fullmatch(r"button (\S+) ending (\S+) -> (\S+)", note):
+                        i = idents.index(cm[1])
+                        j = plan["outs"][i].index(cm[2])
+                        outs[i][j] = [mx.plain(BANK.arc[cm[3]]["text"])]
+                    elif cm := re.fullmatch(r"button (\S+) ending alternative (\S+) left out", note):
+                        i = idents.index(cm[1])
+                        j = next(j for (x, j), alt in plan["alt_outs"].items() if x == i and alt == cm[2])
+                        del outs[i][j][1:]
+                    elif cm := re.fullmatch(r"button (\S+) ending (\S+) left out \(its alternative (\S+) kept\)", note):
+                        i = idents.index(cm[1])
+                        j = plan["outs"][i].index(cm[2])
+                        self.assertEqual(plan["alt_outs"][(i, j)], cm[3])
+                        del outs[i][j][:1]
+                    else:
+                        self.fail(f"an undocumented repair: {note!r}")
+                labels = [x for i, x in enumerate(labels) if i not in gone]
+                outs = [x for i, x in enumerate(outs) if i not in gone]
                 game, d = self.variant0["living_" + mix["seed"]]
                 words = d.get("words") or {}
                 pools = d.get("pools") or {}
@@ -186,14 +222,20 @@ class MixAnchor(unittest.TestCase):
                     word = r.split(" ", 1)[1]
                     if drop[slot]:
                         return r
+                    if pooled[slot]:
+                        return "{" + pool + "} " + word
                     if len(pers[slot]) == 2:
                         items = [i if isinstance(i, str) else i["text"] for i in pools[pool]["items"]]
                         self.assertEqual(items, [f"{article(p)} {p}" for p in pers[slot]])
                         return "{" + pool + "} " + word
                     p = pers[slot][0]
                     return f"{article(p)} {p} {word}"
-                want = (f"{lc.chief_form(m['seed'], game)} (first), {part('first', ra, 'PA')}, and (second), "
-                        f"{part('second', rb, 'PB')}, {mx.FRAME_TAIL}")
+                if sense.dispute(mix["seed"]):
+                    want = (f"{lc.chief_form(m['seed'], game)} (first), {part('first', ra, 'PA')}, and (second), "
+                            f"{part('second', rb, 'PB')}, {mx.FRAME_TAIL}")
+                else:
+                    want = (f"{lc.chief_form(m['seed'], game)} (first), {part('first', ra, 'PA')}, "
+                            f"{sense.talk_line} (second), {part('second', rb, 'PB')}.")
                 start = d["nodes"][d["start"]]
                 self.assertEqual(lc.expand_words(start["text"], words, game), want)
                 # a choice's Guardians of Isola twin (vv_living_mixer.guardians_bank) is not the MIX's own

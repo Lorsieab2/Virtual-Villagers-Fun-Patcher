@@ -29,7 +29,7 @@
     {
       "source": "assets/game_log/VVFP Game Log.dll",
       "destination": "VVFP Game Log.dll",
-      "sha256": "A52A0F4A2A38EB772EDD906B0185B2666E84B10C5E5F705822CAEE4AD1368CEC"
+      "sha256": "D0E548DCA0EA1E5D5BFC1F8789F3028FD4A3B78AB785260593512F109DBD5EDF"
     }
   ],
   "runtime_detours": [

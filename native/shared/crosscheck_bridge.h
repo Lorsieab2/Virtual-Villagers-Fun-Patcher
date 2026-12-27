@@ -138,6 +138,7 @@
 #include <stdint.h>
 #include <string.h>
 #include "patcher_files.h"
+#include "exe_stem.h"   /* the save folder's name, cut as the engine cuts it */
 #include "save_layout.h"
 #include "per_save.h"
 #include "save_data_path.h"    /* paths measured, never guessed */
@@ -224,7 +225,6 @@ static int vvfp_xc_save_folder(wchar_t *out) {
     wchar_t docs[MAX_PATH];
     wchar_t exe[MAX_PATH];
     wchar_t *base;
-    wchar_t *dot;
     DWORD n;
     if (FAILED(SHGetFolderPathW(NULL, CSIDL_PERSONAL, NULL, 0, docs))) {
         return 0;
@@ -233,12 +233,7 @@ static int vvfp_xc_save_folder(wchar_t *out) {
     if (n == 0 || n >= MAX_PATH) {
         return 0;
     }
-    base = wcsrchr(exe, L'\\');
-    base = base != NULL ? base + 1 : exe;
-    dot = wcsrchr(base, L'.');
-    if (dot != NULL) {
-        *dot = L'\0';
-    }
+    base = vv_exe_stem_w(exe);   /* the engine's cut: the first dot (exe_stem.h) */
     if (base[0] == L'\0' || lstrlenW(docs) + 5 + lstrlenW(base) + 1 > MAX_PATH) {
         return 0;
     }

@@ -14,6 +14,7 @@ from pathlib import Path
 import struct
 from tkinter import ttk
 
+import scroll_both
 import vv_family_tree as ft
 import vv_genealogy as gen
 import vv_relationships
@@ -396,10 +397,8 @@ class VillagerInfoTab:
             bg = "#f0f0f0"
         text = self.text = tk.Text(outer, wrap="word", relief="flat", borderwidth=0, background=bg,
                                    padx=8, pady=8, cursor="arrow", width=34, font=("Segoe UI", 10))
-        bar = ttk.Scrollbar(outer, orient="vertical", command=text.yview)
-        text.configure(yscrollcommand=bar.set)
-        bar.pack(side="right", fill="y")
-        text.pack(side="left", fill="both", expand=True)
+        # Both bars always shown (the owner, 2026-12-12); the words wrap, so the horizontal one stays grayed.
+        scroll_both.bars(text, outer)
         # Coloured by sex but not bold (the owner, 2026-10-10: "the bold pink and blue kind of hurts my
         # eyes. you should unbold them").
         plain = ("Segoe UI", 10)

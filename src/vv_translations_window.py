@@ -42,6 +42,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 from tkinter import font as tkfont
 
+import scroll_both
 import vv_copy_slot_window
 import vv_translation_format as fmt
 import vv_translations as tr
@@ -442,8 +443,7 @@ def build_credit(parent):
     if parent is not None:
         top.transient(parent)
     answer = {"name": None}
-    frame = ttk.Frame(top, padding=16)
-    frame.pack(fill="both", expand=True)
+    frame = scroll_both.scroll_window(top, padding=16)      # both bars, always shown (the owner, 2026-12-12)
     ttk.Label(frame, text=CREDIT_HINT, wraplength=460, justify="left").pack(anchor="w")
     ttk.Label(frame, text=VIRUSTOTAL_NOTE, wraplength=460, justify="left", foreground="#555555").pack(
         anchor="w", pady=(6, 0))
@@ -932,7 +932,9 @@ class Editor:
 
     # -- layout
     def _build(self, width: int) -> None:
-        top = self.top
+        # Everything scrolls both ways once the window is smaller than it, the file's path under the list too
+        # (both bars always shown, the owner, 2026-12-12).
+        top = scroll_both.scroll_window(self.top, fill=True)
         bar = ttk.Frame(top, padding=(10, 8, 10, 4))
         bar.pack(fill="x")
         ttk.Label(bar, text="Search:").pack(side="left")
@@ -959,7 +961,7 @@ class Editor:
         self.tree.tag_configure("error", foreground="#b00000")
         self.tree.tag_configure("warning", foreground="#a05a00")
         self.tree.tag_configure("changed", background="#fff3c4")
-        scroll = ttk.Scrollbar(upper, orient="vertical", command=self.tree.yview)
+        scroll = scroll_both.AlwaysScrollbar(upper, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=scroll.set)
         scroll.pack(side="right", fill="y")
         self.tree.pack(side="left", fill="both", expand=True)
@@ -967,15 +969,26 @@ class Editor:
         self.tree.bind("<<TreeviewSelect>>", self._selected)
         panes.add(upper, weight=3)
 
-        lower = ttk.Frame(panes, padding=(0, 6, 0, 0))
-        panes.add(lower, weight=2)
+        # The line's boxes scroll both ways when the divider above is dragged down over them.
+        lower_area = scroll_both.ScrollFrame(panes, padding=(0, 6, 0, 0))
+        panes.add(lower_area, weight=2)
+        lower = lower_area.inner
+
+        def fit_lower(_event=None) -> None:
+            try:
+                lower_area.canvas.configure(height=lower.winfo_reqheight())
+            except tk.TclError:
+                pass                                            # the window is closing
+
+        lower.bind("<Configure>", fit_lower, add="+")
         ttk.Label(lower, text="English:").grid(row=0, column=0, sticky="nw")
-        self.english_text = tk.Text(lower, height=3, wrap="word", relief="solid", borderwidth=1,
-                                    background="#f3f3f3")
-        self.english_text.grid(row=0, column=1, sticky="we", pady=2)
+        english_box, self.english_text = scroll_both.scrolled(lower, tk.Text, height=3, wrap="word", relief="solid",
+                                                              borderwidth=1, background="#f3f3f3")
+        english_box.grid(row=0, column=1, sticky="we", pady=2)
         ttk.Label(lower, text="Translation:").grid(row=1, column=0, sticky="nw")
-        self.edit = tk.Text(lower, height=3, wrap="word", relief="solid", borderwidth=1, undo=True)
-        self.edit.grid(row=1, column=1, sticky="we", pady=2)
+        edit_box, self.edit = scroll_both.scrolled(lower, tk.Text, height=3, wrap="word", relief="solid",
+                                                   borderwidth=1, undo=True)
+        edit_box.grid(row=1, column=1, sticky="we", pady=2)
         for widget in (self.english_text, self.edit):
             widget.tag_configure("protected", background="#d8e8ff", foreground="#0b3d91")
         self.edit.bind("<<Modified>>", self._edited)
@@ -1319,14 +1332,13 @@ def ask_language(parent) -> tuple[str, str] | None:
     if parent is not None:
         top.transient(parent)
     result: dict = {"value": None}
-    frame = ttk.Frame(top, padding=14)
-    frame.pack(fill="both", expand=True)
+    frame = scroll_both.scroll_window(top, padding=14)      # both bars, always shown (the owner, 2026-12-12)
     ttk.Label(frame, text="Which language? Each is listed by its own name and code.").pack(anchor="w")
     box = ttk.Frame(frame)
     box.pack(fill="both", expand=True, pady=(6, 0))
     listbox = tk.Listbox(box, height=min(16, max(8, top.winfo_screenheight() // 60)), width=46,
                          exportselection=False)
-    bar = ttk.Scrollbar(box, orient="vertical", command=listbox.yview)
+    bar = scroll_both.AlwaysScrollbar(box, orient="vertical", command=listbox.yview)
     listbox.configure(yscrollcommand=bar.set)
     bar.pack(side="right", fill="y")
     listbox.pack(side="left", fill="both", expand=True)
@@ -1411,8 +1423,7 @@ class DownloadDialog:
         top = self.top = tk.Toplevel(window.top)
         top.title(f"{DOWNLOAD_TITLE} - {tr.TITLES[self.number]}")
         top.transient(window.top)
-        frame = ttk.Frame(top, padding=12)
-        frame.pack(fill="both", expand=True)
+        frame = scroll_both.scroll_window(top, padding=12)  # both bars, always shown (the owner, 2026-12-12)
         ttk.Label(frame, text=DOWNLOAD_NOTE, wraplength=620, justify="left").pack(anchor="w")
         # The list scrolls both ways (the owner, 2026-11-11: scroll bars everywhere).
         holder = ttk.Frame(frame)
@@ -1423,7 +1434,7 @@ class DownloadDialog:
                                     ("changed", "Last changed", 110), ("status", "Status", 160)):
             self.tree.heading(column, text=text)
             self.tree.column(column, width=width, anchor="w")
-        tree_bar = ttk.Scrollbar(holder, orient="vertical", command=self.tree.yview)
+        tree_bar = scroll_both.AlwaysScrollbar(holder, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=tree_bar.set)
         tree_bar.pack(side="right", fill="y")
         self.tree.pack(side="left", fill="both", expand=True)
@@ -1554,7 +1565,7 @@ class TranslationsWindow:
         list_frame.grid(row=0, column=1, sticky="we", pady=2)
         self.file_list = tk.Listbox(list_frame, selectmode="extended", height=6, width=52, exportselection=False,
                                     activestyle="dotbox")
-        scroll = ttk.Scrollbar(list_frame, orient="vertical", command=self.file_list.yview)
+        scroll = scroll_both.AlwaysScrollbar(list_frame, orient="vertical", command=self.file_list.yview)
         self.file_list.configure(yscrollcommand=scroll.set)
         self.file_list.pack(side="left", fill="both", expand=True)
         scroll.pack(side="left", fill="y")

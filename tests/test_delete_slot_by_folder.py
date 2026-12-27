@@ -26,6 +26,7 @@ import test_copy_slot as tc  # noqa: E402
 import test_delete_slot as td  # noqa: E402
 import test_move_slot as tm  # noqa: E402
 import vv_delete_slot as ds  # noqa: E402
+from patcher_files import long_path  # noqa: E402  (names past 260 characters)
 import vv_move_slot as ms  # noqa: E402
 import vv_tribe_rename as rename  # noqa: E402
 
@@ -114,11 +115,12 @@ class DeleteByFolderTests(tc.Base):
         live = [p for p in folder.iterdir()]
         snapshot.mkdir(parents=True)
         for entry in live:
-            shutil.copytree(entry, snapshot / entry.name)
+            shutil.copytree(long_path(entry), long_path(snapshot / entry.name))
         return game, folder, snapshot
 
     def files(self, folder: Path) -> dict[str, bytes]:
-        return {str(p.relative_to(folder)): p.read_bytes() for p in sorted(folder.rglob("*")) if p.is_file()}
+        root = long_path(folder)
+        return {str(p.relative_to(root)): p.read_bytes() for p in sorted(root.rglob("*")) if p.is_file()}
 
     def test_delete_recycles_exactly_slot_2s_files_by_name_and_by_folder(self) -> None:
         game, folder, snapshot = self.build()
@@ -140,7 +142,7 @@ class DeleteByFolderTests(tc.Base):
                 self.assertEqual(after.get(name), data, name)          # pictures, Save 1/12/20: untouched
         # The live test's six logs: gone from the backup too.
         for relative in slot_tree("Save 2"):
-            self.assertFalse((snapshot / relative).exists(), relative)
+            self.assertFalse(long_path(snapshot / relative).exists(), relative)
         # An emptied "Save 2" folder is removed; one still holding a picture stays.
         self.assertFalse((folder / COPIES / OLD_LOGS / "Save 2" / "Tribe History").exists())
         self.assertTrue((folder / COPIES / OLD_LOGS / "Save 2" / "Genealogy").is_dir())
@@ -173,13 +175,13 @@ class MoveByFolderTests(tm.Base):
         for relative in strangers:
             self.assertNotIn(relative, found)
         ms.move_slot(game, folder, 1, 3, processes=tc.FakeProcesses(), now=NOW)
-        self.assertFalse((folder / mine).exists())
-        self.assertFalse((folder / plain).exists())
-        moved = folder / mine.replace("\\Save 1\\", "\\Save 3\\")
+        self.assertFalse(long_path(folder / mine).exists())
+        self.assertFalse(long_path(folder / plain).exists())
+        moved = long_path(folder / mine.replace("\\Save 1\\", "\\Save 3\\"))
         self.assertEqual(moved.read_bytes(), f"Village: {old} (Save 3)\r\nBirth 1\r\n".encode("latin-1"))
-        self.assertEqual((folder / plain.replace("\\Save 1\\", "\\Save 3\\")).read_bytes(), b"history")
+        self.assertEqual(long_path(folder / plain.replace("\\Save 1\\", "\\Save 3\\")).read_bytes(), b"history")
         for relative in strangers:
-            self.assertEqual((folder / relative).read_bytes(), relative.encode())
+            self.assertEqual(long_path(folder / relative).read_bytes(), relative.encode())
         self.assertEqual(ms.slot_everything(game, folder, 1), [])
 
     def test_a_before_move_copy_of_a_log_gets_the_targets_slot(self) -> None:
@@ -192,7 +194,7 @@ class MoveByFolderTests(tm.Base):
             self.put(folder, relative, f"Village: {old} (Save 1)\r\nDeath 1\r\n".encode("latin-1"))
         ms.move_slot(game, folder, 1, 3, processes=tc.FakeProcesses(), now=NOW)
         for relative in relatives:
-            moved = folder / relative.replace("\\Save 1\\", "\\Save 3\\")
+            moved = long_path(folder / relative.replace("\\Save 1\\", "\\Save 3\\"))
             self.assertEqual(moved.read_bytes(), f"Village: {old} (Save 3)\r\nDeath 1\r\n".encode("latin-1"), relative)
 
     def test_a_saved_tree_under_the_slots_folder_moves_into_the_targets_folder(self) -> None:

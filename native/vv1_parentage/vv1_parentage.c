@@ -149,6 +149,7 @@
    a sidecar that is overwritten is lost for good.  File I/O happens only
    inside the exports, never in DllMain. */
 #include <windows.h>
+#include "../shared/exe_stem.h"   /* the save folder's name, cut as the engine cuts it */
 #include "../shared/vvfp_translate.h"   /* "Son of" / "Daughter of" in the player's language */
 #include <shlobj.h>
 #include <string.h>
@@ -1001,7 +1002,7 @@ static int vv_migrate_legacy_sidecar(const char *new_path,
    (base[MAX_PATH]): the save folder is "<docs>\LDW\<base>".  0 when either cannot be told. */
 static int vv1_save_folder(char *docs, char *base) {
     char exe[MAX_PATH];
-    char *at, *dot;
+    char *at;
     DWORD exelen;
     if (FAILED(SHGetFolderPathA(NULL, CSIDL_PERSONAL, NULL, 0, docs))) {
         return 0;
@@ -1010,12 +1011,7 @@ static int vv1_save_folder(char *docs, char *base) {
     if (exelen == 0 || exelen >= MAX_PATH) {
         return 0;
     }
-    at = strrchr(exe, '\\');
-    at = at ? at + 1 : exe;
-    dot = strrchr(at, '.');
-    if (dot != NULL) {
-        *dot = '\0';
-    }
+    at = vv_exe_stem_a(exe);   /* the engine's cut: the first dot (exe_stem.h) */
     lstrcpyA(base, at);
     return 1;
 }
