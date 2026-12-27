@@ -45,7 +45,11 @@ PYTEST_FAILED = 1             # a test failed: a real result, never re-run
 # in vv_cie_graph's recursive walk.  main's own run of the same file dumped at the same mark in a shallow frame and
 # lived (#837: "Timeout (0:10:00)!" at glyph_fallback, then 62 passed).
 FAULTHANDLER_TIMEOUT = 600
-FAULTHANDLER_TIMEOUT_LONG = {"tests/test_event_collection_files.py": 3600}
+# On #1066 (shard 5) the same dump killed test_export_game_mechanics_claims_vv3.py twice, both times 10 minutes in:
+# it runs about 15 minutes there on every run, and New Believers' about 13, so both dumped on every run and mostly lived.
+FAULTHANDLER_TIMEOUT_LONG = {"tests/test_event_collection_files.py": 3600,
+                             "tests/test_export_game_mechanics_claims_vv3.py": 3600,
+                             "tests/test_export_game_mechanics_claims_vv5.py": 3600}
 
 
 def faulthandler_timeout(path: str) -> int:
