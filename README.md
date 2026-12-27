@@ -31,7 +31,7 @@ A page for New Believers' Heathen tribe, and clear steps for installing the HD a
 - **Heathen Tribe page** (New Believers; the owner: "yes build the heathen page"): the new **Heathen Tribe...** button on the Tools tab shows how a village's Heathens are doing, on a page of their own: how many men, women and children there are, the eldest, the couples and their children together, the skill masters, everyone living there by generation with their parents, and the dead. It also counts the births, new arrivals, couples and deaths in the logs, and who left for your tribe or came from it. Heathens are still never counted in the Village Statistics. The page only reads the save and the logs. Without Heathen Tribe Expansion and Evolution in the game, the Heathens never age, pair or have children, so most of it stays empty. (#1066)
 - **HD art: where the files go** (all five games; the owner: "clarify ... how exactly to install the hd art"): the README, How to Use and the patcher's own message now say exactly which folder to extract the art into, that its folders must be kept, what the result looks like, and what to do if Windows made an extra folder. (#1066)
 
-**You need not patch your games again** for this release: nothing in the games changed.
+**You need not patch your games again** for this release: nothing in the games changed. (If you add HD art now, patch the games you added it for.)
 
 ## What's new in v1.35.106
 

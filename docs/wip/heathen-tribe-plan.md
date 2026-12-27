@@ -1,7 +1,8 @@
 # Heathen tribe as a real tribe: the plan and what was built (New Believers)
 
-Status: seven of the nine gaps are built, as part of "Heathen Tribe Expansion and Evolution"
-(`vv5_heathen_tribe_evolution`), and are in the releases from v1.35.104 on. They are checked by emulation only,
+Status: eight of the nine gaps are built. Seven are part of "Heathen Tribe Expansion and Evolution"
+(`vv5_heathen_tribe_evolution`), in the releases from v1.35.104 on; the Heathen tribe page is a tool of the patcher,
+from v1.35.107 on. The seven are checked by emulation only,
 not yet seen in a running game. The page keeps the original proposal text; each gap's **Status** line says what
 became of it.
 
@@ -15,8 +16,8 @@ became of it.
 | 4B. Heathen huts | Not built: resting places were made with no new art |
 | 5. Storytelling elders | Built (#1005) |
 | 6. Mourning at the Shrine | Built (#1014) |
-| 7. Tribe knowledge | Not built: open owner question |
-| 8. Heathen tribe page | Not built: open owner question |
+| 7. Tribe knowledge | Not built: the owner declined it (2026-12-27) |
+| 8. Heathen tribe page | Built (#1066) |
 | 9. Gatherings led by the Chief | Built (#1005) |
 
 The owner (2026-12-11): "yeah! i'd love for the heathen tribe to function like an actual tribe <3"
@@ -141,7 +142,7 @@ M 1-3 days, L more), and its risks.
 
 ### 7. Tribe knowledge
 
-- **Status:** not built. The owner question below is open.
+- **Status:** not built. The owner declined it (2026-12-27): "no need for the shared knowledge thing."
 - **Now:** Heathens have no techs, by the look-only rule.
 - **Option:** None proposed unless the owner wants one. A Heathen tech tree would be invented content and
   would change gameplay.
@@ -150,7 +151,8 @@ M 1-3 days, L more), and its risks.
 
 ### 8. Heathen tribe page
 
-- **Status:** not built. The owner question below is open.
+- **Status:** built (#1066): "Heathen Tribe..." on the Tools tab (`src/vv5_heathen_tribe.py`). It only reads, and adds
+  nothing to the Village Statistics.
 - **Now:** Heathens never count in Village Statistics.
 - **Option:** A separate "Heathen tribe" section or window, never mixed into the believers' rows. It would show
   size, couples, births, deaths, generations, masters and the eldest, read from the logs and the save.
