@@ -508,6 +508,8 @@ def newer_fallback_saves(in_use: Path, documents_folder: Path) -> NewerSaves | N
             mixed = True
     if not newer:
         return None
+    # a file only the folder in use has, written since that folder was made (a village started there)
+    mixed = mixed or any(key not in there and info.st_mtime > made + TIME_SLACK for key, (_r, info) in here.items())
     newer.sort(key=lambda item: (-item[0], str(item[1])))
     return NewerSaves(tuple(relative for _when, relative in newer),
                       datetime.datetime.fromtimestamp(newer[0][0]).strftime("%Y-%m-%d %H:%M"), mixed)

@@ -442,6 +442,27 @@ class WindowSwitchTests(unittest.TestCase):
             self.assertTrue(self.window.change(None, self.exe, str(other), lambda root: None))
         self.assertEqual((documents / "Virtual Villagers0.ldw").read_bytes(), b"played while the folder was away")
 
+    def test_a_village_started_in_the_folder_in_use_makes_it_mixed(self) -> None:
+        # Codex, PR #1067: it has no namesake in Documents, so nothing said that Documents lacks it.
+        self.assertTrue(self.window.change(None, self.exe, str(self.root), lambda root: None))
+        name = "Virtual Villagers - Modded"
+        used, documents = self.root / "LDW" / name, self.documents / "LDW" / name
+        now = used.stat().st_mtime
+        (documents / "Virtual Villagers0.ldw").write_bytes(b"played while the folder was away")
+        os.utime(documents / "Virtual Villagers0.ldw", (now + 60, now + 60))
+        self.assertFalse(sf.newer_fallback_saves(used, documents).mixed)
+        started = used / "Virtual Villagers4.ldw"
+        started.write_bytes(b"a village started here")
+        os.utime(started, (now - 90000, now - 90000))
+        self.assertFalse(sf.newer_fallback_saves(used, documents).mixed, "copied in with the switch: not newer")
+        os.utime(started, (now + 30, now + 30))
+        found = sf.newer_fallback_saves(used, documents)
+        self.assertEqual((found.files, found.mixed), ((Path("Virtual Villagers0.ldw"),), True))
+        with mock.patch.object(self.window.messagebox, "askyesno", return_value=False) as asked:
+            self.assertFalse(self.window.change(None, self.exe, str(Path(self.temp.name) / "Other"),
+                                                lambda root: None))
+        asked.assert_called_once()
+
     def test_files_only_in_documents_count_only_when_written_after_the_switch(self) -> None:
         self.assertTrue(self.window.change(None, self.exe, str(self.root), lambda root: None))
         name = "Virtual Villagers - Modded"
