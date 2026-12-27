@@ -450,7 +450,7 @@ def _same_content(one: Path, other: Path) -> bool:
     digests = []
     for path in (one, other):
         try:
-            digests.append(_digest(path))
+            digests.append(_digest(patcher_files.long_path(path)))      # deeper than 260 characters too
         except OSError as exc:
             raise SwitchError(f"Nothing was switched: {path} could not be read ({exc.strerror or exc}).") from exc
     return digests[0] == digests[1]

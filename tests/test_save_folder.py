@@ -460,6 +460,24 @@ class WindowSwitchTests(unittest.TestCase):
         found = sf.newer_fallback_saves(used, documents)
         self.assertEqual((found.files, found.mixed), ((Path("Virtual Villagers4.ldw"),), False))
 
+    def test_files_deeper_than_windows_short_limit_are_compared(self) -> None:
+        # Codex, PR #1067: with long paths off in Windows, a plain open() of such a path fails.
+        base = Path(self.temp.name)
+        deep = Path(*["a deep folder of the patcher's logs"] * 8, "log.txt")
+        seen = []
+        real = sf._digest
+        for name in ("One", "Two"):
+            path = sf.patcher_files.long_path(base / name / deep)
+            path.parent.mkdir(parents=True)
+            path.write_bytes(b"same")
+        self.addCleanup(__import__("shutil").rmtree, str(sf.patcher_files.long_path(base / "One")), True)
+        self.addCleanup(__import__("shutil").rmtree, str(sf.patcher_files.long_path(base / "Two")), True)
+        os.utime(sf.patcher_files.long_path(base / "Two" / deep), (1, 1))
+        with mock.patch.object(sf, "_digest", side_effect=lambda path: (seen.append(str(path)), real(path))[1]):
+            self.assertIsNone(sf.newer_fallback_saves(base / "Two", base / "One"), "the same bytes")
+        self.assertEqual(len(seen), 2)
+        self.assertTrue(all(path.startswith("\\\\?\\") for path in seen), seen)
+
     def test_a_locked_file_stops_the_switch_with_a_message(self) -> None:
         there = self.root / "LDW" / "Virtual Villagers - Modded" / "Virtual Villagers0.ldw"
         there.parent.mkdir(parents=True)
