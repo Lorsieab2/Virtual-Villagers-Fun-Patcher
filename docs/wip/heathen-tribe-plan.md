@@ -1,12 +1,29 @@
-# Heathen tribe as a real tribe: plan for the owner to pick from (New Believers)
+# Heathen tribe as a real tribe: the plan and what was built (New Believers)
 
-Status: proposal only. Nothing here is built.
+Status: seven of the nine gaps are built, as part of "Heathen Tribe Expansion and Evolution"
+(`vv5_heathen_tribe_evolution`), and are in the releases from v1.35.104 on. They are checked by emulation only,
+not yet seen in a running game. The page keeps the original proposal text; each gap's **Status** line says what
+became of it.
+
+| Gap | Status |
+| --- | --- |
+| 1. Family time | Built (#1011) |
+| 2. Children learning from adults | Built (#1011) |
+| 3A. Shared meals | Built (#1010, #1011) |
+| 3B. Camp food store | Not built: the owner chose shared meals without a separate store (2026-12-12) |
+| 4A. Family resting places | Built (#1014) |
+| 4B. Heathen huts | Not built: resting places were made with no new art |
+| 5. Storytelling elders | Built (#1005) |
+| 6. Mourning at the Shrine | Built (#1014) |
+| 7. Tribe knowledge | Not built: open owner question |
+| 8. Heathen tribe page | Not built: open owner question |
+| 9. Gatherings led by the Chief | Built (#1005) |
 
 The owner (2026-12-11): "yeah! i'd love for the heathen tribe to function like an actual tribe <3"
 
 This page has two parts. The first lists what the Heathen specs already give the camp. The second lists what
 still separates Heathen life from your villagers' life. For each gap it says what the game makes possible, how big
-the job is, and which safety limits apply. The owner picks which gaps to build; none are started.
+the job is, and which safety limits apply. The owner picked gaps 1, 2, 3A, 4A, 5, 6 and 9 on 2026-12-12.
 
 ## Limits every option keeps
 
@@ -47,6 +64,8 @@ M 1-3 days, L more), and its risks.
 
 ### 1. Families live as families
 
+- **Status:** built (#1011). Called "Time with the family" and logged as "Family time". Family members are the partner and
+  the children aged 2 until grown.
 - **Now:** A couple is recorded and embraces, but at the camp each spouse goes about their day alone. Children
   do not stay near their parents, and nobody "goes home" together.
 - **Option:** Family time as a show action. Parents and their children under 12 sometimes gather at the same
@@ -59,6 +78,8 @@ M 1-3 days, L more), and its risks.
 
 ### 2. Children grow up learning from adults
 
+- **Status:** built (#1011) for a child's own parents, not for camp Masters. The child goes along on 1 job in 4 and
+  practices the skill on 1 lesson in 3.
 - **Now:** Heathen children attend the Nursery School (stock). Otherwise they only get the 50% training share
   once they are adults.
 - **Option:** "Learning from a parent." A Heathen child (age rules: child actions only) sometimes follows a
@@ -71,6 +92,7 @@ M 1-3 days, L more), and its risks.
 
 ### 3. Gathering and eating as a tribe
 
+- **Status:** option A is built (#1010). A Heathen's meal never takes any food (#1011). Option B is not built.
 - **Now:** Heathens "eat" and harvest for show. Their food comes from nowhere, and they only starve while the
   believers' village starves.
 - **Option A (S):** Shared meals as a show action. At mealtimes several Heathens sit together at the camp fire.
@@ -84,6 +106,8 @@ M 1-3 days, L more), and its risks.
 
 ### 4. Homes
 
+- **Status:** option A is built (#1014), with no new art. New Believers has no night, so the place is used when Heathens
+  relax. Option B is not built.
 - **Now:** The encampment is the camp's base. Heathens may use believer buildings for show, but have no homes.
 - **Option A (S-M):** Sleeping and resting places at the camp, one area per family, used at night.
 - **Option B (L):** Heathen huts as new buildings with their own art.
@@ -95,6 +119,7 @@ M 1-3 days, L more), and its risks.
 
 ### 5. Elders
 
+- **Status:** built (#1005), without the optional skill gain.
 - **Now:** Elders retire to the encampment and do leisure only. Their roles pass to younger adults. The title
   is at most Esteemed Elder.
 - **Option:** Elders as storytellers. Retired elders tell stories to children and adults, a look-only chat
@@ -105,6 +130,8 @@ M 1-3 days, L more), and its risks.
 
 ### 6. Mourning
 
+- **Status:** built (#1014). The "Mourned" record is in the logs only, never on the grave details (the owner,
+  2026-12-12).
 - **Now:** Graves, burial and memorial actions exist.
 - **Option:** When a Heathen dies, their partner and children spend some time at the Shrine to the Ancestors
   over the next game day, as a show action. A "mourned by" line goes on the grave details.
@@ -114,6 +141,7 @@ M 1-3 days, L more), and its risks.
 
 ### 7. Tribe knowledge
 
+- **Status:** not built. The owner question below is open.
 - **Now:** Heathens have no techs, by the look-only rule.
 - **Option:** None proposed unless the owner wants one. A Heathen tech tree would be invented content and
   would change gameplay.
@@ -122,6 +150,7 @@ M 1-3 days, L more), and its risks.
 
 ### 8. Heathen tribe page
 
+- **Status:** not built. The owner question below is open.
 - **Now:** Heathens never count in Village Statistics.
 - **Option:** A separate "Heathen tribe" section or window, never mixed into the believers' rows. It would show
   size, couples, births, deaths, generations, masters and the eldest, read from the logs and the save.
@@ -132,6 +161,7 @@ M 1-3 days, L more), and its risks.
 
 ### 9. Leadership
 
+- **Status:** built (#1005). About every 6 to 12 hours of village time, for a dance, a story or a meal.
 - **Now:** The Chief's actions are show actions ("Spreading the Word").
 - **Option:** Gatherings led by the Chief. Now and then the Chief calls the adults to the camp center for a
   while: a dance, a story or a meal. This combines gaps 3A and 5.
@@ -139,7 +169,7 @@ M 1-3 days, L more), and its risks.
 - **Risks:** The puzzle Chief stays vanilla until solved; the gathering uses a later Chief or runs after the
   puzzle is solved.
 
-## Suggested order (owner picks)
+## Suggested order (as proposed on 2026-12-11)
 
 1. **Small, visible and safe:** 5 (storytelling elders), 3A (shared meals), 9 (Chief gatherings). These reuse
    existing actions.
