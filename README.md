@@ -22,6 +22,17 @@ dependency-first selection. API and command-line requests that omit a required
 prerequisite are rejected before any copied game folder or EXE is written.
 
 
+## What's new in v1.35.107
+
+A page for New Believers' Heathen tribe, and clear steps for installing the HD art.
+
+**Which files to download:** `Virtual-Villagers-Fun-Patcher-v1.35.107.zip` is the patcher: extract it as always. The HD art is only needed for HD Graphics, one ZIP a game: `Virtual-Villagers-Fun-Patcher-v1.35.107-HD-Art-Virtual-Villagers-1.zip` (A New Home) through `...-5.zip` (New Believers). **It is the same art as v1.35.105's and v1.35.106's**: if you have either, you need not download it again; extract the new patcher over that folder, or move its `assets\hd_art` folder into the new patcher's `assets` folder. Extract each art ZIP **into the patcher's folder**, with its folders kept as they are, so that you get `assets\hd_art\vv1` (to `vv5`) there; never into the game's folder. See [HD art downloads](#hd-art-downloads) for every step.
+
+- **Heathen Tribe page** (New Believers; the owner: "yes build the heathen page"): the new **Heathen Tribe...** button on the Tools tab shows how a village's Heathens are doing, on a page of their own: how many men, women and children there are, the eldest, the couples and their children together, the skill masters, everyone living there by generation with their parents, and the dead. It also counts the births, new arrivals, couples and deaths in the logs, and who left for your tribe or came from it. Heathens are still never counted in the Village Statistics. The page only reads the save and the logs. Without Heathen Tribe Expansion and Evolution in the game, the Heathens never age, pair or have children, so most of it stays empty. (#1066)
+- **HD art: where the files go** (all five games; the owner: "clarify ... how exactly to install the hd art"): the README, How to Use and the patcher's own message now say exactly which folder to extract the art into, that its folders must be kept, what the result looks like, and what to do if Windows made an extra folder. (#1066)
+
+**You need not patch your games again** for this release: nothing in the games changed.
+
 ## What's new in v1.35.106
 
 One fix for HD Graphics' speed, on top of everything in v1.35.105. **Patch your games again** to get it (the patcher keeps your saves and settings).
@@ -2947,10 +2958,36 @@ and 4x art:
 | The Tree of Life | `Virtual-Villagers-Fun-Patcher-<version>-HD-Art-Virtual-Villagers-4.zip` |
 | New Believers | `Virtual-Villagers-Fun-Patcher-<version>-HD-Art-Virtual-Villagers-5.zip` |
 
-Download only the games you want HD in, and use the art ZIPs of the same version as the patcher. Extract each one
-**into the patcher's folder** (the folder with `Launch Virtual Villagers Fun Patcher.bat`), and say yes if Windows
-asks to merge the `assets` folder: the ZIP adds `assets\hd_art\<game>` and changes nothing else. Then open the
-patcher and patch the game again.
+Download only the games you want HD in, and use the art ZIPs of the same version as the patcher.
+
+**How to install the HD art, step by step:**
+
+1. Close the patcher. Open the **patcher's folder**: the one that has `Launch Virtual Villagers Fun Patcher.bat` and a
+   folder named `assets` in it.
+2. Extract the art ZIP **into that folder**. In Windows: right-click the ZIP, choose **Extract All...**, click
+   **Browse...**, pick the patcher's folder, and click **Extract**. Do not keep the folder Windows suggests: it adds an
+   extra folder named after the ZIP, and the patcher does not look in there.
+3. If Windows asks, say **yes** to merging the `assets` folders and to replacing files.
+4. Check the result. **Keep the folders exactly as they are in the ZIP; do not take the pictures out of them.** With
+   A New Home's art it looks like this:
+
+   ```
+   (the patcher's folder)\
+     Launch Virtual Villagers Fun Patcher.bat
+     assets\
+       hd_art\
+         vv1\
+           2x\   listing.json and the pictures
+           4x\   listing.json and the pictures
+   ```
+
+   `vv1` is A New Home, `vv2` The Lost Children, `vv3` The Secret City, `vv4` The Tree of Life and `vv5` New Believers.
+5. Open the patcher. On the Upscaling tab, on that game's page, choose **2x HD Graphics** or **4x HD Graphics**. If the
+   choices still say "(art not downloaded)", the folders are in the wrong place: look at step 4 again.
+6. **Patch the game again.** The patcher puts the art into the patched copy of the game itself.
+
+**Do not put the art in the game's folder**, and do not put loose pictures anywhere. If you extracted the ZIP on its own
+first, move its `assets` folder into the patcher's folder and let Windows merge it with the one already there.
 
 Without a game's art, the Upscaling tab marks that game's HD Graphics choices "(art not downloaded)" and names the
 ZIP to get. A patch with HD Graphics chosen (Owner's Defaults chooses 4x) still works: it leaves HD Graphics off for

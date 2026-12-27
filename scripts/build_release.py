@@ -1021,6 +1021,9 @@ FILES = [
     # Stew Recipes (Tools tab): its window and the pages of The Lost Children, The Secret City, The Tree of Life.
     "src/vv_stew_recipes_window.py",
     "src/vv_stew_recipes.py",
+    # Heathen Tribe (Tools tab): its window and the page of New Believers' Heathen camp.
+    "src/vv5_heathen_tribe_window.py",
+    "src/vv5_heathen_tribe.py",
     # Custom Island Event Library (Tools tab): its window, the branching event format with its checks, .cieg
     # compiler and chances, and the shipped examples its "New from The Aspiring Adventurer" / "New from The Cave
     # Explorers" / "New from The Cooking Contest" copy.

@@ -261,6 +261,8 @@ class ReleasesLinkTests(unittest.TestCase):
                "vv_stew_recipes_window", "vv_stew_recipes",
                # Skin Tones for Everyone (the owner, 2026-12-08): its window and its rules.
                "vv_skin_tones_window", "vv_skin_tones_everyone",
+               # Heathen Tribe (the owner, 2026-12-27): its window and its page.
+               "vv5_heathen_tribe_window", "vv5_heathen_tribe",
                # Custom Island Event Library (the owner, 2026-11-12): its window and the event format.
                "vv_cie_library_window", "vv_cie_graph",
                # Picture Studio (the owner, 2026-10-31): its window, the shared image code and each game's

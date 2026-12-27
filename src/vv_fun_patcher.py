@@ -12234,7 +12234,8 @@ def sharp_picture_hd_art_missing_text(game_id: str, scale: int) -> str:
             f"downloaded, so this patch left HD Graphics off for this game; the game shows its own picture, with "
             f"the AI 4K Filter if it is ticked. To use HD Graphics, download \"{sharp_picture_hd_art_zip(game_id, scale)}\" "
             f"from the patcher's release page on GitHub, extract it into the patcher's folder (the folder with "
-            f"\"Launch Virtual Villagers Fun Patcher.bat\"), and patch again.")
+            f"\"Launch Virtual Villagers Fun Patcher.bat\") with its folders kept as they are, so the art ends up in "
+            f"\"assets\\hd_art\\{game_id}\" there (not in the game's folder), and patch again.")
 
 
 def sharp_picture_hd_in_effect(game_id: str) -> int:

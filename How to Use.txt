@@ -766,6 +766,25 @@ fifth pick, while the button says Done, an X brings back Select and Reject
 and shows a new candidate. Once the island has started there are no X
 buttons. Not yet seen in a running game.
 
+INSTALLING THE HD ART (ALL FIVE GAMES)
+
+HD Graphics needs each game's HD art, a separate ZIP on the patcher's release
+page: "...-HD-Art-Virtual-Villagers-1.zip" is A New Home's, 2 The Lost
+Children's, 3 The Secret City's, 4 The Tree of Life's and 5 New Believers'.
+1. Close the patcher and find its folder: the one that has "Launch Virtual
+   Villagers Fun Patcher.bat" and a folder named "assets" in it.
+2. Extract the art ZIP into that folder: right-click the ZIP, Extract All...,
+   Browse..., pick the patcher's folder, Extract. Do not keep the folder
+   Windows suggests: it adds an extra one named after the ZIP.
+3. Say yes if Windows asks to merge the "assets" folders or replace files.
+4. Keep the ZIP's folders as they are; do not take the pictures out. A New
+   Home's art must end up in "assets\hd_art\vv1\2x" and "...\vv1\4x" inside
+   the patcher's folder (vv2 to vv5 for the other games).
+5. Open the patcher, choose 2x or 4x HD Graphics on the game's page of the
+   Upscaling tab, and patch the game again. If the choices still say "(art not
+   downloaded)", the folders are in the wrong place.
+Never put the art in the game's folder: the patcher copies it there itself.
+
 SHARP FULL SCREEN PICTURE (AI 4K FILTER) AND THE UPSCALING TAB (ALL FIVE GAMES)
 
 Off by default; Owner's Defaults ticks it in every game with the AI 4K
@@ -1741,6 +1760,17 @@ dead are drawn in the tone it gives them (graves, and parents on Villager
 Details), and Revive brings them back in it. Revive always brings a villager
 back in a tone: the one they had, else the one this window gave them, else
 their last known tone, else a random one. Not yet seen in a running game.
+
+HEATHEN TRIBE PAGE (NEW BELIEVERS)
+
+Heathen Tribe... on the Tools tab shows how a village's Heathens are doing:
+the tribe's size, eldest, couples, skill masters and generations, everyone
+living at the camp with their parents, and the dead. It also counts the
+births, new arrivals, couples and deaths in the patcher's logs, and who left
+for your tribe or came from it. Heathens are never counted in your Village
+Statistics. The page only reads the save and the logs; Refresh reads them
+again after the game has saved. Most of it needs Heathen Tribe Expansion and
+Evolution: without it the Heathens never age, pair or have children.
 
 FOG OF DOOM LETS RED AND ORANGE HEATHENS LISTEN (NEW BELIEVERS)
 

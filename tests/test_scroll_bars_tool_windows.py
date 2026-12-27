@@ -26,7 +26,7 @@ SRC = ROOT / "src"
 NO_TK = 3
 FILES = ("vv_skin_tones_window.py", "vv_cie_library_window.py", "vv_copy_slot_window.py",
          "vv_backup_details_window.py", "vv_player_events_ui.py", "vv_stew_recipes_window.py",
-         "vv_game_mechanics_window.py", "vv_villager_info.py")
+         "vv_game_mechanics_window.py", "vv_villager_info.py", "vv5_heathen_tribe_window.py")
 PAGE_HELPERS = ("scrollable_frame(", "scroll_window(", "always_resizable(")
 
 
