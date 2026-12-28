@@ -135,7 +135,6 @@ from vv_fun_patcher import (
     set_sharp_picture_hd,
     sharp_picture_hd_or_default,
     sharp_picture_hd_art_ready,
-    sharp_picture_hd_art_zip,
     SHARP_PICTURE_HD_GAMES,
     SHARP_PICTURE_HD_OWNERS_DEFAULT,
     sharp_picture_strength_or_default,
@@ -353,16 +352,14 @@ PICTURE_HD_HELP = ("Draws the game on your graphics card with its art redrawn at
                    "HD picture; without it, clicks in full screen or a bigger window land in the wrong place).")
 
 
-# The HD art ships as its own zip a game (src/vv_fun_patcher.py sharp_picture_hd_art_zip): a scale whose art is not in
-# the patcher's folder is marked on its choice, and the row says which zip to download.  The choice can still be made
-# (Owner's Defaults makes it); a patch then leaves HD off for that game and says so in its log.
-PICTURE_HD_NOT_DOWNLOADED = "(art not downloaded)"
-PICTURE_HD_MISSING = ("The HD art for this game is not downloaded, so a patch leaves HD Graphics off for it (the game "
-                      "shows its own picture, with the AI 4K Filter if it is ticked). To use HD Graphics, download "
-                      "{zip} from the patcher's release page on GitHub, extract it into this patcher's folder (the "
-                      "folder with \"Launch Virtual Villagers Fun Patcher.bat\"), and open the patcher again. Keep the "
-                      "ZIP's folders as they are, so the art ends up in {folder} here; do not put it in the game's "
-                      "folder.")
+# The HD art is in the patcher's own download: a scale whose art is not in the patcher's folder (a ZIP not extracted
+# whole) is marked on its choice, and the row says what to do.  The choice can still be made (Owner's Defaults makes
+# it); a patch then leaves HD off for that game and says so in its log.
+PICTURE_HD_ART_MISSING = "(art missing)"
+PICTURE_HD_MISSING = ("The HD art for this game is missing from this copy of the patcher, so a patch leaves HD Graphics "
+                      "off for it (the game shows its own picture, with the AI 4K Filter if it is ticked). The art is "
+                      "part of the patcher's ZIP and belongs in {folder} in the patcher's folder: extract the whole ZIP "
+                      "again, and open the patcher from there.")
 
 
 def picture_hd_missing_scales(game: str) -> list[int]:
@@ -371,12 +368,10 @@ def picture_hd_missing_scales(game: str) -> list[int]:
 
 
 def picture_hd_missing_text(game: str) -> str:
-    """The row's note when some of `game`'s HD art is not downloaded ("" when it all is), naming the zip(s)."""
-    zips = sorted({sharp_picture_hd_art_zip(game, scale) for scale in picture_hd_missing_scales(game)})
-    if not zips:
+    """The row's note when some of `game`'s HD art is missing ("" when it is all there)."""
+    if not picture_hd_missing_scales(game):
         return ""
-    return gui_text(PICTURE_HD_MISSING).replace("{zip}", " and ".join(f"\"{name}\"" for name in zips)) \
-        .replace("{folder}", f"\"assets\\hd_art\\{game}\"")
+    return gui_text(PICTURE_HD_MISSING).replace("{folder}", f"\"assets\\hd_art\\{game}\"")
 
 
 def saved_picture_hd(data: dict) -> dict[str, int]:
@@ -387,8 +382,8 @@ def saved_picture_hd(data: dict) -> dict[str, int]:
 
 def build_picture_hd_row(parent, variable, on_change, game: str | None = None) -> ttk.Frame:
     """The HD Graphics choice (Disabled / 2x / 4x) for one game, packed into `parent`; `variable` is the game's
-    tk.IntVar (0, 2 or 4); `on_change` runs after a click (saves the settings).  With `game`, a scale whose art is not
-    downloaded is marked, and a note names the zip to download."""
+    tk.IntVar (0, 2 or 4); `on_change` runs after a click (saves the settings).  With `game`, a scale whose art is
+    missing is marked, and a note says what to do."""
     row = ttk.Frame(parent)
     row.pack(fill="x", pady=(6, 0))
     line = ttk.Frame(row)
@@ -396,7 +391,7 @@ def build_picture_hd_row(parent, variable, on_change, game: str | None = None) -
     ttk.Label(line, text=gui_text(PICTURE_HD_LABEL)).pack(side="left", padx=(0, 6))
     missing = picture_hd_missing_scales(game) if game is not None else []
     for value, label in PICTURE_HD_CHOICES:
-        text = gui_text(label) + (" " + gui_text(PICTURE_HD_NOT_DOWNLOADED) if value in missing else "")
+        text = gui_text(label) + (" " + gui_text(PICTURE_HD_ART_MISSING) if value in missing else "")
         ttk.Radiobutton(line, text=text, value=value, variable=variable,
                         command=on_change).pack(side="left", padx=(0, 6))
     if missing:

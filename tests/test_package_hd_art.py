@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -223,6 +224,100 @@ class TileFileTests(unittest.TestCase):
             package_hd_art.install(art, game, dest)
             self.assertTrue((dest / "big.png").is_file())
             self.assertEqual((dest / "index.txt").read_text().split("\t")[2], "big.png")
+
+
+@unittest.skipUnless(HAS_NUMPY, "numpy makes the .dds")
+class PackedArtTests(unittest.TestCase):
+    """pack, and install of packed art: the same pictures as the art's own, and no Pillow needed for them."""
+
+    def setUp(self) -> None:
+        import numpy as np
+        self._temp = tempfile.TemporaryDirectory()
+        self.root = Path(self._temp.name)
+        self.art, self.game, self.packed = self.root / "art", self.root / "game", self.root / "packed"
+        self.art.mkdir()
+        (self.game / "Images").mkdir(parents=True)
+        random = np.random.default_rng(1)
+        self.entries = []
+        for name, kind, w, h, cols in (("face", "grid", 24, 16, 3), ("bg", "whole", 512, 512, 1),
+                                       ("sheet", "grid", 2400, 40, 60)):
+            base = f"game {name}".encode()
+            (self.game / "Images" / f"{name}.png").write_bytes(base)
+            pixels = random.integers(0, 256, (h * 2, w * 2, 4), np.uint8)
+            pixels[: h, :, 3] = 0           # colors under full transparency are kept too
+            Image.fromarray(pixels, "RGBA").save(self.art / f"Images__{name}.png.png")
+            data = (self.art / f"Images__{name}.png.png").read_bytes()
+            self.entries.append({"source": f"Images/{name}.png", "file": f"Images__{name}.png.png", "kind": kind,
+                                 "logical_w": w, "logical_h": h, "texture_w": w * 2, "texture_h": h * 2, "gutter": 0,
+                                 "cell_w": w // cols, "cell_h": h, "cols": cols, "rows": 1,
+                                 "source_sha256": _sha(base), "png_sha256": _sha(data)})
+        (self.art / "listing.json").write_text(json.dumps(
+            {"format": package_hd_art.FORMAT, "scale": 2, "pictures": self.entries}), encoding="utf-8")
+        self.saved = package_hd_art.DECODE_LIMIT
+        package_hd_art.DECODE_LIMIT = 4800 * 80 * 4 - 1         # the sheet installs as tile files
+        package_hd_art.make_bc3(self.art)
+        package_hd_art.pack(self.art, self.packed)
+
+    def tearDown(self) -> None:
+        package_hd_art.DECODE_LIMIT = self.saved
+        self._temp.cleanup()
+
+    def _pixels(self, path: Path) -> tuple:
+        with Image.open(path) as im:
+            return im.mode, im.size, im.tobytes()
+
+    def test_the_same_pictures_and_index_as_the_art_itself(self) -> None:
+        a = package_hd_art.install(self.art, self.game, self.root / "a")
+        b = package_hd_art.install(self.packed, self.game, self.root / "b")
+        self.assertEqual({**a, "left_out": []}, {**b, "left_out": []})
+        self.assertEqual(b["pictures"], 3)
+        self.assertEqual((self.root / "a" / "index.txt").read_bytes(), (self.root / "b" / "index.txt").read_bytes())
+        self.assertIn("\nT\t", (self.root / "b" / "index.txt").read_text(encoding="ascii"))
+        names = sorted(p.name for p in (self.root / "a").iterdir())
+        self.assertEqual(names, sorted(p.name for p in (self.root / "b").iterdir()))
+        for name in names:
+            if name.endswith(".png"):
+                self.assertEqual(self._pixels(self.root / "a" / name), self._pixels(self.root / "b" / name), name)
+            elif name.endswith(".dds"):
+                self.assertEqual((self.root / "a" / name).read_bytes(), (self.root / "b" / name).read_bytes(), name)
+
+    def test_only_packed_files_ship_and_a_second_pack_keeps_them(self) -> None:
+        self.assertEqual({p.name for p in package_hd_art.shipped_files(self.packed)}, {p.name for p in self.packed.iterdir()})
+        self.assertTrue(all(p.name == "listing.json" or p.suffix == ".xz" for p in self.packed.iterdir()))
+        self.assertIn("kept", package_hd_art.pack(self.art, self.packed))
+        (self.packed / "Images__face.png.png.xz").write_bytes(b"x")
+        self.assertIn("packed", package_hd_art.pack(self.art, self.packed))
+
+    def test_installs_with_no_pillow_or_numpy(self) -> None:
+        code = ("import sys; sys.modules['PIL'] = None; sys.modules['numpy'] = None\n"
+                "import package_hd_art as p\n"
+                "from pathlib import Path\n"
+                "r = p.install(Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3]),"
+                " derived={'Images/toned.png': ('Images/face.png', Path(sys.argv[2]) / 'Images' / 'face.png')},"
+                " cache=Path(sys.argv[3]).parent / 'cache')\n"
+                "assert (r['pictures'], r['damaged'], r['derived'], r['derived_need_pillow']) == (3, [], 0, 1), r\n")
+        done = subprocess.run([sys.executable, "-c", code, str(self.packed), str(self.game), str(self.root / "c")],
+                              cwd=ROOT / "src", capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+
+    def test_a_damaged_missing_or_wrong_sized_file_is_left_out_and_named(self) -> None:
+        listing = json.loads((self.packed / "listing.json").read_text(encoding="utf-8"))
+        (self.packed / "Images__face.png.png.xz").write_bytes(b"damaged")
+        (self.packed / "Images__bg.png.dds.xz").unlink()
+        listing["pictures"][2]["packed"][0]["h"] += 1
+        (self.packed / "listing.json").write_text(json.dumps(listing), encoding="utf-8")
+        done = package_hd_art.install(self.packed, self.game, self.root / "d")
+        self.assertEqual((done["pictures"], len(done["damaged"])), (0, 3))
+        self.assertEqual((self.root / "d" / "index.txt").read_text(encoding="ascii").strip(), "")
+
+    def test_a_forged_packed_name_is_refused(self) -> None:
+        listing = json.loads((self.packed / "listing.json").read_text(encoding="utf-8"))
+        for name in ("../x.png.xz", "x.exe", "x.exe.xz", None, "a/b.dds.xz"):
+            listing["pictures"][0]["packed"][0]["file"] = name
+            (self.packed / "listing.json").write_text(json.dumps(listing), encoding="utf-8")
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                package_hd_art.install(self.packed, self.game, self.root / "e")
+            self.assertFalse((self.root / "e").exists())
 
 
 class SplitPictureTests(unittest.TestCase):
