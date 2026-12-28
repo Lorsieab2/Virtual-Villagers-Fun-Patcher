@@ -61,7 +61,7 @@ echo.
 call %PY% -m pip install pillow
 if errorlevel 1 goto pillow_failed
 if not exist "%INSTALLED%\" mkdir "%INSTALLED%"
-call %PY% -c "import os, sys; open(os.path.join(os.environ['INSTALLED'], 'pillow.txt'), 'w', encoding='utf-8').write(sys.executable)"
+call %PY% -c "import os, sys; open(os.path.join(os.environ['INSTALLED'], 'pillow.txt'), 'a', encoding='utf-8').write(sys.executable + chr(10))"
 echo To remove it later, open "Uninstall Python and Pillow.bat".
 goto start
 

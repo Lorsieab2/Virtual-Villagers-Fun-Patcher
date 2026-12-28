@@ -4,7 +4,8 @@ cd /d "%~dp0"
 rem The path of Python is kept in UTF-8.
 chcp 65001 >nul
 set "INSTALLED=%LocalAppData%\Virtual Villagers Fun Patcher"
-set "PYTHON_EXE="
+rem Where winget puts the Python that the launcher asks it for.
+set "PYTHON_313=%LocalAppData%\Programs\Python\Python313\python.exe"
 
 echo.
 echo This removes what the Virtual Villagers Fun Patcher's launcher installed when
@@ -21,9 +22,9 @@ pause
 exit /b 0
 
 :pillow
-for /f "usebackq delims=" %%P in ("%INSTALLED%\pillow.txt") do set "PYTHON_EXE=%%P"
-if not defined PYTHON_EXE goto pillow_gone
-if not exist "%PYTHON_EXE%" goto pillow_gone
+rem pillow.txt has a line for every Python the launcher installed Pillow in.
+call :forget_gone
+if not exist "%INSTALLED%\pillow.txt" goto python
 echo Without Pillow, villagers with a Skin Tones color are not drawn in HD in games
 echo you patch from now on. Other Python programs on this PC may use it too.
 echo.
@@ -31,8 +32,12 @@ choice /C YN /N /M "Uninstall Pillow? [Y/N] "
 if errorlevel 2 goto python
 if not errorlevel 1 goto python
 echo.
-"%PYTHON_EXE%" -m pip uninstall --yes pillow
-if errorlevel 1 goto pillow_failed
+set "FAILED="
+for /f "usebackq delims=" %%P in ("%INSTALLED%\pillow.txt") do (
+  set "PYTHON_EXE=%%P"
+  call :remove_pillow
+)
+if defined FAILED goto pillow_failed
 del "%INSTALLED%\pillow.txt"
 echo.
 echo Pillow is removed.
@@ -42,10 +47,6 @@ goto python
 echo.
 echo Pillow could not be removed. Close the patcher and try again.
 goto python
-
-:pillow_gone
-del "%INSTALLED%\pillow.txt"
-echo The Python that Pillow was installed in is gone, and Pillow with it.
 
 :python
 if not exist "%INSTALLED%\python.txt" goto done
@@ -57,14 +58,16 @@ choice /C YN /N /M "Uninstall Python 3.13 and every add-on in it? [Y/N] "
 if errorlevel 2 goto done
 if not errorlevel 1 goto done
 echo.
-rem Python's own uninstaller leaves add-ons' files behind, so Pillow goes first.
-if not exist "%INSTALLED%\pillow.txt" goto python_itself
-"%PYTHON_EXE%" -m pip uninstall --yes pillow
-if not errorlevel 1 del "%INSTALLED%\pillow.txt"
-:python_itself
+rem Python's own uninstaller leaves add-ons' files behind, so the launcher's Pillow in this Python goes first.  Pillow in
+rem any other Python stays: the answer above was N.
+if exist "%INSTALLED%\pillow.txt" for /f "usebackq delims=" %%P in ("%INSTALLED%\pillow.txt") do (
+  set "PYTHON_EXE=%%P"
+  if /i "%%P"=="%PYTHON_313%" call :remove_pillow
+)
 call winget uninstall --id Python.Python.3.13 --exact --source winget
 if errorlevel 1 goto python_failed
 del "%INSTALLED%\python.txt"
+if exist "%INSTALLED%\pillow.txt" call :forget_gone
 echo.
 echo Python is removed. The patcher's launcher offers it again if you open it.
 echo If "Python Launcher" is still in Windows Settings, Apps, you can remove it there.
@@ -81,3 +84,16 @@ rmdir "%INSTALLED%" 2>nul
 echo.
 pause
 exit /b 0
+
+:remove_pillow
+if not exist "%PYTHON_EXE%" exit /b
+"%PYTHON_EXE%" -m pip uninstall --yes pillow
+if errorlevel 1 set "FAILED=1"
+exit /b
+
+rem Deletes pillow.txt when no Python it names is there any more.
+:forget_gone
+for /f "usebackq delims=" %%P in ("%INSTALLED%\pillow.txt") do if exist "%%P" exit /b
+del "%INSTALLED%\pillow.txt"
+echo Pillow is gone with the Python it was installed in.
+exit /b

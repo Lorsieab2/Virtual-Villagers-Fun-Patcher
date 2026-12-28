@@ -167,9 +167,12 @@ class LauncherTests(unittest.TestCase):
     def test_the_launcher_records_what_it_installed(self) -> None:
         self.pillow(False)
         self.assertIn(UNINSTALL, self.run_bat("Y"))
-        exe = Path((self.record / "pillow.txt").read_text(encoding="utf-8"))
+        exe = Path((self.record / "pillow.txt").read_text(encoding="utf-8").strip())
         self.assertTrue(exe.samefile(Path(sys.base_prefix) / "python.exe"))
         self.assertFalse((self.record / "python.txt").exists())
+        self.pillow(False)
+        self.run_bat("Y")
+        self.assertEqual(len((self.record / "pillow.txt").read_text(encoding="utf-8").splitlines()), 2)
         self.winget()
         self.run_bat("Y\n", python=False)
         self.assertTrue((self.record / "python.txt").is_file())
@@ -218,11 +221,37 @@ class LauncherTests(unittest.TestCase):
         self.assertNotIn("Uninstall Python 3.13", out)
         self.assertNotIn("WINGET", out)
 
-    def test_uninstall_python_takes_pillow_first(self) -> None:
+    def python_313(self) -> Path:
+        """A python.exe where winget puts one, and a winget whose uninstall takes it away."""
+        there = self.local / "Programs" / "Python" / "Python313"
+        venv.create(self.base / "made", with_pip=False, symlinks=False)
+        shutil.copytree(self.base / "made" / "Scripts", there)
+        shutil.copy(self.base / "made" / "pyvenv.cfg", there)
+        self.winget(f"@rmdir /s /q \"{there}\"")
+        return there / "python.exe"
+
+    def test_uninstall_python_takes_its_own_pillow_first(self) -> None:
         self.installed()
-        self.winget()
+        (self.record / "pillow.txt").write_text(f"{self.python_313()}\n", encoding="utf-8")
         out = self.answers("N", "Y")
+        self.assertEqual(out.count("PIP uninstall"), 1)
         self.assertLess(out.index("PIP uninstall"), out.index("WINGET uninstall"))
+        self.assertFalse(self.record.exists())
+
+    def test_uninstall_python_keeps_the_pillow_of_another_python(self) -> None:
+        self.python_313()
+        self.installed()                                      # Pillow is in another Python than the one that goes
+        out = self.answers("N", "Y")
+        self.assertIn("WINGET uninstall", out)
+        self.assertNotIn("PIP", out)
+        self.assertEqual([p.name for p in self.record.iterdir()], ["pillow.txt"])
+
+    def test_uninstall_pillow_from_every_python_it_was_installed_in(self) -> None:
+        self.installed(python=False)
+        with open(self.record / "pillow.txt", "a", encoding="utf-8") as record:
+            record.write(f"\n{self.python_313()}\n{self.base / 'gone' / 'python.exe'}\n")
+        out = self.answers("Y")
+        self.assertEqual(out.count("PIP uninstall --yes pillow"), 2)
         self.assertFalse(self.record.exists())
 
     def test_uninstall_that_fails_says_so_and_can_be_tried_again(self) -> None:
