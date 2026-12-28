@@ -2,6 +2,8 @@
 setlocal
 cd /d "%~dp0"
 set "NO_PILLOW=patcher_no_pillow_prompt.txt"
+rem The Python install manager's "py" and "python" would download a Python by themselves, without asking.
+set "PYTHON_MANAGER_AUTOMATIC_INSTALL=false"
 
 call :find_python
 if defined PY goto have_python
@@ -32,7 +34,7 @@ pause
 exit /b 1
 
 :have_python
-%PY% -c "import PIL" >nul 2>nul
+call %PY% -c "import PIL" >nul 2>nul
 if not errorlevel 1 goto start
 if exist "%NO_PILLOW%" goto start
 echo.
@@ -44,7 +46,7 @@ choice /C YN /N /M "Download and install Pillow now? [Y/N] "
 if errorlevel 2 goto no_pillow
 if not errorlevel 1 goto start
 echo.
-%PY% -m pip install pillow
+call %PY% -m pip install pillow
 if not errorlevel 1 goto start
 echo.
 echo Pillow could not be installed. The patcher opens without it, and asks again
@@ -57,7 +59,7 @@ goto start
 echo The launcher asks about Pillow again only when a patch needs it.> "%NO_PILLOW%"
 
 :start
-%PY% "src\vv_fun_patcher_gui.py"
+call %PY% "src\vv_fun_patcher_gui.py"
 if errorlevel 1 pause
 exit /b
 
@@ -70,13 +72,15 @@ if not errorlevel 1 exit /b
 set "PY=python"
 call :try_python
 if not errorlevel 1 exit /b
-rem Just installed: not yet on this window's PATH.
-set PY="%LocalAppData%\Programs\Python\Python313\python.exe"
-call :try_python
-if not errorlevel 1 exit /b
+rem Just installed (not yet on this window's PATH), or installed without being put on it.
+for /d %%D in ("%LocalAppData%\Programs\Python\Python3*" "%LocalAppData%\Python\pythoncore-3*" "%ProgramFiles%\Python3*") do (
+  set PY="%%~D\python.exe"
+  call :try_python
+  if not errorlevel 1 exit /b
+)
 set "PY="
 exit /b
 
 :try_python
-%PY% -c "import sys, tkinter; sys.exit(sys.version_info < (3, 10))" >nul 2>nul
+call %PY% -c "import sys, tkinter; sys.exit(sys.version_info < (3, 10))" >nul 2>nul
 exit /b

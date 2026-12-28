@@ -27,7 +27,9 @@ class LauncherTests(unittest.TestCase):
         self.base = Path(self._temp.name)
         self.folder = self.base / "a patcher (copy) & more"
         (self.folder / "src").mkdir(parents=True)
-        shutil.copyfile(ROOT / BAT, self.folder / BAT)
+        bat = (ROOT / BAT).read_bytes()
+        self.assertEqual(bat.count(b"%ProgramFiles%"), 1)     # Windows sets this one itself, whatever the env below says
+        (self.folder / BAT).write_bytes(bat.replace(b"%ProgramFiles%", b"%TEST_PROGRAM_FILES%"))
         (self.folder / "src" / "vv_fun_patcher_gui.py").write_text("print('WINDOW OPENED')\n", encoding="ascii")
         self.bin, self.site, self.local = self.base / "bin", self.base / "site", self.base / "local"
         for path in (self.bin, self.site / "pip", self.local):
@@ -46,7 +48,8 @@ class LauncherTests(unittest.TestCase):
         system = Path(os.environ["SystemRoot"]) / "System32"
         paths = [str(self.bin)] + ([str(Path(sys.base_prefix))] if python else []) + [str(system)]
         env = {k: v for k, v in os.environ.items() if k.upper() not in ("PATH", "PYTHONPATH", "LOCALAPPDATA", "PYTHONHOME")}
-        env.update(PATH=";".join(paths), PYTHONPATH=str(self.site), LOCALAPPDATA=str(self.local))
+        env.update(PATH=";".join(paths), PYTHONPATH=str(self.site), LOCALAPPDATA=str(self.local),
+                   TEST_PROGRAM_FILES=str(self.base / "Program Files"))
         done = subprocess.run(f'"{system / "cmd.exe"}" /d /s /c ""{self.folder / BAT}""', cwd=self.folder, env=env, input=answers,
                               capture_output=True, text=True, timeout=60)
         self.code = done.returncode
@@ -102,13 +105,35 @@ class LauncherTests(unittest.TestCase):
         self.assertIn("WINGET install --id Python.Python.3.13 --exact --source winget --scope user", out)
         self.assertIn("still not found", out)
 
+    def made_python(self, there: Path) -> str:
+        """The batch lines that put a python.exe that needs no PATH into `there`."""
+        if not (self.base / "made").exists():
+            venv.create(self.base / "made", with_pip=False, symlinks=False)
+        return (f"@mkdir \"{there}\"\r\n@copy \"{self.base}\\made\\Scripts\\python*.exe\" \"{there}\" >nul\r\n"
+                f"@copy \"{self.base}\\made\\pyvenv.cfg\" \"{there}\" >nul")
+
     def test_a_python_just_installed_is_used_at_once(self) -> None:
         self.pillow(True)
-        venv.create(self.base / "made", with_pip=False, symlinks=False)     # a python.exe that needs no PATH
-        there = self.local / "Programs" / "Python" / "Python313"
-        self.winget(f"@mkdir \"{there}\"\r\n@copy \"{self.base}\\made\\Scripts\\python*.exe\" \"{there}\" >nul\r\n"
-                    f"@copy \"{self.base}\\made\\pyvenv.cfg\" \"{there}\" >nul")
+        for there in (self.local / "Programs" / "Python" / "Python313", self.local / "Python" / "pythoncore-3.15-64",
+                      self.base / "Program Files" / "Python314"):
+            with self.subTest(there=there.name):
+                self.winget(self.made_python(there))
+                out = self.run_bat("Y", python=False)
+                self.assertIn("WINGET", out)
+                self.assertIn("WINDOW OPENED", out)
+                shutil.rmtree(there)
+
+    def test_py_may_not_install_a_python_by_itself(self) -> None:
+        (self.bin / "py.bat").write_text("@echo %PYTHON_MANAGER_AUTOMATIC_INSTALL%>\"%~dp0asked.txt\"\r\n@exit /b 1\r\n",
+                                         encoding="ascii")
+        self.run_bat("\n", python=False)
+        self.assertEqual((self.bin / "asked.txt").read_text(encoding="ascii").strip(), "false")
+
+    def test_a_python_started_by_a_batch_file_comes_back_to_the_launcher(self) -> None:
+        self.pillow(False)
+        (self.bin / "python.bat").write_text(f"@\"{Path(sys.base_prefix) / 'python.exe'}\" %*\r\n", encoding="ascii")
         out = self.run_bat("Y", python=False)
+        self.assertIn("PIP install pillow", out)
         self.assertIn("WINDOW OPENED", out)
 
     def test_no_winget_does_not_ask(self) -> None:
