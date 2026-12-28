@@ -191,7 +191,7 @@ static int name_of(const char *text, size_t n, char *out, size_t max, int utf8_o
         if (vv_cp1252_letter(cp) == 0) {
             latin = 0;
         }
-        if (strchr("IVXLCDM", (int)cp) == NULL || cp == 0) {
+        if (cp >= 0x80 || strchr("IVXLCDM", (int)cp) == NULL) {
             numeral = 0;
         }
         i += (size_t)len;

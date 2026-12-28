@@ -149,6 +149,7 @@
 #include <string.h>
 #include <stdint.h>
 #include "../shared/per_save.h"          /* one folder per save */
+#include "../shared/cp1252_letter.h"
 #include "../shared/install_sites.h"     /* every site written, or none */
 #include "../shared/villager_lookalike.h"  /* statues, ghosts and stand-ins are no villagers */
 #include "../shared/vv5_villager_table.h"  /* New Believers' table, stock or 256 */
@@ -519,8 +520,8 @@ static int read_rule(int slot, char *rule, size_t rule_size) {
     return read_record(slot, rule, rule_size) && rule[0] != '\0';
 }
 
-/* `n` bytes of UTF-8 (the file's) as the games' Latin-1, into out[size];
-   0 for a character Latin-1 has not, or a name too long. */
+/* `n` bytes of UTF-8 (the file's) as the games' Windows-1252, into out[size];
+   0 for a character it has not, or a name too long. */
 static int latin1_of(const char *text, size_t n, char *out, size_t size) {
     size_t i, k = 0;
     for (i = 0; i < n; ++i) {
@@ -533,8 +534,24 @@ static int latin1_of(const char *text, size_t n, char *out, size_t size) {
         } else if ((c == 0xC2 || c == 0xC3) && i + 1 < n && ((unsigned char)text[i + 1] & 0xC0) == 0x80) {
             out[k++] = (char)(((c & 0x03) << 6) | ((unsigned char)text[i + 1] & 0x3F));
             ++i;
-        } else {
-            return 0;
+        } else {                         /* S with caron, OE, a curly quote ...: bytes 0x80-0x9F */
+            size_t more = (c & 0xE0) == 0xC0 ? 1 : (c & 0xF0) == 0xE0 ? 2 : 0;
+            unsigned int cp = more == 1 ? c & 0x1Fu : c & 0x0Fu;
+            if (more == 0 || i + more >= n) {
+                return 0;
+            }
+            for (; more > 0; --more) {
+                c = (unsigned char)text[++i];
+                if ((c & 0xC0) != 0x80) {
+                    return 0;
+                }
+                cp = (cp << 6) | (c & 0x3Fu);
+            }
+            c = cp > 0xFF ? vv_cp1252_letter(cp) : 0;
+            if (c == 0) {
+                return 0;
+            }
+            out[k++] = (char)c;
         }
     }
     out[k] = '\0';
@@ -1709,20 +1726,25 @@ static const char *family_draw(const char *name, unsigned int room, const unsign
     return g_family[fits[i]];
 }
 
-/* `text` (the game's Latin-1) as UTF-8 into out[size]: its length, or 0 for a
-   byte the record does not keep (a control byte, a tab, '%', 0x80-0x9F). */
+/* `text` (the game's Windows-1252) as UTF-8 into out[size]: its length, or 0 for a
+   byte the record does not keep (a control byte, a tab, '%', one Windows-1252 leaves undefined). */
 static size_t utf8_of(const char *text, char *out, size_t size) {
     const unsigned char *p = (const unsigned char *)text;
     size_t k = 0;
     for (; *p != '\0'; ++p) {
-        if (*p < 0x20 || *p == 0x7F || *p == '%' || (*p >= 0x80 && *p < 0xA0) || k + 3 > size) {
+        unsigned int cp = vv_cp1252_code(*p);
+        if (cp < 0x20 || cp == 0x7F || cp == '%' || k + 4 > size) {
             return 0;
         }
-        if (*p < 0x80) {
-            out[k++] = (char)*p;
+        if (cp < 0x80) {
+            out[k++] = (char)cp;
+        } else if (cp < 0x800) {
+            out[k++] = (char)(0xC0 | (cp >> 6));
+            out[k++] = (char)(0x80 | (cp & 0x3F));
         } else {
-            out[k++] = (char)(0xC0 | (*p >> 6));
-            out[k++] = (char)(0x80 | (*p & 0x3F));
+            out[k++] = (char)(0xE0 | (cp >> 12));
+            out[k++] = (char)(0x80 | ((cp >> 6) & 0x3F));
+            out[k++] = (char)(0x80 | (cp & 0x3F));
         }
     }
     out[k] = '\0';
@@ -1829,7 +1851,7 @@ static void log_name_change(const unsigned char *record, const char *old_name) {
    cannot be told, kept in memory for the session.  The record (g_rule_file)
    is read here.  Returns how many there are (4 but for a list of fewer). */
 static int heathen_families(int slot, const unsigned char *records, int slots) {
-    char rule[8], add[HEATHEN_FAMILY_COUNT * (16 + 2 * LONGEST_LAST)], text[2 * LONGEST_LAST + 2];
+    char rule[8], add[HEATHEN_FAMILY_COUNT * (16 + 3 * LONGEST_LAST)], text[3 * LONGEST_LAST + 2];
     const char *line;
     static int free_names[POOL_MAX];
     int free_count = 0, i, k, chosen, pool;
@@ -2128,7 +2150,7 @@ static int own_line_for(const char *name, int head, int body, char sex) {
 static int rekey_own_rules(int slot, unsigned char *records, int slots, unsigned char *const *list,
                            char (*old_names)[TABLE_NAME_MAX], int count) {
     static char out[RULE_FILE_MAX + 1];
-    char rule[8], path[MAX_PATH * 2], temporary[MAX_PATH * 2 + 16], text[2 * TABLE_NAME_MAX];
+    char rule[8], path[MAX_PATH * 2], temporary[MAX_PATH * 2 + 16], text[3 * TABLE_NAME_MAX];
     const char *line;
     size_t used = 0;
     int moved = 0, i;
@@ -2231,7 +2253,7 @@ static int heathens_at_load(unsigned char *records, int slots, int slot) {
     for (i = 0; i < slots; ++i) {
         unsigned char *r = records + (size_t)i * NB_STRIDE;
         char *name = (char *)(r + NB_NAME);
-        char old[TABLE_NAME_MAX], last[LONGEST_LAST + 1], full[TABLE_NAME_MAX], text[2 * TABLE_NAME_MAX];
+        char old[TABLE_NAME_MAX], last[LONGEST_LAST + 1], full[TABLE_NAME_MAX], text[3 * TABLE_NAME_MAX];
         const char *line;
         int head, body;
         if (r[NB_ACTIVE] != 1 || vv_lookalike(NB_STRIDE, r) || r[NB_FACTION] == 0 || *(const int *)(r + NB_HEALTH) <= 0

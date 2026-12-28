@@ -278,6 +278,16 @@ int main(int argc, char **argv) {
     printf("3. A UTF-8 name in the record is the game's Latin-1\n");
     record("father", "villager\t\xC3\x89lodie Wanjiko\t7\t8\tF\tmother\n");
     check(strcmp(born("Ago Bahati", 5, 6, "\xC9lodie Wanjiko", 7, 8), "Kid Wanjiko") == 0, "\\xC9lodie");
+    record("father", "villager\t\xC5\xA0ime D\xE2\x80\x99" "Arcy\t7\t8\tF\tmother\n");
+    check(strcmp(born("Ago Bahati", 5, 6, "\x8Aime D\x92" "Arcy", 7, 8), "Kid D\x92" "Arcy") == 0, "bytes 0x80-0x9F");
+    {
+        char there[64], back[32];
+        check(utf8_of("\x8Aime\x92\xC9", there, sizeof there) == 10
+              && strcmp(there, "\xC5\xA0ime\xE2\x80\x99\xC3\x89") == 0
+              && latin1_of(there, 10, back, sizeof back) && strcmp(back, "\x8Aime\x92\xC9") == 0
+              && utf8_of("a\x81", there, sizeof there) == 0 && !latin1_of("\xCE\x91", 2, back, sizeof back),
+              "a last name of the player's is written and read back");
+    }
 
     printf("4. An earlier build's record\n");
     record("mother", "whole\tBig Bob\n");

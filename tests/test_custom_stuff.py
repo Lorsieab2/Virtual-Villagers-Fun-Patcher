@@ -48,7 +48,7 @@ class TheLists(unittest.TestCase):
         self.assertEqual(cs._kept_bytes("Šime"), b"\x8aime")
         self.assertEqual([(c.ok, c.note) for c in cs.check_entries(3, "male", "Αλφα")], [(True, cs.UNICODE_NOTE)])
         header = (ROOT / "native" / "shared" / "cp1252_letter.h").read_text("utf-8")
-        table = [int(v, 16) for v in re.findall(r"0x[0-9A-F]{4}", header.split("HIGH[32]")[1].split("};")[0])]
+        table = [int(v, 16) for v in re.findall(r"0x[0-9A-F]{4}", header.split("HIGH[32] =")[1].split("};")[0])]
         self.assertEqual(table, [ord(bytes([b]).decode("cp1252")) if b not in (0x81, 0x8D, 0x8F, 0x90, 0x9D)
                                  else 0 for b in range(0x80, 0xA0)])
 
@@ -182,6 +182,36 @@ class TheNames(unittest.TestCase):
                 self.assertEqual(m.export("VvfpCustomLastNameCount"), 2)
                 self.assertEqual([bytes(m.read(m.export("VvfpCustomLastName", i), 8)).split(b"\0")[0]
                                   for i in range(2)], [b"Kealoha", b"\x8aime"])
+
+    def test_a_letter_whose_low_byte_looks_like_a_numeral_is_no_numeral(self) -> None:
+        # U+4E00 and U+4E49 end in the bytes 00 and 49 ("I").  (Codex, #1070)
+        if not stock_path(3).is_file():
+            self.skipTest("stock executables not present")
+        m = Machine(render(3, ("vv3_custom_stuff",), "stock"), NAMES_DLL)
+        text = {0xF000: "\u4e00\n\u4e49\nIV\n".encode()}
+        self.assertEqual([c.ok for c in cs.check_entries(3, "male", text[0xF000].decode())], [True, True, False])
+
+        def read(p):
+            data = text.pop(0xF000, b"")
+            p.write(p.arg(1), data)
+            p.put32(p.arg(3), len(data))
+            return 1, 20
+
+        m.api_handlers["CreateFileW"] = lambda p: (
+            0xF000 if p.wstring(p.arg(0)).endswith("First Names - Male.txt") else 0xFFFFFFFF, 28)
+        m.api_handlers["ReadFile"] = read
+        m.api_handlers["CloseHandle"] = lambda p: (1, 4)
+        m.api_handlers["GetModuleHandleA"] = lambda p: (0x10000000, 4)    # the game draws UTF-8
+        m.export("VvfpStartup", 3, 0)
+        self.assertEqual(m.export("VvfpCustomNamesInstalled"), 1)
+        seen = set()
+        out = 0x68000000
+        m.mu.mem_map(out, 0x1000)
+        for _ in range(1500):
+            m.write(out, b"\0" * 32)
+            if m.export("VvfpCustomFirstName", out, 24, 0):
+                seen.add(bytes(m.read(out, 32)).split(b"\0")[0].decode())
+        self.assertEqual(seen, {"\u4e00", "\u4e49"})
 
 
 class TheWindow(unittest.TestCase):
