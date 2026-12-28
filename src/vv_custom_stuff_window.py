@@ -15,6 +15,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 import vv_custom_stuff as cs
+from vv_scrollbars import horizontal_bar
 
 TITLE = "Custom Stuff"
 INTRO = ("Add your own names, likes and dislikes to each game. They are additions: the game's own always stay, and each "
@@ -49,17 +50,19 @@ class LikesEditor:
         self.notes: list[str] = []                  # the list's # lines, kept at its top
         self.rows: list[str] = []                   # the list's other lines, as the player wrote them
         self.effects: dict[str, str] = {}
-        table = ttk.Frame(parent)
+        table = ttk.Frame(parent, width=610, height=250)
         table.pack(fill="both", expand=True)
+        table.pack_propagate(False)                 # the effects are wider than the window: they scroll
         self.tree = ttk.Treeview(table, columns=("word", "effect"), show="headings", height=10, selectmode="extended")
         self.tree.heading("word", text="Like or dislike", anchor="w")
         self.tree.heading("effect", text="Effect", anchor="w")
-        self.tree.column("word", width=190)
-        self.tree.column("effect", width=390)
+        self.tree.column("word", width=190, stretch=False)
+        self.tree.column("effect", width=1000, stretch=False)
         scroll = ttk.Scrollbar(table, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=scroll.set)
+        scroll.pack(side="right", fill="y")
         self.tree.pack(side="left", fill="both", expand=True)
-        scroll.pack(side="left", fill="y")
+        horizontal_bar(self.tree)
         self.tree.bind("<<TreeviewSelect>>", lambda _e: self._selected())
         self.tree.bind("<Delete>", lambda _e: self.remove())
         add = ttk.Frame(parent)
@@ -249,8 +252,9 @@ class CustomStuffWindow:
             text = tk.Text(inner, width=30, height=14, undo=True, wrap="none")
             scroll = ttk.Scrollbar(inner, orient="vertical", command=text.yview)
             text.configure(yscrollcommand=scroll.set)
+            scroll.pack(side="right", fill="y")
             text.pack(side="left", fill="both", expand=True)
-            scroll.pack(side="left", fill="y")
+            horizontal_bar(text)
             self.editors[kind] = text
         row = ttk.Frame(box)
         row.pack(fill="x", pady=(6, 0))
