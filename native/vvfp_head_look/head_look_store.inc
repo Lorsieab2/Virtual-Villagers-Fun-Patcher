@@ -196,6 +196,9 @@ static int hl_valid(const unsigned char *data, DWORD len, void *ctx) {
 
 /* Write the table with the roster it belongs to.  1 when it is on disk (or there was nothing to write over
    another village's file). */
+#ifdef HL_BLOB
+static int g_unsaved;                    /* the last write of the bound table failed: the owner's look tries again */
+#endif
 static int hl_publish(void) {
     static unsigned int ids[HL_MAX];
     char path[MAX_PATH];
@@ -208,6 +211,9 @@ static int hl_publish(void) {
     DWORD sizes[4];
 #endif
     int i, nothing, slots = hl_slots();
+#ifdef HL_BLOB
+    g_unsaved = 1;
+#endif
     if (!g_have_roster || !vv_sidecar_gate_ready(&g_gate, g_slot) || !hl_path(g_slot, path)) {
         return 0;
     }
@@ -223,6 +229,9 @@ static int hl_publish(void) {
     parts[2] = ids;      sizes[2] = (DWORD)slots * sizeof(unsigned int);
     parts[3] = g_look;   sizes[3] = (DWORD)slots;
     if (!vv_foreign_before_write(&g_foreign, path, vv_table_any(g_look, slots), &nothing)) {
+#ifdef HL_BLOB
+        g_unsaved = !nothing;
+#endif
         return nothing;
     }
 #ifdef HL_SECOND
@@ -230,7 +239,8 @@ static int hl_publish(void) {
     return vv_sidecar_publish(&g_gate, path, parts, sizes, 5);
 #elif defined(HL_BLOB)
     parts[4] = g_blob;   sizes[4] = (DWORD)slots * HL_BLOB;
-    return vv_sidecar_publish(&g_gate, path, parts, sizes, 5);
+    g_unsaved = !vv_sidecar_publish(&g_gate, path, parts, sizes, 5);
+    return !g_unsaved;
 #else
     return vv_sidecar_publish(&g_gate, path, parts, sizes, 4);
 #endif
@@ -460,6 +470,9 @@ static int hl_sync(void) {
     memcpy(g_stable, cur_stable, sizeof cur_stable);
     g_have_roster = 1;
     g_slot = slot;
+#ifdef HL_BLOB
+    g_unsaved = 0;                              /* another table: this file's own */
+#endif
     if (rewrite) {
         hl_publish();
     }

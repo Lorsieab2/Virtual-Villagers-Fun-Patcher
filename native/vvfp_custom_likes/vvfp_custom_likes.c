@@ -683,7 +683,7 @@ static void cl_look(void) {
         }
     }
     cl_remember();
-    if (changed) {
+    if (changed || g_unsaved) {          /* a write that failed (a full disk, a held file) is tried again */
         (void)hl_publish();
     }
 }

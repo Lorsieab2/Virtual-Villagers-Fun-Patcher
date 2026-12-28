@@ -300,6 +300,15 @@ static void village(int game) {
     restart();
     looks(6);
     check(is(0, CL_LIKE, line), "a write that fails leaves the file as it was");
+    words("late = 38\n", 0);
+    make(6, "Una", "Y", 0, 5, -1);
+    g_fail_writes = 1;
+    looks(2);
+    g_fail_writes = 0;
+    looks(1);                            /* nothing in the village changed since */
+    restart();
+    looks(6);
+    check(is(6, CL_LIKE, "late"), "...and is tried again once files can be written");
     vv_reset_slot_state(game, 5, "Village: Test (Save 5)\n");
     check(!file_of(5, path) && file_of(2, path), "Start Over deletes that save's file and no other's");
     VirtualFree(g_harness_records, 0, MEM_RELEASE);
