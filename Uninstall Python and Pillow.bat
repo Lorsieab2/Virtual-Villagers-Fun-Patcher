@@ -1,8 +1,8 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-rem The path of Python is kept in UTF-8.
-chcp 65001 >nul
+rem The path of Python is kept in UTF-8.  (<nul: chcp would take the answers when they do not come from a keyboard.)
+chcp 65001 >nul <nul
 set "INSTALLED=%LocalAppData%\Virtual Villagers Fun Patcher"
 rem Where winget puts the Python that the launcher asks it for.
 set "PYTHON_313=%LocalAppData%\Programs\Python\Python313\python.exe"
@@ -28,9 +28,8 @@ if not exist "%INSTALLED%\pillow.txt" goto python
 echo Without Pillow, villagers with a Skin Tones color are not drawn in HD in games
 echo you patch from now on. Other Python programs on this PC may use it too.
 echo.
-choice /C YN /N /M "Uninstall Pillow? [Y/N] "
-if errorlevel 2 goto python
-if not errorlevel 1 goto python
+call :ask "Uninstall Pillow?"
+if errorlevel 1 goto python
 echo.
 set "FAILED="
 for /f "usebackq delims=" %%P in ("%INSTALLED%\pillow.txt") do (
@@ -54,9 +53,8 @@ echo.
 echo The patcher needs Python to open. Other programs on this PC, such as the
 echo patchers for other games, may use the same Python: keep it if so.
 echo.
-choice /C YN /N /M "Uninstall Python 3.13 and every add-on in it? [Y/N] "
-if errorlevel 2 goto done
-if not errorlevel 1 goto done
+call :ask "Uninstall Python 3.13 and every add-on in it?"
+if errorlevel 1 goto done
 echo.
 rem Python's own uninstaller leaves add-ons' files behind, so the launcher's Pillow in this Python goes first.  Pillow in
 rem any other Python stays: the answer above was N.
@@ -64,8 +62,9 @@ if exist "%INSTALLED%\pillow.txt" for /f "usebackq delims=" %%P in ("%INSTALLED%
   set "PYTHON_EXE=%%P"
   if /i "%%P"=="%PYTHON_313%" call :remove_pillow
 )
+rem winget fails with negative numbers, which "if errorlevel 1" takes for success.
 call winget uninstall --id Python.Python.3.13 --exact --source winget
-if errorlevel 1 goto python_failed
+if not "%errorlevel%"=="0" goto python_failed
 del "%INSTALLED%\python.txt"
 if exist "%INSTALLED%\pillow.txt" call :forget_gone
 echo.
@@ -88,7 +87,7 @@ exit /b 0
 :remove_pillow
 if not exist "%PYTHON_EXE%" exit /b
 "%PYTHON_EXE%" -m pip uninstall --yes pillow
-if errorlevel 1 set "FAILED=1"
+if not "%errorlevel%"=="0" set "FAILED=1"
 exit /b
 
 rem Deletes pillow.txt when no Python it names is there any more.
@@ -97,3 +96,12 @@ for /f "usebackq delims=" %%P in ("%INSTALLED%\pillow.txt") do if exist "%%P" ex
 del "%INSTALLED%\pillow.txt"
 echo Pillow is gone with the Python it was installed in.
 exit /b
+
+rem Asks %1; no error only for an answer that starts with Y.  (Not choice.exe: it beeps at any other key, and without end
+rem when it has no keyboard to read.)
+:ask
+set "ANSWER="
+set /p "ANSWER=%~1 [Y/N] "
+setlocal enabledelayedexpansion
+if /i "!ANSWER:~0,1!"=="Y" endlocal & exit /b 0
+endlocal & exit /b 1

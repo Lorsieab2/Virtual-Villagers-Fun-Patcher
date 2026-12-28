@@ -5,6 +5,7 @@ pip, so nothing is installed and no window opens."""
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -17,6 +18,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 BAT = "Launch Virtual Villagers Fun Patcher.bat"
 UNINSTALL = "Uninstall Python and Pillow.bat"
+NOT_FOUND = -1978335212                    # what winget ends with when a package is not installed (it is negative)
 DECLINED = "patcher_no_pillow_prompt.txt"
 
 
@@ -52,7 +54,9 @@ class LauncherTests(unittest.TestCase):
         env = {k: v for k, v in os.environ.items() if k.upper() not in ("PATH", "PYTHONPATH", "LOCALAPPDATA", "PYTHONHOME")}
         env.update(PATH=";".join(paths), PYTHONPATH=str(self.site), LOCALAPPDATA=str(self.local),
                    TEST_PROGRAM_FILES=str(self.base / "Program Files"))
-        done = subprocess.run(f'"{system / "cmd.exe"}" /d /s /c ""{self.folder / bat}""', cwd=self.folder, env=env, input=answers,
+        (self.base / "keys.txt").write_text(answers, encoding="ascii")
+        with open(self.base / "keys.txt", "rb") as keys:
+            done = subprocess.run(f'"{system / "cmd.exe"}" /d /s /c ""{self.folder / bat}""', cwd=self.folder, env=env, stdin=keys,
                               capture_output=True, text=True, errors="replace", timeout=60)
         self.code = done.returncode
         return done.stdout + done.stderr
@@ -60,7 +64,7 @@ class LauncherTests(unittest.TestCase):
     def winget(self, body: str = "", has_python: bool = False, fails: bool = False) -> None:
         """A stand-in: `list` finds Python 3.13 or not; anything else is named, does `body`, and works or fails."""
         (self.bin / "winget.cmd").write_text(
-            f"@if \"%1\"==\"list\" exit /b {0 if has_python else 20}\r\n@echo WINGET %*\r\n{body}\r\n@exit /b {int(fails)}\r\n",
+            f"@if \"%1\"==\"list\" exit /b {0 if has_python else NOT_FOUND}\r\n@echo WINGET %*\r\n{body}\r\n@exit /b {NOT_FOUND if fails else 0}\r\n",
             encoding="ascii")
 
     @property
@@ -280,18 +284,27 @@ class LauncherTests(unittest.TestCase):
         self.assertFalse(self.record.exists())
 
     def answers(self, *keys: str) -> str:
-        """The uninstaller with these answers.  choice.exe drops what else is waiting in a pipe, so a stand-in answers."""
-        for n, key in enumerate(keys, 1):
-            (self.bin / f"answer{n}.txt").write_text(key, encoding="ascii")
-        (self.bin / "choice.py").write_text(
-            "import sys\nfrom pathlib import Path\nprint(sys.argv[-1])\n"
-            "f = sorted(Path(__file__).parent.glob('answer*.txt'))[0]\nkey = f.read_text()\nf.unlink()\n"
-            "sys.exit('YN'.index(key) + 1)\n", encoding="ascii")
-        original = (self.folder / UNINSTALL).read_text(encoding="ascii")
-        self.assertEqual(original.count("\nchoice "), 2)
-        call = f'\ncall "{Path(sys.base_prefix) / "python.exe"}" "{self.bin / "choice.py"}" '
-        (self.folder / UNINSTALL).write_text(original.replace("\nchoice ", call), encoding="ascii")
-        return self.run_bat("\n", bat=UNINSTALL)
+        return self.run_bat("".join(f"{key}\n" for key in keys), bat=UNINSTALL)
+
+    def test_only_a_y_is_a_yes(self) -> None:
+        self.installed()
+        self.winget()
+        for key in ("", "n", "maybe", '"', "& echo HACKED", "!ANSWER!", "%PATH%"):
+            with self.subTest(key=key):
+                out = self.answers(key, key)
+                self.assertEqual(out.count("[Y/N]"), 2)
+                for never in ("PIP", "WINGET", "HACKED"):
+                    self.assertNotIn(never, out)
+        self.assertIn("PIP uninstall", self.answers("yes", "n"))
+
+    def test_a_python_that_crashes_is_not_used(self) -> None:
+        (self.bin / "python.bat").write_text("@exit /b -1073741515\r\n", encoding="ascii")
+        self.assertNotIn("WINDOW OPENED", self.run_bat("\n", python=False))
+
+    def test_neither_asks_with_choice_which_beeps(self) -> None:
+        for bat in (BAT, UNINSTALL):
+            lines = (ROOT / bat).read_text(encoding="ascii").lower().splitlines()
+            self.assertFalse([line for line in lines if re.match(r"(call )?choice\b", line.strip())], bat)
 
 
 class PillowMessageTests(unittest.TestCase):
