@@ -18,6 +18,7 @@ FILES = [
     "README.md",
     "How to Use.txt",
     "Launch Virtual Villagers Fun Patcher.bat",
+    "Uninstall Python and Pillow.bat",
     "assets/Island.png",
     "assets/genealogy/backgrounds/sunset-over-the-sea.png",
     "assets/genealogy/backgrounds/palms-at-sunset.png",

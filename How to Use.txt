@@ -774,7 +774,19 @@ else to download and nothing to put in place. Extract the whole ZIP, choose
 game. If a choice says "(art missing)", extract the whole ZIP again.
 Never put the art in the game's folder: the patcher copies it there itself.
 Villagers with a Skin Tones color are in HD only when Python has Pillow, a
-free add-on: run "py -m pip install pillow" once, then patch again.
+free add-on. The launcher offers to install it: answer Y, then patch again.
+To install it yourself, run "python -m pip install pillow".
+
+IF PYTHON IS MISSING
+
+The patcher needs Python 3.10 or newer (free). If your PC does not have it,
+"Launch Virtual Villagers Fun Patcher.bat" says so and asks whether to
+download and install it. It installs nothing unless you answer Y.
+
+To remove Python and Pillow later (optional), double-click
+"Uninstall Python and Pillow.bat". It asks about each, and removes only what
+the launcher installed. Other programs may use the same Python: keep it if so.
+Your patched games keep working without either.
 
 SHARP FULL SCREEN PICTURE (AI 4K FILTER) AND THE UPSCALING TAB (ALL FIVE GAMES)
 

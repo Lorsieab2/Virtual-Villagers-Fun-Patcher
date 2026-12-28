@@ -4,6 +4,7 @@ research/
 __pycache__/
 *.pyc
 patcher_local_settings.json
+patcher_no_pillow_prompt.txt
 *.patch-log.json
 
 # Local playtest stock-exe inputs (never commit game binaries)
