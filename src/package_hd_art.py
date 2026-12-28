@@ -501,7 +501,7 @@ def png_scanlines(data: bytes) -> tuple[int, int, bytes]:
         elif kind == b"IDAT":
             idat.append(body)
         elif kind != b"IEND":
-            raise ValueError(f"a PNG with a {kind.decode('latin-1')} chunk")
+            raise ValueError(f"a PNG with a {kind!r} chunk")
         at += 12 + n
     lines = zlib.decompress(b"".join(idat))
     if size is None or len(lines) != size[1] * (size[0] * 4 + 1):
