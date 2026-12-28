@@ -22,6 +22,17 @@ dependency-first selection. API and command-line requests that omit a required
 prerequisite are rejected before any copied game folder or EXE is written.
 
 
+## What's new in v1.35.109
+
+**The HD art is in the patcher itself.** One download, nothing else to get and nothing to put in place.
+
+- **One ZIP with everything** (all five games; the owner: "please include the hd art in the patcher itself"): `Virtual-Villagers-Fun-Patcher-v1.35.109.zip` holds the patcher and the 2x and 4x HD art of all five games. Extract the whole ZIP, choose **2x HD Graphics** or **4x HD Graphics** on the Upscaling tab, and patch. The separate HD art ZIPs are gone. The art is packed smaller to fit in one file, and it is exactly the same pictures as before.
+- **HD Graphics works without any add-on for Python** (The Secret City, The Tree of Life, New Believers): cutting these games' biggest sheets needed Pillow, an add-on that Python does not come with, so without it the patcher left 4x HD off (in New Believers, 2x too). The sheets now come already cut. (#1071)
+- **Skin Tones no longer turns HD off without Pillow** (all five games): without that add-on, the game is now in HD and only the villagers with a Skin Tones color are drawn with the game's own art; the patcher says so, and how to get them in HD too. (#1071)
+- **Damaged HD pictures are reported:** if some of the art is missing or damaged, the patcher now says how many pictures and what to do, instead of leaving them out silently. (#1071)
+
+**Patch your games again** to get HD Graphics if you did not have it. If you already play with HD, nothing in the game changes.
+
 ## What's new in v1.35.108
 
 **Which files to download:** `Virtual-Villagers-Fun-Patcher-v1.35.108.zip` is the patcher: extract it as always. The HD art is only needed for HD Graphics, one ZIP a game: `Virtual-Villagers-Fun-Patcher-v1.35.108-HD-Art-Virtual-Villagers-1.zip` (A New Home) through `...-5.zip` (New Believers). **It is the same art as v1.35.105's to v1.35.107's**: if you have any of them, you need not download it again; extract the new patcher over that folder, or move its `assets\hd_art` folder into the new patcher's `assets` folder. Extract each art ZIP **into the patcher's folder**, with its folders kept as they are, so that you get `assets\hd_art\vv1` (to `vv5`) there; never into the game's folder. See [HD art downloads](#hd-art-downloads) for every step.
@@ -2926,9 +2937,9 @@ beyond a normal Python install.
 | --- | --- |
 | Windows | The five games are 32-bit Windows executables and the patcher writes Windows PE files. `Launch Virtual Villagers Fun Patcher.bat` is a Windows batch file. |
 | Python 3.10 or newer | Download from [python.org](https://www.python.org/downloads/). During setup keep **tcl/tk and IDLE** ticked, which is the default: the patcher's window is built with `tkinter`. |
-| No extra packages | The patcher uses only the Python standard library. There is nothing to `pip install`, and no internet connection is needed to patch. The **Check for updates** link is the one feature that reaches the internet, and it is entirely optional: it just opens the patcher's GitHub page in your browser, and everything else works with no connection at all. |
+| No extra packages | The patcher uses only the Python standard library. There is nothing to `pip install` (one option can use an add-on: see **The HD art**), and no internet connection is needed to patch. The **Check for updates** link is the one feature that reaches the internet, and it is entirely optional: it just opens the patcher's GitHub page in your browser, and everything else works with no connection at all. |
 | An original game | The free downloads from [ldw.com](https://ldw.com), installed normally. Only those builds are supported. |
-| Free disk space | The patcher copies each game whole rather than editing your original, so each modded copy needs about as much space as the game folder itself: roughly 25-85 MB per game, or about 300 MB for all five. |
+| Free disk space | The patcher copies each game whole rather than editing your original, so each modded copy needs about as much space as the game folder itself: roughly 25-85 MB per game, or about 300 MB for all five. The patcher's own folder takes about 2 GB (the HD art), and a copy with HD Graphics takes 80-250 MB (2x) or 270-870 MB (4x) more. |
 
 The launcher tries `py -3` first and falls back to `python`, so either the
 Python launcher or `python` on your `PATH` will do. If a console window opens
@@ -2947,8 +2958,8 @@ can hang or report a wrong answer.
 
 ## Use
 
-1. From the latest release page, download `Virtual-Villagers-Fun-Patcher-<version>.zip` and extract it. For HD
-   Graphics, also get the HD art of each game you want it in (see **HD art downloads** below).
+1. From the latest release page, download `Virtual-Villagers-Fun-Patcher-<version>.zip` and extract the whole ZIP. The
+   HD art is in it (see **The HD art** below).
 2. Double-click `Launch Virtual Villagers Fun Patcher.bat`.
 3. Select a population mode.
 4. Choose **One Game** or **All 5 Games**.
@@ -2958,55 +2969,25 @@ can hang or report a wrong answer.
    keep the original sibling-folder behavior.
 7. Validate, dry run, or create the copied-and-modified game folder set.
 
-### HD art downloads
+### The HD art
 
-HD Graphics (the Upscaling tab) needs each game's HD art, which is too big for the patcher's own download: GitHub
-takes no file of 2 GB or more. So each game's art is its own ZIP on the same release page, holding that game's 2x
-and 4x art:
+The HD art of all five games, 2x and 4x, is in the patcher's own ZIP, so there is nothing else to download and nothing
+to put in place. That is why the ZIP is big (almost 2 GB). To use it: on the Upscaling tab, on a game's page, choose
+**2x HD Graphics** or **4x HD Graphics**, and patch the game. The patcher puts the art into the patched copy of the game
+itself; never put art in the game's folder yourself.
 
-| Game | Download |
-| --- | --- |
-| A New Home | `Virtual-Villagers-Fun-Patcher-<version>-HD-Art-Virtual-Villagers-1.zip` |
-| The Lost Children | `Virtual-Villagers-Fun-Patcher-<version>-HD-Art-Virtual-Villagers-2.zip` |
-| The Secret City | `Virtual-Villagers-Fun-Patcher-<version>-HD-Art-Virtual-Villagers-3.zip` |
-| The Tree of Life | `Virtual-Villagers-Fun-Patcher-<version>-HD-Art-Virtual-Villagers-4.zip` |
-| New Believers | `Virtual-Villagers-Fun-Patcher-<version>-HD-Art-Virtual-Villagers-5.zip` |
+The art is packed to fit (GitHub takes no file of 2 GB or more), and a patch unpacks what the game needs, so a patch
+with HD Graphics takes a little longer than one without. The pictures are exactly the same as in the separate HD art
+ZIPs of v1.35.104 to v1.35.108. You no longer need those ZIPs, or an `assets\hd_art` folder kept from them.
 
-Download only the games you want HD in, and use the art ZIPs of the same version as the patcher.
+If the Upscaling tab says "(art missing)" by a choice, the ZIP was not extracted whole: extract it again. A patch with HD
+Graphics chosen (Owner's Defaults chooses 4x) still works without the art: it leaves HD Graphics off for that game --
+the game shows its own picture, with the AI 4K Filter if it is ticked -- and says so when it is done. The patcher never
+downloads anything by itself.
 
-**How to install the HD art, step by step:**
-
-1. Close the patcher. Open the **patcher's folder**: the one that has `Launch Virtual Villagers Fun Patcher.bat` and a
-   folder named `assets` in it.
-2. Extract the art ZIP **into that folder**. In Windows: right-click the ZIP, choose **Extract All...**, click
-   **Browse...**, pick the patcher's folder, and click **Extract**. Do not keep the folder Windows suggests: it adds an
-   extra folder named after the ZIP, and the patcher does not look in there.
-3. If Windows asks, say **yes** to merging the `assets` folders and to replacing files.
-4. Check the result. **Keep the folders exactly as they are in the ZIP; do not take the pictures out of them.** With
-   A New Home's art it looks like this:
-
-   ```
-   (the patcher's folder)\
-     Launch Virtual Villagers Fun Patcher.bat
-     assets\
-       hd_art\
-         vv1\
-           2x\   listing.json and the pictures
-           4x\   listing.json and the pictures
-   ```
-
-   `vv1` is A New Home, `vv2` The Lost Children, `vv3` The Secret City, `vv4` The Tree of Life and `vv5` New Believers.
-5. Open the patcher. On the Upscaling tab, on that game's page, choose **2x HD Graphics** or **4x HD Graphics**. If the
-   choices still say "(art not downloaded)", the folders are in the wrong place: look at step 4 again.
-6. **Patch the game again.** The patcher puts the art into the patched copy of the game itself.
-
-**Do not put the art in the game's folder**, and do not put loose pictures anywhere. If you extracted the ZIP on its own
-first, move its `assets` folder into the patcher's folder and let Windows merge it with the one already there.
-
-Without a game's art, the Upscaling tab marks that game's HD Graphics choices "(art not downloaded)" and names the
-ZIP to get. A patch with HD Graphics chosen (Owner's Defaults chooses 4x) still works: it leaves HD Graphics off for
-that game -- the game shows its own picture, with the AI 4K Filter if it is ticked -- and says so when it is done.
-The patcher never downloads anything by itself.
+One thing needs an add-on: villagers with a **Skin Tones** color are drawn in HD only when Python has Pillow (free). To
+get it, run `py -m pip install pillow` once and patch again. Without it those villagers are drawn with the game's own
+art, everything else is in HD, and the patcher says so when it is done.
 
 While the patcher is working -- loading its patches at startup, validating, dry
 running, or copying and patching a game folder -- it shows a **Please wait**

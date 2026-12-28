@@ -1293,61 +1293,38 @@ FILES += _files_under(ROOT / "assets" / "event_collection")
 FILES += sorted(f"assets/skin_tones/owner_edits/{name}" for name in json.loads(
     (ROOT / "assets" / "skin_tones" / "owner_edits" / "manifest.json").read_text(encoding="utf-8")))
 
-# HD art (the HD renderer's pre-made 2x/4x art; docs/wip/hd-patcher-contract.md) is NOT in the patcher ZIP: the art of
-# all five games is over 3 GB and GitHub takes no release file of 2 GiB or more (the owner, 2026-12-13: "e.g. GitHub
-# release assets max 2 GB each: split per game").  Each game's committed assets/hd_art/<game>/<k>x (listing.json +
-# PNGs, plus the BC3 .dds of each big environment picture, made from its PNG at build time: bc3/, not committed) is
-# its own ZIP (hd_art_zips), named by src/vv_fun_patcher.py sharp_picture_hd_art_zip -- the name the patcher tells a
-# player to download -- whose paths are the patcher folder's own, so extracting it into the patcher's folder puts the
-# art where the patcher reads it.  The patcher installs one scale beside "VVFP Sharp Picture.dll" when HD Graphics is
-# chosen and its art is there.
+# HD art (the HD renderer's pre-made 2x/4x art; docs/wip/hd-patcher-contract.md) is in the patcher ZIP (the owner,
+# 2026-12-28: "please include the hd art in the patcher itself").  The committed art of all five games (assets/hd_art/
+# <game>/<k>x: listing.json + PNGs) and the BC3 .dds of its big pictures are about 5 GB, and GitHub takes no release file
+# of 2 GiB or more, so the build packs it (package_hd_art.pack: the same pixels, smaller) into HD_ART_PACKED, which is
+# not committed, and the ZIP holds it at assets/hd_art/<game>/<k>x, where the patcher reads it.
 sys.path.insert(0, str(ROOT / "src"))
 import package_hd_art  # noqa: E402
 
 HD_ART_ROOT = "assets/hd_art"
+HD_ART_PACKED = "outputs/hd_art_pack"      # the packed art, kept between builds (packed again only when it changed)
 # A release file must be under 2 GiB (GitHub's limit); every ZIP this build makes is refused at 2,000,000,000 bytes or
-# more, and a game's art is planned to stay at or under HD_ART_ZIP_PLAN bytes (its files' own sizes) so it is never
-# near the limit.  A game whose 2x and 4x together are over that goes in SHARP_PICTURE_HD_ART_BY_SCALE (one ZIP a scale).
+# more.
 RELEASE_ASSET_LIMIT = 2_000_000_000
-HD_ART_ZIP_PLAN = 1_900_000_000
-# The BC3 copies need numpy to make (the build PC has it; CI does not).  With numpy main() makes them, once (a copy
-# already made from the same PNG is kept), and the art ZIPs ship them (the renderer's hd_art.h loads a .dds as it is:
-# a quarter of the GPU memory of the PNG); without it the art ZIPs ship the PNGs alone and the patcher installs the PNG
-# for those pictures too (more GPU memory, the same picture).
-try:
-    import numpy  # noqa: F401
-    HD_ART_BC3 = True
-except ImportError:
-    HD_ART_BC3 = False
 
 
 def hd_art_folders() -> list[Path]:
     return sorted(listing.parent for listing in (ROOT / HD_ART_ROOT).glob("*/*x/listing.json"))
 
 
-def hd_art_zips() -> dict[str, list[str]]:
-    """{the art ZIP's name: the files it holds (relative to the patcher's folder)}, one ZIP a game (a scale for a
-    game in SHARP_PICTURE_HD_ART_BY_SCALE)."""
-    import vv_fun_patcher as patcher
-    zips: dict[str, list[str]] = {}
+def hd_art_members() -> dict[str, Path]:
+    """Makes the packed art (numpy and Pillow; about ten minutes the first time) and gives {its path in the patcher ZIP:
+    the packed file}."""
+    members: dict[str, Path] = {}
     for art in hd_art_folders():
-        game, scale = art.parent.name, int(art.name[:-1])
-        files = [path.relative_to(ROOT).as_posix() for path in package_hd_art.shipped_files(art)
-                 if HD_ART_BC3 or path.suffix != ".dds"]
-        zips.setdefault(patcher.sharp_picture_hd_art_zip(game, scale), []).extend(files)
-    return {name: sorted(files) for name, files in sorted(zips.items())}
-
-
-def _assert_hd_art_zips_planned(zips: dict[str, list[str]]) -> None:
-    """Each art ZIP's files add up to at most HD_ART_ZIP_PLAN bytes (PNGs do not shrink in a ZIP), so the ZIP is
-    under the limit; refused before anything is written otherwise."""
-    for name, files in zips.items():
-        size = sum((ROOT / relative).stat().st_size for relative in files)
-        if size > HD_ART_ZIP_PLAN:
-            raise RuntimeError(
-                f"{name}: its files are {size:,} bytes, over the {HD_ART_ZIP_PLAN:,} planned for one release file "
-                f"(GitHub refuses one of 2 GiB or more). Put its game in SHARP_PICTURE_HD_ART_BY_SCALE "
-                f"(src/vv_fun_patcher.py) so each scale is its own ZIP.")
+        where = f"{art.parent.name}/{art.name}"
+        packed = ROOT / HD_ART_PACKED / where
+        packed.parent.mkdir(parents=True, exist_ok=True)
+        package_hd_art.make_bc3(art)
+        package_hd_art.pack(art, packed)
+        for path in package_hd_art.shipped_files(packed):
+            members[f"{HD_ART_ROOT}/{where}/{path.name}"] = path
+    return dict(sorted(members.items()))
 
 
 def _assert_release_asset_size(path: Path) -> int:
@@ -1517,7 +1494,7 @@ def _build_source_archive() -> dict | None:
             ["git", "archive", "--format=zip",
              f"--prefix=Virtual-Villagers-Fun-Patcher-{VERSION}-source/",
              "-o", str(temp), "HEAD", "--", ".",
-             # the HD art is over 3 GB: it is in the art ZIPs (hd_art_zips), not here
+             # the HD art is over 3 GB: it is in the patcher ZIP (packed), not here
              f":(exclude){HD_ART_ROOT}",
              *(f":(exclude){relative}" for relative in TEST_TRANSLATION_FILES)],
             cwd=ROOT, check=True, capture_output=True,
@@ -1615,25 +1592,24 @@ def _assert_picture_defaults() -> None:
 
 
 def _assert_no_hd_art(members: list[str]) -> None:
-    """The patcher ZIP holds no HD art (it is in the art ZIPs)."""
+    """FILES names no HD art: the ZIP's is the packed art alone (hd_art_members)."""
     art = [m for m in members if m.replace("\\", "/").casefold().startswith(HD_ART_ROOT + "/")]
     if art:
-        raise RuntimeError(f"the patcher ZIP must not hold HD art ({len(art)} files, e.g. {art[0]}): it ships in the "
-                           f"HD art ZIPs")
+        raise RuntimeError(f"FILES must not name HD art ({len(art)} files, e.g. {art[0]}): the build packs it")
 
 
-def _write_zip(target: Path, files: list[str], level: int) -> dict:
-    """`files` (relative to ROOT, at the same paths) into the ZIP `target`, through a temp file that is checked --
+def _write_zip(target: Path, files: dict[str, Path], level: int) -> dict:
+    """`files` ({path in the ZIP: the file}) into the ZIP `target`, through a temp file that is checked --
     every member, nothing else, CRCs, no executable, no (TEST) translation, under the release file limit -- and only
-    then put in place.  A PNG or .dds is stored (deflating it gains next to nothing).  Returns its name, size and
+    then put in place.  A PNG or .xz is stored (deflating it gains next to nothing).  Returns its name, size and
     SHA-256."""
     temp = target.with_name(target.name + ".tmp")
     temp.unlink(missing_ok=True)
     try:
         with zipfile.ZipFile(temp, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=level) as archive:
-            for relative in files:
-                stored = Path(relative).suffix.lower() in (".png", ".dds")
-                archive.write(ROOT / relative, relative,
+            for relative, path in files.items():
+                stored = path.suffix.lower() in (".png", ".xz")
+                archive.write(path, relative,
                               compress_type=zipfile.ZIP_STORED if stored else zipfile.ZIP_DEFLATED)
         with zipfile.ZipFile(temp) as archive:
             members = archive.namelist()
@@ -1661,29 +1637,21 @@ def main() -> int:
     _assert_no_test_translations(FILES)
     # Refuse a dirty tree before anything is written: see _refuse_dirty_tree.
     _refuse_dirty_tree()
-    if HD_ART_BC3:
-        for art in hd_art_folders():
-            package_hd_art.make_bc3(art)
-    art_zips = hd_art_zips()
-    _assert_hd_art_zips_planned(art_zips)
+    art = hd_art_members()
+    files = {relative: ROOT / relative for relative in FILES} | art
     OUTPUTS.mkdir(exist_ok=True)
     target = OUTPUTS / NAME
     # The manifest names this build's ZIPs; a failed build must not leave an
     # older one behind describing ZIPs that are no longer there.
     manifest_path = OUTPUTS / f"{target.stem}.manifest.json"
-    art_targets = [OUTPUTS / name for name in art_zips]
     # Every ZIP is validated as a TEMP file and published only once it has
-    # passed, as the source archive is; a rejected build removes every ZIP of
-    # this release (and any earlier build still sitting under these names).
+    # passed, as the source archive is; a rejected build removes the ZIP of
+    # this release (and any earlier build still sitting under its name).
     try:
-        manifest = _write_zip(target, FILES, 9)
-        manifest["entries"] = FILES
-        manifest["hd_art_archives"] = []
-        for art_target, files in zip(art_targets, art_zips.values()):
-            built = _write_zip(art_target, files, 9)
-            manifest["hd_art_archives"].append({**built, "entries": files})
+        manifest = _write_zip(target, files, 9)
+        manifest["entries"] = list(files)
     except BaseException:
-        for path in (target, manifest_path, *art_targets):
+        for path in (target, manifest_path):
             path.unlink(missing_ok=True)
         raise
     try:
@@ -1691,16 +1659,15 @@ def main() -> int:
     except BaseException:
         # The tree was clean a moment ago; if it is not now, or the source
         # archive is rejected, do not leave the patcher ZIP looking released.
-        for path in (target, manifest_path, *art_targets):
+        for path in (target, manifest_path):
             path.unlink(missing_ok=True)
         raise
     if source is not None:
         manifest["source_archive"] = source
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="")
     # The release notes' list: every file to upload, its size and SHA-256 (the entries are in the manifest).
-    print(json.dumps({key: value for key, value in manifest.items() if key != "entries"} | {
-        "hd_art_archives": [{k: v for k, v in art.items() if k != "entries"} for art in manifest["hd_art_archives"]]},
-        indent=2))
+    print(json.dumps({key: value for key, value in manifest.items() if key != "entries"}
+                     | {"entries": len(files), "hd_art_entries": len(art)}, indent=2))
     return 0
 
 if __name__ == "__main__":

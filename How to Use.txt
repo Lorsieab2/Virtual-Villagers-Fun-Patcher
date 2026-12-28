@@ -766,24 +766,15 @@ fifth pick, while the button says Done, an X brings back Select and Reject
 and shows a new candidate. Once the island has started there are no X
 buttons. Not yet seen in a running game.
 
-INSTALLING THE HD ART (ALL FIVE GAMES)
+THE HD ART (ALL FIVE GAMES)
 
-HD Graphics needs each game's HD art, a separate ZIP on the patcher's release
-page: "...-HD-Art-Virtual-Villagers-1.zip" is A New Home's, 2 The Lost
-Children's, 3 The Secret City's, 4 The Tree of Life's and 5 New Believers'.
-1. Close the patcher and find its folder: the one that has "Launch Virtual
-   Villagers Fun Patcher.bat" and a folder named "assets" in it.
-2. Extract the art ZIP into that folder: right-click the ZIP, Extract All...,
-   Browse..., pick the patcher's folder, Extract. Do not keep the folder
-   Windows suggests: it adds an extra one named after the ZIP.
-3. Say yes if Windows asks to merge the "assets" folders or replace files.
-4. Keep the ZIP's folders as they are; do not take the pictures out. A New
-   Home's art must end up in "assets\hd_art\vv1\2x" and "...\vv1\4x" inside
-   the patcher's folder (vv2 to vv5 for the other games).
-5. Open the patcher, choose 2x or 4x HD Graphics on the game's page of the
-   Upscaling tab, and patch the game again. If the choices still say "(art not
-   downloaded)", the folders are in the wrong place.
+The HD art of all five games is in the patcher's own ZIP: there is nothing
+else to download and nothing to put in place. Extract the whole ZIP, choose
+2x or 4x HD Graphics on the game's page of the Upscaling tab, and patch the
+game. If a choice says "(art missing)", extract the whole ZIP again.
 Never put the art in the game's folder: the patcher copies it there itself.
+Villagers with a Skin Tones color are in HD only when Python has Pillow, a
+free add-on: run "py -m pip install pillow" once, then patch again.
 
 SHARP FULL SCREEN PICTURE (AI 4K FILTER) AND THE UPSCALING TAB (ALL FIVE GAMES)
 

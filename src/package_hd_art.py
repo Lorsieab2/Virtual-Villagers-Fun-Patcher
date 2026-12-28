@@ -1,8 +1,9 @@
 """Packages and installs the HD art pipeline's art for the HD renderer (VV's native/vvfp_sharp_picture/hd_art.h).
 
 Shared by every LDW patcher: this file imports nothing patcher-specific, so another patcher copies it byte for byte.
-The standard library is enough to install; numpy and Pillow are needed only to make the BC3 copies (`make_bc3`), and
-Pillow to install a split picture, tile files or a derived picture ("Derived pictures" below).
+The standard library is enough to install packed art (`pack`, what a release ships); numpy and Pillow are needed to make
+the BC3 copies (`make_bc3`), and Pillow to pack or install a split picture or tile files and to make a derived picture
+("Derived pictures" below; without Pillow those keep the game's own art, and the rest installs).
 
 A picture of 95 MB or more even after lossless oxipng is split for GitHub's file size limit (docs/wip/hd-art-pipeline.md,
 "Pictures over 95 MB"): its listing entry has, instead of "file" and "png_sha256", "parts" -- [{"file", "y", "height",
@@ -12,7 +13,7 @@ rgba_sha256); then it is a picture like any other (BC3 when big, installed whole
 missing or not matching is refused like any damaged file: the game keeps its own art for that picture.
 
 The art in a patcher's repository: <art>/listing.json (format "vvfp-hd-art-listing") and the PNGs it lists, nothing
-else (docs/wip/hd-art-pipeline.md, "Repo layout").  Two steps:
+else (docs/wip/hd-art-pipeline.md, "Repo layout").  Three steps:
 
     python package_hd_art.py bc3 <art>
         (build time) the BC3 (DXT5) copies of the big environment pictures -- whole pictures of 512x512 or more at
@@ -21,7 +22,10 @@ else (docs/wip/hd-art-pipeline.md, "Repo layout").  Two steps:
         header's reserved bytes); one already made from the same PNG is kept.  Faces, sprite sheets and fonts stay
         lossless PNGs.
 
-    python package_hd_art.py install <art> <game folder> <destination>
+    python package_hd_art.py pack <art> <packed>
+        (build time, after bc3) the same art, smaller, for the patcher's own download ("Packed art" below).
+
+    python package_hd_art.py install <art or packed> <game folder> <destination>
         (patch time) into <destination> (the patcher's "HD Art\\<k>x" beside the renderer's DLL): listing.json, each
         picture whose game file is the one the art was made from (its SHA-256 equals the listing's source_sha256),
         as its checked .dds (big pictures, when made) or its checked PNG (png_sha256), and index.txt for the DLL.
@@ -45,9 +49,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+import lzma
+import os
 import shutil
 import struct
 import sys
+import tempfile
+import zlib
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 FORMAT = "vvfp-hd-art-listing"
@@ -133,6 +142,13 @@ def check_names(entry: dict) -> None:
         plain_name(name)
     plain_name(whole_name(entry))
     plain_name(Path(bc3_name(entry)).name)
+    if "packed" in entry:
+        if not isinstance(entry["packed"], list) or not entry["packed"] or not all(
+                isinstance(p, dict) for p in entry["packed"]):
+            raise ValueError(f"source {entry['source']!r}: packed is not a list of files")
+        for item in entry["packed"]:
+            if not plain_name(item.get("file")).endswith((".png.xz", ".dds.xz")):
+                raise ValueError(f"source {entry['source']!r}: not a packed file: {item['file']!r}")
 
 
 def _inside(folder: Path, name: str) -> Path:
@@ -435,15 +451,186 @@ def make_bc3(art: Path) -> dict:
 
 
 def shipped_files(art: Path) -> list[Path]:
-    """The files a build ships of one art folder: listing.json, every PNG (each part of a split picture) and each big
-    picture's .dds."""
+    """The files of one art folder: listing.json, every PNG (each part of a split picture) and each big picture's
+    .dds; of packed art, listing.json and its packed files."""
     art = Path(art)
     listing = read_listing(art)
+    if listing.get("packed"):
+        return [art / "listing.json"] + [art / p["file"] for e in listing["pictures"] for p in e["packed"]]
     pngs = []
     for e in listing["pictures"]:
         pngs += [art / p["file"] for p in e["parts"]] if "parts" in e else [art / e["file"]]
     return ([art / "listing.json"] + pngs
             + [art / bc3_name(e) for e in listing["pictures"] if uses_bc3(e)])
+
+
+# ---- Packed art (build time: pack; patch time: _unpack, standard library) ----------------------------------------------
+# The art of a release, small enough to be in the patcher's own download (GitHub takes no file of 2 GiB or more), and
+# the same pixels.  <packed>/listing.json is the art's, with "packed": PACK_VERSION, and for each picture "packed": its
+# files, each {"file", "sha256" (of the packed file), "w", "h"}:
+#   - a big picture that installs as its .dds: that .dds in an .xz (its PNG is not shipped, since nothing reads it);
+#   - a sheet that installs as tile files: each tile, with its "i", "j", "x0", "y0", so no Pillow is needed to cut it;
+#   - any other picture: its PNG.
+# A "<name>.png.xz" holds the PNG's scanlines (filtered, as its IDAT has them) in an .xz, which is smaller than the
+# PNG; _unpack writes them back as a PNG of the same pixels.  Every picture is 8-bit RGBA, not interlaced.
+
+PACK_VERSION = 1
+_XZ_PNG = [{"id": lzma.FILTER_LZMA2, "preset": 6, "dict_size": 1 << 24, "lc": 2, "lp": 2, "pb": 2}]
+_XZ_DDS = [{"id": lzma.FILTER_LZMA2, "preset": 6, "dict_size": 1 << 24, "lc": 0, "lp": 2, "pb": 2}]
+_PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+_BLOCK = 1 << 20
+
+
+def _workers() -> int:
+    return max(1, min(8, (os.cpu_count() or 2) - 1))
+
+
+def png_scanlines(data: bytes) -> tuple[int, int, bytes]:
+    """(width, height, the filtered scanlines) of an 8-bit RGBA PNG.  ValueError for any other PNG, or one with a
+    chunk that could change its colors (it would be lost)."""
+    if data[:8] != _PNG_SIGNATURE:
+        raise ValueError("not a PNG")
+    at, idat, size = 8, [], None
+    while at + 8 <= len(data):
+        n, kind = struct.unpack(">I4s", data[at:at + 8])
+        body = data[at + 8:at + 8 + n]
+        if kind == b"IHDR":
+            size = struct.unpack(">II", body[:8])
+            if body[8:] != b"\x08\x06\0\0\0":
+                raise ValueError("not an 8-bit RGBA PNG")
+        elif kind == b"IDAT":
+            idat.append(body)
+        elif kind != b"IEND":
+            raise ValueError(f"a PNG with a {kind!r} chunk")
+        at += 12 + n
+    lines = zlib.decompress(b"".join(idat))
+    if size is None or len(lines) != size[1] * (size[0] * 4 + 1):
+        raise ValueError("a damaged PNG")
+    return size[0], size[1], lines
+
+
+def pack(art: Path, out: Path) -> dict:
+    """(Build time) `art` as packed art in `out` (see above); kept when it was already packed from the same listing."""
+    art, out = Path(art), Path(out)
+    listing = read_listing(art)
+    made_from = hashlib.sha256((art / "listing.json").read_bytes() + BC3_ENCODER
+                               + json.dumps([_XZ_PNG, _XZ_DDS]).encode("ascii")).hexdigest()
+    bc3 = [bc3_name(e) for e in listing["pictures"]
+           if uses_bc3(e) and dds_png_sha256(art / bc3_name(e)) == picture_sha256(e)]
+    try:
+        old = read_listing(out)
+        if (old.get("packed") == PACK_VERSION and old.get("packed_from") == made_from and old.get("packed_bc3") == bc3
+                and all(_sha256(out / p["file"]) == p["sha256"] for e in old["pictures"] for p in e["packed"])):
+            return {"kept": len(old["pictures"])}
+    except (OSError, ValueError, KeyError):
+        pass
+    if out.is_dir():
+        shutil.rmtree(out)
+    out.mkdir(parents=True)
+
+    def write(name: str, data: bytes, filters: list, **more) -> dict:
+        packed = lzma.compress(data, check=lzma.CHECK_CRC32, filters=filters)
+        if lzma.decompress(packed) != data:
+            raise ValueError(f"{name}: did not pack")
+        _inside(out, name).write_bytes(packed)
+        return {"file": name, "sha256": hashlib.sha256(packed).hexdigest(), **more}
+
+    def one(e: dict) -> list[dict]:
+        if bc3_name(e) in made:
+            return [write(Path(bc3_name(e)).name + ".xz", (art / bc3_name(e)).read_bytes(), _XZ_DDS,
+                          w=e["texture_w"], h=e["texture_h"])]
+        name = whole_name(e)
+        with tempfile.TemporaryDirectory(dir=out.parent) as temp:
+            if "parts" in e:
+                picture = Path(temp) / "whole.png"
+                stitch_parts(art, e).save(picture)
+            else:
+                picture = art / e["file"]
+                if _sha256(picture) != e["png_sha256"]:
+                    raise ValueError(f"{picture}: not the listing's picture (png_sha256)")
+            tiles = write_tile_files(picture, e, Path(temp), name, int(listing["scale"])) if needs_tile_files(e) else []
+            files = []
+            for path, more in ([(Path(temp) / t[6], {"i": t[0], "j": t[1], "x0": t[2], "y0": t[3]}) for t in tiles]
+                               or [(picture, {})]):
+                w, h, lines = png_scanlines(path.read_bytes())
+                if not tiles and (w, h) != (e["texture_w"], e["texture_h"]):
+                    raise ValueError(f"{picture}: {w}x{h} is not the listing's size")
+                files.append(write((path.name if tiles else name) + ".xz", lines, _XZ_PNG, w=w, h=h, **more))
+            return files
+
+    made = set(bc3)
+    with ThreadPoolExecutor(_workers()) as pool:
+        for e, files in zip(listing["pictures"], list(pool.map(one, listing["pictures"]))):
+            e["packed"] = files
+    listing.update(packed=PACK_VERSION, packed_from=made_from, packed_bc3=bc3)
+    (out / "listing.json").write_text(json.dumps(listing, indent=1), encoding="utf-8", newline="\n")
+    return {"packed": len(listing["pictures"])}
+
+
+def _unpack(art: Path, item: dict, dest: Path) -> str:
+    """One packed file, checked, written into `dest` as the .dds or PNG it holds, a block at a time; its name there.
+    Raises ValueError when it is missing, damaged or not the size the listing says."""
+    source = Path(art) / item["file"]
+    if not source.is_file() or _sha256(source) != item["sha256"]:
+        raise ValueError(f"{source}: missing or damaged (its sha256 does not match the listing)")
+    name = item["file"][:-len(".xz")]
+    w, h, png = item["w"], item["h"], name.endswith(".png")
+    size = h * (w * 4 + 1) if png else 128 + w * h
+    path = _inside(dest, name)
+    unxz = lzma.LZMADecompressor(format=lzma.FORMAT_XZ)
+    done = 0
+    try:
+        with open(source, "rb") as f, open(path, "wb") as o:
+            def chunk(kind: bytes, body: bytes) -> None:
+                o.write(struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body)))
+            if png:
+                o.write(_PNG_SIGNATURE)
+                chunk(b"IHDR", struct.pack(">II", w, h) + b"\x08\x06\0\0\0")
+                deflate = zlib.compressobj(4)
+            while not unxz.eof:
+                data = f.read(_BLOCK) if unxz.needs_input else b""
+                if not data and unxz.needs_input:
+                    break
+                lines = unxz.decompress(data, _BLOCK)
+                done += len(lines)
+                if done > size:
+                    break
+                if not png:
+                    o.write(lines)
+                elif (body := deflate.compress(lines)):
+                    chunk(b"IDAT", body)
+            if png:
+                chunk(b"IDAT", deflate.flush())
+                chunk(b"IEND", b"")
+        if not unxz.eof or done != size:
+            raise ValueError(f"{source}: not the size the listing says")
+    except (OSError, ValueError, lzma.LZMAError) as error:
+        path.unlink(missing_ok=True)
+        if isinstance(error, lzma.LZMAError):
+            raise ValueError(f"{source}: damaged ({error})") from None
+        raise
+    return name
+
+
+def _unpacked_names(entry: dict) -> tuple[str, list[tuple]]:
+    """(the installed file, its tiles as write_tile_files gives them) of a packed picture."""
+    files = entry["packed"]
+    if "i" not in files[0]:
+        return files[0]["file"][:-len(".xz")], []
+    return whole_name(entry), [(p["i"], p["j"], p["x0"], p["y0"], p["x0"] + p["w"], p["y0"] + p["h"],
+                                p["file"][:-len(".xz")]) for p in files]
+
+
+def _installed_picture(dest: Path, entry: dict, file: str, tiles: list[tuple]):
+    """(Pillow) A picture as installed in `dest`, whole: its file, or its tiles put together."""
+    from PIL import Image
+    if not tiles:
+        return Image.open(dest / file).convert("RGBA")
+    whole = Image.new("RGBA", (entry["texture_w"], entry["texture_h"]))
+    for _i, _j, x0, y0, _x1, _y1, tile in tiles:
+        with Image.open(dest / tile) as im:
+            whole.paste(im.convert("RGBA"), (x0, y0))
+    return whole
 
 
 # ---- tile files (patch time; Pillow) ------------------------------------------------------------------------------------
@@ -501,8 +688,12 @@ def tile_boxes(entry: dict, axis: int, k: int) -> list[tuple[int, int]]:
 
 def write_tile_files(picture, entry: dict, dest: Path, file: str, k: int) -> list[tuple]:
     """The picture (a PNG's path, or a Pillow image) cut into tile files in `dest` ("<file stem>.tile<j>_<i>.png"):
-    [(i, j, x0, y0, x1, y1, tile file), ...] row by row, or [] when it cannot be cut (installed whole instead)."""
-    from PIL import Image
+    [(i, j, x0, y0, x1, y1, tile file), ...] row by row, or [] when it cannot be cut, or there is no Pillow (installed
+    whole instead)."""
+    try:
+        from PIL import Image
+    except ImportError:
+        return []
     cx = tile_cuts(entry["texture_w"], PATCH_TILE, tile_boxes(entry, 0, k))
     cy = tile_cuts(entry["texture_h"], PATCH_TILE, tile_boxes(entry, 1, k))
     if not cx or not cy or (len(cx) == 2 and len(cy) == 2):
@@ -713,17 +904,18 @@ def derive(hd, base, changed, entry: dict, k: int):
     return Image.composite(toned, hd, mask)
 
 
-def _derived_hd(art: Path, e: dict, base_source: Path, changed: Path, cache: Path, k: int, made: list):
-    """The cached HD art of a derived picture (made into `cache` when not there yet), or None."""
-    from PIL import Image
+def _derived_hd(open_hd, e: dict, base_source: Path, changed: Path, cache: Path, k: int, made: list):
+    """The cached HD art of a derived picture (made into `cache` when not there yet, from the picture `open_hd()`
+    gives), or None.  ImportError when it must be made and there is no Pillow."""
     key = hashlib.sha256(f"{DERIVE_VERSION}|{k}|{picture_sha256(e)}|{_sha256(base_source)}|{_sha256(changed)}"
                          .encode("ascii")).hexdigest()[:32]
     path = cache / f"{key}.png"
     if path.is_file():
         return path
+    from PIL import Image
     limit, Image.MAX_IMAGE_PIXELS = Image.MAX_IMAGE_PIXELS, None
     try:
-        hd = stitch_parts(art, e) if "parts" in e else Image.open(art / e["file"]).convert("RGBA")
+        hd = open_hd()
         with Image.open(base_source) as b, Image.open(changed) as d:
             out = derive(hd, b.convert("RGBA"), d.convert("RGBA"), e, k)
     except (OSError, ValueError, MemoryError):
@@ -740,7 +932,31 @@ def _derived_hd(art: Path, e: dict, base_source: Path, changed: Path, cache: Pat
     return path
 
 
-# ---- install (patch time; standard library, Pillow for split pictures, tile files and derived pictures) --------------
+# ---- install (patch time; standard library, Pillow for derived pictures and for split pictures of unpacked art) ------
+
+def _source(entry: dict, game: Path, extra_sources: dict) -> Path:
+    key = entry["source"]
+    return Path(extra_sources[key]) if key in extra_sources else game.joinpath(*key.split("/"))
+
+
+def _matches(entry: dict, game: Path, extra_sources: dict) -> bool:
+    """Whether the game has the very picture this entry's art was made from."""
+    source = _source(entry, game, extra_sources)
+    return source.is_file() and _sha256(source) == entry["source_sha256"]
+
+
+def _unpack_all(art: Path, dest: Path, entries: list[dict]) -> dict[str, str]:
+    """Unpacks the pictures into `dest`, several at a time; {listing key: why} of those that could not be."""
+    def one(e: dict) -> str | None:
+        try:
+            for item in e["packed"]:
+                _unpack(art, item, dest)
+        except (ValueError, KeyError, TypeError) as error:      # a full disk is the whole install's error
+            return str(error)
+        return None
+    with ThreadPoolExecutor(_workers()) as pool:
+        return {e["source"]: why for e, why in zip(entries, pool.map(one, entries)) if why}
+
 
 def install(art: Path, game: Path, dest: Path, extra_sources: dict | None = None, derived: dict | None = None,
             cache: Path | None = None) -> dict:
@@ -761,17 +977,25 @@ def install(art: Path, game: Path, dest: Path, extra_sources: dict | None = None
         shutil.rmtree(dest)
     dest.mkdir(parents=True)
     k = int(listing["scale"])
-    installed = {}     # listing key -> (entry, its 1x source)
+    installed = {}     # listing key -> (entry, its 1x source, its file, its tiles)
     lines, names, used, skipped, damaged, gpu = [], set(), 0, [], [], 0
+    bad = _unpack_all(art, dest, [e for e in listing["pictures"] if "packed" in e
+                                  and _matches(e, game, extra_sources)])
     for e in listing["pictures"]:
         key = e["source"]
         name = key.rsplit("/", 1)[-1].lower()
-        source = Path(extra_sources[key]) if key in extra_sources else game.joinpath(*key.split("/"))
-        if name in names or not source.is_file() or _sha256(source) != e["source_sha256"]:
+        source = _source(e, game, extra_sources)
+        if name in names or not _matches(e, game, extra_sources):
             skipped.append(key)
             continue
         file, tiles = None, []
-        if uses_bc3(e) and dds_png_sha256(art / bc3_name(e)) == picture_sha256(e):
+        if "packed" in e:
+            if key in bad:
+                damaged.append(bad[key])
+            else:
+                file, tiles = _unpacked_names(e)
+                gpu += e["texture_w"] * e["texture_h"] * (1 if file.endswith(".dds") else 4)
+        elif uses_bc3(e) and dds_png_sha256(art / bc3_name(e)) == picture_sha256(e):
             file = Path(bc3_name(e)).name
             shutil.copyfile(art / bc3_name(e), _inside(dest, file))
             gpu += e["texture_w"] * e["texture_h"]
@@ -799,7 +1023,7 @@ def install(art: Path, game: Path, dest: Path, extra_sources: dict | None = None
             continue
         names.add(name)
         used += 1
-        installed[key] = (e, source)
+        installed[key] = (e, source, file, tiles)
         lines.append("\t".join(str(v) for v in (
             "P", name, "*" if tiles else file, KINDS[e["kind"]], e["logical_w"], e["logical_h"], e["texture_w"],
             e["texture_h"], e.get("cell_w", e["logical_w"]), e.get("cell_h", e["logical_h"]), e.get("cols", 1),
@@ -810,18 +1034,23 @@ def install(art: Path, game: Path, dest: Path, extra_sources: dict | None = None
             lines.append("\t".join(str(v) for v in ("G", x0, y0, x1, y1, tx, ty)))
         for i, j, x0, y0, x1, y1, tile in tiles:
             lines.append("\t".join(str(v) for v in ("T", i, j, x0, y0, x1, y1, tile)))
-    derived_used, derived_made, kept = 0, [], set()
+    derived_used, derived_made, kept, no_pillow = 0, [], set(), 0
     for key, (base_key, changed) in sorted((derived or {}).items()):
         name = key.rsplit("/", 1)[-1].lower()
         changed = Path(changed)
         if base_key not in installed or name in names or not changed.is_file() or cache is None:
             skipped.append(key)
             continue
-        e, base_source = installed[base_key]
+        e, base_source, base_file, base_tiles = installed[base_key]
         if e["kind"] not in ("grid", "whole") or uses_bc3(e):
             skipped.append(key)
             continue
-        made_file = _derived_hd(art, e, base_source, changed, Path(cache), k, derived_made)
+        try:
+            made_file = _derived_hd(lambda: _installed_picture(dest, e, base_file, base_tiles), e, base_source, changed,
+                                    Path(cache), k, derived_made)
+        except ImportError:
+            made_file = None
+            no_pillow += 1
         if made_file is None:
             skipped.append(key)
             continue
@@ -846,12 +1075,14 @@ def install(art: Path, game: Path, dest: Path, extra_sources: dict | None = None
     shutil.copyfile(art / "listing.json", _inside(dest, "listing.json"))
     _inside(dest, "index.txt").write_text("\n".join(lines) + "\n", encoding="ascii", newline="\n")
     return {"scale": k, "pictures": used, "left_out": skipped, "damaged": damaged,
-            "derived": derived_used, "derived_made": len(derived_made), "gpu_mb_all_resident": round(gpu / 2**20, 1)}
+            "derived": derived_used, "derived_made": len(derived_made), "derived_need_pillow": no_pillow, "gpu_mb_all_resident": round(gpu / 2**20, 1)}
 
 
 if __name__ == "__main__":
     if len(sys.argv) == 3 and sys.argv[1] == "bc3":
         print(json.dumps(make_bc3(Path(sys.argv[2]))))
+    elif len(sys.argv) == 4 and sys.argv[1] == "pack":
+        print(json.dumps(pack(Path(sys.argv[2]), Path(sys.argv[3]))))
     elif len(sys.argv) == 5 and sys.argv[1] == "install":
         print(json.dumps(install(Path(sys.argv[2]), Path(sys.argv[3]), Path(sys.argv[4]))))
     else:
