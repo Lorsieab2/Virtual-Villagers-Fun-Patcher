@@ -27,12 +27,12 @@
     {
       "source": "assets/custom_names/VVFP Custom Names.dll",
       "destination": "VVFP Custom Names.dll",
-      "sha256": "6B958E0DCCFC245F05AC786D624EE5BC9227F2107F3739D63365C91B84118083"
+      "sha256": "BD343448A93AAB80163C2DC2373DE94148EE507F230D44ACD40065D28D77D0FA"
     },
     {
       "source": "assets/custom_likes/VVFP Custom Likes.dll",
       "destination": "VVFP Custom Likes.dll",
-      "sha256": "0A606C741F0513188F8D4031BA1C9C972CCFBB9C651EB7F465FD1E45FA0D14EB"
+      "sha256": "452B7ABFC22F6E6B95E8EF5FE80212217810C69816DAE548F6FB903518E0764C"
     }
   ],
   "patches": [],

@@ -40,6 +40,18 @@ class TheLists(unittest.TestCase):
                           ("XIV", "Roman"), ("Abcdefghijk", "longer than 10"), (stock, "already")):
             self.assertIn(why, got[text])
 
+    def test_letters_outside_the_games_own(self) -> None:
+        got = {c.text: c for c in cs.check_entries(3, "last", "Kealoha\nŠime\nZoë\nΑλφα\n")}
+        self.assertEqual({t: (c.ok, c.note) for t, c in got.items() if t != "Αλφα"},
+                         {"Kealoha": (True, ""), "Šime": (True, cs.ACCENT_NOTE), "Zoë": (True, cs.ACCENT_NOTE)})
+        self.assertIn("outside Windows-1252", got["Αλφα"].problem)
+        self.assertEqual(cs._kept_bytes("Šime"), b"\x8aime")
+        self.assertEqual([(c.ok, c.note) for c in cs.check_entries(3, "male", "Αλφα")], [(True, cs.UNICODE_NOTE)])
+        header = (ROOT / "native" / "shared" / "cp1252_letter.h").read_text("utf-8")
+        table = [int(v, 16) for v in re.findall(r"0x[0-9A-F]{4}", header.split("HIGH[32]")[1].split("};")[0])]
+        self.assertEqual(table, [ord(bytes([b]).decode("cp1252")) if b not in (0x81, 0x8D, 0x8F, 0x90, 0x9D)
+                                 else 0 for b in range(0x80, 0xA0)])
+
     def test_a_like_may_have_one_of_the_games_effects(self) -> None:
         text = "racing = running\nkites\nzip =\nflying = Running\nfoo = bar\na = b = c\nlime = green\nrunning = work\n"
         for game in cs.GAMES:
@@ -140,7 +152,7 @@ class TheRows(unittest.TestCase):
 class TheNames(unittest.TestCase):
     def test_the_lists_are_read_and_the_naming_site_goes_in(self) -> None:
         lists = {"First Names - Male.txt": b"Kaimana\nTavita\nTwo Words\nXIV\n", "First Names - Female.txt": b"Leilani\n",
-                 "Last Names.txt": b"Kealoha\nMakoa\n"}
+                 "Last Names.txt": b"Kealoha\n\xc5\xa0ime\n"}
         for game in cs.GAMES:
             if not stock_path(game).is_file():
                 self.skipTest("stock executables not present")
@@ -169,7 +181,7 @@ class TheNames(unittest.TestCase):
                 self.assertEqual(m.export("VvfpCustomNamesInstalled"), 1)
                 self.assertEqual(m.export("VvfpCustomLastNameCount"), 2)
                 self.assertEqual([bytes(m.read(m.export("VvfpCustomLastName", i), 8)).split(b"\0")[0]
-                                  for i in range(2)], [b"Kealoha", b"Makoa"])
+                                  for i in range(2)], [b"Kealoha", b"\x8aime"])
 
 
 class TheWindow(unittest.TestCase):

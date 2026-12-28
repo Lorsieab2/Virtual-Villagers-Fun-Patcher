@@ -20,7 +20,7 @@
    word (no space, tab or comma), holds no '%' (an unpatched game reads it as a
    formatting instruction) and no control byte, is not all Roman-numeral letters
    (Number Duplicate Names' numerals), and is at most FIRST_MAX / LAST_MAX bytes
-   as the game keeps it.  It is written as Windows-1252 (Latin-1) when every
+   as the game keeps it.  It is written as Windows-1252 when every
    letter fits; a name with any other letter is kept as UTF-8 only when the
    game draws UTF-8 (the Unicode text or Unicode font companion is loaded),
    and skipped otherwise.  A name already in the list is not added twice.
@@ -58,6 +58,7 @@
 #include <windows.h>
 #include <string.h>
 #include <stdint.h>
+#include "../shared/cp1252_letter.h"
 #include "../shared/install_sites.h"     /* every site written, or none */
 #include "../shared/patcher_files.h"     /* the patcher's own folder */
 
@@ -180,14 +181,14 @@ static int name_of(const char *text, size_t n, char *out, size_t max, int utf8_o
     if (n == 0) {
         return 0;
     }
-    /* Pass 1: every letter allowed; is every one Latin-1? */
+    /* Pass 1: every letter allowed; is every one in Windows-1252? */
     while (i < n) {
         int len = utf8_letter(p + i, n - i, &cp);
         if (len == 0 || cp < 0x20 || cp == 0x7F || (cp >= 0x80 && cp < 0xA0) || cp == ' ' || cp == ',' || cp == '%'
             || cp == '\t' || cp == 0xA0) {
             return 0;
         }
-        if (cp > 0xFF) {
+        if (vv_cp1252_letter(cp) == 0) {
             latin = 0;
         }
         if (strchr("IVXLCDM", (int)cp) == NULL || cp == 0) {
@@ -204,7 +205,7 @@ static int name_of(const char *text, size_t n, char *out, size_t max, int utf8_o
             if (used >= max) {
                 return 0;
             }
-            out[used++] = (char)(unsigned char)cp;
+            out[used++] = (char)vv_cp1252_letter(cp);
             i += (size_t)len;
         }
     } else {

@@ -322,6 +322,8 @@ static void parsing(void) {
           "far = 99\r\ncaf\xC3\xA9\r\n\xE6\xB5\xB7\r\n\xFF\xFE\r\n", 79);
     check(g_word_count == 3 && strcmp(g_words[0].text, "sea glass") == 0 && strcmp(g_words[1].text, "racing") == 0
           && strcmp(g_words[2].text, "caf\xE9") == 0, "keeps good lines only, accents as Windows-1252");
+    words("\xC5\xA0" "ah\n", 79);
+    check(g_word_count == 1 && strcmp(g_words[0].text, "\x8A" "ah") == 0, "S with caron is one Windows-1252 byte");
     memset(long_word, 'x', 80);
     lstrcpyA(long_word + 80, "\nok\n");
     words(long_word, 79);

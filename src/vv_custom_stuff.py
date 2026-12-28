@@ -33,6 +33,8 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
+import vv_game_text
+
 ROOT = Path(__file__).resolve().parents[1]
 LIBRARY_DIR = ROOT / "Custom Stuff"
 PATCHER_FILES = "Virtual Villagers Fun Patcher Files"
@@ -64,6 +66,8 @@ LAST_MAX = 12           # bytes, a last name (LAST_MAX)
 LIKE_MAX = 16           # letters of a like or dislike (the stock words are at most 11)
 LIST_MAX = 1000         # entries a list may hold (LIST_MAX)
 NUMERAL = re.compile(r"^[IVXLCDM]+$")
+ACCENT_NOTE = ("the game's own letters have no accents: tick \"Render Unicode with In-Game Fonts\" or \"Use Unicode "
+               "Font\" to see it properly")
 UNICODE_NOTE = ("uses letters outside Windows-1252: the game shows it only with \"Render Unicode with In-Game Fonts\" "
                 "or \"Use Unicode Font\", and skips it otherwise")
 
@@ -139,10 +143,21 @@ class Checked:
         return not self.problem
 
 
+def _one_byte_each(text: str) -> bool:
+    return all(vv_game_text.game_char(ch) is not None for ch in text)
+
+
+def _note(text: str) -> str:
+    """What the player should know about its letters."""
+    if text.isascii():
+        return ""
+    return ACCENT_NOTE if _one_byte_each(text) else UNICODE_NOTE
+
+
 def _kept_bytes(text: str) -> bytes:
-    """The bytes the game keeps: Windows-1252 (Latin-1 range) when every letter fits, else UTF-8."""
-    if all(ord(ch) <= 0xFF for ch in text):
-        return text.encode("latin-1")
+    """The bytes the game keeps: Windows-1252 when every letter fits, else UTF-8."""
+    if _one_byte_each(text):
+        return bytes(vv_game_text.game_char(ch) for ch in text)
     return text.encode("utf-8")
 
 
@@ -178,18 +193,17 @@ def entry_problem(game: int, kind: str, text: str) -> tuple[str, str]:
             return f"is longer than {LIKE_MAX} letters (it must fit the Details screen)", ""
         if text != text.strip() or "  " in text:
             return "has extra spaces", ""
-        note = UNICODE_NOTE if any(ord(ch) > 0xFF for ch in text) else ""
-        return "", note
+        return "", _note(text)
     if NUMERAL.match(text):
         return "is only Roman-numeral letters (Number Duplicate Names uses them for numbers)", ""
     limit = FIRST_MAX if kind in ("male", "female") else LAST_MAX
-    latin = all(ord(ch) <= 0xFF for ch in text)
+    latin = _one_byte_each(text)
     if kind == "last" and not latin:
         return "uses letters outside Windows-1252 (last names are kept in the Last Names records that way)", ""
     if len(_kept_bytes(text)) > limit:
         unit = "letters" if latin else "bytes"
         return f"is longer than {limit} {unit} (with a last name it must fit the game's name)", ""
-    return "", "" if latin else UNICODE_NOTE
+    return "", _note(text)
 
 
 def check_entries(game: int, kind: str, text: str) -> list[Checked]:
@@ -309,13 +323,13 @@ def ai_prompt(game: int, kind: str, how_many: int = 40) -> str:
     title = f"Virtual Villagers - {TITLES[game]}"
     if kind in ("male", "female"):
         sex = "male" if kind == "male" else "female"
-        rules = (f"- One word each, at most {FIRST_MAX} letters, letters only (accented letters are fine).\n"
+        rules = (f"- One word each, at most {FIRST_MAX} letters, plain letters A to Z only.\n"
                  "- Easy to read and say, in the same island style as the list below.\n"
                  "- Not one of the names in the list below, and no name twice.\n")
         what = f"{how_many} new {sex} first names for villagers in the game {title}"
         listed = f"The game's own {sex} first names (match their style):"
     elif kind == "last":
-        rules = (f"- One word each, at most {LAST_MAX} letters, letters only (accented letters are fine).\n"
+        rules = (f"- One word each, at most {LAST_MAX} letters, plain letters A to Z only.\n"
                  "- They are family names that parents pass on to their children.\n"
                  "- Not one of the names in the list below, and no name twice.\n")
         what = f"{how_many} new last names (family names) for villagers in the game {title}"

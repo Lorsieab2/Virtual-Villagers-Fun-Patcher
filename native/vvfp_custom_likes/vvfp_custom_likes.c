@@ -57,6 +57,7 @@
 #include <windows.h>
 #include <string.h>
 #include <stdint.h>
+#include "../shared/cp1252_letter.h"
 #include "../shared/sidecar_io.h"
 #include "../shared/save_folder.h"
 #include "../shared/per_save_data.h"
@@ -301,11 +302,11 @@ static int cl_text_of(const char *text, int n, char *out, int utf8_ok) {
             || wide[k] == L'=') {
             return 0;
         }
-        latin &= wide[k] <= 0xFF;
+        latin &= vv_cp1252_letter(wide[k]) != 0;
     }
     if (latin) {
         for (k = 0; k < used; ++k) {
-            out[k] = (char)(unsigned char)wide[k];
+            out[k] = (char)vv_cp1252_letter(wide[k]);
         }
         out[used] = '\0';
         return 1;
