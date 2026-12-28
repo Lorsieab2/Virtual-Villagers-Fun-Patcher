@@ -458,7 +458,18 @@
         "At the normal strength each point away from 50 adds 2% to their own chance. The game's own island events, work, skills and health never change.",
         "The strength slider beside the patch settings sets 0.1x to 10x. Start Over clears the score."
       ]
-    },    {
+    },
+    {
+      "ids": ["vv1_custom_stuff", "vv2_custom_stuff", "vv3_custom_stuff", "vv4_custom_stuff", "vv5_custom_stuff"],
+      "guide": [
+        "On by default. Adds the names, likes and dislikes you made in Custom Stuff... (Tools tab) to the game's own.",
+        "Every one, the game's and yours, is equally likely for a new villager. The game's own always stay.",
+        "Your last names join the list Villagers Have Last Names draws from: founders, the random rule and Heathens.",
+        "In the window, a like or dislike can be given an Effect: it then works like that one of the game's own. With Nothing it is only shown.",
+        "Villagers already on your island keep what they have. With no lists of your own the game does as before."
+      ]
+    },
+    {
       "ids": ["vv1_children_play", "vv2_children_play", "vv3_children_play", "vv4_children_play", "vv5_children_play"],
       "guide": [
         "On by default. Children play tag and build sandcastles on the beach, each 1 pick in 15 when a child picks something to play; the usual choices keep their odds.",
@@ -2165,6 +2176,17 @@
         "Pick the font, size, colour and zoom. Tick \"As the stock game shows it\" to see the unpatched game, or \"As Use Unicode Font draws it\" to see the typeface you chose in Unicode Font.",
         "Insert character... searches by name or code point and labels each character (game), (patcher-made), (drawn by Windows: the font) or (missing).",
         "Nothing in a game or a save is changed."
+      ]
+    },
+    "custom_stuff": {
+      "title": "Custom Stuff",
+      "guide": [
+        "Pick the game, then a tab: first names (male and female), last names, likes and dislikes.",
+        "Type one name per line (likes and dislikes: type each and press Add), or Import... a .txt file. Check shows why a line is refused.",
+        "Save keeps your lists and copies them to the game's patched copies; they are used from the game's next start.",
+        "AI Help: copy the prompt into any AI chat, paste its answer back here, then Check and Save.",
+        "Likes and dislikes: select one or more and pick an Effect to make them work like one of the game's own, or Nothing to only show them.",
+        "Your lists need the Custom Stuff row (on by default). Only new villagers can get them."
       ]
     },
     "translations": {

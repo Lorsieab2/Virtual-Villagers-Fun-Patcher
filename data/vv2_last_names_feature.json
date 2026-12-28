@@ -26,7 +26,7 @@
     {
       "source": "assets/last_names/VVFP Last Names.dll",
       "destination": "VVFP Last Names.dll",
-      "sha256": "0665F659F1C4614C833E57096A2AE4825E280B82A4FE625F3F6A2F135D34BE6F"
+      "sha256": "C96BD197BE106E64C81A6906C0462BAC49F3CF105012143115EC89A7DFAA03BA"
     }
   ],
   "runtime_detours": [

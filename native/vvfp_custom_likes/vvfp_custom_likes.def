@@ -1,0 +1,7 @@
+LIBRARY "VVFP Custom Likes"
+EXPORTS
+    VvfpStartup=_VvfpStartup@8
+    VvfpCustomLikesInstalled=_VvfpCustomLikesInstalled@0
+    VvfpCustomLikeCount=_VvfpCustomLikeCount@0
+    VvfpCustomLikeText=_VvfpCustomLikeText@20
+    VvfpCustomLikesLook=_VvfpCustomLikesLook@0

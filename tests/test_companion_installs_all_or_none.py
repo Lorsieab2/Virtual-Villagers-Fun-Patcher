@@ -375,6 +375,12 @@ CASES = [
          present=("VVFP Parentage Export.dll",)),
     Case("Last Names", "assets/last_names/VVFP Last Names.dll", (1, 2, 3, 4, 5),
          lambda g: [f"vv{g}_last_names"], _startup, reports=False, own_group=lambda g: _founders_names_site(g)),
+    # Custom Stuff: the names' own detour (without Last Names, whose wrapper asks it otherwise) and the likes' sites.
+    Case("Custom Names", "assets/custom_names/VVFP Custom Names.dll", (1, 2, 3, 4, 5),
+         lambda g: [f"vv{g}_custom_stuff"], _startup, reports=False),
+    Case("Custom Likes", "assets/custom_likes/VVFP Custom Likes.dll", (1, 2, 3, 4, 5),
+         lambda g: [f"vv{g}_custom_stuff"],
+         lambda m, g: (m.export("VvfpStartup", g, 0), m.export("VvfpCustomLikesInstalled"))[1]),
     Case("Lesson Cap", "assets/lesson_cap/VVFP Lesson Cap.dll", (1, 2),
          lambda g: ["vv1_school_lessons_cap_50" if g == 1 else "vv2_teaching_children_cap_50"],
          lambda m, g: m.export("VvfpLessonCapInstall", g)),

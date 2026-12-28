@@ -665,6 +665,10 @@ CLOTH_SACKS_FEATURE_PATHS = (ROOT / "data" / "vv4_cloth_sacks_for_yellow_fruit_f
                              # default, on in Owner's Defaults): companion only, "VVFP VV4 Supply Cap.dll";
                              # scripts/build_vv4_supply_cap_feature.py.
                              ROOT / "data" / "vv4_up_to_99_supplies_feature.json")
+# Custom Stuff: Your Own Names, Likes and Dislikes (all five games; the owner, 2026-11-19 and 2026-12-27): the
+# player's own names, likes and dislikes added to the game's; companions only, "VVFP Custom Names.dll" and "VVFP
+# Custom Likes.dll", started by "VVFP More Companions.dll" from the fourth word; the lists are copied in after the build (_apply_custom_stuff); scripts/build_custom_stuff_features.py.
+CUSTOM_STUFF_FEATURE_PATHS = tuple(ROOT / "data" / f"vv{n}_custom_stuff_feature.json" for n in range(1, 6))
 # Island Events Scale With Population (like The Lost Children) and its alternative Island Events Scale With Stored
 # Food and Tech Points (A New Home, The Tree of Life, New Believers; the owner, 2026-11-12): companion only, "VVFP
 # Island Events Scale.dll", started by VVFP Startup.dll from its second word; the stored row also ships the flag
@@ -4525,6 +4529,7 @@ def _load_fun_patch_records(
                          + GENDER_PRESENTATION_FEATURE_PATHS
                          + ISLAND_FREQUENCY_FEATURE_PATHS + RUNTIME_SLIDER_FEATURE_PATHS
                          + VILLAGE_SOLIDARITY_FEATURE_PATHS
+                         + CUSTOM_STUFF_FEATURE_PATHS
                          + ISLAND_EVENTS_SCALE_FEATURE_PATHS
                          + SCROLLING_POPUPS_FEATURE_PATHS + MORE_ISLAND_EVENTS_FEATURE_PATHS
                          + EVENT_COLLECTION_FEATURE_PATHS + ISLAND_EVENT_CONTENT_FEATURE_PATHS
@@ -14566,6 +14571,16 @@ STARTUP_LOADER_COMPANIONS_3 = (
     # Polish the Tribute Statue (New Believers; the owner, 2026-12-07): bit 31.
     "VVFP Statue Polishing.dll",
 )
+# The FOURTH word (the third is full, 32 of 32): the same chain companion starts it, its bits on the second line of
+# the same "VVFP More Companions.txt" (written only when a build ships one of these).  APPEND ONLY
+# (native/shared/startup_companions_4.h, the same order).
+STARTUP_LOADER_COMPANIONS_4 = (
+    # Custom Stuff (all five games; the owner, 2026-11-19 and 2026-12-27): the player's own names; bit 0, after Last
+    # Names (the first word) and Unicode Text (the second), whose routines it uses.
+    "VVFP Custom Names.dll",
+    # Custom Stuff: the player's own likes and dislikes; bit 1.
+    "VVFP Custom Likes.dll",
+)
 MORE_COMPANIONS_DLL = "VVFP More Companions.dll"
 MORE_COMPANIONS_CHOICE_FILE = "VVFP More Companions.txt"
 MORE_COMPANIONS_RECORD = ROOT / "data" / "more_companions_companion.json"
@@ -14586,17 +14601,27 @@ def _startup_loader_mask_3(fun_patches: list[FunPatch]) -> int:
     return sum(1 << index for index, name in enumerate(STARTUP_LOADER_COMPANIONS_3) if name.casefold() in shipped)
 
 
+def _startup_loader_mask_4(fun_patches: list[FunPatch]) -> int:
+    """The fourth word's bits: the STARTUP_LOADER_COMPANIONS_4 this selection ships (0: none)."""
+    shipped = {
+        str(item.get("destination", "")).casefold()
+        for feature in fun_patches
+        for item in feature.raw.get("companion_files", [])
+    }
+    return sum(1 << index for index, name in enumerate(STARTUP_LOADER_COMPANIONS_4) if name.casefold() in shipped)
+
+
 def _attach_more_companions(fun_patches: list[FunPatch]) -> list[FunPatch]:
-    """Ship "VVFP More Companions.dll" with the first row that ships a third-word companion, once; nothing when no
+    """Ship "VVFP More Companions.dll" with the first row that ships a third or fourth word companion, once; nothing when no
     row does.  The carrier is a copy marked `_more_companions_carrier`; no catalog record changes."""
     fun_patches = list(fun_patches)
-    if not _startup_loader_mask_3(fun_patches) or any(
+    if not (_startup_loader_mask_3(fun_patches) or _startup_loader_mask_4(fun_patches)) or any(
         str(item.get("destination", "")).casefold() == MORE_COMPANIONS_DLL.casefold()
         for feature in fun_patches
         for item in feature.raw.get("companion_files", [])
     ):
         return fun_patches
-    names = {name.casefold() for name in STARTUP_LOADER_COMPANIONS_3}
+    names = {name.casefold() for name in (*STARTUP_LOADER_COMPANIONS_3, *STARTUP_LOADER_COMPANIONS_4)}
     carrier = next(feature for feature in fun_patches
                    if any(str(item.get("destination", "")).casefold() in names
                           for item in feature.raw.get("companion_files", [])))
@@ -14687,15 +14712,18 @@ def _write_save_folder_choice(output_folder: Path, fun_patches: list[FunPatch]) 
 
 
 def _write_more_companions_choice(output_folder: Path, fun_patches: list[FunPatch]) -> None:
-    """The third word beside the chain companion, when the build ships it."""
+    """The third word beside the chain companion, when the build ships it, and the fourth on a second line when the
+    build ships any of its companions."""
+    fourth = _startup_loader_mask_4(fun_patches)
     for feature in fun_patches:
         for item in feature.raw.get("companion_files", []):
             if str(item.get("destination", "")).casefold() != MORE_COMPANIONS_DLL.casefold():
                 continue
             dll = patcher_files.long_path(output_folder / _safe_companion_destination(item["destination"]))
             dll.parent.mkdir(parents=True, exist_ok=True)
-            (dll.parent / MORE_COMPANIONS_CHOICE_FILE).write_text(f"{_startup_loader_mask_3(fun_patches)}\n",
-                                                                  encoding="ascii", newline="\n")
+            (dll.parent / MORE_COMPANIONS_CHOICE_FILE).write_text(
+                f"{_startup_loader_mask_3(fun_patches)}\n" + (f"{fourth}\n" if fourth else ""),
+                encoding="ascii", newline="\n")
 
 
 def _attach_automatic_companions(
@@ -15771,8 +15799,25 @@ def apply_patch(
         if staging_folder.exists():
             _cleanup_owned_tree(staging_folder)
     _apply_remembered_translation(build, output_folder, fun_patches)
+    _apply_custom_stuff(build, output_folder, fun_patches)
     refresh_shell_icons(output)
     return output, log_path
+
+
+def _apply_custom_stuff(build: "Build", output_folder: Path, fun_patches: list) -> None:
+    """A build that ships "VVFP Custom Names.dll" gets the player's Custom Stuff lists for its game, checked
+    (src/vv_custom_stuff.py apply_library), in "Virtual Villagers Fun Patcher Files\\Custom Stuff".  A failure here
+    never fails the finished build: the game then names villagers as before, and the Custom Stuff window's Save
+    copies the lists again."""
+    ships = any(str(item.get("destination", "")).casefold() == "vvfp custom names.dll"
+                for feature in fun_patches for item in feature.raw.get("companion_files", []))
+    if not ships:
+        return
+    try:
+        import vv_custom_stuff
+        vv_custom_stuff.apply_library(int(str(build.id).removeprefix("vv")), output_folder)
+    except (OSError, ValueError):
+        pass
 
 
 def _apply_remembered_translation(build: "Build", output_folder: Path, fun_patches: list) -> None:
