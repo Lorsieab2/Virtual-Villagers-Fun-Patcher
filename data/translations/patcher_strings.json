@@ -75991,6 +75991,34 @@
    "route": "key"
   },
   {
+   "stem": "vvfp.save_folder/vvfp_save_folder.give_up_at_start.s0",
+   "english": "Save Folder",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "VVFP Save Folder.dll (the title of its one notice at game start: the chosen save folder could not be used)",
+   "notes": "a patcher window (a Windows message box); at most 64 characters"
+  },
+  {
+   "stem": "vvfp.save_folder/vvfp_save_folder.give_up_at_start.s1",
+   "english": "Your chosen save folder couldn't be used; this session saves to %s.",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "VVFP Save Folder.dll (its one notice at game start, under the title Save Folder; the chosen folder follows on its own line)",
+   "notes": "a patcher window (a Windows message box); %1 = text (the folder this session saves in, Documents\\LDW\\ and the game's name); at most 1024 characters"
+  },
+  {
    "stem": "vvfp.gui/rename_tribe.long_name_note",
    "english": "Allowed. This name is longer than the game keeps in its save, so the save keeps a short form of it. The game shows the whole name only with \"Render Unicode with In-Game Fonts\" or \"Use Unicode Font\" patched in; otherwise it shows the short form (for example \"Alexandria Montg...\").",
    "games": [
@@ -76459,6 +76487,20 @@
    "notes": "a patcher window"
   },
   {
+   "stem": "vvfp.gui/picture.preview_zoom_label",
+   "english": "Preview size:",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "the Upscaling tab's live preview",
+   "notes": "a patcher window"
+  },
+  {
    "stem": "vvfp.gui/picture.preview_zoom_1x",
    "english": "1x",
    "games": [
@@ -76527,34 +76569,6 @@
    "mechanism": "b",
    "context": "the Upscaling tab's live preview ({error} is the reason, in English)",
    "notes": "a patcher window"
-  },
-  {
-   "stem": "vvfp.save_folder/vvfp_save_folder.give_up_at_start.s0",
-   "english": "Save Folder",
-   "games": [
-    "vv1",
-    "vv2",
-    "vv3",
-    "vv4",
-    "vv5"
-   ],
-   "mechanism": "b",
-   "context": "VVFP Save Folder.dll (the title of its one notice at game start: the chosen save folder could not be used)",
-   "notes": "a patcher window (a Windows message box); at most 64 characters"
-  },
-  {
-   "stem": "vvfp.save_folder/vvfp_save_folder.give_up_at_start.s1",
-   "english": "Your chosen save folder couldn't be used; this session saves to %s.",
-   "games": [
-    "vv1",
-    "vv2",
-    "vv3",
-    "vv4",
-    "vv5"
-   ],
-   "mechanism": "b",
-   "context": "VVFP Save Folder.dll (its one notice at game start, under the title Save Folder; the chosen folder follows on its own line)",
-   "notes": "a patcher window (a Windows message box); %1 = text (the folder this session saves in, Documents\\LDW\\ and the game's name); at most 1024 characters"
   }
  ]
 }

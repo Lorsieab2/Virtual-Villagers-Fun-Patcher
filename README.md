@@ -22,6 +22,14 @@ dependency-first selection. API and command-line requests that omit a required
 prerequisite are rejected before any copied game folder or EXE is written.
 
 
+## What's new in v1.35.108
+
+**Which files to download:** `Virtual-Villagers-Fun-Patcher-v1.35.108.zip` is the patcher: extract it as always. The HD art is only needed for HD Graphics, one ZIP a game: `Virtual-Villagers-Fun-Patcher-v1.35.108-HD-Art-Virtual-Villagers-1.zip` (A New Home) through `...-5.zip` (New Believers). **It is the same art as v1.35.105's to v1.35.107's**: if you have any of them, you need not download it again; extract the new patcher over that folder, or move its `assets\hd_art` folder into the new patcher's `assets` folder. Extract each art ZIP **into the patcher's folder**, with its folders kept as they are, so that you get `assets\hd_art\vv1` (to `vv5`) there; never into the game's folder. See [HD art downloads](#hd-art-downloads) for every step.
+
+- **AI 4K Filter: the same version in every LDW patcher** (all five games; the owner: "make sure all chats have the same specs for the ai filter"): the filter now uses version 7.4 of the picture code shared with the Fish & Plant Tycoon and Virtual Families patchers. The picture is exactly the same as before, at every Strength and in Pixel-Sharp. Each frame is handed to the graphics card in turns, so the game waits less for it. On the Upscaling tab, the preview's 1x and 2x choice now says it is only the preview's size, not the HD art's. (#1069)
+
+**Patch your games again** to get the filter's change in the games.
+
 ## What's new in v1.35.107
 
 A page for New Believers' Heathen tribe, and clear steps for installing the HD art.

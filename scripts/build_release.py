@@ -1594,7 +1594,7 @@ def _assert_picture_defaults() -> None:
                           "App._set_upscaling_fits(self, {})")):
         if call not in (methods.get(method) or ""):
             problems.append(f"{method} does not call {call}")
-    expected = (b"; Written by the patcher for Sharp Full Screen Picture (the Picture tab).\r\n[Sharp Picture]\r\n"
+    expected = (b"; Written by the patcher for Sharp Full Screen Picture (the Upscaling tab).\r\n[Sharp Picture]\r\n"
                 b"Style=ai-4k\r\nStretch=0\r\nStrength=50\r\n")
     if patcher.picture_styles.ini_text(patcher.SHARP_PICTURE_STYLE_DEFAULT, False,
                                        patcher.SHARP_PICTURE_STRENGTH_DEFAULT) != expected:
