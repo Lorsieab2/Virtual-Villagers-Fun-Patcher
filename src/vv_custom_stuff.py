@@ -64,6 +64,7 @@ KIND_LABELS = {
 FIRST_MAX = 10          # bytes, as the game keeps a first name (vvfp_custom_names.c FIRST_MAX)
 LAST_MAX = 12           # bytes, a last name (LAST_MAX)
 LIKE_MAX = 16           # letters of a like or dislike (the stock words are at most 11)
+LIKE_BYTES = 49         # and its bytes as UTF-8 (vvfp_custom_likes.c CL_TEXT, its NUL left out)
 LIST_MAX = 1000         # entries a list may hold (LIST_MAX)
 NUMERAL = re.compile(r"^[IVXLCDM]+$")
 ACCENT_NOTE = ("the game's own letters have no accents: tick \"Render Unicode with In-Game Fonts\" or \"Use Unicode "
@@ -191,6 +192,8 @@ def entry_problem(game: int, kind: str, text: str) -> tuple[str, str]:
             return "has more than one =", ""
         if len(text) > LIKE_MAX:
             return f"is longer than {LIKE_MAX} letters (it must fit the Details screen)", ""
+        if len(text.encode("utf-8")) > LIKE_BYTES:
+            return f"is longer than {LIKE_BYTES} bytes, all the game has room for in these letters", ""
         if text != text.strip() or "  " in text:
             return "has extra spaces", ""
         return "", _note(text)

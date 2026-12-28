@@ -4266,6 +4266,8 @@ class StockIntegrationTests(unittest.TestCase):
             "vv2_big_window",
             # All Children Collect a Dropped-On Item: companion only, the drop's job calls at run time.
             "vv2_all_children_collect",
+            # Custom Stuff: companions only, run-time sites
+            "vv2_custom_stuff",
             }
             | {f"vv2_island_event_filter_f{n:02d}" for n in range(1, 29)},
         )

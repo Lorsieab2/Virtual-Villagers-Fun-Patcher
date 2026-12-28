@@ -52,6 +52,16 @@ class TheLists(unittest.TestCase):
         self.assertEqual(table, [ord(bytes([b]).decode("cp1252")) if b not in (0x81, 0x8D, 0x8F, 0x90, 0x9D)
                                  else 0 for b in range(0x80, 0xA0)])
 
+    def test_the_window_and_the_companions_have_the_same_limits(self) -> None:
+        for source, names in (("vvfp_custom_likes", {"CL_WORDS_MAX": cs.LIST_MAX, "CL_TEXT": cs.LIKE_BYTES + 1}),
+                              ("vvfp_custom_names", {"LIST_MAX": cs.LIST_MAX, "FIRST_MAX": cs.FIRST_MAX,
+                                                     "LAST_MAX": cs.LAST_MAX})):
+            code = (ROOT / "native" / source / f"{source}.c").read_text("utf-8")
+            for name, value in names.items():
+                self.assertEqual(int(re.search(rf"#define {name} (\d+)", code)[1]), value, name)
+        got = {c.text: c.ok for c in cs.check_entries(3, "likes", "\U00010428" * 12 + "\n" + "\U00010428" * 13)}
+        self.assertEqual(got, {"\U00010428" * 12: True, "\U00010428" * 13: False})
+
     def test_a_like_may_have_one_of_the_games_effects(self) -> None:
         text = "racing = running\nkites\nzip =\nflying = Running\nfoo = bar\na = b = c\nlime = green\nrunning = work\n"
         for game in cs.GAMES:
