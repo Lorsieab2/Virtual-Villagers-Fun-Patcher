@@ -50,6 +50,7 @@ import vv_tribe_rename
 import vv_tk_inbox
 import vv_translations
 import vv_translations_window
+import vv_custom_stuff_window
 import vv_vv2_totem_store
 import vv_vv2_totems
 import vv_village_scores
@@ -3749,6 +3750,11 @@ class App(tk.Tk):
             slot_links, "Save Folder...", self._save_folder_single
         ).pack(side="left", padx=(18, 0))
         self._help_button(slot_links, "save_folder").pack(side="left", padx=(3, 0))
+        # Custom Stuff (the owner, 2026-11-19): the player's own names, last names, and likes and dislikes.
+        self._folder_link(
+            slot_links, "Custom Stuff...", self._custom_stuff_single
+        ).pack(side="left", padx=(18, 0))
+        self._help_button(slot_links, "custom_stuff").pack(side="left", padx=(3, 0))
         box = ttk.LabelFrame(tab, text="Each of the five games (their folders on the All 5 Games tab)", padding=10)
         box.pack(fill="x", pady=(10, 0))
         # The save and log links get a grid of their own below: in one row
@@ -3973,6 +3979,10 @@ class App(tk.Tk):
     def _unicode_font_single(self) -> None:
         """Unicode Font for the game chosen on the One Game tab."""
         self._unicode_font_tool(self._single_build())
+
+    def _custom_stuff_single(self) -> None:
+        """Custom Stuff for the game chosen on the One Game tab (the window has a game picker for the other four)."""
+        vv_custom_stuff_window.open_custom_stuff(self, self._single_build())
 
     def _game_text_single(self) -> None:
         """Game Text for the game chosen on the One Game tab."""
@@ -8752,7 +8762,7 @@ class App(tk.Tk):
         def carried(name: str) -> str:
             return split(name)[1]
         now = {v.identity: carried(v.name) for v in people}
-        pool = list(checker.LAST_NAMES[number])
+        pool = list(vv_last_names.last_name_list(number))
         # Every last name the village has ever used, for "Random from the existing Village Names".
         village_used = vv_last_names.village_names(folder, number, info.slot, people, parents, known)
         by_father = vv_last_names.inherited(people, parents, "father", pool, carried=carried)

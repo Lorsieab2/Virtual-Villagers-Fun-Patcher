@@ -40,6 +40,7 @@ file, swapped in and read back; any failure puts every changed file back.
 """
 from __future__ import annotations
 
+import functools
 import os
 import random
 import re
@@ -53,7 +54,7 @@ import vv_log_tools as tools
 import vv_long_paths as lp
 import vv_save_backup
 import vv_save_layout as layout
-from vv_game_text import GAME_TEXT  # the games' bytes: Windows-1252, every byte kept
+from vv_game_text import GAME_TEXT, game_char  # the games' bytes: Windows-1252, every byte kept
 
 BACKUP_LABEL = "(before last names)"
 FNV_BASIS, FNV_PRIME = 2166136261, 16777619
@@ -499,14 +500,35 @@ NUMERAL = re.compile(r"^[IVXLCDM]+$")
 
 
 def storable(name: str) -> bool:
-    """A name the games keep and show safely: printable ASCII or a Latin-1 letter or sign the game's
-    own text box accepts (Élodie; Codex, #566) -- never a control byte, and never '%', which an
+    """A name the games keep and show safely: printable ASCII or a Windows-1252 letter or sign, one byte
+    each (Élodie, Codex, #566; Šime, Codex, #1070) -- never a control byte, and never '%', which an
     unpatched game reads as a formatting instruction (Fix Vanilla Bugs).  The Last Names companion's
-    own rule (native/vvfp_last_names: 0x80-0x9F refused) is kept, so the two sides agree."""
-    return all((0x20 <= ord(ch) < 0x7F or 0xA0 <= ord(ch) <= 0xFF) and ch != "%" for ch in name)
+    own rule (native/vvfp_last_names utf8_of), so the two sides agree."""
+    return all(ord(ch) >= 0x20 and not 0x7F <= ord(ch) < 0xA0 and game_char(ch) is not None and ch != "%"
+               for ch in name)
+
+
 # In a `known` set: a name (without its numeral) whose words are all one first name -- the owner,
 # 2026-10-07, for a two-word name whose second word is no known last name: "Ask per villager".
 WHOLE = "\0whole\t"
+
+
+def last_name_list(game: int) -> tuple[str, ...]:
+    """The last names a villager may be given: the game's own 50, then the player's from Custom Stuff
+    (src/vv_custom_stuff.py; the owner, 2026-11-19: "treated like normal game additions")."""
+    import vv_custom_stuff
+    try:
+        stat = vv_custom_stuff.library_path(game, "last").stat()
+    except OSError:                                 # no list of the player's
+        return tuple(tools.load_checker().LAST_NAMES[game])
+    return _with_own_last_names(game, stat.st_mtime_ns, stat.st_size)
+
+
+@functools.lru_cache(maxsize=16)
+def _with_own_last_names(game: int, _changed: int, _size: int) -> tuple[str, ...]:
+    import vv_custom_stuff
+    own = tools.load_checker().LAST_NAMES[game]
+    return (*own, *vv_custom_stuff.kept_entries(game, "last", vv_custom_stuff.read_library(game, "last")))
 
 
 def guessed_last_name(game: int, name: str, known: set[str] | frozenset = frozenset()) -> str:
@@ -515,7 +537,7 @@ def guessed_last_name(game: int, name: str, known: set[str] | frozenset = frozen
     Bob" set with Cheat Engine): the player is asked.  "" when there is nothing to ask."""
     plain = {n for n in known if not n.startswith(WHOLE)}
     last = split_name(game, name, plain)[1]
-    return "" if not last or last in plain or last in tools.load_checker().LAST_NAMES[game] else last
+    return "" if not last or last in plain or last in last_name_list(game) else last
 
 
 def split_name(game: int, name: str, known: set[str] | frozenset = frozenset()) -> tuple[str, str, str]:
@@ -531,7 +553,7 @@ def split_name(game: int, name: str, known: set[str] | frozenset = frozenset()) 
     base = " ".join(words[:k + 1])
     if WHOLE + base in known:                   # the player: these words are one first name
         return base, "", " ".join(words[k + 1:])
-    names = set(tools.load_checker().LAST_NAMES[game]) | set(known)
+    names = {*last_name_list(game), *known}
     for k in range(len(words) - 1, 0, -1):
         if words[k] in names:
             return " ".join(words[:k]), words[k], " ".join(words[k + 1:])
@@ -750,7 +772,7 @@ def unique_last_name(game: int, v: Living, living_lasts: set[str], dead_lasts: s
     list was walked from a place the villager decided and the first free name taken, so a free name
     right after a run of taken ones was picked far more often than the rest (the owner: "make sure
     random last names are truly random").  One that fits the game's name field; "" when none does."""
-    pool = list(tools.load_checker().LAST_NAMES[game])
+    pool = list(last_name_list(game))
     fits = [n for n in pool if len(with_last(game, v.name, n, known)) <= ROOM[game]]
     for avoid in (living_lasts | dead_lasts, living_lasts):
         free = [n for n in fits if n not in avoid]
@@ -1273,16 +1295,15 @@ def inherited(people: list[Living], parents: dict[tuple, tuple], rule: str,
 
 
 def has_last_name(game: int, name: str) -> bool:
-    checker = tools.load_checker()
-    return name.rpartition(" ")[2] in checker.LAST_NAMES[game] and " " in name
+    return name.rpartition(" ")[2] in last_name_list(game) and " " in name
 
 
 def name_problem(game: int, name: str, last: str) -> str | None:
     """Why `name` + " " + `last` cannot be given, or None."""
     if not last:
         return "No last name."
-    if any(not (0x20 < ord(ch) < 0x7F) for ch in last):
-        return "A last name is one word of printable letters, no spaces or accents."
+    if not storable(last) or " " in last or "\xa0" in last:
+        return "A last name is one word of letters the game can hold: no spaces, no % and no letters outside Windows-1252."
     if len(name) + 1 + len(last) > ROOM[game]:
         return f"{name} {last} is longer than the game's {ROOM[game]} characters."
     return None
@@ -2506,7 +2527,7 @@ def wrong_last_names_explained(folder: Path, game: int, slot: int) -> tuple[str,
     mine = {v.identity: fixed[key] for v in people
             if (key := (split_name(game, v.name, known)[0], v.head, v.body)) in fixed}
     carried = lambda name: split_name(game, name, known)[1]  # noqa: E731
-    want = expected_last_names(people, parents, rule or DEFAULT_RULE, list(tools.load_checker().LAST_NAMES[game]),
+    want = expected_last_names(people, parents, rule or DEFAULT_RULE, list(last_name_list(game)),
                                with_siblings(mine, parents), carried, own_rules_now(folder, game, slot, people),
                                village_names(folder, game, slot, people, parents, known), fitter(game, known),
                                _sex_changed(folder, slot))
@@ -2660,7 +2681,7 @@ def random_last_names(game: int, people: list[Living], parents: dict[tuple, tupl
     for either; any other rule gives the father's); without families every villager draws their own.
     The same `seed` always gives the same names."""
     room = ROOM[game] if room is None else room
-    names = [n for n in (pool if pool is not None else tools.load_checker().LAST_NAMES[game]) if n and storable(n)]
+    names = [n for n in (pool if pool is not None else last_name_list(game)) if n and storable(n)]
     carried = lambda name: split_name(game, name, known)[1]  # noqa: E731
     now = {v.identity: (current[v.identity] if current is not None and v.identity in current else carried(v.name))
            for v in people}
@@ -2822,7 +2843,7 @@ def uses_last_names(folder: Path, game: int, slot: int, people: list[Living] | N
         return True
     known = known_names(folder, game, slot) if known is None else known
     people = living(folder, game, slot) if people is None else people
-    names = set(tools.load_checker().LAST_NAMES[game])
+    names = set(last_name_list(game))
     return any(split_name(game, v.name, known)[1] in names for v in people)
 
 
@@ -2849,7 +2870,7 @@ def missing_last_names(folder: Path, game: int, slot: int) -> list[Missing]:
     if not found:
         return []
     rule, fixed = read_record(folder, game, slot)
-    pool = list(tools.load_checker().LAST_NAMES[game])
+    pool = list(last_name_list(game))
     mine = {v.identity: fixed[key] for v in people
             if (key := (split_name(game, v.name, known)[0], v.head, v.body)) in fixed}
     given = inherited(people, parents, rule or DEFAULT_RULE, pool, with_siblings(mine, parents), carried,

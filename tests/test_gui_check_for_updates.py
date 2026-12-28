@@ -282,7 +282,9 @@ class ReleasesLinkTests(unittest.TestCase):
                # The patcher's window and taskbar icon, the chosen game's own (the owner, 2026-12-09).
                "vv_patcher_icon",
                # Custom Save Folder (the owner, 2026-12-11): the copy's save folder and its window.
-               "vv_save_folder", "vv_save_folder_window"}
+               "vv_save_folder", "vv_save_folder_window",
+               # Custom Stuff: the lists and their window.
+               "vv_custom_stuff", "vv_custom_stuff_window"}
         # The picture kit (src/picture_kit, a package copied from the Fish & Plant Tycoon Fix Patcher; its shipped
         # files are listed in build_release.py as src/picture_kit/...; numpy is optional and only tried there).
         allowed = set(sys.stdlib_module_names) | own | {"picture_kit"}
@@ -434,7 +436,8 @@ class ReleasesLinkTests(unittest.TestCase):
                                        "vv_log_decisions",     # the answers kept for the readers (audit66)
                                        "vv_answered_questions"}),   # ...and kept by their fact (v1.35.80)
             # Giving last names re-keys the Family Tree Maker's edits (vv_family_tree.renamed_keys).
-            ("vv_last_names", {"vv_log_tools", "vv_save_backup", "vv_log_additions", "vv_family_tree",
+            ("vv_last_names", {"vv_custom_stuff",    # the player's own last names
+                               "vv_log_tools", "vv_save_backup", "vv_log_additions", "vv_family_tree",
                                "vv_tribe_rename", "vv_genealogy", "vv_save_layout",
                                "vv_startup_questions",
                                "vv_log_decisions",     # its renames kept for the answers (v1.35.80)

@@ -44,6 +44,9 @@ class Lists(unittest.TestCase):
         self.assertEqual(words[0] & words[2], set())
         self.assertEqual(words[1] & words[2], set())
 
+    def test_the_fourth_word_is_the_same_in_the_patcher_and_the_companion(self) -> None:
+        self.assertEqual(patcher.STARTUP_LOADER_COMPANIONS_4[:2], ("VVFP Custom Names.dll", "VVFP Custom Likes.dll"))
+
     def test_the_chain_is_the_second_words_entry(self) -> None:
         self.assertEqual(patcher.STARTUP_LOADER_COMPANIONS_2[-1], "VVFP More Companions.dll")
         self.assertLessEqual(len(patcher.STARTUP_LOADER_COMPANIONS_2), 32)
@@ -55,7 +58,8 @@ class Lists(unittest.TestCase):
         # list the same names in the same order.
         words = ((patcher.STARTUP_LOADER_COMPANIONS, "startup_companions.h", "VVFP_STARTUP_COMPANIONS[] = {", 29),
                  (patcher.STARTUP_LOADER_COMPANIONS_2, "startup_companions_2.h", "VVFP_STARTUP_COMPANIONS_2[] = {", 32),
-                 (patcher.STARTUP_LOADER_COMPANIONS_3, "startup_companions_3.h", "VVFP_STARTUP_COMPANIONS_3[] = {", 32))
+                 (patcher.STARTUP_LOADER_COMPANIONS_3, "startup_companions_3.h", "VVFP_STARTUP_COMPANIONS_3[] = {", 32),
+                 (patcher.STARTUP_LOADER_COMPANIONS_4, "startup_companions_4.h", "VVFP_STARTUP_COMPANIONS_4[] = {", 32))
         seen: set[str] = set()
         for names, header, start, room in words:
             with self.subTest(word=header):
@@ -107,6 +111,16 @@ class Attach(unittest.TestCase):
         with tempfile.TemporaryDirectory() as out:
             patcher._write_more_companions_choice(Path(out), rows)
             self.assertEqual(list(Path(out).rglob(CHOICE)), [])
+
+    def test_the_fourth_word_is_a_second_line_only_when_a_build_ships_one(self) -> None:
+        for game in ("vv1", "vv2", "vv3", "vv4", "vv5"):
+            for ids, text in (((f"{game}_custom_stuff",), b"0\n3\n"),
+                              ((f"{game}_custom_stuff", f"{game}_hungrier_villagers"), b"1\n3\n"),
+                              ((f"{game}_hungrier_villagers",), b"1\n")):
+                with self.subTest(ids=ids), tempfile.TemporaryDirectory() as out:
+                    rows = patcher._attach_automatic_companions(game, self.rows(*ids))
+                    patcher._write_more_companions_choice(Path(out), rows)
+                    self.assertEqual([p.read_bytes() for p in Path(out).rglob(CHOICE)], [text])
 
 
 @unittest.skipUnless(HAVE_EMULATOR, "pefile/unicorn not installed")
@@ -171,6 +185,21 @@ class Emulated(unittest.TestCase):
                 self.assertEqual([path.rsplit("\\", 1)[-1] for path in m.loaded], loads)
                 for path in m.loaded:
                     self.assertIn("\\Virtual Villagers Fun Patcher Files\\", path)
+
+    def test_the_second_line_is_the_fourth_word(self) -> None:
+        for setting, third, fourth, loads in (
+                (b"0\n1\n", 0, 1, ["VVFP Custom Names.dll"]), (b"1\n2\n", 1, 2, ["VVFP Meal Scale.dll",
+                                                                                "VVFP Custom Likes.dll"]),
+                (b"0\r\n3\r\n", 0, 3, list(patcher.STARTUP_LOADER_COMPANIONS_4)), (b"1", 1, 0, ["VVFP Meal Scale.dll"]),
+                (b"0\nabc", 0, 0, []), (b"0\n99999999999", 0, 0, []),
+                (b"4294967295\n4294967295\n", 0xFFFFFFFF, 0xFFFFFFFF,
+                 [*patcher.STARTUP_LOADER_COMPANIONS_3, *patcher.STARTUP_LOADER_COMPANIONS_4])):
+            with self.subTest(setting=setting):
+                m = self.machine(setting)
+                m.export("VvfpStartup", 3, 0)
+                self.assertEqual((m.export("VvfpMoreCompanionsWord"), m.export("VvfpMoreCompanionsWord4")),
+                                 (third, fourth))
+                self.assertEqual([path.rsplit("\\", 1)[-1] for path in m.loaded], loads)
 
 
 if __name__ == "__main__":

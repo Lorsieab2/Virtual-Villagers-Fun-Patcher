@@ -56,7 +56,12 @@
    g_second, which follows its villager exactly as the first does and is written after it -- the file is then
    12 + count * 10 bytes.  The includer also defines HL_MAGIC_ONE_BYTE, the magic of its own earlier
    one-byte file (12 + count * 9 bytes), still read, and HL_SECOND_OF(v), what the second byte of such a
-   file's value v is taken to be.  Without HL_SECOND nothing below is compiled differently. */
+   file's value v is taken to be.  Without HL_SECOND nothing below is compiled differently.
+
+   HL_BLOB (native/vvfp_custom_likes: the player's own words a villager likes and dislikes), never with HL_SECOND:
+   HL_BLOB bytes per villager, g_blob, which follow the villager as the first byte does and are written after
+   it -- the file is then 12 + count * (9 + HL_BLOB) bytes.  Without HL_BLOB nothing below is compiled
+   differently. */
 #ifndef HL_MAGIC
 #define HL_MAGIC 0x324C4856u            /* 'VHL2' */
 #endif
@@ -77,6 +82,8 @@
 #ifdef HL_SECOND
 #define HL_FILE_BYTES(count) (HL_HEADER + (DWORD)(count) * 10u)
 #define HL_FILE_BYTES_ONE_BYTE(count) (HL_HEADER + (DWORD)(count) * 9u)
+#elif defined(HL_BLOB)
+#define HL_FILE_BYTES(count) (HL_HEADER + (DWORD)(count) * (9u + HL_BLOB))
 #else
 #define HL_FILE_BYTES(count) (HL_HEADER + (DWORD)(count) * 9u)
 #endif
@@ -90,6 +97,9 @@
 static unsigned char g_look[HL_MAX];          /* by record: 0 Auto, 1 Young, 2 Old */
 #ifdef HL_SECOND
 static unsigned char g_second[HL_MAX];        /* by record: the includer's second byte */
+#endif
+#ifdef HL_BLOB
+static unsigned char g_blob[HL_MAX][HL_BLOB]; /* by record: the includer's own bytes */
 #endif
 static unsigned int g_look_id[HL_MAX];        /* the identity each look was kept for */
 static unsigned int g_roster[HL_MAX];         /* who held each record at the last look */
@@ -186,11 +196,14 @@ static int hl_valid(const unsigned char *data, DWORD len, void *ctx) {
 
 /* Write the table with the roster it belongs to.  1 when it is on disk (or there was nothing to write over
    another village's file). */
+#ifdef HL_BLOB
+static int g_unsaved;                    /* the last write of the bound table failed: the owner's look tries again */
+#endif
 static int hl_publish(void) {
     static unsigned int ids[HL_MAX];
     char path[MAX_PATH];
     unsigned int header[3];
-#ifdef HL_SECOND
+#if defined(HL_SECOND) || defined(HL_BLOB)
     const void *parts[5];
     DWORD sizes[5];
 #else
@@ -198,6 +211,9 @@ static int hl_publish(void) {
     DWORD sizes[4];
 #endif
     int i, nothing, slots = hl_slots();
+#ifdef HL_BLOB
+    g_unsaved = 1;
+#endif
     if (!g_have_roster || !vv_sidecar_gate_ready(&g_gate, g_slot) || !hl_path(g_slot, path)) {
         return 0;
     }
@@ -213,11 +229,18 @@ static int hl_publish(void) {
     parts[2] = ids;      sizes[2] = (DWORD)slots * sizeof(unsigned int);
     parts[3] = g_look;   sizes[3] = (DWORD)slots;
     if (!vv_foreign_before_write(&g_foreign, path, vv_table_any(g_look, slots), &nothing)) {
+#ifdef HL_BLOB
+        g_unsaved = !nothing;
+#endif
         return nothing;
     }
 #ifdef HL_SECOND
     parts[4] = g_second; sizes[4] = (DWORD)slots;
     return vv_sidecar_publish(&g_gate, path, parts, sizes, 5);
+#elif defined(HL_BLOB)
+    parts[4] = g_blob;   sizes[4] = (DWORD)slots * HL_BLOB;
+    g_unsaved = !vv_sidecar_publish(&g_gate, path, parts, sizes, 5);
+    return !g_unsaved;
 #else
     return vv_sidecar_publish(&g_gate, path, parts, sizes, 4);
 #endif
@@ -246,6 +269,30 @@ static int hl_follow(const unsigned int *stored, const unsigned int *stored_rost
         memcpy(g_second, second_moved, (size_t)slots);
     }
 #endif
+#ifdef HL_BLOB
+    {
+        /* The bytes go wherever the first went.  A value that moved had an identity no other value has
+           (mask_follow.h), so its old place is the one entry with the identity it is kept under now; one that
+           stayed is at its own record. */
+        static unsigned char blob_moved[HL_MAX][HL_BLOB];
+        int i, j;
+        memset(blob_moved, 0, sizeof blob_moved);
+        for (i = 0; i < slots; ++i) {
+            if (moved[i] == 0) {
+                continue;
+            }
+            j = i;
+            if (g_look[i] == 0 || stored[i] != moved_id[i]) {
+                for (j = 0; j < slots && !(g_look[j] != 0 && stored[j] == moved_id[i]); ++j) {
+                }
+            }
+            if (j < slots) {
+                memcpy(blob_moved[i], g_blob[j], HL_BLOB);
+            }
+        }
+        memcpy(g_blob, blob_moved, sizeof g_blob);
+    }
+#endif
     memcpy(g_look, moved, (size_t)slots);
     memcpy(g_look_id, moved_id, (size_t)slots * sizeof(unsigned int));
     return changed;
@@ -264,6 +311,9 @@ static int hl_load(int slot, const unsigned int *live, int *rewrite) {
     memset(g_look_id, 0, sizeof g_look_id);
 #ifdef HL_SECOND
     memset(g_second, 0, sizeof g_second);
+#endif
+#ifdef HL_BLOB
+    memset(g_blob, 0, sizeof g_blob);
 #endif
     g_foreign = 0;
     *rewrite = 0;
@@ -317,6 +367,11 @@ static int hl_load(int slot, const unsigned int *live, int *rewrite) {
 #ifdef HL_SECOND
         g_second[i] = g_look[i] == 0 ? 0
             : magic == HL_MAGIC ? g_file[looks_at + count + (unsigned int)i] : (unsigned char)HL_SECOND_OF(g_look[i]);
+#endif
+#ifdef HL_BLOB
+        if (g_look[i] != 0) {
+            memcpy(g_blob[i], g_file + looks_at + count + (unsigned int)i * HL_BLOB, HL_BLOB);
+        }
 #endif
     }
     /* A 'VHL1' file is written again in this layout, and one read through rename pairs under the names
@@ -415,6 +470,9 @@ static int hl_sync(void) {
     memcpy(g_stable, cur_stable, sizeof cur_stable);
     g_have_roster = 1;
     g_slot = slot;
+#ifdef HL_BLOB
+    g_unsaved = 0;                              /* another table: this file's own */
+#endif
     if (rewrite) {
         hl_publish();
     }

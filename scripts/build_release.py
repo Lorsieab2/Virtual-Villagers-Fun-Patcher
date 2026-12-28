@@ -270,6 +270,9 @@ FILES = [
     # Villagers Have Last Names: one companion for all five games, started by
     # VVFP Startup.dll; no executable bytes.
     "assets/last_names/VVFP Last Names.dll",
+    # Custom Stuff: the player's own names, likes and dislikes (all five games), started from the fourth word.
+    "assets/custom_names/VVFP Custom Names.dll",
+    "assets/custom_likes/VVFP Custom Likes.dll",
     # Number villagers who share a name automatically: a newborn namesake numbered at its birth, one
     # companion for all five games, loaded by the parentage companions; shipped with the parentage rows.
     "assets/number_names/VVFP Number Names.dll",
@@ -410,6 +413,14 @@ FILES = [
     "data/vv5_heathens_keep_masks_feature.json",
     # Fog of Doom Lets Red and Orange Heathens Listen and No Restrictions on Fog of Doom Conversions (New Believers).
     "data/vv5_fog_of_doom_every_heathen_listens_feature.json",
+    # Custom Stuff (scripts/build_custom_stuff_features.py) and its window.
+    "data/vv1_custom_stuff_feature.json",
+    "data/vv2_custom_stuff_feature.json",
+    "data/vv3_custom_stuff_feature.json",
+    "data/vv4_custom_stuff_feature.json",
+    "data/vv5_custom_stuff_feature.json",
+    "src/vv_custom_stuff.py",
+    "src/vv_custom_stuff_window.py",
     # Skin Tones (scripts/build_skin_tones_feature.py).
     "data/vv1_skin_tones_feature.json",
     "data/vv2_skin_tones_feature.json",

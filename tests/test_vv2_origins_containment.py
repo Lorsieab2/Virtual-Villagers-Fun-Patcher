@@ -31,6 +31,8 @@ PUBLIC = {
 }
 REMAINING = {
     "vv2_last_names",
+    # Custom Stuff: companions only, the naming and likes sites at run time, owns no bytes
+    "vv2_custom_stuff",
     # Every Island Event Can Happen: the island event chooser's own conditions, nothing of Origins.
     "vv2_every_island_event_can_happen",
     # the island events' content controls: names in the installed patches' list, no executable byte

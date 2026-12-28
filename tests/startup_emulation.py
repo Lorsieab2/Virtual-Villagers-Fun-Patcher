@@ -68,7 +68,7 @@ CRT_RETURN_SENTINEL = 0x0E000000
 STDCALL = {
     "GetModuleFileNameA": 12, "GetModuleFileNameW": 12, "LoadLibraryA": 4, "LoadLibraryW": 4,
     "LoadLibraryExW": 12, "LoadLibraryExA": 12,
-    "GetModuleHandleA": 4, "GetModuleHandleW": 4, "GetProcAddress": 8, "VirtualProtect": 16,
+    "GetModuleHandleA": 4, "GetModuleHandleW": 4, "GetModuleHandleExA": 12, "GetProcAddress": 8, "VirtualProtect": 16,
     "VirtualQuery": 12, "VirtualAlloc": 16, "FlushInstructionCache": 12, "GetCurrentProcess": 0,
     "lstrcpyA": 8, "lstrlenA": 4, "lstrcmpiA": 8, "lstrcatA": 8, "lstrcpynA": 12, "GetTickCount": 0,
     "DisableThreadLibraryCalls": 4, "GetFileAttributesA": 4, "GetFileAttributesW": 4,
@@ -490,6 +490,15 @@ class StartupMachine:
         elif name == "CloseHandle":
             self.calls.append((name, arg(0)))
             ret(1)
+        elif name == "GetModuleHandleExA":
+            # "VVFP Custom Names.dll" asks whose code an address is (FROM_ADDRESS, count unchanged).
+            if arg(0) != 6:
+                self.error = f"GetModuleHandleExA flags {arg(0):#x} not emulated"
+                mu.emu_stop()
+                return
+            owner = next((m.base for m in self.modules.values() if m.base <= arg(1) < m.base + m.size), 0)
+            mu.mem_write(arg(2), struct.pack("<I", owner))
+            ret(1 if owner else 0)
         elif name == "GetCurrentThreadId":
             ret(0x1234)
         elif name == "GetCurrentProcessId":
