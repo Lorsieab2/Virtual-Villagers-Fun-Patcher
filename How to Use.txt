@@ -937,6 +937,28 @@ founder), Catch up Heathen ages and Repair Saves & Logs read the line and
 leave them out. Heathens already in a village get no Arrived record
 afterwards; the Village History lists them.
 
+CUSTOM STUFF: YOUR OWN NAMES, LIKES AND DISLIKES
+------------------------------------------------
+Tools tab > "Custom Stuff...". Pick the game, then a tab: Names (male and
+female first names), Last Names, or Likes and Dislikes. Names are typed one
+per line; a like or dislike is typed and added with Add. Import... reads a
+.txt file, Check says why an entry is refused, and Save keeps your lists and
+copies them to your patched copies of the game. They are used from the
+game's next start, with no patching again.
+
+Your entries are added to the game's own, which always stay, and every one is
+equally likely for a new villager. Villagers already on your island keep what
+they have. Last names need "Villagers Have Last Names".
+
+Effects: on the Likes and Dislikes tab, select one or more of yours and pick
+an Effect. It is one of that game's own likes or dislikes, and the villager
+then acts exactly as with that one: "racing" with the effect of "running"
+makes a grown villager who likes it run on walks. With "Nothing (purely
+cosmetic)" it is only shown. The text below says what the effect does.
+
+AI Help makes a prompt you can paste into any AI chat; paste its answer back
+into the tab, press Check, then Save.
+
 LAST NAMES: EACH VILLAGER'S OWN RULE
 
 In Repair Saves & Logs, "Give villagers last names" > Choose... > "Each
