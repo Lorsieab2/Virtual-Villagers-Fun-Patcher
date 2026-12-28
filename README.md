@@ -22,6 +22,16 @@ dependency-first selection. API and command-line requests that omit a required
 prerequisite are rejected before any copied game folder or EXE is written.
 
 
+## What's new in v1.35.110
+
+**The launcher can install what is missing.** The patcher and the HD art are otherwise the same as v1.35.109's.
+
+- **No Python on your PC?** `Launch Virtual Villagers Fun Patcher.bat` now says so and asks whether to download and install Python 3.13 for you. Answer **N** and it tells you where to get it yourself. (#1072)
+- **Pillow, offered once:** Pillow is a free add-on that only one thing needs, HD Graphics for villagers with a Skin Tones color. If it is missing, the launcher asks whether to install it. Answer **N** and the patcher opens as usual; it asks again only after a patch that needed it. Nothing is ever installed without your **Y**. (#1072)
+- **Fixed: the command shown for installing Pillow did not work on every PC.** v1.35.109 told you to run `py -m pip install pillow`, which fails where Python came without `py`. (#1072)
+
+**If v1.35.109 works for you, you need not patch your games again**, unless you install Pillow to get villagers with a Skin Tones color in HD.
+
 ## What's new in v1.35.109
 
 **The HD art is in the patcher itself.** One download, nothing else to get and nothing to put in place.
@@ -2937,13 +2947,16 @@ beyond a normal Python install.
 | --- | --- |
 | Windows | The five games are 32-bit Windows executables and the patcher writes Windows PE files. `Launch Virtual Villagers Fun Patcher.bat` is a Windows batch file. |
 | Python 3.10 or newer | Download from [python.org](https://www.python.org/downloads/). During setup keep **tcl/tk and IDLE** ticked, which is the default: the patcher's window is built with `tkinter`. |
-| No extra packages | The patcher uses only the Python standard library. There is nothing to `pip install` (one option can use an add-on: see **The HD art**), and no internet connection is needed to patch. The **Check for updates** link is the one feature that reaches the internet, and it is entirely optional: it just opens the patcher's GitHub page in your browser, and everything else works with no connection at all. |
+| No extra packages | The patcher uses only the Python standard library. There is nothing to `pip install` (one option can use an add-on, which the launcher offers to install: see **The HD art**), and no internet connection is needed to patch. The **Check for updates** link is the one feature that reaches the internet, and it is entirely optional: it just opens the patcher's GitHub page in your browser, and everything else works with no connection at all. |
 | An original game | The free downloads from [ldw.com](https://ldw.com), installed normally. Only those builds are supported. |
 | Free disk space | The patcher copies each game whole rather than editing your original, so each modded copy needs about as much space as the game folder itself: roughly 25-85 MB per game, or about 300 MB for all five. The patcher's own folder takes about 2 GB (the HD art), and a copy with HD Graphics takes 80-250 MB (2x) or 270-870 MB (4x) more. |
 
 The launcher tries `py -3` first and falls back to `python`, so either the
-Python launcher or `python` on your `PATH` will do. If a console window opens
-and reports that Python was not found, install Python and try again.
+Python launcher or `python` on your `PATH` will do. If neither works, it says so
+and asks whether to download and install Python 3.13 for you (with Windows' own
+`winget`). It also offers Pillow once, a free add-on that only HD villagers with
+a **Skin Tones** color need. It installs nothing unless you answer **Y**, and the
+patcher works without Pillow.
 
 Your original game is never modified. Every patch is written into a separate
 `(Game name) - Modded` folder, so you can delete that folder at any time and
@@ -2983,10 +2996,11 @@ ZIPs of v1.35.104 to v1.35.108. You no longer need those ZIPs, or an `assets\hd_
 If the Upscaling tab says "(art missing)" by a choice, the ZIP was not extracted whole: extract it again. A patch with HD
 Graphics chosen (Owner's Defaults chooses 4x) still works without the art: it leaves HD Graphics off for that game --
 the game shows its own picture, with the AI 4K Filter if it is ticked -- and says so when it is done. The patcher never
-downloads anything by itself.
+downloads anything by itself; only the launcher can install Python or Pillow, and only when you answer **Y**.
 
-One thing needs an add-on: villagers with a **Skin Tones** color are drawn in HD only when Python has Pillow (free). To
-get it, run `py -m pip install pillow` once and patch again. Without it those villagers are drawn with the game's own
+One thing needs an add-on: villagers with a **Skin Tones** color are drawn in HD only when Python has Pillow (free). The
+launcher offers to install it: answer **Y**, then patch again. (To install it yourself, run
+`python -m pip install pillow`, or `py -3 -m pip install pillow` if your PC has `py`.) Without it those villagers are drawn with the game's own
 art, everything else is in HD, and the patcher says so when it is done.
 
 While the patcher is working -- loading its patches at startup, validating, dry

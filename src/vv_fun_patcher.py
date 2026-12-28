@@ -12183,6 +12183,9 @@ SHARP_PICTURE_HD_ART = ROOT / "assets" / "hd_art"
 SHARP_PICTURE_HD_PATCHER_ART = {"vv1": {
     "vvfp/vvfp_grey_male_heads.png": ROOT / "assets" / "vv1_grey_hair" / "vvfp_grey_male_heads.png",
     "vvfp/vvfp_grey_female_heads.png": ROOT / "assets" / "vv1_grey_hair" / "vvfp_grey_female_heads.png"}}
+# The player's No to the launcher's offer of Pillow (the .bat writes it and does not ask while it is there).  A patch that
+# needed Pillow removes it, so the launcher offers it again.
+NO_PILLOW_PROMPT = ROOT / "patcher_no_pillow_prompt.txt"
 _sharp_picture_hd = {game: SHARP_PICTURE_HD_DEFAULT for game in SHARP_PICTURE_GAMES}
 
 
@@ -12307,10 +12310,15 @@ def _copy_sharp_picture_hd_art(files_folder: Path, game_id: str, game_folder: Pa
             f"of the patcher, so the game shows its own art for those. Extract the patcher's whole ZIP again and patch "
             f"again. The first: {done['damaged'][0]}")
     if done["derived_need_pillow"]:
+        try:
+            NO_PILLOW_PROMPT.unlink(missing_ok=True)
+        except OSError:
+            pass                                      # the launcher does not ask again; How to Use has the command
         PATCH_WARNINGS.append(
             f"HD Graphics {hd}x ({title}): villagers with a Skin Tones color are drawn with the game's own art, and "
-            f"everything else in HD. Making their HD art needs Pillow, a free add-on for Python: to get it, run "
-            f"\"py -m pip install pillow\" once, then patch again.")
+            f"everything else in HD. Making their HD art needs Pillow, a free add-on for Python. To get it, close the "
+            f"patcher, open it again with \"Launch Virtual Villagers Fun Patcher.bat\", answer Y when it offers to install "
+            f"Pillow, and patch again.")
 
 
 def _write_sharp_picture_choice(output_folder: Path, fun_patches: list[FunPatch]) -> None:
