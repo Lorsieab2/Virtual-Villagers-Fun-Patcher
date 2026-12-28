@@ -54,7 +54,7 @@ import vv_log_tools as tools
 import vv_long_paths as lp
 import vv_save_backup
 import vv_save_layout as layout
-from vv_game_text import GAME_TEXT  # the games' bytes: Windows-1252, every byte kept
+from vv_game_text import GAME_TEXT, game_char  # the games' bytes: Windows-1252, every byte kept
 
 BACKUP_LABEL = "(before last names)"
 FNV_BASIS, FNV_PRIME = 2166136261, 16777619
@@ -500,11 +500,14 @@ NUMERAL = re.compile(r"^[IVXLCDM]+$")
 
 
 def storable(name: str) -> bool:
-    """A name the games keep and show safely: printable ASCII or a Latin-1 letter or sign the game's
-    own text box accepts (Élodie; Codex, #566) -- never a control byte, and never '%', which an
+    """A name the games keep and show safely: printable ASCII or a Windows-1252 letter or sign, one byte
+    each (Élodie, Codex, #566; Šime, Codex, #1070) -- never a control byte, and never '%', which an
     unpatched game reads as a formatting instruction (Fix Vanilla Bugs).  The Last Names companion's
-    own rule (native/vvfp_last_names: 0x80-0x9F refused) is kept, so the two sides agree."""
-    return all((0x20 <= ord(ch) < 0x7F or 0xA0 <= ord(ch) <= 0xFF) and ch != "%" for ch in name)
+    own rule (native/vvfp_last_names utf8_of), so the two sides agree."""
+    return all(ord(ch) >= 0x20 and not 0x7F <= ord(ch) < 0xA0 and game_char(ch) is not None and ch != "%"
+               for ch in name)
+
+
 # In a `known` set: a name (without its numeral) whose words are all one first name -- the owner,
 # 2026-10-07, for a two-word name whose second word is no known last name: "Ask per villager".
 WHOLE = "\0whole\t"
@@ -1299,8 +1302,8 @@ def name_problem(game: int, name: str, last: str) -> str | None:
     """Why `name` + " " + `last` cannot be given, or None."""
     if not last:
         return "No last name."
-    if any(not (0x20 < ord(ch) < 0x7F) for ch in last):
-        return "A last name is one word of printable letters, no spaces or accents."
+    if not storable(last) or " " in last or "\xa0" in last:
+        return "A last name is one word of letters the game can hold: no spaces, no % and no letters outside Windows-1252."
     if len(name) + 1 + len(last) > ROOM[game]:
         return f"{name} {last} is longer than the game's {ROOM[game]} characters."
     return None

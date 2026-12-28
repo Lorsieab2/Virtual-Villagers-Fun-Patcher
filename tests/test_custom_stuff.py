@@ -121,6 +121,13 @@ class TheLists(unittest.TestCase):
             self.assertEqual(vv_last_names.last_name_list(2)[50:], ("Kealoha",))
             self.assertTrue(vv_last_names.has_last_name(2, "Ago Kealoha"))
             self.assertEqual(vv_last_names.guessed_last_name(2, "Ago Kealoha"), "", "nothing to ask the player")
+            # Every last name the window keeps, Repair can give.  (Codex, #1070)
+            cs.write_library(2, "last", "Zoë\nŠime\nD’Arcy\nO'Hana\nMa-Lo\nÿ\n=\n!\n")
+            own = vv_last_names.last_name_list(2)[50:]
+            self.assertEqual(len(own), 8)
+            for last in own:
+                self.assertIsNone(vv_last_names.name_problem(2, "Ago", last), last)
+                self.assertTrue(vv_last_names.storable(last), last)
 
 
 class TheRows(unittest.TestCase):

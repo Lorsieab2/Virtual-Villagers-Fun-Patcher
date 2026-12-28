@@ -322,8 +322,13 @@ class GiveLastNames(unittest.TestCase):
         people = {v.name: v for v in ln.living(self.folder, 3, 1)}
         with self.assertRaises(ln.LastNamesError):
             ln.plan(self.folder, 3, 1, {people["Ago"].identity: "Abcdefghijklmnopqrstuvwxyz"})
-        self.assertEqual(ln.name_problem(3, "Ago", "Two words"), "A last name is one word of printable "
-                                                                 "letters, no spaces or accents.")
+        self.assertEqual(ln.name_problem(3, "Ago", "Two words"), "A last name is one word of letters the "
+                                                                 "game can hold: no spaces, no % and no letters "
+                                                                 "outside Windows-1252.")
+        for last in ("Zoë", "Šime", "D’Arcy"):        # Custom Stuff takes them, so Repair does (Codex, #1070)
+            self.assertIsNone(ln.name_problem(3, "Ago", last), last)
+        for last in ("", "50%", "Two\xa0words", "Αλφα", "a\x81", "a\x07"):
+            self.assertIsNotNone(ln.name_problem(3, "Ago", last), last)
 
     def test_a_backup_comes_first(self):
         result = ln.give_last_names(self.folder, 3, 1, self.chosen(), NoGame(), NOW)
