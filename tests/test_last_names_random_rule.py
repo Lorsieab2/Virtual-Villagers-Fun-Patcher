@@ -337,7 +337,7 @@ INVALID = 0xFFFFFFFF
 ARGS = {b"VirtualQuery": 12, b"VirtualAlloc": 16, b"VirtualProtect": 16, b"VirtualFree": 12,
         b"FlushInstructionCache": 12, b"GetCurrentProcess": 0, b"SHGetSpecialFolderPathA": 16,
         b"GetModuleFileNameA": 12, b"CreateFileA": 28, b"ReadFile": 20, b"CloseHandle": 4,
-        b"MultiByteToWideChar": 24, b"QueryPerformanceCounter": 4, b"GetTickCount": 0,
+        b"GetModuleHandleA": 4, b"MultiByteToWideChar": 24, b"QueryPerformanceCounter": 4, b"GetTickCount": 0,
         b"GetCurrentProcessId": 0, b"GetCurrentThreadId": 0, b"FlsGetValue": 4, b"TlsGetValue": 4,
         b"GetLastError": 0, b"SetLastError": 4, b"EnterCriticalSection": 4, b"LeaveCriticalSection": 4}
 
@@ -457,6 +457,10 @@ class Birth:
             mu.mem_write(arg(3), struct.pack("<I", len(data)))
             ret(1)
         elif name in (b"MultiByteToWideChar", b"GetLastError"):
+            ret(0)
+        elif name == b"GetModuleHandleA":                   # "VVFP Custom Names.dll" is not in this build
+            if self._text(arg(0)) != "VVFP Custom Names.dll":
+                raise AssertionError(f"the companion asked for {self._text(arg(0))!r}")
             ret(0)
         elif name == b"QueryPerformanceCounter":
             mu.mem_write(arg(0), struct.pack("<Q", self.counter))

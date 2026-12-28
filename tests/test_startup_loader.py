@@ -261,7 +261,7 @@ def loaded_at_winmain(shipped) -> set[str]:
     and the save root companion when its choice file is there (save_folder_started).
     The third word's companions are started by VVFP More Companions.dll from the number the patcher
     writes into "VVFP More Companions.txt" at publish (folder_files): only when it is there."""
-    third = set(vfp.STARTUP_LOADER_COMPANIONS_3)
+    third = {*vfp.STARTUP_LOADER_COMPANIONS_3, *vfp.STARTUP_LOADER_COMPANIONS_4}      # and the fourth, its second line
     first = started(shipped) - third
     if vfp.MORE_COMPANIONS_DLL in first:
         first |= started(shipped) & third
@@ -375,9 +375,10 @@ class StartupLoaderPlacement(unittest.TestCase):
                 mask = vfp._startup_loader_mask(game, features)
                 mask_2 = vfp._startup_loader_mask_2(features)
                 mask_3 = vfp._startup_loader_mask_3(features)
-                # all but the loader, in the three words; bit 30 is the tech-point setting, not a companion
+                mask_4 = vfp._startup_loader_mask_4(features)
+                # all but the loader, in the four words; bit 30 is the tech-point setting, not a companion
                 self.assertEqual(bin(mask & ~vfp.STARTUP_LOADER_STORY_CHARGES).count("1") + bin(mask_2).count("1")
-                                 + bin(mask_3).count("1"), len(started(shipped)) - 1)
+                                 + bin(mask_3).count("1") + bin(mask_4).count("1"), len(started(shipped)) - 1)
                 # Check logs automatically is on by default: bit 31 rides with the companion bits.
                 block = vfp._startup_loader_block(va, int(game[2]), mask | vfp.STARTUP_LOADER_CHECK_LOGS,
                                                   slots[b"GetModuleHandleA"], slots[b"GetProcAddress"],
@@ -392,7 +393,7 @@ class StartupLoaderPlacement(unittest.TestCase):
         # save root companion.  It has no companion bit in any word; the loader starts it, before every other
         # companion, only when "VVFP Save Folder.txt" is beside it.
         for words in (vfp.STARTUP_LOADER_COMPANIONS, vfp.STARTUP_LOADER_COMPANIONS_2,
-                      vfp.STARTUP_LOADER_COMPANIONS_3):
+                      vfp.STARTUP_LOADER_COMPANIONS_3, vfp.STARTUP_LOADER_COMPANIONS_4):
             self.assertNotIn(vfp.SAVE_FOLDER_DLL, words)
         loader = (ROOT / "native" / "vvfp_startup" / "vvfp_startup.c").read_text(encoding="utf-8")
         self.assertIn(f'SAVE_FOLDER[] = "{vfp.SAVE_FOLDER_DLL}"', loader)
@@ -462,6 +463,7 @@ class StartupLoaderPlacement(unittest.TestCase):
         source += (ROOT / "native" / "shared" / "startup_companions.h").read_text(encoding="utf-8")
         source += (ROOT / "native" / "shared" / "startup_companions_2.h").read_text(encoding="utf-8")
         source += (ROOT / "native" / "shared" / "startup_companions_3.h").read_text(encoding="utf-8")
+        source += (ROOT / "native" / "shared" / "startup_companions_4.h").read_text(encoding="utf-8")
         named = set(re.findall(r'"(VVFP [^"]+\.dll)"', source))
         shipped = {str(item["destination"]) for p in vfp.load_fun_patches()
                    for item in p.raw.get("companion_files", [])
