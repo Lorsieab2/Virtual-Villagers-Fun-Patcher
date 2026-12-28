@@ -2,6 +2,8 @@
 setlocal
 cd /d "%~dp0"
 set "NO_PILLOW=patcher_no_pillow_prompt.txt"
+rem What this launcher installed, for "Uninstall Python and Pillow.bat".
+set "INSTALLED=%LocalAppData%\Virtual Villagers Fun Patcher"
 rem The Python install manager's "py" and "python" would download a Python by themselves, without asking.
 set "PYTHON_MANAGER_AUTOMATIC_INSTALL=false"
 
@@ -18,7 +20,17 @@ choice /C YN /N /M "Download and install Python 3.13 now? [Y/N] "
 if errorlevel 2 goto python_by_hand
 if not errorlevel 1 goto python_by_hand
 echo.
+rem One that is already there (without tkinter, say) is not this launcher's to remove later.
+set "HAD_PYTHON=1"
+call winget list --id Python.Python.3.13 --exact --source winget >nul 2>nul
+if errorlevel 1 set "HAD_PYTHON="
 call winget install --id Python.Python.3.13 --exact --source winget --scope user
+if errorlevel 1 goto python_installed
+if defined HAD_PYTHON goto python_installed
+if not exist "%INSTALLED%\" mkdir "%INSTALLED%"
+echo Python.Python.3.13> "%INSTALLED%\python.txt"
+echo To remove it later, open "Uninstall Python and Pillow.bat".
+:python_installed
 call :find_python
 if defined PY goto have_python
 echo.
@@ -47,7 +59,13 @@ if errorlevel 2 goto no_pillow
 if not errorlevel 1 goto start
 echo.
 call %PY% -m pip install pillow
-if not errorlevel 1 goto start
+if errorlevel 1 goto pillow_failed
+if not exist "%INSTALLED%\" mkdir "%INSTALLED%"
+call %PY% -c "import os, sys; open(os.path.join(os.environ['INSTALLED'], 'pillow.txt'), 'w', encoding='utf-8').write(sys.executable)"
+echo To remove it later, open "Uninstall Python and Pillow.bat".
+goto start
+
+:pillow_failed
 echo.
 echo Pillow could not be installed. The patcher opens without it, and asks again
 echo next time.

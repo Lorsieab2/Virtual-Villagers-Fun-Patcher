@@ -28,6 +28,7 @@ prerequisite are rejected before any copied game folder or EXE is written.
 
 - **No Python on your PC?** `Launch Virtual Villagers Fun Patcher.bat` now says so and asks whether to download and install Python 3.13 for you. Answer **N** and it tells you where to get it yourself. (#1072)
 - **Pillow, offered once:** Pillow is a free add-on that only one thing needs, HD Graphics for villagers with a Skin Tones color. If it is missing, the launcher asks whether to install it. Answer **N** and the patcher opens as usual; it asks again only after a patch that needed it. Nothing is ever installed without your **Y**. (#1072)
+- **Changed your mind?** (optional): `Uninstall Python and Pillow.bat`, new in the patcher's folder, removes what the launcher installed, asking about each. It never removes a Python or Pillow that the launcher did not install. (#1072)
 - **Fixed: the command shown for installing Pillow did not work on every PC.** v1.35.109 told you to run `py -m pip install pillow`, which fails where Python came without `py`. (#1072)
 
 **If v1.35.109 works for you, you need not patch your games again**, unless you install Pillow to get villagers with a Skin Tones color in HD.
@@ -2957,6 +2958,11 @@ and asks whether to download and install Python 3.13 for you (with Windows' own
 `winget`). It also offers Pillow once, a free add-on that only HD villagers with
 a **Skin Tones** color need. It installs nothing unless you answer **Y**, and the
 patcher works without Pillow.
+
+To remove them later (optional), double-click `Uninstall Python and Pillow.bat`.
+It asks about each, and removes only what the launcher installed, never a Python
+or Pillow you already had. Other programs may use the same Python: keep it if so.
+Your patched games keep working without either.
 
 Your original game is never modified. Every patch is written into a separate
 `(Game name) - Modded` folder, so you can delete that folder at any time and

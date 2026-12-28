@@ -783,6 +783,11 @@ The patcher needs Python 3.10 or newer (free). If your PC does not have it,
 "Launch Virtual Villagers Fun Patcher.bat" says so and asks whether to
 download and install it. It installs nothing unless you answer Y.
 
+To remove Python and Pillow later (optional), double-click
+"Uninstall Python and Pillow.bat". It asks about each, and removes only what
+the launcher installed. Other programs may use the same Python: keep it if so.
+Your patched games keep working without either.
+
 SHARP FULL SCREEN PICTURE (AI 4K FILTER) AND THE UPSCALING TAB (ALL FIVE GAMES)
 
 Off by default; Owner's Defaults ticks it in every game with the AI 4K

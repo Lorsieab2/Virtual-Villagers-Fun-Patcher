@@ -16,6 +16,7 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 BAT = "Launch Virtual Villagers Fun Patcher.bat"
+UNINSTALL = "Uninstall Python and Pillow.bat"
 DECLINED = "patcher_no_pillow_prompt.txt"
 
 
@@ -31,6 +32,7 @@ class LauncherTests(unittest.TestCase):
         self.assertEqual(bat.count(b"%ProgramFiles%"), 1)     # Windows sets this one itself, whatever the env below says
         (self.folder / BAT).write_bytes(bat.replace(b"%ProgramFiles%", b"%TEST_PROGRAM_FILES%"))
         (self.folder / "src" / "vv_fun_patcher_gui.py").write_text("print('WINDOW OPENED')\n", encoding="ascii")
+        shutil.copyfile(ROOT / UNINSTALL, self.folder / UNINSTALL)
         self.bin, self.site, self.local = self.base / "bin", self.base / "site", self.base / "local"
         for path in (self.bin, self.site / "pip", self.local):
             path.mkdir(parents=True)
@@ -44,19 +46,26 @@ class LauncherTests(unittest.TestCase):
     def pillow(self, there: bool) -> None:
         (self.site / "PIL.py").write_text("" if there else "raise ImportError('no Pillow')\n", encoding="ascii")
 
-    def run_bat(self, answers: str, python: bool = True) -> str:
+    def run_bat(self, answers: str, python: bool = True, bat: str = BAT) -> str:
         system = Path(os.environ["SystemRoot"]) / "System32"
         paths = [str(self.bin)] + ([str(Path(sys.base_prefix))] if python else []) + [str(system)]
         env = {k: v for k, v in os.environ.items() if k.upper() not in ("PATH", "PYTHONPATH", "LOCALAPPDATA", "PYTHONHOME")}
         env.update(PATH=";".join(paths), PYTHONPATH=str(self.site), LOCALAPPDATA=str(self.local),
                    TEST_PROGRAM_FILES=str(self.base / "Program Files"))
-        done = subprocess.run(f'"{system / "cmd.exe"}" /d /s /c ""{self.folder / BAT}""', cwd=self.folder, env=env, input=answers,
-                              capture_output=True, text=True, timeout=60)
+        done = subprocess.run(f'"{system / "cmd.exe"}" /d /s /c ""{self.folder / bat}""', cwd=self.folder, env=env, input=answers,
+                              capture_output=True, text=True, errors="replace", timeout=60)
         self.code = done.returncode
         return done.stdout + done.stderr
 
-    def winget(self, body: str = "") -> None:
-        (self.bin / "winget.cmd").write_text(f"@echo WINGET %*\r\n{body}\r\n", encoding="ascii")
+    def winget(self, body: str = "", has_python: bool = False, fails: bool = False) -> None:
+        """A stand-in: `list` finds Python 3.13 or not; anything else is named, does `body`, and works or fails."""
+        (self.bin / "winget.cmd").write_text(
+            f"@if \"%1\"==\"list\" exit /b {0 if has_python else 20}\r\n@echo WINGET %*\r\n{body}\r\n@exit /b {int(fails)}\r\n",
+            encoding="ascii")
+
+    @property
+    def record(self) -> Path:
+        return self.local / "Virtual Villagers Fun Patcher"
 
     def test_everything_there_asks_nothing(self) -> None:
         self.pillow(True)
@@ -145,6 +154,115 @@ class LauncherTests(unittest.TestCase):
         (self.bin / "python.bat").write_text("@echo Python was not found\r\n@exit /b 9009\r\n", encoding="ascii")
         out = self.run_bat("\n", python=False)
         self.assertNotIn("WINDOW OPENED", out)
+
+    # "Uninstall Python and Pillow.bat"
+
+    def installed(self, python: bool = True, pillow: bool = True) -> None:
+        self.record.mkdir(parents=True, exist_ok=True)
+        if python:
+            (self.record / "python.txt").write_text("Python.Python.3.13", encoding="ascii")
+        if pillow:
+            (self.record / "pillow.txt").write_text(str(Path(sys.base_prefix) / "python.exe"), encoding="utf-8")
+
+    def test_the_launcher_records_what_it_installed(self) -> None:
+        self.pillow(False)
+        self.assertIn(UNINSTALL, self.run_bat("Y"))
+        exe = Path((self.record / "pillow.txt").read_text(encoding="utf-8"))
+        self.assertTrue(exe.samefile(Path(sys.base_prefix) / "python.exe"))
+        self.assertFalse((self.record / "python.txt").exists())
+        self.winget()
+        self.run_bat("Y\n", python=False)
+        self.assertTrue((self.record / "python.txt").is_file())
+
+    def test_the_launcher_records_nothing_it_did_not_install(self) -> None:
+        self.pillow(False)
+        self.run_bat("N")
+        (self.folder / DECLINED).unlink()
+        self.pip("sys.exit(1)")
+        self.run_bat("Y\n")
+        for more in ({"has_python": True}, {"fails": True}):
+            self.winget(**more)
+            self.run_bat("Y\n", python=False)
+        self.assertFalse(self.record.exists())
+
+    def test_uninstall_with_nothing_installed_asks_nothing_and_removes_nothing(self) -> None:
+        self.winget(has_python=True)
+        out = self.run_bat("\n", bat=UNINSTALL)
+        self.assertIn("nothing to remove", out)
+        for never in ("[Y/N]", "WINGET", "PIP"):
+            self.assertNotIn(never, out)
+
+    def test_uninstall_yes_to_both(self) -> None:
+        self.installed()
+        self.winget()
+        out = self.answers("Y", "Y")
+        self.assertIn("PIP uninstall --yes pillow", out)
+        self.assertIn("WINGET uninstall --id Python.Python.3.13 --exact --source winget", out)
+        self.assertLess(out.index("PIP"), out.index("WINGET"))
+        self.assertFalse(self.record.exists())
+
+    def test_uninstall_no_to_both_keeps_both(self) -> None:
+        self.installed()
+        self.winget()
+        out = self.answers("N", "N")
+        self.assertEqual(out.count("[Y/N]"), 2)
+        self.assertNotIn("PIP", out)
+        self.assertNotIn("WINGET", out)
+        self.assertEqual(len(list(self.record.iterdir())), 2)
+
+    def test_uninstall_only_pillow_never_offers_a_python_that_was_there(self) -> None:
+        self.installed(python=False)
+        self.winget(has_python=True)
+        out = self.answers("Y")
+        self.assertIn("PIP uninstall", out)
+        self.assertNotIn("Uninstall Python 3.13", out)
+        self.assertNotIn("WINGET", out)
+
+    def test_uninstall_python_takes_pillow_first(self) -> None:
+        self.installed()
+        self.winget()
+        out = self.answers("N", "Y")
+        self.assertLess(out.index("PIP uninstall"), out.index("WINGET uninstall"))
+        self.assertFalse(self.record.exists())
+
+    def test_uninstall_that_fails_says_so_and_can_be_tried_again(self) -> None:
+        self.installed()
+        self.winget(fails=True)
+        self.pip("sys.exit(1)")
+        out = self.answers("Y", "Y")
+        self.assertIn("Pillow could not be removed", out)
+        self.assertIn("Python could not be removed", out)
+        self.assertEqual(len(list(self.record.iterdir())), 2)
+
+    def test_uninstall_finds_a_python_in_a_folder_with_accents(self) -> None:
+        there = self.local / "Zo\u00eb \u6751" / "Python313"
+        venv.create(self.base / "made", with_pip=False, symlinks=False)
+        shutil.copytree(self.base / "made" / "Scripts", there)
+        shutil.copy(self.base / "made" / "pyvenv.cfg", there)
+        self.record.mkdir()
+        (self.record / "pillow.txt").write_text(str(there / "python.exe"), encoding="utf-8")
+        self.assertIn("PIP uninstall --yes pillow", self.answers("Y"))
+
+    def test_uninstall_when_that_python_is_gone(self) -> None:
+        self.installed(python=False)
+        (self.record / "pillow.txt").write_text(str(self.base / "gone" / "python.exe"), encoding="utf-8")
+        out = self.run_bat("\n", bat=UNINSTALL)
+        self.assertNotIn("[Y/N]", out)
+        self.assertFalse(self.record.exists())
+
+    def answers(self, *keys: str) -> str:
+        """The uninstaller with these answers.  choice.exe drops what else is waiting in a pipe, so a stand-in answers."""
+        for n, key in enumerate(keys, 1):
+            (self.bin / f"answer{n}.txt").write_text(key, encoding="ascii")
+        (self.bin / "choice.py").write_text(
+            "import sys\nfrom pathlib import Path\nprint(sys.argv[-1])\n"
+            "f = sorted(Path(__file__).parent.glob('answer*.txt'))[0]\nkey = f.read_text()\nf.unlink()\n"
+            "sys.exit('YN'.index(key) + 1)\n", encoding="ascii")
+        original = (self.folder / UNINSTALL).read_text(encoding="ascii")
+        self.assertEqual(original.count("\nchoice "), 2)
+        call = f'\ncall "{Path(sys.base_prefix) / "python.exe"}" "{self.bin / "choice.py"}" '
+        (self.folder / UNINSTALL).write_text(original.replace("\nchoice ", call), encoding="ascii")
+        return self.run_bat("\n", bat=UNINSTALL)
 
 
 class PillowMessageTests(unittest.TestCase):
