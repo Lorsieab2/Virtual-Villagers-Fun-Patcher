@@ -157,6 +157,22 @@ def numbering(village: gen.Village, alike: dict[tuple, int] | None = None,
     return out
 
 
+def _brought_back(folder: Path, game: int, slot: int, blocks: list) -> Counter:
+    """How many times the records say each villager came back: Revive's "Arrived" record (How: Returned from the
+    dead), and the Golden Child's "Returned to life" (Repair Saves & Logs, A New Home)."""
+    import vv_golden_child_revive
+    import vv_log_additions as additions
+    import vv_log_retro_records as retro
+    back = Counter(b.identity for b in blocks if b.heading.startswith("Arrived") and b.value("How") == retro.RETURNED)
+    if game == vv_golden_child_revive.GAME:
+        villages = additions.current_villages(folder, game, slot)
+        for path in additions.tools.load_checker().log_files(folder):
+            if "Deaths Log" in path.name:
+                back.update(b.identity for b in additions.blocks(path)
+                            if b.heading.strip() == vv_golden_child_revive.HEADING and b.of(slot, game, villages))
+    return back
+
+
 def evidence(folder: Path, game: int, slot: int) -> tuple[dict[tuple, int], set[str], set[tuple], set[str]]:
     """What the family tree's reading merges or drops: each name, head and body more than one
     villager has -- in the save, living or a body, and in the Death and Disappeared records -- the
@@ -166,18 +182,14 @@ def evidence(folder: Path, game: int, slot: int) -> tuple[dict[tuple, int], set[
     everyone = ln.living(folder, game, slot, bodies=True)
     alive = {v.at for v in ln.living(folder, game, slot)}
     counts = Counter(v.identity for v in everyone)
-    oldest = {v.identity: v.age for v in sorted((v for v in everyone if v.at in alive and v.age is not None),
-                                                key=lambda v: v.age)}
     blocks = additions.person_blocks(folder, slot, game)
-    for b in blocks:
-        if not b.heading.startswith(("Death", "Disappeared")) or None in b.identity[1:]:
-            continue
-        # Living now at that age or past it: they were brought back (Revive), one villager, not two.
-        age = b.int_value("Age at death")
-        if age is None:
-            age = b.int_value("Age")
-        if age is None or oldest.get(b.identity, -1) < age:
-            counts[b.identity] += 1
+    gone = Counter(b.identity for b in blocks if b.heading.startswith(("Death", "Disappeared"))
+                   and None not in b.identity[1:])
+    # One brought back is one villager, not two: each record that says so takes away one of their deaths.  Never
+    # told by ages: a living namesake older than the dead one is no proof (Codex, #1074), and Revive brings its
+    # villager back at five years old.
+    gone -= _brought_back(folder, game, slot, blocks)
+    counts.update(gone)
     nameless = {b.identity[0] for b in blocks
                 if b.identity[0] and (b.identity[1] is None or b.identity[2] is None)}
     taken = set()

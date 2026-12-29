@@ -156,6 +156,16 @@ class InTheSaveAndTheLogs(unittest.TestCase):
         with self.assertRaises(nn.NothingToNumber):
             nn.number_names(self.folder, 3, 1, processes=NoGame(), now=NOW)
 
+    def test_a_living_namesake_older_than_the_dead_one_is_no_proof_of_a_return(self):
+        # Codex, #1074: 1600 and 500 living, a third dead at 1400: three villagers, so none is numbered.
+        self.write(aged(entry("Goby Kalama", 0, 7, 5, 6), 1600), aged(entry("Goby Kalama", 0, 7, 5, 6), 500))
+        self._log("Deaths/Virtual Villagers 3 Deaths Log 1.txt",
+                  "Village: Tribe (Save 1)\nDeath 1\n  Name: Goby Kalama\n  Age at death: 1400\n"
+                  "  Head: 5\n  Body: 6\n\n")
+        want = nn.pending(self.folder, 3, 1)
+        self.assertEqual(want.ordered, {})
+        self.assertTrue(any("not all of them are in the save" in n for n in want.notes))
+
     def test_a_second_repair_changes_nothing(self):
         # Twins, aged namesakes, another pair, and an Island Events line naming a Gata Sirikit II without
         # looks (the Repair audit's oscillation).

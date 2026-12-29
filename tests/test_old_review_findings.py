@@ -170,11 +170,30 @@ class TheTreesNumbersAreTheSaves(fixture.GiveLastNames):
             self.assertEqual(nn.pending(self.folder, 3, 1, order).renames[("Lani", 5, 6)], number)
 
     def test_a_villager_brought_back_is_counted_once(self):
-        died = self.deaths.read_bytes()
-        for age, count in ((380, {}), (900, {("Ago", 5, 6): 2})):       # the living Ago is 600
+        # Told by the record of their return, never by ages (Codex, #1074): the living Ago is 600.
+        died, born = self.deaths.read_bytes(), self.births.read_bytes()
+        back = (b"Village: Tribe (Save 1)\r\nArrived 9\r\n  Name: Ago\r\n  Age at arrival: 100\r\n"
+                b"  How: Returned from the dead\r\n  Head: 5\r\n  Body: 6\r\n\r\n")
+        for age in (380, 900):
             self.deaths.write_bytes(died.replace(b"Age at death: 1400", b"Age at death: %d" % age)
                                     .replace(b"Head: 1\r\n  Body: 1", b"Head: 5\r\n  Body: 6"))
-            self.assertEqual(nn.evidence(self.folder, 3, 1)[0], count, age)
+            for record, count in ((b"", {("Ago", 5, 6): 2}), (back, {}),
+                                  (back.replace(b"Returned from the dead", b"Founder"), {("Ago", 5, 6): 2}),
+                                  (back.replace(b"Body: 6", b"Body: 7"), {("Ago", 5, 6): 2})):
+                self.births.write_bytes(born + record)
+                self.assertEqual(nn.evidence(self.folder, 3, 1)[0], count, (age, record))
+
+    def test_the_golden_child_brought_back_is_counted_once(self):
+        import vv_golden_child_revive as golden
+        import vv_log_additions as additions
+        path = self.folder / "Virtual Villagers 1 Deaths Log 1.txt"
+        path.write_bytes(b"Village: Tribe (Save 1)\r\nReturned to life\r\n  Name: Gold\r\n  Head: 3\r\n  Body: 4\r\n")
+        with mock.patch.object(additions.tools, "load_checker",
+                               return_value=mock.Mock(log_files=lambda _folder: [path])), \
+                mock.patch.object(additions, "current_villages", return_value={"Village: Tribe (Save 1)"}):
+            self.assertEqual(golden.HEADING, "Returned to life")
+            self.assertEqual(nn._brought_back(self.folder, 1, 1, []), {("Gold", 3, 4): 1})
+            self.assertEqual(nn._brought_back(self.folder, 3, 1, []), {})
 
     def test_another_games_roster_takes_no_numbers(self):
         for first, mine in (("VVFP VILLAGE STATISTICS v1 game=3", True), ("VVFP VILLAGE STATISTICS v1 game=4", False)):
