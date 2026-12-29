@@ -209,7 +209,12 @@ class GameMechanicsPageTests(unittest.TestCase):
         sys.path.insert(0, str(ROOT / "tests"))
         import test_game_mechanics_counts as pages
         page = pages.Page(self, game)
-        page.save(pages.fixture(pages.SAVES[game]))
+        data = bytearray(pages.fixture(pages.SAVES[game]))
+        if game == 5:
+            # The saved village has no granary yet (project 2), and nobody farms before it: shown with it made.
+            import vv_game_mechanics_vv5 as vv5
+            struct.pack_into("<i", data, vv5.PROJECTS + 8 * 2, vv5.PUZZLE_THRESHOLDS[2])
+        page.save(bytes(data))
         return page.facts([_row(f"vv{game}")] if with_row else [])
 
     def test_the_page_says_stock_then_patched_and_farmers_use_the_flat_amount(self):
