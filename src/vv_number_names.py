@@ -353,24 +353,32 @@ def record_used(folder: Path, game: int, slot: int,
     return True
 
 
-def _unrecorded(village: gen.Village, bodies: set[tuple]) -> list[tuple]:
-    """The dead lying in the save that no record names: namesakes all the same."""
+def _unrecorded(village: gen.Village, folder: Path, full=lambda key: key) -> list[tuple]:
+    """The dead lying in the save that no record names, with the age and sex the save keeps: namesakes all the
+    same.  `full`: the key the village's own people are read by."""
     known = {p.key for p in village.people.values()}
-    return sorted(key for key in bodies if key[0] and key not in known)
+    alive = {v.at for v in ln.living(folder, village.game, village.slot)}
+    found = {}
+    for v in ln.living(folder, village.game, village.slot, bodies=True):
+        key = full(v.identity)
+        if v.at not in alive and key[0] and key not in known:
+            found.setdefault(key, (*key, v.age, v.sex))
+    return [found[key] for key in sorted(found)]
 
 
 def count_namesakes(village: gen.Village, folder: Path) -> None:
     """Give a village read for the Family Tree or the Matchmaker what numbering in the save counts by, so both
     number a villager alike (gen.tree_names).  A file that cannot be read: numbered by the village alone."""
+    def full(key: tuple) -> tuple:          # the tree shows a name the Details screen cut by the full one
+        return (village.full_names.get(key, key[0]), *key[1:])
     try:
         alike, nameless, bodies, taken = evidence(folder, village.game, village.slot)
         used = read_used(folder, village.game, village.slot)
+        lying = _unrecorded(village, folder, full)
     except (ln.LastNamesError, gen.GenealogyError, struct.error, ValueError, OSError):
         return
-    def full(key: tuple) -> tuple:          # the tree shows a name the Details screen cut by the full one
-        return (village.full_names.get(key, key[0]), *key[1:])
     bodies = {full(k) for k in bodies}
-    village.unrecorded_bodies = _unrecorded(village, bodies)
+    village.unrecorded_bodies = lying
     everyone = village.with_bodies()
     unsure, lookless, in_block, weight = _counted(everyone, {full(k): n for k, n in alike.items()}, bodies)
     village.number_args = {
@@ -385,7 +393,7 @@ def pending(folder: Path, game: int, slot: int, order: str = "appearance") -> Nu
     alike, nameless, bodies, taken = evidence(folder, game, slot)
     taken = set(taken) | {f"{base} {gen.roman(n)}" for base, ns in read_used(folder, game, slot).items() for n in ns}
     village = gen.load_village(folder, game, slot, full_names=False)
-    village.unrecorded_bodies = _unrecorded(village, bodies)
+    village.unrecorded_bodies = _unrecorded(village, folder)
     return numbering(village.with_bodies(), alike, nameless, bodies, taken,
                      order=order, orderable=orderable(folder, game, slot, alike))
 

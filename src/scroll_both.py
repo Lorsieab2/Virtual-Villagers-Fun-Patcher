@@ -323,16 +323,27 @@ def _wheel_is_its_own(widget, event) -> bool:
     """Whether the wheel turned over `widget` is its own: it moved with this turn, or can still move that way.  One
     whose lines all fit, or that stood at its end already, leaves the wheel to the area around it."""
     sideways = bool(event.state & 0x0001)
-    try:
-        first, last = (float(v) for v in (widget.xview() if sideways else widget.yview()))
-    except (AttributeError, TypeError, ValueError, tk.TclError):
+    before = getattr(widget, "_wheel_view", None)       # as the pointer entered it, or after the last turn over it
+    now = _views(widget)
+    widget._wheel_view = now
+    if now is None:
         return True
-    before = getattr(widget, "_wheel_view", None)
-    widget._wheel_view = (sideways, first, last)
-    # its own class binding ran before this one: the turn that brought it to its end is still its own
-    if before is not None and before[0] == sideways and before[1:] != (first, last):
+    first, last = now[sideways]
+    if first <= 0.0 and last >= 1.0:
+        return False                                    # every line fits
+    # Its own class binding ran before this one: the turn that brought it to its end is still its own.  Where it
+    # stood is not known (no pointer entered it): taken as its own, so one turn never moves both.
+    if before is None or before[sideways] != (first, last):
         return True
     return first > 0.0 if event.delta > 0 else last < 1.0
+
+
+def _views(widget) -> tuple | None:
+    """The widget's (up-and-down, sideways) views, each (first, last); None when it has none."""
+    try:
+        return tuple((float(a), float(b)) for a, b in (widget.yview(), widget.xview()))
+    except (AttributeError, TypeError, ValueError, tk.TclError):
+        return None
 
 
 def route_wheel(window: tk.Misc) -> None:
@@ -371,7 +382,14 @@ def route_wheel(window: tk.Misc) -> None:
         area.scroll(event)
         return "break"
 
+    # Where each list stands as the pointer comes over it (or moves on it): what a wheel turn is compared with.
+    def entered(event) -> None:
+        if isinstance(event.widget, SELF_SCROLLING):
+            event.widget._wheel_view = _views(event.widget)
+
     window.bind("<MouseWheel>", wheel, add="+")
+    window.bind("<Enter>", entered, add="+")
+    window.bind("<Motion>", entered, add="+")
     if window.winfo_toplevel() is not window:
         return
 

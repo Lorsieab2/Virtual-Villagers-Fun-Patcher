@@ -157,6 +157,18 @@ class TheTreesNumbersAreTheSaves(fixture.GiveLastNames):
         self.assertEqual(sorted(save.values()), ["Lani I", "Lani II"])
         self.assertEqual(tree, {("Lani", 5, 6): save[("Lani", 5, 6)]}, "the body itself is no portrait")
 
+    def test_an_unrecorded_bodys_age_counts(self):
+        old = bytearray(entry("Lani", 1, 2, 4, 4, health=0))
+        struct.pack_into("<i", old, 4, 1000)                            # the living Lani is 600
+        self.people(entry("Lani", 1, 1, 5, 6), entry("Aipi", 1, 50, 7, 8), bytes(old))
+        for path in (self.history, self.births, self.deaths):
+            path.unlink()
+        for order, number in (("oldest", "Lani II"), ("youngest", "Lani I")):
+            v = gen.load_village(self.folder, 3, 1)
+            nn.count_namesakes(v, self.folder)
+            self.assertEqual({v.people[k].key: n for k, n in gen.tree_names(v, order).items()}, {("Lani", 5, 6): number})
+            self.assertEqual(nn.pending(self.folder, 3, 1, order).renames[("Lani", 5, 6)], number)
+
     def test_a_villager_brought_back_is_counted_once(self):
         died = self.deaths.read_bytes()
         for age, count in ((380, {}), (900, {("Ago", 5, 6): 2})):       # the living Ago is 600
@@ -247,13 +259,17 @@ class LikesAndDislikes(unittest.TestCase):
 
 class TheWheel(unittest.TestCase):
     def test_a_list_at_its_end_leaves_the_wheel_to_the_window(self):
-        views = iter([(0.0, 1.0), (0.0, 0.5), (0.5, 1.0), (0.5, 1.0), (0.5, 1.0)])
-        turned = SimpleNamespace(yview=lambda: next(views))
+        views = iter([(0.0, 1.0), (0.5, 1.0), (0.5, 1.0), (0.5, 1.0), (0.0, 0.5)])
+
+        def listed():
+            return SimpleNamespace(yview=lambda: next(views), xview=lambda: (0.0, 1.0))
+        turned = listed()
         down, up = SimpleNamespace(state=0, delta=-120), SimpleNamespace(state=0, delta=120)
-        self.assertFalse(scroll_both._wheel_is_its_own(SimpleNamespace(yview=lambda: next(views)), down), "all fits")
-        self.assertTrue(scroll_both._wheel_is_its_own(turned, down))
+        self.assertFalse(scroll_both._wheel_is_its_own(listed(), down), "all fits")
+        turned._wheel_view = ((0.0, 0.5), (0.0, 1.0))            # as the pointer entered it
         self.assertTrue(scroll_both._wheel_is_its_own(turned, down), "the turn that reached the end")
         self.assertFalse(scroll_both._wheel_is_its_own(turned, down), "already at the end")
+        self.assertFalse(scroll_both._wheel_is_its_own(turned, down))
         self.assertTrue(scroll_both._wheel_is_its_own(turned, up))
 
         def broken():

@@ -406,15 +406,15 @@ class Village:
     # What numbering in the save also knows (vv_number_names.count_namesakes): duplicate_names' reserved, leave
     # and weight, and the bodies lying in the save that no record names -- so the tree shows the save's numbers.
     number_args: dict = field(default_factory=dict)
-    unrecorded_bodies: list = field(default_factory=list)       # (name, head, body)
+    unrecorded_bodies: list = field(default_factory=list)       # (name, head, body, age, sex)
 
     def with_bodies(self) -> "Village":
         """This village with a Person for each body no record names (never one of the tree's portraits)."""
         if not self.unrecorded_bodies:
             return self
         people, top = dict(self.people), max(self.people, default=0)
-        for n, (name, head, body) in enumerate(self.unrecorded_bodies, 1):
-            people[top + n] = Person(top + n, name, head, body, gone="died")
+        for n, (name, head, body, age, sex) in enumerate(self.unrecorded_bodies, 1):
+            people[top + n] = Person(top + n, name, head, body, sex=sex, age=age, gone="died")
         return replace(self, people=people)
 
     def born_together(self, litter: int) -> int:
