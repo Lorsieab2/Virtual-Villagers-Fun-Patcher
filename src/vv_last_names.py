@@ -1916,6 +1916,16 @@ def _dead_names(folder: Path, game: int, slot: int) -> set[str]:
     return out
 
 
+def _shared_with_the_gone(folder: Path, game: int, slot: int, renames: dict[tuple, str],
+                          by_name: dict[str, set]) -> set[str]:
+    """The names in `by_name` a Death or Disappeared record of this village carries for a villager who does not take
+    the same new name: a line with that name and no looks may be theirs."""
+    import vv_log_additions as additions
+    return {b.identity[0] for b in additions.person_blocks(folder, slot, game)
+            if b.heading.startswith(("Death", "Disappeared")) and b.identity[0] in by_name
+            and renames.get(b.identity) not in by_name[b.identity[0]]}
+
+
 def _plan_vv1_parentage(result: Plan, folder: Path, data_dir: Path, slot: int, people: list[Living],
                         renames: dict[tuple, str], asked: dict[tuple, str], by_name: dict[str, set]) -> None:
     """A New Home's Parentage Records: the roster is matched as the companion matches it -- by
@@ -2216,7 +2226,8 @@ def _plan_logs(result: Plan, folder: Path, game: int, slot: int, renames: dict[t
     """Every record of a renamed villager: a "Name:" / "Child:" / "Mother:" / "Father:" line whose
     name, head and body are theirs.  A Death, Disappeared or Epitaph record is never theirs when
     only the living are renamed.  A line without looks is renamed when the name alone is unique
-    among those renamed; one naming a renamed villager without saying which stays, and is reported.
+    among those renamed, and no dead or departed villager who keeps the name has it; one naming a
+    renamed villager without saying which stays, and is reported.
 
     `ordered` (namesakes with the same looks, numbered one by one): a villager's OWN record ("Name:",
     "Child:") is tied to one of them place by place (_tie): within one History snapshot, among the
@@ -2228,6 +2239,8 @@ def _plan_logs(result: Plan, folder: Path, game: int, slot: int, renames: dict[t
     checker = tools.load_checker()
     villages = additions.current_villages(folder, game, slot)
     ordered = ordered or {}
+    gone = _shared_with_the_gone(folder, game, slot, renames, by_name)
+    alone = {old: next(iter(news)) for old, news in by_name.items() if len(news) == 1 and old not in gone}
     for path in checker.log_files(folder):
         original = path.read_bytes()
         crlf = b"\r\n" in original
@@ -2282,8 +2295,8 @@ def _plan_logs(result: Plan, folder: Path, game: int, slot: int, renames: dict[t
                         new = None
                         if parent is not None and parent[0] == name.strip():
                             new = renames.get(parent)
-                            if new is None and parent[1] is None and len(by_name.get(name.strip(), set())) == 1:
-                                new = next(iter(by_name[name.strip()]))
+                            if new is None and parent[1] is None:
+                                new = alone.get(name.strip())
                         texts.append(new or name)
                     rebuilt = (f"{c.group(1)}{texts[0]}, who is male (named as the {c.group(3)}; {texts[1]} is named "
                                f"as the {c.group(5)}){c.group(6)}")
@@ -2301,8 +2314,8 @@ def _plan_logs(result: Plan, folder: Path, game: int, slot: int, renames: dict[t
                     if head and body and head.lstrip("-").isdigit() and body.lstrip("-").isdigit():
                         who = (name, int(head), int(body))
                 new = renames.get((name, who[1], who[2]))
-                if new is None and who[1] is None and len(by_name.get(name, set())) == 1:
-                    new = next(iter(by_name[name]))
+                if new is None and who[1] is None:
+                    new = alone.get(name)
                 if new:
                     lines[b.start + k] = f"{m.group(1)}{m.group(2)}: {new}"
                     n += 1

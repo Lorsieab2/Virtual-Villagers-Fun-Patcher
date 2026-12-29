@@ -690,15 +690,13 @@ def plan_special(folder: Path, game: int, slot: int, people: list[Block], curren
     return kind
 
 
-def plan_sex(folder: Path, game: int) -> Kind:
+def plan_sex(folder: Path, game: int, slot: int | None = None) -> Kind:
     """The Sex line: decided by the save, the logs or the game's name lists
-    (scripts/vvfp_consistency_check.py missing_sex); a villager nothing records is asked."""
+    (scripts/vvfp_consistency_check.py missing_sex); a villager nothing records is asked.  Only this game's and
+    this slot's records."""
     checker = tools.load_checker()
     kind = Kind("sex", "Sex in older records")
-    for path, adds in checker.missing_sex(folder, game):
-        named = GAME_IN_NAME.search(path.name)
-        if named and int(named.group(1)) != game:
-            continue
+    for path, adds in checker.missing_sex(folder, game, slot):
         lines = read_lines(path)
         for after, line, _source in adds:
             if line:
@@ -2072,7 +2070,7 @@ def plan(folder: Path, game: int, slot: int, game_folders: list[Path] | None = N
     # line is added to the older records of that name and looks (v1.35.71 v2).
     current = current.told_apart()
     kinds = [
-        plan_sex(folder, game),
+        plan_sex(folder, game, slot),
         plan_special(folder, game, slot, people, current),
         plan_custom_titles(folder, slot, people, current),
         plan_masks(folder, slot, people, current, page),
