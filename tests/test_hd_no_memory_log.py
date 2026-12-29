@@ -47,7 +47,8 @@ class WhyTheArtIsNotUsed(unittest.TestCase):
             include, lib = SDK / "Include" / SDK_VERSION, SDK / "Lib" / SDK_VERSION
             made = subprocess.run(
                 [str(CL), "/nologo", f"/Fo{out}\\", "/W3", "/I", str(out), "/I", str(NATIVE), "/I",
-                 str(VS_TOOLS / "include"), "/I", str(include / "ucrt"), "/I", str(include / "um"), "/I", str(include / "shared"),
+                 str(VS_TOOLS / "include"), "/I", str(include / "ucrt"), "/I",
+                 str(include / "um"), "/I", str(include / "shared"),
                  str(NATIVE / "hd_no_memory_harness.c"), "/link", f"/LIBPATH:{VS_TOOLS / 'lib' / 'x86'}",
                  f"/LIBPATH:{lib / 'um' / 'x86'}", f"/LIBPATH:{lib / 'ucrt' / 'x86'}", f"/OUT:{exe}", "user32.lib"],
                 capture_output=True, text=True, cwd=out, timeout=600)

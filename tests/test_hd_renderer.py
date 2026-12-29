@@ -603,7 +603,7 @@ class TooBigForTheCard(unittest.TestCase):
         self.assertIn("hd_art_tiles_free(s->tiles);", release)
         # tile files cut at patch time: each file decoded on its own (the worker), each freed once on the GPU
         run = art[art.index("static void hd_job_run("):art.index("static DWORD WINAPI hd_jobs_main(")]
-        self.assertIn("hd_art_decode(hd_tile_files[j->tiles->file[j->decoded]].file)", run)
+        self.assertIn("hd_art_decode(hd_tile_files[j->tiles->file[j->decoded]].file, &j->no_memory)", run)
         self.assertIn("j->decoded - j->used < HD_TILES_AHEAD", run)   # a few tiles ahead of the copy, never the sheet
         make = art[art.index("static int hd_job_make_tiles("):art.index("static int hd_art_upload(")]
         self.assertIn("free(j->piece[n]);", make)
