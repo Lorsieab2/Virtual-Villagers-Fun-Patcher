@@ -1278,7 +1278,10 @@ def farmer_lines(ctx: Context, eaters: int, per_unit: float, bonus_unit: float =
     add(f"Farmers needed, each with Farming {farmers.FARMING_SHOWN} and set to one food source: the village eats "
         f"{eaten_unit:,.1f} food each counted age unit, {eaten_hour:,.0f} per real-life hour of play on {on} speed. "
         "Each source is shown as if the village lived on it alone, counting what it regrows, then all of them "
-        "together. Mushrooms are left out: only children pick them, and only in live play when dropped on them.")
+        "together. Mushrooms are left out: only children pick them, and only in live play when dropped on them."
+        + (" The Lost Children's farmers cannot be kept on one source: the game picks one for each trip by itself "
+           "(Chances: Which food a farmer gathers), so a source's count here is of farmers whose every trip goes to "
+           "it, and it takes more farmers than that when the game sends some of them elsewhere." if ctx.game == 2 else ""))
     catch_rows, live_rows = [], []
     fish_name = None
     for s in supply:

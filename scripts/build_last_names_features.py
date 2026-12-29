@@ -150,6 +150,11 @@ def memorial_stock(image: bytes, game: str) -> list[bytes]:
     return [call_stock(image, call, target, game) for call in calls]
 
 
+# The patch whose companion sees each birth and asks this one for the rule's last name (VvfpRuleLastName2 / 3).
+BIRTHS = {"vv1": ("vv1_show_parents", "Show Parents in Details Screen")} | {
+    f"vv{n}": (f"vv{n}_write_parentage_log", "Write Births and Conceptions Log to Text File") for n in range(2, 6)}
+
+
 def row(game: str, sha: str) -> dict:
     routine, last_list, what = SITES[game]
     pe = pefile.PE(str(STOCK / EXE[game]))
@@ -186,7 +191,8 @@ def row(game: str, sha: str) -> dict:
         + (HEATHENS_DESCRIPTION if game == "vv5" else "")
         + (MEMORIAL_DESCRIPTION.format(
             shrine=" (and the Heathens' Shrine to the Ancestors)" if game == "vv5" else "") if game in MEMORIAL else "")
-        + " **Needs no other patch.**"
+        + f" **Needs {BIRTHS[game][1]} (on by default) for the rules above; without it a baby gets its "
+        "mother's family's last name.**"
     )
     heathens = game == "vv5"
     shrine = (", which VVFP Heathen Mausoleum.dll's Shrine to the Ancestors shares," if game == "vv5" else "")
@@ -199,6 +205,13 @@ def row(game: str, sha: str) -> dict:
         "name": "Villagers Have Last Names",
         "description": description,
         "output_tag": "Last Names",
+        "needs_on": [
+            {
+                "id": BIRTHS[game][0],
+                "for": "the last-name rules at a birth, which that patch's DLL asks for (without it a baby gets its "
+                       "mother's family's last name)",
+            },
+        ],
         "behavior_changes": [
             "A baby born in the village from now on (a mother's delivery: the first child, a twin or a "
             "triplet) and a new village's founders are called \"<first name> <last name>\": the first name is "

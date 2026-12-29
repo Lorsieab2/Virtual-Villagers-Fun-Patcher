@@ -149,7 +149,24 @@ class ThePage(unittest.TestCase):
         import vv_game_mechanics_vv3 as vv3
         cls.pages["vv3-huttest-1"] = page("vv3-huttest-1", lambda data: struct.pack_into(
             "<i", data, vv3.HEADER + vv3.PUZZLES + 4 + 8 * vv3.SHARKS, vv3.PUZZLE_THRESHOLDS[vv3.SHARKS]))
+        # New Believers' fixture has no granary yet (project 2): nobody farms before it, so it is shown with it made.
+        import vv_game_mechanics_vv5 as vv5
+        cls.pages["vv5-huttest-1"] = page("vv5-huttest-1", lambda data: struct.pack_into(
+            "<i", data, vv5.PROJECTS + 8 * 2, vv5.PUZZLE_THRESHOLDS[2]))
         cls.general = {game: gm.general(game, now=NOW) for game in range(1, 6)}
+
+    def test_a_source_nobody_can_work_yet_needs_no_farmers(self) -> None:
+        # Codex: noni before the granary, coconuts below Farming level 2.
+        import struct
+        import vv_game_mechanics_vv2 as vv2
+        early = page("vv5-huttest-1")
+        self.assertFalse([f for f in early if "Noni bushes alone" in f.text])
+        self.assertTrue([f for f in self.pages["vv5-huttest-1"] if "Noni bushes alone" in f.text])
+        for level, shown in ((1, False), (2, True)):
+            facts = page("vv2-huttest-1", lambda data: struct.pack_into(
+                "<i", data, 4 + vv2.LEVELS + 8 * vv2.FARMING_LEVEL, level))
+            self.assertEqual(any("Coconuts alone" in f.text for f in facts), shown, level)
+            self.assertTrue(any("cannot be kept on one source" in f.text for f in facts))
 
     def test_every_game_shows_the_farmers_needed(self) -> None:
         for name, facts in self.pages.items():

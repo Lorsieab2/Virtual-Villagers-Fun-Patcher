@@ -7758,6 +7758,10 @@ class App(tk.Tk):
                 text += f"; {len(paused.already)} already paused"
             if paused.skipped:
                 text += "; left as they were: " + "; ".join(f"{p.name} ({why})" for p, why in paused.skipped)
+            try:                                # this village's own save may be one of them
+                speed = vv_save_backup.save_speed(number, vv_last_names.save_path(folder, number, info.slot).read_bytes())
+            except OSError:
+                pass
             lines.append(text + ". Each save was paused exactly as the game's own pause key pauses it (its "
                          "game clock stopped and its timers kept), as if you had paused and quit.")
         if restored is not None:
@@ -7852,9 +7856,13 @@ class App(tk.Tk):
         for (old, head, body), new in getattr(result, "renamed", {}).items():
             lines.append(f"{old} (head {head}, body {body}) has the name {new} back, in the save, the logs and the "
                          "patcher's files.")
-        if len(lines) > (1 if rearm else 0):
-            lines.append("A copy of each file changed was kept first, in Copies Made Before Repairs; everything is "
-                         "listed in the Repairs log.")
+        # Only the log repairs keep those copies; numbering, last names and cut names back the save folder up instead
+        # (each says where), and pausing and the game speed change the save's clock alone.
+        if (result.words or any(result.added.values())
+                or any(getattr(result, what, None) for what in ("parents", "answered", "kept_answers", "renamed"))
+                or getattr(getattr(result, "rejoined", None), "restored", None)):
+            lines.append("A copy of each log and data file repaired was kept first, in Copies Made Before Repairs; "
+                         "everything is listed in the Repairs log.")
         self.status_var.set(f"Repair Saves & Logs: {info.name} done.")
         messagebox.showinfo(
             "Repair Saves & Logs",

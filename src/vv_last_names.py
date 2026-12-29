@@ -986,11 +986,11 @@ def _parent_rule(own_rules: dict[tuple, str], parent: tuple | None, sex: str,
         return None
     key = (*parent, sex)
     if key in own_rules:
-        return own_rules[key]
+        return own_rules[key] or None       # "": the village's rule, never a namesake's line below
     other = (*parent, "Female" if sex == "Male" else "Male")
     if parent[0] in sex_changed and other in own_rules:
-        return own_rules[other]
-    lines = [k for k in own_rules if (k[0], k[3]) == (parent[0], sex)]
+        return own_rules[other] or None
+    lines = [k for k, r in own_rules.items() if r and (k[0], k[3]) == (parent[0], sex)]
     if len(lines) == 1 and lines[0] not in living_keys:
         return own_rules[lines[0]]
     return None
@@ -1123,15 +1123,17 @@ def everyone(folder: Path, game: int, slot: int) -> tuple[list[Living], dict[tup
 
 
 def separate(people: list[Living], parents: dict[tuple, tuple], pool: list[str],
-             carried=own_last_name) -> dict[tuple, str]:
+             carried=own_last_name, fixed: dict[tuple, str] | None = None) -> dict[tuple, str]:
     """A last name of their own for each living villager with no recorded parent (the owner:
     "unrelated and single individuals have no family yet and should get separate last names"):
     their family's from the game's list `pool` when no other such villager has it, else the next
     one in the list nobody has (the list's names are reused only when every one is taken).  One
-    whose name already carries a last name keeps it.  An arrival gets none (ARRIVALS)."""
+    whose name already carries a last name keeps it.  An arrival gets none (ARRIVALS).  `fixed`: the last names
+    the player gave villagers: taken, and never changed here."""
+    fixed = fixed or {}
     alone = [v for v in people if parents.get(v.identity, (None, None)) == (None, None)
-             and not carried(v.name) and not v.arrived]
-    taken = {carried(v.name) for v in people} - {""}
+             and not carried(v.name) and not v.arrived and v.identity not in fixed]
+    taken = ({carried(v.name) for v in people} | set(fixed.values())) - {""}
     out: dict[tuple, str] = {}
     for v in alone:                         # each their own family's first ...
         if v.default and v.default not in taken:
@@ -1223,7 +1225,7 @@ def inherited(people: list[Living], parents: dict[tuple, tuple], rule: str,
     if not own_rules and rule in (*PLAYER_RULES, "list"):
         return {v.identity: chosen_or_listed(v, rule) for v in people}
     living_by = {v.identity: v for v in people}
-    own = separate(people, parents, pool, carried) if pool else {}
+    own = separate(people, parents, pool, carried, fixed) if pool else {}
     out: dict[tuple, str] = {}
 
     def last_of(key, seen: frozenset) -> str:
@@ -1952,6 +1954,7 @@ def _plan_vv1_parentage(result: Plan, folder: Path, data_dir: Path, slot: int, p
             continue
         buf = bytearray(original)
         n = 0
+        left: set[str] = set()
         for i in range(256):
             occ = 12 + i * 36
             if buf[occ] not in (1, 2):
@@ -1986,9 +1989,12 @@ def _plan_vv1_parentage(result: Plan, folder: Path, data_dir: Path, slot: int, p
                 else:
                     news = by_name.get(name, set())
                     new = next(iter(news)) if len(news) == 1 and name not in dead else None
+                    if new is None and news - {name}:
+                        left.add(name)
                 if new:
                     _put_name(buf, e + at, 28, new)
                     n += 1
+        _left(result, path, left)
         if n:
             result.changes.append(Change(path, original, bytes(buf), "A New Home's parents"))
 
@@ -2124,6 +2130,15 @@ def _left(result: Plan, path: Path, names: set[str]) -> None:
     if names:
         result.notes.append(f"{path.name} names {', '.join(sorted(names))} without saying which villager, so "
                             "those lines keep the name.")
+
+
+def statistics_file_is(folder: Path, game: int, slot: int, path: Path) -> bool:
+    """Whether the slot's Villagers Counted roster or Village Elders file `path` is this game's: games sharing a
+    folder share these files' names (_plan_statistics)."""
+    if path.name.startswith("Village Elders"):
+        return _first_line(path) == f"VVFP VILLAGE ELDERS v2 game={game}"
+    return (_first_line(_data_file(Path(folder), "Village Statistics", f"Village Statistics - Save {slot}.dat"))
+            == f"VVFP VILLAGE STATISTICS v1 game={game}")
 
 
 def _plan_statistics(result: Plan, game: int, slot: int, data_dir: Path, by_name: dict[str, set],
@@ -2354,6 +2369,9 @@ def _plan_repairs_logs(result: Plan, folder: Path, game: int, slot: int, by_name
                 # A gone villager's older record without looks may be a namesake's: not unique
                 # (Codex, #566).
                 lookless.add(name)
+        for _b, _label, person in additions.family_people(Path(folder), slot, game):   # known from these alone
+            if person.name in unique:
+                logged.setdefault(person.name, set()).add((person.name, person.head, person.body))
         renamed = set(renames)
         unique = {old: new for old, new in unique.items()
                   if old not in lookless and logged.get(old, set()) <= renamed}
@@ -2559,10 +2577,11 @@ def check_rules(recorded: dict[tuple, str], pending: dict[tuple, str], living_ke
     """The own rules a check of the village's last names uses (the owner's Akika Akikai, v1.35.73: the
     last-names window dropped the dead fathers' own rules, so it re-derived their living children's
     names by the village's rule and marked 23 grandchildren wrong that the check found right): each
-    living villager's own rule as the window has it now (`pending`, "" for the village's), and each dead
+    living villager's own rule as the window has it now (`pending`; "" for a living villager whose recorded
+    rule was set back to the village's, so no namesake's is taken for theirs), and each dead
     or gone villager's line as the record keeps it (`recorded`, own_rules_now) -- it was their rule at
     their children's births."""
-    out = {key: r for key, r in recorded.items() if key not in living_keys}
+    out = {key: "" if key in living_keys else r for key, r in recorded.items()}
     out.update({key: r for key, r in pending.items() if r and key in living_keys})
     return out
 

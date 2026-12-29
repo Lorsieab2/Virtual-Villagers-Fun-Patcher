@@ -393,6 +393,24 @@ def person_blocks(folder: Path, slot: int, game: int) -> list[Block]:
     return out
 
 
+def family_people(folder: Path, slot: int, game: int) -> list[tuple[Block, str, object]]:
+    """Every villager this slot's Birth and Conception records name with their looks: (the record, "Child" /
+    "Mother" / "Father", a vv_reconcile.Seen).  Records the saved village never held (vv_not_kept) are left out."""
+    import vv_reconcile
+    checker = tools.load_checker()
+    villages = current_villages(folder, game, slot)
+    out = []
+    for path in checker.log_files(folder):
+        for b in blocks(path):
+            if not b.heading.startswith(("Birth", "Conception")) or not b.of(slot, game, villages) or b.not_kept:
+                continue
+            for label in ("Child", "Mother", "Father"):
+                person = vv_reconcile._sub_person(b.lines, label)
+                if person is not None and person.head is not None and person.body is not None:
+                    out.append((b, label, person))
+    return out
+
+
 class Page(dict):
     """A Village Population page: each living villager's block by (name, head, body).  Two villagers
     may share a name, head and body (fixed pools: heads are inherited, names repeat) -- one key, two

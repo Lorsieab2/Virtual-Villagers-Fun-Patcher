@@ -24,7 +24,7 @@ first villagers, island-event arrivals, and villagers born before the logs began
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from fractions import Fraction
 from pathlib import Path
 
@@ -400,6 +400,26 @@ class Village:
     identity_questions: list = field(default_factory=list)
     # ParentQuestion: a parent named by a name and look two living villagers share, both old enough (_parents_by_age).
     parent_questions: list = field(default_factory=list)
+    # litter number -> how many were born together, where the records say it ("Born as: Triplet"): one of three
+    # whose record is missing leaves two triplets, not twins.
+    litter_sizes: dict[int, int] = field(default_factory=dict)
+    # What numbering in the save also knows (vv_number_names.count_namesakes): duplicate_names' reserved, leave
+    # and weight, and the bodies lying in the save that no record names -- so the tree shows the save's numbers.
+    number_args: dict = field(default_factory=dict)
+    unrecorded_bodies: list = field(default_factory=list)       # (name, head, body)
+
+    def with_bodies(self) -> "Village":
+        """This village with a Person for each body no record names (never one of the tree's portraits)."""
+        if not self.unrecorded_bodies:
+            return self
+        people, top = dict(self.people), max(self.people, default=0)
+        for n, (name, head, body) in enumerate(self.unrecorded_bodies, 1):
+            people[top + n] = Person(top + n, name, head, body, gone="died")
+        return replace(self, people=people)
+
+    def born_together(self, litter: int) -> int:
+        """How many babies were born in this litter: as recorded, else as many as the records name."""
+        return self.litter_sizes.get(litter) or sum(1 for p in self.people.values() if p.litter == litter)
 
     def living(self) -> list[Person]:
         return [p for p in self.people.values() if p.alive]
@@ -534,6 +554,7 @@ class _Registry:
         # villager's record (The Lost Children on).
         self.namesakes: dict[Key, list[int]] = {}
         self.birth_of: dict[int, tuple] = {}
+        self.litter_sizes: dict[int, int] = {}         # litter number -> how many its records say were born ("Born as:")
         self.save_parents: dict[int, tuple] = {}
         self.bodies: set[Key] = set()                  # the dead lying unburied in the save (name, head, body)
         # LIVING NAMESAKES (the owner, v1.35.85: "show both, link by age"): two living villagers of one name,
@@ -1046,6 +1067,8 @@ def _births(reg: _Registry, folder: Path, game: int, slot: int) -> None:
         else:
             litter_no, count = litter_no + 1, 1
         child.litter = litter_no
+        if rec.born_as:
+            reg.litter_sizes[litter_no] = rec.born_as
         last = (mother, litter_no, count, size) if mother is not None else None
     # One baby alone is no litter.
     sizes: dict[int, int] = {}
@@ -1503,13 +1526,14 @@ def _load_village(folder: Path, game: int, slot: int, full_names: bool = True,
     _answered_renames(reg, folder, game, slot, rename_answers or {}, notes)
     if identity_answers is None:
         identity_answers = _identity_answers(folder, game, slot)
-    identity_questions = _unrecorded_looks(reg, identity_answers)
+    # Every sex the logs know first: a woman's record is never joined to a man of her name.
     checker = tools.load_checker()
     exact, by_name = checker.known_sexes(folder, game)
     for p in reg.people.values():
         if p.sex is None:
             p.sex, _source = checker.sex_for(game, {"name": p.name, "head": p.head, "body": p.body},
                                              exact, by_name)
+    identity_questions = _unrecorded_looks(reg, identity_answers)
     questions = _renamed_villagers(reg, rename_answers or {}, notes)
     import vv_last_names as ln
     tribe = ""
@@ -1527,6 +1551,7 @@ def _load_village(folder: Path, game: int, slot: int, full_names: bool = True,
                      f"{'it was' if babies == 1 else 'they were'} never born.")
     village = Village(game, slot, tribe, reg.people, notes, sorted(reg.snapshots))
     village.rename_questions = questions
+    village.litter_sizes = reg.litter_sizes
     village.parent_questions = parent_questions
     village.identity_questions = [q for q in identity_questions
                                   if q.older in reg.by_key and q.newer in reg.by_key
@@ -1673,11 +1698,11 @@ def _could_be_same(reg: _Registry, p: Person, q: Person, together: dict, seen_on
 
 def _certain(reg: _Registry, p: Person, q: Person, seen_on: dict, dates: list[str]) -> str | None:
     """What ties the older record `p` to the villager `q` beyond doubt, in words, or None:
-    * a parent named on both (the same mother or father: the games' name pools repeat a first name, a
-      family does not);
+    * both parents named on both, and the same (one shared parent may be two brothers or half brothers of one
+      name: asked, not joined);
     * an unbroken History: p is in every snapshot up to one, and q from the very next one on, the age only
       moving on and the likes the same."""
-    if any(a is not None and a == b for a, b in ((p.father, q.father), (p.mother, q.mother))):
+    if all(a is not None and a == b for a, b in ((p.father, q.father), (p.mother, q.mother))):
         return "the same parents"
     mine, theirs = seen_on.get(p.id, []), seen_on.get(q.id, [])
     if mine and theirs and _likes_fit(p, q) is not False:
@@ -1944,8 +1969,10 @@ def _appearance_changes(reg: _Registry, folder: Path, game: int, slot: int) -> N
     naming the villager with an old look is the same villager as the one with the new look (the
     owner: "regarding appearance changes, sure. Log those.").  In log order, so a later change wins;
     a change back makes the old look the villager's own again."""
+    import vv_last_names as ln
     import vv_log_additions as additions
     import vv_sex_changes
+    from vv_misfiled_records import HELD_NOTE
     checker = tools.load_checker()
     villages = additions.current_villages(folder, game, slot)
     # A change of sex (the save's log, and the records' Old sex / New sex): the same villager either sex.
@@ -1955,6 +1982,8 @@ def _appearance_changes(reg: _Registry, folder: Path, game: int, slot: int) -> N
         for b in additions.blocks(path):
             if b.heading != "Appearance changed" or not b.of(slot, game, villages):
                 continue
+            if any(line.startswith(HELD_NOTE) for line in b.lines):
+                continue        # of villagers the village never held (a tribe Start Over left unsaved): not theirs
             reg.sex_changed |= vv_sex_changes.history_names([b])
             values = [b.value(label) for label in ("Old head", "Old body", "New head", "New body")]
             name = b.value("Name")
@@ -1966,6 +1995,11 @@ def _appearance_changes(reg: _Registry, folder: Path, game: int, slot: int) -> N
             old, new = (name, old_head, old_body), (name, new_head, new_body)
             reg.relooked.pop(new, None)
             reg.relooked[old] = new
+    # Two villagers in the save, one with the old look and one with the new: two people, the old look no longer
+    # the first one's alone.
+    held = {v.identity for v in ln.living(folder, game, slot)}
+    for old in [k for k in reg.relooked if k in held and reg.current(k) in held and reg.current(k) != k]:
+        del reg.relooked[old]
 
 
 @dataclass
@@ -2376,8 +2410,7 @@ def relationship(village: Village, a: int, b: int) -> str:
     if shared_parents:
         both = len(real_a) == 2 and real_a == real_b
         if both and pa.litter is not None and pa.litter == pb.litter:
-            return "twins" if sum(1 for p in village.people.values() if p.litter == pa.litter) == 2 \
-                else "triplets"
+            return "twins" if village.born_together(pa.litter) == 2 else "triplets"
         return "full siblings" if both else "half siblings"
     common = set(up_a) & set(up_b)
     if not common:
@@ -2685,12 +2718,11 @@ def suggest(village: Village, rules: Rules) -> tuple[list[Pair], dict[int, list[
 
     def place(woman: int, seen: set) -> bool:
         options = per_woman.get(woman, [])
-        if rules.list_by == "generation":
-            # A free man in her own best order before moving another woman off hers, so the newest
-            # generation's couples are not split to pair them with an older generation (stable: the
-            # order among the free and among the taken is unchanged).
-            options = ([p for p in options if p.man.id not in partner]
-                       + [p for p in options if p.man.id in partner])
+        # A free man in her own best order before moving another woman off hers, so an established couple (or
+        # the newest generation's) is not split while somebody is free (stable: the order among the free and
+        # among the taken is unchanged).
+        options = ([p for p in options if p.man.id not in partner]
+                   + [p for p in options if p.man.id in partner])
         for pair in options:
             if pair.man.id in seen:
                 continue
@@ -2703,7 +2735,7 @@ def suggest(village: Village, rules: Rules) -> tuple[list[Pair], dict[int, list[
     for woman in sorted(per_woman, key=lambda w: rank(per_woman[w][0])):
         place(woman, set())
     one_to_one = sorted(sorted(partner.values(), key=rank), key=listkey)
-    fallback = [] if allowed else sorted(sorted(every, key=rank)[:10], key=listkey)
+    fallback = [] if allowed else sorted(sorted(every, key=lambda p: (p.related, rank(p)))[:10], key=listkey)
     # The chosen listing order, a stable sort: the women, and each woman's partners, keep the ranking in ties.
     for wid in per_woman:
         per_woman[wid] = sorted(per_woman[wid], key=listkey)
@@ -2810,6 +2842,22 @@ def duplicate_names(village: Village, order: str = "appearance", reserved: set[s
             if blocks is not None and len(given) > 1:
                 blocks[p.id] = given
     return out
+
+
+def tree_names(village: Village, order: str = "appearance") -> dict[int, str]:
+    """The numbered names the tree shows: duplicate_names, counted as numbering in the save counts them, so
+    both give a villager one number.  Villagers of one name and look whom the save would leave unnumbered (not
+    all of them are in it) are left so here."""
+    blocks: dict[int, list[str]] = {}
+    everyone = village.with_bodies()
+    out = duplicate_names(everyone, order, **village.number_args, blocks=blocks)
+    for pid, given in blocks.items():
+        key = everyone.people[pid].key
+        alike = sorted((p for p in everyone.known() if p.key == key), key=lambda p: (p.namesake_rank, p.id))
+        out.pop(pid, None)
+        if len(alike) == len(given):
+            out.update({p.id: name for p, name in zip(alike, given) if name != p.name})
+    return {pid: name for pid, name in out.items() if pid in village.people}
 
 
 _ROMAN_VALUES: dict[str, int] = {}

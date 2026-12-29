@@ -319,10 +319,26 @@ def _scrolls_itself(widget) -> bool:
     return True
 
 
+def _wheel_is_its_own(widget, event) -> bool:
+    """Whether the wheel turned over `widget` is its own: it moved with this turn, or can still move that way.  One
+    whose lines all fit, or that stood at its end already, leaves the wheel to the area around it."""
+    sideways = bool(event.state & 0x0001)
+    try:
+        first, last = (float(v) for v in (widget.xview() if sideways else widget.yview()))
+    except (AttributeError, TypeError, ValueError, tk.TclError):
+        return True
+    before = getattr(widget, "_wheel_view", None)
+    widget._wheel_view = (sideways, first, last)
+    # its own class binding ran before this one: the turn that brought it to its end is still its own
+    if before is not None and before[0] == sideways and before[1:] != (first, last):
+        return True
+    return first > 0.0 if event.delta > 0 else last < 1.0
+
+
 def route_wheel(window: tk.Misc) -> None:
     """The wheel over `window` scrolls the innermost scrolling area under the pointer (Shift:
-    sideways), unless the pointer is over a Text, Listbox, Treeview or scrolling Canvas, which
-    scroll themselves. Bound once per window."""
+    sideways), unless the pointer is over a Text, Listbox, Treeview or scrolling Canvas that can still
+    scroll that way itself. Bound once per window."""
     if getattr(window, "_scroll_both_wheel", False):
         return
     window._scroll_both_wheel = True
@@ -349,7 +365,8 @@ def route_wheel(window: tk.Misc) -> None:
         area = _area_under(under)
         if area is None:
             return stop
-        if isinstance(under, SELF_SCROLLING) and under is not area.canvas and _scrolls_itself(under):
+        if isinstance(under, SELF_SCROLLING) and under is not area.canvas and _scrolls_itself(under) \
+                and _wheel_is_its_own(under, event):
             return "break"                                      # it scrolled itself
         area.scroll(event)
         return "break"

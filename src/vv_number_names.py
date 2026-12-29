@@ -67,24 +67,10 @@ def orderable(folder: Path, game: int, slot: int, alike: dict[tuple, int]) -> se
     return {key for key, count in alike.items() if held.get(key, 0) == count}
 
 
-def numbering(village: gen.Village, alike: dict[tuple, int] | None = None,
-              nameless: set[str] = frozenset(), bodies: set[tuple] = frozenset(),
-              taken: set[str] = frozenset(), order: str = "appearance",
-              orderable: set[tuple] = frozenset()) -> Numbering:
-    """The numbered name of each villager the save and the logs can tell apart.  `alike`: each
-    (name, head, body) the save holds more than once, and how many times; `nameless`: the names of
-    records that do not say how their villager looks; `bodies`: the (name, head, body) of the dead
-    lying in the save; `taken`: names the patcher's own files hold (never given again);
-    `orderable`: the `alike` ones whose holders are all in the save (orderable()): numbered each, in
-    Numbering.ordered."""
-    out = Numbering()
-    alike = alike or {}
-    for (name, _head, _body), count in sorted(alike.items()):
-        if (name, _head, _body) in orderable:
-            continue
-        out.notes.append(f"{count} villagers are called {name} and look the same (head {_head}, body {_body}), "
-                         "and not all of them are in the save (a Death or Disappeared record names one), so "
-                         "the records cannot tell which is which: they keep their name.")
+def _counted(village: gen.Village, alike: dict[tuple, int], bodies: set[tuple]
+             ) -> tuple[set[int], set[int], set[int], dict[int, int]]:
+    """Who numbering leaves out and what each one stands for: (unsure, lookless, in_block, weight), as
+    duplicate_names' `leave` and `weight` take them."""
     # A namesake known only from records -- neither in the save nor recorded as dead or gone -- may be
     # a living namesake before Change Appearance (Codex, #557): that record keeps its name and is not
     # counted, so the villagers the save holds are numbered among themselves.
@@ -114,6 +100,28 @@ def numbering(village: gen.Village, alike: dict[tuple, int] | None = None,
             in_block.add(p.id)
         else:
             weight[p.id] = alike[p.key]
+    return unsure, lookless, in_block, weight
+
+
+def numbering(village: gen.Village, alike: dict[tuple, int] | None = None,
+              nameless: set[str] = frozenset(), bodies: set[tuple] = frozenset(),
+              taken: set[str] = frozenset(), order: str = "appearance",
+              orderable: set[tuple] = frozenset()) -> Numbering:
+    """The numbered name of each villager the save and the logs can tell apart.  `alike`: each
+    (name, head, body) the save holds more than once, and how many times; `nameless`: the names of
+    records that do not say how their villager looks; `bodies`: the (name, head, body) of the dead
+    lying in the save; `taken`: names the patcher's own files hold (never given again);
+    `orderable`: the `alike` ones whose holders are all in the save (orderable()): numbered each, in
+    Numbering.ordered."""
+    out = Numbering()
+    alike = alike or {}
+    for (name, _head, _body), count in sorted(alike.items()):
+        if (name, _head, _body) in orderable:
+            continue
+        out.notes.append(f"{count} villagers are called {name} and look the same (head {_head}, body {_body}), "
+                         "and not all of them are in the save (a Death or Disappeared record names one), so "
+                         "the records cannot tell which is which: they keep their name.")
+    unsure, lookless, in_block, weight = _counted(village, alike, bodies)
     blocks: dict[int, list[str]] = {}
     numbered = gen.duplicate_names(village, order,
                                    reserved=set(nameless) | set(taken) | {village.people[q].name for q in lookless},
@@ -158,9 +166,18 @@ def evidence(folder: Path, game: int, slot: int) -> tuple[dict[tuple, int], set[
     everyone = ln.living(folder, game, slot, bodies=True)
     alive = {v.at for v in ln.living(folder, game, slot)}
     counts = Counter(v.identity for v in everyone)
+    oldest = {v.identity: v.age for v in sorted((v for v in everyone if v.at in alive and v.age is not None),
+                                                key=lambda v: v.age)}
     blocks = additions.person_blocks(folder, slot, game)
-    counts.update(b.identity for b in blocks if b.heading.startswith(("Death", "Disappeared"))
-                  and b.identity[1] is not None and b.identity[2] is not None)
+    for b in blocks:
+        if not b.heading.startswith(("Death", "Disappeared")) or None in b.identity[1:]:
+            continue
+        # Living now at that age or past it: they were brought back (Revive), one villager, not two.
+        age = b.int_value("Age at death")
+        if age is None:
+            age = b.int_value("Age")
+        if age is None or oldest.get(b.identity, -1) < age:
+            counts[b.identity] += 1
     nameless = {b.identity[0] for b in blocks
                 if b.identity[0] and (b.identity[1] is None or b.identity[2] is None)}
     taken = set()
@@ -168,6 +185,8 @@ def evidence(folder: Path, game: int, slot: int) -> tuple[dict[tuple, int], set[
                            (1,)),
                           (layout.route(folder, f"{layout.DATA}\\Village Elders\\Village Elders - Save {slot}.dat"),
                            (2, 3, 4))):
+        if not ln.statistics_file_is(folder, game, slot, path):     # another game's, in a shared folder
+            continue
         try:
             lines = path.read_bytes().decode(GAME_TEXT).split("\n")
         except OSError:
@@ -334,12 +353,40 @@ def record_used(folder: Path, game: int, slot: int,
     return True
 
 
+def _unrecorded(village: gen.Village, bodies: set[tuple]) -> list[tuple]:
+    """The dead lying in the save that no record names: namesakes all the same."""
+    known = {p.key for p in village.people.values()}
+    return sorted(key for key in bodies if key[0] and key not in known)
+
+
+def count_namesakes(village: gen.Village, folder: Path) -> None:
+    """Give a village read for the Family Tree or the Matchmaker what numbering in the save counts by, so both
+    number a villager alike (gen.tree_names).  A file that cannot be read: numbered by the village alone."""
+    try:
+        alike, nameless, bodies, taken = evidence(folder, village.game, village.slot)
+        used = read_used(folder, village.game, village.slot)
+    except (ln.LastNamesError, gen.GenealogyError, struct.error, ValueError, OSError):
+        return
+    def full(key: tuple) -> tuple:          # the tree shows a name the Details screen cut by the full one
+        return (village.full_names.get(key, key[0]), *key[1:])
+    bodies = {full(k) for k in bodies}
+    village.unrecorded_bodies = _unrecorded(village, bodies)
+    everyone = village.with_bodies()
+    unsure, lookless, in_block, weight = _counted(everyone, {full(k): n for k, n in alike.items()}, bodies)
+    village.number_args = {
+        "reserved": nameless | taken | {everyone.people[q].name for q in lookless}
+        | {f"{base} {gen.roman(n)}" for base, ns in used.items() for n in ns},
+        "leave": unsure | lookless | in_block, "weight": weight}
+
+
 def pending(folder: Path, game: int, slot: int, order: str = "appearance") -> Numbering:
     """What numbering would do now (read only): the renames, and the notes on who would be left as they
     are and why -- the cases the player decides, never guessed."""
     alike, nameless, bodies, taken = evidence(folder, game, slot)
     taken = set(taken) | {f"{base} {gen.roman(n)}" for base, ns in read_used(folder, game, slot).items() for n in ns}
-    return numbering(gen.load_village(folder, game, slot, full_names=False), alike, nameless, bodies, taken,
+    village = gen.load_village(folder, game, slot, full_names=False)
+    village.unrecorded_bodies = _unrecorded(village, bodies)
+    return numbering(village.with_bodies(), alike, nameless, bodies, taken,
                      order=order, orderable=orderable(folder, game, slot, alike))
 
 

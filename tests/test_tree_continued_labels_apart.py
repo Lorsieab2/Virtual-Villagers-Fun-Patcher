@@ -76,6 +76,24 @@ class ContinuedLabelsStandApartTests(unittest.TestCase):
             self.assertLess(abs(box[1] - ey), 12, (label, f.id))
         self.assertGreater(lay.height, max(b[3] for b in boxes), label)
 
+    def test_no_line_runs_through_another_familys_words(self):
+        for mothers, partners, limit in ((6, 0, 4), (7, 0, None), (9, 3, 6), (12, 3, None)):
+            v = crowded_village(mothers, partners=partners)
+            for positioning in LAYOUTS:
+                e = ft.Edits(page_generations=2, positioning=positioning)
+                if limit:
+                    e.row_limit = limit
+                with self.subTest(positioning=positioning, mothers=mothers):
+                    lay = ft.layout(v, e, 0)
+                    words = {i.move: ft._extent(i) for i in ft.scene(lay, "Crowded Tribe", {}).items
+                             if isinstance(i, ft.Text) and i.role == "onward"}
+                    drawn = ft._onward_lines(lay)
+                    for f in (f for f in lay.families if f.onward):
+                        left, top, right, bottom = words[ft.onward_key(v, f)]
+                        for fid, runs in drawn.items():
+                            if fid != f.id:
+                                self.assertFalse(ft._through(runs, left, top, right, bottom), (f.id, fid))
+
     def test_every_layout(self):
         v = crowded_village(12)
         for positioning in LAYOUTS:

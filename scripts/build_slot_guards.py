@@ -88,22 +88,25 @@ VV1_CODE = {
     V1_COUNT: """
         push ecx
         push esi
-        lea esi, [ecx + 0x358]
+        lea esi, [ecx - 0x44]
         xor ecx, ecx
         mul ecx
         inc ch
     top:
-        cmp byte ptr [esi - 0x330], 0
+        cmp byte ptr [esi + 0x6C], ah
+        lea esi, [esi + 0x3D8]
         je next
         inc eax
-        cmp dword ptr [esi - 0x14], 0
+        cmp dword ptr [esi - 0x50], 0
         jle next
-        cmp dword ptr [esi], 0
+        cmp dword ptr [esi - 0x3C], 0
         je next
-        cmp dword ptr [esi + 4], 1
-        adc edx, dword ptr [esi + 4]
+        cmp dword ptr [esi - 0x38], 1
+        adc edx, dword ptr [esi - 0x38]
+        cmp byte ptr [esi], 0xC7
+        jne next
+        inc edx
     next:
-        add esi, 0x3D8
         loop top
         pop esi
         pop ecx

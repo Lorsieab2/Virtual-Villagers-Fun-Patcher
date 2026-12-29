@@ -199,7 +199,7 @@ def logs_text(n: str, game: str) -> str:
         "Conceptions Log <n>.txt'), written at the next save: the name, the age when they arrived, sex, "
         "head, body, likes, dislikes, skills, and how they came (\"Founder\", the island event's title, "
         "\"Barrel of Babies\", \"Custom Island Event\""
-        + (", \"Converted from the Heathens\" (\"Converted from the Isolans\" with the Guardians of Isola Rewrite)" if game == "vv5" else "") + ", or \"unknown\"). "
+        + (", \"Converted from the Heathens\" (\"Converted from the Isolans\" with the Guardians of Isola Rewrite)" if game == "vv5" else "") + ", or \"added outside a recorded event\"; \"unknown\" only for a villager recorded afterwards). "
         "A birth is never an arrival. "
         "A mother who dies or disappears while nursing (the game's own word for a mother whose babies "
         "are not yet born) loses them with her: they never become villagers and get no grave, so her "

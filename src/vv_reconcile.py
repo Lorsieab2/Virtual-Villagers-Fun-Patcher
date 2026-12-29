@@ -379,8 +379,23 @@ class Logs:
     names_changed: list[Record] = field(default_factory=list)
     new_by_event: list[Record] = field(default_factory=list)
     event_changes: list[tuple[str, str, str, str]] = field(default_factory=list)   # (name, field, old, new)
+    # the Likes / Dislikes ones, with the record's own Head and Body (None: it says none): (name, field, old, new, h, b)
+    prefs_changed: list[tuple[str, str, str, str, int | None, int | None]] = field(default_factory=list)
     files: list[Path] = field(default_factory=list)
     sex_changed: set[str] = field(default_factory=set)  # names whose sex changed (vv_sex_changes)
+
+
+def _event_steps(out: Logs, b, name: str) -> None:
+    """The record's "  <field>: <old> -> <new>" lines, as changes of the villager called `name`."""
+    if not name:
+        return
+    for line in b.lines[1:]:
+        m = re.match(r"^  ([^:]+): (.*?) -> (.*?)\s*$", line)
+        if m:
+            out.event_changes.append((name, m.group(1), m.group(2), m.group(3)))
+            if m.group(1).lower() in ("likes", "dislikes"):
+                out.prefs_changed.append((name, m.group(1), m.group(2), m.group(3), b.int_value("Head"),
+                                          b.int_value("Body")))
 
 
 def read_logs(folder: Path, game: int, slot: int, villages: set[str] | None) -> Logs:
@@ -398,6 +413,8 @@ def read_logs(folder: Path, game: int, slot: int, villages: set[str] | None) -> 
             continue
         mine = [b for b in found if b.of(slot, game, villages)]
         if not mine:
+            if not found and _slot_file(path, game, slot):
+                out.files.append(path)      # emptied, or cut to its headings: files() compares it with its copies
             continue
         out.files.append(path)
         out.sex_changed |= sexes.history_names(mine)
@@ -440,11 +457,7 @@ def read_logs(folder: Path, game: int, slot: int, villages: set[str] | None) -> 
                                                            b.int_value("Body"), None, _int(b.value("Age"))),
                                                 path, {"old": b.value("Old name") or ""}))
             elif CHANGE_RECORD.match(head):
-                name = b.value("Name") or ""
-                for line in b.lines[1:]:
-                    m = re.match(r"^  ([^:]+): (.*?) -> (.*?)\s*$", line)
-                    if m and name:
-                        out.event_changes.append((name, m.group(1), m.group(2), m.group(3)))
+                _event_steps(out, b, b.value("Name") or "")
             elif EVENT.match(head):
                 name = b.value("Name") or ""
                 changed = CHANGE.match(name)
@@ -454,10 +467,7 @@ def read_logs(folder: Path, game: int, slot: int, villages: set[str] | None) -> 
                 if (b.value("New villager") or "").lower().startswith("yes"):
                     out.new_by_event.append(Record(head, Seen(name, b.int_value("Head"), b.int_value("Body"),
                                                               b.value("Sex")), path))
-                for line in b.lines[1:]:
-                    m = re.match(r"^  ([^:]+): (.*?) -> (.*?)\s*$", line)
-                    if m and name:
-                        out.event_changes.append((name, m.group(1), m.group(2), m.group(3)))
+                _event_steps(out, b, name)
     out.censuses = sorted(snapshots.values(), key=lambda c: c.when)
     if population is not None:
         out.censuses.append(population)
@@ -812,11 +822,19 @@ class _Builder:
                     todo.append(state)
         return goal in reached
 
-    def prefs_recorded(self, name: str, what: str, old: frozenset, new: frozenset) -> bool:
+    def prefs_recorded(self, was: Seen, now: Seen, what: str, namesakes: set[str] | frozenset = frozenset()) -> bool:
         """Whether island events recorded for this villager lead from one likes (or dislikes) list to the
-        other, each step exactly as recorded ("Likes: a, b -> a, c")."""
-        events = [(_words(o), _words(n)) for who, field_, o, n in self.logs.event_changes
-                  if who == name and field_.lower() == what]
+        other, each step exactly as recorded ("Likes: a, b -> a, c").  A record is theirs by its name, head and
+        body; one that says no looks, by its name, unless another villager shares it (`namesakes`)."""
+        old, new = getattr(was, what), getattr(now, what)
+        known = self.identities(was) | self.identities(now)
+
+        def theirs(who: str, head: int | None, body: int | None) -> bool:
+            if head is None and body is None and who in namesakes:
+                return False
+            return any(n == who and head in (None, h) and body in (None, b) for n, h, b in known)
+        events = [(_words(o), _words(n)) for who, field_, o, n, head, body in self.logs.prefs_changed
+                  if field_.lower() == what and theirs(who, head, body)]
         reached, todo = {old}, [old]
         while todo:
             current = todo.pop()
@@ -845,6 +863,7 @@ class _Builder:
         gave them, so it is neither "possibly lost" nor a question."""
         a, b = self.renamed_census(a), self.renamed_census(b)
         pairs, gone, new = _pair(a.people, b.people, self.logs.sex_changed)
+        namesakes = {s.name for c in (a, b) for s in c.people if sum(o.name == s.name for o in c.people) > 1}
         game = self.game
         # A save older than the roster it is compared with: whoever is missing from it is most likely in no
         # save only because of a quit without saving (Alt-F4, which loses what happened since the last
@@ -896,7 +915,7 @@ class _Builder:
                               "History and Population pages listed only each villager's first like and first "
                               "dislike: a single word there may stand for a longer list. Not a change.")
                     continue
-                if self.prefs_recorded(now.name, what, x, y) or self.prefs_recorded(old.name, what, x, y):
+                if self.prefs_recorded(old, now, what, namesakes):
                     continue
                 self.ask(what, f"{what}|{now.key}|{_qwhen(a)}",
                          f"{now.name} ({now.looks()}) {what}: {', '.join(sorted(x)) or '(none)'} in {a.label}, "
@@ -1352,13 +1371,18 @@ class _Builder:
                  "the game closed and a backup first.", options, title_actions=actions)
     def slot_file_of(self, path: Path) -> bool:
         """Whether a file belongs to this game and slot (or to the game's shared logs)."""
-        name = path.name
-        folder_slot = layout.is_slot_folder(path)
-        if folder_slot is not None:
-            return folder_slot == self.slot     # the slot's own folder: every file in it is the slot's
-        if f"Save {self.slot}" in name:
-            return f"Virtual Villagers {self.game} " in name or "Virtual Villagers " not in name
-        return name.startswith(f"Virtual Villagers {self.game} ") and layout.is_slot_folder(path) in (None, self.slot)
+        return _slot_file(path, self.game, self.slot)
+
+
+def _slot_file(path: Path, game: int, slot: int) -> bool:
+    """_Builder.slot_file_of, for any reader."""
+    name = path.name
+    folder_slot = layout.is_slot_folder(path)
+    if folder_slot is not None:
+        return folder_slot == slot      # the slot's own folder: every file in it is the slot's
+    if f"Save {slot}" in name:
+        return f"Virtual Villagers {game} " in name or "Virtual Villagers " not in name
+    return name.startswith(f"Virtual Villagers {game} ")
 
 
 def _rel(folder: Path, path: Path) -> str:

@@ -151,7 +151,7 @@
         {
           "offset": "0x5684B",
           "before": "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
-          "after": "51568DB15803000031C9F7E1FEC580BED0FCFFFF00741340837EEC007E0C833E007407837E040113560481C6D8030000E2DC5E59C3",
+          "after": "51568D71BC31C9F7E1FEC538666C8DB6D8030000741A40837EB0007E13837EC400740D837EC8011356C8803EC7750142E2D95E59C3",
           "purpose": "the record count: the occupied records (the +0x28 byte; corpses included) in eax and the babies still owed in edx -- every living occupied record carrying (+0x358) her litter (+0x35C, one baby at least) -- across the 256 records, ecx preserved (Codex, #543)"
         },
         {
@@ -5476,10 +5476,10 @@
       "id": "vv4_food_pays_like_earlier_games",
       "game_id": "vv4",
       "name": "Food Gains are Flat, like VV1-3 (Harder Games)",
-      "description": "Changes the food sources that scale to a flat gain. A blackberry pick (stock: the berries \u00f7 100, at least 2, up to 10) now pays 7, 3 or 2 food on Fast, Normal or Slow and 4 while catching up, as The Secret City's fruit and honey do, and takes as many berries from the bush. Cooking Pit fruit (3), the blackberry harvest with a cutting tool (up to 30 at once), fish from the net (4) and the Golden Fish (8) already pay a fixed amount and are unchanged. Food Mastery still multiplies every gain. A harder setting: a well-stocked bush no longer pays more.",
+      "description": "Changes the food sources that scale to a flat gain. A blackberry pick (stock: the berries ÷ 100, at least 2, up to 10) now pays 7, 3 or 2 food on Fast, Normal or Slow and 4 while catching up, as The Secret City's fruit and honey do, and takes as many berries from the bush. Cooking Pit fruit (3), the blackberry harvest with a cutting tool (up to 30 at once), fish from the net (4) and the Golden Fish (8) already pay a fixed amount and are unchanged. Food Mastery still multiplies every gain. A harder setting: a well-stocked bush no longer pays more.",
       "output_tag": "Flat Food Gains",
       "behavior_changes": [
-        "The blackberry pick (job event 13, 0x464464) pays 7 food on Fast, 3 on Normal and 2 on Slow (the speed value game+0x17110: 3, 6 or 10), and 4 while the game catches up time away (the catch-up flag game+0x171A4), instead of the berries \u00f7 100 (at least 2).",
+        "The blackberry pick (job event 13, 0x464464) pays 7 food on Fast, 3 on Normal and 2 on Slow (the speed value game+0x17110: 3, 6 or 10), and 4 while the game catches up time away (the catch-up flag game+0x171A4), instead of the berries ÷ 100 (at least 2).",
         "The bush loses what the pick paid, as before; the stock clamp at 0 and the end of the bush task below 3 berries are unchanged."
       ],
       "explicit_non_changes": [
@@ -5500,10 +5500,10 @@
       "id": "vv5_food_pays_like_earlier_games",
       "game_id": "vv5",
       "name": "Food Gains are Flat, like VV1-3 (Harder Games)",
-      "description": "Changes the food sources that scale to a flat gain. A noni pick (stock: the noni \u00f7 100, at least 2, up to 10) now pays 7, 3 or 2 food on Fast, Normal or Slow and 4 while catching up, as The Secret City's fruit and honey do, and takes as many noni from the bushes. Hydroponic Farm crops (10, 7 or 4 by speed) and lake fish (4) already pay a fixed amount and are unchanged. Food Mastery still multiplies every gain. A harder setting: well-stocked bushes no longer pay more.",
+      "description": "Changes the food sources that scale to a flat gain. A noni pick (stock: the noni ÷ 100, at least 2, up to 10) now pays 7, 3 or 2 food on Fast, Normal or Slow and 4 while catching up, as The Secret City's fruit and honey do, and takes as many noni from the bushes. Hydroponic Farm crops (10, 7 or 4 by speed) and lake fish (4) already pay a fixed amount and are unchanged. Food Mastery still multiplies every gain. A harder setting: well-stocked bushes no longer pay more.",
       "output_tag": "Flat Food Gains",
       "behavior_changes": [
-        "The noni pick (job step 12, 0x46CFCD) pays 7 food on Fast, 3 on Normal and 2 on Slow (the speed value game+0x17D7C: 3, 6 or 10), and 4 while the game catches up time away (the catch-up flag game+0x17E10), instead of the noni \u00f7 100 (at least 2).",
+        "The noni pick (job step 12, 0x46CFCD) pays 7 food on Fast, 3 on Normal and 2 on Slow (the speed value game+0x17D7C: 3, 6 or 10), and 4 while the game catches up time away (the catch-up flag game+0x17E10), instead of the noni ÷ 100 (at least 2).",
         "The bushes lose what the pick paid, as before; the stock clamp at 0 and the end of the noni job below 3 noni are unchanged."
       ],
       "explicit_non_changes": [

@@ -98,7 +98,11 @@ class OneReading(unittest.TestCase):
         hoto = ln.own_key(by["Hoto Okelani"])
         living_keys = {ln.own_key(v) for v in people if v.alive}
         rules = ln.check_rules(own, {hoto: ""}, living_keys)
-        self.assertNotIn(hoto, rules)
+        self.assertEqual(rules[hoto], "", "kept as the village's rule, so no namesake's line is taken for his")
+        self.assertIsNone(ln._parent_rule(rules, hoto[:3], "Male", living_keys))
+        namesake = (hoto[0], hoto[1] + 1, *hoto[2:])
+        self.assertIsNone(ln._parent_rule({hoto: "", namesake: "random"}, hoto[:3], "Male", living_keys),
+                          "a dead namesake's line is not his")
         self.assertEqual(rules[ln.own_key(by["Hiji Temitope"])], "random", "the dead father's line stays")
 
     def test_the_mark_names_the_rule_that_gave_it(self):
