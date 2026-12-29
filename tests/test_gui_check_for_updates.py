@@ -535,7 +535,9 @@ class ReleasesLinkTests(unittest.TestCase):
             ("vv_relationships", {"vv_genealogy", "vv_villager_info"}),
             # Number Duplicate Names renames through Last Names; its Repairs Made record names the tribe
             # as the save does (vv_tribe_rename).
-            ("vv_number_names", {"vv_genealogy", "vv_last_names", "vv_save_backup", "vv_log_additions",
+            ("vv_number_names", {# the records that say a villager came back (function-level; Codex, #1074)
+                                 "vv_log_retro_records", "vv_golden_child_revive",
+                                 "vv_genealogy", "vv_last_names", "vv_save_backup", "vv_log_additions",
                                  "vv_save_layout", "vv_tribe_rename"}),
             ("vv_tree_editor_tools", {"vv_family_tree", "vv_gdiplus", "vv_tool_fonts"}),
             # The save folder's folder and file names, old and new (the owner, 2026-10-09).
