@@ -30,7 +30,7 @@ prerequisite are rejected before any copied game folder or EXE is written.
 
 **Patch your games again** if you play with HD Graphics. Without HD Graphics, nothing in the game changes.
 
-**Not yet seen in a running game:** the fix was tested by drawing on a graphics card outside the games.
+**Checked in running games:** A New Home (the lines show with v1.35.110 and are gone with this fix) and New Believers. The other three games share the same HD code, and were not opened for this fix.
 
 ## What's new in v1.35.110
 
