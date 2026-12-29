@@ -321,26 +321,19 @@ static void __fastcall hd_focus_alpha_hook(void *image, void *edx, void *mask, i
 /* HD_OP_FOCUS_GRAB: the screen's target (as drawn so far this frame) into the sprite's, K texels a logical pixel;
    the screen's texture is unbound afterwards (it is drawn into next). */
 static void hd_focus_draw_grab(const hd_cmd *c) {
-    static const float none[4] = {0, 0, 0, 0};
     const hd_surf *s = c->src;
     IDirect3DPixelShader9 *ps = c->blend == HD_BLEND_SDL_PIXEL ? hd_ps_sdl : hd_ps_tex;
-    hd_texels t;
-    int k, filter;
+    int k;
     if (s == NULL || s->tex == NULL || s == c->target || !hd_bind_target(c->target)) return;
     k = c->target->tex_k;
-    filter = s->tex_k == k ? D3DTEXF_POINT : D3DTEXF_LINEAR;
     hd_set_blend(c->blend);
-    hd_src_texels(&c->srect, s->tex_k, s->tex_w, s->tex_h, &t);
-    hd_set_source(ps, (IDirect3DTexture9 *)s->tex, s->tex_w, s->tex_h, filter);
-    hd_quad((float)(c->dst.x * k), (float)(c->dst.y * k), (float)((c->dst.x + c->dst.w) * k),
-            (float)((c->dst.y + c->dst.h) * k), t.u0, t.v0, t.u1, t.v1, c->mod, 0, none, none);
+    hd_draw_plain(c, ps, (IDirect3DTexture9 *)s->tex, s->tex_k, s->tex_w, s->tex_h, k, c->mod, 0);
     hd_flush();
-    hd_set_source(ps, NULL, 1, 1, filter);
+    hd_set_source(ps, NULL, 1, 1, D3DTEXF_POINT);
 }
 
 /* HD_OP_FOCUS_ALPHA: the mask into the target with only ALPHA written and no blending (the color stays). */
 static void hd_focus_draw_alpha(const hd_cmd *c) {
-    static const float none[4] = {0, 0, 0, 0};
     IDirect3DDevice9 *dev = (IDirect3DDevice9 *)hd_dev;
     const hd_surf *s = c->src;
     int k, slot;
@@ -352,7 +345,6 @@ static void hd_focus_draw_alpha(const hd_cmd *c) {
     if (HD_ART_LOADED(s)) {   /* its packaged HD art, cell by cell */
         hd_art_draw(c, s, k, hd_ps_tex);
     } else {
-        hd_texels t;
         IDirect3DTexture9 *tex = (IDirect3DTexture9 *)s->tex;
         int tk = s->tex_k, tw = s->tex_w, th = s->tex_h;
         if ((slot = hd_focus_mask_find(s)) >= 0) {   /* the mask at K, made once */
@@ -361,10 +353,7 @@ static void hd_focus_draw_alpha(const hd_cmd *c) {
             tw = hd_focus_masks[slot].w;
             th = hd_focus_masks[slot].h;
         }
-        hd_src_texels(&c->srect, tk, tw, th, &t);
-        hd_set_source(hd_ps_tex, tex, tw, th, tk == k ? D3DTEXF_POINT : D3DTEXF_LINEAR);
-        hd_quad((float)(c->dst.x * k), (float)(c->dst.y * k), (float)((c->dst.x + c->dst.w) * k),
-                (float)((c->dst.y + c->dst.h) * k), t.u0, t.v0, t.u1, t.v1, 0xFFFFFFFFu, 0, none, none);
+        hd_draw_plain(c, hd_ps_tex, tex, tk, tw, th, k, 0xFFFFFFFFu, 0);
     }
     hd_flush();
     IDirect3DDevice9_SetRenderState(dev, D3DRS_COLORWRITEENABLE, 0xF);   /* COPY's own state again */
