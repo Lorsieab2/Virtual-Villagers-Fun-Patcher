@@ -30,7 +30,7 @@ prerequisite are rejected before any copied game folder or EXE is written.
 
 **Patch your games again** if you play with HD Graphics. Without HD Graphics, nothing in the game changes.
 
-**Checked in running games:** A New Home (the lines show with v1.35.110 and are gone with this fix) and New Believers. The other three games share the same HD code, and were not opened for this fix.
+**Checked in running games:** in A New Home the lines show with v1.35.110 and are gone with this fix; dialogs in The Secret City and New Believers have none either. Of The Lost Children and The Tree of Life, only the main menu was seen; all five games share the same HD code.
 
 ## What's new in v1.35.110
 
