@@ -2844,6 +2844,20 @@ def duplicate_names(village: Village, order: str = "appearance", reserved: set[s
     return out
 
 
+def alike_names(village: Village, key: tuple, names: list[str], order: str) -> list[tuple[Person, str]]:
+    """The villagers of one name and look, the oldest first, each with their one of `names` (the lowest number
+    first): I is the oldest, or the youngest when the player chose that order; villagers of one age keep the
+    game's own order either way.  Empty when the village does not hold one for each name."""
+    alike = sorted((p for p in village.known() if p.key == key), key=lambda p: (p.namesake_rank, p.id))
+    if len(alike) != len(names):
+        return []
+    turns = list(range(len(alike)))
+    if order == "youngest":
+        turns.sort(key=lambda i: (alike[i].age is None, alike[i].age or 0))
+    given = dict(zip(turns, names))
+    return [(p, given[i]) for i, p in enumerate(alike)]
+
+
 def tree_names(village: Village, order: str = "appearance") -> dict[int, str]:
     """The numbered names the tree shows: duplicate_names, counted as numbering in the save counts them, so
     both give a villager one number.  Villagers of one name and look whom the save would leave unnumbered (not
@@ -2852,11 +2866,9 @@ def tree_names(village: Village, order: str = "appearance") -> dict[int, str]:
     everyone = village.with_bodies()
     out = duplicate_names(everyone, order, **village.number_args, blocks=blocks)
     for pid, given in blocks.items():
-        key = everyone.people[pid].key
-        alike = sorted((p for p in everyone.known() if p.key == key), key=lambda p: (p.namesake_rank, p.id))
         out.pop(pid, None)
-        if len(alike) == len(given):
-            out.update({p.id: name for p, name in zip(alike, given) if name != p.name})
+        out.update({p.id: name for p, name in alike_names(everyone, everyone.people[pid].key, given, order)
+                    if name != p.name})
     return {pid: name for pid, name in out.items() if pid in village.people}
 
 

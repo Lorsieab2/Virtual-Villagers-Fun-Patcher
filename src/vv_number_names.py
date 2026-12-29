@@ -51,7 +51,8 @@ class Numbering:
     # NAMESAKES WITH THE SAME LOOKS (the owner, 2026-10-20: "fix this too!!!" -- villagers of the same
     # name, head and body were left unnumbered with a red error).  (name, head, body) -> the numbered
     # names, one for each holder in
-    # the save, the OLDEST first (the owner's oldest-first rule); villagers of the same age as well
+    # the save, the OLDEST's first (I is the oldest, the owner's rule, unless the player chose youngest
+    # first); villagers of the same age as well
     # (identical twins) in the order the game keeps them (the save's record order, the Births log's
     # order of the delivery).  vv_last_names.plan_renames(ordered=...) ties each record to one of them.
     ordered: dict[tuple, list[str]] = field(default_factory=dict)
@@ -153,7 +154,8 @@ def numbering(village: gen.Village, alike: dict[tuple, int] | None = None,
             out.notes.append(f"{names[-1]} is longer than the game's {ln.ROOM[village.game]} characters, so "
                              f"the {len(names)} villagers called {key[0]} keep their name.")
         else:
-            out.ordered[key] = names
+            # The oldest's name first, whoever is I (the order the player chose, as on the tree).
+            out.ordered[key] = [n for _p, n in gen.alike_names(village, key, names, order)] or names
     return out
 
 
@@ -572,7 +574,7 @@ def _village_header(folder: Path, game: int, slot: int) -> str | None:
 
 def wanted_names(wanted: Numbering) -> dict[tuple, str]:
     """Every rename a numbering would make, for showing: (name, head, body) -> the new name, or for
-    namesakes with the same looks numbered one by one, their new names oldest first ("Goby Kalama I /
+    namesakes with the same looks numbered one by one, their new names, the oldest's first ("Goby Kalama I /
     Goby Kalama II")."""
     out = dict(wanted.renames)
     out.update({key: " / ".join(names) for key, names in wanted.ordered.items()})
