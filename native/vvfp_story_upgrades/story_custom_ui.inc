@@ -252,12 +252,27 @@ static const char *ui_w(const char *text) {
     return ui.a == &C5_ADAPTER ? vv5_isolan(cg_guardians_on(), text) : text;
 }
 
+/* The same for a word a control or a message shows whole (a list's row, a note's own line).  "VVFP Translations.dll"
+   finds a window's texts by their English, and its rows hold the table's words, not the Isolan ones: a word it has a
+   translation for is given as it is, and shown translated; any other in the Isolan wording. */
+static const char *ui_w_whole(const char *text) {
+    typedef const char *(__stdcall *translate_fn)(const char *text);
+    const char *worded = ui_w(text);
+    HMODULE m;
+    translate_fn translate;
+    if (worded == text || (m = GetModuleHandleW(L"VVFP Translations.dll")) == NULL) {
+        return worded;
+    }
+    translate = (translate_fn)(void *)GetProcAddress(m, "VvfpTranslateText");
+    return translate != NULL && translate(text) != text ? text : worded;
+}
+
 /* A list of choices with a "No change" first entry (data CE_KEEP). */
 static void ui_fill_choices(HWND window, int id, const char *const *names, int count) {
     int i;
     ui_combo_add(window, id, "No change", CE_KEEP);
     for (i = 0; i < count; ++i) {
-        ui_combo_add(window, id, ui_w(names[i]), i);
+        ui_combo_add(window, id, ui_w_whole(names[i]), i);
     }
     SendDlgItemMessageA(window, id, CB_SETCURSEL, 0, 0);
 }
@@ -1181,7 +1196,7 @@ static int ui_read_changes(HWND window, ce_change *t, const int *targets, int co
             risky = kind == STORY_KIND_HEATHEN_PURPLE || kind == STORY_KIND_HEATHEN_CHIEF
                     || kind == STORY_KIND_HEATHEN_MOMMY;
         }
-        if (risky && !ui_risk(window, ui_w(ui.a->status_note))) {
+        if (risky && !ui_risk(window, ui_w_whole(ui.a->status_note))) {
             return 0;
         }
     }
@@ -1648,7 +1663,7 @@ static INT_PTR CALLBACK ui_spawn_dialog(HWND window, UINT message, WPARAM wparam
         ui_combo_add(window, IDC_SP_FACTION, "(the game's own)", CE_KEEP);
         if (a->caps & CAP_SPAWN_FACTION) {
             for (i = 0; i < a->faction_count && i < a->status_count; ++i) {
-                ui_combo_add(window, IDC_SP_FACTION, ui_w(a->statuses[i]), i);
+                ui_combo_add(window, IDC_SP_FACTION, ui_w_whole(a->statuses[i]), i);
             }
         }
         SendDlgItemMessageA(window, IDC_SP_FACTION, CB_SETCURSEL, 0, 0);
@@ -2519,7 +2534,7 @@ static INT_PTR CALLBACK ui_main_dialog(HWND window, UINT message, WPARAM wparam,
             return TRUE;
         }
         if (id == IDC_CE_OMITTED) {
-            MessageBoxA(window, ui_w(a->omitted), "Not in this game",
+            MessageBoxA(window, ui_w_whole(a->omitted), "Not in this game",
                         MB_OK | MB_ICONINFORMATION | MB_TOPMOST | MB_SETFOREGROUND);
             return TRUE;
         }
