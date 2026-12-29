@@ -925,14 +925,17 @@ def undo_plan(folder: Path, game: int, slot: int) -> UndoPlan | None:
                 if c.name in wanted and re.fullmatch(re.escape(probe.name) + r"(-\d+)?", c.name):
                     found.setdefault(c.name, []).append((log, lp.plain(c)))
         # A copy this build made: a short name in Copies Made Before Repairs, its file named in the index.
+        # The record names one that "Shorten Long File Names..." renamed since by its older name.
+        renamed = tools.copies.older_names(folder)
         for c in tools.copies.kept_copies(folder, log, BACKUP_SUFFIX):
-            if c.name in wanted:
-                found.setdefault(c.name, []).append((log, c))
+            name = renamed.get(str(c), c.name)
+            if name in wanted:
+                found.setdefault(name, []).append((log, c))
     try:
         when = datetime.strptime(latest["date"], "%Y-%m-%d %H:%M:%S").timestamp()
     except ValueError:
         when = None
-    pairs: list[tuple[Path, Path]] = []
+    pairs: list[tuple[str, Path, Path]] = []
     for name, matches in found.items():
         if len(matches) > 1:
             matches = [(log, c) for log, c in matches
@@ -942,9 +945,9 @@ def undo_plan(folder: Path, game: int, slot: int) -> UndoPlan | None:
                            f"{latest['date']} made cannot be told")
             seen.add(name)
             continue
-        pairs += matches
-    for log, copy in pairs:
-        seen.add(copy.name)
+        pairs += [(name, log, copy) for log, copy in matches]
+    for name, log, copy in pairs:
+        seen.add(name)
         try:
             restored, moved, since = _merge(log.read_bytes(), lp.read_bytes(copy))
         except ValueError as exc:

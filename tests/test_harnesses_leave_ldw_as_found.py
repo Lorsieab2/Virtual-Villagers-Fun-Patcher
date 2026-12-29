@@ -129,8 +129,8 @@ class HarnessesLeaveLdwAsFound(unittest.TestCase):
         header = (ROOT / "native" / "shared" / "harness_redirect_documents.h").read_text(encoding="utf-8")
         self.assertIn('"%svvhd_%08lX%08lX", temp, GetCurrentProcessId(),', header)
         self.assertNotIn("vvfp_harness_docs_", header)
-        longest = ("Virtual Villagers Fun Patcher Data\\Copies Made Before Repairs\\Virtual Villagers Fun "
-                   "Patcher Data\\Village Statistics\\Village Statistics - Save 1.dat.before-v1.35.58-repair")
+        longest = ("Virtual Villagers Fun Patcher\\Save 1\\Logs\\Births and Conceptions\\"
+                   "Virtual Villagers 1 Births and Conceptions Log 1.txt")
         docs = Path(tempfile.gettempdir()) / ("vvhd_" + "F" * 16)
         self.assertLess(len(str(docs / "LDW" / "reconcile_harness" / longest)), 260)
 

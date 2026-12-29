@@ -21,8 +21,9 @@ THE BUDGET.  A new copy's place inside the save folder is at most COPY_RELATIVE_
 longer than the patcher's own longest file there (tests/test_long_paths.py): wherever the patcher's own
 files fit, so do its copies.
 
-The older copies stay where they are, under their names; nothing is renamed, moved or deleted, and every
-reader reads both (vv_long_paths takes the long ones)."""
+The older copies stay where they are, under their names, until the player presses Repair Saves & Logs'
+"Shorten Long File Names..." (src/vv_shorten_names.py); every reader reads both (vv_long_paths takes the
+long ones).  A copy that button renamed has one more field at the end of its line, "was: <its older name>"."""
 from __future__ import annotations
 
 import os
@@ -112,10 +113,19 @@ class Kept:
     original: str                 # the file it is a copy of, relative to the save folder
     reason: str
     when: str
+    was: str = ""                 # its name before "Shorten Long File Names...", "" for a copy made short
+
+    def named(self) -> str:
+        """The name a record made before the renaming knows it by."""
+        return self.was or self.copy.name
+
+
+_WAS = "was: "
 
 
 def entries(copies: Path) -> list[Kept]:
-    """Every line of the folder's index, oldest first (a name given twice: the later line is the one)."""
+    """Every line of the folder's index, oldest first (a name given twice: the later line is the one).  In the
+    order they were made: the older copies "Shorten Long File Names..." renamed have their lines last."""
     index = Path(copies) / INDEX
     try:
         text = lp.read_bytes(index).decode("utf-8", "replace")
@@ -129,17 +139,20 @@ def entries(copies: Path) -> list[Kept]:
         if len(parts) < 2 or not parts[0] or "\\" in parts[0] or "/" in parts[0]:
             continue
         out.append(Kept(Path(copies) / parts[0], parts[1], parts[2] if len(parts) > 2 else "",
-                        parts[3] if len(parts) > 3 else ""))
+                        parts[3] if len(parts) > 3 else "",
+                        next((p[len(_WAS):] for p in parts[4:] if p.startswith(_WAS)), "")))
     latest: dict[str, Kept] = {}
     for kept in out:
         latest[kept.copy.name.casefold()] = kept
-    return [k for k in out if latest[k.copy.name.casefold()] is k]
+    return sorted((k for k in out if latest[k.copy.name.casefold()] is k), key=lambda k: k.when)
 
 
-def new_copy(folder: Path, path: Path, suffix: str, now: datetime | None = None) -> Path:
+def new_copy(folder: Path, path: Path, suffix: str, now: datetime | None = None, was: str = "",
+             reason: str | None = None) -> Path:
     """The place for a new copy of `path` (in the save folder), its folder made and its index line written
     first: "<short name>.bak<n>" in its Copies Made Before Repairs folder, never a name in use.  The caller
-    writes the copy there (never replacing a file)."""
+    writes the copy there (never replacing a file).  ``was``: the older name of a copy being renamed
+    (src/vv_shorten_names.py), kept in its line; ``reason``: the reason as it is, not taken from ``suffix``."""
     folder = Path(folder)
     copies = copies_folder(folder, path)
     short = short_name(Path(path).name)
@@ -157,8 +170,11 @@ def new_copy(folder: Path, path: Path, suffix: str, now: datetime | None = None)
     target = copies / f"{short}.bak{used + 1}"
     index = lp.extended(copies / INDEX)
     head = b"" if index.exists() else _INDEX_HEAD.encode("utf-8")
-    line = "\t".join((target.name, _relative(folder, path), reason_of(suffix),
-                      (now or datetime.now()).strftime("%Y-%m-%d %H:%M:%S"))) + "\r\n"
+    fields = [target.name, _relative(folder, path), reason_of(suffix) if reason is None else reason,
+              (now or datetime.now()).strftime("%Y-%m-%d %H:%M:%S")]
+    if was:
+        fields.append(_WAS + was)
+    line = "\t".join(fields) + "\r\n"
     with open(index, "ab") as handle:
         handle.write(head + line.encode("utf-8"))
     return target
@@ -176,6 +192,12 @@ def all_kept(folder: Path) -> list[Kept]:
     for copies in _all_copies_folders(folder):
         out += [k for k in entries(copies) if lp.is_file(k.copy)]
     return out
+
+
+def older_names(folder: Path) -> dict[str, str]:
+    """str(copy) -> the older name of every copy "Shorten Long File Names..." renamed: a record written before
+    knows it by that name (the Repairs log's "Backups:" line, an answered question)."""
+    return {str(k.copy): k.was for k in all_kept(folder) if k.was}
 
 
 def kept_copies(folder: Path, path: Path, reason: str | None = None, before_only: bool = False) -> list[Path]:

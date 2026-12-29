@@ -53,13 +53,14 @@ class VV1StartupCrashRegressionTests(unittest.TestCase):
         self.assertEqual(0x456580 + 5 + struct.unpack("<i", demand[1:])[0], 0x45684B)
 
         # The bounded count: 256 records, never more (ecx = 0x100, `loop`),
-        # the occupied ones in eax and the babies still owed in edx.
+        # the occupied ones in eax and the babies still owed in edx (a Golden
+        # Child's mother owes one more than its litter says).
         self.assertNotIn(0x56860, patches, "the old sweep's place is the count's own now")
         self.assertEqual(bytes.fromhex(patches[0x5684B]["before"]), bytes(53))
         self.assertEqual(
             bytes.fromhex(patches[0x5684B]["after"]),
-            bytes.fromhex("51568DB15803000031C9F7E1FEC580BED0FCFFFF00741340837EEC007E0C833E007407837E0401"
-                          "13560481C6D8030000E2DC5E59C3"),
+            bytes.fromhex("51568D71BC31C9F7E1FEC538666C8DB6D8030000741A40837EB0007E13837EC400740D837EC801"
+                          "1356C8803EC7750142E2D95E59C3"),
         )
 
     def test_obsolete_backedge_detour_is_absent_from_the_manifest(self) -> None:

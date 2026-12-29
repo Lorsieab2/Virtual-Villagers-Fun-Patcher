@@ -337,8 +337,13 @@ class NativeHarnessTests(unittest.TestCase):
         for case in (
             "never routed: older names, loose Data files, Copies Made Before Repairs of the older layout, "
             "shared logs and words, no slot 1-5",
-            "a repair's copy of a file in the save's own folder: ...\\Save <S>\\Data\\Copies Made Before Repairs\\<its place>",
-            "... and of an older-layout file: the older layout's Copies Made Before Repairs, as before",
+            "a repair's copy of a file in the save's own folder: ...\\Save <S>\\Data\\Copies Made Before Repairs\\<short name>.bak1",
+            "the next copy takes the next number and replaces nothing",
+            "a removed copy's number, still in the index, is not used again",
+            "the index has one heading, and says which file each copy is of, and why",
+            "... and of an older-layout file: the older layout's Copies Made Before Repairs",
+            "a file outside the patcher's folders has no place there",
+            "a long name is cut to 40 characters, its extension kept",
             "the words of a log in the save's own folder: ...\\Save <S>\\Data\\Like and Dislike Words",
             "... its boundary is recorded and read there, nothing in the shared words",
         ):

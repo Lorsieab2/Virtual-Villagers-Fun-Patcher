@@ -391,20 +391,47 @@ static void per_save_cases(void) {
               "shared logs and words, no slot 1-5");
     }
 
-    /* Copies Made Before Repairs of a file in a save's own folder: in that folder too. */
+    /* A repair's copy: a short name in Copies Made Before Repairs, listed in its index. */
     {
-        wchar_t file[MAX_PATH], copy[MAX_PATH], expect[MAX_PATH];
-        wsprintfW(file, L"%hs\\Virtual Villagers Fun Patcher\\Save 2\\Logs\\Repairs Made\\Virtual Villagers 3 Repairs Log 1.txt",
-                  g_save);
-        wsprintfW(expect, L"%hs\\Virtual Villagers Fun Patcher\\Save 2\\Data\\Copies Made Before Repairs\\Logs\\Repairs Made\\"
-                          L"Virtual Villagers 3 Repairs Log 1.txt.before", g_save);
-        check(vv_layout_copy_path(file, L".before", copy, MAX_PATH) && lstrcmpiW(copy, expect) == 0,
-              "a repair's copy of a file in the save's own folder: ...\\Save <S>\\Data\\Copies Made Before Repairs\\<its place>");
-        wsprintfW(file, L"%hs\\Virtual Villagers Fun Patcher Data\\Graves\\Virtual Villagers 2 Graves - Save 1.dat", g_save);
-        wsprintfW(expect, L"%hs\\" VV_COPIES_DIR L"\\Virtual Villagers Fun Patcher Data\\Graves\\"
-                          L"Virtual Villagers 2 Graves - Save 1.dat.before", g_save);
-        check(vv_layout_copy_path(file, L".before", copy, MAX_PATH) && lstrcmpiW(copy, expect) == 0,
-              "... and of an older-layout file: the older layout's Copies Made Before Repairs, as before");
+        #define OWN2 "Virtual Villagers Fun Patcher\\Save 2"
+        #define OWN2_COPIES OWN2 "\\Data\\Copies Made Before Repairs"
+        #define OLD_COPIES "Virtual Villagers Fun Patcher Data\\Copies Made Before Repairs"
+        static const char log[] = OWN2 "\\Logs\\Repairs Made\\Virtual Villagers 3 Repairs Log 1.txt";
+        static const char graves[] = "Virtual Villagers Fun Patcher Data\\Graves\\Virtual Villagers 2 Graves - Save 1.dat";
+        wchar_t file[MAX_PATH], copy[MAX_PATH], expect[MAX_PATH], shorter[VV_COPY_SHORT_MAX + 1];
+        char index[4096], line[1024];
+        const char *at;
+        put(log, "one", 0);
+        wsprintfW(file, L"%hs\\%hs", g_save, log);
+        wsprintfW(expect, L"%hs\\" L"" OWN2_COPIES L"\\Repairs Log 1.txt.bak1", g_save);
+        check(vv_layout_keep_copy(file, L".before-v1.35.58-repair", copy, MAX_PATH) == 1 && lstrcmpiW(copy, expect) == 0
+              && lstrcmpA(text_of(OWN2_COPIES "\\Repairs Log 1.txt.bak1"), "one") == 0,
+              "a repair's copy of a file in the save's own folder: ...\\Save <S>\\Data\\Copies Made Before Repairs\\<short name>.bak1");
+        put(log, "two", 0);
+        check(vv_layout_keep_copy(file, L".before-v1.35.58-repair", copy, MAX_PATH) == 1
+              && lstrcmpA(text_of(OWN2_COPIES "\\Repairs Log 1.txt.bak1"), "one") == 0
+              && lstrcmpA(text_of(OWN2_COPIES "\\Repairs Log 1.txt.bak2"), "two") == 0,
+              "the next copy takes the next number and replaces nothing");
+        DeleteFileW(copy);
+        check(vv_layout_keep_copy(file, L".before-x", copy, MAX_PATH) == 1
+              && lstrcmpA(text_of(OWN2_COPIES "\\Repairs Log 1.txt.bak3"), "two") == 0 && !exists(OWN2_COPIES "\\Repairs Log 1.txt.bak2"),
+              "a removed copy's number, still in the index, is not used again");
+        lstrcpynA(index, text_of(OWN2_COPIES "\\Copies Index.txt"), sizeof index);
+        wsprintfA(line, "\r\nRepairs Log 1.txt.bak1\t%s\tbefore-v1.35.58-repair\t20", log);
+        at = strstr(index, line);
+        check(index[0] == '#' && at != NULL && strstr(at + 1, "\r\nRepairs Log 1.txt.bak3\t") != NULL
+              && strstr(index + 1, "\r\n#") == NULL,
+              "the index has one heading, and says which file each copy is of, and why");
+        put(graves, "g", 0);
+        wsprintfW(file, L"%hs\\%hs", g_save, graves);
+        wsprintfW(expect, L"%hs\\" L"" OLD_COPIES L"\\Graves - Save 1.dat.bak1", g_save);
+        check(vv_layout_keep_copy(file, L".before", copy, MAX_PATH) == 1 && lstrcmpiW(copy, expect) == 0,
+              "... and of an older-layout file: the older layout's Copies Made Before Repairs");
+        wsprintfW(file, L"%hs\\Virtual Villagers 1 save 1.vvs", g_save);
+        check(vv_layout_keep_copy(file, L".before", copy, MAX_PATH) == -1, "a file outside the patcher's folders has no place there");
+        vv_layout_short_name(L"Virtual Villagers 5 Custom Island Event Deaths and a longer name - Save 1.dat", shorter);
+        check(lstrlenW(shorter) <= VV_COPY_SHORT_MAX && lstrcmpW(shorter, L"Custom Island Event Deaths and a lon.dat") == 0,
+              "a long name is cut to 40 characters, its extension kept");
         per_save_clear();
     }
 

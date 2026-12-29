@@ -806,8 +806,7 @@ def copy_before_repair(folder: Path, path: Path, suffix: str) -> Path:
 
 def older_copy_place(folder: Path, path: Path, suffix: str) -> Path:
     """Where an OLDER build kept its copy of `path`: "Data\\Copies Made Before Repairs", at the file's
-    own place, "<name><suffix>" (only read; native/shared/save_layout.h vv_layout_copy_path still names
-    the companions' copies so).  The place is the file's as given (vv_save_layout.place_in): a log
+    own place, "<name><suffix>" (only read; "Shorten Long File Names..." renames them, src/vv_shorten_names.py).  The place is the file's as given (vv_save_layout.place_in): a log
     behind a junction has an unmoved log's."""
     try:
         relative = layout.place_in(folder, path)

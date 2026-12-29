@@ -60,9 +60,9 @@ accepted).
   * **Not now** changes nothing and records nothing; the next time the player closes the game after
     playing that village, it asks again.
   * **Repair** repairs every part found there and then, through the companion that owns it, from the
-    state just saved: the file is backed up beside itself (`<name>.before-v1.35.58-repair`; the orphan
-    masks, added in v1.35.59, `<name>.before-v1.35.59-repair`; never
-    replacing an existing backup), written atomically, every change is listed in the Repairs log, and
+    state just saved: the file is copied first (`<short name>.bak<n>` in Copies Made Before Repairs, its
+    `Copies Index.txt` naming the file and why; until v1.35.112 `<name>.before-v1.35.58-repair`; never
+    replacing an existing copy), written atomically, every change is listed in the Repairs log, and
     the part's marker is written. If a part cannot be repaired (a file locked), a second box says so and
     the rest is still done; what was left is found again next time.
 

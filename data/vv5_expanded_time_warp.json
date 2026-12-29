@@ -33,8 +33,8 @@
   "companion_contract": {
     "source": "data/candidates/VVFP VV5 Task9 Origins Icons.dll",
     "destination": "VVFP Origins Icons.dll",
-    "sha256": "4F50A1B742500640103070C333822245850330774811B4D2B34BD354FEF0CBAC",
-    "size": 1917440
+    "sha256": "0E7531A3C557FF4C3EA106BE2EB65C832BDBEA3695CA81DD28BF24DE57FAEAF5",
+    "size": 1920512
   },
   "patch_mode_overrides": {
     "experimental_expanded_256": [
@@ -97,7 +97,7 @@
   "source_bindings": {
     "builder": {
       "path": "scripts/build_expanded_time_warp.py",
-      "source_text_sha256": "43DBC868FC5394EC2774D56621BC10FB9C54F5100E186409F92C539E102C6BCC"
+      "source_text_sha256": "99598ACABBBEAAB14C18D3A2CF294B15565AE2D8BA03DE16D5A9B4243AA48231"
     },
     "task9_builder": {
       "path": "scripts/build_vv5_task9_native_actions.py",

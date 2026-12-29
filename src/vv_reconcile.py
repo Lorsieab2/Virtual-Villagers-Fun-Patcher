@@ -1092,6 +1092,7 @@ class _Builder:
                     repairs += _repair_entries(lp.read_bytes(p).decode(GAME_TEXT))
                 except OSError:
                     pass
+        renamed = repair_copies.older_names(folder)
         for path in self.logs.files:
             try:
                 data = path.read_bytes()
@@ -1124,18 +1125,19 @@ class _Builder:
             for (copy, old_count, made), (later, new_count, until) in zip(chain, chain[1:]):
                 if old_count <= new_count:
                     continue
+                known = renamed.get(str(copy), copy.name)     # an answer kept under its older name still holds
                 removed = _removed_by_repair(repairs, rel, path.name, made, until)
                 where = rel if later is None else f"the later copy {later.name}"
                 if new_count + removed >= old_count:
-                    self.note("file", f"shrunk-ok|{place}|{copy.name}",
+                    self.note("file", f"shrunk-ok|{place}|{known}",
                               f"{where} holds {old_count - new_count} record(s) fewer than the copy {copy.name} "
                               f"kept before a repair; the Repairs log says that repair took {removed} out of it.")
                 else:
-                    self.ask("file", f"shrunk|{place}|{copy.name}",
+                    self.ask("file", f"shrunk|{place}|{known}",
                              f"{where} holds {new_count} record(s), but the copy kept before a repair, "
                              f"{copy.name}, holds {old_count}; the Repairs log accounts for {removed} taken out of "
                              f"{path.name} by that repair. {old_count - new_count - removed} record(s) may be lost.",
-                             [f"{KEEP} (I know why)"], legacy=f"shrunk|{place}|{copy.name}|{new_count}")
+                             [f"{KEEP} (I know why)"], legacy=f"shrunk|{place}|{known}|{new_count}")
         # A file the patcher kept copies of, now missing -- anywhere under the patcher's folders (a file
         # an upgrade moved into its own subfolder is not missing, src/vv_save_layout.py).
         present: set[str] = set()

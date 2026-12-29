@@ -37,6 +37,7 @@ static char births_dir[MAX_PATH];
 static char repairs[MAX_PATH];
 static char backup1[MAX_PATH];
 static char backup2[MAX_PATH];
+static char copies_index[MAX_PATH];
 
 static void check(int ok, const char *name) {
     printf("%s %s\n", ok ? "PASS" : "FAIL", name);
@@ -194,6 +195,7 @@ static void clear_files(void) {
     DeleteFileA(repairs);
     DeleteFileA(backup1);
     DeleteFileA(backup2);
+    DeleteFileA(copies_index);
     for (n = 1; n <= 12; ++n) { log_path(p, n); DeleteFileA(p); }
 }
 
@@ -431,7 +433,11 @@ static void owner_scenario(void) {
     check(lstrcmpA(g_entries[nishi].father_name, "Kito") == 0, "... Nishi is Kito and Chika's");
     check(!vv1_xc_has_parents(&g_entries[silko_at]), "... and Silko, a grown arrival, has no parents");
     check(!vv1_xc_has_parents(&g_entries[where(after_load, "Ghali")]), "... and the founders have none");
-    check(exists(backup1) && file_size(backup1) == drifted_size, "the file was backed up beside itself first");
+    check(exists(backup1) && file_size(backup1) == drifted_size, "the file was copied first");
+    check(strstr(slurp(copies_index), "Parentage Records - Save 1.dat.bak1\tVirtual Villagers Fun Patcher\\Save 1\\Data\\"
+                                      "Parents (A New Home)\\Virtual Villagers 1 Parentage Records - Save 1.dat\t"
+                                      "before-v1.35.58-repair\t") != NULL,
+          "... and the Copies Index names the file it is a copy of, and why");
     {
         static unsigned char b[sizeof(drifted)];
         DWORD n = 0;
@@ -447,7 +453,7 @@ static void owner_scenario(void) {
           "... and lists Lisha's correction");
     check(strstr(note, "Set to unknown: Silko -- no Birth record in the log (was father Ghali, mother Onawa)") != NULL,
           "... and Silko's");
-    check(strstr(note, "Backup: Virtual Villagers 1 Parentage Records - Save 1.dat.before-v1.35.58-repair") != NULL,
+    check(strstr(note, "Backup: Parentage Records - Save 1.dat.bak1") != NULL,
           "... and names the backup");
 
     /* What is on disk is what is shown: a new process loads the repaired file. */
@@ -1499,42 +1505,16 @@ int main(int argc, char **argv) {
     check(strstr(sidecar, "\\Virtual Villagers Fun Patcher\\Save 1\\Data\\Parents (A New Home)\\") != NULL
           && strstr(marker, "\\Virtual Villagers Fun Patcher\\Save 1\\Data\\Log Checks\\") != NULL,
           "a fresh village's parent records and marker are in the save's own folder");
-    /* The repair's copies are kept in "Data\Copies Made Before Repairs", at the file's own place
-       (native/shared/save_layout.h) -- beside the file when that place is too long to name, as
-       vv1_xc_backup does. */
+    /* The repair's copies: "<short name>.bak<n>" in the save's own Copies Made Before Repairs, each named in
+       its Copies Index.txt (native/shared/save_layout.h). */
     {
-        wchar_t wide[MAX_PATH], copy[MAX_PATH];
-        MultiByteToWideChar(CP_ACP, 0, sidecar, -1, wide, MAX_PATH);
-        if (vv_layout_copy_path(wide, L"" VV1_XC_BACKUP_SUFFIX, copy, MAX_PATH)) {
-            WideCharToMultiByte(CP_ACP, 0, copy, -1, backup1, MAX_PATH, NULL, NULL);
-        } else {
-            wsprintfA(backup1, "%s" VV1_XC_BACKUP_SUFFIX, sidecar);
-        }
-        if (vv_layout_copy_path(wide, L"" VV1_XC_BACKUP_SUFFIX L"-2", copy, MAX_PATH)) {
-            WideCharToMultiByte(CP_ACP, 0, copy, -1, backup2, MAX_PATH, NULL, NULL);
-        } else {
-            wsprintfA(backup2, "%s" VV1_XC_BACKUP_SUFFIX "-2", sidecar);
-        }
-    }
-    {
-        /* The place itself, for a save folder short enough to name it, on a drive letter nothing is
-           mounted at (the folders vv_layout_copy_path makes cannot be made there). */
-        wchar_t file[MAX_PATH], expected[MAX_PATH], copy[MAX_PATH], longer[MAX_PATH], root[4] = L"Z:\\";
-        int i;
-        while (root[0] > L'D' && GetDriveTypeW(root) != DRIVE_NO_ROOT_DIR) --root[0];
-        wsprintfW(file, L"%lc:\\S\\Virtual Villagers Fun Patcher Data\\Parents (A New Home)\\"
-                        L"Virtual Villagers 1 Parentage Records - Save 1.dat", root[0]);
-        wsprintfW(expected, L"%lc:\\S\\Virtual Villagers Fun Patcher Data\\Copies Made Before Repairs\\"
-                            L"Virtual Villagers Fun Patcher Data\\Parents (A New Home)\\"
-                            L"Virtual Villagers 1 Parentage Records - Save 1.dat" L"" VV1_XC_BACKUP_SUFFIX, root[0]);
-        check(GetDriveTypeW(root) == DRIVE_NO_ROOT_DIR
-              && vv_layout_copy_path(file, L"" VV1_XC_BACKUP_SUFFIX, copy, MAX_PATH) && lstrcmpW(copy, expected) == 0,
-              "the repair's copy is kept in Copies Made Before Repairs, at the file's own place");
-        wsprintfW(longer, L"%lc:\\", root[0]);
-        for (i = 0; i < 9; ++i) lstrcatW(longer, L"long folder\\");
-        lstrcatW(longer, file + 3);
-        check(!vv_layout_copy_path(longer, L"" VV1_XC_BACKUP_SUFFIX, copy, MAX_PATH),
-              "... and a place too long to name is refused, never cut short (the copy goes beside the file)");
+        char copies[MAX_PATH];
+        lstrcpynA(copies, sidecar, (int)(strstr(sidecar, "\\Data\\Parents (A New Home)\\") - sidecar) + 1);
+        lstrcatA(copies, "\\Data\\Copies Made Before Repairs");
+        wsprintfA(backup1, "%s\\Parentage Records - Save 1.dat.bak1", copies);
+        wsprintfA(backup2, "%s\\Parentage Records - Save 1.dat.bak2", copies);
+        wsprintfA(copies_index, "%s\\Copies Index.txt", copies);
+        CreateDirectoryA(copies, NULL);
     }
 
     older_names_case();

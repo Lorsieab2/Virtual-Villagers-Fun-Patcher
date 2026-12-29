@@ -158,7 +158,7 @@ class ReleasesLinkTests(unittest.TestCase):
         own = {"vv_fun_patcher", "transparency", "vv_save_backup", "vv_save_clock", "vv3_second_faction", "vv_tribe_rename", "vv_log_tools",
                "vv_log_additions", "vv_last_names", "vv_how_to_use", "patcher_files",
                "vv_genealogy", "vv_family_tree", "vv_gdiplus", "vv_line_colours", "vv_genealogy_window", "vv_tree_editor_tools",
-               "vv_number_names", "vv_cut_names", "vv_save_layout", "vv_long_paths", "vv_repair_copies", "vv_move_old_names", "vv_move_to_save_folders", "vv_villager_info", "vv_relationships",
+               "vv_number_names", "vv_cut_names", "vv_save_layout", "vv_long_paths", "vv_repair_copies", "vv_move_old_names", "vv_move_to_save_folders", "vv_shorten_names", "vv_villager_info", "vv_relationships",
                "vv_log_decisions", "vv_log_contradictions", "vv_answered_questions",
                "vv_startup_questions", "vv_graves", "vv_lost_titles", "vv1_parents_restore",
                # Restore Heathen Masks (New Believers, the owner, 2026-11-22).
@@ -451,7 +451,7 @@ class ReleasesLinkTests(unittest.TestCase):
             # The Family Tree Maker and the Village Matchmaker.
             # The tree shows a name the Villager Details screen cut by the logs' full name.
             # ...and A New Home's parents file under either folder name (vv_save_layout).
-            ("vv_genealogy", {"vv_isolan_words", "vv_log_tools", "vv_last_names", "vv_log_additions", "vv_tribe_rename",
+            ("vv_genealogy", {"vv_isolan_words", "vv_misfiled_records", "vv_log_tools", "vv_last_names", "vv_log_additions", "vv_tribe_rename",
                               "vv_long_names",          # whole long names (v1.35.89)
                               "vv_cut_names", "vv_save_layout", "vv_log_decisions", "vv_lost_titles", "vv_family_tree",
                               # An answered "I renamed them" joins the two records (v1.35.77); a
@@ -470,7 +470,8 @@ class ReleasesLinkTests(unittest.TestCase):
                               # (function-level, the owner 2026-12-03: "record skin tone in all ... family trees").
                               "vv_skin_tones"}),
             # Restoring cut names renames through Last Names; likes compare as vv_log_tools says (v1.35.68).
-            ("vv_cut_names", {"vv_last_names", "vv_save_backup", "vv_log_additions", "vv_log_tools"}),
+            ("vv_cut_names", {"vv_last_names", "vv_save_backup", "vv_log_additions", "vv_log_tools",
+                              "vv_genealogy"}),
             # Fix grave information: the graves' fingerprints and writes through Last Names.
             ("vv_graves", {"vv_isolan_words", "vv_last_names", "vv_log_tools", "vv_save_backup", "vv_log_additions",
                            "vv_log_decisions",
@@ -510,7 +511,7 @@ class ReleasesLinkTests(unittest.TestCase):
                                     # (function-level, as vv_corrupt_skills's)
                                     "vv_tribe_rename",
                                     "vv_save_folder"}),  # the copy's save folder, the one resolver (Custom Save Folder, the owner, 2026-12-11)
-            ("vv_family_tree", {"vv_genealogy", "vv_log_tools", "vv_gdiplus", "vv_save_layout", "vv_line_colours",
+            ("vv_family_tree", {"vv_genealogy", "vv_number_names", "vv_log_tools", "vv_gdiplus", "vv_save_layout", "vv_line_colours",
                                 # each skin tone's head sheet name (function-level, 2026-12-03)
                                 "vv_skin_tone_art"}),
             ("vv_gdiplus", {"vv_family_tree"}),
@@ -543,6 +544,7 @@ class ReleasesLinkTests(unittest.TestCase):
             # ...and the one link test, vv_recycle.is_link (standard library only), so no walk enters a junction.
             ("vv_long_paths", {"patcher_files", "vv_recycle"}),
             ("vv_repair_copies", {"vv_long_paths", "vv_save_layout"}),
+            ("vv_shorten_names", {"vv_long_paths", "vv_repair_copies", "vv_save_backup", "vv_save_layout"}),
             # Game Mechanics: the slot's save named as every repair tool names it (function-level), and its window.
             ("vv_game_mechanics", {"vv_tribe_rename",
                                    "vv_save_folder",  # the copy's save folder, the one resolver (Custom Save Folder, the owner, 2026-12-11)

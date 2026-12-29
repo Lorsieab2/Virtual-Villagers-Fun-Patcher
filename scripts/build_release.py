@@ -1157,6 +1157,7 @@ FILES = [
     # their index): Back Up Saves and every repair import them (the owner, 2026-11-20).
     "src/vv_long_paths.py",
     "src/vv_repair_copies.py",
+    "src/vv_shorten_names.py",
     # The "?" guides beside every feature; the GUI imports the module, and
     # the module reads the data file.
     "src/vv_how_to_use.py",
