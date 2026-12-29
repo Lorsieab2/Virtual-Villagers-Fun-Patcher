@@ -22,6 +22,16 @@ dependency-first selection. API and command-line requests that omit a required
 prerequisite are rejected before any copied game folder or EXE is written.
 
 
+## What's new in v1.35.111
+
+**HD Graphics: cleaner dialogs and icons** (all five games).
+
+- **Fixed: thin lines between the tiles of dialog windows, and gray outlines around white icons.** They could show with 2x or 4x HD Graphics on, wherever a picture has no HD art or its HD art was not loaded yet, so the game's own picture was enlarged. (#1073)
+
+**Patch your games again** if you play with HD Graphics. Without HD Graphics, nothing in the game changes.
+
+**Not yet seen in a running game:** the fix was tested by drawing on a graphics card outside the games.
+
 ## What's new in v1.35.110
 
 **The launcher can install what is missing.** The patcher and the HD art are otherwise the same as v1.35.109's.

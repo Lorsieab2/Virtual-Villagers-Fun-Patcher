@@ -59,6 +59,10 @@
 #include "hd_ps_tint.h"
 #include "hd_ps_sdl.h"
 #include "hd_ps_ex.h"
+#include "hd_ps_soft_tex.h"
+#include "hd_ps_soft_sdl.h"
+#include "hd_ps_soft_ex.h"
+#include "hd_ps_soft_tint.h"
 
 #if defined(VVFP_TEST) || defined(VVFP_HD_DEBUG)
 #define HD_DEBUG 1
@@ -224,6 +228,7 @@ static IDirect3DDevice9Ex *hd_dev;
 static D3DPRESENT_PARAMETERS hd_pp;
 static IDirect3DVertexShader9 *hd_vs;
 static IDirect3DPixelShader9 *hd_ps_tex, *hd_ps_color, *hd_ps_box, *hd_ps_tint, *hd_ps_sdl, *hd_ps_ex;
+static IDirect3DPixelShader9 *hd_ps_soft_tex, *hd_ps_soft_sdl, *hd_ps_soft_ex, *hd_ps_soft_tint;   /* 1x, enlarged */
 /* The filter on the HD picture: the picture kit's own fit shaders (sharp_picture.hlsl), on this device. */
 static IDirect3DVertexShader9 *hd_fit_vs;
 static IDirect3DPixelShader9 *hd_fit_rows, *hd_fit_columns, *hd_fit_sharp;
@@ -359,6 +364,10 @@ static void hd_stop(const char *why) {
     SP_RELEASE(hd_fit_rows);
     SP_RELEASE(hd_fit_vs);
     SP_RELEASE(hd_decl);
+    SP_RELEASE(hd_ps_soft_tint);
+    SP_RELEASE(hd_ps_soft_ex);
+    SP_RELEASE(hd_ps_soft_sdl);
+    SP_RELEASE(hd_ps_soft_tex);
     SP_RELEASE(hd_ps_ex);
     SP_RELEASE(hd_ps_sdl);
     SP_RELEASE(hd_ps_tint);
@@ -412,6 +421,10 @@ static int hd_make_device(int cw, int ch) {
            SUCCEEDED(IDirect3DDevice9_CreatePixelShader(dev, (const DWORD *)g_hd_ps_tint, &hd_ps_tint)) &&
            SUCCEEDED(IDirect3DDevice9_CreatePixelShader(dev, (const DWORD *)g_hd_ps_sdl, &hd_ps_sdl)) &&
            SUCCEEDED(IDirect3DDevice9_CreatePixelShader(dev, (const DWORD *)g_hd_ps_ex, &hd_ps_ex)) &&
+           SUCCEEDED(IDirect3DDevice9_CreatePixelShader(dev, (const DWORD *)g_hd_ps_soft_tex, &hd_ps_soft_tex)) &&
+           SUCCEEDED(IDirect3DDevice9_CreatePixelShader(dev, (const DWORD *)g_hd_ps_soft_sdl, &hd_ps_soft_sdl)) &&
+           SUCCEEDED(IDirect3DDevice9_CreatePixelShader(dev, (const DWORD *)g_hd_ps_soft_ex, &hd_ps_soft_ex)) &&
+           SUCCEEDED(IDirect3DDevice9_CreatePixelShader(dev, (const DWORD *)g_hd_ps_soft_tint, &hd_ps_soft_tint)) &&
            SUCCEEDED(IDirect3DDevice9_CreateTexture(dev, HD_SPANS_W, HD_SPANS_H, 1, D3DUSAGE_DYNAMIC, D3DFMT_G32R32F,
                                                     D3DPOOL_DEFAULT, &hd_spans_tex, NULL)) &&
            SUCCEEDED(IDirect3DDevice9_CreateVertexDeclaration(dev, HD_DECL, &hd_decl)) &&
@@ -1360,6 +1373,32 @@ static void hd_quad(float x0, float y0, float x1, float y1, float u0, float v0, 
     hd_nv += 6;
 }
 
+/* The command's source rectangle of a texture of tk texels a logical pixel (tw x th) into its destination in a target
+   of k.  The same scale: texel for texel.  A 1x picture enlarged: hd_shaders.hlsl's soft draws, which stay inside the
+   source rectangle and never show a hidden texel's color (the card's linear filter does both: thin lines between a
+   dialog's tiles, gray outlines around white icons). */
+static void hd_draw_plain(const hd_cmd *c, IDirect3DPixelShader9 *ps, IDirect3DTexture9 *tex, int tk, int tw, int th,
+                          int k, D3DCOLOR mod, D3DCOLOR tint) {
+    float box[4] = {0, 0, 0, 0}, dk[4] = {0, 0, 0, 0};
+    hd_texels t;
+    hd_src_texels(&c->srect, tk, tw, th, &t);
+    if (tk != k) {
+        ps = ps == hd_ps_tint ? hd_ps_soft_tint
+           : ps == hd_ps_sdl  ? hd_ps_soft_sdl
+           : ps == hd_ps_ex   ? hd_ps_soft_ex
+                              : hd_ps_soft_tex;
+        box[0] = (float)t.tx;
+        box[1] = (float)t.ty;
+        box[2] = (float)t.tw;
+        box[3] = (float)t.th;
+        dk[0] = (float)tw;
+        dk[1] = (float)th;
+    }
+    hd_set_source(ps, tex, tw, th, D3DTEXF_POINT);
+    hd_quad((float)(c->dst.x * k), (float)(c->dst.y * k), (float)((c->dst.x + c->dst.w) * k),
+            (float)((c->dst.y + c->dst.h) * k), t.u0, t.v0, t.u1, t.v1, mod, tint, box, dk);
+}
+
 static int hd_bind_target(hd_surf *t) {
     IDirect3DSurface9 *rt = NULL;
     if (t == NULL || t->tex == NULL || !t->is_target) return 0;
@@ -1411,25 +1450,17 @@ static void hd_draw_cmd(const hd_cmd *c) {
         hd_quad(0, 0, (float)c->target->tex_w, (float)c->target->tex_h, 0, 0, 1, 1, 0xFFFFFFFFu, 0, none, none);
         break;
     case HD_OP_DRAW: {
-        hd_texels t;
         const hd_surf *s = c->src;
-        int filter;
+        IDirect3DPixelShader9 *ps = c->ps == HD_PS_TINT ? hd_ps_tint
+                                  : c->blend == HD_BLEND_SDL_PIXEL ? hd_ps_sdl
+                                  : c->blend == HD_BLEND_RGB       ? hd_ps_ex
+                                                                   : hd_ps_tex;
         if (s == NULL || s->tex == NULL) return;
-        filter = s->tex_k == k ? D3DTEXF_POINT : D3DTEXF_LINEAR;
-        hd_src_texels(&c->srect, s->tex_k, s->tex_w, s->tex_h, &t);
-        {
-            IDirect3DPixelShader9 *ps = c->ps == HD_PS_TINT ? hd_ps_tint
-                                      : c->blend == HD_BLEND_SDL_PIXEL ? hd_ps_sdl
-                                      : c->blend == HD_BLEND_RGB       ? hd_ps_ex
-                                                                       : hd_ps_tex;
-            if (HD_ART_LOADED(s)) {
-                hd_art_draw(c, s, k, ps);
-                break;
-            }
-            hd_set_source(ps, (IDirect3DTexture9 *)s->tex, s->tex_w, s->tex_h, filter);
+        if (HD_ART_LOADED(s)) {
+            hd_art_draw(c, s, k, ps);
+            break;
         }
-        hd_quad((float)(c->dst.x * k), (float)(c->dst.y * k), (float)((c->dst.x + c->dst.w) * k),
-                (float)((c->dst.y + c->dst.h) * k), t.u0, t.v0, t.u1, t.v1, c->mod, c->tint, none, none);
+        hd_draw_plain(c, ps, (IDirect3DTexture9 *)s->tex, s->tex_k, s->tex_w, s->tex_h, k, c->mod, c->tint);
         break;
     }
     case HD_OP_BOX: {

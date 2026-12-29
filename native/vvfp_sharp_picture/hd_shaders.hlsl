@@ -6,8 +6,9 @@
 //   TEXCOORD0  plain draws: the corner's texture coordinate; box draws: the corner in destination logical pixels
 //   COLOR0     modulation: rgb times the texel (font colors, SDL color mod), a = the draw's alpha (Ex alpha, alpha mod)
 //   COLOR1     tint: rgb the tint, a its weight (the tinted blitter's lerp)
-//   TEXCOORD1  box draws: the source rectangle (x, y, w, h) in logical pixels
-//   TEXCOORD2  box draws: the destination size (w, h) in logical pixels, the texture's texels per logical pixel
+//   TEXCOORD1  box draws: the source rectangle (x, y, w, h) in logical pixels; soft draws: the same in texels
+//   TEXCOORD2  box draws: the destination size (w, h) in logical pixels, the texture's texels per logical pixel;
+//              soft draws: the texture's size (w, h) in texels
 
 float4 hd_xf : register(c0);   // vs: (2 / W, -2 / H, -1, 1): target pixels to clip space
 float4 hd_tx : register(c0);   // ps (box): (1 / texture width, 1 / texture height, 0, 0)
@@ -43,22 +44,60 @@ hd_vout vs_draw(hd_vin i) {
     return o;
 }
 
+// The soft draws (ps_soft_*): a 1x picture enlarged (it has no HD art, or its HD art is not loaded now).  The card's
+// own linear filter reads one texel past the source rectangle -- the next cell of a sheet: thin lines between a
+// dialog's tiles -- and mixes in the color of texels nobody sees (black, alpha 0): a gray outline around white icons.
+// So the four texels are read one by one (point sampling), held inside the source rectangle, each color weighted by
+// its alpha.  Where all four have alpha 0 the plain average stays (a COPY keeps a hidden texel's color).
+float4 hd_soft_at(float2 p, float4 box, float4 dk) {   // texel p (whole numbers)
+    p = clamp(p, box.xy, box.xy + box.zw - 1.0);
+    return tex2Dlod(hd_s0, float4((p + 0.5) / dk.xy, 0, 0));
+}
+
+float4 hd_soft(float2 uv, float4 box, float4 dk) {
+    float2 p = uv * dk.xy - 0.5;
+    float2 q = floor(p + 1.0 / 1024.0);   // a pixel on a texel's centre never falls to the one before it
+    float2 f = saturate(p - q);
+    float4 a = hd_soft_at(q, box, dk), b = hd_soft_at(q + float2(1, 0), box, dk);
+    float4 c = hd_soft_at(q + float2(0, 1), box, dk), d = hd_soft_at(q + float2(1, 1), box, dk);
+    float4 w = float4((1 - f.x) * (1 - f.y), f.x * (1 - f.y), (1 - f.x) * f.y, f.x * f.y);
+    float4 wa = w * float4(a.a, b.a, c.a, d.a);
+    float alpha = dot(wa, 1.0);
+    if (alpha > 0.0) w = wa / alpha;
+    return float4(a.rgb * w.x + b.rgb * w.y + c.rgb * w.z + d.rgb * w.w, alpha);
+}
+
 // A plain draw: the texel, times the modulation, lerped to the tint; alpha times the draw's.
-float4 ps_tex(float2 uv : TEXCOORD0, float4 mod : TEXCOORD3, float4 tint : TEXCOORD4) : COLOR {
-    float4 t = tex2D(hd_s0, uv);
+float4 hd_tex_out(float4 t, float4 mod, float4 tint) {
     float3 c = lerp(t.rgb * mod.rgb, tint.rgb, tint.a);
     return float4(c, t.a * mod.a);
+}
+
+float4 ps_tex(float2 uv : TEXCOORD0, float4 mod : TEXCOORD3, float4 tint : TEXCOORD4) : COLOR {
+    return hd_tex_out(tex2D(hd_s0, uv), mod, tint);
+}
+
+float4 ps_soft_tex(float2 uv : TEXCOORD0, float4 mod : TEXCOORD3, float4 tint : TEXCOORD4, float4 box : TEXCOORD1,
+                   float4 dk : TEXCOORD2) : COLOR {
+    return hd_tex_out(hd_soft(uv, box, dk), mod, tint);
 }
 
 // SDL 2.0.3's per-pixel-alpha blit (SDL_BLENDMODE_BLEND, no alpha or color mod: BlitRGBtoRGBPixelAlpha): alpha 255
 // copies, alpha 0 leaves the pixel, else d + ((s - d) * a >> 8).  Drawn ONE / INVSRCALPHA with alpha a / 256, the
 // source term s * a / 256 less half a level, so the blender's rounding lands where the game's shift truncates.
-float4 ps_sdl(float2 uv : TEXCOORD0) : COLOR {
-    float4 t = tex2D(hd_s0, uv);
+float4 hd_sdl_out(float4 t) {
     float a = floor(t.a * 255.0 + 0.5);
     clip(a - 0.5);
     if (a > 254.5) return float4(t.rgb, 1.0);
     return float4(t.rgb * (a / 256.0) - 0.5 / 255.0, a / 256.0);
+}
+
+float4 ps_sdl(float2 uv : TEXCOORD0) : COLOR {
+    return hd_sdl_out(tex2D(hd_s0, uv));
+}
+
+float4 ps_soft_sdl(float2 uv : TEXCOORD0, float4 box : TEXCOORD1, float4 dk : TEXCOORD2) : COLOR {
+    return hd_sdl_out(hd_soft(uv, box, dk));
 }
 
 // The Ex blitter's blend in the game's integers: out = (A' * s + (255 - A') * d + 127) >> 8 (the weights add up to
@@ -72,12 +111,20 @@ float4 hd_ex_out(float3 s, float ap) {
 
 // The Ex blitter at scale 1: A' = (af * a + 127) >> 8, af the draw's alpha byte (mod.a), every pixel of the
 // rectangle drawn (alpha 0 too).
-float4 ps_ex(float2 uv : TEXCOORD0, float4 mod : TEXCOORD3, float4 tint : TEXCOORD4) : COLOR {
-    float4 t = tex2D(hd_s0, uv);
+float4 hd_ex_texel(float4 t, float4 mod, float4 tint) {
     float3 s = floor(lerp(t.rgb * mod.rgb, tint.rgb, tint.a) * 255.0 + 0.5);
     float a = floor(t.a * 255.0 + 0.5);
     float af = floor(mod.a * 255.0 + 0.5);
     return hd_ex_out(s, floor((af * a + 127.0) / 256.0));
+}
+
+float4 ps_ex(float2 uv : TEXCOORD0, float4 mod : TEXCOORD3, float4 tint : TEXCOORD4) : COLOR {
+    return hd_ex_texel(tex2D(hd_s0, uv), mod, tint);
+}
+
+float4 ps_soft_ex(float2 uv : TEXCOORD0, float4 mod : TEXCOORD3, float4 tint : TEXCOORD4, float4 box : TEXCOORD1,
+                  float4 dk : TEXCOORD2) : COLOR {
+    return hd_ex_texel(hd_soft(uv, box, dk), mod, tint);
 }
 
 // A fill: the color (a blended rectangle or line comes premultiplied the game's way: rgb = (A * c) >> 8, drawn with
@@ -89,8 +136,7 @@ float4 ps_color(float4 mod : TEXCOORD3) : COLOR {
 // The tinted blitter (0x408C60) per pixel, in the game's integers: c = (tA * t >> 8) + ((255 - tA) * s >> 8);
 // a = sa, times ta / 255 (truncated) when ta != 255; out = (a * c >> 8), drawn with ONE / INVSRCALPHA (alpha a).
 // tint: rgb the tint, a its weight tA; mod.a: ta.
-float4 ps_tint(float2 uv : TEXCOORD0, float4 mod : TEXCOORD3, float4 tint : TEXCOORD4) : COLOR {
-    float4 t = tex2D(hd_s0, uv);
+float4 hd_tint_out(float4 t, float4 mod, float4 tint) {
     float3 s = floor(t.rgb * mod.rgb * 255.0 + 0.5);
     float sa = floor(t.a * 255.0 + 0.5);
     float3 tc = floor(tint.rgb * 255.0 + 0.5);
@@ -99,6 +145,15 @@ float4 ps_tint(float2 uv : TEXCOORD0, float4 mod : TEXCOORD3, float4 tint : TEXC
     float3 c = floor(ta * tc / 256.0) + floor((255.0 - ta) * s / 256.0);
     float a = da < 254.5 ? floor(da * sa / 255.0 + 0.0001) : sa;
     return float4(floor(a * c / 256.0) / 255.0, a / 255.0);
+}
+
+float4 ps_tint(float2 uv : TEXCOORD0, float4 mod : TEXCOORD3, float4 tint : TEXCOORD4) : COLOR {
+    return hd_tint_out(tex2D(hd_s0, uv), mod, tint);
+}
+
+float4 ps_soft_tint(float2 uv : TEXCOORD0, float4 mod : TEXCOORD3, float4 tint : TEXCOORD4, float4 box : TEXCOORD1,
+                    float4 dk : TEXCOORD2) : COLOR {
+    return hd_tint_out(hd_soft(uv, box, dk), mod, tint);
 }
 
 // The Ex blitter at scale != 1: each output pixel the plain average (truncated) of its box of source pixels, alpha
