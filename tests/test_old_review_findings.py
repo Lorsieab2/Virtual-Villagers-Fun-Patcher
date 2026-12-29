@@ -157,6 +157,27 @@ class TheTreesNumbersAreTheSaves(fixture.GiveLastNames):
         self.assertEqual(sorted(save.values()), ["Lani I", "Lani II"])
         self.assertEqual(tree, {("Lani", 5, 6): save[("Lani", 5, 6)]}, "the body itself is no portrait")
 
+    def test_a_body_like_a_living_villager_counts(self):
+        # Codex, #1074: two living Lanis of different looks (600), and a body no log names like the first.
+        for path in (self.history, self.births, self.deaths):
+            path.unlink()
+        for age in (100, 600, 1000):
+            body = bytearray(entry("Lani", 1, 1, 5, 6, health=0))
+            struct.pack_into("<i", body, 4, age)
+            for first in (True, False):
+                living = [entry("Lani", 1, 1, 5, 6), entry("Aipi", 1, 50, 7, 8), entry("Lani", 1, 2, 4, 4)]
+                self.people(*([bytes(body)] + living if first else living + [bytes(body)]))
+                for order in gen.NUMBER_ORDERS:
+                    with self.subTest(age=age, first=first, order=order):
+                        v = gen.load_village(self.folder, 3, 1)
+                        nn.count_namesakes(v, self.folder)
+                        tree = {v.people[k].key: n for k, n in gen.tree_names(v, order).items()}
+                        want = nn.pending(self.folder, 3, 1, order)
+                        at = [alive for _age, alive in nn.held_alike(self.folder, 3, 1)[("Lani", 5, 6)]].index(True)
+                        self.assertEqual(tree, {("Lani", 5, 6): want.ordered[("Lani", 5, 6)][at],
+                                                ("Lani", 4, 4): want.renames[("Lani", 4, 4)]})
+                        self.assertEqual(len(set(tree.values()) | set(want.ordered[("Lani", 5, 6)])), 3)
+
     def test_an_unrecorded_bodys_age_counts(self):
         old = bytearray(entry("Lani", 1, 2, 4, 4, health=0))
         struct.pack_into("<i", old, 4, 1000)                            # the living Lani is 600

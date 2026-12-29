@@ -155,7 +155,9 @@ def numbering(village: gen.Village, alike: dict[tuple, int] | None = None,
                              f"the {len(names)} villagers called {key[0]} keep their name.")
         else:
             # The oldest's name first, whoever is I (the order the player chose, as on the tree).
-            out.ordered[key] = [n for _p, n in gen.alike_names(village, key, names, order)] or names
+            held = village.held_alike.get(key, [])
+            out.ordered[key] = (gen.alike_names([age for age, _alive in held], names, order)
+                                if len(held) == len(names) else names)
     return out
 
 
@@ -380,6 +382,17 @@ def _unrecorded(village: gen.Village, folder: Path, full=lambda key: key) -> lis
     return [found[key] for key in sorted(found)]
 
 
+def held_alike(folder: Path, game: int, slot: int, full=lambda key: key) -> dict[tuple, list[tuple]]:
+    """Each (name, head, body) in the save -> the (age, living) of everyone it holds of it, bodies too, the oldest
+    first and those of one age in the save's order (vv_last_names._holders): the order the save's names go by."""
+    alive = {v.at for v in ln.living(folder, game, slot)}
+    out: dict[tuple, list[tuple]] = {}
+    for v in sorted(ln.living(folder, game, slot, bodies=True),
+                    key=lambda v: (-(v.age if v.age is not None else -1), v.at)):
+        out.setdefault(full(v.identity), []).append((v.age, v.at in alive))
+    return out
+
+
 def count_namesakes(village: gen.Village, folder: Path) -> None:
     """Give a village read for the Family Tree or the Matchmaker what numbering in the save counts by, so both
     number a villager alike (gen.tree_names).  A file that cannot be read: numbered by the village alone."""
@@ -389,10 +402,12 @@ def count_namesakes(village: gen.Village, folder: Path) -> None:
         alike, nameless, bodies, taken = evidence(folder, village.game, village.slot)
         used = read_used(folder, village.game, village.slot)
         lying = _unrecorded(village, folder, full)
+        held = held_alike(folder, village.game, village.slot, full)
     except (ln.LastNamesError, gen.GenealogyError, struct.error, ValueError, OSError):
         return
     bodies = {full(k) for k in bodies}
     village.unrecorded_bodies = lying
+    village.held_alike = held
     everyone = village.with_bodies()
     unsure, lookless, in_block, weight = _counted(everyone, {full(k): n for k, n in alike.items()}, bodies)
     village.number_args = {
@@ -408,6 +423,7 @@ def pending(folder: Path, game: int, slot: int, order: str = "appearance") -> Nu
     taken = set(taken) | {f"{base} {gen.roman(n)}" for base, ns in read_used(folder, game, slot).items() for n in ns}
     village = gen.load_village(folder, game, slot, full_names=False)
     village.unrecorded_bodies = _unrecorded(village, folder)
+    village.held_alike = held_alike(folder, game, slot)
     return numbering(village.with_bodies(), alike, nameless, bodies, taken,
                      order=order, orderable=orderable(folder, game, slot, alike))
 
