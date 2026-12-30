@@ -511,9 +511,11 @@ class StartupLoaderPlacement(unittest.TestCase):
         calls VvfpStartup(game, shipped)); with one it calls VvfpStartupEx(game, shipped, shipped2)."""
         game = "vv1"
         call_va, winmain = vfp.STARTUP_LOADER_WINMAIN_CALL[game]
-        # (Last Names ships no second-word companion; Origins now ships one -- VVFP Head Look.dll.)
-        for selection, word_2 in ((tuple(closure("vv1_last_names")), 0),
-                                  (tuple(closure("vv1_genetics")), 1)):
+        # (Last Names brings Origins, which ships VVFP Head Look.dll: bit 3 of the second word.)
+        for selection, word_2, companion in (
+                (tuple(closure("vv1_storytelling")), 0, None),
+                (tuple(closure("vv1_genetics")), 1 << 0, "VVFP VV1 Genetics.dll"),
+                (tuple(closure("vv1_last_names")), 1 << 3, "VVFP Head Look.dll")):
             with self.subTest(selection=selection):
                 exe, shipped, ids = published(game, "collection_progression", selection)
                 pe = pefile.PE(data=exe)
@@ -527,7 +529,7 @@ class StartupLoaderPlacement(unittest.TestCase):
                 self.assertEqual(b"VvfpStartupEx\0" in body, bool(word_2))
                 if word_2:
                     self.assertIn(b"\x68" + struct.pack("<I", word_2), body[code_offset:])
-                    self.assertIn("VVFP VV1 Genetics.dll", shipped)
+                    self.assertIn(companion, shipped)
                 va = 0x400000 + section.VirtualAddress
                 self.assertEqual(pe.get_data(call_va - 0x400000, 5),
                                  b"\xE8" + struct.pack("<i", va + code_offset - (call_va + 5)))
