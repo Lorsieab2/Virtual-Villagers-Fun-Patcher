@@ -13,9 +13,9 @@ import sys
 # {game: (its title, GB with HD Graphics off, GB with 4x HD Graphics)}
 NEEDS = {
     "vv1": ("A New Home", 0.7, 1.7),
-    "vv2": ("The Lost Children", 0.0, 0.0),
+    "vv2": ("The Lost Children", 0.8, 1.9),
     "vv3": ("The Secret City", 0.8, 1.9),
-    "vv4": ("The Tree of Life", 0.0, 0.0),
+    "vv4": ("The Tree of Life", 0.9, 1.6),
     "vv5": ("New Believers", 1.0, 2.2),
 }
 # Free memory beyond the game's own: Windows and the game's graphics driver need some while it runs.
