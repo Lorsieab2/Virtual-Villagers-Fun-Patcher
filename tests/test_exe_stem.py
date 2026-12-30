@@ -45,6 +45,10 @@ def sources() -> list[Path]:
 def code(path: Path) -> str:
     """The source without its comments (a comment may quote the old code)."""
     text = path.read_text(encoding="utf-8", errors="replace")
+    if path.name == "save_layout.h":
+        # vv_layout_short_name cuts the name of a LOG or DATA file at its extension, never the game's exe.
+        text, cuts = re.subn(r"^static void vv_layout_short_name\(.*?^\}", " ", text, flags=re.S | re.M)
+        assert cuts == 1, "vv_layout_short_name moved: look at this exception again"
     text = re.sub(r"/\*.*?\*/", " ", text, flags=re.S)
     return re.sub(r"//[^\n]*", " ", text)
 

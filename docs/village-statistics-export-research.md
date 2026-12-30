@@ -770,16 +770,18 @@ the true population is 45. VV1's number survives that check -- 28 SIB-form plus
 3 ModRM-only is 31 -- so it was already counting both encodings.
 
 The destination spread is the part worth carrying across, because it is nearly
-identical to VV2's:
+identical to VV2's. It covers every `lea` of the health field, not only the
+damage sites (A New Home has 18 of those among its 31):
 
 | Game | `eax` | `edi` | `ebx` | `ebp` | `esi` | non-`eax` |
 |---|---:|---:|---:|---:|---:|---:|
 | A New Home | 17 | 9 | 4 | 0 | 1 | **14 of 31 (45%)** |
 | The Lost Children | 25 | 12 | 0 | 5 | 3 | **20 of 45 (44%)** |
 
-So the premise that defeated the single-wrapper design for The Lost Children --
-that every damage site leaves the health pointer in `eax` -- fails at the same
-rate here. The two games are alike in this, which is why the conclusion below
+So the health pointer is left in `eax` about as often in both games. That does
+not say how often the damage sites alone do so (their own split was not
+counted), only that a single wrapper written for `eax` cannot be assumed to fit
+every site here, as it could not in The Lost Children. That is why the conclusion below
 is a cost judgement rather than a gap in the evidence. The register that takes
 up the slack differs (`ebx` in A New Home, `ebp` in The Lost Children), which
 is why a wrapper written against either game's spread would not transfer to the

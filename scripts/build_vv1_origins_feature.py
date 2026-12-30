@@ -3533,7 +3533,7 @@ def main() -> None:
         doubler_save_stub_code,
         "doubler persistence, save half (in owned R-X .vv1mc): resolve "
         "Vv1DoublerSave once, cache a missing DLL/export as a fail-open "
-        "sentinel, publish the two ownership flags to the sidecar, then replay "
+        "sentinel, call it (it writes nothing: the save itself carries the two ownership flags), then replay "
         "the displaced push/push and resume the stock save",
     )
     patch(

@@ -1002,6 +1002,32 @@ class SexLinesTests(FolderTest):
         self.assertEqual(checker.sex_for(1, dict(golden, head=12), {}, {})[0], "Female")
         self.assertEqual(checker.sex_for(1, golden, {("Itchi", 19, 19): {"Male"}}, {})[0], "Male",
                          "the save or another record of him still says")
+        self.assertEqual(checker.sex_for(1, golden, {}, {"Itchi": {"Female"}}), (None, ""),
+                         "another villager of his name does not")
+
+    SNAPSHOT = ("=== Virtual Villagers {game} -- 2026-10-01 ===\nVillage: {village} (Save {slot})\n"
+                "Villager 1\n  Name: {name}\n  Age: 400\n{sex}  Head: 3\n  Body: 4\n\n")
+
+    def test_another_games_and_another_saves_records_are_left_alone(self):
+        """Village History names its game only in its headings, and holds every save's snapshots."""
+        folder = self.folder()
+        extra = "".join(self.SNAPSHOT.format(game=game, village=village, slot=slot, name=name, sex=sex)
+                        for game, village, slot, name, sex in (
+                            (3, "Other", 1, "Hoani", ""), (1, "Second", 2, "Hoani", ""),
+                            (1, "Second", 2, "Brakka", "  Sex: Female\n")))
+        extra += "=== Virtual Villagers 1 -- 2026-10-02 ===\nVillage: huttest (Save 1)\n" \
+                 "Villager 1\n  Name: Brakka\n  Age: 500\n  Head: 9\n  Body: 9\n\n"
+        path = folder / f"{LOGS}/Tribe History/Village History 2.txt"
+        self.write(folder, f"{LOGS}/Tribe History/Village History 2.txt", extra.replace("\n", "\r\n").encode("latin-1"))
+        checker = tools.load_checker()
+        lines = path.read_bytes().decode("latin-1").replace("\r\n", "\n").split("\n")
+        adds = {p: a for p, a in checker.missing_sex(folder, 1, 1)}[path]
+        self.assertEqual([(lines[at - 1].strip(), line) for at, line, _source in adds], [("Name: Brakka", "")],
+                         "asked: the other save's Brakka is somebody else")
+        other = {p: a for p, a in checker.missing_sex(folder, 1, 2)}[path]
+        self.assertEqual([line for _at, line, _source in other], ["  Sex: Male"], "save 2's own Hoani")
+        three = {p: a for p, a in checker.missing_sex(folder, 3, 1)}[path]
+        self.assertEqual(len(three), 1, "game 3's own Hoani")
 
     def test_sources_that_disagree_decide_nothing(self):
         """Codex (#553): one name and looks recorded both ways -- two slots, a

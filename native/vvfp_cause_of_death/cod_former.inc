@@ -488,6 +488,8 @@ int __stdcall VvfpCauseFormerKind(const void *record) {
     }
 }
 
+/* The record is free again.  The villager's line in the file stays on purpose: Revive may bring them back, and
+   their title with them.  (So a later believer with the very same name, likes and dislikes shares it.) */
 static void former_forget(int index) {
     if (former_ready && index >= 0 && index < RECORDS_MAX) {
         former_kind_seen[index] = -1;

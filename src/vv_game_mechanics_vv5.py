@@ -599,6 +599,8 @@ def facts(village: gm.Village) -> list[gm.Fact]:
     # Fishing at the lake needs The Lake restored (project 10, the dispatcher 0x46C600; before it, "Looking for bits
     # of fish", 0x454130): the owner, 2026-11-08: fish never run out once their puzzle is done.
     lake = _i32(data, PROJECTS + 8 * 10) >= PUZZLE_THRESHOLDS[10]
+    # Nobody farms before the granary is made (project 2, 0x46C583): the noni bring nothing until then.
+    granary = _i32(data, PROJECTS + 8 * 2) >= PUZZLE_THRESHOLDS[2]
     ctx = life.Context(
         village, speed_value, last, _i32(data, FOOD), low_food=500, extra_from=8000, created=clock.created,
         sources=[life.Source("Noni bushes", noni, NONI_CAP, 2.0, noni_at if noni_at and noni_at > village.now else None,
@@ -635,7 +637,7 @@ def facts(village: gm.Village) -> list[gm.Fact]:
         food_words="2 food a believer every age unit (Heathens skip it), less at 500 or less and 2 more 76% of the "
                    "time on Medium at 8,000 or more and on Hard (the exact odds: Chances).",
         # With Food Gains are Flat the pick pays FLAT_PICK live and FLAT_CATCH_UP while catching up.
-        trips=[("noni picks", (FLAT_PICK.get(speed, 3), FLAT_CATCH_UP) if village.has(FLAT) is True
+        trips=[("noni picks", 0 if not granary else (FLAT_PICK.get(speed, 3), FLAT_CATCH_UP) if village.has(FLAT) is True
                 else max(2, noni // 100), "Noni bushes"),
                ("crop harvests", harvest if farm else 0, "Hydroponic Farm crops"), ("fish", 4 if lake else 0, "Fishing at the lake")],
         food_extra=bloom_lines,

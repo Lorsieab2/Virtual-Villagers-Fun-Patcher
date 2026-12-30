@@ -1102,11 +1102,16 @@ static int holds_name(const unsigned char *data, DWORD size, const char *name) {
    as a village loads, before its first save names it (the live test,
    2026-10-08): the one slot save holding both parents' names, else, when
    several do, the first of them when they all keep the same rule.  0 when no
-   slot can be told. */
-static int slot_of_parents(const char *father, const char *mother) {
+   slot can be told.  `only` (may be NULL): 1 when exactly one slot matched.
+   With copies of one village in several slots the rule can still be read, but
+   nothing may be written: the record could be another village's. */
+static int slot_of_parents(const char *father, const char *mother, int *only) {
     char folder[MAX_PATH], path[MAX_PATH * 2], rule[8], first_rule[8];
     unsigned char *data;
-    int slot, found = 0;
+    int slot, found = 0, matched = 0;
+    if (only != NULL) {
+        *only = 0;
+    }
     if (g_game < 1 || g_game > GAMES || !save_folder(folder, sizeof folder)
         || ((father == NULL || father[0] == '\0') && (mother == NULL || mother[0] == '\0'))) {
         return 0;
@@ -1136,6 +1141,7 @@ static int slot_of_parents(const char *father, const char *mother) {
             || (mother != NULL && mother[0] != '\0' && !holds_name(data, got, mother))) {
             continue;
         }
+        ++matched;
         if (!read_rule(slot, rule, sizeof rule)) {
             rule[0] = '\0';
         }
@@ -1147,6 +1153,9 @@ static int slot_of_parents(const char *father, const char *mother) {
         }
     }
     VirtualFree(data, 0, MEM_RELEASE);
+    if (only != NULL) {
+        *only = matched == 1;
+    }
     return found > 0 ? found : 0;
 }
 
@@ -1154,8 +1163,10 @@ static int slot_of_parents(const char *father, const char *mother) {
 static int is_whole(const char *base, size_t n) {
     const char *line;
     for (line = g_rule_file; line != NULL; line = strchr(line, '\n') ? strchr(line, '\n') + 1 : NULL) {
-        if (strncmp(line, "whole\t", 6) == 0 && strcspn(line + 6, "\r\n") == n
-            && strncmp(line + 6, base, n) == 0) {
+        char whole[64];                     /* the file is UTF-8, the name the game's Windows-1252 */
+        if (strncmp(line, "whole\t", 6) == 0
+            && latin1_of(line + 6, strcspn(line + 6, "\r\n"), whole, sizeof whole)
+            && strlen(whole) == n && memcmp(whole, base, n) == 0) {
             return 1;
         }
     }
@@ -1230,13 +1241,17 @@ static int rule_last_name(char *name, unsigned int room,
     char rule[8], dad[LONGEST_LAST + 1], mum[LONGEST_LAST + 1], first[LONGEST_LAST + 1];
     const char *last;
     char use;
+    int own_record = 1;                     /* whether `slot`'s record is surely this village's */
     size_t n;
+    if (install_state == 1 && room > SITES[g_game].room) {
+        room = SITES[g_game].room;          /* the caller's field may be a byte longer than a name can safely be */
+    }
     if (install_state != 1 || name == NULL || room < 2 || memchr(name, '\0', room) == NULL) {
         return 0;
     }
     families_flush_pending();               /* New Believers' Heathen families, once the slot is known */
     if (slot <= 0) {
-        slot = slot_of_parents(father, mother);
+        slot = slot_of_parents(father, mother, &own_record);
     }
     if (!read_record(slot, rule, sizeof rule)) {
         rule[0] = '\0';                     /* no record of this village (yet): no lines of it either */
@@ -1281,7 +1296,9 @@ static int rule_last_name(char *name, unsigned int room,
         if (last[0] != '\0' && n + 1 + strlen(last) + 1 <= room) {
             add_used(last);                 /* a draw from the game's list (none used fits) is used now too */
         }
-        (void)persist_used(slot, recorded);  /* ever used: the names seen here stay in the record */
+        if (own_record) {
+            (void)persist_used(slot, recorded);  /* ever used: the names seen here stay in the record */
+        }
     } else {                                /* "random": 50:50 for each child (the owner) */
         last = dad[0] && mum[0] ? (random_below(2) ? dad : mum) : (dad[0] ? dad : mum);
     }
@@ -1378,7 +1395,11 @@ __declspec(dllexport) int __stdcall VvfpRelookLastName(const char *name, int mal
         return 0;
     }
     if (slot <= 0) {
-        slot = male ? slot_of_parents(name, NULL) : slot_of_parents(NULL, name);
+        int only;
+        slot = male ? slot_of_parents(name, NULL, &only) : slot_of_parents(NULL, name, &only);
+        if (!only) {
+            return 0;                       /* copies of the village: no telling whose record */
+        }
     }
     if (!read_record(slot, rule, sizeof rule) || g_rule_size >= RULE_FILE_MAX || !record_path(slot, path, sizeof path)) {
         return 0;
@@ -1439,7 +1460,11 @@ int __stdcall VvfpVillagerSexChanged(int game, int slot, const void *record, con
         return 0;
     }
     if (slot <= 0) {
-        slot = was == 'M' ? slot_of_parents(name, NULL) : slot_of_parents(NULL, name);
+        int only;
+        slot = was == 'M' ? slot_of_parents(name, NULL, &only) : slot_of_parents(NULL, name, &only);
+        if (!only) {
+            return 0;                       /* copies of the village: no telling whose record */
+        }
     }
     if (!read_record(slot, rule, sizeof rule) || g_rule_size >= RULE_FILE_MAX || !record_path(slot, path, sizeof path)) {
         return 0;

@@ -393,6 +393,24 @@ def person_blocks(folder: Path, slot: int, game: int) -> list[Block]:
     return out
 
 
+def family_people(folder: Path, slot: int, game: int) -> list[tuple[Block, str, object]]:
+    """Every villager this slot's Birth and Conception records name with their looks: (the record, "Child" /
+    "Mother" / "Father", a vv_reconcile.Seen).  Records the saved village never held (vv_not_kept) are left out."""
+    import vv_reconcile
+    checker = tools.load_checker()
+    villages = current_villages(folder, game, slot)
+    out = []
+    for path in checker.log_files(folder):
+        for b in blocks(path):
+            if not b.heading.startswith(("Birth", "Conception")) or not b.of(slot, game, villages) or b.not_kept:
+                continue
+            for label in ("Child", "Mother", "Father"):
+                person = vv_reconcile._sub_person(b.lines, label)
+                if person is not None and person.head is not None and person.body is not None:
+                    out.append((b, label, person))
+    return out
+
+
 class Page(dict):
     """A Village Population page: each living villager's block by (name, head, body).  Two villagers
     may share a name, head and body (fixed pools: heads are inherited, names repeat) -- one key, two
@@ -690,15 +708,13 @@ def plan_special(folder: Path, game: int, slot: int, people: list[Block], curren
     return kind
 
 
-def plan_sex(folder: Path, game: int) -> Kind:
+def plan_sex(folder: Path, game: int, slot: int | None = None) -> Kind:
     """The Sex line: decided by the save, the logs or the game's name lists
-    (scripts/vvfp_consistency_check.py missing_sex); a villager nothing records is asked."""
+    (scripts/vvfp_consistency_check.py missing_sex); a villager nothing records is asked.  Only this game's and
+    this slot's records."""
     checker = tools.load_checker()
     kind = Kind("sex", "Sex in older records")
-    for path, adds in checker.missing_sex(folder, game):
-        named = GAME_IN_NAME.search(path.name)
-        if named and int(named.group(1)) != game:
-            continue
+    for path, adds in checker.missing_sex(folder, game, slot):
         lines = read_lines(path)
         for after, line, _source in adds:
             if line:
@@ -2072,7 +2088,7 @@ def plan(folder: Path, game: int, slot: int, game_folders: list[Path] | None = N
     # line is added to the older records of that name and looks (v1.35.71 v2).
     current = current.told_apart()
     kinds = [
-        plan_sex(folder, game),
+        plan_sex(folder, game, slot),
         plan_special(folder, game, slot, people, current),
         plan_custom_titles(folder, slot, people, current),
         plan_masks(folder, slot, people, current, page),

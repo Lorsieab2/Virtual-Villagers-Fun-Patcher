@@ -211,6 +211,25 @@ class VV1Guards(unittest.TestCase):
             self.assertEqual(self.litter(mode, 0x43BC4E, 2, 120, babies_made=315), "kept")
             self.assertEqual(self.litter(mode, 0x43BC8C, 3, 120, babies_made=315), "kept")
 
+    def test_a_golden_childs_own_record_is_owed_too(self):
+        # Story / Cheat Upgrades marks a mother's Golden Child at conception: her delivery takes two records.
+        for mode in self.each_mode():
+            for golden, corpses, owed in ((False, 0, 1), (True, 0, 2)):
+                m = Machine("vv1", mode, 254, corpses=corpses)
+                carry(m, 4, golden=golden)
+                m.run(0x45684B, {}, {UC_X86_REG_ECX: ARRAY}, stack=(SENTINEL,))
+                self.assertEqual((m.reg(UC_X86_REG_EAX), m.reg(UC_X86_REG_EDX)), (254, owed), golden)
+                self.assertEqual(m.reg(UC_X86_REG_ECX), ARRAY)
+            m = Machine("vv1", mode, 255)
+            carry(m, 4, litter=3, golden=True)
+            m.uc.mem_write(ARRAY + 6 * 0x3D8 + 0x394, struct.pack("<I", 0xC7))      # not carrying: owes nothing
+            m.run(0x45684B, {}, {UC_X86_REG_ECX: ARRAY}, stack=(SENTINEL,))
+            self.assertEqual((m.reg(UC_X86_REG_EAX), m.reg(UC_X86_REG_EDX)), (255, 4))
+            m = Machine("vv1", mode, 256)               # every record, the last one a carrier
+            carry(m, 255)
+            m.run(0x45684B, {}, {UC_X86_REG_ECX: ARRAY}, stack=(SENTINEL,))
+            self.assertEqual((m.reg(UC_X86_REG_EAX), m.reg(UC_X86_REG_EDX)), (256, 1))
+
     def delivery(self, mode, site, occupied, litter):
         """The delivery's creation at `site` with the mother's litter field
         (+0x35C: 0 one baby, 2 twins, 3 triplets): created with the stock

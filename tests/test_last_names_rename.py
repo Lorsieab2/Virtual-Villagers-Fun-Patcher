@@ -441,8 +441,21 @@ class CodexReview(GiveLastNames):
         self.assertFalse(any(c.path == bare for c in work.changes), "the other Ago keeps his name")
         others = [v for v in ln.living(self.folder, 3, 1) if v.name == "Ago"]
         work = ln.plan(self.folder, 3, 1, {v.identity: "Akikai" for v in others})
+        self.assertFalse(any(c.path == bare for c in work.changes), "nor when a dead Ago (the Deaths log's) had it")
+        self.deaths.unlink()
+        work = ln.plan(self.folder, 3, 1, {v.identity: "Akikai" for v in others})
         change = next(c for c in work.changes if c.path == bare)
         self.assertIn(b"  Name: Ago Akikai\r\n", change.updated)
+
+    def test_an_old_parent_line_with_no_looks_stays_a_dead_namesakes(self):
+        # Codex: "Mother: Ago" written before looks were kept may name the dead Ago, not the living one.
+        births = self._log("Births and Conceptions/Virtual Villagers 3 Births and Conceptions Log 3.txt",
+                           "Village: Tribe (Save 1)\nBirth 9\n  Child: Tui\n  Mother: Ago\n  Father: Aipi\n\n")
+        work = ln.plan(self.folder, 3, 1, self.chosen())
+        change = next(c for c in work.changes if c.path == births)
+        self.assertIn(b"  Mother: Ago\r\n", change.updated)
+        self.assertIn(b"  Father: Aipi Wikimak\r\n", change.updated, "no dead Aipi: hers alone")
+        self.assertTrue(any("Ago" in note and births.name in note for note in work.notes), "and it is said")
 
     def test_another_games_titles_and_elders_are_left_alone(self):
         # Codex (#553): games sharing a folder share these files' names; each names its game.

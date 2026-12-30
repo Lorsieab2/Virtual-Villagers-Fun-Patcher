@@ -60,6 +60,11 @@ A fact whose clock is stopped (saved paused, a frozen clock) passes `due=None` a
 
 ## Farmers needed
 
+The Lost Children does not keep a farmer on one source: its dispatcher picks one for each trip (`SOURCE_RULES` in
+`src/vv_game_mechanics_farmers_vv2.py`). Its counts are therefore for farmers whose every trip goes to the source
+named, and the page says so. A source nobody can work yet (New Believers' noni before the granary, The Lost
+Children's coconuts below Farming level 2) is left out.
+
 The Vital statistics' food estimates end with "Farmers needed to supply the village with food", for a farmer with
 Farming 50 set to one food source (`src/vv_game_mechanics_farmers.py`; the numbers per game in
 `src/vv_game_mechanics_farmers_vv1.py` .. `_vv5.py`):

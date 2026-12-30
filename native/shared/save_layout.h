@@ -14,8 +14,8 @@
                                               ...\Virtual Villagers G Village Roster - Save S.dat
        Data\Village Statistics\Villagers Counted - Save S.dat
                                               ...\Village Roster - Save S.dat
-       Data\Copies Made Before Repairs\<the file's own place>   (new copies only; older ones stay
-                                              beside their files, and nothing reads them)
+       Data\Copies Made Before Repairs\<short name>.bak<n>       (new copies only, listed in its
+                                              "Copies Index.txt"; older ones stay where they are)
 
    NOTHING IS EVER MOVED OR RENAMED.  A v1.35.64 preview moved the files to their new names while
    A New Home was still patched by v1.35.63, whose companion then found "Parentage Records" empty
@@ -238,40 +238,206 @@ static void vv_layout_make_parents(wchar_t *path) {
     }
 }
 
-/* Where a repair keeps its copy of `file` (a file under the save folder's Logs or Data folder):
-   "<save folder>\Virtual Villagers Fun Patcher Data\Copies Made Before Repairs\<the file's own
-   place><suffix>", its folders created.  0 when `file` is not under either folder. */
-static int vv_layout_copy_path(const wchar_t *file, const wchar_t *suffix, wchar_t *out, size_t n) {
+/* A REPAIR'S COPY OF A FILE HAS A SHORT NAME (the owner, 2026-12-29: "for the patcher files in the save
+   folder use short filenames. I keep getting path too long errors").  Older builds kept it at the file's
+   own place inside "Copies Made Before Repairs" under its full name and a long reason, which ran past
+   Windows' 259 characters.  Now, as src/vv_repair_copies.py (the patcher's side) does:
+
+       <the save's Copies Made Before Repairs>\<the file's name without "Virtual Villagers <G> ">.bak<n>
+
+   -- the save's own "Virtual Villagers Fun Patcher\Save <S>\Data\Copies Made Before Repairs" for a file in
+   a save's own folder (so deleting the save's folder deletes them with it), else "Virtual Villagers Fun
+   Patcher Data\Copies Made Before Repairs" -- and one line of that folder's "Copies Index.txt" says which
+   file it is a copy of (its place in the save folder), why, and when.  The older copies stay as they are. */
+#define VV_COPY_SHORT_MAX 40          /* vv_repair_copies.py SHORT_MAX */
+#define VV_COPIES_INDEX L"Copies Index.txt"
+
+/* The Copies Made Before Repairs folder for `file` (under the save folder's Logs or Data folder, or a
+   save's own folder), and where in `file` its place inside the save folder starts.  0 when it is under
+   none of them, or the folder does not fit. */
+static int vv_layout_copies_folder(const wchar_t *file, wchar_t *out, size_t n, const wchar_t **place) {
     const wchar_t *logs = wcsstr(file, L"\\" VV_LOGS_DIR L"\\");
     const wchar_t *data = wcsstr(file, L"\\" VV_DATA_DIR L"\\");
     const wchar_t *at = logs != NULL && (data == NULL || logs < data) ? logs : data;
     const wchar_t *own = wcsstr(file, L"\\Virtual Villagers Fun Patcher\\Save ");
-    int written;
-    /* A file in a save's own folder (per_save.h) keeps its copy in that folder too:
-       "...\Virtual Villagers Fun Patcher\Save <S>\Data\Copies Made Before Repairs\<its place inside
-       Save <S>>", so deleting the save's folder deletes them with it. */
     if (own != NULL && (at == NULL || own < at)) {
         const wchar_t *slot = own + lstrlenW(L"\\Virtual Villagers Fun Patcher\\Save ");
         if (slot[0] >= L'1' && slot[0] <= L'5' && slot[1] == L'\\') {
-            written = _snwprintf_s(out, n, _TRUNCATE, L"%.*ls\\Data\\Copies Made Before Repairs%ls%ls",
-                                   (int)(slot + 1 - file), file, slot + 1, suffix != NULL ? suffix : L"");
-            if (written < 0) {
-                return 0;
-            }
-            vv_layout_make_parents(out);
-            return 1;
+            *place = own + 1;
+            return _snwprintf_s(out, n, _TRUNCATE, L"%.*ls\\Data\\Copies Made Before Repairs",
+                                (int)(slot + 1 - file), file) > 0;
         }
     }
     if (at == NULL) {
         return 0;
     }
-    written = _snwprintf_s(out, n, _TRUNCATE, L"%.*ls\\" VV_COPIES_DIR L"%ls%ls", (int)(at - file), file, at,
-                           suffix != NULL ? suffix : L"");
-    if (written < 0) {
+    *place = at + 1;
+    return _snwprintf_s(out, n, _TRUNCATE, L"%.*ls\\" VV_COPIES_DIR, (int)(at - file), file) > 0;
+}
+
+/* `name` without "Virtual Villagers <G> " or "Virtual Villagers - ", at most VV_COPY_SHORT_MAX characters
+   (the end of the stem cut, the extension kept): vv_repair_copies.py short_name. */
+static void vv_layout_short_name(const wchar_t *name, wchar_t out[VV_COPY_SHORT_MAX + 1]) {
+    const wchar_t *dot;
+    int len, ext, stem;
+    if (_wcsnicmp(name, L"Virtual Villagers ", 18) == 0 && ((name[18] >= L'1' && name[18] <= L'5') || name[18] == L'-')
+        && name[19] == L' ' && name[20] != L'\0') {
+        name += 20;
+    }
+    len = lstrlenW(name);
+    if (len <= VV_COPY_SHORT_MAX) {
+        lstrcpyW(out, name);
+        return;
+    }
+    dot = wcsrchr(name, L'.');
+    ext = dot != NULL ? len - (int)(dot - name) - 1 : 0;
+    stem = dot != NULL && dot != name && ext <= 8 ? VV_COPY_SHORT_MAX - ext - 1 : VV_COPY_SHORT_MAX;
+    lstrcpynW(out, name, stem + 1);
+    while (stem > 0 && (out[stem - 1] == L' ' || out[stem - 1] == L'.')) {
+        out[--stem] = L'\0';
+    }
+    if (dot != NULL && dot != name && ext <= 8) {
+        lstrcatW(out, dot);
+    }
+}
+
+/* The number of "<short>.bak<n>" (the whole of `name`, `len` characters), 0 when it is not one. */
+static int vv_layout_bak_number(const wchar_t *name, int len, const wchar_t *short_name) {
+    int s = lstrlenW(short_name), i, n = 0;
+    if (len < s + 5 || _wcsnicmp(name, short_name, s) != 0 || _wcsnicmp(name + s, L".bak", 4) != 0) {
+        return 0;
+    }
+    for (i = s + 4; i < len; ++i) {
+        if (name[i] < L'0' || name[i] > L'9' || n > 99999) {
+            return 0;
+        }
+        n = n * 10 + (name[i] - L'0');
+    }
+    return n;
+}
+
+/* The highest number `folder` already uses for `short_name`: its files, and the copies its index names
+   (one of them deleted keeps its number, so the index never names two files alike).  -1 when the index is
+   there and cannot be read. */
+static int vv_layout_bak_highest(const wchar_t *folder, const wchar_t *short_name) {
+    wchar_t path[MAX_PATH];
+    WIN32_FIND_DATAW found;
+    HANDLE h;
+    int highest = 0, n;
+    if (_snwprintf_s(path, MAX_PATH, _TRUNCATE, L"%ls\\%ls.bak*", folder, short_name) < 0) {
+        return -1;
+    }
+    h = FindFirstFileW(path, &found);
+    if (h != INVALID_HANDLE_VALUE) {
+        do {
+            n = vv_layout_bak_number(found.cFileName, lstrlenW(found.cFileName), short_name);
+            highest = n > highest ? n : highest;
+        } while (FindNextFileW(h, &found));
+        FindClose(h);
+    }
+    if (_snwprintf_s(path, MAX_PATH, _TRUNCATE, L"%ls\\" VV_COPIES_INDEX, folder) < 0) {
+        return -1;
+    }
+    h = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (h == INVALID_HANDLE_VALUE) {
+        DWORD error = GetLastError();
+        return error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND ? highest : -1;
+    }
+    {
+        DWORD size = GetFileSize(h, NULL), got = 0, i, start = 0;
+        char *text = size != INVALID_FILE_SIZE && size <= 16u * 1024u * 1024u
+            ? (char *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)size + 1) : NULL;
+        if (text == NULL || !ReadFile(h, text, size, &got, NULL)) {
+            highest = -1;
+        }
+        for (i = 0; highest >= 0 && i < got; ++i) {
+            if (text[i] == '\t' && i > start && i - start < 128) {
+                wchar_t name[129];
+                int len = MultiByteToWideChar(CP_UTF8, 0, text + start, (int)(i - start), name, 128);
+                n = len > 0 ? vv_layout_bak_number(name, len, short_name) : 0;
+                highest = n > highest ? n : highest;
+            }
+            if (text[i] == '\t') {
+                start = got;                 /* only a line's first field */
+            } else if (text[i] == '\n') {
+                start = i + 1;
+            }
+        }
+        if (text != NULL) {
+            HeapFree(GetProcessHeap(), 0, text);
+        }
+        CloseHandle(h);
+    }
+    return highest;
+}
+
+/* One line of the folder's index (made with its heading the first time).  1 when it is on disk. */
+static int vv_layout_index_line(const wchar_t *folder, const wchar_t *copy, const wchar_t *place, const wchar_t *reason) {
+    static const char head[] = "# The copies kept before repairs in this folder: the copy, the file it is a copy of "
+                               "(its place in the save folder), why, and when.\r\n";
+    wchar_t path[MAX_PATH], line[2 * MAX_PATH];
+    char text[6 * MAX_PATH];
+    SYSTEMTIME now;
+    HANDLE h;
+    DWORD wrote = 0;
+    LARGE_INTEGER size;
+    int len, ok;
+    GetLocalTime(&now);
+    if (_snwprintf_s(path, MAX_PATH, _TRUNCATE, L"%ls\\" VV_COPIES_INDEX, folder) < 0
+        || _snwprintf_s(line, 2 * MAX_PATH, _TRUNCATE, L"%ls\t%ls\t%ls\t%04d-%02d-%02d %02d:%02d:%02d\r\n", copy, place,
+                        reason, now.wYear, now.wMonth, now.wDay, now.wHour, now.wMinute, now.wSecond) < 0
+        || (len = WideCharToMultiByte(CP_UTF8, 0, line, -1, text, (int)sizeof text, NULL, NULL)) <= 1) {
+        return 0;
+    }
+    h = CreateFileW(path, FILE_APPEND_DATA | FILE_READ_ATTRIBUTES, FILE_SHARE_READ, NULL, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (h == INVALID_HANDLE_VALUE) {
+        return 0;
+    }
+    ok = GetFileSizeEx(h, &size)
+         && (size.QuadPart != 0 || (WriteFile(h, head, (DWORD)sizeof head - 1, &wrote, NULL) && wrote == sizeof head - 1))
+         && WriteFile(h, text, (DWORD)len - 1, &wrote, NULL) && wrote == (DWORD)len - 1 && FlushFileBuffers(h);
+    CloseHandle(h);
+    return ok;
+}
+
+/* Copy `file` before a repair: 1 made and indexed, its path in `out`; 0 it could not be (nothing left
+   behind); -1 `file` has no Copies Made Before Repairs folder (it is outside the save folder's Logs and
+   Data folders).  Never replaces a file.  `suffix` (".before-v1.35.58-repair") is the reason, as the older
+   copies' names said it. */
+static int vv_layout_keep_copy(const wchar_t *file, const wchar_t *suffix, wchar_t *out, size_t n) {
+    wchar_t folder[MAX_PATH], short_name[VV_COPY_SHORT_MAX + 1];
+    const wchar_t *place = NULL, *name;
+    int k, tries;
+    if (!vv_layout_copies_folder(file, folder, MAX_PATH, &place)) {
+        return -1;
+    }
+    name = wcsrchr(file, L'\\') + 1;
+    vv_layout_short_name(name, short_name);
+    if (_snwprintf_s(out, n, _TRUNCATE, L"%ls\\x", folder) < 0) {
         return 0;
     }
     vv_layout_make_parents(out);
-    return 1;
+    k = vv_layout_bak_highest(folder, short_name);
+    if (k < 0) {
+        return 0;
+    }
+    for (tries = 0; tries < 1000; ++tries) {
+        if (_snwprintf_s(out, n, _TRUNCATE, L"%ls\\%ls.bak%d", folder, short_name, ++k) < 0) {
+            return 0;
+        }
+        if (CopyFileW(file, out, TRUE)) {
+            if (vv_layout_index_line(folder, out + lstrlenW(folder) + 1, place, suffix + (suffix[0] == L'.'))) {
+                return 1;
+            }
+            (void)SetFileAttributesW(out, FILE_ATTRIBUTE_NORMAL);
+            (void)DeleteFileW(out);          /* this call's own copy: one the index does not name is never found */
+            return 0;
+        }
+        if (GetLastError() != ERROR_FILE_EXISTS && GetLastError() != ERROR_ALREADY_EXISTS) {
+            return 0;
+        }
+    }
+    return 0;
 }
 
 #endif

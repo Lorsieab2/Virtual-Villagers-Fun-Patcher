@@ -344,7 +344,51 @@ int main(int argc, char **argv) {
         fwrite("ldwg\0\0Ago Bahati\0\0", 1, 19, fp);
         fclose(fp);
         check(VvfpRelookLastName("Ago Bahati", 1, 1, 1, 4, 4, 0) == 1, "slot 0: found from the save");
+        /* The village copied to slot 2: either record could be the village's, so neither is written. */
+        {
+            char copy[MAX_PATH * 2], record2[MAX_PATH * 2], had[2048], has[2048], name[24];
+            size_t n;
+            _snprintf(copy, sizeof copy, "%s\\LDW\\%s\\Virtual Villagers - The Secret City2.ldw", g_docs, base);
+            _snprintf(record2, sizeof record2, "%s\\Virtual Villagers 3 Last Names - Save 2.dat", folder);
+            CopyFileA(save, copy, FALSE);
+            CopyFileA(g_path, record2, FALSE);
+            check(VvfpRelookLastName("Ago Bahati", 1, 1, 1, 3, 3, 0) == 0, "slot 0, two copies: no record re-keyed");
+            record("village", "used\tAlpha\n");
+            CopyFileA(g_path, record2, FALSE);
+            fp = fopen(g_path, "rb");
+            had[n = fread(had, 1, sizeof had - 1, fp)] = '\0';
+            fclose(fp);
+            strcpy(name, "Kid Akikai");
+            VvfpRuleLastName2(name, sizeof name, "Ago Bahati", 5, 6, NULL, -1, -1, 0);
+            fp = fopen(g_path, "rb");
+            has[n = fread(has, 1, sizeof has - 1, fp)] = '\0';
+            fclose(fp);
+            check(strcmp(had, has) == 0, "slot 0, two copies: a birth's names are added to neither record");
+            check(strcmp(name, "Kid Alpha") == 0 || strcmp(name, "Kid Bahati") == 0, "and the shared rule is still read");
+            DeleteFileA(copy);
+            strcpy(name, "Kid Akikai");
+            VvfpRuleLastName2(name, sizeof name, "Ago Bahati", 5, 6, NULL, -1, -1, 0);
+            fp = fopen(g_path, "rb");
+            has[n = fread(has, 1, sizeof has - 1, fp)] = '\0';
+            fclose(fp);
+            check(strstr(has, "used\tBahati") != NULL, "one save alone: its record is still added to");
+            DeleteFileA(record2);
+        }
         DeleteFileA(save);
+    }
+
+    printf("6b. An accented whole first name, and a name one byte too long for the game\n");
+    {
+        static char name[40];
+        record("mother", "whole\t\xC3\x89lodie May\n");
+        check(strcmp(born("Ago Bahati", 5, 6, "\xC9lodie May", 7, 8), "Kid") == 0,
+              "the file's UTF-8 whole name is the game's Windows-1252 one: May is no last name");
+        record("father", "");
+        strcpy(name, "Abcdefghijkl");
+        VvfpRuleLastName2(name, 0x19, "Ago Bcdefghijkl", 5, 6, NULL, -1, -1, 1);
+        check(strcmp(name, "Abcdefghijkl") == 0, "24 characters: one more than the game's name holds, left as it is");
+        VvfpRuleLastName2(name, 0x19, "Ago Bcdefghijk", 5, 6, NULL, -1, -1, 1);
+        check(strcmp(name, "Abcdefghijkl Bcdefghijk") == 0, "23 characters fit");
     }
 
     printf("7. The rule's parent only, never the other (the owner, 2026-10-14), in every game\n");

@@ -26,10 +26,9 @@
    number printed in any of the game's Repairs files -- the shared folders and every slot's -- so
    no number is ever used twice.
 
-   THE BACKUP.  "<file>.before-v1.35.58-repair" (then "-2", "-3", ...) in
-   "Virtual Villagers Fun Patcher Data\Copies Made Before Repairs", at the
-   file's own place (save_layout.h), copied before the first change and never
-   replacing anything: CopyFile with bFailIfExists.
+   THE BACKUP.  "<short name>.bak<n>" in the save's "Copies Made Before
+   Repairs", listed in its "Copies Index.txt" (save_layout.h), copied before
+   the first change and never replacing anything: CopyFile with bFailIfExists.
 
    Header-only and file-static: included once per companion. */
 #ifndef VVFP_REPAIRS_LOG_H
@@ -60,18 +59,18 @@ static int vv_repair_backup(const wchar_t *path, wchar_t *backup, size_t n, int 
         }
         return 0;
     }
+    /* A short name in Copies Made Before Repairs, listed in its index (save_layout.h); beside the file only
+       when it is outside the save folder's Logs and Data folders. */
+    k = vv_layout_keep_copy(path, VV_REPAIR_BACKUP_SUFFIX, backup, n);
+    if (k >= 0) {
+        if (k == 0) {
+            backup[0] = L'\0';
+        }
+        return k;
+    }
     for (k = 1; k < 1000; ++k) {
-        /* Kept in "Data\Copies Made Before Repairs", at the file's own place (save_layout.h); beside
-           the file only when it is outside the save folder's Logs and Data folders. */
-        wchar_t suffix[48];
-        int w = k == 1 ? _snwprintf_s(suffix, 48, _TRUNCATE, VV_REPAIR_BACKUP_SUFFIX)
-                       : _snwprintf_s(suffix, 48, _TRUNCATE, VV_REPAIR_BACKUP_SUFFIX L"-%d", k);
-        if (w < 0) {
-            break;
-        }
-        if (!vv_layout_copy_path(path, suffix, backup, n)) {
-            w = _snwprintf_s(backup, n, _TRUNCATE, L"%ls%ls", path, suffix);
-        }
+        int w = k == 1 ? _snwprintf_s(backup, n, _TRUNCATE, L"%ls" VV_REPAIR_BACKUP_SUFFIX, path)
+                       : _snwprintf_s(backup, n, _TRUNCATE, L"%ls" VV_REPAIR_BACKUP_SUFFIX L"-%d", path, k);
         if (w < 0) {
             break;
         }

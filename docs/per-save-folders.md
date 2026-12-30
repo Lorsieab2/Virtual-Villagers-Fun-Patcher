@@ -52,7 +52,7 @@ adding to it there until the player moves it.
 | Family Tree Edits | `...Data\Family Tree Edits` | per save | src/vv_family_tree.py |
 | Elder Totems (`ElderTotems.dat`, `Elder Totem Settings.dat`, `PendingElderTotems.dat`) | `...Data\Elder Totems` | per save; new in this layout only (never in the older layout) | native/vvfp_vv2_totems/vvfp_vv2_totems.c, src/vv_vv2_totem_store.py |
 | Like and Dislike Words | `...Data\Like and Dislike Words` (one per game) | shared file; a moved or new log's boundaries go in its save's own file | native/shared/log_words.h, src/vv_save_layout.py words_file_for |
-| Copies Made Before Repairs | `...Data\Copies Made Before Repairs` | a save's own file keeps its copies in its save's folder; older copies stay. The patcher's new copies: short names (`<name without "Virtual Villagers <G> ">.bak<n>`) straight in the folder, named in its `Copies Index.txt` (at most 116 characters inside the save folder); the companions' copies keep their MAX_PATH-bounded names | src/vv_repair_copies.py, src/vv_log_tools.py copy_before_repair, native/shared/save_layout.h vv_layout_copy_path |
+| Copies Made Before Repairs | `...Data\Copies Made Before Repairs` | a save's own file keeps its copies in its save's folder; older copies stay. New copies, the patcher's and the companions': short names (`<name without "Virtual Villagers <G> ">.bak<n>`) straight in the folder, named in its `Copies Index.txt` (at most 116 characters inside the save folder). The companions' were long until v1.35.112 | src/vv_repair_copies.py, src/vv_log_tools.py copy_before_repair, native/shared/save_layout.h vv_layout_keep_copy |
 
 ## Not per save (never moved)
 
@@ -74,5 +74,15 @@ and everything not moved with its reason; Cancel is the default. Each file is co
 Repairs and read back, copied to its new place (never replacing anything) and read back, its Like and
 Dislike Words boundary copied to its save's own file, and only then is the original removed. Any failure
 puts everything back. One Repairs Made record per save lists every file moved and not moved.
+
+## Shorten Long File Names (Repair Saves & Logs)
+
+src/vv_shorten_names.py. Only when the player presses it, with the game closed, after the list is shown
+(Cancel is the default). Backups an older build named `Backup <date>[ (n)][ (before ...)]` become
+`<yyyy-mm-dd hhmm>[ n]`, files still too long inside a backup go in its `Long Paths (Fun Patcher)` folder, and
+older repair copies become `<short name>.bak<n>`. Each index line (Backups Index, Long Paths Index, Copies
+Index) is written before its rename; a renamed copy's line ends with `was: <older name>`, which the Repairs
+log's "Backups:" lines and answered questions are matched by. Only renames: no bytes or times change, nothing
+is deleted or written over. Logs, data files and game saves keep their names: the games look for them by name.
 
 Start Over (native/shared/save_reset.c) clears the erased village's files in both places.

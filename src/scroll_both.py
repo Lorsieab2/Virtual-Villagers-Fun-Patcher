@@ -319,10 +319,37 @@ def _scrolls_itself(widget) -> bool:
     return True
 
 
+def _wheel_is_its_own(widget, event) -> bool:
+    """Whether the wheel turned over `widget` is its own: it moved with this turn, or can still move that way.  One
+    whose lines all fit, or that stood at its end already, leaves the wheel to the area around it."""
+    sideways = bool(event.state & 0x0001)
+    before = getattr(widget, "_wheel_view", None)       # as the pointer entered it, or after the last turn over it
+    now = _views(widget)
+    widget._wheel_view = now
+    if now is None:
+        return True
+    first, last = now[sideways]
+    if first <= 0.0 and last >= 1.0:
+        return False                                    # every line fits
+    # Its own class binding ran before this one: the turn that brought it to its end is still its own.  Where it
+    # stood is not known (no pointer entered it): taken as its own, so one turn never moves both.
+    if before is None or before[sideways] != (first, last):
+        return True
+    return first > 0.0 if event.delta > 0 else last < 1.0
+
+
+def _views(widget) -> tuple | None:
+    """The widget's (up-and-down, sideways) views, each (first, last); None when it has none."""
+    try:
+        return tuple((float(a), float(b)) for a, b in (widget.yview(), widget.xview()))
+    except (AttributeError, TypeError, ValueError, tk.TclError):
+        return None
+
+
 def route_wheel(window: tk.Misc) -> None:
     """The wheel over `window` scrolls the innermost scrolling area under the pointer (Shift:
-    sideways), unless the pointer is over a Text, Listbox, Treeview or scrolling Canvas, which
-    scroll themselves. Bound once per window."""
+    sideways), unless the pointer is over a Text, Listbox, Treeview or scrolling Canvas that can still
+    scroll that way itself. Bound once per window."""
     if getattr(window, "_scroll_both_wheel", False):
         return
     window._scroll_both_wheel = True
@@ -349,12 +376,20 @@ def route_wheel(window: tk.Misc) -> None:
         area = _area_under(under)
         if area is None:
             return stop
-        if isinstance(under, SELF_SCROLLING) and under is not area.canvas and _scrolls_itself(under):
+        if isinstance(under, SELF_SCROLLING) and under is not area.canvas and _scrolls_itself(under) \
+                and _wheel_is_its_own(under, event):
             return "break"                                      # it scrolled itself
         area.scroll(event)
         return "break"
 
+    # Where each list stands as the pointer comes over it (or moves on it): what a wheel turn is compared with.
+    def entered(event) -> None:
+        if isinstance(event.widget, SELF_SCROLLING):
+            event.widget._wheel_view = _views(event.widget)
+
     window.bind("<MouseWheel>", wheel, add="+")
+    window.bind("<Enter>", entered, add="+")
+    window.bind("<Motion>", entered, add="+")
     if window.winfo_toplevel() is not window:
         return
 

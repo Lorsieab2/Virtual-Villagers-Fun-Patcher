@@ -26,6 +26,7 @@ import vv_log_tools
 import vv_log_additions
 import vv_move_old_names
 import vv_move_to_save_folders
+import vv_shorten_names
 import vv_last_names
 import vv_cut_names
 import vv_legacy_names
@@ -6943,6 +6944,7 @@ class App(tk.Tk):
         save_folders_button = None
         restore_button = None
         heathen_masks_button = None
+        shorten_button = None
         if repair:
             # The owner, 2026-10-09: "Repair logs should have the move legacy files button!" -- for
             # the chosen save folder, whichever tribe is picked (src/vv_move_old_names.py).
@@ -6980,6 +6982,14 @@ class App(tk.Tk):
                 if state["folders"] and chosen() is not None and game().number == 5 else None,
             )
             heathen_masks_button.pack(side="left")
+            # The owner, 2026-12-29: "for the patcher files in the save folder use short filenames" -- the
+            # older builds' backups and repair copies, only when pressed (src/vv_shorten_names.py).
+            shorten_button = ttk.Button(
+                more, text="Shorten Long File Names...",
+                command=lambda: self._shorten_long_names(dialog, state["folders"][folder_box.current()])
+                if state["folders"] else None,
+            )
+            shorten_button.pack(side="left", padx=(8, 0))
         ttk.Button(buttons, text="Close", command=dialog.destroy).pack(side="left", padx=(8, 0))
 
         def game() -> vv_tribe_rename.GameSaves:
@@ -7011,6 +7021,8 @@ class App(tk.Tk):
                 move_button.configure(state="normal" if state["folders"] else "disabled")
             if save_folders_button is not None:
                 save_folders_button.configure(state="normal" if state["folders"] else "disabled")
+            if shorten_button is not None:
+                shorten_button.configure(state="normal" if state["folders"] else "disabled")
             if restore_button is not None:
                 restore_button.configure(
                     state="normal" if problem is None and game().number == 1 else "disabled")
@@ -7187,19 +7199,71 @@ class App(tk.Tk):
         self.status_var.set(f"Move Files to Save Folders: {folder.name} done.")
         messagebox.showinfo(title, "\n".join(lines), parent=parent)
 
-    def _move_to_save_folders_dialog(self, parent, description: str) -> bool:
+    def _shorten_long_names(self, parent, folder: Path) -> None:
+        """Repair Saves & Logs' "Shorten Long File Names..." (src/vv_shorten_names.py): list every older
+        backup and repair copy with a long name and its short one; ask (Cancel is the default); then rename
+        them with the game closed."""
+        title = vv_shorten_names.TITLE
+        exe = vv_save_backup.game_exe_name(folder)
+        if vv_save_backup.running_game_count(folder):
+            messagebox.showerror(
+                title, f"{exe} is running.\n\nQuit the game first (from its own menu), then try again. "
+                "Shortening names never pauses or closes a game. Nothing was changed.", parent=parent)
+            return
+        try:
+            work = self._run_with_wait("Looking for long file names\u2026\n\nNothing is changed.",
+                                       lambda: vv_shorten_names.plan(folder))
+        except (OSError, vv_save_backup.BackupError) as exc:
+            _regrab(parent)
+            messagebox.showerror(title, f"The save folder could not be read ({exc}). Nothing was changed.",
+                                 parent=parent)
+            return
+        _regrab(parent)
+        if work.empty:
+            left = [f"{what} -- {why}" for what, why in work.left[:20]]
+            messagebox.showinfo(title, f"No backup or repair copy in {folder.name} has a long name to shorten."
+                                + ("\n\nToo long and left as they are:\n" + "\n".join(left) if left else ""),
+                                parent=parent)
+            return
+        if not self._move_to_save_folders_dialog(
+                parent, work.describe(), title=title, yes="Shorten",
+                intro="Backups and repair copies older patchers made have long names, and Windows refuses a path "
+                      "of 260 characters or more. These get short names. Files are only renamed: nothing in them "
+                      "changes and nothing is deleted."):
+            return
+        try:
+            result = self._run_with_wait("Shortening the file names\u2026",
+                                         lambda: vv_shorten_names.shorten(folder, confirmed=work))
+        except (vv_shorten_names.ShortenError, vv_save_backup.BackupError, OSError) as exc:
+            _regrab(parent)
+            messagebox.showerror(title, str(exc), parent=parent)
+            return
+        _regrab(parent)
+        lines = [f"Backups given a short name: {result.backups}",
+                 f"Files inside backups given a short name: {result.inside}",
+                 f"Repair copies given a short name: {result.copies}"]
+        if result.problems:
+            shown = result.problems[:20]
+            lines += ["", f"Not renamed, left as they were ({len(result.problems)}):", *shown]
+            if len(result.problems) > len(shown):
+                lines.append(f"... and {len(result.problems) - len(shown)} more")
+        self.status_var.set(f"{title}: {folder.name} done.")
+        (messagebox.showwarning if result.problems else messagebox.showinfo)(title, "\n".join(lines), parent=parent)
+
+    def _move_to_save_folders_dialog(
+            self, parent, description: str, title: str = vv_move_to_save_folders.TITLE, yes: str = "Move",
+            intro: str = "These files of the older folders move into each save's own folder. Do this only once "
+                         "every game that plays this save is patched with this patcher. Nothing is deleted "
+                         "until its new copy is checked.") -> bool:
         """Move Files to Save Folders' confirmation: every file to move, from where to where, per save, and
-        what is not moved and why.  True only on "Move"; Cancel is the default (focused; Return and Escape
-        cancel)."""
+        what is not moved and why (Shorten Long File Names' too: `title`, `yes`, `intro`).  True only on the
+        `yes` button; Cancel is the default (focused; Return and Escape cancel)."""
         window = tk.Toplevel(parent)
-        window.title(vv_move_to_save_folders.TITLE)
+        window.title(title)
         window.transient(parent)
         frame = ttk.Frame(window, padding=12)
         frame.pack(fill="both", expand=True)
-        ttk.Label(frame, wraplength=760, justify="left",
-                  text="These files of the older folders move into each save's own folder. Do this only once "
-                       "every game that plays this save is patched with this patcher. Nothing is deleted "
-                       "until its new copy is checked.").pack(anchor="w", pady=(0, 8))
+        ttk.Label(frame, wraplength=760, justify="left", text=intro).pack(anchor="w", pady=(0, 8))
         body = ttk.Frame(frame)
         body.pack(fill="both", expand=True)
         text = vv_tool_fonts.tool_text(body, wrap="word", width=110, height=24)
@@ -7216,7 +7280,7 @@ class App(tk.Tk):
 
         buttons = ttk.Frame(frame)
         buttons.pack(anchor="w", pady=(8, 0))
-        ttk.Button(buttons, text="Move", command=move).pack(side="left")
+        ttk.Button(buttons, text=yes, command=move).pack(side="left")
         cancel = ttk.Button(buttons, text="Cancel", command=window.destroy, default="active")
         cancel.pack(side="left", padx=(8, 0))
         cancel.focus_set()
@@ -7758,6 +7822,10 @@ class App(tk.Tk):
                 text += f"; {len(paused.already)} already paused"
             if paused.skipped:
                 text += "; left as they were: " + "; ".join(f"{p.name} ({why})" for p, why in paused.skipped)
+            try:                                # this village's own save may be one of them
+                speed = vv_save_backup.save_speed(number, vv_last_names.save_path(folder, number, info.slot).read_bytes())
+            except OSError:
+                pass
             lines.append(text + ". Each save was paused exactly as the game's own pause key pauses it (its "
                          "game clock stopped and its timers kept), as if you had paused and quit.")
         if restored is not None:
@@ -7852,9 +7920,13 @@ class App(tk.Tk):
         for (old, head, body), new in getattr(result, "renamed", {}).items():
             lines.append(f"{old} (head {head}, body {body}) has the name {new} back, in the save, the logs and the "
                          "patcher's files.")
-        if len(lines) > (1 if rearm else 0):
-            lines.append("A copy of each file changed was kept first, in Copies Made Before Repairs; everything is "
-                         "listed in the Repairs log.")
+        # Only the log repairs keep those copies; numbering, last names and cut names back the save folder up instead
+        # (each says where), and pausing and the game speed change the save's clock alone.
+        if (result.words or any(result.added.values())
+                or any(getattr(result, what, None) for what in ("parents", "answered", "kept_answers", "renamed"))
+                or getattr(getattr(result, "rejoined", None), "restored", None)):
+            lines.append("A copy of each log and data file repaired was kept first, in Copies Made Before Repairs; "
+                         "everything is listed in the Repairs log.")
         self.status_var.set(f"Repair Saves & Logs: {info.name} done.")
         messagebox.showinfo(
             "Repair Saves & Logs",

@@ -405,7 +405,7 @@ static int publish(void) {
 #endif
 }
 
-static char g_backup1[MAX_PATH], g_backup2[MAX_PATH];
+static char g_backup1[MAX_PATH], g_backup2[MAX_PATH], g_index[MAX_PATH];
 
 static int count_in(const char *path, const char *what) {
     static unsigned char text[65536];
@@ -525,24 +525,17 @@ int main(void) {
         _snprintf_s(g_log, sizeof g_log, _TRUNCATE, "%s\\Virtual Villagers %d Repairs Log 1.txt", folder, game);
     }
     {
-        /* The backups' place: "Data\Copies Made Before Repairs", at the file's own place
-           (native/shared/save_layout.h) -- beside the file when that is too long to name. */
-        wchar_t wide[MAX_PATH], copy[MAX_PATH];
-        MultiByteToWideChar(CP_ACP, 0, g_path, -1, wide, MAX_PATH);
-        if (vv_layout_copy_path(wide, VV_OM_BACKUP_SUFFIX, copy, MAX_PATH)) {
-            _snprintf_s(g_backup1, sizeof g_backup1, _TRUNCATE, "%ls", copy);
-            /* A file in the save's own folder keeps its copy there too (save_layout.h). */
-            CHECK(strstr(g_backup1, "\\Virtual Villagers Fun Patcher\\Save 1\\Data\\Copies Made Before Repairs\\"
-                                    "Data\\Village Masks\\") != NULL,
-                  "the backup goes in Copies Made Before Repairs: %s", g_backup1);
-        } else {
-            _snprintf_s(g_backup1, sizeof g_backup1, _TRUNCATE, "%s.before-v1.35.59-repair", g_path);
-        }
-        if (vv_layout_copy_path(wide, VV_OM_BACKUP_SUFFIX L"-2", copy, MAX_PATH)) {
-            _snprintf_s(g_backup2, sizeof g_backup2, _TRUNCATE, "%ls", copy);
-        } else {
-            _snprintf_s(g_backup2, sizeof g_backup2, _TRUNCATE, "%s.before-v1.35.59-repair-2", g_path);
-        }
+        /* The backups: "<short name>.bak<n>" in the save's own Copies Made Before Repairs, each named in its
+           Copies Index.txt (native/shared/save_layout.h). */
+        const char *own = strstr(g_path, "\\Virtual Villagers Fun Patcher\\Save 1\\Data\\Village Masks\\");
+        char copies[MAX_PATH];
+        CHECK(own != NULL, "the mask file is in the save's own folder: %s", g_path);
+        _snprintf_s(copies, sizeof copies, _TRUNCATE,
+                    "%.*s\\Virtual Villagers Fun Patcher\\Save 1\\Data\\Copies Made Before Repairs",
+                    own != NULL ? (int)(own - g_path) : 0, g_path);
+        _snprintf_s(g_backup1, sizeof g_backup1, _TRUNCATE, "%s\\Village Masks - Save 1.dat.bak1", copies);
+        _snprintf_s(g_backup2, sizeof g_backup2, _TRUNCATE, "%s\\Village Masks - Save 1.dat.bak2", copies);
+        _snprintf_s(g_index, sizeof g_index, _TRUNCATE, "%s\\Copies Index.txt", copies);
     }
 
     printf("== the load ==\n");
@@ -597,6 +590,7 @@ int main(void) {
     CHECK(table_is(HAS_BODY ? "1:1 5:3 6:4 7:2 8:5" : "1:1 5:3 6:4 7:2"), "the entries are back in the table");
 
     printf("== Repair, the Repairs log failing ==\n");
+    DeleteFileA(g_index);                /* a removed backup keeps its number: start again at .bak1 */
     g_fail_note = 1;
     CHECK(vvfp_xc_masks_scan(game, SLOT) == 2, "asked about two");
     CHECK(vvfp_xc_masks_repair(game, SLOT) == 0, "a failing note: not done");
@@ -605,6 +599,7 @@ int main(void) {
     CHECK(table_is(HAS_BODY ? "1:1 5:3 6:4 7:2 8:5" : "1:1 5:3 6:4 7:2"), "the entries are back in the table");
     g_file_n = read_file(g_path, g_file, sizeof g_file);   /* as written back */
     g_fail_after_note = 1;
+    DeleteFileA(g_index);
     CHECK(vvfp_xc_masks_scan(game, SLOT) == 2, "asked about two again");
     CHECK(vvfp_xc_masks_repair(game, SLOT) == 0, "a failing note and write-back: not done");
     g_fail_note = g_fail_after_note = g_fail_writes = 0;
@@ -615,6 +610,7 @@ int main(void) {
     CHECK(publish(), "the next write puts them back on disk");
     CHECK(file_mask_is(5, 3) && file_mask_is(6, 4), "... both entries");
     DeleteFileA(g_backup1);
+    DeleteFileA(g_index);
     g_file_n = read_file(g_path, g_file, sizeof g_file);
 
     printf("== Repair ==\n");
@@ -632,7 +628,7 @@ int main(void) {
     CHECK(count_in(g_log, "  Mask removed: ") == 2, "two removals are listed");
     CHECK(count_in(g_log, "Red Mask") == 1 && count_in(g_log, "Purple Mask") == 1, "each by its mask");
     CHECK(count_in(g_log, "Checked: " VV_OM_CHECKED) == 1, "what was checked against what");
-    CHECK(count_in(g_log, ".before-v1.35.59-repair\r\n") == 1, "and the backup's name");
+    CHECK(count_in(g_log, "Village Masks - Save 1.dat.bak1\r\n") == 1, "and the backup's name");
 
     printf("== exactly once ==\n");
     CHECK(vvfp_xc_masks_scan(game, SLOT) == 0, "the next scan finds nothing");

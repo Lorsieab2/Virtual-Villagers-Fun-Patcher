@@ -17,7 +17,7 @@
     {
       "source": "assets/origins/VVFP VV1 Origins Icons.dll",
       "destination": "VVFP VV1 Origins Icons.dll",
-      "sha256": "4EA7D7BC9217B62D5ECB1C26089C96CC4D2B5EE3B76DEF0FEBEA821050A65D24"
+      "sha256": "0DDDFE7AF094475813AA08CBFDF200CACC5D7C9B20E798A63F1D3C92CAFA4F72"
     },
     {
       "source": "assets/save_reset/VVFP Save Reset.dll",
@@ -449,7 +449,7 @@
       "offset": "0x8E5E0",
       "before": "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
       "after": "60A10412490083F801743785C0752468995D4800FF151070450085C0741A688006490050FF15D470450085C0740AA30412490056FFD0EB0AC7050412490001000000615F5EC20400",
-      "purpose": "doubler persistence, save half (in owned R-X .vv1mc): resolve Vv1DoublerSave once, cache a missing DLL/export as a fail-open sentinel, publish the two ownership flags to the sidecar, then replay the displaced push/push and resume the stock save"
+      "purpose": "doubler persistence, save half (in owned R-X .vv1mc): resolve Vv1DoublerSave once, cache a missing DLL/export as a fail-open sentinel, call it (it writes nothing: the save itself carries the two ownership flags), then replay the displaced push/push and resume the stock save"
     },
     {
       "offset": "0x8E630",

@@ -1570,14 +1570,61 @@ def styled(style: dict | None) -> "Edits":
         return Edits()
 
 
+# Where the player's own words stand in the edits: nothing in them is a villager's key ("Ago|3|4" typed as a
+# title stays as typed).
+TYPED = frozenset(("title", "subtitle", "words", "lines", "runs", "text", "mark", "marks", "mark_names", "marks_off",
+                   "tribe"))
+
+
+def _moved_keys(value, keys: dict[str, str]):
+    """`value` (an edits file's data) with each villager key of `keys` -- alone, or inside a family's, an order's
+    or a line piece's -- made its new one: names of dictionaries and items of lists, never typed words.  Two
+    entries that come to one key are merged (_merge_pairs), never one dropped for the other."""
+    if not keys:
+        return value
+    pattern = re.compile(r"(?<![^|: ])(?:" + "|".join(re.escape(k) for k in sorted(keys, key=len, reverse=True))
+                         + r")(?![^| ])")
+
+    def one(text: str) -> str:
+        return pattern.sub(lambda found: keys[found.group()], text)
+
+    def walk(v, typed: bool):
+        if isinstance(v, dict):
+            return _merge_pairs([(one(k), walk(x, typed or k in TYPED)) for k, x in v.items()])
+        if isinstance(v, list):
+            return [walk(x, typed) for x in v]
+        return one(v) if isinstance(v, str) and not typed else v
+    return walk(value, False)
+
+
+def _tree_data(text: str) -> dict | None:
+    """An edits file's or a .vvtree's data; None for text that is not one (damaged): left as it is."""
+    try:
+        data = json.loads(text, object_pairs_hook=_merge_pairs)
+    except ValueError:
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _tree_text(data: dict, text: str) -> str:
+    """`data` written as `text` was: a .vvtree (indent 1), an edits file (indent 2), or one line."""
+    if not text.startswith("{\n"):
+        return json.dumps(data)
+    if text.startswith('{\n "'):
+        return json.dumps(data, indent=1)
+    return json.dumps(data, indent=2, ensure_ascii=False) + ("\n" if text.endswith("\n") else "")
+
+
 def renamed_keys(text: str, renames: dict[tuple, str]) -> str:
     """Saved edits (an edits file or a .vvtree, as text) with each renamed villager's key --
     "<name>|<head>|<body>", in an entry, a family, an order, a line piece -- under their new name."""
-    for (name, head, body), new in renames.items():
-        key = json.dumps(new)[1:-1] + f"|{head}|{body}"
-        text = re.sub(rf'(?<=["|: ]){re.escape(json.dumps(name)[1:-1])}\|{head}\|{body}(?=["| ])',
-                      lambda _found, key=key: key, text)
-    return _renamed_lines(text, renames)
+    data = _tree_data(text)
+    if data is None:
+        return text
+    moved = _moved_keys(data, {f"{name}|{head}|{body}": f"{new}|{head}|{body}"
+                               for (name, head, body), new in renames.items()})
+    _rename_lines(moved, renames)
+    return text if moved == data else _tree_text(moved, text)
 
 
 def _name_pattern(name: str, numbered: bool = False) -> re.Pattern:
@@ -1588,62 +1635,54 @@ def _name_pattern(name: str, numbered: bool = False) -> re.Pattern:
     return re.compile(rf"(?<!\w){re.escape(name)}{tail}")
 
 
-def _rename_in_lines(lines: list, runs, pattern: re.Pattern, new: str) -> tuple[list, object]:
+def _rename_in_lines(lines: list, runs, pattern: re.Pattern, new: str, others: frozenset | set = frozenset()
+                     ) -> tuple[list, object]:
     """The player's own lines (and their formatted runs) with the name the pattern finds put as `new`.
     A name the formatting splits across runs is renamed in the lines and the runs dropped for that
-    line, so the words always win (clean_runs)."""
-    out = [pattern.sub(new, line) if isinstance(line, str) else line for line in lines]
+    line, so the words always win (clean_runs).  `others`: the names other villagers have, left as they are
+    inside a longer line ("Ann II's sister"); a line that is the name alone is this villager's own."""
+    def put(text: str, line) -> str:
+        whole = line.strip() if isinstance(line, str) else None
+        return pattern.sub(lambda m: m.group() if m.group() in others and m.group() != whole else new, text)
+
+    out = [put(line, line) if isinstance(line, str) else line for line in lines]
     if isinstance(runs, list) and len(runs) == len(lines):
-        runs = [[[pattern.sub(new, r[0]), r[1]] if isinstance(r, list) and len(r) == 2 and isinstance(r[0], str)
+        runs = [[[put(r[0], line), r[1]] if isinstance(r, list) and len(r) == 2 and isinstance(r[0], str)
                  else r for r in line_runs] if isinstance(line_runs, list) else line_runs
-                for line_runs in runs]
+                for line_runs, line in zip(runs, lines)]
         runs = [line_runs if isinstance(line_runs, list) and isinstance(line, str)
                 and "".join(r[0] for r in line_runs if isinstance(r, list) and r and isinstance(r[0], str)) == line
                 else [[line, {}]] for line, line_runs in zip(out, runs)]
     return out, runs
 
 
-def _renamed_lines(text: str, renames: dict[tuple, str]) -> str:
-    """The edits (as text) with each renamed villager's name put right in the words the player typed
+def _rename_lines(data: dict, renames: dict[tuple, str]) -> None:
+    """In the edits, each renamed villager's name put right in the words the player typed
     for their portrait (the owner, 2026-10-08: "the family tree still carries the old names").  Only
     in that villager's own entry: two namesakes can be renamed apart."""
-    try:
-        data = json.loads(text)
-    except ValueError:
-        return text
     entries = data.get("entries") if isinstance(data.get("entries"), dict) else \
         (data.get("edits") or {}).get("entries") if isinstance(data.get("edits"), dict) else None
     if not isinstance(entries, dict):
-        return text
-    changed = False
+        return
     for (name, head, body), new in renames.items():
         entry = entries.get(f"{new}|{head}|{body}")
         if not isinstance(entry, dict) or not isinstance(entry.get("lines"), list) or name == new:
             continue
         lines, runs = _rename_in_lines(entry["lines"], entry.get("runs"), _name_pattern(name), new)
-        if lines != entry["lines"] or runs != entry.get("runs"):
-            entry["lines"] = lines
-            if "runs" in entry:
-                entry["runs"] = runs
-            changed = True
-    if not changed:
-        return text
-    # Written back as it was written: a .vvtree (indent 1), an edits file (indent 2), or one line.
-    if not text.startswith("{\n"):
-        return json.dumps(data)
-    if text.startswith('{\n "'):
-        return json.dumps(data, indent=1)
-    return json.dumps(data, indent=2, ensure_ascii=False) + ("\n" if text.endswith("\n") else "")
+        entry["lines"] = lines
+        if "runs" in entry:
+            entry["runs"] = runs
 
 
 def relooked_keys(text: str, relooked: dict[tuple, tuple]) -> str:
     """Saved edits (as text) with each key of a villager's old look -- before Change Appearance --
     moved to the look they have now, so their edits follow them (as renamed_keys for a new name)."""
-    for (name, head, body), (_name, new_head, new_body) in relooked.items():
-        old = re.escape(json.dumps(name)[1:-1]) + rf"\|{head}\|{body}"
-        new = json.dumps(name)[1:-1] + f"|{new_head}|{new_body}"
-        text = re.sub(rf'(?<=["|: ]){old}(?=["| ])', lambda _found, new=new: new, text)
-    return text
+    data = _tree_data(text)
+    if data is None:
+        return text
+    moved = _moved_keys(data, {f"{name}|{head}|{body}": f"{name}|{new_head}|{new_body}"
+                               for (name, head, body), (_name, new_head, new_body) in relooked.items()})
+    return text if moved == data else _tree_text(moved, text)
 
 
 def full_name_edits(edits: "Edits", village: gen.Village) -> "Edits":
@@ -2494,7 +2533,7 @@ def _layout(village: gen.Village, edits: Edits | None = None, page: int = 0,
 
     # (A layout with no places yet, for measuring portraits' words as they will be drawn.)
     probe = Layout(village, rows, {}, {}, [], [], 0.0, 0.0, 0.0, edits=edits, shrink=shrink_now,
-                   names=gen.duplicate_names(village, edits.number_order) if edits.number_names else {})
+                   names=gen.tree_names(village, edits.number_order) if edits.number_names else {})
 
     # The Packed layouts' family blocks: short rows, plain or each second row set along into the dips
     # of the one above, whichever takes less room; rows as close as the frames' outlines let them.
@@ -2775,7 +2814,7 @@ def _layout(village: gen.Village, edits: Edits | None = None, page: int = 0,
     out = Layout(village, rows, x, y, families, others, others_left, width, height, tops=tops, bands=bands, shrink=shrink_now,
                  edits=edits, page=page, pages=len(spans), label_left=label_left, row_keys=row_keys,
                  subs={q: sub.get(q, 0) for q in in_tree},
-                 names=gen.duplicate_names(village, edits.number_order) if edits.number_names else {})
+                 names=gen.tree_names(village, edits.number_order) if edits.number_names else {})
     # One colour each: every villager with no recorded parents, every pairing, every set of full
     # brothers and sisters -- oldest first, so the most distinct go to the founders.
     e = out.edits
@@ -3009,18 +3048,34 @@ def _place_onward(people: dict, onward: list[Family], x: dict, y: dict, in_tree:
 def _onward_ends(lay: Layout) -> dict:
     """Where each "continued on page N" family's line really ends (lines() may have turned it aside to
     keep clear of portraits), by family id."""
+    return _ends_of(_onward_lines(lay))
+
+
+def _onward_lines(lay: Layout) -> dict:
+    """Each "continued on page N" family's lines as drawn: {family id: [the points of one line, ...]}."""
     mine = {f.id for f in lay.families if f.onward}
     found: dict = {}
     for _c, pts, fid, _k in lines(lay):
         if fid in mine:
-            found.setdefault(fid, []).extend(pts)
-    return {fid: max(pts, key=lambda pt: (pt[1], pt[0])) for fid, pts in found.items()}
+            found.setdefault(fid, []).append(pts)
+    return found
+
+
+def _ends_of(drawn: dict) -> dict:
+    return {fid: max((pt for pts in runs for pt in pts), key=lambda pt: (pt[1], pt[0])) for fid, runs in drawn.items()}
+
+
+def _through(runs: list, left: float, top: float, right: float, bottom: float) -> bool:
+    """Whether a drawn line (its runs go straight across or straight down) passes through the box."""
+    return any(min(ax, bx) < right and max(ax, bx) > left and min(ay, by) < bottom and max(ay, by) > top
+               for pts in runs for (ax, ay), (bx, by) in zip(pts, pts[1:]))
 
 
 def _settle_onward(lay: Layout) -> None:
     """The words saying which page a family's children are on are laid out as portraits are: none on another.
     Lines turn aside to keep clear of portraits, so where they really end is known only once they are
-    drawn; if the words then meet (or run into the row below), they are laid out again from those ends
+    drawn; if the words then meet (or run into the row below), or a line runs through another family's words,
+    they are laid out again from those ends
     (_stagger_onward), the words running out to one side of their lines where they must, and the lines
     lengthened to the rows they are given."""
     fams = [f for f in lay.families if f.onward]
@@ -3031,7 +3086,8 @@ def _settle_onward(lay: Layout) -> None:
     pitch = max(ONWARD_ROW, ONWARD_SIZE * e.styles.get("onward", {}).get("scale", 100) / 100 * 1.5)
 
     def meeting() -> dict | None:
-        ends = _onward_ends(lay)
+        drawn = _onward_lines(lay)
+        ends = _ends_of(drawn)
         if len(ends) < 2:
             return None
         boxes = [(f, ends[f.id][0] + f.word_dx - halves[f.id], ends[f.id][0] + f.word_dx + halves[f.id]) for f in fams
@@ -3040,6 +3096,10 @@ def _settle_onward(lay: Layout) -> None:
             for g, c, d in boxes[:i]:
                 if abs(f.lane_y - g.lane_y) < pitch - 1 and a < d + 4 and c < b + 4:
                     return ends
+        for f, a, b in boxes:
+            top = ends[f.id][1]
+            if any(_through(runs, a, top + 1, b, top + pitch - 4) for fid, runs in drawn.items() if fid != f.id):
+                return ends
         return None
     for _round in range(3):
         ends = meeting()
@@ -5471,8 +5531,11 @@ def _shown_name_in(lay: Layout, p: gen.Person, lines: list, runs) -> tuple[list,
     "Hawa Awanata" when there is no other).  Other words are never touched."""
     if p.upcoming or not p.name:
         return lines, runs
-    lines, runs = _rename_in_lines(lines, runs, _name_pattern(gen.unnumbered(p.name), numbered=True),
-                                   lay.names.get(p.id, p.name))
+    shown = lay.names.get(p.id, p.name)
+    base = gen.unnumbered(p.name)
+    others = {n for q in lay.village.people.values() if q.id != p.id and gen.unnumbered(q.name) == base
+              for n in (q.name, lay.names.get(q.id, q.name)) if n != base} - {shown, p.name}
+    lines, runs = _rename_in_lines(lines, runs, _name_pattern(base, numbered=True), shown, others)
     # The facts the records keep changing: the age, in years and in game units, and whether the villager
     # is still here (the owner, 2026-10-09: Kalea Salongo, 16 in the game, still "5 years old" on the tree
     # after Update from Logs/Saves).  Only those words, where the player's lines already have them.
@@ -5623,7 +5686,7 @@ def born_with(lay: Layout, p: gen.Person) -> list[str]:
     if not others or len(others) > 2:
         return []
     names = [lay.names.get(q.id, q.name) or "(unnamed)" for q in others]
-    return [f"{' and '.join(names)}'s {'twin' if len(others) == 1 else 'triplet'}"]
+    return [f"{' and '.join(names)}'s {'twin' if lay.village.born_together(p.litter) == 2 else 'triplet'}"]
 
 
 def inner_sizes(lay: Layout, p: gen.Person) -> tuple[float, float]:
@@ -7400,6 +7463,13 @@ def presets_available(images: Path | None, library: dict | None = None) -> list[
     return [p for p in PRESETS if not p[3] or picture_path(p[3], images, library) is not None]
 
 
+def _narrowed(item: "Text", room: float) -> "Text":
+    """The words in a smaller size when they are wider than `room` (never under two fifths of their own)."""
+    box = _extent(item)
+    wide = box[2] - box[0] if box is not None else 0.0
+    return replace(item, size=item.size * max(0.4, room / wide)) if wide > room else item
+
+
 def scene(lay: Layout, game_title: str, present: dict, images: Path | None = None,
           library: dict | None = None) -> Scene:
     """The whole tree as shapes, lines, text and heads.  `present` names the head sheets found;
@@ -7423,8 +7493,15 @@ def scene(lay: Layout, game_title: str, present: dict, images: Path | None = Non
         span = max(len(t1) * 17, len(t2) * 8) + 60
         add(Shape("rect", head - span / 2, 14, span, 104, plate_colour, width=0, fill=plate_colour, move="title",
                   radius=14, target=("plate",)))
-    add(Text(head, 48, t1, 30, ink, bold=True, centre=True, role="title", move="title", edit="title"))
-    add(Text(head, 78, t2, 15, ink, centre=True, role="subtitle", move="subtitle", edit="subtitle"))
+    heading = [Text(head, 48, t1, 30, ink, bold=True, centre=True, role="title", move="title", edit="title"),
+               Text(head, 78, t2, 15, ink, centre=True, role="subtitle", move="subtitle", edit="subtitle")]
+    beside = bool(lay.others) and lay.edits.others_side != "left"
+    if lay.edits.fit_width and beside:
+        # Shrink to fit: a heading longer than the room before the Other Members is written smaller, not left to
+        # push them (and the page) wider.
+        heading = [_narrowed(t, 2 * (lay.others_left - 41 - head)) for t in heading]
+    for item in heading:
+        add(item)
     keys = key_marks(lay)
     kx = head - sum(50 + 8 * len(label) for label, _c in keys) / 2
     for label, colour in keys:
@@ -7467,10 +7544,12 @@ def scene(lay: Layout, game_title: str, present: dict, images: Path | None = Non
             reach = max([b[2] for b in heading if b[0] < others_x + 40], default=None)
             if reach is not None and reach + 40 > others_x:
                 others_x = reach + 40
-        add(Text(others_x, 48, words(lay, "others"), 24, ink, bold=True, role="others", move="others",
-                 edit="word:others"))
-        add(Text(others_x, 72, words(lay, "others_note"), 13, ink, role="others", move="others_note",
-                 edit="word:others_note"))
+        named = [Text(others_x, 48, words(lay, "others"), 24, ink, bold=True, role="others", move="others",
+                      edit="word:others"),
+                 Text(others_x, 72, words(lay, "others_note"), 13, ink, role="others", move="others_note",
+                      edit="word:others_note")]
+        for item in named:
+            add(_narrowed(item, lay.width - 2 * MARGIN - others_x) if lay.edits.fit_width and beside else item)
     fams = {f.id: f for f in lay.families}
     turn_of = {f.id: k for k, f in enumerate(lay.families)}
     drawn_lines = lines(lay)
@@ -9052,6 +9131,8 @@ def build(folder: Path, game: int, slot: int, edits: Edits | None = None) -> tup
     if edits is None:
         edits = Edits.load(Edits.path(folder, game, slot))
     village = gen.load_village(folder, game, slot, rename_answers=edits.renames)
+    import vv_number_names
+    vv_number_names.count_namesakes(village, folder)
     edits = full_name_edits(edits, village)
     apply_auto_marks(edits, village)            # every special villager marked, as the editor shows them
     if edits.hide_heathens:                     # "Hide unconverted Heathens": the pictures as the editor shows it
@@ -9104,6 +9185,8 @@ def write_pairs(folder: Path, game: int, slot: int, rules: gen.Rules, game_title
     folder = Path(folder)
     saved = Edits.load(Edits.path(folder, game, slot))
     village = gen.load_village(folder, game, slot, rename_answers=saved.renames)
+    import vv_number_names
+    vv_number_names.count_namesakes(village, folder)
     edits = full_name_edits(saved, village)
     arrange(village, edits)
     # Names as Number Duplicate Names gives them (the owner, 2026-10-08: a Roman number only for the
@@ -9112,7 +9195,7 @@ def write_pairs(folder: Path, game: int, slot: int, rules: gen.Rules, game_title
     # tree numbers them, so the report and the tree agree -- and only while the tree's own numbering is on
     # (the owner, v1.35.85: the Matchmaker follows the tree's "Number duplicate names" setting).
     if edits.number_names:
-        for pid, name in gen.duplicate_names(village, edits.number_order).items():
+        for pid, name in gen.tree_names(village, edits.number_order).items():
             village.people[pid].name = name
     text = gen.pair_report(village, rules, game_title)
     out = Path(out) if out is not None else folder / TREES

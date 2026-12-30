@@ -667,6 +667,7 @@
         "A baby takes its father's or mother's last name by the rule chosen in Repair Saves & Logs, or a random one: from the list, or one the village has ever used.",
         "A parent's own rule always beats the village's; parents whose own rules disagree: a coin toss for each child.",
         "Without a rule, its family's name, from a list of 50 the game has always had but never used.",
+        "For those rules at a birth, also tick \"Show Parents in Details Screen\" (A New Home) or \"Write Births and Conceptions Log to Text File\" (the other games).",
         "Villagers who arrive with no last name (an event's newcomer, a barrel's babies) get a random one from the list; one who has a last name keeps it.",
         "New Believers: the Heathens share four family names no villager has, roughly evenly, the same after a reload; at the next load for those with none; a convert keeps it.",
         "The Tree of Life and New Believers: in the Mausoleum, a grave's last name shows on its own line under the first name. The graves popup is unchanged.",
@@ -2056,6 +2057,7 @@
         "Number duplicate names: Soda I, Soda II..., oldest first (order of appearance), in game and logs.",
         "Fix grave information (Choose...): where a grave and its records differ, pick the value, or edit a grave.",
         "Let the game repair: play the tribe, quit from its menu (needs a patch that keeps logs). Move Old Files to New Names / Move Files to Save Folders: repatch first.",
+        "Path too long? Shorten Long File Names... gives older backups and repair copies short names; nothing in them changes.",
         "Game speed: in the save, or in a backup (Set the speed in a backup...); always works."
       ]
     },

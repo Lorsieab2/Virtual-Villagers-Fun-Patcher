@@ -2476,6 +2476,28 @@ def _blocks(text: str) -> list[tuple[int, int]]:
     return spans
 
 
+def _village_blocks(path: Path, lines: list[str]) -> list[tuple[int, int, int | None, int | None]]:
+    """_blocks with the game and the save slot each block is under: the file's name names the game ("Village
+    History.txt" does not), then each snapshot's "=== Virtual Villagers N" and "Village: ... (Save n)" headings do.
+    None: nothing says."""
+    named = re.match(r"^Virtual Villagers (\d) ", path.name)
+    game = int(named.group(1)) if named else None
+    slot = None
+    out = []
+    for s, e in _blocks("\n".join(lines)):
+        for line in lines[s:e]:
+            if not line.startswith(("===", "Village:", "Virtual Villagers ")):
+                break
+            m = re.match(r"^(?:=== )?Virtual Villagers (\d)\b", line)
+            if m:
+                game = int(m.group(1))
+            m = re.match(r"^Village: .*\(Save (\d)\)\s*$", line)
+            if m:
+                slot = int(m.group(1))
+        out.append((s, e, game, slot))
+    return out
+
+
 def log_files(game_dir: Path) -> list[Path]:
     """Every log file, as one history: the shared folders older builds wrote first, then each save
     slot's own "...Logs\\Save <S>\\" folder, Save 1 to Save 5 (src/vv_save_layout.py)."""
@@ -2533,36 +2555,42 @@ def sex_change_record_name(block: list[str]) -> str | None:
     return name if name and old and new and old != new else None
 
 
-def known_sexes(game_dir: Path, game: int) -> tuple[dict, dict]:
+def known_sexes(game_dir: Path, game: int, slot: int | None = None) -> tuple[dict, dict]:
     """What the save and the logs say each villager is: by (name, head, body), and by name alone --
     each a set of the sexes seen, so two sources that disagree decide nothing (Codex, #553).  A villager
     whose sex changed (the save's "Sex Changes" log, an Appearance changed record's Old sex / New sex)
-    carries SEX_CHANGED too: which sex an older record without a Sex line meant is never guessed."""
+    carries SEX_CHANGED too: which sex an older record without a Sex line meant is never guessed.  Only this
+    game's records (games may share a folder); with `slot`, a name alone counts only in that save's village: a
+    namesake in another save is somebody else."""
     exact: dict[tuple, set] = {}
     by_name: dict[str, set] = {}
     changed: set[str] = set()
-    for slot in range(1, 6):
-        changed |= sex_changed_names(game_dir, slot)
-    for slot in range(1, 6):
-        save = game_dir / f"{SAVE_STEMS[game]}{slot}.ldw"
+    for n in range(1, 6):
+        changed |= sex_changed_names(game_dir, n)
+    for n in range(1, 6):
+        save = game_dir / f"{SAVE_STEMS[game]}{n}.ldw"
         if not save.is_file():
             continue
         try:
             data = save.read_bytes()
-            pop = population_for_slot(game_dir, slot)
+            pop = population_for_slot(game_dir, n)
             roster = vv1_roster(data) if game == 1 else vv25_roster(game, data, [v["name"] for v in pop or []])
         except (OSError, ValueError):
             continue
         for v in roster:
             sex = "Male" if v.male else "Female"
             exact.setdefault((v.name, v.head, v.body), set()).add(sex)
-            by_name.setdefault(v.name, set()).add(sex)
+            if slot in (None, n):
+                by_name.setdefault(v.name, set()).add(sex)
     for path in log_files(game_dir):
         try:
             lines = path.read_bytes().decode(GAME_TEXT).replace("\r\n", "\n").split("\n")
         except OSError:
             continue
-        for s, e in _blocks("\n".join(lines)):
+        for s, e, of_game, of_slot in _village_blocks(path, lines):
+            if of_game not in (None, game):
+                continue
+            here = slot is None or of_slot in (None, slot)
             block = lines[s:e]
             if sex_change_record_name(block):
                 changed.add(sex_change_record_name(block))
@@ -2577,7 +2605,8 @@ def known_sexes(game_dir: Path, game: int) -> tuple[dict, dict]:
                     m = re.match(r"^\s+Sex: (Male|Female)\s*$", l)
                     if m:
                         exact.setdefault((p["name"], p["head"], p["body"]), set()).add(m.group(1))
-                        by_name.setdefault(p["name"], set()).add(m.group(1))
+                        if here:
+                            by_name.setdefault(p["name"], set()).add(m.group(1))
                         break
             m = re.search(r"^  Name: (.*)$", "\n".join(block), re.M)
             if m and len(sex_lines) == 1:
@@ -2587,7 +2616,8 @@ def known_sexes(game_dir: Path, game: int) -> tuple[dict, dict]:
                 sex = sex_lines[0].split(":")[1].strip()
                 if head and body:
                     exact.setdefault((name, int(head.group(1)), int(body.group(1))), set()).add(sex)
-                by_name.setdefault(name, set()).add(sex)
+                if here:
+                    by_name.setdefault(name, set()).add(sex)
     for name in changed:
         by_name.setdefault(name, set()).add(SEX_CHANGED)
         for key in exact:
@@ -2606,9 +2636,10 @@ def sex_for(game: int, person: dict, exact: dict, by_name: dict) -> tuple[str | 
         return next(iter(seen)), "the save or the logs"
     # A New Home's Golden Child is named from either list and then made male, head 19, body 19
     # (the creator, 0x43C7AF, for family 0xC7): his name says nothing of his sex, so a record
-    # with those looks never takes it from the lists.
-    golden_looks = game == 1 and person["head"] == 19 and person["body"] == 19
-    found = None if golden_looks else name_list_sex(game, person["name"])
+    # with those looks never takes it from the lists, nor from another villager of his name.
+    if game == 1 and person["head"] == 19 and person["body"] == 19:
+        return None, ""
+    found = name_list_sex(game, person["name"])
     if found:
         return found, "the game's name lists"
     seen = by_name.get(person["name"], set())
@@ -2617,14 +2648,18 @@ def sex_for(game: int, person: dict, exact: dict, by_name: dict) -> tuple[str | 
     return None, ""
 
 
-def missing_sex(game_dir: Path, game: int) -> list[tuple[Path, list[tuple[int, str, str]]]]:
-    """Every log file's villagers with no Sex line: (line index the line follows, the line, source)."""
-    exact, by_name = known_sexes(game_dir, game)
+def missing_sex(game_dir: Path, game: int,
+                slot: int | None = None) -> list[tuple[Path, list[tuple[int, str, str]]]]:
+    """Every log file's villagers with no Sex line: (line index the line follows, the line, source).  Never another
+    game's records, nor, with `slot`, another save's (a record under no "Village:" heading is any save's)."""
+    exact, by_name = known_sexes(game_dir, game, slot)
     out = []
     for path in log_files(game_dir):
         lines = path.read_bytes().decode(GAME_TEXT).replace("\r\n", "\n").split("\n")
         adds = []
-        for s, e in _blocks("\n".join(lines)):
+        for s, e, of_game, of_slot in _village_blocks(path, lines):
+            if of_game not in (None, game) or slot is not None and of_slot not in (None, slot):
+                continue
             for p in _block_people(lines[s:e]):
                 if p["has"]:
                     continue
@@ -2635,10 +2670,10 @@ def missing_sex(game_dir: Path, game: int) -> list[tuple[Path, list[tuple[int, s
     return out
 
 
-def check_sex(game_dir: Path, game: int, rep: Report) -> None:
+def check_sex(game_dir: Path, game: int, rep: Report, slot: int | None = None) -> None:
     label = f"{LOGS} (Sex)"
     try:
-        files = missing_sex(game_dir, game)
+        files = missing_sex(game_dir, game, slot)
     except OSError as exc:
         rep.add(label, "UNCHECKED", f"a log could not be read ({exc.strerror or exc})")
         return
@@ -2719,7 +2754,7 @@ def check(game_dir: Path, slot: int, game: int | None = None) -> Report:
     check_rosters(game_dir, slot, game, roster, rep)
     check_stews(game_dir, slot, game, rep)
     check_words(game_dir, game, rep)
-    check_sex(game_dir, game, rep)
+    check_sex(game_dir, game, rep, slot)
     check_marker(game_dir, slot, game, rep, births.village)
     check_coverage_files(game_dir, slot, game, rep)
     check_approval(game_dir, slot, game, rep)

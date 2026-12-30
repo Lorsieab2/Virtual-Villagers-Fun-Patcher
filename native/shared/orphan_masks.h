@@ -212,8 +212,8 @@ static int vv_om_saved_header(int game, int slot, char *out, int size) {
 #define VVFP_OM_NOTE(game, header, checked, body) vv_repairs_note(game, header, checked, body)
 #endif
 
-/* Copy `path` to "<path>.before-v1.35.59-repair" ("-2", "-3", ... when that
-   is there; never replacing a file).  1: copied, or there is no file (then
+/* Copy `path` before the repair, under a short name in Copies Made Before
+   Repairs (save_layout.h; never replacing a file).  1: copied, or there is no file (then
    `*none` is 1); 0: no copy could be made. */
 static int vv_om_backup(const wchar_t *path, wchar_t *backup, size_t n, int *none) {
     int k;
@@ -227,17 +227,18 @@ static int vv_om_backup(const wchar_t *path, wchar_t *backup, size_t n, int *non
         }
         return 0;
     }
+    /* A short name in Copies Made Before Repairs, listed in its index (save_layout.h); beside the file only
+       when it is outside the save folder's Logs and Data folders. */
+    k = vv_layout_keep_copy(path, VV_OM_BACKUP_SUFFIX, backup, n);
+    if (k >= 0) {
+        if (k == 0) {
+            backup[0] = L'\0';
+        }
+        return k;
+    }
     for (k = 1; k < 1000; ++k) {
-        /* In "Data\Copies Made Before Repairs", at the file's own place (save_layout.h). */
-        wchar_t suffix[48];
-        int w = k == 1 ? _snwprintf_s(suffix, 48, _TRUNCATE, VV_OM_BACKUP_SUFFIX)
-                       : _snwprintf_s(suffix, 48, _TRUNCATE, VV_OM_BACKUP_SUFFIX L"-%d", k);
-        if (w < 0) {
-            break;
-        }
-        if (!vv_layout_copy_path(path, suffix, backup, n)) {
-            w = _snwprintf_s(backup, n, _TRUNCATE, L"%ls%ls", path, suffix);
-        }
+        int w = k == 1 ? _snwprintf_s(backup, n, _TRUNCATE, L"%ls" VV_OM_BACKUP_SUFFIX, path)
+                       : _snwprintf_s(backup, n, _TRUNCATE, L"%ls" VV_OM_BACKUP_SUFFIX L"-%d", path, k);
         if (w < 0) {
             break;
         }

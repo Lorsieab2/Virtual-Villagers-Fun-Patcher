@@ -163,8 +163,8 @@ class Vv1CrossCheckHarnessTests(unittest.TestCase):
             "a damaged record of an earlier village in the slot does not block this one's check",
             "a Repairs log full by size: the note goes to the next file, and the repair is made",
             # the save folder's new names (the owner, 2026-10-09; native/shared/save_layout.h)
-            "the repair's copy is kept in Copies Made Before Repairs, at the file's own place",
-            "... and a place too long to name is refused, never cut short (the copy goes beside the file)",
+            "the file was copied first",
+            "... and the Copies Index names the file it is a copy of, and why",
             # nothing is moved; the owner's own folder (2026-10-09)
             "an older build's Parentage Records file is read and written where it is, never moved",
             "... under both names, the one written last: the new one, the old one left as it is",

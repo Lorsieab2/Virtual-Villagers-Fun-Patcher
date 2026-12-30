@@ -9,6 +9,7 @@ from types import SimpleNamespace
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 import vv_family_tree as ft  # noqa: E402
+import vv_genealogy as gen  # noqa: E402
 import vv_genealogy_window as gw  # noqa: E402
 
 BI = {"bold": True, "italic": True}
@@ -27,7 +28,7 @@ def lay(people, entries=None, runner=True):
     entries = entries or {}
     return SimpleNamespace(edits=edits, names={}, opt=lambda _p, name: opts[name],
                            entry=lambda p: entries.get(p.id, {}),
-                           village=SimpleNamespace(people={p.id: p for p in people}, snapshot_dates=[]))
+                           village=gen.Village(4, 1, "Tribe", {p.id: p for p in people}))
 
 
 class DefaultStyleTests(unittest.TestCase):

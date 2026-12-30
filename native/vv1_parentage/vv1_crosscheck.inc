@@ -1095,8 +1095,8 @@ static void vv1_xc_plan_build(const unsigned char *records, const vv1_xc_log *lo
 
 /* ---- the backup and the Repairs log ------------------------------------ */
 
-/* Copy the parentage file to "<name>.before-v1.35.58-repair" (or "-2", "-3"
-   ... when that is taken), never replacing anything.  1 copied, 0 failed;
+/* Copy the parentage file before the repair, under a short name in Copies
+   Made Before Repairs (save_layout.h), never replacing anything.  1 copied, 0 failed;
    *none is set when there was no file to copy. */
 static int vv1_xc_backup(int slot, char *backup, size_t n, int *none) {
     char path[MAX_PATH];
@@ -1115,20 +1115,20 @@ static int vv1_xc_backup(int slot, char *backup, size_t n, int *none) {
         }
         return 0;
     }
-    for (k = 1; k < 1000; ++k) {
-        /* In "Data\Copies Made Before Repairs", at the file's own place (save_layout.h); beside the
-           file only if that place cannot be named. */
-        wchar_t wide[MAX_PATH], copy[MAX_PATH], suffix[48];
-        if (k == 1) {
-            wsprintfW(suffix, L"%hs", VV1_XC_BACKUP_SUFFIX);
-        } else {
-            wsprintfW(suffix, L"%hs-%d", VV1_XC_BACKUP_SUFFIX, k);
-        }
+    {
+        /* A short name in Copies Made Before Repairs, listed in its index (save_layout.h); beside the
+           file only when it is outside the save folder's Logs and Data folders. */
+        wchar_t wide[MAX_PATH], copy[MAX_PATH];
         if (MultiByteToWideChar(CP_ACP, 0, path, -1, wide, MAX_PATH) > 0
-            && vv_layout_copy_path(wide, suffix, copy, MAX_PATH)
-            && WideCharToMultiByte(CP_ACP, 0, copy, -1, backup, (int)n, NULL, NULL) > 0) {
-            /* named */
-        } else if (k == 1) {
+            && (k = vv_layout_keep_copy(wide, L"" VV1_XC_BACKUP_SUFFIX, copy, MAX_PATH)) >= 0) {
+            if (k == 1 && WideCharToMultiByte(CP_ACP, 0, copy, -1, backup, (int)n, NULL, NULL) <= 0) {
+                lstrcpynA(backup, "(in Copies Made Before Repairs)", (int)n);
+            }
+            return k;
+        }
+    }
+    for (k = 1; k < 1000; ++k) {
+        if (k == 1) {
             wsprintfA(backup, "%s" VV1_XC_BACKUP_SUFFIX, path);
         } else {
             wsprintfA(backup, "%s" VV1_XC_BACKUP_SUFFIX "-%d", path, k);

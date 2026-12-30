@@ -79,6 +79,7 @@ def _words(blocks, identity: tuple) -> set[tuple[str, str]]:
 def find_cut(folder: Path, game: int, slot: int) -> tuple[list[Cut], list[str]]:
     """Every living villager whose name the Villager Details screen cut, with the full name the logs
     keep, and notes on the names that cannot be decided.  Reads only."""
+    import vv_genealogy as gen
     import vv_log_additions as additions
     folder = Path(folder)
     if additions.current_villages(folder, game, slot) is None:
@@ -97,6 +98,7 @@ def find_cut(folder: Path, game: int, slot: int) -> tuple[list[Cut], list[str]]:
     died_at: dict[tuple, int] = {}
     gone = set()
     oldest_alive: dict[tuple, int] = {}      # the oldest age a living snapshot lists each identity at
+    youngest_alive: dict[tuple, int] = {}    # and the youngest
     for b in blocks:
         if _is_gone(b):
             gone.add(b.identity)
@@ -107,21 +109,33 @@ def find_cut(folder: Path, game: int, slot: int) -> tuple[list[Cut], list[str]]:
             age = b.int_value("Age")
             if age is not None:
                 oldest_alive[b.identity] = max(oldest_alive.get(b.identity, age), age)
+                youngest_alive[b.identity] = min(youngest_alive.get(b.identity, age), age)
 
     def still_gone(full: tuple, cut: tuple) -> bool:
         """Gone, unless a living snapshot -- under the full name, or the cut one it was logged by
-        after the cut (Codex, #566) -- lists them at or past their age at death."""
+        after the cut (Codex, #566) -- lists them at or past their age at death.  The cut name proves it only
+        when nobody of it was listed before that age (else it is another villager's own name), and never when
+        the two differ by a number alone ("Abo Tano I" is not the dead "Abo Tano II")."""
         if full not in gone:
             return False
         if full not in died_at:
             return True
-        return max(oldest_alive.get(full, -1), oldest_alive.get(cut, -1)) < died_at[full]
+        if oldest_alive.get(full, -1) >= died_at[full]:
+            return False
+        return (gen.unnumbered(full[0]) == gen.unnumbered(cut[0])
+                or youngest_alive.get(cut, -1) < died_at[full])
     sexes: dict[tuple, set[str]] = {}
     for b in blocks:
         sex = b.value("Sex")
         if sex in ("Male", "Female"):
             sexes.setdefault(b.identity, set()).add(sex)
     logged = {b.identity for b in blocks if b.identity[0] and b.identity[1] is not None and b.identity[2] is not None}
+    for _b, label, person in additions.family_people(folder, slot, game):   # a name only a Birth record keeps
+        if label == "Child" and person.name:
+            key = (person.name, person.head, person.body)
+            logged.add(key)
+            if person.sex in ("Male", "Female"):
+                sexes.setdefault(key, set()).add(person.sex)
     same: dict[tuple, int] = {}
     for v in people:
         same[v.identity] = same.get(v.identity, 0) + 1

@@ -973,6 +973,7 @@ def _open_editor(app, parent, folder: Path, game: int, info, title: str, images:
             return
         edits = ft.Edits()
     village = ask_renames(parent, folder, game, info.slot, village, edits)
+    vv_number_names.count_namesakes(village, folder)
     editor = TreeEditor(app, folder, game, info.slot, title, images, village, edits)
     # The same villager, or two? Asked once the tree is open, in one window beside it (never blocking it).
     if getattr(village, "identity_questions", None):
@@ -3176,13 +3177,18 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         self._refresh_panels()
         self.status.set("The tree is deleted and drawn fresh from the save and the logs.  Ctrl+Z brings it back.")
 
+    shown_looks: dict = {}
+
     def _follow_looks(self) -> None:
         """After Change Appearance (the owner: "ask the player if they wish to update the villager's
         appearance in the family tree or not"): the villager's edits, saved under their old look,
         follow them to the new one, and each changed villager not yet decided is asked about."""
+        self.shown_looks = {}
         if self.village.relooked:
-            for name, head, body in self.village.relooked:   # changed again since the player chose
-                self.edits.entries.get(f"{name}|{head}|{body}", {}).pop("look", None)
+            for (name, head, body), now in self.village.relooked.items():   # changed again since the player chose
+                look = self.edits.entries.get(f"{name}|{head}|{body}", {}).pop("look", None)
+                if isinstance(look, (list, tuple)) and len(look) == 2:
+                    self.shown_looks[now] = tuple(look)         # what the tree showed: the "Old" offered
                 for part in self.edits.page_edits.values():     # a page's own choice too
                     part.get("entries", {}).get(f"{name}|{head}|{body}", {}).pop("look", None)
             text = json.dumps(self.edits.to_data())
@@ -3253,7 +3259,9 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         both.pack(anchor="w", pady=(6, 0))
         choices = {}
         for p in changed:
-            old = p.old_looks[-1]
+            now = (p.head, p.body)
+            old = next((look for look in (self.shown_looks.get(p.key), *p.old_looks) if look and look != now),
+                       p.old_looks[-1])
             var = tk.StringVar(value="new")
             choices[p.id] = (var, old)
             row = ttk.Frame(rows)
@@ -3335,6 +3343,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
             messagebox.showerror("Family Tree Maker", str(exc), parent=self)
             return
         village = ask_renames(self, self.folder, self.game, self.slot, village, self.edits)
+        vv_number_names.count_namesakes(village, self.folder)
         before = len(self.village.villagers())
         self.full_village = village
         self.village = village = self._shown_village(village)

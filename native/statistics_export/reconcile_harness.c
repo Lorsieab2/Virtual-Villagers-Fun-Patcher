@@ -228,10 +228,11 @@ static int exists_rel(const char *rel) {
 #define OWN_COUNTERS OWN_DATA "\\Village Statistics\\Village Statistics - Save 1.dat"
 #define OWN_ROSTER OWN_DATA "\\Village Statistics\\Villagers Counted - Save 1.dat"
 #define SHARED_REPAIRS_DIR LOGS "\\Repairs Made"
-#define SUFFIX ".before-v1.35.58-repair"
-/* A repair's copies: "Data\Copies Made Before Repairs", at the file's own place (native/shared/save_layout.h). */
-#define ELDERS_COPY DATA "\\Copies Made Before Repairs\\" ELDERS
-#define COUNTERS_COPY DATA "\\Copies Made Before Repairs\\" COUNTERS
+/* A repair's copies: "Data\Copies Made Before Repairs\<short name>.bak<n>" (native/shared/save_layout.h). */
+#define SUFFIX ".bak1"
+#define SECOND ".bak2"
+#define ELDERS_COPY DATA "\\Copies Made Before Repairs\\Village Elders - Save 1.dat"
+#define COUNTERS_COPY DATA "\\Copies Made Before Repairs\\Village Statistics - Save 1.dat"
 #define DEATHS_DIR (game % 2 ? "Deaths" : "Deaths and Disappearances")
 
 static void write_save_file(void) {
@@ -672,8 +673,8 @@ int main(int argc, char **argv) {
         {
             int same = strcmp(before_elders, text) == 0;
             read_rel(COUNTERS);
-            CHECK(same && strcmp(before_counters, text) == 0 && !exists_rel(COUNTERS_COPY SUFFIX "-2")
-                  && !exists_rel(ELDERS_COPY SUFFIX "-2"), "another save changes nothing and makes no second backup");
+            CHECK(same && strcmp(before_counters, text) == 0 && !exists_rel(COUNTERS_COPY SECOND)
+                  && !exists_rel(ELDERS_COPY SECOND), "another save changes nothing and makes no second backup");
         }
 
         /* 5. Never lowers. */
@@ -734,8 +735,8 @@ int main(int argc, char **argv) {
             read_rel(ELDERS);
             same = strcmp(before_elders, text) == 0;
             read_rel(COUNTERS);
-            same = same && strcmp(before_counters, text) == 0 && !exists_rel(COUNTERS_COPY SUFFIX "-2")
-                   && !exists_rel(ELDERS_COPY SUFFIX "-2");
+            same = same && strcmp(before_counters, text) == 0 && !exists_rel(COUNTERS_COPY SECOND)
+                   && !exists_rel(ELDERS_COPY SECOND);
             CHECK(again == 1 && same && scan(game, 1, prompt, (int)sizeof prompt) == 0 && *rewrites == 1,
                   "...a second Repair changes nothing (no file, no second backup, not the log), and the scan finds"
                   " nothing left");

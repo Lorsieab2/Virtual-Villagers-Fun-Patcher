@@ -21,6 +21,7 @@ through the switch.
 from __future__ import annotations
 
 import ctypes
+import json
 import re
 import shutil
 import struct
@@ -192,14 +193,25 @@ class EachTableGoesThroughTheSwitch(unittest.TestCase):
 
     def test_the_custom_island_event_dialog(self):
         ui = self.source("story_custom_ui.inc")
-        for site in ("ui_combo_add(window, id, ui_w(names[i]), i);", "CE_GROUP_NAMES[group], ui_w(x->label));",
-                     "ui_combo_add(window, IDC_SP_FACTION, ui_w(a->statuses[i]), i);",
+        for site in ("ui_combo_add(window, id, ui_w_whole(names[i]), i);", "CE_GROUP_NAMES[group], ui_w(x->label));",
+                     "ui_combo_add(window, IDC_SP_FACTION, ui_w_whole(a->statuses[i]), i);",
                      "ui_w(act->label), ui_w(act->unsafe),", "ui_w(ui.a->statuses[c->status])",
-                     "ui_w(ui.a->behaviours[c->behaviour].label)", "ui_w(a->omitted)",
-                     "ui_risk(window, ui_w(ui.a->status_note))"):
+                     "ui_w(ui.a->behaviours[c->behaviour].label)", "ui_w_whole(a->omitted)",
+                     "ui_risk(window, ui_w_whole(ui.a->status_note))"):
             with self.subTest(site=site):
                 self.assertIn(site, ui)
         self.assertIn("vv5_isolan(cg_guardians_on(), said)", self.function("story_custom.inc", "static int ce_role("))
+
+    def test_a_word_with_a_translation_is_shown_translated(self):
+        # The Translations dialog hook finds a list's rows by their English, and its rows hold the Heathen words.
+        whole = self.function("story_custom_ui.inc", "static const char *ui_w_whole(")
+        self.assertIn('GetProcAddress(m, "VvfpTranslateText")', whole)
+        self.assertIn("translate(text) != text ? text : worded;", whole)
+        rows = {row["stem"]: row["english"] for row in json.loads(
+            (ROOT / "data" / "translations" / "patcher_strings.json").read_text(encoding="utf-8"))["strings"]}
+        for name in (*(f"C5_STATUSES.{i}" for i in range(1, 8)), "C5_ADAPTER.37", "C5_ADAPTER.93"):
+            with self.subTest(row=name):
+                self.assertIn("Heathen", rows["vvfp.story/story_c5." + name])
 
     def test_revive_and_the_refusals(self):
         revive = self.source("story_revive.inc")

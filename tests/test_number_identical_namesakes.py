@@ -156,6 +156,34 @@ class InTheSaveAndTheLogs(unittest.TestCase):
         with self.assertRaises(nn.NothingToNumber):
             nn.number_names(self.folder, 3, 1, processes=NoGame(), now=NOW)
 
+    def test_a_living_namesake_older_than_the_dead_one_is_no_proof_of_a_return(self):
+        # Codex, #1074: 1600 and 500 living, a third dead at 1400: three villagers, so none is numbered.
+        self.write(aged(entry("Goby Kalama", 0, 7, 5, 6), 1600), aged(entry("Goby Kalama", 0, 7, 5, 6), 500))
+        self._log("Deaths/Virtual Villagers 3 Deaths Log 1.txt",
+                  "Village: Tribe (Save 1)\nDeath 1\n  Name: Goby Kalama\n  Age at death: 1400\n"
+                  "  Head: 5\n  Body: 6\n\n")
+        want = nn.pending(self.folder, 3, 1)
+        self.assertEqual(want.ordered, {})
+        self.assertTrue(any("not all of them are in the save" in n for n in want.notes))
+
+    def test_youngest_first_counts_for_them_too_on_the_tree_and_in_the_save(self):
+        # Codex, #1074: the order the player chose; villagers of one age in the game's own order.
+        for ages, youngest, others in (((202, 129), ["I", "II"][::-1], ["I", "II"]),
+                                       ((129, 202), ["I", "II"], ["II", "I"]),
+                                       ((202, 202, 129), ["II", "III", "I"], ["I", "II", "III"])):
+            for order, numbers in (("youngest", youngest), ("oldest", others), ("appearance", others)):
+                with self.subTest(ages=ages, order=order):
+                    self.write(*(aged(entry("Goby Kalama", 0, 7, 5, 6), a) for a in ages), entry("Aipi", 1, 50, 7, 8))
+                    v = gen.load_village(self.folder, 3, 1)
+                    nn.count_namesakes(v, self.folder)
+                    shown = gen.tree_names(v, order)
+                    want = [f"Goby Kalama {n}" for n in numbers]
+                    self.assertEqual(sorted((v.people[q].age, n) for q, n in shown.items()), sorted(zip(ages, want)))
+                    nn.number_names(self.folder, 3, 1, order, processes=NoGame(), now=NOW)
+                    self.assertEqual(self.names_in_save()[:len(ages)], list(zip(want, ages)))
+                    # The numbers used are kept for life: a new village for the next case.
+                    nn.setting_path(self.folder, 3, 1).unlink(missing_ok=True)
+
     def test_a_second_repair_changes_nothing(self):
         # Twins, aged namesakes, another pair, and an Island Events line naming a Gata Sirikit II without
         # looks (the Repair audit's oscillation).
