@@ -1,4 +1,4 @@
-"""The 4 GB of memory a game with the picture patch (HD Graphics) gets (all five games).
+"""The 4 GB of memory every patched game gets (all five games).
 
 New Believers with 4x HD Graphics and Skin Tones closed itself while it started (2026-12-30): Windows gives a 32-bit
 program 2 GB of memory unless its PE header has the large-address-aware flag, the game reached 2,010 MB, a picture could
@@ -35,10 +35,6 @@ def tiny_pe(flags: int) -> bytearray:
 
 
 class FourGigabytes(unittest.TestCase):
-    def test_the_ids_are_the_picture_rows(self) -> None:
-        rows = {p.id for p in patcher.load_fun_patches() if p.id.endswith("_sharp_picture")}
-        self.assertEqual(rows, set(patcher.SHARP_PICTURE_IDS))
-
     def test_only_the_flag_is_added(self) -> None:
         for flags in (0x0103, 0x010F, 0x0122):
             data = tiny_pe(flags)
@@ -63,13 +59,10 @@ class FourGigabytes(unittest.TestCase):
                 continue
             checked += 1
             row = f"{build.id}_sharp_picture"
-            for mode in (patcher.DEFAULT_PATCH_MODE,):
-                with self.subTest(game=build.id, mode=mode):
-                    plain, applied = patcher.render_patched_bytes(source, build, mode)
-                    self.assertEqual(characteristics(plain), characteristics(source.read_bytes()))
-                    self.assertNotIn(OWNER, [r["owner"] for r in applied])
+            for ids in ([], [row]):
+                with self.subTest(game=build.id, patches=ids):
                     data, applied = patcher.render_patched_bytes(
-                        source, build, mode, patcher.resolve_fun_patch_ids([row], game_id=build.id))
+                        source, build, patcher.DEFAULT_PATCH_MODE, patcher.resolve_fun_patch_ids(ids, game_id=build.id))
                     self.assertTrue(characteristics(data) & 0x20)
                     self.assertEqual([r["owner"] for r in applied].count(OWNER), 1)
                     at, _ = patcher._pe_checksum_layout(data)

@@ -736,10 +736,13 @@ class NoFrameWaitsOnALoad(unittest.TestCase):
         self.assertIn("hd_reg.tex_bytes + hd_jobs_held + held > ((unsigned long long)hd_budget_mb << 20)", start)
         # the address space read once a frame, not per load: a scene's first frame starts or retries hundreds of loads
         # (the 2026-12-13 VV1 4x run: 116-301 ms of load time in frames that copied 7-12 ms)
-        self.assertIn("hd_free_address_bytes() < held + ((unsigned long long)HD_ADDRESS_RESERVE_MB << 20)", start)
+        self.assertIn("hd_free_address_bytes() < held * HD_LOAD_COPIES + ((unsigned long long)hd_address_reserve_mb() << 20)", start)
         self.assertNotIn("hd_free_address_mb()", start)
-        self.assertIn("if (hd_free_address_frame != hd_reg.frame) {",
-                      self._body(self.art, "static unsigned long long hd_free_address_bytes("))
+        free = self._body(self.art, "static unsigned long long hd_free_address_bytes(")
+        self.assertIn("if (hd_free_address_frame != hd_reg.frame) {", free)
+        # the loads still waiting count too, or every frame starts more (New Believers, 2026-12-30: 79 MB left)
+        self.assertIn("hd_free_address_now - hd_jobs_held * HD_LOAD_COPIES", free)
+        self.assertIn("hd_free_address_now -= held * HD_LOAD_COPIES;", start)
 
     def test_the_budget_fits_the_card(self) -> None:
         fit = self._body(self.render, "static void hd_fit_budget(")

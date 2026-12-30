@@ -82,6 +82,11 @@ def village_wide_record(game_id: str) -> SimpleNamespace:
     )
 
 
+def besides_4gb(applied):
+    """The edits without the one every patched game gets (4 GB of memory; tests/test_4gb_memory.py)."""
+    return [row for row in applied if row.get("owner") != "automatic:4gb_memory"]
+
+
 class ManifestTests(unittest.TestCase):
     def test_vv2_barrel_capacity_helper_uses_tech_state_context(self) -> None:
         source = (ROOT / "scripts" / "build_vv2_origins_feature.py").read_text(
@@ -1051,6 +1056,8 @@ class ManifestTests(unittest.TestCase):
             with self.subTest(game=build.id):
                 rendered, applied = render_patched_bytes(source, build, "stock")
                 self.assertNotEqual(bytes(rendered), original)
+                self.assertEqual(len(applied), len(build.safety_patches) + 1)
+                applied = besides_4gb(applied)
                 self.assertEqual(len(applied), len(build.safety_patches))
                 self.assertEqual(
                     {record["owner"] for record in applied},
@@ -1787,7 +1794,7 @@ class StockIntegrationTests(unittest.TestCase):
                     rendered, applied = render_patched_bytes(source, build, mode)
                     variant = get_patch_variant(build, mode)
                     expected_count = len(build.safety_patches) + len(variant["patches"])
-                    self.assertEqual(len(applied), expected_count)
+                    self.assertEqual(len(besides_4gb(applied)), expected_count)
                     self.assertEqual(len(rendered), len(original))
                     self.assertNotEqual(rendered, original)
                     checksum_offset = struct.unpack_from("<I", rendered, 0x3C)[0] + 24 + 64
@@ -3057,7 +3064,7 @@ class StockIntegrationTests(unittest.TestCase):
         build = next(build for build in load_builds() if build.id == "vv1")
         source = STOCK / build.input_name
         rendered, applied = render_patched_bytes(source, build, DEFAULT_PATCH_MODE, [feature_id])
-        self.assertEqual(len(applied), len(build.safety_patches) + len(get_patch_variant(build, DEFAULT_PATCH_MODE)["patches"]) + len(feature.patches))
+        self.assertEqual(len(besides_4gb(applied)), len(build.safety_patches) + len(get_patch_variant(build, DEFAULT_PATCH_MODE)["patches"]) + len(feature.patches))
         self.assertEqual(
             bytes(rendered[0x25505:0x2550A]),
             bytes.fromhex("E896F50100"),
@@ -3130,7 +3137,7 @@ class StockIntegrationTests(unittest.TestCase):
             source, build, DEFAULT_PATCH_MODE, [feature_id]
         )
         self.assertEqual(
-            len(applied),
+            len(besides_4gb(applied)),
             len(build.safety_patches)
             + len(get_patch_variant(build, DEFAULT_PATCH_MODE)["patches"])
             + len(feature.patches),
@@ -3161,7 +3168,7 @@ class StockIntegrationTests(unittest.TestCase):
             source, build, DEFAULT_PATCH_MODE, [feature_id]
         )
         self.assertEqual(
-            len(applied),
+            len(besides_4gb(applied)),
             len(build.safety_patches)
             + len(get_patch_variant(build, DEFAULT_PATCH_MODE)["patches"])
             + len(feature.patches),
@@ -3225,12 +3232,15 @@ class StockIntegrationTests(unittest.TestCase):
             # named after itself (#347), leaving four.
             self.assertEqual(len(name_guard_rows), 6)
             self.assertEqual(len(checksum_rows), 1)
+            memory_rows = [row for row in log["patches"] if row["owner"] == "automatic:4gb_memory"]
+            self.assertEqual(len(memory_rows), 1)
             self.assertEqual(
                 len(log["patches"]),
                 len(build.safety_patches)
                 + len(get_patch_variant(build, DEFAULT_PATCH_MODE)["patches"])
                 + len(feature.patches)
                 + len(name_guard_rows)
+                + len(memory_rows)
                 + len(checksum_rows),
             )
 
@@ -3243,7 +3253,7 @@ class StockIntegrationTests(unittest.TestCase):
             source, build, DEFAULT_PATCH_MODE, [feature_id]
         )
         self.assertEqual(
-            len(applied),
+            len(besides_4gb(applied)),
             len(build.safety_patches)
             + len(get_patch_variant(build, DEFAULT_PATCH_MODE)["patches"])
             + 2
@@ -3297,7 +3307,7 @@ class StockIntegrationTests(unittest.TestCase):
             if patch.id in feature_ids
         )
         self.assertEqual(
-            len(applied),
+            len(besides_4gb(applied)),
             len(build.safety_patches)
             + len(get_patch_variant(build, DEFAULT_PATCH_MODE)["patches"])
             + 2
@@ -3338,7 +3348,7 @@ class StockIntegrationTests(unittest.TestCase):
         )
         feature = get_fun_patch(feature_id)
         self.assertEqual(
-            len(applied),
+            len(besides_4gb(applied)),
             len(build.safety_patches)
             + len(get_patch_variant(build, DEFAULT_PATCH_MODE)["patches"])
             + 2
@@ -3372,7 +3382,7 @@ class StockIntegrationTests(unittest.TestCase):
             source, build, DEFAULT_PATCH_MODE, [feature_id]
         )
         self.assertEqual(
-            len(applied),
+            len(besides_4gb(applied)),
             len(build.safety_patches)
             + len(get_patch_variant(build, DEFAULT_PATCH_MODE)["patches"])
             + len(feature.patches),
@@ -3452,7 +3462,7 @@ class StockIntegrationTests(unittest.TestCase):
             STOCK / build.input_name, build, DEFAULT_PATCH_MODE, [feature_id]
         )
         self.assertEqual(
-            len(applied),
+            len(besides_4gb(applied)),
             len(build.safety_patches)
             + len(get_patch_variant(build, DEFAULT_PATCH_MODE)["patches"])
             + len(feature.patches),
@@ -3491,7 +3501,7 @@ class StockIntegrationTests(unittest.TestCase):
                     source, build, mode, [feature_id]
                 )
                 self.assertEqual(
-                    len(applied),
+                    len(besides_4gb(applied)),
                     len(build.safety_patches)
                     + len(get_patch_variant(build, mode)["patches"])
                     + len(feature.patches)
@@ -3758,7 +3768,7 @@ class StockIntegrationTests(unittest.TestCase):
             source, build, DEFAULT_PATCH_MODE, [feature_id]
         )
         self.assertEqual(
-            len(applied),
+            len(besides_4gb(applied)),
             len(build.safety_patches)
             + len(get_patch_variant(build, DEFAULT_PATCH_MODE)["patches"])
             + len(feature.patches),
@@ -3817,7 +3827,7 @@ class StockIntegrationTests(unittest.TestCase):
             if patch.id in feature_ids
         )
         self.assertEqual(
-            len(applied),
+            len(besides_4gb(applied)),
             len(build.safety_patches)
             + len(get_patch_variant(build, DEFAULT_PATCH_MODE)["patches"])
             + feature_patch_count,
@@ -3956,7 +3966,7 @@ class StockIntegrationTests(unittest.TestCase):
             source, build, DEFAULT_PATCH_MODE, [feature_id]
         )
         self.assertEqual(
-            len(applied),
+            len(besides_4gb(applied)),
             len(build.safety_patches)
             + len(get_patch_variant(build, DEFAULT_PATCH_MODE)["patches"])
             + len(feature.patches),
@@ -4061,7 +4071,7 @@ class StockIntegrationTests(unittest.TestCase):
             source, build, DEFAULT_PATCH_MODE, [feature_id]
         )
         self.assertEqual(
-            len(applied),
+            len(besides_4gb(applied)),
             len(build.safety_patches)
             + len(get_patch_variant(build, DEFAULT_PATCH_MODE)["patches"])
             + len(feature.patches),

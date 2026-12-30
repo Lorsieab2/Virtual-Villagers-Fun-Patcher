@@ -24,6 +24,7 @@ import vv_copy_slot_window
 import vv_how_to_use
 import vv_log_tools
 import vv_log_additions
+import vv_memory_needs
 import vv_move_old_names
 import vv_move_to_save_folders
 import vv_shorten_names
@@ -5549,6 +5550,13 @@ class App(tk.Tk):
             return True
         return messagebox.askyesno("A patch this one works with is off", body)
 
+    def _confirm_memory(self, games: list[str]) -> bool:
+        """Tell the player how much memory the games about to be patched need, then ask (the owner, 2026-12-30)."""
+        scales = App._picture_hd(self)
+        text = vv_memory_needs.prompt_text({game: scales.get(game, 0) for game in games}, vv_memory_needs.pc_memory(),
+                                           vv_memory_needs.windows_is_64_bit())
+        return messagebox.askyesno(vv_memory_needs.TITLE, text)
+
     def _confirm_totems_kept(self, outputs: list[tuple[Path, Path]], fun_patch_ids: list[str]) -> bool:
         """Before a build replaces a copy of The Lost Children that has "Esteemed Elders' Totems Use No Villager
         Records" with one without it: the totems live in each save's ElderTotems.dat, which the game without
@@ -5574,6 +5582,8 @@ class App(tk.Tk):
             mode = self._mode()
             fun_patch_ids = self._selected_fun_patch_ids(build.id)
             if not self._confirm_unmet_needs_on(fun_patch_ids):
+                return
+            if not self._confirm_memory([build.id]):
                 return
             output_root = self._output_root()
             check_logs = bool(self.check_logs_var.get())
@@ -5663,6 +5673,8 @@ class App(tk.Tk):
             mode = self._mode()
             fun_patch_ids = self._selected_fun_patch_ids()
             if not self._confirm_unmet_needs_on(fun_patch_ids):
+                return
+            if not self._confirm_memory([game for game, _title in PICTURE_GAMES]):
                 return
             output_root = self._output_root()
             check_logs = bool(self.check_logs_var.get())

@@ -8788,9 +8788,10 @@ def pe_checksum(data: bytearray) -> int:
     return ((total & 0xFFFF) + length) & 0xFFFFFFFF
 
 
-# The picture patch (HD Graphics) of each game: with 4x HD Graphics and Skin Tones a game needs more than the 2 GB that
-# Windows gives a 32-bit program by default.  New Believers closed itself while it started, at 2,010 MB (2026-12-30).
-SHARP_PICTURE_IDS = frozenset(f"vv{n}_sharp_picture" for n in range(1, 6))
+# Every patched game may use 4 GB (the owner, 2026-12-30: "make all patchers use the 4gb memory limit please").  With 4x
+# HD Graphics and Skin Tones, New Believers ran out of the 2 GB that Windows gives a 32-bit program by default, and
+# closed itself while it started.  Not the renders with an internal patch list or a disabled playtest feature: those
+# are checked byte for byte against pinned builds.
 IMAGE_FILE_LARGE_ADDRESS_AWARE = 0x0020
 
 
@@ -10618,7 +10619,7 @@ def render_patched_bytes(
         )
         applied.extend(population_256_records)
         population_256_page_offset = int(population_256_records[-1]["offset"], 0)
-    if SHARP_PICTURE_IDS.intersection(selected_fun_ids):
+    if _fun_patches_override is None and not playtest_disabled_feature_ids:
         applied.append(_allow_4gb_memory(data))
     if applied:
         checksum_offset, _ = _pe_checksum_layout(data)
