@@ -154,9 +154,10 @@ def rainbow(stock: bytes) -> None:
     assert mine["before"].endswith("CC" * (len(after) - 0x88))
     builds = json.loads(BUILDS.read_text(encoding="utf-8"))
     row = next(p for p in builds["fun_patches"] if p["id"] == FIX_ID)
-    # Second in the row's list: the other fixes' tests read theirs from both ends.
+    # After the Blind Totem's and the hovel's hover lines: those and the last ones' tests read theirs by place.
     rest = [p for p in row["patches"] if p["offset"] != mine["offset"]]
-    row["patches"] = rest[:1] + [mine] + rest[1:]
+    at = max(i for i, p in enumerate(rest) if p["purpose"].startswith("Hovel hover line")) + 1
+    row["patches"] = rest[:at] + [mine] + rest[at:]
     tail = " **Needs no other patch.**"
     if RAINBOW_DESCRIPTION not in row["description"]:
         assert row["description"].endswith(tail)

@@ -6126,12 +6126,6 @@
           "purpose": "The Blind Totem's hover line (0x434520-0x434569: the totem's area handler, area 0x2D, registered by CClosedEyeTotemPuzzle's constructor at 0x4345A3, and 7 bytes of the int3 padding after it; nothing else jumps there): the same handler rewritten in place. Message 0 (a drop) and 2 (a click) are the stock ones: 0x74 \"It's missing its eye\" through 0x44EF60(0x74, -1) while puzzle 15 is not done (0x43AE80(0xF)), nothing once done or for any other message. Message 1 (a held villager over it, from the hover dispatcher 0x479780) shows 0x44EF60(0x256 + done, -1): 0x256 \"The totem is missing its eye.\" while unsolved, 0x257 \"The totem has a shiny eye!\" once solved; the stock case asked 0x43AE80(0xF) and showed nothing."
         },
         {
-          "offset": "0x3B920",
-          "before": "8B44240483E800744B83E801742283E8017572B9E0E05100E813FBFFFF50685F020000B9680F5200E813360100B001C36A0CB908E05100E824F5FFFF84C075456AFF6852020000B9680F5200E8EF350100B001C36A0CB908E05100E800F5FFFF84C075218B4C2408884424048D4424045068A3000000C781541C000016000000E8DB9B0200B001C3CCCCCCCCCC",
-          "after": "6A0CB908E05100E854F5FFFF84C08B442404755385C0742C487415487523B9E0E05100E808FBFFFF50685F020000EB076AFF6852020000B9680F5200E8FF350100B001C38B4C2408884424048D4424045068A3000000C781541C000016000000E8FB9B0200EBDA4875D78B4424086A00FFB0901B0000059C1B0000506854020000B9680F5200E8B5360100EBB4",
-          "purpose": "The Rainbow Totem's drop / held over / clicked handler (0x43B920, area 0x1E), recoded in place with 5 bytes of the int3 padding after it: it asks first whether the puzzle is solved."
-        },
-        {
           "offset": "0x44568",
           "before": "5355B9E88E7100",
           "after": "E9BFFE04009090",
@@ -6190,6 +6184,12 @@
           "before": "0000000000000000000000000000000000000000000000000000000000000000000000000000000000",
           "after": "7B6E616D657D2073656573206120686561727466656C74206D656D6F7269616C20736872696E652E00",
           "purpose": "Hovel hover line, the text \"{name} sees a heartfelt memorial shrine.\" (0x4C5F80, in the zero tail of .rdata's last page: the longer text no longer fits its old place 0x4946DD, whose next byte 0x494700 is another patch's)"
+        },
+        {
+          "offset": "0x3B920",
+          "before": "8B44240483E800744B83E801742283E8017572B9E0E05100E813FBFFFF50685F020000B9680F5200E813360100B001C36A0CB908E05100E824F5FFFF84C075456AFF6852020000B9680F5200E8EF350100B001C36A0CB908E05100E800F5FFFF84C075218B4C2408884424048D4424045068A3000000C781541C000016000000E8DB9B0200B001C3CCCCCCCCCC",
+          "after": "6A0CB908E05100E854F5FFFF84C08B442404755385C0742C487415487523B9E0E05100E808FBFFFF50685F020000EB076AFF6852020000B9680F5200E8FF350100B001C38B4C2408884424048D4424045068A3000000C781541C000016000000E8FB9B0200EBDA4875D78B4424086A00FFB0901B0000059C1B0000506854020000B9680F5200E8B5360100EBB4",
+          "purpose": "The Rainbow Totem's drop / held over / clicked handler (0x43B920, area 0x1E), recoded in place with 5 bytes of the int3 padding after it: it asks first whether the puzzle is solved."
         },
         {
           "offset": "0x77C63",
