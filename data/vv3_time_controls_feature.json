@@ -1,0 +1,62 @@
+{
+  "id": "vv3_time_controls",
+  "enabled": true,
+  "catalog_enabled": true,
+  "catalog_hidden": false,
+  "game_id": "vv3",
+  "name": "Time Controls",
+  "description": "Adds a \"Time Controls\" button beside Done on the game's Options screen. It opens a window that shows the game's speed and has Pause, Resume, Slow, Normal, Fast, 5x and 10x. Slow, Normal, Fast and Pause are the game's own. **5x and 10x are exactly five and ten times Normal speed (Fast is twice Normal):** everything the game times goes that much faster, from aging and pregnancy to crops, research and island events. Villagers walk and move at their usual pace. **5x and 10x last until you pick another speed, load a village or close the game; while the game is closed, the village goes on at Fast, never at 5x or 10x.** Pausing only holds them. **With \"Story / Cheat Upgrades\" on, the window also has \"Choose Time Skip Amount...\"**, the same upgrade at the same price. **On by default and in Owner's Defaults; nothing changes until you use it.** **Needs no other patch; works in every population mode.** The companion is \"VVFP Time Controls.dll\"; it never writes a file.",
+  "output_tag": "Time Controls",
+  "dependencies": [],
+  "behavior_changes": [
+    "The Options screen has one more button beside Done, made by the game's own button code. Its window makes the game's own speed change (the state's +0x12F20: 10 Slow, 6 Normal, 3 Fast, 999 more while paused).",
+    "5x and 10x: the game is set to its own Fast, and the epoch of its clock (0x4A4210) goes back by 1.5 or 4 more seconds for each second that passes, a second or a few at a time, so the clock runs at 5 or 10 times Normal. No new speed value is ever stored."
+  ],
+  "explicit_non_changes": [
+    "No executable byte is patched: the companion writes its five sites at run time, only after verifying their stock bytes, all or none.",
+    "The speed field never holds anything but the game's own values, so the time that passes while the game is closed is counted at Fast, as when Fast itself was on. Loading any save ends 5x and 10x.",
+    "At most 2 seconds of real time are counted at each read of the clock: a PC that slept, or a window left open, adds nothing extra.",
+    "No villager is created, removed, aged directly or renamed: births, the special ways children arrive, deaths and events all come from the game's own rules as its clock reaches them.",
+    "Walking, animation and sounds keep their usual pace. Nothing is written to a file; the save holds the same fields as the stock game's."
+  ],
+  "companion_files": [
+    {
+      "source": "assets/time_controls/VVFP Time Controls.dll",
+      "destination": "VVFP Time Controls.dll",
+      "sha256": "9AB4479B3253E2204B2FEAD6509A5F8B514E588B6E9C7C4A29E9F6120D07FC21"
+    }
+  ],
+  "patches": [],
+  "runtime_detours": [
+    {
+      "va": "0x403365",
+      "stock_bytes": "8B0D10424A00",
+      "routine": "the clock routine's read of the clock's epoch: `call` the companion, which moves the epoch while 5x or 10x is on and then makes the same read",
+      "installed_by": "VVFP Time Controls.dll, VvfpStartup (started by VVFP More Companions.dll, fourth word)"
+    },
+    {
+      "va": "0x40343F",
+      "stock_bytes": "890D10424A00",
+      "routine": "the load routine's write of the save's own epoch: `call` the companion, which makes the same write and ends 5x and 10x",
+      "installed_by": "VVFP Time Controls.dll, VvfpStartup (started by VVFP More Companions.dll, fourth word)"
+    },
+    {
+      "va": "0x41D579",
+      "stock_bytes": "E872ECFEFF",
+      "routine": "the Options screen's constructor, `call attach` for its Done button: `call` the companion, which makes the same call and adds the Time Controls button beside it",
+      "installed_by": "VVFP Time Controls.dll, VvfpStartup (started by VVFP More Companions.dll, fourth word)"
+    },
+    {
+      "va": "0x47F3E4",
+      "stock_bytes": "60D74100",
+      "routine": "the Options screen's vtable slot 1 (mouse): the companion, which ends 5x and 10x on a press on Fast and calls the stock handler",
+      "installed_by": "VVFP Time Controls.dll, VvfpStartup (started by VVFP More Companions.dll, fourth word)"
+    },
+    {
+      "va": "0x47F3EC",
+      "stock_bytes": "30C84100",
+      "routine": "the Options screen's vtable slot 3 (messages): the companion, which opens the window for its own button and calls the stock handler for everything else",
+      "installed_by": "VVFP Time Controls.dll, VvfpStartup (started by VVFP More Companions.dll, fourth word)"
+    }
+  ]
+}

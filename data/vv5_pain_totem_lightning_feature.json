@@ -1,0 +1,37 @@
+{
+  "id": "vv5_pain_totem_lightning",
+  "enabled": true,
+  "catalog_enabled": true,
+  "catalog_hidden": false,
+  "game_id": "vv5",
+  "name": "The Restored Pain Totem Keeps Its Lightning",
+  "description": "**Needs Guardians of Isola Rewrite, in which your villagers restore the Pain Totem; ticking this ticks it.** For looks only: once the Pain Totem is finished, the lightning round it stays. **It no longer shocks anyone**, just as in the original game, and it makes no sound. In a village where the totem is already finished the lightning comes back. Before the totem is finished, everything is as before. **Off by default and in Owner's Defaults.**",
+  "output_tag": "Pain Totem Lightning",
+  "dependencies": [
+    "vv5_guardians_of_isola_rewrite"
+  ],
+  "conflicts": [],
+  "behavior_changes": [
+    "The Pain Totem's update (0x43A240, puzzle 11): when the totem is not live, its sound is stopped as in the stock game; then, when the puzzle is solved, the lightning effect (kind 7 at 508, 1235) is kept or made by the stock code at 0x43A287 instead of being removed. One of the game's 16 effect places stays in use, as it is before the totem is solved."
+  ],
+  "explicit_non_changes": [
+    "Who is shocked: 0x43A090 (never once solved, nor for 75 seconds after a bolt hits the totem), the area check 0x46D994, the drop handler 0x43A5B0 and the shock 0x43A380 are the base game's own.",
+    "The unsolved totem: its sound, its lightning and their pause after a bolt are as stock.",
+    "The update is recoded in place; no code cave is claimed. No picture, text, puzzle, save or villager-record byte is written; no villager is created, removed, renamed or counted."
+  ],
+  "companion_files": [],
+  "patches": [
+    {
+      "offset": "0x3A28D",
+      "before": "85000000",
+      "after": "89000000",
+      "purpose": "the update's jump to its epilogue, which moved"
+    },
+    {
+      "offset": "0x3A2D5",
+      "before": "E82637FEFF85C07E1E8BFF6A1DB900E04D00E8B432FEFF6A1DB900E04D00E80837FEFF85C07FE48B471483F801741250B930C45100E87140FEFFC74714FFFFFFFF5F59C3CCCCCCCCCCCCCC",
+      "after": "E82637FEFF85C07E156A1DB900E04D00E8B632FEFF6A1DB900E04D00EBE26A0BB908E05100E8810B000084C07584837F14017411FF7714B930C45100E86A40FEFF834F14FF5F59C3CCCCCC",
+      "purpose": "the update's \"not live\" half: stop the sound; solved: keep the lightning; else remove it"
+    }
+  ]
+}

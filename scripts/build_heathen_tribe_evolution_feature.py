@@ -247,7 +247,9 @@ def description() -> str:
         "mastery. "
         "A NEW CHIEF AND MASTERS: when the Heathen Chief or a Heathen Master dies after their puzzle is solved, the "
         "eldest adult Heathen takes the role -- for show (the role's skills, mask and title) until The Last Heathen "
-        "is solved, the real role after it; a regrown camp of six adults gets a Chief and Masters again. When the "
+        "is solved, the real role after it; a regrown camp of six adults gets a Chief and Masters again. **Once The Last "
+        "Heathen and The Heathen Chief are both solved, the Earthquake God Power works on every Heathen, a later Chief "
+        "or Master too.** When the "
         "Heathen Doctor or the Heathen Mommy dies after their puzzle is solved, a new Heathen of either sex takes "
         "the place before The Last Heathen: a Heathen Master Doctor in the purple mask, or a Heathen Master Parent "
         "in the blue mask who arrives with an infant. Every later holder can be of either sex, ages, has babies and "
@@ -645,7 +647,7 @@ def row() -> dict:
             {"id": "vv5_isola_grand_event_collection", "for": "the Heathen-Exclusive Events"},
         ],
         "conflicts": [],
-        "behavior_changes": (aging.AGING_CHANGES + EVOLUTION_CHANGES + MAUSOLEUM_CHANGES
+        "behavior_changes": (aging.AGING_CHANGES + aging.QUAKE_CHANGES + EVOLUTION_CHANGES + MAUSOLEUM_CHANGES
                              + events["behavior_changes"]),
         "explicit_non_changes": NON_CHANGES + events["explicit_non_changes"][1:],
         "evidence_status": ("emulated on the stock executable: tests/test_vv5_heathen_aging.py, "

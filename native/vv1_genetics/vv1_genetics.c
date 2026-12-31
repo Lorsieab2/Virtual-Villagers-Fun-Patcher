@@ -19,7 +19,8 @@
    at the conception (Vv1ParentageQueryExpectedFather); without it, or with no father stashed, or with a
    head outside 0..19, the mother's head alone.  rand is the game's own 0x402F10.  A boy is never given
    19: it stays the Golden Child's.  Twins and triplets: the pregnancy tick makes them with 0x43C840
-   (0x42F021, 0x42F06D), which copies the first child's head, so they share it as in the later games.
+   (0x42F021, 0x42F06D), which copies the first child's head, so they share it as in the later games -- unless "Fraternal Twins
+   and Triplets" makes the birth a fraternal one, whose babies each get a head by this rule (VvfpGeneticsHead).
    Bodies stay random, as in every game.  Every other caller of the creator (a new village, island
    events, the Golden Child's birth 0x42EF5F) is the game's own.
 
@@ -99,29 +100,15 @@ static int father_head(int index) {
     return out[0] >= 0 && out[0] <= HEAD_TOP ? out[0] : -1;
 }
 
-/* The head the baby gets.  `frame` is the stub's pushad frame: [1] ESI the child's record, [3] the ESP
-   at the site (the creator's: [+4] the caller's EDI, the mother's byte offset in the records, and
-   [+0x44] the creator's return address), [4] EBX the records, [7] EAX the head the game rolled. */
-static int __cdecl genetics_head(const unsigned int *frame) {
-    const unsigned char *child = (const unsigned char *)(UINT_PTR)frame[1];
-    const unsigned int *site_esp = (const unsigned int *)(UINT_PTR)frame[3];
-    const unsigned char *records = (const unsigned char *)(UINT_PTR)frame[4];
-    int rolled = (int)frame[7];
-    unsigned int mother_offset;
+/* The rule: the head of a baby of `sex` whose mother is the record `mother_record`, at `index` in the table. */
+static int head_of(const unsigned char *mother_record, int index, int sex, int rolled) {
     int top, mother, father, base, head;
-    if (site_esp[0x44 / 4] != BIRTH_RETURN || records == NULL || child == NULL) {
-        return rolled;
-    }
-    mother_offset = site_esp[1];
-    if (mother_offset % RECORD_STRIDE != 0 || mother_offset >= RECORD_STRIDE * RECORD_COUNT) {
-        return rolled;
-    }
-    mother = *(const int *)(records + mother_offset + REC_HEAD);
+    mother = *(const int *)(mother_record + REC_HEAD);
     if (mother < 0 || mother > HEAD_TOP) {
         return rolled;
     }
-    top = *(const int *)(child + REC_SEX) == 1 ? BOY_TOP : HEAD_TOP;
-    father = father_head((int)(mother_offset / RECORD_STRIDE));
+    top = sex == 1 ? BOY_TOP : HEAD_TOP;
+    father = father_head(index);
     base = father >= 0 ? (father + mother) / 2 : mother;
     if (game_rand(100) < 5) {
         return rolled;
@@ -134,6 +121,26 @@ static int __cdecl genetics_head(const unsigned int *frame) {
         head = top;
     }
     return head;
+}
+
+/* The head the baby gets.  `frame` is the stub's pushad frame: [1] ESI the child's record, [3] the ESP
+   at the site (the creator's: [+4] the caller's EDI, the mother's byte offset in the records, and
+   [+0x44] the creator's return address), [4] EBX the records, [7] EAX the head the game rolled. */
+static int __cdecl genetics_head(const unsigned int *frame) {
+    const unsigned char *child = (const unsigned char *)(UINT_PTR)frame[1];
+    const unsigned int *site_esp = (const unsigned int *)(UINT_PTR)frame[3];
+    const unsigned char *records = (const unsigned char *)(UINT_PTR)frame[4];
+    int rolled = (int)frame[7];
+    unsigned int mother_offset;
+    if (site_esp[0x44 / 4] != BIRTH_RETURN || records == NULL || child == NULL) {
+        return rolled;
+    }
+    mother_offset = site_esp[1];
+    if (mother_offset % RECORD_STRIDE != 0 || mother_offset >= RECORD_STRIDE * RECORD_COUNT) {
+        return rolled;
+    }
+    return head_of(records + mother_offset, (int)(mother_offset / RECORD_STRIDE),
+                   *(const int *)(child + REC_SEX), rolled);
 }
 
 /* At 0x43C647: store the head genetics_head gives, then go on at 0x43C64D. */
@@ -210,6 +217,13 @@ void __stdcall VvfpStartup(int game, unsigned int shipped) {
         return;
     }
     install_vv1();
+}
+
+/* The same rule for a fraternal twin or triplet ("VVFP Fraternal Twins.dll", which gives it a sex of its own): the
+   mother's record and its place in the table, the baby's sex, and the head the game would have rolled. */
+int __stdcall VvfpGeneticsHead(const unsigned char *mother, int index, int sex, int rolled) {
+    return installed && mother != NULL && index >= 0 && index < (int)RECORD_COUNT
+        ? head_of(mother, index, sex, rolled) : rolled;
 }
 
 /* Whether the detour is in (tests). */

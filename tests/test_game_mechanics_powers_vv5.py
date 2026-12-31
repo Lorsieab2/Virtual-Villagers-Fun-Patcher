@@ -113,6 +113,9 @@ class GodPowers(unittest.TestCase):
             # that Fix Vanilla Bugs already gives each polish (work event 40), but no power's cost, range or effect
             # changes (Tribute Statue entry: vv_game_mechanics_items_vv5)
             "vv5_polish_finished_statue",
+            # the Earthquake no longer skips a later Heathen Chief (the owner, 2026-12-31): the one change of a power's
+            # targets; told on its own line under Earthquake (tested below)
+            *powers.QUAKE_PATCHES,
         }
         data = ROOT / "data"
         catalog = [(row.get("id"), row) for row in json.loads((data / "builds.json").read_text(encoding="utf-8"))
@@ -127,7 +130,11 @@ class GodPowers(unittest.TestCase):
                     if word.lower() not in row.lower() or patch_id in around_the_powers:
                         continue
                     self.assertIn("Reanimate", row, f"{patch_id}: {word}: {row[:160]}")
-        self.assertIn("no patch changes a power's cost, range, duration, odds or targets", powers.PATCHED)
+        self.assertIn("no patch changes a power's cost, range, duration or odds", powers.PATCHED)
+        self.assertIn("The Earthquake alone reaches more villagers", powers.PATCHED)
+        quake = " ".join(str(s) for e in powers.EFFECTS if e[0] == 10 for s in e[2])
+        for patch_id in powers.QUAKE_PATCHES:
+            self.assertIn(gm.feature_name(patch_id), quake)
 
     def test_recharge_god_powers_is_on_the_page(self) -> None:
         """Recharge God Powers refills the Divine Energy the powers spend: its own line, where the powers are."""

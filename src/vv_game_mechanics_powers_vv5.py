@@ -67,10 +67,11 @@ RULES = (
 # (data/builds.json and data/vv5_*_feature.json) that touches a God Power, searched by the powers' names, their
 # handler (0x422EB0, 0x4234A0), their table (0x4CA000) and costs (0x498840) and the Divine Energy field: only Revive's
 # record (the safety rows every patched New Believers gets, and Population 256's allocator rows at 0x46FDE0).
-PATCHED = ("Stock or patched: no patch changes a power's cost, range, duration, odds or targets (the patcher's "
+PATCHED = ("Stock or patched: no patch changes a power's cost, range, duration or odds (the patcher's "
            "\"0.1-10x Weather Changes\" shortens or lengthens only the weather's own changes: Sunshine's and "
-           "Tempest's weather lasts as in the normal game). Only Revive changes, "
-           "and only when no villager record is free for the stand-in it makes: every game the patcher writes refuses "
+           "Tempest's weather lasts as in the normal game). The Earthquake alone reaches more villagers, with the "
+           "patches named under Earthquake. Revive changes "
+           "only when no villager record is free for the stand-in it makes: every game the patcher writes refuses "
            "that cast, nothing spent, where the normal game crashes; with the patcher's \"256 Villagers "
            "(Experimental)\" (off by default) the records are 256 instead of 150, so that refusal comes later (see "
            "Revive).")
@@ -78,6 +79,9 @@ PATCHED = ("Stock or patched: no patch changes a power's cost, range, duration, 
 # Recharge God Powers (the owner, 2026-12-07): a Tech screen button that refills the Divine Energy the powers spend;
 # native/vvfp_recharge_god_powers (the game's adder 0x424F80 up to the cap +0x17D60, then 0x4237B0(-2000)).
 RECHARGE = "vv5_recharge_god_powers"
+# The patches whose companions let the Earthquake reach a later Heathen Chief (native/shared/later_heathens_quake.h).
+QUAKE_PATCHES = ("vv5_heathen_tribe_evolution", "vv5_former_villagers_keep_aging",
+                 "vv5_heathens_keep_masks_when_converted")
 RECHARGE_PRICE = 2000
 # Free with Story / Cheat Upgrades (the owner, 2026-12-11: "the recharge god powers thing should cost 0 with the
 # "upgrades cost 0 tech points" patch"): the companion asks "VVFP Story Upgrades.dll"'s VvfpStoryActive(5), 1 while
@@ -336,6 +340,11 @@ EFFECTS = (
        "Chief's: the converted Heathen Chief keeps role 13 as the tribe's \"Retired Chief\", so the Earthquake skips "
        "the Retired Chief too. Becoming a Heathen clears any role. Villagers in these roles cannot be preached to and "
        "are never drawn for island events.",
+       # native/shared/later_heathens_quake.h (0x41F76B): puzzles 25 and 16 solved, a Heathen's role read as 0.
+       "With the patcher's " + ", ".join(f'"{gm.feature_name(fid)}"' for fid in QUAKE_PATCHES[:-1])
+       + f" or \"{gm.feature_name(QUAKE_PATCHES[-1])}\": once The Last Heathen and The Heathen Chief are both solved, "
+       "the Earthquake skips no Heathen, so later Heathen Chiefs and Masters can join too. It still skips the "
+       "Retired Chief.",
        # The drop after 10,000 ms (0x41F832), the rarity 0x41F853.
        "10 real-life seconds (real time) after the cast: one collectible drops, 72% uncommon, 28% rare.",
        # The farm 0x439F00, a hut 0x434790, the statue 0x432C90, the mausoleum 0x43C9C0.

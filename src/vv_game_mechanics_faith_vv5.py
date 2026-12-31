@@ -506,6 +506,12 @@ def lines(village: gm.Village) -> list[gm.Fact]:
     # The Heathen aging rows (native/vvfp_heathen_aging): the age credit's Heathen test 0x470077 and the life tick's
     # skip 0x472CB7, the believers' old-age rule 0x472FC6..0x47304A.
     evolution = village.has(EVOLUTION)
+    # The Earthquake's role read 0x41F76B (native/shared/later_heathens_quake.h), in both companions.
+    quakes = [p for p in (EVOLUTION, FORMER_AGE, KEEP_MASKS) if village.has(p)]
+    if quakes:
+        add(f"With \"{gm.feature_name(quakes[0])}\" (in this game), once The Last Heathen and The Heathen Chief are both "
+            "solved, the Earthquake reaches every Heathen, a later Heathen Chief or Master too: +2 to +8 Faith, and "
+            "above 0 they join. The Retired Chief is still skipped.", sub=True)
     if evolution is not False:
         _heathen_evolution_facts(add, village, "in this game" if evolution else UNTOLD)
     if evolution is not True:

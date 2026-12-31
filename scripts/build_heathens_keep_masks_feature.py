@@ -24,6 +24,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from origins_base_text import ORIGINS_BASE_SENTENCE  # noqa: E402
+import build_heathen_aging_features as aging  # noqa: E402
 ROW_ID = "vv5_heathens_keep_masks_when_converted"
 NAME = "Heathens Keep Their Masks When Converted"
 DLL_NAME = "VVFP Heathens Keep Masks.dll"
@@ -107,7 +108,7 @@ def row(dll_sha: str) -> dict:
         "description": description(),
         "output_tag": "Heathens Keep Masks",
         "dependencies": [ORIGINS],
-        "behavior_changes": [
+        "behavior_changes": aging.QUAKE_CHANGES + [
             "When a Heathen joins the tribe through the conversion 0x4668B0 (SetFaith 0x467F90 above 0: preaching, "
             "Spreading the Word, a God Power's Faith, the puzzle rewards, island events; the Custom Island Event's "
             "\"Becomes a believer\") or The Defector's direct faction setter call 0x41699F, the mask the game draws "
@@ -177,8 +178,8 @@ def row(dll_sha: str) -> dict:
             "Former Heathens file or the logs prove were believers.",
         ],
         "explicit_non_changes": [
-            "No executable byte is patched: the companion splices the eleven sites at run time, only after verifying "
-            "their stock bytes, all or none; each conversion splice makes the very instruction it replaced, every "
+            "No executable byte is patched: the companion splices its sites at run time, only after verifying "
+            "their stock bytes, eleven all or none and the Earthquake's on its own; each conversion splice makes the very instruction it replaced, every "
             "register and flag as they were, the setter seeing its stock return address; each drawing splice keeps "
             "every register (eax at the role read is the value the game loads there) and sets the zero flag as the "
             "compare it replaced.",
@@ -198,7 +199,7 @@ def row(dll_sha: str) -> dict:
         "runtime_detours": [
             {"va": f"0x{va:X}", "stock_bytes": stock, "written_bytes": "E9XXXXXXXX" + "90" * (len(stock) // 2 - 5),
              "routine": what, "installed_by": INSTALLED_BY}
-            for va, stock, what in SITES
+            for va, stock, what in SITES + aging.QUAKE_SITES
         ],
     }
 

@@ -36,6 +36,7 @@ import math
 import struct
 
 import vv_game_mechanics as gm
+from vv_game_mechanics_powers_vv5 import QUAKE_PATCHES
 
 GROUP = gm.VILLAGERS
 YEAR = 20
@@ -253,8 +254,12 @@ def lines(ctx, everyone: list) -> list[gm.Fact]:
             sub(f"Faith {faith} is already above 0: the game makes them a believer the next time it changes their "
                 "Faith while the village runs (loading a save never converts anyone).", gm.CODE)
         elif role in PUZZLE_ROLES:
+            # native/shared/later_heathens_quake.h: the patches whose companions let the Earthquake reach them.
+            quake = ("reached by the Earthquake God Power only once The Last Heathen and The Heathen Chief are both "
+                     "solved" if any(village.has(p) for p in QUAKE_PATCHES) else
+                     "never reached by the Earthquake God Power")
             sub(f"Faith {faith}: {need} short of joining (a Heathen joins when Faith rises above 0). Never preached "
-                f"to and never reached by the Earthquake God Power: {PUZZLE_JOIN[role]}.", gm.CODE)
+                f"to and {quake}: {PUZZLE_JOIN[role]}.", gm.CODE)
         elif colour == "blue":
             few, many = math.ceil(need / SERMON[1]), math.ceil(need / SERMON[0])
             sermons = (f"{_plural(few, 'sermon')}" if few == many else f"{few} to {many} sermons")

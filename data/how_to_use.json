@@ -1232,6 +1232,33 @@
       ]
     },
     {
+      "ids": ["vv1_fraternal_twins", "vv2_fraternal_twins", "vv3_fraternal_twins", "vv4_fraternal_twins", "vv5_fraternal_twins"],
+      "guide": [
+        "Nothing to click: tick the patch, and half of all twin and triplet births are fraternal instead of identical.",
+        "Fraternal babies can be boys and girls, each with its own looks, likes and dislikes. Triplets: 50% all identical, 25% two alike, 25% all different.",
+        "Twins and triplets come as often as before. Villagers already born never change.",
+        "Skin tones still follow the Twins and triplets sliders of Skin Tones.",
+        "Off by default; on in Owner's Defaults. Select All does not tick it."
+      ]
+    },
+    {
+      "ids": ["vv1_time_controls", "vv2_time_controls", "vv3_time_controls", "vv4_time_controls", "vv5_time_controls"],
+      "guide": [
+        "On by default and in Owner's Defaults. On the game's Options screen, click Time Controls (beside Done).",
+        "Pause, Resume, Slow, Normal and Fast are the game's own. 5x and 10x are exactly five and ten times Normal speed.",
+        "Aging, pregnancy, food, crops, research and island events all go faster; villagers walk at their usual pace.",
+        "5x and 10x end when you pick another speed, load a village or close the game. While it is closed, the village goes on at Fast.",
+        "With Story / Cheat Upgrades on, the window also has Choose Time Skip Amount, at its usual price."
+      ]
+    },
+    {
+      "ids": ["vv5_pain_totem_lightning"],
+      "guide": [
+        "Off by default and in Owner's Defaults. Needs Guardians of Isola Rewrite; ticking it ticks that too.",
+        "Once the Pain Totem is finished, the lightning round it stays. Looks only: it shocks nobody and makes no sound."
+      ]
+    },
+    {
       "ids": ["vv4_no_racing_or_jumping_contest", "vv5_no_racing_or_jumping_contest"],
       "guide": [
         "The Tree of Life and New Believers only. Off by default and in Owner's Defaults. Nothing to set.",
@@ -1318,6 +1345,7 @@
         "Babies: with a tribe size, 1 or 2 every 4 to 8 village hours at 1x (Heathen Tribe Births), also after The Last Heathen.",
         "New Heathens arrive (New Heathen Arrivals; none unless set): with a tribe size, 3 to 5 every 6 to 8 village hours at 1x; none after The Last Heathen by default.",
         "A new Chief or Master follows a dead one after the puzzle. Elders retire to the encampment; a younger one takes the role (never the Chief's).",
+        "Once The Last Heathen and The Heathen Chief are both solved, Earthquakes work on every Heathen, later Chiefs too.",
         "Heathens fall sick and Heathen doctors heal them (never fatal; never in People Cured). A grown camp child is replaced at once (the Rascal too).",
         "Heathens spend 25% of their time out doing villagers' jobs, mostly their best skill's, where restored; looks only. Same aging rate.",
         "Repair Saves & Logs offers 5 to 10 more Heathens when the tribe is 20 or more below its size.",
@@ -1535,7 +1563,7 @@
         "On the Details screen, a villager's name is only ever saved back to that villager; a name you type is still kept.",
         "Rain can no longer crash the game: a raindrop of no length is drawn as a dot. An unfinished Nursery School says \"foundation\" until building starts.",
         "Clicking the finished Clothing Hut no longer says \"Construction 100% completed\" (the other finished buildings never did).",
-        "A villager held over The Blind Totem now says a line, like the other totems, and so does the fixed-up mud hut once The Last Heathen is converted.",
+        "A villager held over The Blind Totem or the finished Rainbow Totem now says a line, like the other totems, and so does the fixed-up mud hut once The Last Heathen is converted.",
         "Nursery School lessons no longer nearly always go to Devotion (a tie is broken at random). The Last Heathen's hovel fits the map (art by Lorsieab2).",
         "The Puzzles screen shows how many hours The Hungry Totem took (it always said 0); a village that already solved it shows its real time too.",
         "The Defector is always a Heathen of 14 or more, like Outreach?'s envoy (the game could pick a child). Children dropped on one item take only that one; nothing else vanishes.",
@@ -1742,7 +1770,7 @@
         "The Golden Child May Be Born Female (50:50), One-Time Collectibles Appear Again, Village Solidarity, Esteemed Elders in Every Game,",
         "Fog of Doom Lets Red and Orange Heathens Listen, No Restrictions on Fog of Doom Conversions, Former Villagers Keep Aging Among the Heathens,",
         "Heathen Tribe Expansion and Evolution, Former Villagers Among the Heathens Leave Skeletons, Max Divine Energy Continues to Increase, Skin Tones,",
-        "Heathen Masks on the Shrine to the Ancestors, Masks on the Mausoleum's Graves, Adjustable Max Divine Energy,",
+        "Heathen Masks on the Shrine to the Ancestors, Masks on the Mausoleum's Graves, Adjustable Max Divine Energy, Fraternal Twins and Triplets,",
         "the 0.1-10x sliders and the island event controls (Content Notes, every Content Filter, No Safeguards) are not ticked either."
       ]
     },
@@ -1760,7 +1788,7 @@
         "Shrine to the Ancestors, Heathen Masks on the Shrine to the Ancestors, Masks on the Mausoleum's Graves, both Fog of Doom patches,",
         "Practicing Devotion Builds Faith and Divine Energy, Esteemed Elders in Every Game, the three Heathen aging patches, Revive Buried/Disappeared Villagers,",
         "Max Divine Energy Continues to Increase, Adjustable Max Divine Energy, the AI 4K Filter, Skin Tones, No Racing or Jumping Contest,",
-        "All Children Collect a Dropped-On Item."
+        "The Restored Pain Totem Keeps Its Lightning, Fraternal Twins and Triplets, All Children Collect a Dropped-On Item."
       ]
     },
     "owners_defaults": {
@@ -1774,7 +1802,7 @@
         "and except All Fruit Trees Refill at the Same Time: Fruit Trees Take Turns Refilling is ticked instead.",
         "Use Unicode Font (overrides in-game fonts) is off too: Render Unicode with In-Game Fonts is ticked instead.",
         "Move the \"Playing in the dirt\" Spot is off too: Puddle Play Moves to the Lake Shore is ticked instead.",
-        "Yellow Breadfruit Refills Partially Every Time is off too. So is No Racing or Jumping Contest.",
+        "Yellow Breadfruit Refills Partially Every Time is off too. So are No Racing or Jumping Contest and The Restored Pain Totem Keeps Its Lightning.",
         "Ticked: Sharp Full Screen Picture (AI 4K Filter) at Strength 50 (Big Game Window stays on); Heathen Tribe Expansion and Evolution, New Heathen Arrivals at 1x.",
         "That includes Story / Cheat Upgrades, Respecting the Legacy of Isola and 256 Villagers (Experimental), which uses its own save folder.",
         "It ticks the harder-game patches too, Classic VV Difficulty and 0.1-10x Tech Cost included, and sets both sliders to 2. Adjustable Max Divine Energy is at 9,999.",

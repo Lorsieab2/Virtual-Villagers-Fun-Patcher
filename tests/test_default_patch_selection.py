@@ -230,6 +230,10 @@ class DefaultPatchSelectionTests(unittest.TestCase):
                   # No Racing or Jumping Contest (The Tree of Life, New Believers; the owner, 2026-12-07: "default
                   # off patches").
                   or p.endswith("_no_racing_or_jumping_contest")
+                  # The Restored Pain Totem Keeps Its Lightning (the owner, 2026-12-30: "off by default").
+                  or p == "vv5_pain_totem_lightning"
+                  # Fraternal Twins and Triplets (the owner, 2026-12-30: "default on in owner's defaults only").
+                  or p.endswith("_fraternal_twins")
                   # All Children Collect a Dropped-On Item (all five games; the owner, 2026-12-07: "default off
                   # except in owners defaults").
                   or p.endswith("_all_children_collect")})
@@ -560,6 +564,8 @@ class DefaultPatchSelectionTests(unittest.TestCase):
         held_back |= {"vv5_adjustable_max_divine_energy"}
         # ...and Skin Tones (the owner, 2026-11-28: on in Owner's Defaults only).
         held_back |= {f"vv{n}_skin_tones" for n in range(1, 6)}
+        # ...and Fraternal Twins and Triplets (the owner, 2026-12-30: "default on in owner's defaults only").
+        held_back |= {f"vv{n}_fraternal_twins" for n in range(1, 6)}
         self.assertEqual(set(SELECT_ALL_OFF_FUN_PATCH_IDS), held_back)
         ids = fun_patch_ids()
         self.assertTrue(held_back <= ids)

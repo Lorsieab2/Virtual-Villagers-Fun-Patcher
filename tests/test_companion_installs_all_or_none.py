@@ -317,6 +317,14 @@ def _founders_names_site(game: int) -> list[tuple[int, int]]:
             if "founders" in d["routine"] or "Mausoleum" in d["routine"]]
 
 
+def _quake_site(game: int) -> list[tuple[int, int]]:
+    """The Earthquake's role read (New Believers, native/shared/later_heathens_quake.h): one site, written on its own
+    after Heathen Aging's and Heathens Keep Masks' own groups (tests/test_later_heathens_quake.py)."""
+    row = next(p for p in patcher.load_fun_patches() if p.id == "vv5_heathens_keep_masks_when_converted")
+    site, = [d for d in row.raw["runtime_detours"] if int(d["va"], 16) == 0x41F76B]
+    return [(0x41F76B, len(site["stock_bytes"]) // 2)]
+
+
 def _serve_pier_holes(m: Machine) -> None:
     """The pier holes companion's PNG header reads, answered from assets/vv4_pier_holes (Images\\vvfp_*.png)."""
     folder = ROOT / "assets" / "vv4_pier_holes"
@@ -497,6 +505,14 @@ CASES = [
     Case("No Racing", "assets/no_racing/VVFP No Racing.dll", (4, 5),
          lambda g: [f"vv{g}_no_racing_or_jumping_contest"],
          lambda m, g: (m.export("VvfpStartup", g, 0), m.export("VvfpNoRacingInstalled"))[1]),
+    # Time Controls: the clock's epoch read and load write, the Options screen's Done attach and two vtable slots.
+    Case("Time Controls", "assets/time_controls/VVFP Time Controls.dll", (1, 2, 3, 4, 5),
+         lambda g: [f"vv{g}_time_controls"],
+         lambda m, g: (m.export("VvfpStartup", g, 0), m.export("VvfpTimeControlsInstalled"))[1]),
+    # Fraternal Twins and Triplets: the one spot of the twin copy routine.
+    Case("Fraternal Twins", "assets/fraternal_twins/VVFP Fraternal Twins.dll", (1, 2, 3, 4, 5),
+         lambda g: [f"vv{g}_fraternal_twins"],
+         lambda m, g: (m.export("VvfpStartup", g, 0), m.export("VvfpFraternalTwinsInstalled"))[1]),
     # Recharge God Powers (New Believers): the Tech screen's Back button allocation and its click handler's id test.
     Case("Recharge God Powers", "assets/recharge_god_powers/VVFP Recharge God Powers.dll", (5,),
          lambda g: [f"vv{g}_recharge_god_powers"],
@@ -524,7 +540,7 @@ CASES = [
     Case("Heathen Aging", "assets/heathen_aging/VVFP Heathen Aging.dll", (5,),
          lambda g: [f"vv{g}_heathen_tribe_evolution"],
          lambda m, g: (m.export("VvfpStartup", g, 0), m.export("VvfpHeathenAgingInstalled"))[1],
-         present=("VVFP Heathen Tribe Evolution.txt",)),
+         present=("VVFP Heathen Tribe Evolution.txt",), own_group=lambda g: _quake_site(g)),
     # The Heathens' graves at the mud hut (New Believers): the burial's roster write, the carry walk, the Heathen
     # AI's entry, the believers' body finder, the screen's four roster reads, its opener, the two lcmap loads, the
     # save's roster copy, the new village's clear and the load's roster read (the Former Villagers skeleton row's
@@ -582,7 +598,8 @@ CASES = [
                        int(m.export("VvfpPierHolesInstalled") == 10))[2]),
     Case("Heathens Keep Masks", "assets/heathens_keep_masks/VVFP Heathens Keep Masks.dll", (5,),
          lambda g: [f"vv{g}_heathens_keep_masks_when_converted"],
-         lambda m, g: (m.export("VvfpStartup", g, 0), m.export("VvfpHeathensKeepMasksInstalled"))[1]),
+         lambda m, g: (m.export("VvfpStartup", g, 0), m.export("VvfpHeathensKeepMasksInstalled"))[1],
+         own_group=lambda g: _quake_site(g)),
     # Fog of Doom Lets Red and Orange Heathens Listen (New Believers): the drop handler's mask test.
     Case("Fog Listening", "assets/fog_listening/VVFP Fog Listening.dll", (5,),
          lambda g: [f"vv{g}_fog_of_doom_every_heathen_listens"],

@@ -414,6 +414,22 @@ FILES = [
     "data/vv5_heathens_keep_masks_feature.json",
     # Fog of Doom Lets Red and Orange Heathens Listen and No Restrictions on Fog of Doom Conversions (New Believers).
     "data/vv5_fog_of_doom_every_heathen_listens_feature.json",
+    # Time Controls (scripts/build_time_controls_feature.py): the companion and its rows.
+    "assets/time_controls/VVFP Time Controls.dll",
+    "data/vv1_time_controls_feature.json",
+    "data/vv2_time_controls_feature.json",
+    "data/vv3_time_controls_feature.json",
+    "data/vv4_time_controls_feature.json",
+    "data/vv5_time_controls_feature.json",
+    # Fraternal Twins and Triplets (scripts/build_fraternal_twins_features.py): the companion and its rows.
+    "assets/fraternal_twins/VVFP Fraternal Twins.dll",
+    "data/vv1_fraternal_twins_feature.json",
+    "data/vv2_fraternal_twins_feature.json",
+    "data/vv3_fraternal_twins_feature.json",
+    "data/vv4_fraternal_twins_feature.json",
+    "data/vv5_fraternal_twins_feature.json",
+    # The Restored Pain Totem Keeps Its Lightning (scripts/build_vv5_totem_features.py).
+    "data/vv5_pain_totem_lightning_feature.json",
     # Custom Stuff (scripts/build_custom_stuff_features.py) and its window.
     "data/vv1_custom_stuff_feature.json",
     "data/vv2_custom_stuff_feature.json",

@@ -168,6 +168,7 @@
 #include "../shared/isolan_log_words.h"   /* "Replaced an Isolan ..." with Guardians of Isola (the owner, 2026-11-23) */
 #include "../shared/multiplier_choice.h"
 #include "../shared/heathen_evo.h"
+#include "../shared/later_heathens_quake.h"   /* the Earthquake converts a later Chief too (the owner, 2026-12-30) */
 #include "../shared/reachable_goal.h"
 #include "../shared/village_change_log.h"   /* "Couple ended" (the owner, 2026-12-06: everything is logged) */
 
@@ -3669,6 +3670,7 @@ void __stdcall VvfpStartup(int game, unsigned int shipped) {
         g_installed = 1;
         g_walk_installed = g_evo;
         g_looks_installed = looks;
+        lq_install();
     }
 }
 

@@ -1944,6 +1944,9 @@ of its own:
   eldest adult Heathen takes the role: for show until The Last Heathen (the
   role's skills, mask and title), the real role after it. Any sex after the
   first. A show Chief who joins your tribe becomes a real Retired Chief.
+- Once The Last Heathen and The Heathen Chief are both solved, the Earthquake
+  God Power works on every Heathen, a later Chief or Master too: 2 to 8 Faith
+  each time, and above 0 they join your tribe.
 - When the Heathen Doctor or the Heathen Mommy dies after their puzzle is
   solved, a new Heathen takes the place before The Last Heathen: a Heathen
   Master Doctor (purple mask) or a Heathen Master Parent (blue mask, with an
@@ -2168,6 +2171,50 @@ both go on with what they were doing. Only your drops change: children still
 race and hold jumping contests by themselves. A sick child you drop on is
 still sent for healing. Off by default and in Owner's Defaults. Needs no
 other patch. Not yet seen in a running game.
+
+TIME CONTROLS (ALL FIVE GAMES)
+
+Open the game's Options screen and click Time Controls, beside Done. The
+window shows the game's speed and has Pause, Resume, Slow, Normal, Fast, 5x
+and 10x. Slow, Normal, Fast and Pause are the game's own. 5x and 10x are
+exactly five and ten times Normal speed (Fast is twice Normal): everything
+the game times goes that much faster, from aging and pregnancy to crops,
+research and island events. Villagers walk and move at their usual pace.
+5x and 10x last until you pick another speed (here or on the Options
+screen), load a village or close the game. While the game is closed, your
+village goes on at Fast, never at 5x or 10x. Pausing only holds them.
+Food is eaten and villagers grow old faster too, so keep an eye on them.
+With Story / Cheat Upgrades ticked, the window also has Choose Time Skip
+Amount..., the same upgrade at the same price; Time Warp stays on the Tech
+screen. On by default and in Owner's Defaults. Needs no other patch.
+
+FRATERNAL TWINS AND TRIPLETS (ALL FIVE GAMES)
+
+In the original games twins and triplets are always identical: the same sex,
+looks, likes and dislikes. With this patch, half of the twin and triplet
+births are fraternal: a fraternal baby has its own sex, looks, likes and
+dislikes, rolled as for the first baby. Twins are 50% identical and 50%
+fraternal. Triplets are 50% all identical, 25% two identical and one
+different, and 25% all three different. Twins and triplets come as often as
+before. In A New Home a fraternal baby takes after its parents when
+Genetics is ticked; the Golden Child's own family keeps his look. Skin tones
+still follow the Twins and triplets sliders of Skin Tones. Exact copies (The
+Silver Mirror, the Crystal of Reflections, the amber vial) stay exact.
+Villagers already born never change. Off by default and in Select All; on in
+Owner's Defaults. Needs no other patch. Tried in running copies of A New Home
+and The Secret City only.
+
+THE TOTEMS (NEW BELIEVERS)
+
+Fix Vanilla Bugs (on by default): when the Rainbow Totem is finished, hold a
+villager over it and the game says that the villager sees it, as at the other
+totems (with Guardians of Isola Rewrite: "sees a beautiful totem"). Clicking
+the finished totem no longer says that 100% of it is done.
+
+The Restored Pain Totem Keeps Its Lightning: when the Pain Totem is finished,
+the lightning round it stays, for looks only. It shocks nobody and makes no
+sound. Off by default and in Owner's Defaults. Needs Guardians of Isola
+Rewrite (ticking it ticks that too).
 
 ALL CHILDREN COLLECT A DROPPED-ON ITEM (ALL FIVE GAMES)
 

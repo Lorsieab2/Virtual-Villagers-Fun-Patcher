@@ -1,0 +1,7 @@
+LIBRARY "VVFP Time Controls"
+EXPORTS
+    VvfpStartup=_VvfpStartup@8
+    VvfpTimeControlsInstalled=_VvfpTimeControlsInstalled@0
+    VvfpTimeControlsBoost=_VvfpTimeControlsBoost@0
+    VvfpTimeControlsSet=_VvfpTimeControlsSet@8
+    VvfpTimeControlsTick=_VvfpTimeControlsTick@8

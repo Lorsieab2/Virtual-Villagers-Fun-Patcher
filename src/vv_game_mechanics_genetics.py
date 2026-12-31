@@ -46,6 +46,7 @@ GENETICS = gm.GENETICS
 ORIGINS = "vv{}_enable_origins_exclusive_features"
 STORY = "vv{}_story_cheat_upgrades"
 GENETICS_PATCH = "vv1_genetics"
+FRATERNAL_PATCH = "vv{}_fraternal_twins"
 GREY_HAIR_PATCH = "vv1_grey_hair"
 # Change Appearance's head look (Auto, Young or Old), shipped with each game's Origins row ("VVFP Head Look.dll",
 # native/vvfp_head_look): the age compares it makes follow the look, by game (tests/test_head_look.py).
@@ -123,6 +124,16 @@ def _patch_lines(village: gm.Village) -> list[gm.Fact]:
             "instead. A boy stays within 0 to 18 (never the Golden Child's 19), a girl within 0 to 19. The "
             "father is the one Show Parents recorded at the conception; when it knows none, the mother's head "
             "alone. Twins and triplets share the first baby's head; bodies stay random."), gm.RUNNING))
+    if village.has(FRATERNAL_PATCH.format(g)):
+        # "VVFP Fraternal Twins.dll", in the copy routine, before the baby is named.
+        looks = ("any head and body of its sex" + (
+            " (the head from its parents, with the genetics above)" if village.has(GENETICS_PATCH) else "") if g == 1
+            else "its own head from the parents by the same rule, and any body")
+        out.append(gm.Fact(GENETICS, (
+            f"With the patcher's \"{gm.feature_name(FRATERNAL_PATCH.format(g))}\" (in this game): 1 birth of twins or "
+            "triplets in 2 is fraternal (triplets: 50% all identical, 25% two identical and one different, 25% all "
+            f"different). A fraternal baby gets its own sex (a boy or a girl, 1 chance in 2 each), {looks}, and its own likes and dislikes. The other "
+            "births stay identical, and so does every copy that is not a birth."), gm.RUNNING))
     if g == 1:
         # The pictures male_heads.png and female_heads.png (made at 0x43C0D4 and 0x43C099); the head draws read the
         # age only to size a child (0x437377, 0x437611, 0x4379A7, 0x438976).
