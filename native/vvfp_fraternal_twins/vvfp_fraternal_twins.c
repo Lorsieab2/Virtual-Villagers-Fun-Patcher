@@ -230,10 +230,12 @@ void __stdcall VvfpStartup(int game, unsigned int shipped) {
     static const unsigned char SAVE[] = { 0x9C, 0x60, 0x8D, 0x44, 0x24, 0x24, 0x56, 0x50 };
                                          /* pushfd; pushad; lea eax,[esp+0x24]; push esi; push eax */
     const ft_game *g;
-    unsigned char *page, *p;
+    static unsigned char *page;            /* kept when an install is refused: asked again, the same page */
+    static int sealed, refused;
+    unsigned char *p;
     vvfp_site_write w;
     (void)shipped;
-    if (g_installed || game < 1 || game > 5) {
+    if (g_installed || refused || game < 1 || game > 5) {
         return;
     }
     g = &GAMES[game];
@@ -244,31 +246,33 @@ void __stdcall VvfpStartup(int game, unsigned int shipped) {
     if (g->like_bound != 0 && (!bound_holds(g->like_bound, 40, 62) || !bound_holds(g->dislike_bound, 40, 62))) {
         return;
     }
-    page = vvfp_code_page_alloc(4096);
-    if (page == NULL) {
+    if (page == NULL && (page = vvfp_code_page_alloc(4096)) == NULL) {
         return;
     }
-    p = page;
-    memcpy(p, g->stock, g->length);
-    p += g->length;
-    memcpy(p, SAVE, sizeof SAVE);
-    p += sizeof SAVE;
-    *p++ = 0xE8;
-    p = put32(p, (unsigned int)((UINT_PTR)another_baby - ((UINT_PTR)p + 4u)));
-    *p++ = 0x83; *p++ = 0xC4; *p++ = 0x08;               /* add esp, 8 */
-    *p++ = 0x61; *p++ = 0x9D;                             /* popad; popfd */
-    *p++ = 0xE9;
-    p = put32(p, g->site + g->length - ((unsigned int)(UINT_PTR)p + 4u));
-    if (!vvfp_code_page_seal(page, 4096)) {
-        return;
+    if (!sealed) {
+        p = page;
+        memcpy(p, g->stock, g->length);
+        p += g->length;
+        memcpy(p, SAVE, sizeof SAVE);
+        p += sizeof SAVE;
+        *p++ = 0xE8;
+        p = put32(p, (unsigned int)((UINT_PTR)another_baby - ((UINT_PTR)p + 4u)));
+        *p++ = 0x83; *p++ = 0xC4; *p++ = 0x08;               /* add esp, 8 */
+        *p++ = 0x61; *p++ = 0x9D;                             /* popad; popfd */
+        *p++ = 0xE9;
+        p = put32(p, g->site + g->length - ((unsigned int)(UINT_PTR)p + 4u));
+        if (!vvfp_code_page_seal(page, 4096)) {
+            page = NULL;                 /* (it freed it) */
+            refused = 1;                 /* the game stays as it is for this run */
+            return;
+        }
+        sealed = 1;
     }
     g_game = g;
     g_number = game;
     vvfp_site_branch(&w, g->site, (int)g->length, g->stock, 0xE9, page);
     if (vvfp_install_sites(&w, 1)) {
         g_installed = 1;
-    } else {
-        VirtualFree(page, 0, MEM_RELEASE);
     }
 }
 
