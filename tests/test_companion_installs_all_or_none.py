@@ -501,6 +501,10 @@ CASES = [
     Case("Time Controls", "assets/time_controls/VVFP Time Controls.dll", (1, 2, 3, 4, 5),
          lambda g: [f"vv{g}_time_controls"],
          lambda m, g: (m.export("VvfpStartup", g, 0), m.export("VvfpTimeControlsInstalled"))[1]),
+    # Fraternal Twins and Triplets: the one spot of the twin copy routine.
+    Case("Fraternal Twins", "assets/fraternal_twins/VVFP Fraternal Twins.dll", (1, 2, 3, 4, 5),
+         lambda g: [f"vv{g}_fraternal_twins"],
+         lambda m, g: (m.export("VvfpStartup", g, 0), m.export("VvfpFraternalTwinsInstalled"))[1]),
     # Recharge God Powers (New Believers): the Tech screen's Back button allocation and its click handler's id test.
     Case("Recharge God Powers", "assets/recharge_god_powers/VVFP Recharge God Powers.dll", (5,),
          lambda g: [f"vv{g}_recharge_god_powers"],

@@ -2185,6 +2185,20 @@ With Story / Cheat Upgrades ticked, the window also has Choose Time Skip
 Amount..., the same upgrade at the same price; Time Warp stays on the Tech
 screen. On by default and in Owner's Defaults. Needs no other patch.
 
+FRATERNAL TWINS AND TRIPLETS (ALL FIVE GAMES)
+
+In the original games twins and triplets are always identical: the same sex,
+looks, likes and dislikes. With this patch, half of the twin and triplet
+births are fraternal: each baby has its own sex, looks, likes and dislikes,
+rolled as for the first baby. One roll decides for the whole birth, so
+triplets are all fraternal or all identical. Twins and triplets come as often
+as before. In A New Home a fraternal baby takes after its parents when
+Genetics is ticked; the Golden Child's own family keeps his look. Skin tones
+still follow the Twins and triplets sliders of Skin Tones. Exact copies (The
+Silver Mirror, the Crystal of Reflections, the amber vial) stay exact.
+Villagers already born never change. Off by default, on in Owner's Defaults.
+Needs no other patch. Not yet seen in a running game.
+
 THE TOTEMS (NEW BELIEVERS)
 
 Fix Vanilla Bugs (on by default): when the Rainbow Totem is finished, hold a

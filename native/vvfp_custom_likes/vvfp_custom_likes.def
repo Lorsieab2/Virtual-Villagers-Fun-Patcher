@@ -5,3 +5,4 @@ EXPORTS
     VvfpCustomLikeCount=_VvfpCustomLikeCount@0
     VvfpCustomLikeText=_VvfpCustomLikeText@20
     VvfpCustomLikesLook=_VvfpCustomLikesLook@0
+    VvfpCustomLikesPicked=_VvfpCustomLikesPicked@4

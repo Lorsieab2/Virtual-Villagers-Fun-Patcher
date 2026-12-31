@@ -232,6 +232,8 @@ class DefaultPatchSelectionTests(unittest.TestCase):
                   or p.endswith("_no_racing_or_jumping_contest")
                   # The Restored Pain Totem Keeps Its Lightning (the owner, 2026-12-30: "off by default").
                   or p == "vv5_pain_totem_lightning"
+                  # Fraternal Twins and Triplets (the owner, 2026-12-30: "default on in owner's defaults only").
+                  or p.endswith("_fraternal_twins")
                   # All Children Collect a Dropped-On Item (all five games; the owner, 2026-12-07: "default off
                   # except in owners defaults").
                   or p.endswith("_all_children_collect")})

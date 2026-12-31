@@ -22,6 +22,14 @@ dependency-first selection. API and command-line requests that omit a required
 prerequisite are rejected before any copied game folder or EXE is written.
 
 
+## What's new in v1.35.114
+
+**Fraternal twins and triplets in all five games.** The HD art is the same as v1.35.113's.
+
+- **Fraternal Twins and Triplets** (all five games, new; off by default, on in Owner's Defaults; the owner: "can you build an optional Fraternal Twins/Triplets patch that makes them possible?"): half of the twin and triplet births are now fraternal instead of identical. Each baby then has its own sex, looks, likes and dislikes. Twins and triplets come as often as before, and villagers already born never change.
+
+**Patch your games again** to get it.
+
 ## What's new in v1.35.113
 
 **Time Controls in all five games, and two totem changes in New Believers.** The HD art is the same as v1.35.112's.
@@ -1043,6 +1051,12 @@ after Start Over.
 
 - Patch ID: `vv1_birth_control`
 
+**Fraternal Twins and Triplets**
+
+In the original game twins and triplets are always identical. With this patch, **half of the twin and triplet births are fraternal**: each baby has its own sex (boy or girl, an even chance), any looks of its sex, as every baby in this game (with "Genetics" on, a head from its parents), and its own likes and dislikes. The other half stay identical. One roll decides for the whole birth, so triplets are all fraternal or all identical. How often twins and triplets are born is not changed. The Golden Child, and any baby of the Golden Child's own family, keep the Golden Child's look. Skin tones follow the "Twins and triplets" sliders of "Skin Tones". **Off by default; on in Owner's Defaults.** **Needs no other patch; works in every population mode.** Only babies born from now on; nobody already in the village changes. The companion is "VVFP Fraternal Twins.dll"; it never writes a file.
+
+- Patch ID: `vv1_fraternal_twins`
+
 **Time Controls**
 
 Adds a "Time Controls" button beside Done on the game's Options screen. It opens a window that shows the game's speed and has Pause, Resume, Slow, Normal, Fast, 5x and 10x. Slow, Normal, Fast and Pause are the game's own. **5x and 10x are exactly five and ten times Normal speed (Fast is twice Normal):** everything the game times goes that much faster, from aging and pregnancy to crops, research and island events. Villagers walk and move at their usual pace. **5x and 10x last until you pick another speed, load a village or close the game; while the game is closed, the village goes on at Fast, never at 5x or 10x.** Pausing only holds them. **With "Story / Cheat Upgrades" on, the window also has "Choose Time Skip Amount..."**, the same upgrade at the same price. **On by default and in Owner's Defaults; nothing changes until you use it.** **Needs no other patch; works in every population mode.** The companion is "VVFP Time Controls.dll"; it never writes a file.
@@ -1340,6 +1354,12 @@ Popups get scrollbars when their text does not fit: a popup is never taller or w
 
 - Patch ID: `vv2_birth_control`
 
+**Fraternal Twins and Triplets**
+
+In the original game twins and triplets are always identical. With this patch, **half of the twin and triplet births are fraternal**: each baby has its own sex (boy or girl, an even chance), its own head from its parents and any body, as the first baby gets them, and its own likes and dislikes. The other half stay identical. One roll decides for the whole birth, so triplets are all fraternal or all identical. How often twins and triplets are born is not changed. The copy The Silver Mirror makes stays exact. Skin tones follow the "Twins and triplets" sliders of "Skin Tones". **Off by default; on in Owner's Defaults.** **Needs no other patch; works in every population mode.** Only babies born from now on; nobody already in the village changes. The companion is "VVFP Fraternal Twins.dll"; it never writes a file.
+
+- Patch ID: `vv2_fraternal_twins`
+
 **Time Controls**
 
 Adds a "Time Controls" button beside Done on the game's Options screen. It opens a window that shows the game's speed and has Pause, Resume, Slow, Normal, Fast, 5x and 10x. Slow, Normal, Fast and Pause are the game's own. **5x and 10x are exactly five and ten times Normal speed (Fast is twice Normal):** everything the game times goes that much faster, from aging and pregnancy to crops, research and island events. Villagers walk and move at their usual pace. **5x and 10x last until you pick another speed, load a village or close the game; while the game is closed, the village goes on at Fast, never at 5x or 10x.** Pausing only holds them. **With "Story / Cheat Upgrades" on, the window also has "Choose Time Skip Amount..."**, the same upgrade at the same price. **On by default and in Owner's Defaults; nothing changes until you use it.** **Needs no other patch; works in every population mode.** The companion is "VVFP Time Controls.dll"; it never writes a file.
@@ -1594,6 +1614,12 @@ Popups get scrollbars when their text does not fit: a popup is never taller or w
 **While catching up (time away and Time Warp), a villager with Parenting ticked whose job choice is Children now tries for a baby on every such job turn, as often as any other job is done, instead of on only 6 job turns in 100. Children are never involved, and the partner search, the conception roll, the population limit and huts stay the game's own, so a try can still fail.** Requires BOTH parenting skill and the checked preference before a villager will initiate Embracing. The native chooser's score floor remains in force and the scanned candidate stays in the stock internal-age 360..999 range, but the 25% non-preference fallback is removed: a roll that admitted one unchecked villager in four is the reported leak. The initiating villager has no extra upper-age rejection. Birth Control owns only the five ordinary initiator checks; the native manual category-1 carrier gate, conception, pregnancy, and delivery remain separate, while automatic physical-capacity safety applies in every public mode.
 
 - Patch ID: `vv3_birth_control`
+
+**Fraternal Twins and Triplets**
+
+In the original game twins and triplets are always identical. With this patch, **half of the twin and triplet births are fraternal**: each baby has its own sex (boy or girl, an even chance), its own head from its parents and any body, as the first baby gets them, and its own likes and dislikes. The other half stay identical. One roll decides for the whole birth, so triplets are all fraternal or all identical. How often twins and triplets are born is not changed. The copies the Crystal of Reflections and the amber vial make stay exact. Skin tones follow the "Twins and triplets" sliders of "Skin Tones". **Off by default; on in Owner's Defaults.** **Needs no other patch; works in every population mode.** Only babies born from now on; nobody already in the village changes. The companion is "VVFP Fraternal Twins.dll"; it never writes a file.
+
+- Patch ID: `vv3_fraternal_twins`
 
 **Time Controls**
 
@@ -2090,6 +2116,12 @@ Every change an island event makes to a villager is written to a new log, the Is
 
 - Patch ID: `vv4_birth_control`
 
+**Fraternal Twins and Triplets**
+
+In the original game twins and triplets are always identical. With this patch, **half of the twin and triplet births are fraternal**: each baby has its own sex (boy or girl, an even chance), its own head from its parents and any body, as the first baby gets them, and its own likes and dislikes. The other half stay identical. One roll decides for the whole birth, so triplets are all fraternal or all identical. How often twins and triplets are born is not changed. Skin tones follow the "Twins and triplets" sliders of "Skin Tones". **Off by default; on in Owner's Defaults.** **Needs no other patch; works in every population mode.** Only babies born from now on; nobody already in the village changes. The companion is "VVFP Fraternal Twins.dll"; it never writes a file.
+
+- Patch ID: `vv4_fraternal_twins`
+
 **Time Controls**
 
 Adds a "Time Controls" button beside Done on the game's Options screen. It opens a window that shows the game's speed and has Pause, Resume, Slow, Normal, Fast, 5x and 10x. Slow, Normal, Fast and Pause are the game's own. **5x and 10x are exactly five and ten times Normal speed (Fast is twice Normal):** everything the game times goes that much faster, from aging and pregnancy to crops, research and island events. Villagers walk and move at their usual pace. **5x and 10x last until you pick another speed, load a village or close the game; while the game is closed, the village goes on at Fast, never at 5x or 10x.** Pausing only holds them. **With "Story / Cheat Upgrades" on, the window also has "Choose Time Skip Amount..."**, the same upgrade at the same price. **On by default and in Owner's Defaults; nothing changes until you use it.** **Needs no other patch; works in every population mode.** The companion is "VVFP Time Controls.dll"; it never writes a file.
@@ -2494,6 +2526,12 @@ Every change an island event makes to a villager is written to a new log, the Is
 **While catching up (time away and Time Warp), a believer with Parenting ticked whose job choice is Children now tries for a baby on every such job turn, as often as any other job is done, instead of on only 6 job turns in 100. Children are never involved, and the partner search, the conception roll, the population limit and huts stay the game's own, so a try can still fail.** That is all this patch changes: who may pair, the Parenting preference and live play are New Believers' own, as before. On by default.
 
 - Patch ID: `vv5_birth_control`
+
+**Fraternal Twins and Triplets**
+
+In the original game twins and triplets are always identical. With this patch, **half of the twin and triplet births are fraternal**: each baby has its own sex (boy or girl, an even chance), its own head from its parents and any body, as the first baby gets them, and its own likes and dislikes. The other half stay identical. One roll decides for the whole birth, so triplets are all fraternal or all identical. How often twins and triplets are born is not changed. Skin tones follow the "Twins and triplets" sliders of "Skin Tones". **Off by default; on in Owner's Defaults.** **Needs no other patch; works in every population mode.** Only babies born from now on; nobody already in the village changes. The companion is "VVFP Fraternal Twins.dll"; it never writes a file.
+
+- Patch ID: `vv5_fraternal_twins`
 
 **Time Controls**
 

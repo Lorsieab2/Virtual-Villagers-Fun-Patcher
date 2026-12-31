@@ -1,0 +1,37 @@
+{
+  "id": "vv1_fraternal_twins",
+  "enabled": true,
+  "catalog_enabled": true,
+  "catalog_hidden": false,
+  "game_id": "vv1",
+  "name": "Fraternal Twins and Triplets",
+  "description": "In the original game twins and triplets are always identical. With this patch, **half of the twin and triplet births are fraternal**: each baby has its own sex (boy or girl, an even chance), any looks of its sex, as every baby in this game (with \"Genetics\" on, a head from its parents), and its own likes and dislikes. The other half stay identical. One roll decides for the whole birth, so triplets are all fraternal or all identical. How often twins and triplets are born is not changed. The Golden Child, and any baby of the Golden Child's own family, keep the Golden Child's look. Skin tones follow the \"Twins and triplets\" sliders of \"Skin Tones\". **Off by default; on in Owner's Defaults.** **Needs no other patch; works in every population mode.** Only babies born from now on; nobody already in the village changes. The companion is \"VVFP Fraternal Twins.dll\"; it never writes a file.",
+  "output_tag": "Fraternal Twins",
+  "dependencies": [],
+  "behavior_changes": [
+    "The routine that copies the first baby into a second or third one (0x43C840), when the delivery calls it (returning to 0x42F026 or 0x42F072): once for the birth, rand(100) < 50 makes it fraternal.",
+    "Each second or third baby of a fraternal birth is then given, before it is named: sex, an even chance; the head is any of its sex's (or, with \"VVFP VV1 Genetics.dll\", the parents' rule); any body the game's own creator gives; likes and dislikes rolled as for a first baby (a Custom Stuff word may take a place). All with the game's own rand."
+  ],
+  "explicit_non_changes": [
+    "No executable byte is patched: the companion writes its one site at run time, only after verifying its stock bytes.",
+    "No villager is created or removed, and the number and chance of twins and triplets stay the game's. Every delivery is covered: during play, in the catch-up when a village is loaded, after a time skip, and pregnancies an island event gave.",
+    "Copies that are not births (a Custom Island Event's copy of a villager) stay exact.",
+    "The baby's parents, family, age and skills stay the game's copy; its name is chosen afterwards by the game's own code, so it fits its sex. Villagers born before the patch are never touched."
+  ],
+  "companion_files": [
+    {
+      "source": "assets/fraternal_twins/VVFP Fraternal Twins.dll",
+      "destination": "VVFP Fraternal Twins.dll",
+      "sha256": "D456621EBCE562D7C91FD4C077143EB42ED5606B744FB3030111E2E170631D43"
+    }
+  ],
+  "patches": [],
+  "runtime_detours": [
+    {
+      "va": "0x43CA17",
+      "stock_bytes": "8B5424108D4C2414",
+      "routine": "the copy routine 0x43C840 (twins and triplets), after everything is copied and before the baby is named: `jmp` the companion, which runs the same instructions and goes back",
+      "installed_by": "VVFP Fraternal Twins.dll, VvfpStartup (started by VVFP More Companions.dll, fourth word)"
+    }
+  ]
+}

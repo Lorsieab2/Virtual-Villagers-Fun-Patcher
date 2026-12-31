@@ -421,6 +421,13 @@ FILES = [
     "data/vv3_time_controls_feature.json",
     "data/vv4_time_controls_feature.json",
     "data/vv5_time_controls_feature.json",
+    # Fraternal Twins and Triplets (scripts/build_fraternal_twins_features.py): the companion and its rows.
+    "assets/fraternal_twins/VVFP Fraternal Twins.dll",
+    "data/vv1_fraternal_twins_feature.json",
+    "data/vv2_fraternal_twins_feature.json",
+    "data/vv3_fraternal_twins_feature.json",
+    "data/vv4_fraternal_twins_feature.json",
+    "data/vv5_fraternal_twins_feature.json",
     # The Restored Pain Totem Keeps Its Lightning (scripts/build_vv5_totem_features.py).
     "data/vv5_pain_totem_lightning_feature.json",
     # Custom Stuff (scripts/build_custom_stuff_features.py) and its window.

@@ -970,6 +970,14 @@ int __stdcall VvfpCustomLikeText(const void *record, int dislike, int word, char
     return 1;
 }
 
+/* A villager whose likes and dislikes were just rolled by another companion ("VVFP Fraternal Twins.dll": a fraternal
+   twin or triplet): as after the creator's own rolls. */
+void __stdcall VvfpCustomLikesPicked(unsigned char *record) {
+    if (g_installed) {
+        cl_picked_safely(record);
+    }
+}
+
 int __stdcall VvfpCustomLikesInstalled(void) {
     return g_installed;
 }

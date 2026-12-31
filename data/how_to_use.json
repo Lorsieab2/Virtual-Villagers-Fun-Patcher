@@ -1232,6 +1232,16 @@
       ]
     },
     {
+      "ids": ["vv1_fraternal_twins", "vv2_fraternal_twins", "vv3_fraternal_twins", "vv4_fraternal_twins", "vv5_fraternal_twins"],
+      "guide": [
+        "Nothing to click: tick the patch, and half of all twin and triplet births are fraternal instead of identical.",
+        "Fraternal babies can be boys and girls, and each has its own looks, likes and dislikes. One roll decides for the whole birth.",
+        "Twins and triplets come as often as before. Villagers already born never change.",
+        "Skin tones still follow the Twins and triplets sliders of Skin Tones.",
+        "Off by default; on in Owner's Defaults."
+      ]
+    },
+    {
       "ids": ["vv1_time_controls", "vv2_time_controls", "vv3_time_controls", "vv4_time_controls", "vv5_time_controls"],
       "guide": [
         "On by default and in Owner's Defaults. On the game's Options screen, click Time Controls (beside Done).",
@@ -1777,7 +1787,7 @@
         "Shrine to the Ancestors, Heathen Masks on the Shrine to the Ancestors, Masks on the Mausoleum's Graves, both Fog of Doom patches,",
         "Practicing Devotion Builds Faith and Divine Energy, Esteemed Elders in Every Game, the three Heathen aging patches, Revive Buried/Disappeared Villagers,",
         "Max Divine Energy Continues to Increase, Adjustable Max Divine Energy, the AI 4K Filter, Skin Tones, No Racing or Jumping Contest,",
-        "The Restored Pain Totem Keeps Its Lightning, All Children Collect a Dropped-On Item."
+        "The Restored Pain Totem Keeps Its Lightning, Fraternal Twins and Triplets, All Children Collect a Dropped-On Item."
       ]
     },
     "owners_defaults": {

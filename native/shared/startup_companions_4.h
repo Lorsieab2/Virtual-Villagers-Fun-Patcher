@@ -14,6 +14,9 @@ static const char *const VVFP_STARTUP_COMPANIONS_4[] = {
     /* Time Controls (all five games; the owner, 2026-12-30): the Options screen's button and the 5x and 10x clock.
        Bit 2. */
     "VVFP Time Controls.dll",
+    /* Fraternal Twins and Triplets (all five games; the owner, 2026-12-30): half the multiple births are fraternal.
+       Bit 3. */
+    "VVFP Fraternal Twins.dll",
     /* APPEND ONLY (see above). */
 };
 #define VVFP_STARTUP_COMPANION_COUNT_4 \

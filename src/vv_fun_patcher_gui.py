@@ -687,6 +687,8 @@ NO_RACING_IDS = ["vv%d_no_racing_or_jumping_contest" % game for game in (4, 5)]
 # The Restored Pain Totem Keeps Its Lightning (New Believers; the owner, 2026-12-30: "optional patch, cosmetic-only, off
 # by default").
 PAIN_TOTEM_ID = "vv5_pain_totem_lightning"
+# Fraternal Twins and Triplets (all five games; the owner, 2026-12-30: "default on in owner's defaults only").
+FRATERNAL_TWINS_IDS = ["vv%d_fraternal_twins" % game for game in range(1, 6)]
 # What Owner's Defaults sets both sliders to (the owner, 2026-11-07: "set the sliders to 2x").
 OWNERS_DEFAULT_SLIDER = 2
 
@@ -866,6 +868,8 @@ DEFAULT_OFF_FUN_PATCH_IDS = frozenset(
     + NO_RACING_IDS
     # The Restored Pain Totem Keeps Its Lightning (the owner, 2026-12-30: "off by default"): the same.
     + [PAIN_TOTEM_ID]
+    # Fraternal Twins and Triplets (the owner, 2026-12-30): off here, on in Owner's Defaults.
+    + FRATERNAL_TWINS_IDS
     # Respecting the Legacy of Isola (New Believers): off by default, on in
     # Owner's Defaults and Select All (it ticks its five pieces there too).
     + [LEGACY_OF_ISOLA_FUN_PATCH_ID]

@@ -52,7 +52,8 @@ OTHERS = {
         ROOT / "assets" / "empty_sources" / "VVFP VV4 Empty Sources.dll",
         ROOT / "assets" / "founder_x_buttons" / "VVFP Founder X Buttons.dll",
         ROOT / "assets" / "no_racing" / "VVFP No Racing.dll",
-        ROOT / "assets" / "time_controls" / "VVFP Time Controls.dll"),
+        ROOT / "assets" / "time_controls" / "VVFP Time Controls.dll",
+        ROOT / "assets" / "fraternal_twins" / "VVFP Fraternal Twins.dll"),
     5: (ROOT / "assets" / "devotion_faith" / "VVFP Devotion Faith.dll",
         ROOT / "assets" / "heathen_aging" / "VVFP Heathen Aging.dll",
         ROOT / "assets" / "founder_x_buttons" / "VVFP Founder X Buttons.dll",
@@ -63,7 +64,8 @@ OTHERS = {
         ROOT / "assets" / "all_children_collect" / "VVFP All Children Collect.dll",
         ROOT / "assets" / "recharge_god_powers" / "VVFP Recharge God Powers.dll",
         ROOT / "assets" / "statue_polishing" / "VVFP Statue Polishing.dll",
-        ROOT / "assets" / "time_controls" / "VVFP Time Controls.dll"),
+        ROOT / "assets" / "time_controls" / "VVFP Time Controls.dll",
+        ROOT / "assets" / "fraternal_twins" / "VVFP Fraternal Twins.dll"),
 }
 LOADS = {0xB8, 0xB9, 0xBA, 0xBB, 0xBD, 0xBE, 0xBF, 0x68}   # mov r32, imm32 (not esp) / push imm32
 

@@ -75,7 +75,11 @@ was given.
 - **Evidence:** The owner's rule. The litter sizes seen in the VV3 log (88
   singletons and 8 twin pregnancies in 96 conceptions) fit the 1 to 3 babies a
   litter can have (#434).
-- **Exceptions:** None for the shared fields. Code that de-duplicates
+- **Exceptions:** With the optional "Fraternal Twins and Triplets" patch
+  (v1.35.114, the owner, 2026-12-30), half of these births are fraternal: the
+  babies share only their parents and age, and each has its own sex, head,
+  body, likes and dislikes. A litter is still the records written together,
+  never the records that look alike. Code that de-duplicates
   "identical records written together" would delete real children, and is a
   defect.
 - **Status:** non-bug.

@@ -32,7 +32,7 @@
     {
       "source": "assets/custom_likes/VVFP Custom Likes.dll",
       "destination": "VVFP Custom Likes.dll",
-      "sha256": "452B7ABFC22F6E6B95E8EF5FE80212217810C69816DAE548F6FB903518E0764C"
+      "sha256": "BB448487EBC76A95694F238C4682CD871192FFFBA4E58DF173326AE2509DD20C"
     }
   ],
   "patches": [],
