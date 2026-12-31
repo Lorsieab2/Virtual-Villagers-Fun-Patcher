@@ -89,16 +89,16 @@ SITES = (
 QUAKE_SITES = (
     (0x41F76B, "8B86FC1C0000",
      "the Earthquake God Power 0x41F6E0's role read `mov eax, [esi+0x1CFC]`, before it skips the roles 12 to 17: once "
-     "The Last Heathen (puzzle 25) and The Heathen Chief (16) are both solved, 0 for a living Heathen, so none is "
+     "The Last Heathen (puzzle 25) is solved, 0 for a living Heathen, so none is "
      "skipped; the role as it is otherwise; goes on at 0x41F771. Written on its own, after the other sites"),
 )
 QUAKE_CHANGES = [
-    "The Earthquake God Power (0x41F6E0), once The Last Heathen (puzzle 25) and The Heathen Chief (16) are both solved, "
+    "The Earthquake God Power (0x41F6E0), once The Last Heathen (puzzle 25) is solved, "
     "no longer skips a Heathen in one of the roles 12 to 17 (0x41F76B): a later Heathen Chief or Master, or a Retired "
     "Chief who went back to the Heathens, gets the game's own +2 to +8 Faith and joins the tribe above 0 like any "
     "Heathen (the owner, 2026-12-30). Before that, and for the tribe's Retired Chief, the skip is the game's.",
 ]
-QUAKE_WORDS = ("Once The Last Heathen and The Heathen Chief are both solved, **the Earthquake God Power works on every "
+QUAKE_WORDS = ("Once The Last Heathen is solved, **the Earthquake God Power works on every "
                "Heathen, a later Chief or Master too** (the original game always skips those roles). ")
 
 NOT_SEEN = ("**Not yet seen in a running game** (checked by emulation of the stock executable).")

@@ -1167,7 +1167,7 @@
         "From Faith -10 up they will not listen: only the Earthquake God Power raises their Faith further.",
         "The first time that happens in a village, a popup says so (once per village; Start Over resets it; needs Story / Cheat Upgrades).",
         "Natural fog and other weather do nothing. Blue-masked Heathens are unchanged (they already listen).",
-        "Once The Last Heathen and The Heathen Chief are both solved, every Heathen listens in the Fog, whatever their mask or Faith: later Chiefs and Masters too.",
+        "Once The Last Heathen is solved, every Heathen listens in the Fog, whatever their mask or Faith: later Chiefs and Masters too.",
         "Until then, the Chief, purple-masked Heathens and the Heathen Mommy never listen this way. Seen working in a running game (v1.35.97), except this last rule for all Heathens."
       ]
     },
@@ -1175,7 +1175,7 @@
       "ids": ["vv5_fog_of_doom_no_restrictions"],
       "guide": [
         "Off by default; on in Owner's Defaults; Select All does not tick it. Needs Fog of Doom Lets Red and Orange Heathens Listen (ticked with it).",
-        "The Chief and purple-masked Heathens listen only once The Last Heathen and The Heathen Chief are both solved.",
+        "The Chief and purple-masked Heathens listen only once The Last Heathen is solved.",
         "In the Fog of Doom, orange- and red-masked Heathens listen whatever their Faith: no Earthquake is needed.",
         "Natural fog still does nothing. Seen working in a running game (the owner's hand test, v1.35.97)."
       ]
@@ -1346,7 +1346,7 @@
         "Babies: with a tribe size, 1 or 2 every 4 to 8 village hours at 1x (Heathen Tribe Births), also after The Last Heathen.",
         "New Heathens arrive (New Heathen Arrivals; none unless set): with a tribe size, 3 to 5 every 6 to 8 village hours at 1x; none after The Last Heathen by default.",
         "A new Chief or Master follows a dead one after the puzzle. Elders retire to the encampment; a younger one takes the role (never the Chief's).",
-        "Once The Last Heathen and The Heathen Chief are both solved, Earthquakes work on every Heathen, later Chiefs too.",
+        "Once The Last Heathen is solved, Earthquakes work on every Heathen, later Chiefs too.",
         "Heathens fall sick and Heathen doctors heal them (never fatal; never in People Cured). A grown camp child is replaced at once (the Rascal too).",
         "Heathens spend 25% of their time out doing villagers' jobs, mostly their best skill's, where restored; looks only. Same aging rate.",
         "Repair Saves & Logs offers 5 to 10 more Heathens when the tribe is 20 or more below its size.",

@@ -42,16 +42,16 @@
    is active."  The row ships no code: its one file, FL_NO_LIMIT_FLAG in the patcher's folder, read once at the
    start, drops the Faith condition.  The Fog of Doom is still needed; natural fog still never counts.
 
-   AFTER THE PUZZLES.  The owner (2026-12-31): "can the fog of doom be able to convert all heathens through talking
-   once the last heathen is completed?"  Once The Last Heathen (puzzle 25) and The Heathen Chief (16) are both solved
+   AFTER THE LAST HEATHEN.  The owner (2026-12-31): "can the fog of doom be able to convert all heathens through talking
+   once the last heathen is completed?"  Once The Last Heathen (puzzle 25) is solved
    -- the Earthquake's rule, native/shared/later_heathens_quake.h -- every Heathen is an ordinary one to this
    companion, whoever they are: in the Fog of Doom any mask listens, whatever the Faith and the role (the Faith limit
    and its notice are over), and the sermon's end no longer refuses the roles 13 to 16 (0x468DDC reads the role as 0
    while the thick fog is there).  A Heathen Chief or Master at that point is one the patcher gave the camp again
-   ("VVFP Heathen Aging.dll") or a Retired Chief who went back; no puzzle needs them.  The role itself is not
+   ("VVFP Heathen Aging.dll") or a Retired Chief who went back.  The role itself is not
    written; the wait, the Devotion check, the Faith and the conversion are the game's.  The Heathen Doctor (12: a
-   drop on him cures) and Mommy (17: she hides her child) cannot be there: The Last Heathen is solved only when no
-   Heathen is left, and the patcher's later Master Doctor and Master Parent are ordinary Heathens (role 0).  Without the thick fog, and before both puzzles are solved, the stock refusal.
+   drop on him cures) and Mommy (17: she hides her child) keep their own drops: The Last Heathen is solved only when no
+   Heathen is left, so one is there only if their own puzzle never was; the patcher's later Master Doctor and Master Parent are ordinary Heathens (role 0).  Without the thick fog, and before The Last Heathen is solved, the stock refusal.
 
    HOW.  Both sites are spliced at run time, all or none, after their stock bytes are checked (native/shared/install_sites.h); no
    executable byte is patched.  The splice saves every register and flag around the decision, made under
@@ -93,8 +93,8 @@
 #define FL_FAITH_BELOW (-10)            /* the owner: "only when the heathen's faith is lower than -10" */
 /* The record's role (+0x1CFC): 12 the Heathen Doctor and 14-16 the three Masters (purple masks), 13 the Chief, 17 the
    Heathen Mommy.  The owner (2026-11-20): these are puzzle Heathens and never listen this way, with or without No
-   Restrictions -- never let through here (the stock sermon end 0x468DA0 refuses roles 12-17 too) until both puzzles
-   are solved (AFTER THE PUZZLES). */
+   Restrictions -- never let through here (the stock sermon end 0x468DA0 refuses roles 12-17 too) until The Last
+   Heathen is solved (AFTER THE LAST HEATHEN). */
 #define FL_ROLE 0x1CFC
 #define FL_ROLE_FIRST_SPECIAL 12
 #define FL_ROLE_LAST_SPECIAL 17
@@ -105,7 +105,6 @@
 #define FL_PROGRESS 0x51E008u           /* + 8n: puzzle n's progress; 0x51DF30 + 4n: what it needs (0x43AE80) */
 #define FL_NEEDED 0x51DF30u
 #define FL_LAST_HEATHEN 25u
-#define FL_HEATHEN_CHIEF 16u
 #define FL_NO_LIMIT_FLAG "VVFP Fog Listening No Restrictions.txt"
 
 static const unsigned char SITE_STOCK[24] = {
@@ -272,19 +271,15 @@ void __stdcall VvfpFogNoticeVillageReset(int game) {
     }
 }
 
-static int fl_puzzle_solved(unsigned int puzzle) {
-    return *(const volatile int *)(UINT_PTR)(FL_PROGRESS + 8u * puzzle)
-        >= *(const volatile int *)(UINT_PTR)(FL_NEEDED + 4u * puzzle);
-}
-
-/* The Last Heathen and The Heathen Chief are both solved: no Heathen is a puzzle's any more. */
-static int fl_puzzles_over(void) {
-    return fl_puzzle_solved(FL_LAST_HEATHEN) && fl_puzzle_solved(FL_HEATHEN_CHIEF);
+/* The Last Heathen is solved: every Heathen may be won over. */
+static int fl_last_heathen_solved(void) {
+    return *(const volatile int *)(UINT_PTR)(FL_PROGRESS + 8u * FL_LAST_HEATHEN)
+        >= *(const volatile int *)(UINT_PTR)(FL_NEEDED + 4u * FL_LAST_HEATHEN);
 }
 
 /* 1 when a believer dropped on this orange- or red-masked Heathen starts the stock listening. */
 static int fl_may_listen(const unsigned char *heathen) {
-    int role = *(const int *)(heathen + FL_ROLE), over = fl_puzzles_over();
+    int role = *(const int *)(heathen + FL_ROLE), over = fl_last_heathen_solved();
     if (!over && role >= FL_ROLE_FIRST_SPECIAL && role <= FL_ROLE_LAST_SPECIAL) {
         return 0;                       /* a puzzle Heathen (purple mask, the Chief, the Mommy): the stock refusal */
     }
@@ -335,11 +330,11 @@ __declspec(naked) static void fl_stub(void) {
 }
 
 /* The role the sermon's end reads for this Heathen (it runs for Heathens only, 0x468DD0): 0, an ordinary one, for a
-   later Chief or Master in the thick fog once both puzzles are solved; else the real one. */
+   later Chief or Master in the thick fog once The Last Heathen is solved; else the real one. */
 static int __stdcall fl_sermon_role(const unsigned char *heathen) {
     int role = *(const int *)(heathen + FL_ROLE);
     __try {
-        if (role >= FL_ROLE_CHIEF && role <= FL_ROLE_LAST_MASTER && fl_puzzles_over()
+        if (role >= FL_ROLE_CHIEF && role <= FL_ROLE_LAST_MASTER && fl_last_heathen_solved()
             && ((fl_fog_fn)FL_FOG_TEST)((void *)FL_WEATHER)) {
             role = 0;
         }

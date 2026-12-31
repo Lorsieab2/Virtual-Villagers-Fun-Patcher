@@ -31,11 +31,11 @@ SITE = (0x443D4D, "389EED1C00000F85D4020000389EEE1C00000F85C8020000",
         "byte [esi+0x1CED], bl / jne 0x44402D / cmp byte [esi+0x1CEE], bl / jne 0x44402D`. A Heathen in neither mask "
         "goes on at 0x443D65 as before; one in the orange or red mask goes on at 0x443D65 (the stock listening path) "
         "when the game's thick-fog test 0x476260 on the weather 0x710948 answers yes and the Heathen's Faith "
-        "(+0x1CF0) is below -10, else at 0x44402D (the stock end of the drop). Once puzzles 25 and 16 are both solved, "
+        "(+0x1CF0) is below -10, else at 0x44402D (the stock end of the drop). Once The Last Heathen (25) is solved, "
         "whatever the Faith and the role")
 ROLE_SITE = (0x468DDC, "8B86FC1C0000",
              "the sermon's end 0x468DA0's role read (`mov eax, [esi+0x1CFC]`; roles 12-17 refuse after it): a Heathen in "
-             "role 13 to 16 reads as 0 once The Last Heathen (25) and The Heathen Chief (16) are both solved, while the "
+             "role 13 to 16 reads as 0 once The Last Heathen (25) is solved, while the "
              "thick-fog test 0x476260 answers yes; every other time the real role")
 
 
@@ -56,7 +56,7 @@ def description() -> str:
         "island event is showing or on its way.** A Heathen joins the tribe the normal "
         "game's way, when their Faith rises above 0. **Only the Fog of Doom God Power counts: natural fog, a "
         "Tempest and every other weather do nothing.** Blue-masked Heathens are unchanged (they already listen in "
-        "the normal game). **Once The Last Heathen and The Heathen Chief are both solved, every Heathen listens in the Fog of Doom, whatever "
+        "the normal game). **Once The Last Heathen is solved, every Heathen listens in the Fog of Doom, whatever "
         "their mask or Faith: later Heathen Chiefs and Masters too.** Until then the Chief, "
         "purple-masked Heathens and the Heathen Mommy are puzzle Heathens and never listen this way. **Works the same with every other patch and in every "
         "population mode.** **Seen working in a running game** (the owner's hand test, v1.35.97). "
@@ -88,8 +88,8 @@ def row(dll_sha: str) -> dict:
             "(+0x1CF4) refuses, the preacher's Devotion check 0x46B270(5); on success the Heathen's action 0x29 "
             "(\"Listening\"), the wait set, Faith +3 (+1 at Devotion 50, +1 more at 88) through 0x468020, and the "
             "Faith setter 0x467F90's own conversion 0x4668B0 above 0.",
-            "Once The Last Heathen (puzzle 25: 0x51E0D0 against 0x51DF94) and The Heathen Chief (16: 0x51E088 against "
-            "0x51DF70) are both solved: in the thick fog the mask test lets every orange or red Heathen listen, whatever "
+            "Once The Last Heathen (puzzle 25: 0x51E0D0 against 0x51DF94) "
+            "is solved: in the thick fog the mask test lets every orange or red Heathen listen, whatever "
             "their Faith and role (so no notice any more), and the sermon's end reads the roles 13-16 as 0 (0x468DDC), so "
             "a later Heathen Chief or Master listens as any Heathen does. The role itself is not written. The "
             "fog must still be there when the sermon ends.",
@@ -154,7 +154,7 @@ def free_description() -> str:
         f"**Needs \"{NAME}\": ticking this patch ticks it too, and unticking that one unticks this one.** "
         + FREE_OWNER_TEXT + " (\"Yellow\" is the game's orange mask.) Natural fog and every other weather still do "
         "nothing; the listening, the Faith it gives and the conversion are the normal game's, as for a blue-masked "
-        "Heathen. **Once The Last Heathen and The Heathen Chief are both solved, every Heathen listens in the Fog of Doom, whatever "
+        "Heathen. **Once The Last Heathen is solved, every Heathen listens in the Fog of Doom, whatever "
         "their mask or Faith: later Heathen Chiefs and Masters too.** Until then the Chief, "
         "purple-masked Heathens and the Heathen Mommy are puzzle Heathens and never listen this way. **Off by default; on in Owner's Defaults; off in Select All.** **Seen working in a running game** (the owner's "
         f"hand test, v1.35.97). The patch adds one small file, \"{FREE_FLAG}\", to the patcher's folder, which tells "

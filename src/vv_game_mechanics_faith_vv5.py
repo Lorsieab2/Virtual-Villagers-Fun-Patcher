@@ -510,7 +510,7 @@ def lines(village: gm.Village) -> list[gm.Fact]:
     # The Earthquake's role read 0x41F76B (native/shared/later_heathens_quake.h), in both companions.
     quakes = [p for p in (EVOLUTION, FORMER_AGE, KEEP_MASKS) if village.has(p)]
     if quakes:
-        add(f"With \"{gm.feature_name(quakes[0])}\" (in this game), once The Last Heathen and The Heathen Chief are both "
+        add(f"With \"{gm.feature_name(quakes[0])}\" (in this game), once The Last Heathen is "
             "solved, the Earthquake reaches every Heathen, a later Heathen Chief or Master too: +2 to +8 Faith, and "
             "above 0 they join. The Retired Chief is still skipped.", sub=True)
     if evolution is not False:
@@ -545,9 +545,9 @@ def lines(village: gm.Village) -> list[gm.Fact]:
             "with the same Faith; from -10 up only the Earthquake God Power raises their Faith, and the first such "
             "drop in a village says so in a popup (with Story / Cheat Upgrades), once per village (Start Over resets "
             "it). Natural fog and "
-            "other weather never count. Until The Last Heathen and The Heathen Chief are both solved, the Chief, "
-            "purple-masked Heathens and the Heathen Mommy are puzzle Heathens and never listen this way. Once both are "
-            "solved, every Heathen listens in the Fog of Doom, whatever their mask, role or Faith (the fog must still "
+            "other weather never count. Until The Last Heathen is solved, the Chief, "
+            "purple-masked Heathens and the Heathen Mommy are puzzle Heathens and never listen this way. Once it "
+            "is solved, every Heathen listens in the Fog of Doom, whatever their mask, role or Faith (the fog must still "
             "be there when the sermon ends).", sub=True)
         if free is not False:
             add(f"With \"{gm.feature_name(FOG_NO_LIMIT)}\" ({'in this game' if free else UNTOLD}) as well: in the "

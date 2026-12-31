@@ -11,7 +11,7 @@
     "vv5_enable_origins_exclusive_features"
   ],
   "behavior_changes": [
-    "The Earthquake God Power (0x41F6E0), once The Last Heathen (puzzle 25) and The Heathen Chief (16) are both solved, no longer skips a Heathen in one of the roles 12 to 17 (0x41F76B): a later Heathen Chief or Master, or a Retired Chief who went back to the Heathens, gets the game's own +2 to +8 Faith and joins the tribe above 0 like any Heathen (the owner, 2026-12-30). Before that, and for the tribe's Retired Chief, the skip is the game's.",
+    "The Earthquake God Power (0x41F6E0), once The Last Heathen (puzzle 25) is solved, no longer skips a Heathen in one of the roles 12 to 17 (0x41F76B): a later Heathen Chief or Master, or a Retired Chief who went back to the Heathens, gets the game's own +2 to +8 Faith and joins the tribe above 0 like any Heathen (the owner, 2026-12-30). Before that, and for the tribe's Retired Chief, the skip is the game's.",
     "When a Heathen joins the tribe through the conversion 0x4668B0 (SetFaith 0x467F90 above 0: preaching, Spreading the Word, a God Power's Faith, the puzzle rewards, island events; the Custom Island Event's \"Becomes a believer\") or The Defector's direct faction setter call 0x41699F, the mask the game draws on them (0x4728C6, native/shared/former_heathens.h vv_former_kind_of: purple for roles 12 and 14-16, the Chief's for role 13, else orange +0x1CED, red +0x1CEE or blue) is written into their nibble of the Origins companion's mask table (1 Blue, 2 Orange, 3 Red, 4 Purple, 5 the Tribal Chief's; 0x7B1D20, or 0x7F1400 with 256 Villagers), the store Change Appearance keeps a believer's mask in, while the record is still a Heathen; then the Origins companion's WriteMaskSidecar writes its Village Masks file.",
     "The Origins render (the mask table at 0x472481) then draws that mask on the believer; Change Appearance shows it as the villager's mask, and changing it or choosing No Mask works as for any other mask.",
     "The Original Look companion is told (VvfpOriginalLookConverted): the original it kept while they were a Heathen, with no mask, takes the mask they wore, so Reset to original gives it back; an original kept while they were a believer (one who left for the Heathens and came back) or one with a mask of its own stays. With no original kept yet, its first sight records them with the kept mask.",
@@ -34,7 +34,7 @@
     {
       "source": "assets/heathens_keep_masks/VVFP Heathens Keep Masks.dll",
       "destination": "VVFP Heathens Keep Masks.dll",
-      "sha256": "5CDBA5BA3693453D1C424680913524FD12833745F3FE0B76FCB3D61C8EDBD453"
+      "sha256": "CA91438EFF182285E15D99EBD1181E88CFE43E6322C90B6DB9F3630D27F62220"
     }
   ],
   "patches": [],
@@ -120,7 +120,7 @@
       "va": "0x41F76B",
       "stock_bytes": "8B86FC1C0000",
       "written_bytes": "E9XXXXXXXX90",
-      "routine": "the Earthquake God Power 0x41F6E0's role read `mov eax, [esi+0x1CFC]`, before it skips the roles 12 to 17: once The Last Heathen (puzzle 25) and The Heathen Chief (16) are both solved, 0 for a living Heathen, so none is skipped; the role as it is otherwise; goes on at 0x41F771. Written on its own, after the other sites",
+      "routine": "the Earthquake God Power 0x41F6E0's role read `mov eax, [esi+0x1CFC]`, before it skips the roles 12 to 17: once The Last Heathen (puzzle 25) is solved, 0 for a living Heathen, so none is skipped; the role as it is otherwise; goes on at 0x41F771. Written on its own, after the other sites",
       "installed_by": "VVFP Heathens Keep Masks.dll, VvfpStartup (started by VVFP Startup.dll, second word)"
     }
   ]

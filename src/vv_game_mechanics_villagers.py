@@ -257,11 +257,11 @@ def lines(ctx, everyone: list) -> list[gm.Fact]:
                 "Faith while the village runs (loading a save never converts anyone).", gm.CODE)
         elif role in PUZZLE_ROLES:
             # native/shared/later_heathens_quake.h: the patches whose companions let the Earthquake reach them.
-            quake = ("reached by the Earthquake God Power only once The Last Heathen and The Heathen Chief are both "
+            quake = ("reached by the Earthquake God Power only once The Last Heathen is "
                      "solved" if any(village.has(p) for p in QUAKE_PATCHES) else
                      "never reached by the Earthquake God Power")
             # native/vvfp_fog_listening AFTER THE PUZZLES: the sermon's end reads the role as 0 in the thick fog.
-            talk = ("Preached to only in the Fog of Doom once The Last Heathen and The Heathen Chief are both solved,"
+            talk = ("Preached to only in the Fog of Doom once The Last Heathen is solved,"
                     if village.has(FOG_LISTENING) and 13 <= role <= 16 else "Never preached to")
             sub(f"Faith {faith}: {need} short of joining (a Heathen joins when Faith rises above 0). {talk} "
                 f"and {quake}: {PUZZLE_JOIN[role]}.", gm.CODE)

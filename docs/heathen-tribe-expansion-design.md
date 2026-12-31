@@ -634,7 +634,7 @@ feature 5.
   by role - 12. Roles 12, 14, 15 and 16 draw the purple mask (type 3), role 13 the Chief's (type 4). Otherwise orange
   (+0x1CED) is type 1, red (+0x1CEE) type 2, and neither is blue.
 - Preaching refuses roles 12-17 (0x468DDC..0x468E12; since v1.35.114 "Fog of Doom Lets Red and Orange Heathens
-  Listen" lets 13-16 listen in the Fog of Doom once puzzles 25 and 16 are both solved). Earthquake skips them (0x41F76B); since v1.35.113 not once The
+  Listen" lets 13-16 listen in the Fog of Doom once puzzle 25 is solved). Earthquake skips them (0x41F76B); since v1.35.113 not once The
   Last Heathen and The Heathen Chief are both solved (`native/shared/later_heathens_quake.h`; the owner, 2026-12-30).
 - The role finder 0x470690 returns only the first match.
 - Converting resets the role to 0 except role 13 (0x466966), so a converted Chief becomes the Retired Chief (the

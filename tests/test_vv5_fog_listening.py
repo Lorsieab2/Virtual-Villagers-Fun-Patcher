@@ -560,8 +560,8 @@ class Listening(unittest.TestCase):
     def test_puzzle_heathens_never_listen_in_the_fog(self):
         """The owner (2026-11-20): the Chief (role 13), the purple-masked Heathens (the Heathen Doctor 12 and the three
         Masters 14-16) and the Heathen Mommy (17) are puzzle Heathens and never listen this way, with or without No
-        Restrictions: in any mask the Fog lets nobody of them through, and the stock sermon end refuses them (until both
-        puzzles are solved: the next tests)."""
+        Restrictions: in any mask the Fog lets nobody of them through, and the stock sermon end refuses them (until The
+        Last Heathen is solved: the next tests)."""
         for free in (False, True):
             for role in range(12, 18):
                 for kind in ("orange", "red", "blue"):
@@ -583,11 +583,11 @@ class Listening(unittest.TestCase):
                         self.assertEqual(v.converted, [])
                         self.assertEqual(v.export("VvfpFogListeningCount"), 0)
 
-    # ---- after The Last Heathen and The Heathen Chief ----------------------------------------------------------
-    def test_after_both_puzzles_every_heathen_listens_in_the_fog(self):
+    # ---- after The Last Heathen ----------------------------------------------------------
+    def test_after_the_last_heathen_every_heathen_listens_in_the_fog(self):
         """The owner (2026-12-31): "can the fog of doom be able to convert all heathens through talking once the last
-        heathen is completed?" -- every ordinary role, the Chief and the Masters (no
-        Doctor or Mommy can be left once The Last Heathen is solved), mask and Faith, in every mode."""
+        heathen is completed?" -- every ordinary role, the Chief and the Masters (the
+        Doctor and the Mommy have drops of their own), mask and Faith, in every mode."""
         cases = [(mode, free, big, role, kind, faith)
                  for mode, free, big in [(m, False, False) for m in MODES] + [(MODES[0], True, False), (MODES[0], False, True)]
                  for role in (0, 5, 13, 14, 15, 16) for kind, faith in (("orange", -5), ("red", -30), ("blue", -10))]
@@ -599,7 +599,7 @@ class Listening(unittest.TestCase):
                 if v is None:
                     v = islands[case[:3]] = self.island(mode, free=free, big=big)
                     v.weather(True, 4.0)
-                    v.solve(LAST_HEATHEN, HEATHEN_CHIEF)
+                    v.solve(LAST_HEATHEN)
                 v.actions.clear()
                 believer, heathen = v.believer(1), v.heathen(2, kind, faith, role=role)
                 self.listens(v, believer, heathen)
@@ -614,21 +614,21 @@ class Listening(unittest.TestCase):
                 self.assertEqual(v.faith(heathen), faith + 3, "the game's own 2-hour wait")
                 self.assertNotIn((heathen, LISTENING), v.actions[again:])
 
-    def test_after_both_puzzles_a_later_chief_joins_above_zero(self):
+    def test_after_the_last_heathen_a_later_chief_joins_above_zero(self):
         for role in (13, 14):
             with self.subTest(role=role):
                 v = self.island()
                 v.weather(True, 4.0)
-                v.solve(LAST_HEATHEN, HEATHEN_CHIEF)
+                v.solve(LAST_HEATHEN)
                 believer, heathen = v.believer(1, devotion=90.0), v.heathen(2, "blue", -4, role=role)
                 self.listens(v, believer, heathen)
                 v.sermon_end(believer, heathen)
                 self.assertEqual(v.converted, [heathen], "the game's own conversion")
 
-    def test_a_later_chief_never_listens_without_both_puzzles_and_the_fog(self):
-        both = (LAST_HEATHEN, HEATHEN_CHIEF)
-        for solved, fog, thickness in (((LAST_HEATHEN,), True, 4.0), ((HEATHEN_CHIEF,), True, 4.0),
-                                       ((24, 26, 15, 17), True, 4.0), (both, True, 1.0), (both, False, 4.0)):
+    def test_a_later_chief_never_listens_without_the_last_heathen_and_the_fog(self):
+        last = (LAST_HEATHEN,)
+        for solved, fog, thickness in (((), True, 4.0), ((HEATHEN_CHIEF,), True, 4.0),
+                                       ((24, 26, 15, 17), True, 4.0), (last, True, 1.0), (last, False, 4.0)):
             for role in (13, 14, 15, 16):
                 with self.subTest(solved=solved, fog=fog, thickness=thickness, role=role):
                     v = self.island(free=True)
@@ -643,10 +643,10 @@ class Listening(unittest.TestCase):
                     v.actions.clear()
                     self.refused(v, believer, masked)
 
-    def test_after_both_puzzles_natural_fog_still_opens_no_mask_and_blue_ones_talk_as_ever(self):
+    def test_after_the_last_heathen_natural_fog_still_opens_no_mask_and_blue_ones_talk_as_ever(self):
         v = self.island()
         v.weather(True, 1.0)
-        v.solve(LAST_HEATHEN, HEATHEN_CHIEF)
+        v.solve(LAST_HEATHEN)
         self.refused(v, v.believer(1), v.heathen(2, "red", -50))
         believer, heathen = v.believer(1), v.heathen(2, "blue", -50)
         self.listens(v, believer, heathen)
