@@ -38,6 +38,8 @@ import struct
 import vv_game_mechanics as gm
 from vv_game_mechanics_powers_vv5 import QUAKE_PATCHES
 
+FOG_LISTENING = "vv5_fog_of_doom_every_heathen_listens"
+
 GROUP = gm.VILLAGERS
 YEAR = 20
 
@@ -255,11 +257,14 @@ def lines(ctx, everyone: list) -> list[gm.Fact]:
                 "Faith while the village runs (loading a save never converts anyone).", gm.CODE)
         elif role in PUZZLE_ROLES:
             # native/shared/later_heathens_quake.h: the patches whose companions let the Earthquake reach them.
-            quake = ("reached by the Earthquake God Power only once The Last Heathen and The Heathen Chief are both "
+            quake = ("reached by the Earthquake God Power only once The Last Heathen is "
                      "solved" if any(village.has(p) for p in QUAKE_PATCHES) else
                      "never reached by the Earthquake God Power")
-            sub(f"Faith {faith}: {need} short of joining (a Heathen joins when Faith rises above 0). Never preached "
-                f"to and {quake}: {PUZZLE_JOIN[role]}.", gm.CODE)
+            # native/vvfp_fog_listening AFTER THE PUZZLES: the sermon's end reads the role as 0 in the thick fog.
+            talk = ("Preached to only in the Fog of Doom once The Last Heathen is solved,"
+                    if village.has(FOG_LISTENING) and 13 <= role <= 16 else "Never preached to")
+            sub(f"Faith {faith}: {need} short of joining (a Heathen joins when Faith rises above 0). {talk} "
+                f"and {quake}: {PUZZLE_JOIN[role]}.", gm.CODE)
         elif colour == "blue":
             few, many = math.ceil(need / SERMON[1]), math.ceil(need / SERMON[0])
             sermons = (f"{_plural(few, 'sermon')}" if few == many else f"{few} to {many} sermons")
@@ -270,7 +275,7 @@ def lines(ctx, everyone: list) -> list[gm.Fact]:
                 f"dropped on a Heathen in the {colour} mask does nothing, so only the Earthquake God Power (+2 to +8) "
                 "and island events raise it (see Faith and Heathens for the Fog of Doom patch).", gm.CODE)
         wait, moment = preaching_ready(data, p.at)
-        if role in PUZZLE_ROLES:
+        if role in PUZZLE_ROLES and not (village.has(FOG_LISTENING) and 13 <= role <= 16):
             held = (f"; the save still holds a wait until {gm.when(moment)}" if moment is not None and moment > now
                     else "")
             sub(f"Preaching wait: does not apply (a puzzle Heathen is never preached to){held}.", gm.CODE)

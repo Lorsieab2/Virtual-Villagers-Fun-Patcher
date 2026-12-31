@@ -42,7 +42,18 @@
    is active."  The row ships no code: its one file, FL_NO_LIMIT_FLAG in the patcher's folder, read once at the
    start, drops the Faith condition.  The Fog of Doom is still needed; natural fog still never counts.
 
-   HOW.  The site is spliced at run time, after its stock bytes are checked (native/shared/install_sites.h); no
+   AFTER THE LAST HEATHEN.  The owner (2026-12-31): "can the fog of doom be able to convert all heathens through talking
+   once the last heathen is completed?"  Once The Last Heathen (puzzle 25) is solved
+   -- the Earthquake's rule, native/shared/later_heathens_quake.h -- every Heathen is an ordinary one to this
+   companion, whoever they are: in the Fog of Doom any mask listens, whatever the Faith and the role (the Faith limit
+   and its notice are over), and the sermon's end no longer refuses the roles 13 to 16 (0x468DDC reads the role as 0
+   while the thick fog is there).  A Heathen Chief or Master at that point is one the patcher gave the camp again
+   ("VVFP Heathen Aging.dll") or a Retired Chief who went back.  The role itself is not
+   written; the wait, the Devotion check, the Faith and the conversion are the game's.  The Heathen Doctor (12: a
+   drop on him cures) and Mommy (17: she hides her child) keep their own drops: The Last Heathen is solved only when no
+   Heathen is left, so one is there only if their own puzzle never was; the patcher's later Master Doctor and Master Parent are ordinary Heathens (role 0).  Without the thick fog, and before The Last Heathen is solved, the stock refusal.
+
+   HOW.  Both sites are spliced at run time, all or none, after their stock bytes are checked (native/shared/install_sites.h); no
    executable byte is patched.  The splice saves every register and flag around the decision, made under
    structured exception handling (a fault: the stock answer, nothing happens).  Started by VVFP More
    Companions.dll (the third word, native/shared/startup_companions_3.h).  No debug output.
@@ -82,10 +93,18 @@
 #define FL_FAITH_BELOW (-10)            /* the owner: "only when the heathen's faith is lower than -10" */
 /* The record's role (+0x1CFC): 12 the Heathen Doctor and 14-16 the three Masters (purple masks), 13 the Chief, 17 the
    Heathen Mommy.  The owner (2026-11-20): these are puzzle Heathens and never listen this way, with or without No
-   Restrictions -- never let through here (the stock sermon end 0x468DA0 refuses roles 12-17 too). */
+   Restrictions -- never let through here (the stock sermon end 0x468DA0 refuses roles 12-17 too) until The Last
+   Heathen is solved (AFTER THE LAST HEATHEN). */
 #define FL_ROLE 0x1CFC
 #define FL_ROLE_FIRST_SPECIAL 12
 #define FL_ROLE_LAST_SPECIAL 17
+#define FL_ROLE_CHIEF 13
+#define FL_ROLE_LAST_MASTER 16
+#define FL_ROLE_SITE 0x468DDCu          /* the sermon's end: mov eax, [esi+0x1CFC], then roles 12-17 refuse */
+#define FL_ROLE_NEXT 0x468DE2u
+#define FL_PROGRESS 0x51E008u           /* + 8n: puzzle n's progress; 0x51DF30 + 4n: what it needs (0x43AE80) */
+#define FL_NEEDED 0x51DF30u
+#define FL_LAST_HEATHEN 25u
 #define FL_NO_LIMIT_FLAG "VVFP Fog Listening No Restrictions.txt"
 
 static const unsigned char SITE_STOCK[24] = {
@@ -94,6 +113,8 @@ static const unsigned char SITE_STOCK[24] = {
     0x38, 0x9E, 0xEE, 0x1C, 0x00, 0x00,     /* cmp byte [esi+0x1CEE], bl */
     0x0F, 0x85, 0xC8, 0x02, 0x00, 0x00      /* jne 0x44402D */
 };
+
+static const unsigned char ROLE_STOCK[6] = { 0x8B, 0x86, 0xFC, 0x1C, 0x00, 0x00 };   /* mov eax, [esi+0x1CFC] */
 
 #define FL_STRINGS 0x5240A8u            /* the game's string table (entry pointers by id) */
 #define FL_NAME 0x1B9C                  /* the villager's name field */
@@ -250,16 +271,22 @@ void __stdcall VvfpFogNoticeVillageReset(int game) {
     }
 }
 
+/* The Last Heathen is solved: every Heathen may be won over. */
+static int fl_last_heathen_solved(void) {
+    return *(const volatile int *)(UINT_PTR)(FL_PROGRESS + 8u * FL_LAST_HEATHEN)
+        >= *(const volatile int *)(UINT_PTR)(FL_NEEDED + 4u * FL_LAST_HEATHEN);
+}
+
 /* 1 when a believer dropped on this orange- or red-masked Heathen starts the stock listening. */
 static int fl_may_listen(const unsigned char *heathen) {
-    int role = *(const int *)(heathen + FL_ROLE);
-    if (role >= FL_ROLE_FIRST_SPECIAL && role <= FL_ROLE_LAST_SPECIAL) {
+    int role = *(const int *)(heathen + FL_ROLE), over = fl_last_heathen_solved();
+    if (!over && role >= FL_ROLE_FIRST_SPECIAL && role <= FL_ROLE_LAST_SPECIAL) {
         return 0;                       /* a puzzle Heathen (purple mask, the Chief, the Mommy): the stock refusal */
     }
     if (!((fl_fog_fn)FL_FOG_TEST)((void *)FL_WEATHER)) {
         return 0;                       /* no Fog of Doom: natural fog and other weather never count */
     }
-    if (!g_no_limit && *(const int *)(heathen + FL_FAITH) >= FL_FAITH_BELOW) {
+    if (!over && !g_no_limit && *(const int *)(heathen + FL_FAITH) >= FL_FAITH_BELOW) {
         __try {
             fl_notice(heathen);         /* -10 or more: only the Earthquake reaches them */
         } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -302,7 +329,34 @@ __declspec(naked) static void fl_stub(void) {
     }
 }
 
-/* 1 when the site is installed (for the tests' emulation), else 0. */
+/* The role the sermon's end reads for this Heathen (it runs for Heathens only, 0x468DD0): 0, an ordinary one, for a
+   later Chief or Master in the thick fog once The Last Heathen is solved; else the real one. */
+static int __stdcall fl_sermon_role(const unsigned char *heathen) {
+    int role = *(const int *)(heathen + FL_ROLE);
+    __try {
+        if (role >= FL_ROLE_CHIEF && role <= FL_ROLE_LAST_MASTER && fl_last_heathen_solved()
+            && ((fl_fog_fn)FL_FOG_TEST)((void *)FL_WEATHER)) {
+            role = 0;
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+    return role;
+}
+
+/* In place of 0x468DDC's mov eax, [esi+0x1CFC]: esi is the Heathen.  The flags are set by the compare that follows. */
+__declspec(naked) static void fl_role_stub(void) {
+    __asm {
+        pushad
+        push esi
+        call fl_sermon_role
+        mov dword ptr [esp + 28], eax   /* pushad's eax */
+        popad
+        push FL_ROLE_NEXT
+        ret
+    }
+}
+
+/* 1 when the sites are installed (for the tests' emulation), else 0. */
 int __stdcall VvfpFogListeningInstalled(void) {
     return g_installed;
 }
@@ -324,14 +378,15 @@ int __stdcall VvfpFogListeningNoRestrictions(void) {
 
 /* Called once by VVFP More Companions.dll before WinMain, on the game's own thread. */
 void __stdcall VvfpStartup(int game, unsigned int shipped) {
-    vvfp_site_write site;
+    vvfp_site_write sites[2];
     (void)shipped;
     if (g_installed || game != FL_GAME) {
         return;
     }
     g_no_limit = fl_no_limit_shipped();
-    vvfp_site_branch(&site, FL_SITE, (int)sizeof SITE_STOCK, SITE_STOCK, 0xE9, (const void *)fl_stub);
-    if (vvfp_install_sites(&site, 1)) {
+    vvfp_site_branch(&sites[0], FL_SITE, (int)sizeof SITE_STOCK, SITE_STOCK, 0xE9, (const void *)fl_stub);
+    vvfp_site_branch(&sites[1], FL_ROLE_SITE, (int)sizeof ROLE_STOCK, ROLE_STOCK, 0xE9, (const void *)fl_role_stub);
+    if (vvfp_install_sites(sites, 2)) {
         g_installed = 1;
     }
 }

@@ -8,10 +8,14 @@
    Aging.dll" a new Chief and new Masters in a regrown camp (pass_role), "VVFP Heathens Keep Masks.dll" a Retired Chief
    who goes back to the Heathens at The Spa -- and preaching refuses those roles too, so nobody could convert them.
 
-   Now, once The Last Heathen (puzzle 25) and The Heathen Chief (16) are both solved, the skip no longer holds for a
+   Now, once The Last Heathen (puzzle 25) is solved, the skip no longer holds for a
    living Heathen (the faction byte +0x1CEC), whatever the role: Faith +2 to +8 and the two-hour preaching wait, as for
    any Heathen, by the game's own code after the test; above 0 the game converts them (0x468020 -> 0x4668B0).  Before
    that, and for a believer (the Retired Chief), the skip is the stock one.
+
+   v1.35.113 asked for The Heathen Chief (16) as well.  The owner, 2026-12-31: "once the last heathen is complete both
+   earthquakes [and the] fog of doom should convert heathens" -- and a Chief who died before his puzzle was solved left
+   The Last Heathen solved without it.
 
    Both companions above include this; the first one started writes the one site and the other finds it taken.  It is
    never part of either's own all-or-none set. */
@@ -32,10 +36,6 @@ static __declspec(naked) void lq_stub(void) {
         mov ecx, 0x51E0D0               /* 25, The Last Heathen */
         mov ecx, dword ptr [ecx]
         cmp ecx, dword ptr ds:[0x51DF94]
-        jl go_on
-        mov ecx, 0x51E088               /* 16, The Heathen Chief */
-        mov ecx, dword ptr [ecx]
-        cmp ecx, dword ptr ds:[0x51DF70]
         jl go_on
         xor eax, eax                    /* no puzzle's Heathen any more: an ordinary one */
     go_on:

@@ -62,6 +62,9 @@ NAME = 0x1B9C
 POPUP = "popup"                                   # what the Story companion's popup is recorded as
 SAVE_MANAGER, SAVE_SLOT_FIELD = 0x4DACE0, 0x17D80  # native/shared/game_save_slot.h
 STRINGS = 0x5240A8
+PROGRESS, NEEDED = 0x51E008, 0x51DF30             # puzzle n: + 8n, + 4n (0x43AE80)
+LAST_HEATHEN, HEATHEN_CHIEF = 25, 16
+ROLE_SITE, ROLE_STOCK = 0x468DDC, bytes.fromhex("8B86FC1C0000")
 WONT = "The fog hides you, but {} still won't listen. Something stronger may stir them."
 WARY = "The fog hides you, but {} is still wary. Perhaps another approach may convince them."
 
@@ -92,6 +95,9 @@ class Island(Machine):
                          ("CloseHandle", lambda p: (1, 4)), ("CreateDirectoryW", lambda p: (1, 8)),
                          ("wsprintfW", self._wsprintf_w)):
             self.api_handlers[name] = fn
+        for puzzle in range(32):                         # no puzzle is solved
+            self.put32(NEEDED + 4 * puzzle, 1)
+            self.put32(PROGRESS + 8 * puzzle, 0)
         self.records = BIG_RECORDS if big else STOCK_RECORDS
         self.actions: list[tuple[int, int]] = []
         self.converted: list[int] = []
@@ -113,6 +119,10 @@ class Island(Machine):
         self.stub(0x474910, lambda p: (0, 4))
         self.stub(0x4733F0, lambda p: (0, 4))
         self.stub(0x4668B0, self._convert)
+
+    def solve(self, *puzzles):
+        for puzzle in puzzles:
+            self.put32(PROGRESS + 8 * puzzle, 1)
 
     def _action(self, p):
         self.actions.append((p.reg("ecx"), p.arg(0)))
@@ -257,7 +267,7 @@ class TheRows(unittest.TestCase):
                      "nothing.**"):
             self.assertIn(bold, row["description"])
         self.assertEqual([c["destination"] for c in row["companion_files"]], [DLL_NAME])
-        self.assertEqual([d["va"] for d in row["runtime_detours"]], ["0x443D4D"])
+        self.assertEqual([d["va"] for d in row["runtime_detours"]], ["0x443D4D", "0x468DDC"])
         self.assertEqual((free["id"], free["name"], free["dependencies"]),
                          (FREE, "No Restrictions on Fog of Doom Conversions", [ROW]))
         self.assertTrue(free["description"].startswith(
@@ -550,7 +560,8 @@ class Listening(unittest.TestCase):
     def test_puzzle_heathens_never_listen_in_the_fog(self):
         """The owner (2026-11-20): the Chief (role 13), the purple-masked Heathens (the Heathen Doctor 12 and the three
         Masters 14-16) and the Heathen Mommy (17) are puzzle Heathens and never listen this way, with or without No
-        Restrictions: in any mask the Fog lets nobody of them through, and the stock sermon end refuses them."""
+        Restrictions: in any mask the Fog lets nobody of them through, and the stock sermon end refuses them (until The
+        Last Heathen is solved: the next tests)."""
         for free in (False, True):
             for role in range(12, 18):
                 for kind in ("orange", "red", "blue"):
@@ -571,6 +582,85 @@ class Listening(unittest.TestCase):
                         self.assertEqual(v.faith(heathen), -50, "no Faith from a sermon")
                         self.assertEqual(v.converted, [])
                         self.assertEqual(v.export("VvfpFogListeningCount"), 0)
+
+    # ---- after The Last Heathen ----------------------------------------------------------
+    def test_after_the_last_heathen_every_heathen_listens_in_the_fog(self):
+        """The owner (2026-12-31): "can the fog of doom be able to convert all heathens through talking once the last
+        heathen is completed?" -- every ordinary role, the Chief and the Masters (the
+        Doctor and the Mommy have drops of their own), mask and Faith, in every mode."""
+        cases = [(mode, free, big, role, kind, faith)
+                 for mode, free, big in [(m, False, False) for m in MODES] + [(MODES[0], True, False), (MODES[0], False, True)]
+                 for role in (0, 5, 13, 14, 15, 16) for kind, faith in (("orange", -5), ("red", -30), ("blue", -10))]
+        islands: dict = {}
+        for case in cases:
+            mode, free, big, role, kind, faith = case
+            with self.subTest(case=case):
+                v = islands.get(case[:3])
+                if v is None:
+                    v = islands[case[:3]] = self.island(mode, free=free, big=big)
+                    v.weather(True, 4.0)
+                    v.solve(LAST_HEATHEN)
+                v.actions.clear()
+                believer, heathen = v.believer(1), v.heathen(2, kind, faith, role=role)
+                self.listens(v, believer, heathen)
+                v.sermon_end(believer, heathen)
+                self.assertEqual(v.actions[-1], (heathen, LISTENING))
+                self.assertEqual(v.faith(heathen), faith + 3)
+                self.assertEqual(v.u32(heathen + WAIT), NOW + TWO_HOURS)
+                self.assertEqual(v.u32(heathen + ROLE), role, "the role is not written")
+                self.assertEqual((v.said, v.notices(), v.converted), ([], [], []))
+                again = len(v.actions)
+                v.sermon_end(believer, heathen)
+                self.assertEqual(v.faith(heathen), faith + 3, "the game's own 2-hour wait")
+                self.assertNotIn((heathen, LISTENING), v.actions[again:])
+
+    def test_after_the_last_heathen_a_later_chief_joins_above_zero(self):
+        for role in (13, 14):
+            with self.subTest(role=role):
+                v = self.island()
+                v.weather(True, 4.0)
+                v.solve(LAST_HEATHEN)
+                believer, heathen = v.believer(1, devotion=90.0), v.heathen(2, "blue", -4, role=role)
+                self.listens(v, believer, heathen)
+                v.sermon_end(believer, heathen)
+                self.assertEqual(v.converted, [heathen], "the game's own conversion")
+
+    def test_a_later_chief_never_listens_without_the_last_heathen_and_the_fog(self):
+        last = (LAST_HEATHEN,)
+        for solved, fog, thickness in (((), True, 4.0), ((HEATHEN_CHIEF,), True, 4.0),
+                                       ((24, 26, 15, 17), True, 4.0), (last, True, 1.0), (last, False, 4.0)):
+            for role in (13, 14, 15, 16):
+                with self.subTest(solved=solved, fog=fog, thickness=thickness, role=role):
+                    v = self.island(free=True)
+                    v.weather(fog, thickness)
+                    v.solve(*solved)
+                    believer, heathen = v.believer(1, devotion=90.0), v.heathen(2, "blue", -50, role=role)
+                    v.drop(believer, heathen)
+                    v.sermon_end(believer, heathen)
+                    self.assertNotIn((heathen, LISTENING), v.actions)
+                    self.assertEqual(v.faith(heathen), -50)
+                    masked = v.heathen(3, "red", -50, role=role)
+                    v.actions.clear()
+                    self.refused(v, believer, masked)
+
+    def test_after_the_last_heathen_natural_fog_still_opens_no_mask_and_blue_ones_talk_as_ever(self):
+        v = self.island()
+        v.weather(True, 1.0)
+        v.solve(LAST_HEATHEN)
+        self.refused(v, v.believer(1), v.heathen(2, "red", -50))
+        believer, heathen = v.believer(1), v.heathen(2, "blue", -50)
+        self.listens(v, believer, heathen)
+        v.sermon_end(believer, heathen)
+        self.assertEqual(v.faith(heathen), -47)
+
+    def test_the_sermon_site_taken_installs_neither(self):
+        exe = bytearray(render(5, with_requirements(5, [ROW]), "collection_progression"))
+        self.assertEqual(exe[ROLE_SITE - 0x400000:ROLE_SITE - 0x400000 + 6], ROLE_STOCK)
+        exe[ROLE_SITE - 0x400000 + 2] ^= 0x01
+        v = Island(bytes(exe))
+        v.export("VvfpStartup", 5, 0)
+        self.assertEqual(v.export("VvfpFogListeningInstalled"), 0)
+        self.assertEqual(v.read(SITE, len(SITE_STOCK)), SITE_STOCK)
 
     def test_without_no_restrictions_faith_zero_and_up_never_listens(self):
         for faith in (0, 5, -5):

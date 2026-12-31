@@ -94,10 +94,10 @@ class LaterChief(unittest.TestCase):
         v.quake()
         self.assertEqual((v.get(0, FAITH), v.joined), (-3, []))
 
-    def test_every_heathen_once_both_puzzles_are_done(self):
+    def test_every_heathen_once_the_last_heathen_is_solved(self):
         for which in COMPANIONS:
             v = Island(which)
-            v.solve(LAST_HEATHEN, CHIEF)
+            v.solve(LAST_HEATHEN)                              # The Heathen Chief is not needed (2026-12-31)
             for i, role in enumerate(range(18)):
                 v.villager(i, role, -20)
             v.quake()
@@ -110,9 +110,9 @@ class LaterChief(unittest.TestCase):
                 v.quake()                                          # -4 + 8: above 0, they join
                 self.assertEqual(v.joined, list(range(18)))
 
-    def test_not_before_both_are_done(self):
+    def test_not_before_it_is_solved(self):
         for which in COMPANIONS:
-            for solved in ((), (LAST_HEATHEN,), (CHIEF,), (24, 26, 15, 17)):
+            for solved in ((), (CHIEF,), (24, 26, 15, 17)):
                 v = Island(which)
                 v.solve(*solved)
                 for i, role in enumerate(range(18)):
