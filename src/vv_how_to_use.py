@@ -47,7 +47,8 @@ MAX_LINE_CHARS = 180
 # 1,750 since 2026-12-07, when the two grave mask patches (New Believers) joined it too (1,706); All Children Collect
 # a Dropped-On Item joined the same day (1,745).
 # 1,800 since 2026-12-12, when Adjustable Max Divine Energy joined it (1,778).
-MAX_GUIDE_CHARS = 1800
+# 1,850 since 2026-12-30, when The Restored Pain Totem Keeps Its Lightning joined it (1,823).
+MAX_GUIDE_CHARS = 1850
 
 
 # A guide line that starts with this is shown in red and bold (the owner, 2026-11-28: the Owner's Defaults warning

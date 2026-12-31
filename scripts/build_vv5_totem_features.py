@@ -195,9 +195,9 @@ def pain(stock: bytes) -> None:
             "as it is before the totem is solved.",
         ],
         "explicit_non_changes": [
-            "Who is shocked: 0x43A090 (never once solved, nor for 75 seconds after lightning strikes the totem), the area check 0x46D994, "
+            "Who is shocked: 0x43A090 (never once solved, nor for 75 seconds after a bolt hits the totem), the area check 0x46D994, "
             "the drop handler 0x43A5B0 and the shock 0x43A380 are the base game's own.",
-            "The unsolved totem: its sound, its lightning and their pause after a lightning strike are as stock.",
+            "The unsolved totem: its sound, its lightning and their pause after a bolt are as stock.",
             "The update is recoded in place; no code cave is claimed. No picture, text, puzzle, save or "
             "villager-record byte is written; no villager is created, removed, renamed or counted.",
         ],
