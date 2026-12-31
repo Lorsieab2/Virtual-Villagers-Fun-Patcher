@@ -48,7 +48,8 @@ MAX_LINE_CHARS = 180
 # a Dropped-On Item joined the same day (1,745).
 # 1,800 since 2026-12-12, when Adjustable Max Divine Energy joined it (1,778).
 # 1,850 since 2026-12-30, when The Restored Pain Totem Keeps Its Lightning joined it (1,823).
-MAX_GUIDE_CHARS = 1850
+# 1,900 since 2026-12-31, when Fraternal Twins and Triplets joined it (1,853).
+MAX_GUIDE_CHARS = 1900
 
 
 # A guide line that starts with this is shown in red and bold (the owner, 2026-11-28: the Owner's Defaults warning
