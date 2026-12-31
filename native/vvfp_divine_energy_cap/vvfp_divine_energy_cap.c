@@ -49,12 +49,19 @@
    (EC_UNSCALE: the largest stock cap whose stretched cap is at most this one): the bar (its frame grows with the
    cap up to 1,000, then the fit above), and the tech screen's sparkles (0x440ED6: a chance of cap / 50 + 10
    percent a frame; 0x440F20: rand(cap / 80) + 3 for the effect), which would otherwise fire every frame.
-     * no file:                   the three sites above (the row "Max Divine Energy Continues to Increase" alone);
-     * M = 1,000, C = 1:          the same three sites;
+     * no file:                   the three sites above (the row "Max Divine Energy Continues to Increase" alone) and
+                                  EC_SCALE_SITE (four);
+     * M = 1,000, C = 1:          the same four sites;
      * M = 1,000, C = 0:          nothing (the normal game);
      * M > 1,000, C = 0:          EC_SCALE_SITE, the bar and the two sparkle readers (four sites);
      * M > 1,000, C = 1:          those four and the clamp and +0x17E11 sites (six).
    A missing or unreadable number is the normal game's 1,000; "keep_growing" missing is 0.
+
+   UNTIL THE STATUE IS FINISHED THE CAP IS THE NORMAL GAME'S (the owner, 2026-12-30: "why is my divine energy max at
+   400 in vv5? No matter what patch enabled, it should follow the vanilla scaling (until the statue is fully
+   complete)"; a new village's 40 had become 400).  At EC_SCALE_SITE, every update: while The Tribute Statue (puzzle
+   14: all three stages) is not solved, by the game's own test 0x43AE80 as the cap routine makes it, the cap stored is
+   the formula held at 1,000, whatever the rows; once it is solved, the stretch and the growth above.
 
    HOW.  The sites are written at run time, after their stock bytes are checked (native/shared/install_sites.h); no
    executable byte is patched.  The cap and current Divine Energy are whole int32s in the saved part of the manager
@@ -77,6 +84,9 @@
 #define EC_BAR_SITE 0x44321Eu           /* call 0x450380, the Divine Energy bar */
 #define EC_BAR 0x450380u
 #define EC_STOCK_CAP 1000
+#define EC_SOLVED 0x43AE80u              /* thiscall(the puzzles; the puzzle) ret 4: solved, in al */
+#define EC_PUZZLES 0x51E008u
+#define EC_STATUE_PUZZLE 14             /* The Tribute Statue, as the cap routine asks at 0x425057 */
 #define EC_CEILING 9999                 /* the slider's top, and every stretched cap's: four digits */
 #define EC_CAP 0x17D60
 #define EC_ENERGY 0x17D64
@@ -106,25 +116,33 @@ static const unsigned char BAR_STOCK[5] = {
 };
 
 static int g_installed;
-static int g_max = EC_STOCK_CAP;        /* the stretch in force: 1,000 (none) unless the scale sites are in */
+static int g_max = EC_STOCK_CAP;        /* the slider: 1,000 (none) unless the scale sites are in */
+static int g_stretch = EC_STOCK_CAP;    /* the stretch of the cap now stored: g_max once the statue is finished */
 
-/* The cap the game stores, stretched by g_max / 1,000 (rounded half up), at most EC_CEILING; 0 or less unchanged. */
+typedef unsigned char (__fastcall *ec_solved_fn)(void *puzzles, void *unused_edx, int puzzle);
+
+/* 1 once the Tribute Statue is finished. */
+static int ec_statue_finished(void) {
+    return ((ec_solved_fn)EC_SOLVED)((void *)EC_PUZZLES, NULL, EC_STATUE_PUZZLE) != 0;
+}
+
+/* The cap the game stores, stretched by g_stretch / 1,000 (rounded half up), at most EC_CEILING; 0 or less unchanged. */
 static int ec_stretch(int cap) {
     __int64 scaled;
-    if (cap <= 0 || g_max <= EC_STOCK_CAP) {
+    if (cap <= 0 || g_stretch <= EC_STOCK_CAP) {
         return cap;
     }
-    scaled = ((__int64)cap * g_max + EC_STOCK_CAP / 2) / EC_STOCK_CAP;
+    scaled = ((__int64)cap * g_stretch + EC_STOCK_CAP / 2) / EC_STOCK_CAP;
     return scaled > EC_CEILING ? EC_CEILING : (int)scaled;
 }
 
 /* The largest stock cap whose unclamped stretch is at most `cap` (exact for every cap ec_stretch gives below the
    ceiling, since a stretch of 1x or more never skips a whole number; the ceiling itself is 9,999 x 1,000 / M). */
 static int ec_unstretch(int cap) {
-    if (cap <= 0 || g_max <= EC_STOCK_CAP) {
+    if (cap <= 0 || g_stretch <= EC_STOCK_CAP) {
         return cap;
     }
-    return (int)(((__int64)cap * EC_STOCK_CAP + EC_STOCK_CAP / 2 - 1) / g_max);
+    return (int)(((__int64)cap * EC_STOCK_CAP + EC_STOCK_CAP / 2 - 1) / g_stretch);
 }
 
 /* The bar's five arguments, in place: x, y, cap, current, cost. */
@@ -184,7 +202,15 @@ static void __stdcall ec_bar_args(int *args) {
 static void __stdcall ec_stretch_cap(unsigned char *manager) {
     __try {
         int *cap = (int *)(manager + EC_CAP);
-        *cap = ec_stretch(*cap);
+        if (ec_statue_finished()) {
+            g_stretch = g_max;
+            *cap = ec_stretch(*cap);
+        } else {
+            g_stretch = EC_STOCK_CAP;
+            if (*cap > EC_STOCK_CAP) {
+                *cap = EC_STOCK_CAP;    /* the normal game's "at most 1,000", which the growing row's site skips */
+            }
+        }
     } __except (EXCEPTION_EXECUTE_HANDLER) {
     }
 }
@@ -220,8 +246,9 @@ __declspec(naked) static void ec_forced_stub(void) {
     }
 }
 
-/* At 0x4250E2 (jumped to): the cap is stored (by either path); edi the manager.  Stretch it, then the displaced
-   load and on to the clamp of the current Divine Energy, which then keeps it at most the stretched cap. */
+/* At 0x4250E2 (jumped to): the cap is stored (by either path); edi the manager.  Stretch it (or, before the statue is
+   finished, hold it at 1,000), then the displaced load and on to the clamp of the current Divine Energy, which then
+   keeps it at most that cap. */
 __declspec(naked) static void ec_scale_stub(void) {
     __asm {
         pushad
@@ -338,9 +365,11 @@ void __stdcall VvfpStartup(int game, unsigned int shipped) {
         vvfp_site_branch(&sites[count++], EC_FORCED_SITE, (int)sizeof FORCED_STOCK, FORCED_STOCK, 0xE9,
                          (const void *)ec_forced_stub);
     }
-    if (max > EC_STOCK_CAP) {
+    if (keep_growing || max > EC_STOCK_CAP) {
         vvfp_site_branch(&sites[count++], EC_SCALE_SITE, (int)sizeof SCALE_STOCK, SCALE_STOCK, 0xE9,
                          (const void *)ec_scale_stub);
+    }
+    if (max > EC_STOCK_CAP) {
         vvfp_site_branch(&sites[count++], EC_SPARKLE_CHANCE_SITE, (int)sizeof SPARKLE_STOCK, SPARKLE_STOCK, 0xE8,
                          (const void *)ec_sparkle_stub);
         vvfp_site_branch(&sites[count++], EC_SPARKLE_LENGTH_SITE, (int)sizeof SPARKLE_STOCK, SPARKLE_STOCK, 0xE8,

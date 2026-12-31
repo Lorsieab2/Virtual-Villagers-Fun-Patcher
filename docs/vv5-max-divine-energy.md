@@ -54,6 +54,12 @@ number (`0x442398`), the bar, the tutorial top-up (`0x44E64A`).
 
 ## 2. Design
 
+**Until the Tribute Statue is finished the cap is the normal game's.** The owner, 2026-12-30: "why is my divine energy max
+at 400 in vv5? No matter what patch enabled, it should follow the vanilla scaling (until the statue is fully complete)".
+At `0x4250E2`, every update, the companion asks the game's own test `0x43AE80` whether The Tribute Statue (puzzle 14: all
+three stages) is solved. Before that it stores the formula held at 1,000, with either row or both; everything below applies
+once it is solved.
+
 The slider M (1,000 .. 9,999) sets the final maximum: **the whole stock cap curve is stretched by M / 1,000**. At
 `0x4250E2`, after both store paths, the companion stores
 
@@ -80,12 +86,12 @@ jump; scaling every step keeps the normal game's shape (a believer is worth 5 x 
 * **With "Max Divine Energy Continues to Increase"** in the same build, the companion also writes that row's clamp and
   switch sites, so the stretched cap keeps growing past M, up to 9,999 (four digits). Owner's Defaults ticks both, at
   9,999: the cap reaches 9,999 at 120 believers and stays there.
-* **M = 1,000** is the normal game: alone, nothing is written; with the other row, that row's three sites only.
+* **M = 1,000** is the normal game: alone, nothing is written; with the other row, that row's four sites only.
 
 | Mode | Sites |
 |---|---|
-| no file (the older row alone) | `0x4250B4`, `0x4250D8`, `0x44321E` |
-| M = 1,000, with the older row | the same three |
+| no file (the older row alone) | `0x4250B4`, `0x4250D8`, `0x4250E2`, `0x44321E` |
+| M = 1,000, with the older row | the same four |
 | M = 1,000, alone | none |
 | M > 1,000, alone | `0x4250E2`, `0x440ED6`, `0x440F20`, `0x44321E` |
 | M > 1,000, with the older row | those four and `0x4250B4`, `0x4250D8` |

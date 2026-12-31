@@ -225,7 +225,8 @@ class TheRow(unittest.TestCase):
         row = self.row()
         self.assertEqual((row["id"], row["name"], row["game_id"]), (ROW, NAME, "vv5"))
         self.assertEqual((row["dependencies"], row["patches"]), ([], []))
-        for bold in ("**The God Powers keep their normal costs**", "**At 1,000 nothing changes.**",
+        for bold in ("**Until the Tribute Statue is fully finished (all three stages), the cap is exactly the normal "
+                     "game's, whatever the slider says.**", "**The God Powers keep their normal costs**", "**At 1,000 nothing changes.**",
                      "**Works the same with every other patch and in every population mode.**",
                      "**Not yet seen in a running game**"):
             self.assertIn(bold, row["description"])
@@ -352,8 +353,8 @@ class FourDigits(unittest.TestCase):
 @unittest.skipIf(_skip(), _skip() or "")
 class Stretched(unittest.TestCase):
     maxDiff = None
-    BASE = dict(statue=0, solved=False, spirituality=1, relics=0)
-    STEPS = ({}, dict(statue=1), dict(statue=2), dict(solved=True), dict(spirituality=2), dict(spirituality=3),
+    BASE = dict(statue=0, solved=True, spirituality=1, relics=0)      # the statue finished: the stretch applies
+    STEPS = ({}, dict(statue=1), dict(statue=2), dict(spirituality=2), dict(spirituality=3),
              dict(relics=1), dict(relics=23), dict(relics=24))
 
     def village(self, maximum: int | None, growing: bool = False, mode="collection_progression",
@@ -363,6 +364,8 @@ class Stretched(unittest.TestCase):
         v = Village(render(5, with_requirements(5, rows), mode), setting)
         if start:
             v.export("VvfpStartup", 5, 0)
+            v.village(0)                    # the statue finished, seen by one update: the stretch is in force
+            v.update()
         return v
 
     def written(self, v: Village, sites) -> list[int]:
@@ -417,6 +420,36 @@ class Stretched(unittest.TestCase):
         self.assertEqual(v.update(), (cap, cap))
         self.assertLess(cap, 9999)
 
+    def test_until_the_statue_is_finished_it_is_the_normal_game(self):
+        """The owner, 2026-12-30: "why is my divine energy max at 400 in vv5? No matter what patch enabled, it should
+        follow the vanilla scaling (until the statue is fully complete)": six founders are 40, not 400."""
+        plain = self.village(None, rows=["vv5_story_cheat_upgrades"], start=False)
+        for maximum, growing in ((1000, True), (2000, False), (9999, False), (9999, True)):
+            v = self.village(maximum, growing=growing)
+            for believers in (0, 6, 7, 50, 120, 150):
+                for statue in (0, 1, 2):
+                    for rest in (dict(spirituality=1, relics=0), dict(spirituality=3, relics=24)):
+                        for forced in (False, True):
+                            with self.subTest(maximum=maximum, growing=growing, believers=believers, statue=statue,
+                                              forced=forced, **rest):
+                                here = dict(statue=statue, solved=False, energy=9000, forced=forced, **rest)
+                                v.village(believers, **here)
+                                plain.village(believers, **here)
+                                cap, energy = plain.update()
+                                self.assertEqual(v.update(), (cap, energy))
+                                self.assertEqual(v.hud(cap, cap // 2, 25), plain.hud(cap, cap // 2, 25))
+                                if maximum > 1000:
+                                    self.assertEqual(v.sparkle_cap(SPARKLE_CHANCE, cap), cap)
+            v.village(6, statue=0, solved=False, spirituality=1, relics=0)
+            self.assertEqual(v.update()[0], 40)
+        v = self.village(9999)                      # the last stage done in a running village; then another village
+        v.village(50, solved=False)
+        self.assertEqual(v.update()[0], formula(50, solved=False))
+        v.solved = True
+        self.assertEqual(v.update()[0], stretched(formula(50), 9999))
+        v.solved = False
+        self.assertEqual(v.update()[0], formula(50, solved=False))
+
     def test_nothing_compounds(self):
         v = self.village(5000)
         v.village(40, energy=100)
@@ -462,7 +495,7 @@ class Stretched(unittest.TestCase):
     def test_with_the_older_row_at_1000_it_is_that_row_alone(self):
         v = self.village(1000, growing=True)
         self.assertEqual((v.export("VvfpDivineEnergyCapInstalled"), v.export("VvfpDivineEnergyCapMax")), (1, 0))
-        self.assertEqual(self.written(v, {**SITES, **GROWING_SITES}), [0x44321E, 0x4250B4, 0x4250D8])
+        self.assertEqual(self.written(v, {**SITES, **GROWING_SITES}), [0x4250E2, 0x44321E, 0x4250B4, 0x4250D8])
         v.village(150)
         self.assertEqual(v.update()[0], 1150)
 
@@ -519,10 +552,10 @@ class Stretched(unittest.TestCase):
             v.export("VvfpStartup", game, 0)
         self.assertEqual(v.export("VvfpDivineEnergyCapInstalled"), 0)
         self.assertEqual(self.written(v, {**SITES, **GROWING_SITES}), [])
-        # No file: the older row alone (its three sites), as before this row.
+        # No file: the older row alone (its four sites), as before this row.
         v = self.village(None)
         self.assertEqual((v.export("VvfpDivineEnergyCapInstalled"), v.export("VvfpDivineEnergyCapMax")), (1, 0))
-        self.assertEqual(self.written(v, {**SITES, **GROWING_SITES}), [0x44321E, 0x4250B4, 0x4250D8])
+        self.assertEqual(self.written(v, {**SITES, **GROWING_SITES}), [0x4250E2, 0x44321E, 0x4250B4, 0x4250D8])
 
     def test_unreadable_numbers(self):
         for setting, want in ((b"max_energy=99999\n", 9999), (b"max_energy=12\n", 0), (b"garbage", 0),
@@ -605,7 +638,7 @@ class RePatch(unittest.TestCase):
         v = self._village(again)
         self.assertEqual((v.export("VvfpDivineEnergyCapInstalled"), v.export("VvfpDivineEnergyCapMax")), (1, 0))
         self.assertEqual([va for va, stock in {**SITES, **GROWING_SITES}.items()
-                          if v.read(va, len(stock)) != stock], [0x44321E, 0x4250B4, 0x4250D8])
+                          if v.read(va, len(stock)) != stock], [0x4250E2, 0x44321E, 0x4250B4, 0x4250D8])
         v.village(150)
         self.assertEqual(v.update()[0], 1150, "the older row alone: no stretch")
 
