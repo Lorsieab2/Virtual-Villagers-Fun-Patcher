@@ -230,6 +230,8 @@ class DefaultPatchSelectionTests(unittest.TestCase):
                   # No Racing or Jumping Contest (The Tree of Life, New Believers; the owner, 2026-12-07: "default
                   # off patches").
                   or p.endswith("_no_racing_or_jumping_contest")
+                  # The Restored Pain Totem Keeps Its Lightning (the owner, 2026-12-30: "off by default").
+                  or p == "vv5_pain_totem_lightning"
                   # All Children Collect a Dropped-On Item (all five games; the owner, 2026-12-07: "default off
                   # except in owners defaults").
                   or p.endswith("_all_children_collect")})

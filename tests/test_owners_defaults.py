@@ -53,7 +53,9 @@ def _owner_keeps_off(patch_id: str) -> bool:
             # off everywhere, Owner's Defaults too (Content Notes is ticked there).
             or "_island_event_filter_f" in patch_id or patch_id.endswith("_island_events_any_time")
             # The owner (2026-12-07): No Racing or Jumping Contest "is off in owners defaults".
-            or patch_id.endswith("_no_racing_or_jumping_contest"))
+            or patch_id.endswith("_no_racing_or_jumping_contest")
+            # The owner (2026-12-30): "optional patch, cosmetic-only, off by default".
+            or patch_id == "vv5_pain_totem_lightning")
     # (Sharp Full Screen Picture (AI 4K Filter) is ticked: the owner, 2026-12-09, "turn it on at 50% strength in
     # owners defaults".)
 

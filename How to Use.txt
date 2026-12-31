@@ -2185,6 +2185,18 @@ With Story / Cheat Upgrades ticked, the window also has Choose Time Skip
 Amount..., the same upgrade at the same price; Time Warp stays on the Tech
 screen. On by default and in Owner's Defaults. Needs no other patch.
 
+THE TOTEMS (NEW BELIEVERS)
+
+Fix Vanilla Bugs (on by default): when the Rainbow Totem is finished, hold a
+villager over it and the game says that the villager sees it, as at the other
+totems (with Guardians of Isola Rewrite: "sees a beautiful totem"). Clicking
+the finished totem no longer says that 100% of it is done.
+
+The Restored Pain Totem Keeps Its Lightning: when the Pain Totem is finished,
+the lightning round it stays, for looks only. It shocks nobody and makes no
+sound. Off by default and in Owner's Defaults. Needs Guardians of Isola
+Rewrite (ticking it ticks that too).
+
 ALL CHILDREN COLLECT A DROPPED-ON ITEM (ALL FIVE GAMES)
 
 Drop one child on a mushroom or collectible (A New Home: a mushroom) and

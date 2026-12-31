@@ -1242,6 +1242,13 @@
       ]
     },
     {
+      "ids": ["vv5_pain_totem_lightning"],
+      "guide": [
+        "Off by default and in Owner's Defaults. Needs Guardians of Isola Rewrite; ticking it ticks that too.",
+        "Once the Pain Totem is finished, the lightning round it stays. Looks only: it shocks nobody and makes no sound."
+      ]
+    },
+    {
       "ids": ["vv4_no_racing_or_jumping_contest", "vv5_no_racing_or_jumping_contest"],
       "guide": [
         "The Tree of Life and New Believers only. Off by default and in Owner's Defaults. Nothing to set.",
@@ -1545,7 +1552,7 @@
         "On the Details screen, a villager's name is only ever saved back to that villager; a name you type is still kept.",
         "Rain can no longer crash the game: a raindrop of no length is drawn as a dot. An unfinished Nursery School says \"foundation\" until building starts.",
         "Clicking the finished Clothing Hut no longer says \"Construction 100% completed\" (the other finished buildings never did).",
-        "A villager held over The Blind Totem now says a line, like the other totems, and so does the fixed-up mud hut once The Last Heathen is converted.",
+        "A villager held over The Blind Totem or the finished Rainbow Totem now says a line, like the other totems, and so does the fixed-up mud hut once The Last Heathen is converted.",
         "Nursery School lessons no longer nearly always go to Devotion (a tie is broken at random). The Last Heathen's hovel fits the map (art by Lorsieab2).",
         "The Puzzles screen shows how many hours The Hungry Totem took (it always said 0); a village that already solved it shows its real time too.",
         "The Defector is always a Heathen of 14 or more, like Outreach?'s envoy (the game could pick a child). Children dropped on one item take only that one; nothing else vanishes.",

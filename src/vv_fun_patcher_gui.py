@@ -684,6 +684,9 @@ SHARP_PICTURE_IDS = ["vv%d_sharp_picture" % game for game in (1, 2, 3, 4, 5)]
 # No Racing or Jumping Contest (The Tree of Life, New Believers; the owner, 2026-12-07: "default off patches to disable
 # Racing! and Jumping Contest! when two children are dropped on each other" and "that one is off in owners defaults").
 NO_RACING_IDS = ["vv%d_no_racing_or_jumping_contest" % game for game in (4, 5)]
+# The Restored Pain Totem Keeps Its Lightning (New Believers; the owner, 2026-12-30: "optional patch, cosmetic-only, off
+# by default").
+PAIN_TOTEM_ID = "vv5_pain_totem_lightning"
 # What Owner's Defaults sets both sliders to (the owner, 2026-11-07: "set the sliders to 2x").
 OWNERS_DEFAULT_SLIDER = 2
 
@@ -861,6 +864,8 @@ DEFAULT_OFF_FUN_PATCH_IDS = frozenset(
     + SHARP_PICTURE_IDS
     # No Racing or Jumping Contest (the owner, 2026-12-07: "default off"): off here and in Owner's Defaults.
     + NO_RACING_IDS
+    # The Restored Pain Totem Keeps Its Lightning (the owner, 2026-12-30: "off by default"): the same.
+    + [PAIN_TOTEM_ID]
     # Respecting the Legacy of Isola (New Believers): off by default, on in
     # Owner's Defaults and Select All (it ticks its five pieces there too).
     + [LEGACY_OF_ISOLA_FUN_PATCH_ID]
@@ -917,6 +922,8 @@ OWNERS_DEFAULT_OFF_FUN_PATCH_IDS = frozenset(
     # (Skin Tones is NOT here: the owner, 2026-11-28, turned it on in Owner's Defaults.)
     # No Racing or Jumping Contest (the owner, 2026-12-07: "that one is off in owners defaults").
     + NO_RACING_IDS
+    # The Restored Pain Totem Keeps Its Lightning (the owner, 2026-12-30: "off by default").
+    + [PAIN_TOTEM_ID]
     # (Sharp Full Screen Picture (AI 4K Filter) is NOT here: the owner, 2026-12-09, "turn it on at 50% strength in
     # owners defaults" -- ticked there with the AI 4K Filter at Strength 50; Big Game Window stays on too.)
 )

@@ -421,6 +421,8 @@ FILES = [
     "data/vv3_time_controls_feature.json",
     "data/vv4_time_controls_feature.json",
     "data/vv5_time_controls_feature.json",
+    # The Restored Pain Totem Keeps Its Lightning (scripts/build_vv5_totem_features.py).
+    "data/vv5_pain_totem_lightning_feature.json",
     # Custom Stuff (scripts/build_custom_stuff_features.py) and its window.
     "data/vv1_custom_stuff_feature.json",
     "data/vv2_custom_stuff_feature.json",
