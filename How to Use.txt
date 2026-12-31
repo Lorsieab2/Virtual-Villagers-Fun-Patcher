@@ -2200,8 +2200,9 @@ before. In A New Home a fraternal baby takes after its parents when
 Genetics is ticked; the Golden Child's own family keeps his look. Skin tones
 still follow the Twins and triplets sliders of Skin Tones. Exact copies (The
 Silver Mirror, the Crystal of Reflections, the amber vial) stay exact.
-Villagers already born never change. Off by default, on in Owner's Defaults.
-Needs no other patch. Not yet seen in a running game.
+Villagers already born never change. Off by default and in Select All; on in
+Owner's Defaults. Needs no other patch. Tried in running copies of A New Home
+and The Secret City only.
 
 THE TOTEMS (NEW BELIEVERS)
 

@@ -975,6 +975,8 @@ SELECT_ALL_OFF_FUN_PATCH_IDS = frozenset(
     # Heathen Masks on the Shrine to the Ancestors and Masks on the Mausoleum's Graves: on in Owner's Defaults only
     # (the owner, 2026-12-07).
     + GRAVE_MASKS_IDS
+    # Fraternal Twins and Triplets: on in Owner's Defaults only (the owner, 2026-12-31).
+    + FRATERNAL_TWINS_IDS
     # (Memorial Actions Can Also Occur at the Heathen Hovel is NOT here: the owner (2026-11-08), "must be ticked
     # by Select All too" -- off in the normal defaults, on in Owner's Defaults and Select All.)
 ) | ALTERNATIVE_OFF_FUN_PATCH_IDS

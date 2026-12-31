@@ -564,6 +564,8 @@ class DefaultPatchSelectionTests(unittest.TestCase):
         held_back |= {"vv5_adjustable_max_divine_energy"}
         # ...and Skin Tones (the owner, 2026-11-28: on in Owner's Defaults only).
         held_back |= {f"vv{n}_skin_tones" for n in range(1, 6)}
+        # ...and Fraternal Twins and Triplets (the owner, 2026-12-30: "default on in owner's defaults only").
+        held_back |= {f"vv{n}_fraternal_twins" for n in range(1, 6)}
         self.assertEqual(set(SELECT_ALL_OFF_FUN_PATCH_IDS), held_back)
         ids = fun_patch_ids()
         self.assertTrue(held_back <= ids)
