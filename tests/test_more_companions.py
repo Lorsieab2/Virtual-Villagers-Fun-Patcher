@@ -190,7 +190,7 @@ class Emulated(unittest.TestCase):
         for setting, third, fourth, loads in (
                 (b"0\n1\n", 0, 1, ["VVFP Custom Names.dll"]), (b"1\n2\n", 1, 2, ["VVFP Meal Scale.dll",
                                                                                 "VVFP Custom Likes.dll"]),
-                (b"0\r\n3\r\n", 0, 3, list(patcher.STARTUP_LOADER_COMPANIONS_4)), (b"1", 1, 0, ["VVFP Meal Scale.dll"]),
+                (b"0\r\n7\r\n", 0, 7, list(patcher.STARTUP_LOADER_COMPANIONS_4)), (b"1", 1, 0, ["VVFP Meal Scale.dll"]),
                 (b"0\nabc", 0, 0, []), (b"0\n99999999999", 0, 0, []),
                 (b"4294967295\n4294967295\n", 0xFFFFFFFF, 0xFFFFFFFF,
                  [*patcher.STARTUP_LOADER_COMPANIONS_3, *patcher.STARTUP_LOADER_COMPANIONS_4])):

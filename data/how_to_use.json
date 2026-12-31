@@ -1232,6 +1232,16 @@
       ]
     },
     {
+      "ids": ["vv1_time_controls", "vv2_time_controls", "vv3_time_controls", "vv4_time_controls", "vv5_time_controls"],
+      "guide": [
+        "On by default and in Owner's Defaults. On the game's Options screen, click Time Controls (beside Done).",
+        "Pause, Resume, Slow, Normal and Fast are the game's own. 5x and 10x are exactly five and ten times Normal speed.",
+        "Aging, pregnancy, food, crops, research and island events all go faster; villagers walk at their usual pace.",
+        "5x and 10x end when you pick another speed, load a village or close the game. While it is closed, the village goes on at Fast.",
+        "With Story / Cheat Upgrades on, the window also has Choose Time Skip Amount, at its usual price."
+      ]
+    },
+    {
       "ids": ["vv4_no_racing_or_jumping_contest", "vv5_no_racing_or_jumping_contest"],
       "guide": [
         "The Tree of Life and New Believers only. Off by default and in Owner's Defaults. Nothing to set.",

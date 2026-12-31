@@ -1231,6 +1231,18 @@ The Golden Child may be born a girl: whenever a Golden Child comes (the puzzle a
 - Evidence status: the creator read statically (the sex drawn at 0x43C5F1, forced at 0x43C7FB); the call emulated on the stock executable in tests/test_golden_child_born_female.py (the sex kept, the message's words); runtime/player confirmation pending
 - Guarded executable edits: 0; every edit has an exact purpose and before/after guard in the manifest.
 
+#### Time Controls (`vv1_time_controls`)
+
+Adds a "Time Controls" button beside Done on the game's Options screen. It opens a window that shows the game's speed and has Pause, Resume, Slow, Normal, Fast, 5x and 10x. Slow, Normal, Fast and Pause are the game's own. **5x and 10x are exactly five and ten times Normal speed (Fast is twice Normal):** everything the game times goes that much faster, from aging and pregnancy to crops, research and island events. Villagers walk and move at their usual pace. **5x and 10x last until you pick another speed, load a village or close the game; while the game is closed, the village goes on at Fast, never at 5x or 10x.** Pausing only holds them. **With "Story / Cheat Upgrades" on, the window also has "Choose Time Skip Amount..."**, the same upgrade at the same price. **On by default and in Owner's Defaults; nothing changes until you use it.** **Needs no other patch; works in every population mode.** The companion is "VVFP Time Controls.dll"; it never writes a file.
+
+**Requires no other patch to be ticked.**
+
+- Behavior changes: The Options screen has one more button beside Done, made by the game's own button code. Its window makes the game's own speed change (the state's +0xA318: 10 Slow, 6 Normal, 3 Fast, 999 more while paused). 5x and 10x: the game is set to its own Fast, and the epoch of its clock (0x4860F0) goes back by 1.5 or 4 more seconds for each second that passes, a second or a few at a time, so the clock runs at 5 or 10 times Normal. No new speed value is ever stored.
+- Explicit non-changes/exclusions: No executable byte is patched: the companion writes its five sites at run time, only after verifying their stock bytes, all or none. The speed field never holds anything but the game's own values, so the time that passes while the game is closed is counted at Fast, as when Fast itself was on. Loading any save ends 5x and 10x. At most 2 seconds of real time are counted at each read of the clock: a PC that slept, or a window left open, adds nothing extra. No villager is created, removed, aged directly or renamed: births, the special ways children arrive, deaths and events all come from the game's own rules as its clock reaches them. Walking, animation and sounds keep their usual pace. Nothing is written to a file; the save holds the same fields as the stock game's.
+- Dependencies: none
+- Evidence status: static source/manifest verification performed; runtime/player confirmation pending
+- Guarded executable edits: 0; every edit has an exact purpose and before/after guard in the manifest.
+
 #### Translations (`vv1_translations`)
 
 Plays the game in another language. Choose a language for each game in Tools > Translations... (or make your own there: the patcher writes a file with every English line of the game, its menus, events, tips, tech names and the patcher's own windows, and a built-in editor shows each line in the game's font). The game uses the chosen language from its next start, with no re-patching; lines a translation leaves out, or gets wrong, stay English. Gender and plural words follow the villager or the number (for example il / elle, 1 pomme / 2 pommes). **On by default, and English until you choose a language: with English chosen the game is exactly as without this patch.** **Letters beyond plain English (accents, Turkish ğ ş ı, Greek, Cyrillic, Chinese, Japanese, Cuneiform, emoji) need "Render Unicode with In-Game Fonts" or "Use Unicode Font"; without either, the game's own font draws only plain English letters and the rest show as "?".** **With one of those two rows a translated line never runs off the screen (it is cut with "…" at the window's edge, though it may run past its own box); without them the game draws it as it is.** **Words painted into pictures (buttons, the title screen, help pages) stay English.** **Every patch's own text is translated too: its windows and messages, Custom Island Event popups, Cause of Death words and epitaphs, Son/Daughter, and the text the exe patches write; log files stay English.** **Works the same with every other patch and in every population mode.** **Not yet seen in a running game.** The companion is "VVFP Translations.dll", started by VVFP Startup.dll; if it cannot be loaded, or the game's text is not the version a translation was made from, those lines stay English.
@@ -2397,6 +2409,18 @@ Research brings more or fewer tech points: 0.1 to 10 times the normal points, as
 - Evidence status: implemented from exact-build disassembly of the stock executable; the companion's install and its effect emulated on the rendered executable (tests/test_new_sliders.py); runtime/player confirmation pending
 - Guarded executable edits: 0; every edit has an exact purpose and before/after guard in the manifest.
 
+#### Time Controls (`vv2_time_controls`)
+
+Adds a "Time Controls" button beside Done on the game's Options screen. It opens a window that shows the game's speed and has Pause, Resume, Slow, Normal, Fast, 5x and 10x. Slow, Normal, Fast and Pause are the game's own. **5x and 10x are exactly five and ten times Normal speed (Fast is twice Normal):** everything the game times goes that much faster, from aging and pregnancy to crops, research and island events. Villagers walk and move at their usual pace. **5x and 10x last until you pick another speed, load a village or close the game; while the game is closed, the village goes on at Fast, never at 5x or 10x.** Pausing only holds them. **With "Story / Cheat Upgrades" on, the window also has "Choose Time Skip Amount..."**, the same upgrade at the same price. **On by default and in Owner's Defaults; nothing changes until you use it.** **Needs no other patch; works in every population mode.** The companion is "VVFP Time Controls.dll"; it never writes a file.
+
+**Requires no other patch to be ticked.**
+
+- Behavior changes: The Options screen has one more button beside Done, made by the game's own button code. Its window makes the game's own speed change (the state's +0x2EB08: 10 Slow, 6 Normal, 3 Fast, 999 more while paused). 5x and 10x: the game is set to its own Fast, and the epoch of its clock (0x4950F0) goes back by 1.5 or 4 more seconds for each second that passes, a second or a few at a time, so the clock runs at 5 or 10 times Normal. No new speed value is ever stored.
+- Explicit non-changes/exclusions: No executable byte is patched: the companion writes its five sites at run time, only after verifying their stock bytes, all or none. The speed field never holds anything but the game's own values, so the time that passes while the game is closed is counted at Fast, as when Fast itself was on. Loading any save ends 5x and 10x. At most 2 seconds of real time are counted at each read of the clock: a PC that slept, or a window left open, adds nothing extra. No villager is created, removed, aged directly or renamed: births, the special ways children arrive, deaths and events all come from the game's own rules as its clock reaches them. Walking, animation and sounds keep their usual pace. Nothing is written to a file; the save holds the same fields as the stock game's.
+- Dependencies: none
+- Evidence status: static source/manifest verification performed; runtime/player confirmation pending
+- Guarded executable edits: 0; every edit has an exact purpose and before/after guard in the manifest.
+
 #### Tip Wording: Numeric Keys (`vv2_numeric_keys_tip_wording`)
 
 Rewords the tip "You can zip around the island with your keypad.", one of the helpful tips shown at the bottom of the screen when you click the mask, to "You can zip around the island with your numeric keys.", matching A New Home's new tip. The keys themselves already work in The Lost Children; nothing else changes.
@@ -3556,6 +3580,18 @@ Research brings more or fewer tech points: 0.1 to 10 times the normal points, as
 - Explicit non-changes/exclusions: No executable byte is patched: the companion writes its sites at run time, only after verifying their stock bytes (all of them, or none; an optional site another patch owns is left alone). At 1x nothing is installed. The game's rand is never drawn more or less often: the companion's chances are its own numbers. Nothing is written to a save, a villager record or a file; no text is shown.
 - Dependencies: none
 - Evidence status: implemented from exact-build disassembly of the stock executable; the companion's install and its effect emulated on the rendered executable (tests/test_new_sliders.py); runtime/player confirmation pending
+- Guarded executable edits: 0; every edit has an exact purpose and before/after guard in the manifest.
+
+#### Time Controls (`vv3_time_controls`)
+
+Adds a "Time Controls" button beside Done on the game's Options screen. It opens a window that shows the game's speed and has Pause, Resume, Slow, Normal, Fast, 5x and 10x. Slow, Normal, Fast and Pause are the game's own. **5x and 10x are exactly five and ten times Normal speed (Fast is twice Normal):** everything the game times goes that much faster, from aging and pregnancy to crops, research and island events. Villagers walk and move at their usual pace. **5x and 10x last until you pick another speed, load a village or close the game; while the game is closed, the village goes on at Fast, never at 5x or 10x.** Pausing only holds them. **With "Story / Cheat Upgrades" on, the window also has "Choose Time Skip Amount..."**, the same upgrade at the same price. **On by default and in Owner's Defaults; nothing changes until you use it.** **Needs no other patch; works in every population mode.** The companion is "VVFP Time Controls.dll"; it never writes a file.
+
+**Requires no other patch to be ticked.**
+
+- Behavior changes: The Options screen has one more button beside Done, made by the game's own button code. Its window makes the game's own speed change (the state's +0x12F20: 10 Slow, 6 Normal, 3 Fast, 999 more while paused). 5x and 10x: the game is set to its own Fast, and the epoch of its clock (0x4A4210) goes back by 1.5 or 4 more seconds for each second that passes, a second or a few at a time, so the clock runs at 5 or 10 times Normal. No new speed value is ever stored.
+- Explicit non-changes/exclusions: No executable byte is patched: the companion writes its five sites at run time, only after verifying their stock bytes, all or none. The speed field never holds anything but the game's own values, so the time that passes while the game is closed is counted at Fast, as when Fast itself was on. Loading any save ends 5x and 10x. At most 2 seconds of real time are counted at each read of the clock: a PC that slept, or a window left open, adds nothing extra. No villager is created, removed, aged directly or renamed: births, the special ways children arrive, deaths and events all come from the game's own rules as its clock reaches them. Walking, animation and sounds keep their usual pace. Nothing is written to a file; the save holds the same fields as the stock game's.
+- Dependencies: none
+- Evidence status: static source/manifest verification performed; runtime/player confirmation pending
 - Guarded executable edits: 0; every edit has an exact purpose and before/after guard in the manifest.
 
 #### Translations (`vv3_translations`)
@@ -4766,6 +4802,18 @@ Research brings more or fewer tech points: 0.1 to 10 times the normal points, as
 - Explicit non-changes/exclusions: No executable byte is patched: the companion writes its sites at run time, only after verifying their stock bytes (all of them, or none; an optional site another patch owns is left alone). At 1x nothing is installed. The game's rand is never drawn more or less often: the companion's chances are its own numbers. Nothing is written to a save, a villager record or a file; no text is shown.
 - Dependencies: none
 - Evidence status: implemented from exact-build disassembly of the stock executable; the companion's install and its effect emulated on the rendered executable (tests/test_new_sliders.py); runtime/player confirmation pending
+- Guarded executable edits: 0; every edit has an exact purpose and before/after guard in the manifest.
+
+#### Time Controls (`vv4_time_controls`)
+
+Adds a "Time Controls" button beside Done on the game's Options screen. It opens a window that shows the game's speed and has Pause, Resume, Slow, Normal, Fast, 5x and 10x. Slow, Normal, Fast and Pause are the game's own. **5x and 10x are exactly five and ten times Normal speed (Fast is twice Normal):** everything the game times goes that much faster, from aging and pregnancy to crops, research and island events. Villagers walk and move at their usual pace. **5x and 10x last until you pick another speed, load a village or close the game; while the game is closed, the village goes on at Fast, never at 5x or 10x.** Pausing only holds them. **With "Story / Cheat Upgrades" on, the window also has "Choose Time Skip Amount..."**, the same upgrade at the same price. **On by default and in Owner's Defaults; nothing changes until you use it.** **Needs no other patch; works in every population mode.** The companion is "VVFP Time Controls.dll"; it never writes a file.
+
+**Requires no other patch to be ticked.**
+
+- Behavior changes: The Options screen has one more button beside Done, made by the game's own button code. Its window makes the game's own speed change (the state's +0x17110: 10 Slow, 6 Normal, 3 Fast, 999 more while paused). 5x and 10x: the game is set to its own Fast, and the epoch of its clock (0x4B8230) goes back by 1.5 or 4 more seconds for each second that passes, a second or a few at a time, so the clock runs at 5 or 10 times Normal. No new speed value is ever stored.
+- Explicit non-changes/exclusions: No executable byte is patched: the companion writes its five sites at run time, only after verifying their stock bytes, all or none. The speed field never holds anything but the game's own values, so the time that passes while the game is closed is counted at Fast, as when Fast itself was on. Loading any save ends 5x and 10x. At most 2 seconds of real time are counted at each read of the clock: a PC that slept, or a window left open, adds nothing extra. No villager is created, removed, aged directly or renamed: births, the special ways children arrive, deaths and events all come from the game's own rules as its clock reaches them. Walking, animation and sounds keep their usual pace. Nothing is written to a file; the save holds the same fields as the stock game's.
+- Dependencies: none
+- Evidence status: static source/manifest verification performed; runtime/player confirmation pending
 - Guarded executable edits: 0; every edit has an exact purpose and before/after guard in the manifest.
 
 #### Translations (`vv4_translations`)
@@ -6262,6 +6310,18 @@ Research brings more or fewer tech points: 0.1 to 10 times the normal points, as
 - Explicit non-changes/exclusions: No executable byte is patched: the companion writes its sites at run time, only after verifying their stock bytes (all of them, or none; an optional site another patch owns is left alone). At 1x nothing is installed. The game's rand is never drawn more or less often: the companion's chances are its own numbers. Nothing is written to a save, a villager record or a file; no text is shown.
 - Dependencies: none
 - Evidence status: implemented from exact-build disassembly of the stock executable; the companion's install and its effect emulated on the rendered executable (tests/test_new_sliders.py); runtime/player confirmation pending
+- Guarded executable edits: 0; every edit has an exact purpose and before/after guard in the manifest.
+
+#### Time Controls (`vv5_time_controls`)
+
+Adds a "Time Controls" button beside Done on the game's Options screen. It opens a window that shows the game's speed and has Pause, Resume, Slow, Normal, Fast, 5x and 10x. Slow, Normal, Fast and Pause are the game's own. **5x and 10x are exactly five and ten times Normal speed (Fast is twice Normal):** everything the game times goes that much faster, from aging and pregnancy to crops, research and island events. Villagers walk and move at their usual pace. **5x and 10x last until you pick another speed, load a village or close the game; while the game is closed, the village goes on at Fast, never at 5x or 10x.** Pausing only holds them. **With "Story / Cheat Upgrades" on, the window also has "Choose Time Skip Amount..."**, the same upgrade at the same price. **On by default and in Owner's Defaults; nothing changes until you use it.** **Needs no other patch; works in every population mode.** The companion is "VVFP Time Controls.dll"; it never writes a file.
+
+**Requires no other patch to be ticked.**
+
+- Behavior changes: The Options screen has one more button beside Done, made by the game's own button code. Its window makes the game's own speed change (the state's +0x17D7C: 10 Slow, 6 Normal, 3 Fast, 999 more while paused). 5x and 10x: the game is set to its own Fast, and the epoch of its clock (0x4C6250) goes back by 1.5 or 4 more seconds for each second that passes, a second or a few at a time, so the clock runs at 5 or 10 times Normal. No new speed value is ever stored.
+- Explicit non-changes/exclusions: No executable byte is patched: the companion writes its five sites at run time, only after verifying their stock bytes, all or none. The speed field never holds anything but the game's own values, so the time that passes while the game is closed is counted at Fast, as when Fast itself was on. Loading any save ends 5x and 10x. At most 2 seconds of real time are counted at each read of the clock: a PC that slept, or a window left open, adds nothing extra. No villager is created, removed, aged directly or renamed: births, the special ways children arrive, deaths and events all come from the game's own rules as its clock reaches them. Walking, animation and sounds keep their usual pace. Nothing is written to a file; the save holds the same fields as the stock game's.
+- Dependencies: none
+- Evidence status: static source/manifest verification performed; runtime/player confirmation pending
 - Guarded executable edits: 0; every edit has an exact purpose and before/after guard in the manifest.
 
 #### Translations (`vv5_translations`)

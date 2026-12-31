@@ -1236,8 +1236,9 @@ class ManifestTests(unittest.TestCase):
         # (vv2_big_window), no executable byte -- its companion changes the game's SDL_CreateWindow import entry;
         # 94 with All Children Collect a Dropped-On Item (vv2_all_children_collect), no executable byte -- its
         # companion writes the drop's two job calls at run time; 95 with Custom Stuff (vv2_custom_stuff), no
-        # executable byte -- its companions write the naming and likes sites at run time.
-        self.assertEqual(len(feature_ids), 95)
+        # executable byte -- its companions write the naming and likes sites at run time; 96 with Time Controls
+        # (vv2_time_controls), no executable byte -- its companion writes its five sites at run time.
+        self.assertEqual(len(feature_ids), 96)
         expected_safety_offsets = {
             # Unbounded slot-scan guards: trampoline + cave per site.
             0x4C82E, 0x73D30,   # scan at 0x44C823
@@ -4278,6 +4279,8 @@ class StockIntegrationTests(unittest.TestCase):
             "vv2_all_children_collect",
             # Custom Stuff: companions only, run-time sites
             "vv2_custom_stuff",
+            # Time Controls: companion only, run-time sites
+            "vv2_time_controls",
             }
             | {f"vv2_island_event_filter_f{n:02d}" for n in range(1, 29)},
         )

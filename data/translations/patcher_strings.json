@@ -76019,6 +76019,261 @@
    "notes": "a patcher window (a Windows message box); %1 = text (the folder this session saves in, Documents\\LDW\\ and the game's name); at most 1024 characters"
   },
   {
+   "stem": "vvfp.timecontrols/vvfp_time_controls.name10x",
+   "english": "10x (ten times Normal)",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "Time Controls: its window (\"VVFP Time Controls.dll\")",
+   "notes": "the window",
+   "route": "key"
+  },
+  {
+   "stem": "vvfp.timecontrols/vvfp_time_controls.name5x",
+   "english": "5x (five times Normal)",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "Time Controls: its window (\"VVFP Time Controls.dll\")",
+   "notes": "the window",
+   "route": "key"
+  },
+  {
+   "stem": "vvfp.timecontrols/vvfp_time_controls.namefast",
+   "english": "Fast (twice Normal)",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "Time Controls: its window (\"VVFP Time Controls.dll\")",
+   "notes": "the window",
+   "route": "key"
+  },
+  {
+   "stem": "vvfp.timecontrols/vvfp_time_controls.nameslow",
+   "english": "Slow",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "Time Controls: its window (\"VVFP Time Controls.dll\")",
+   "notes": "the window",
+   "route": "key"
+  },
+  {
+   "stem": "vvfp.timecontrols/vvfp_time_controls.namenormal",
+   "english": "Normal",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "Time Controls: its window (\"VVFP Time Controls.dll\")",
+   "notes": "the window",
+   "route": "key"
+  },
+  {
+   "stem": "vvfp.timecontrols/vvfp_time_controls.nameother",
+   "english": "a speed of its own",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "Time Controls: its window (\"VVFP Time Controls.dll\")",
+   "notes": "the window",
+   "route": "key"
+  },
+  {
+   "stem": "vvfp.timecontrols/vvfp_time_controls.paused",
+   "english": "The game is paused. When it goes on, its speed is %s.",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "Time Controls: its window (\"VVFP Time Controls.dll\")",
+   "notes": "%s is the speed (its own rows)",
+   "route": "key"
+  },
+  {
+   "stem": "vvfp.timecontrols/vvfp_time_controls.running",
+   "english": "The game is running. Its speed is %s.",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "Time Controls: its window (\"VVFP Time Controls.dll\")",
+   "notes": "%s is the speed (its own rows)",
+   "route": "key"
+  },
+  {
+   "stem": "vvfp.timecontrols/vvfp_time_controls.pause",
+   "english": "Pause",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "Time Controls: its window (\"VVFP Time Controls.dll\")",
+   "notes": "the window",
+   "route": "key"
+  },
+  {
+   "stem": "vvfp.timecontrols/vvfp_time_controls.resume",
+   "english": "Resume",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "Time Controls: its window (\"VVFP Time Controls.dll\")",
+   "notes": "the window",
+   "route": "key"
+  },
+  {
+   "stem": "vvfp.timecontrols/vvfp_time_controls.slow",
+   "english": "Slow",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "Time Controls: its window (\"VVFP Time Controls.dll\")",
+   "notes": "the window",
+   "route": "key"
+  },
+  {
+   "stem": "vvfp.timecontrols/vvfp_time_controls.normal",
+   "english": "Normal",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "Time Controls: its window (\"VVFP Time Controls.dll\")",
+   "notes": "the window",
+   "route": "key"
+  },
+  {
+   "stem": "vvfp.timecontrols/vvfp_time_controls.fast",
+   "english": "Fast (2x)",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "Time Controls: its window (\"VVFP Time Controls.dll\")",
+   "notes": "the window",
+   "route": "key"
+  },
+  {
+   "stem": "vvfp.timecontrols/vvfp_time_controls.note",
+   "english": "5x and 10x last until you pick another speed, load a village or close the game. While the game is closed, your village goes on at Fast.",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "Time Controls: its window (\"VVFP Time Controls.dll\")",
+   "notes": "the window",
+   "route": "key"
+  },
+  {
+   "stem": "vvfp.timecontrols/vvfp_time_controls.skip",
+   "english": "Choose Time Skip Amount...",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "Time Controls: its window (\"VVFP Time Controls.dll\")",
+   "notes": "the window",
+   "route": "key"
+  },
+  {
+   "stem": "vvfp.timecontrols/vvfp_time_controls.close",
+   "english": "Close",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "b",
+   "context": "Time Controls: its window (\"VVFP Time Controls.dll\")",
+   "notes": "the window",
+   "route": "key"
+  },
+  {
+   "stem": "vvfp.timecontrols/vvfp_time_controls.button",
+   "english": "Time Controls",
+   "games": [
+    "vv1",
+    "vv2",
+    "vv3",
+    "vv4",
+    "vv5"
+   ],
+   "mechanism": "a",
+   "context": "Time Controls: the Options screen (\"VVFP Time Controls.dll\")",
+   "notes": "the label of the button beside Done on the Options screen, one line in the game's own small font (ldwarialbold) on its stone button (129 to 158 pixels wide; the English is 109 to 123); also the window's title; at most 63 bytes",
+   "route": "key"
+  },
+  {
    "stem": "vvfp.gui/rename_tribe.long_name_note",
    "english": "Allowed. This name is longer than the game keeps in its save, so the save keeps a short form of it. The game shows the whole name only with \"Render Unicode with In-Game Fonts\" or \"Use Unicode Font\" patched in; otherwise it shows the short form (for example \"Alexandria Montg...\").",
    "games": [

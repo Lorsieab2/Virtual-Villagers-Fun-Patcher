@@ -497,6 +497,10 @@ CASES = [
     Case("No Racing", "assets/no_racing/VVFP No Racing.dll", (4, 5),
          lambda g: [f"vv{g}_no_racing_or_jumping_contest"],
          lambda m, g: (m.export("VvfpStartup", g, 0), m.export("VvfpNoRacingInstalled"))[1]),
+    # Time Controls: the clock's epoch read and load write, the Options screen's Done attach and two vtable slots.
+    Case("Time Controls", "assets/time_controls/VVFP Time Controls.dll", (1, 2, 3, 4, 5),
+         lambda g: [f"vv{g}_time_controls"],
+         lambda m, g: (m.export("VvfpStartup", g, 0), m.export("VvfpTimeControlsInstalled"))[1]),
     # Recharge God Powers (New Believers): the Tech screen's Back button allocation and its click handler's id test.
     Case("Recharge God Powers", "assets/recharge_god_powers/VVFP Recharge God Powers.dll", (5,),
          lambda g: [f"vv{g}_recharge_god_powers"],

@@ -22,6 +22,14 @@ dependency-first selection. API and command-line requests that omit a required
 prerequisite are rejected before any copied game folder or EXE is written.
 
 
+## What's new in v1.35.113
+
+**Time Controls in all five games.** The HD art is the same as v1.35.112's.
+
+- **Time Controls** (all five games, new; on by default and in Owner's Defaults; the owner: "can you add Time Controls to all the VV games the way the Virtual Families and Fish/Plant Tycoon Patchers do?"): a new button beside Done on the Options screen opens a window with Pause, Resume, Slow, Normal, Fast, **5x** and **10x**, and Choose Time Skip Amount when Story / Cheat Upgrades is on. 5x and 10x are exactly five and ten times Normal speed. They end when you pick another speed, load a village or close the game; while the game is closed, the village goes on at Fast.
+
+**Patch your games again** to get it.
+
 ## What's new in v1.35.112
 
 **Many small fixes, from going back through every old review of the patcher.** The HD art is the same as v1.35.111's.
@@ -1033,6 +1041,12 @@ after Start Over.
 
 - Patch ID: `vv1_birth_control`
 
+**Time Controls**
+
+Adds a "Time Controls" button beside Done on the game's Options screen. It opens a window that shows the game's speed and has Pause, Resume, Slow, Normal, Fast, 5x and 10x. Slow, Normal, Fast and Pause are the game's own. **5x and 10x are exactly five and ten times Normal speed (Fast is twice Normal):** everything the game times goes that much faster, from aging and pregnancy to crops, research and island events. Villagers walk and move at their usual pace. **5x and 10x last until you pick another speed, load a village or close the game; while the game is closed, the village goes on at Fast, never at 5x or 10x.** Pausing only holds them. **With "Story / Cheat Upgrades" on, the window also has "Choose Time Skip Amount..."**, the same upgrade at the same price. **On by default and in Owner's Defaults; nothing changes until you use it.** **Needs no other patch; works in every population mode.** The companion is "VVFP Time Controls.dll"; it never writes a file.
+
+- Patch ID: `vv1_time_controls`
+
 **Keep the Game's Own Log (ldwLog.txt)**
 
 Keeps the game's own log, 'ldwLog.txt' in the game's save folder (Documents\LDW\<game executable name>\). Every Virtual Villagers game has always had this log, but the base game starts the file afresh the first time it writes in each run (erasing the earlier runs' lines), holds what it writes in memory until the game closes (a crash loses it), and writes only when something goes wrong -- so most players never see the file. Now each time the game opens it adds a "---- Game started ----" line, and every line the game writes is added to the file at once and kept: a missing font picture, a missing picture and a missing sound. A New Home's code contains no other log line (no clock, text-file, healer, tip or path-finding line), so nothing else can be logged. A line repeated without a break is written once a minute with how many times it repeated, at most 1,000 lines are written a minute, and when the file reaches 4 MB it is renamed 'ldwLog 1.txt' (then 2, 3, ...) and a new one is started, so no file grows without limit; nothing is ever deleted. **Needs no other patch.**
@@ -1324,6 +1338,12 @@ Popups get scrollbars when their text does not fit: a popup is never taller or w
 
 - Patch ID: `vv2_birth_control`
 
+**Time Controls**
+
+Adds a "Time Controls" button beside Done on the game's Options screen. It opens a window that shows the game's speed and has Pause, Resume, Slow, Normal, Fast, 5x and 10x. Slow, Normal, Fast and Pause are the game's own. **5x and 10x are exactly five and ten times Normal speed (Fast is twice Normal):** everything the game times goes that much faster, from aging and pregnancy to crops, research and island events. Villagers walk and move at their usual pace. **5x and 10x last until you pick another speed, load a village or close the game; while the game is closed, the village goes on at Fast, never at 5x or 10x.** Pausing only holds them. **With "Story / Cheat Upgrades" on, the window also has "Choose Time Skip Amount..."**, the same upgrade at the same price. **On by default and in Owner's Defaults; nothing changes until you use it.** **Needs no other patch; works in every population mode.** The companion is "VVFP Time Controls.dll"; it never writes a file.
+
+- Patch ID: `vv2_time_controls`
+
 **Keep the Game's Own Log (ldwLog.txt)**
 
 Keeps the game's own log, 'ldwLog.txt' in the game's save folder (Documents\LDW\<game executable name>\). Every Virtual Villagers game has always had this log, but the base game starts the file afresh the first time it writes in each run (erasing the earlier runs' lines), holds what it writes in memory until the game closes (a crash loses it), and writes only when something goes wrong -- so most players never see the file. Now each time the game opens it adds a "---- Game started ----" line, and every line the game writes is added to the file at once and kept: a missing font picture, a missing picture, a missing sound, "Seconds Timer out of bounds!" (the computer's clock was set back, so the game's one-second timer is ahead of it) and each tutorial tip shown. The Lost Children's code contains no text-file, healer or path-finding line, so those cannot be logged. A line repeated without a break is written once a minute with how many times it repeated, at most 1,000 lines are written a minute, and when the file reaches 4 MB it is renamed 'ldwLog 1.txt' (then 2, 3, ...) and a new one is started, so no file grows without limit; nothing is ever deleted. **Needs no other patch.**
@@ -1572,6 +1592,12 @@ Popups get scrollbars when their text does not fit: a popup is never taller or w
 **While catching up (time away and Time Warp), a villager with Parenting ticked whose job choice is Children now tries for a baby on every such job turn, as often as any other job is done, instead of on only 6 job turns in 100. Children are never involved, and the partner search, the conception roll, the population limit and huts stay the game's own, so a try can still fail.** Requires BOTH parenting skill and the checked preference before a villager will initiate Embracing. The native chooser's score floor remains in force and the scanned candidate stays in the stock internal-age 360..999 range, but the 25% non-preference fallback is removed: a roll that admitted one unchecked villager in four is the reported leak. The initiating villager has no extra upper-age rejection. Birth Control owns only the five ordinary initiator checks; the native manual category-1 carrier gate, conception, pregnancy, and delivery remain separate, while automatic physical-capacity safety applies in every public mode.
 
 - Patch ID: `vv3_birth_control`
+
+**Time Controls**
+
+Adds a "Time Controls" button beside Done on the game's Options screen. It opens a window that shows the game's speed and has Pause, Resume, Slow, Normal, Fast, 5x and 10x. Slow, Normal, Fast and Pause are the game's own. **5x and 10x are exactly five and ten times Normal speed (Fast is twice Normal):** everything the game times goes that much faster, from aging and pregnancy to crops, research and island events. Villagers walk and move at their usual pace. **5x and 10x last until you pick another speed, load a village or close the game; while the game is closed, the village goes on at Fast, never at 5x or 10x.** Pausing only holds them. **With "Story / Cheat Upgrades" on, the window also has "Choose Time Skip Amount..."**, the same upgrade at the same price. **On by default and in Owner's Defaults; nothing changes until you use it.** **Needs no other patch; works in every population mode.** The companion is "VVFP Time Controls.dll"; it never writes a file.
+
+- Patch ID: `vv3_time_controls`
 
 **Keep the Game's Own Log (ldwLog.txt)**
 
@@ -2062,6 +2088,12 @@ Every change an island event makes to a villager is written to a new log, the Is
 
 - Patch ID: `vv4_birth_control`
 
+**Time Controls**
+
+Adds a "Time Controls" button beside Done on the game's Options screen. It opens a window that shows the game's speed and has Pause, Resume, Slow, Normal, Fast, 5x and 10x. Slow, Normal, Fast and Pause are the game's own. **5x and 10x are exactly five and ten times Normal speed (Fast is twice Normal):** everything the game times goes that much faster, from aging and pregnancy to crops, research and island events. Villagers walk and move at their usual pace. **5x and 10x last until you pick another speed, load a village or close the game; while the game is closed, the village goes on at Fast, never at 5x or 10x.** Pausing only holds them. **With "Story / Cheat Upgrades" on, the window also has "Choose Time Skip Amount..."**, the same upgrade at the same price. **On by default and in Owner's Defaults; nothing changes until you use it.** **Needs no other patch; works in every population mode.** The companion is "VVFP Time Controls.dll"; it never writes a file.
+
+- Patch ID: `vv4_time_controls`
+
 **Manual Drop-Breeding overrides Birth Control**
 
 **Needs no other patch: the 50-and-over refusal it lifts is The Tree of Life's own, which Birth Control does not change.** When you drop an adult villager onto an adult of the opposite sex, a woman aged 50 or older is no longer refused. It is not a guarantee: the game's usual chances still decide whether the pair gets along and whether a baby is conceived, exactly as for any other couple, so a drop can still fail. Every other rule of the drop is unchanged: a man and a woman, both adults, both alive and well, the woman not already expecting or nursing, and the game's own food, love-shack and population checks. The game never looks at the Parenting preference on a manual drop, and Parenting skill (the dropped villager's) only changes the chances without ever blocking a drop, so an unchecked preference or no skill never stopped one, with or without this patch. Only the manual drop is changed: villagers pairing up on their own, catch-up, events and Birth Control's own rules stay as they are. Off by default.
@@ -2454,6 +2486,12 @@ Every change an island event makes to a villager is written to a new log, the Is
 **While catching up (time away and Time Warp), a believer with Parenting ticked whose job choice is Children now tries for a baby on every such job turn, as often as any other job is done, instead of on only 6 job turns in 100. Children are never involved, and the partner search, the conception roll, the population limit and huts stay the game's own, so a try can still fail.** That is all this patch changes: who may pair, the Parenting preference and live play are New Believers' own, as before. On by default.
 
 - Patch ID: `vv5_birth_control`
+
+**Time Controls**
+
+Adds a "Time Controls" button beside Done on the game's Options screen. It opens a window that shows the game's speed and has Pause, Resume, Slow, Normal, Fast, 5x and 10x. Slow, Normal, Fast and Pause are the game's own. **5x and 10x are exactly five and ten times Normal speed (Fast is twice Normal):** everything the game times goes that much faster, from aging and pregnancy to crops, research and island events. Villagers walk and move at their usual pace. **5x and 10x last until you pick another speed, load a village or close the game; while the game is closed, the village goes on at Fast, never at 5x or 10x.** Pausing only holds them. **With "Story / Cheat Upgrades" on, the window also has "Choose Time Skip Amount..."**, the same upgrade at the same price. **On by default and in Owner's Defaults; nothing changes until you use it.** **Needs no other patch; works in every population mode.** The companion is "VVFP Time Controls.dll"; it never writes a file.
+
+- Patch ID: `vv5_time_controls`
 
 **Manual Drop-Breeding overrides Birth Control**
 

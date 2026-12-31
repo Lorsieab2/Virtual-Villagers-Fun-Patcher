@@ -2169,6 +2169,22 @@ race and hold jumping contests by themselves. A sick child you drop on is
 still sent for healing. Off by default and in Owner's Defaults. Needs no
 other patch. Not yet seen in a running game.
 
+TIME CONTROLS (ALL FIVE GAMES)
+
+Open the game's Options screen and click Time Controls, beside Done. The
+window shows the game's speed and has Pause, Resume, Slow, Normal, Fast, 5x
+and 10x. Slow, Normal, Fast and Pause are the game's own. 5x and 10x are
+exactly five and ten times Normal speed (Fast is twice Normal): everything
+the game times goes that much faster, from aging and pregnancy to crops,
+research and island events. Villagers walk and move at their usual pace.
+5x and 10x last until you pick another speed (here or on the Options
+screen), load a village or close the game. While the game is closed, your
+village goes on at Fast, never at 5x or 10x. Pausing only holds them.
+Food is eaten and villagers grow old faster too, so keep an eye on them.
+With Story / Cheat Upgrades ticked, the window also has Choose Time Skip
+Amount..., the same upgrade at the same price; Time Warp stays on the Tech
+screen. On by default and in Owner's Defaults. Needs no other patch.
+
 ALL CHILDREN COLLECT A DROPPED-ON ITEM (ALL FIVE GAMES)
 
 Drop one child on a mushroom or collectible (A New Home: a mushroom) and
