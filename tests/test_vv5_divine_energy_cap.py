@@ -40,7 +40,8 @@ CAP_ROUTINE, BAR_CALL_FROM, BAR_CALL_BACK = 0x425020, 0x443201, 0x443223
 ENERGY, ENERGY_CAP, FORCED = 0x17D64, 0x17D60, 0x17E11
 SITES = {0x4250B4: bytes.fromhex("81FEE80300007E07BEE8030000"),
          0x4250D8: bytes.fromhex("C787607D0100E8030000"),
-         0x44321E: bytes.fromhex("E85DD10000")}
+         0x44321E: bytes.fromhex("E85DD10000"),
+         0x4250E2: bytes.fromhex("8B97647D0100")}
 FRAME, FILL, GLOW = 0x1F, 0x0B, 0x20          # the stand-in bar's three sprites (+0x1C, +0x0C, +0x20)
 FRAME_PIXELS = 372
 
@@ -120,7 +121,7 @@ class TheRow(unittest.TestCase):
         self.assertEqual((row["id"], row["name"], row["game_id"]), (ROW, NAME, "vv5"))
         self.assertEqual((row["dependencies"], row["patches"]), ([], []))
         self.assertIn("Removes the hardcoded 1,000 maximum Divine Energy", row["description"])
-        for bold in ("**Below 1,000 nothing changes.**",
+        for bold in ("**Until the statue is finished, and below 1,000, nothing changes.**",
                      "**Works the same with every other patch and in every population mode.**",
                      "**Not yet seen in a running game**"):
             self.assertIn(bold, row["description"])
@@ -164,7 +165,7 @@ class TheRow(unittest.TestCase):
         self.assertIn("at most 1,000", off)
         self.assertNotIn(gm.feature_name(ROW), off)
         self.assertIn(gm.feature_name(ROW), on)
-        self.assertIn("no longer held at 1,000", on)
+        self.assertIn("no longer held at 1,000 once the Tribute Statue is fully finished", on)
 
     def test_the_dll_exports_imports_and_shows_no_text(self):
         try:
@@ -241,12 +242,29 @@ class Uncapped(unittest.TestCase):
 
     def test_every_bonus_counts_above_1000(self):
         base = dict(statue=0, solved=False, spirituality=1, relics=0)
-        for change in ({}, dict(statue=1), dict(statue=2), dict(solved=True), dict(spirituality=2),
+        base["solved"] = True                       # the statue finished: before that, the test below
+        for change in ({}, dict(statue=1), dict(statue=2), dict(spirituality=2),
                        dict(spirituality=3), dict(relics=1), dict(relics=23), dict(relics=24)):
             with self.subTest(**change):
                 v = self.island()
                 v.village(200, **{**base, **change})
                 self.assertEqual(v.update()[0], formula(200, **{**base, **change}))
+
+    def test_until_the_statue_is_finished_it_is_the_normal_game(self):
+        """The owner, 2026-12-30: "it should follow the vanilla scaling (until the statue is fully complete)"."""
+        for mode, big in (("collection_progression", False), ("immediate_fixed", True)):
+            v = self.island(mode, big=big)
+            for believers in (0, 6, 120, 150, 256):
+                for statue in (0, 1, 2):
+                    for forced in (False, True):
+                        with self.subTest(big=big, believers=believers, statue=statue, forced=forced):
+                            v.village(believers, statue=statue, solved=False, energy=5000, forced=forced)
+                            want = 1000 if forced else min(1000, formula(believers, statue=statue, solved=False))
+                            self.assertEqual(v.update(), (want, want))
+        v.village(150, solved=False)
+        self.assertEqual(v.update()[0], 1000)
+        v.solved = True                             # the last stage done: it grows from the next update on
+        self.assertEqual(v.update()[0], 1150)
 
     def test_the_cap_falls_with_the_village_and_takes_the_energy_down(self):
         v = self.island()

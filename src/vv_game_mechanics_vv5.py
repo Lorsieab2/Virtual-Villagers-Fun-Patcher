@@ -103,15 +103,15 @@ def energy_cap_line(has: bool | None, adjustable: bool | None = False, maximum: 
     if has is not False:
         where = "in this game" if has else gm.UNTOLD
         # native/vvfp_divine_energy_cap: 0x4250BA's jle made a jmp; the HUD's bar call 0x44321E scaled above 1,000.
-        line += (f" With \"{gm.feature_name(ENERGY_CAP_ROW)}\" ({where}) it is no longer held at 1,000: it keeps "
-                 "growing, 1,150 with 150 believers and every bonus and 1,680 with 256, and the Divine Energy bar shows "
+        line += (f" With \"{gm.feature_name(ENERGY_CAP_ROW)}\" ({where}) it is no longer held at 1,000 once the "
+                 "Tribute Statue is fully finished: it keeps growing, 1,150 with 150 believers and every bonus and 1,680 with 256, and the Divine Energy bar shows "
                  "the energy as a share of the cap, so a full bar is still full.")
     if adjustable is not False:
         where = "in this game" if adjustable else gm.UNTOLD
         number = (f"{maximum:,}" if maximum else "the slider's number, 1,000 to 9,999")
         # native/vvfp_divine_energy_cap: 0x4250E2 stretches the stored cap by the slider / 1,000, at most 9,999.
-        line += (f" With \"{gm.feature_name(MAX_ENERGY_ROW)}\" ({where}) every part of it counts "
-                 f"{number} / 1,000 times (rounded, at most 9,999), so the normal game's 1,000 becomes {number}"
+        line += (f" With \"{gm.feature_name(MAX_ENERGY_ROW)}\" ({where}) every part of it counts, once "
+                 f"the Tribute Statue is fully finished (the normal game's cap until then), {number} / 1,000 times (rounded, at most 9,999), so the normal game's 1,000 becomes {number}"
                  + ("; with both, it keeps growing past that, up to 9,999." if has is not False else ".")
                  + " The God Powers' costs stay the same.")
     return line
