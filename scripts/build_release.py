@@ -918,6 +918,7 @@ FILES = [
     "src/vv_guardians_role_titles.py",   # the rewrite's puzzle titles (scripts/build_guardians_role_titles.py)
     "src/vv_log_decisions.py",
     "src/vv_answered_questions.py",
+    "src/vv_memory_needs.py",
     "src/vv_move_old_names.py",
     "src/vv_move_to_save_folders.py",
     "src/vv_save_folder.py",             # the player's own save folder, and its window

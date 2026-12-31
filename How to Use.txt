@@ -777,6 +777,14 @@ Villagers with a Skin Tones color are in HD only when Python has Pillow, a
 free add-on. The launcher offers to install it: answer Y, then patch again.
 To install it yourself, run "python -m pip install pillow".
 
+HOW MUCH MEMORY THE GAMES NEED
+
+When you click Patch, the patcher shows how much memory (RAM) each game can
+use with your HD Graphics choice, how much this PC has and how much is free,
+and asks before it patches. HD Graphics needs the most: if memory is short,
+close other programs or choose 2x or Disabled on the Upscaling tab. Closing
+the game frees its memory. HD Graphics is best on 64-bit Windows.
+
 IF PYTHON IS MISSING
 
 The patcher needs Python 3.10 or newer (free). If your PC does not have it,

@@ -8788,6 +8788,29 @@ def pe_checksum(data: bytearray) -> int:
     return ((total & 0xFFFF) + length) & 0xFFFFFFFF
 
 
+# Every patched game may use 4 GB (the owner, 2026-12-30: "make all patchers use the 4gb memory limit please").  With 4x
+# HD Graphics and Skin Tones, New Believers ran out of the 2 GB that Windows gives a 32-bit program by default, and
+# closed itself while it started.  Not the renders with an internal patch list or a disabled playtest feature: those
+# are checked byte for byte against pinned builds.
+IMAGE_FILE_LARGE_ADDRESS_AWARE = 0x0020
+
+
+def _allow_4gb_memory(data: bytearray) -> dict[str, str]:
+    """Mark the game as able to use 4 GB of memory (the PE header's large-address-aware flag; 64-bit Windows then gives
+    it 4 GB instead of 2 GB).  The caller recomputes the checksum."""
+    _pe_checksum_layout(data)                       # a PE executable, or it raises
+    offset = struct.unpack_from("<I", data, 0x3C)[0] + 22
+    before = bytes(data[offset : offset + 2])
+    struct.pack_into("<H", data, offset, struct.unpack("<H", before)[0] | IMAGE_FILE_LARGE_ADDRESS_AWARE)
+    return {
+        "offset": f"0x{offset:X}",
+        "before": before.hex().upper(),
+        "after": bytes(data[offset : offset + 2]).hex().upper(),
+        "purpose": "let the game use 4 GB of memory instead of 2 GB, so HD Graphics does not run out of it",
+        "owner": "automatic:4gb_memory",
+    }
+
+
 def _virtual_address_for_offset(data: bytes, file_offset: int) -> str | None:
     """Map a raw file offset to a PE VA when the offset is in a section."""
     try:
@@ -10596,6 +10619,8 @@ def render_patched_bytes(
         )
         applied.extend(population_256_records)
         population_256_page_offset = int(population_256_records[-1]["offset"], 0)
+    if _fun_patches_override is None and not playtest_disabled_feature_ids:
+        applied.append(_allow_4gb_memory(data))
     if applied:
         checksum_offset, _ = _pe_checksum_layout(data)
         checksum = pe_checksum(data)

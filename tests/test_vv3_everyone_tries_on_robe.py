@@ -34,19 +34,20 @@ ISOLATED_RESULTS = {
 # main 5aa370fc and with the branch differs only in the PE CheckSum (0x160) and the counter's
 # operand-size byte 0x7B326 (83 -> 80), which the population modes' safety rows carry; the same
 # holds for BASE_RESULTS (the same modes with no optional patch).
+# These, BASE_RESULTS and STOCK_CATALOG_COMPOSITION_RESULTS include the 4 GB memory flag every patched game gets (0x11E) and its checksum.
 RENDERED_RESULTS = {
     "collection_progression": (
-        "132EBD3A06EE7FA8E2A39E5B0635F6121ABCE8BFD2FFC6F2FC17AB6BED5C3995",
-        "953B0D00",
+        "106FDD619B562B16A23385CD3E9D0D4F06359CC8EE28327E6B0258FF11E7689E",
+        "B53B0D00",
     ),
     "immediate_fixed": (
-        "3B2974522D021955D3360A5D04AB5F0C6E10D9812F0792A1D931B6E870D78B25",
-        "937D0D00",
+        "91CB450C6A9E541C3F6E4FD46FE6BA2287246AB782F60FEDE9D3979647CAFAC0",
+        "B37D0D00",
     ),
 }
 BASE_RESULTS = {
-    "collection_progression": "8B2B0560855C22F8F18D0B264F73BDF2470673C7F33FEF1EBEC46237FC8030A3",
-    "immediate_fixed": "17047501BDBEEF0D8129991484D644F09A39A5560993C43ECA9278D477E8B24C",
+    "collection_progression": "A6394723786261A529D24A98FC5F1852E3EB6F3317AC34F1CD246424E0A55212",
+    "immediate_fixed": "973F99547982BC0C43A1947AF815248CEA0FA4AC0AA4CB026808662C7630B0AA",
 }
 EXPANDED_COMPOSITION_RESULTS = {
     "experimental_expanded_256": (
@@ -272,16 +273,16 @@ STOCK_CATALOG_COMPOSITION_RESULTS = {
     # putting 0x42D5EF..0x42D5F1 back to stock and the previous CheckSum gives the previous digests (D0D8EAE4...,
     # 745719D7..., DD2876EF...) in all three modes; nothing else differs.
     "stock": (
-        "6A74C6C7783E3E61C01669A97A55BC46378DCD5689C367C1913A839F9EFF3B22",
-        "EEFF0C00",
+        "148428F6706FC2587ED23458FBACF9D3DF7A27938E082EC451E02841AC34EF0B",
+        "0E000D00",
     ),
     "collection_progression": (
-        "EAA4F4427868331BB46EA417B8266449D4155DFAB2EA624BF64F8EC34B361F88",
-        "EE180D00",
+        "06BB729FDDF7DEE2ED7A515687C6751751A49E75D8AABD8C096A117D27CD5899",
+        "0E190D00",
     ),
     "immediate_fixed": (
-        "0A9AEAB21FC6E8BA6A2A72C60CACBA294D80F33D8869BBD1E5F1412BAE44DF07",
-        "EC5A0D00",
+        "8E63B9ED79AA50D1CBD6924CDA41649A7959AC8F30BE06C2CE36A7EB79F29331",
+        "0C5B0D00",
     ),
     # Re-pinned for the hospital tables' Fix Vanilla Bugs bytes (052a1b81), which changed this
     # render on main without re-pinning it: the three digests above are main's own render at

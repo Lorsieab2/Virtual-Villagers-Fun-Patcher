@@ -393,11 +393,15 @@ static hd_art_tiles *hd_art_file_tiles(const hd_art_entry *e, const char *name) 
    The game loading a picture (a scene's pictures, as it enters the scene) starts its decode at once, at the back of
    the queue (a draw's goes first), while the decoded pictures waiting stay under HD_PREFETCH_HELD_BYTES and, with the
    textures, under the budget.  No load starts while the process's free address space would drop under
-   HD_ADDRESS_RESERVE_MB with it: the picture keeps the game's own art until there is room.  The budget's LRU
+   hd_address_reserve_mb with it: the picture keeps the game's own art until there is room.  The budget's LRU
    (hd_reg_evict) releases the textures not drawn lately; a released picture loads again the same way. */
 
 #define HD_PREFETCH_HELD_BYTES (256ull << 20)
 #define HD_ADDRESS_RESERVE_MB 512u
+/* A game allowed 4 GB (the patcher marks it so) keeps 1 GB free of new loads: more than the game itself uses in all
+   (New Believers, 249 villagers, all Skin Tones: 930 MB), so the HD art can never take what the game still needs. */
+#define HD_ADDRESS_RESERVE_4GB_MB 1024u
+#define HD_ADDRESS_4GB_MB 3072u              /* more address space than this in all: allowed 4 GB */
 #define HD_TILES_AHEAD 2
 
 typedef struct {
@@ -622,14 +626,32 @@ static unsigned int hd_free_address_mb(void) {
     return GlobalMemoryStatusEx(&m) ? (unsigned int)(m.ullAvailVirtual >> 20) : 0;
 }
 
+/* The free address space no new load may take, in MB. */
+static unsigned int hd_address_reserve_mb(void) {
+    static unsigned int reserve;
+    if (reserve == 0) {
+        MEMORYSTATUSEX m;
+        m.dwLength = sizeof m;
+        reserve = GlobalMemoryStatusEx(&m) && (m.ullTotalVirtual >> 20) > HD_ADDRESS_4GB_MB ? HD_ADDRESS_RESERVE_4GB_MB
+                                                                                          : HD_ADDRESS_RESERVE_MB;
+    }
+    return reserve;
+}
+
 /* hd_free_address_mb read once a frame (it asks the system for its memory counters, ~1 ms: a scene's first frame
-   starts or retries hundreds of loads), less what the loads started since then will hold. */
+   starts or retries hundreds of loads), less what the loads not finished yet will hold: HD_LOAD_COPIES times their
+   decoded bytes (the decoded picture, and its texture while that is filled).  A load waiting in the queue holds nothing
+   the system can count yet, so without this every frame started more: New Believers got down to 79 MB free at its start
+   (2026-12-30).  A load already decoded is counted twice, which only makes the next one wait. */
+#define HD_LOAD_COPIES 2u
 static unsigned long long hd_free_address_now;
 static unsigned int hd_free_address_frame = 0xFFFFFFFFu;
 static unsigned long long hd_free_address_bytes(void) {
     if (hd_free_address_frame != hd_reg.frame) {
         hd_free_address_frame = hd_reg.frame;
         hd_free_address_now = (unsigned long long)hd_free_address_mb() << 20;
+        hd_free_address_now = hd_free_address_now > hd_jobs_held * HD_LOAD_COPIES
+                                  ? hd_free_address_now - hd_jobs_held * HD_LOAD_COPIES : 0;
     }
     return hd_free_address_now;
 }
@@ -643,7 +665,7 @@ static void hd_job_start(int idx, const char *name, int drawn) {
     hd_job *j;
     if (e->job != NULL || hd_jobs_all == NULL || hd_jobs_count >= hd_narts) return;
     if (e->ntiles > 0) held = held / (unsigned long long)n * HD_TILES_AHEAD;   /* a few tiles at a time */
-    if (hd_free_address_bytes() < held + ((unsigned long long)HD_ADDRESS_RESERVE_MB << 20)) {
+    if (hd_free_address_bytes() < held * HD_LOAD_COPIES + ((unsigned long long)hd_address_reserve_mb() << 20)) {
         return;   /* no room in the address space now: the game's own art */
     }
     if (!drawn && (hd_jobs_held + held > HD_PREFETCH_HELD_BYTES ||
@@ -673,7 +695,7 @@ static void hd_job_start(int idx, const char *name, int drawn) {
     e->job = j;
     hd_jobs_all[hd_jobs_count++] = j;
     hd_jobs_held += held;
-    hd_free_address_now = hd_free_address_now > held ? hd_free_address_now - held : 0;
+    hd_free_address_now -= held * HD_LOAD_COPIES;   /* it is at least that: checked above */
     hd_job_queue(j, drawn);
 }
 
