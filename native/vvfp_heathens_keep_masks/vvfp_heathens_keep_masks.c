@@ -103,6 +103,7 @@
 #include "../shared/foreign_sidecar.h"
 #include "../shared/game_save_slot.h"
 #include "../shared/vv5_villager_table.h"
+#include "../shared/later_heathens_quake.h"   /* the Earthquake converts a Chief who came back (2026-12-30) */
 
 #define HK_GAME 5
 #define HK_ORIGINS "VVFP Origins Icons.dll"
@@ -861,6 +862,7 @@ void __stdcall VvfpStartup(int game, unsigned int shipped) {
                      (const void *)hk_outreach_stub);
     if (vvfp_install_sites(sites, HK_SITES)) {
         g_installed = 1;
+        lq_install();
     }
 }
 

@@ -1944,6 +1944,9 @@ of its own:
   eldest adult Heathen takes the role: for show until The Last Heathen (the
   role's skills, mask and title), the real role after it. Any sex after the
   first. A show Chief who joins your tribe becomes a real Retired Chief.
+- Once The Last Heathen and The Heathen Chief are both solved, the Earthquake
+  God Power works on every Heathen, a later Chief or Master too: 2 to 8 Faith
+  each time, and above 0 they join your tribe.
 - When the Heathen Doctor or the Heathen Mommy dies after their puzzle is
   solved, a new Heathen takes the place before The Last Heathen: a Heathen
   Master Doctor (purple mask) or a Heathen Master Parent (blue mask, with an

@@ -43,6 +43,8 @@ YEAR = 20
 # New Believers' saved entry, from the name (the writer 0x465270): faction +1, orange +2, red +3, Faith +8, role +0xC,
 # the preaching wait +0x114 -- the name at +0x20.
 VV5_FACTION, VV5_ORANGE, VV5_RED, VV5_ROLE, VV5_WAIT = -0x1F, -0x1E, -0x1D, -0x14, 0xF4
+QUAKE_PATCHES = ("vv5_heathen_tribe_evolution", "vv5_former_villagers_keep_aging",
+                 "vv5_heathens_keep_masks_when_converted")
 WAIT_SECONDS = 0x1C20                          # 0x468F2A, 0x46D2D8, 0x41F7B8
 HEADER_STAMP = 8                               # the save header's time stamp (int64), the clock's start
 PUZZLE_ROLES = {12: "the Heathen Doctor", 13: "the Heathen Chief", 14: "the Heathen Master Scientist",
@@ -253,8 +255,12 @@ def lines(ctx, everyone: list) -> list[gm.Fact]:
             sub(f"Faith {faith} is already above 0: the game makes them a believer the next time it changes their "
                 "Faith while the village runs (loading a save never converts anyone).", gm.CODE)
         elif role in PUZZLE_ROLES:
+            # native/shared/later_heathens_quake.h: the patches whose companions let the Earthquake reach them.
+            quake = ("reached by the Earthquake God Power only once The Last Heathen and The Heathen Chief are both "
+                     "solved" if any(village.has(p) for p in QUAKE_PATCHES) else
+                     "never reached by the Earthquake God Power")
             sub(f"Faith {faith}: {need} short of joining (a Heathen joins when Faith rises above 0). Never preached "
-                f"to and never reached by the Earthquake God Power: {PUZZLE_JOIN[role]}.", gm.CODE)
+                f"to and {quake}: {PUZZLE_JOIN[role]}.", gm.CODE)
         elif colour == "blue":
             few, many = math.ceil(need / SERMON[1]), math.ceil(need / SERMON[0])
             sermons = (f"{_plural(few, 'sermon')}" if few == many else f"{few} to {many} sermons")

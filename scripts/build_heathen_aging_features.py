@@ -85,6 +85,22 @@ SITES = (
      "then 0x473359; any other Heathen the stock skip 0x472CC0"),
 )
 
+# native/shared/later_heathens_quake.h (also in "VVFP Heathens Keep Masks.dll"; the first one started writes it).
+QUAKE_SITES = (
+    (0x41F76B, "8B86FC1C0000",
+     "the Earthquake God Power 0x41F6E0's role read `mov eax, [esi+0x1CFC]`, before it skips the roles 12 to 17: once "
+     "The Last Heathen (puzzle 25) and The Heathen Chief (16) are both solved, 0 for a living Heathen, so none is "
+     "skipped; the role as it is otherwise; goes on at 0x41F771. Written on its own, after the other sites"),
+)
+QUAKE_CHANGES = [
+    "The Earthquake God Power (0x41F6E0), once The Last Heathen (puzzle 25) and The Heathen Chief (16) are both solved, "
+    "no longer skips a Heathen in one of the roles 12 to 17 (0x41F76B): a later Heathen Chief or Master, or a Retired "
+    "Chief who went back to the Heathens, gets the game's own +2 to +8 Faith and joins the tribe above 0 like any "
+    "Heathen (the owner, 2026-12-30). Before that, and for the tribe's Retired Chief, the skip is the game's.",
+]
+QUAKE_WORDS = ("Once The Last Heathen and The Heathen Chief are both solved, **the Earthquake God Power works on every "
+               "Heathen, a later Chief or Master too** (the original game always skips those roles). ")
+
 NOT_SEEN = ("**Not yet seen in a running game** (checked by emulation of the stock executable).")
 SKELETON_NOTE = ("**Only matters with \"Former Villagers Keep Aging Among the Heathens\" or \"Heathen Tribe Expansion "
                  "and Evolution\" ticked**: in the normal game a Heathen never ages, so never dies of old age.")
@@ -106,7 +122,7 @@ def description(row: str) -> str:
             "Deaths log (cause: old age). **Heathens never "
             "count in the Village Statistics.** **Villagers who left before this patch are recognised by the "
             "parents on their record** (born in your village); one who never had parents there (a founder or "
-            "newcomer) is recognised only if they leave after the patch is installed. The "
+            "newcomer) is recognised only if they leave after the patch is installed. " + QUAKE_WORDS + "The "
             "companion is \"VVFP Heathen Aging.dll\"; it keeps its own small file per save, never writes a save."
         )
     if row == TRIBE_ID:
@@ -202,8 +218,8 @@ TRIBE_CHANGES = [
     "Heathen Mommy's infant, wait for her to rejoin the tribe, as in the stock game.",
 ]
 AGING_NON_CHANGES = [
-    "No executable byte is patched: the companion splices two sites at run time, only after verifying their stock "
-    "bytes, all or none; each splice makes the very instructions it replaced.",
+    "No executable byte is patched: the companion splices its sites at run time, only after verifying their stock "
+    "bytes, all or none (the Earthquake's on its own); each splice makes the very instructions it replaced.",
     "A Heathen still never eats, starves, falls sick, loses health, drifts in Faith, works or uses the work system.",
     "Heathens never count in the Village Statistics: the death counter is put back, the Oldest Villager maximum "
     "skips them where the statistics rows say so, a Heathen mother's babies are not counted.",
@@ -241,9 +257,9 @@ def row(row_id: str) -> dict:
          "written_bytes": "E9XXXXXXXX"
          + "90" * (len(stock) // 2 - 5),
          "routine": what, "installed_by": INSTALLED_BY}
-        for va, stock, what in SITES
+        for va, stock, what in SITES + QUAKE_SITES
     ] if aging else []
-    changes = (AGING_CHANGES + (TRIBE_CHANGES if row_id == TRIBE_ID else [])) if aging else SKELETON_CHANGES[row_id]
+    changes = (AGING_CHANGES + QUAKE_CHANGES + (TRIBE_CHANGES if row_id == TRIBE_ID else [])) if aging else SKELETON_CHANGES[row_id]
     if row_id == BONES_FORMER_ID:
         # Decision 14: the Shrine to the Ancestors also ships with this row on its own.
         import build_heathen_tribe_evolution_feature as evo

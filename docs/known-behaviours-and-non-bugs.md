@@ -76,7 +76,7 @@ was given.
   singletons and 8 twin pregnancies in 96 conceptions) fit the 1 to 3 babies a
   litter can have (#434).
 - **Exceptions:** With the optional "Fraternal Twins and Triplets" patch
-  (v1.35.114, the owner, 2026-12-30), half of these births are fraternal: the
+  (v1.35.113, the owner, 2026-12-30), half of these births are fraternal: the
   babies share only their parents and age, and each has its own sex, head,
   body, likes and dislikes. A litter is still the records written together,
   never the records that look alike. Code that de-duplicates

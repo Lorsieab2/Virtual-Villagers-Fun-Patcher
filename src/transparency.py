@@ -39,7 +39,7 @@ RUNTIME_SLIDER_LINES = {
 }
 # Both reports are in the patcher's folder beside the executable.
 TRANSPARENCY_RELATIVE_PATH = patcher_files.TRANSPARENCY_RELATIVE_PATH.as_posix()
-PATCHER_VERSION = "v1.35.114"
+PATCHER_VERSION = "v1.35.113"
 
 # The newest version already published as a GitHub release. PATCHER_VERSION
 # must be strictly greater than this before a build is cut, or the artifact
