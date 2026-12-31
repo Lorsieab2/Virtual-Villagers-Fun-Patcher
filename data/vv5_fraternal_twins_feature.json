@@ -14,7 +14,7 @@
   ],
   "explicit_non_changes": [
     "No executable byte is patched: the companion writes its one site at run time, only after verifying its stock bytes.",
-    "No villager is created or removed, and the number and chance of twins and triplets stay the game's. Every delivery is covered: during play, in the catch-up when a village is loaded, after a time skip, and pregnancies an island event gave. Heathen mothers' too.",
+    "No villager is created or removed, and the number and chance of twins and triplets stay the game's. Every delivery is covered: during play, in the catch-up when a village is loaded, after a time skip, and pregnancies an island event gave. The Heathen camp's own babies (Heathen Tribe Expansion and Evolution) are made one by one and never were identical.",
     "Copies that are not births (a Custom Island Event's copy of a villager) stay exact.",
     "The baby's parents, family, age and skills stay the game's copy; its name is chosen afterwards by the game's own code, so it fits its sex. Villagers born before the patch are never touched."
   ],

@@ -27,7 +27,8 @@
    how many babies there are, is not changed.  A skin tone is Skin Tones' own (its Twins and triplets sliders).
 
    Every way a village gets a twin goes through the delivery: the pregnancy tick as you play, the load-time catch-up
-   and Time Warp, a Heathen mother's delivery, Abandoned Infants' and an island event's pregnancies.
+   and Time Warp, Abandoned Infants' and an island event's pregnancies.  (The Heathen camp's own litters, "VVFP Heathen
+   Aging.dll" deliver(), are made one by one by the creator: never identical.)
 
    INSTALLING.  VvfpStartup(game, shipped), from "VVFP More Companions.dll" (the fourth word, bit 3).  The site, the
    creator's bounds and the game's rand must hold what is expected, or nothing is written (install_sites.h). */

@@ -102,7 +102,8 @@ def row(game: int, dll_sha: str) -> dict:
             "No villager is created or removed, and the number and chance of twins and triplets stay the game's. Every "
             "delivery is covered: during play, in the catch-up when a village is loaded, after a time skip, and "
             "pregnancies an island event gave."
-            + (" Heathen mothers' too." if game == 5 else ""),
+            + (" The Heathen camp's own babies (Heathen Tribe Expansion and Evolution) are made one by one and never were "
+               "identical." if game == 5 else ""),
             "Copies that are not births (a Custom Island Event's copy of a villager"
             + {2: ", The Silver Mirror's", 3: ", the Crystal of Reflections' and the amber vial's"}.get(game, "")
             + ") stay exact.",
