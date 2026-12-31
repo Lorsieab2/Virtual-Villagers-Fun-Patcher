@@ -338,8 +338,8 @@ EFFECTS = (
        "No code in the game gives a villager one of these roles: the role is only ever read in from the villager's "
        "saved record, so only Heathens a village starts with hold them. Joining the tribe clears the role except the "
        "Chief's: the converted Heathen Chief keeps role 13 as the tribe's \"Retired Chief\", so the Earthquake skips "
-       "the Retired Chief too. Becoming a Heathen clears any role. Villagers in these roles cannot be preached to and "
-       "are never drawn for island events.",
+       "the Retired Chief too. Becoming a Heathen clears any role. Villagers in these roles cannot be preached to (see "
+       "Faith and Heathens for the Fog of Doom patch) and are never drawn for island events.",
        # native/shared/later_heathens_quake.h (0x41F76B): puzzles 25 and 16 solved, a Heathen's role read as 0.
        "With the patcher's " + ", ".join(f'"{gm.feature_name(fid)}"' for fid in QUAKE_PATCHES[:-1])
        + f" or \"{gm.feature_name(QUAKE_PATCHES[-1])}\": once The Last Heathen and The Heathen Chief are both solved, "

@@ -31,7 +31,12 @@ SITE = (0x443D4D, "389EED1C00000F85D4020000389EEE1C00000F85C8020000",
         "byte [esi+0x1CED], bl / jne 0x44402D / cmp byte [esi+0x1CEE], bl / jne 0x44402D`. A Heathen in neither mask "
         "goes on at 0x443D65 as before; one in the orange or red mask goes on at 0x443D65 (the stock listening path) "
         "when the game's thick-fog test 0x476260 on the weather 0x710948 answers yes and the Heathen's Faith "
-        "(+0x1CF0) is below -10, else at 0x44402D (the stock end of the drop)")
+        "(+0x1CF0) is below -10, else at 0x44402D (the stock end of the drop). Once puzzles 25 and 16 are both solved, "
+        "whatever the Faith and the role")
+ROLE_SITE = (0x468DDC, "8B86FC1C0000",
+             "the sermon's end 0x468DA0's role read (`mov eax, [esi+0x1CFC]`; roles 12-17 refuse after it): a Heathen in "
+             "role 13 to 16 reads as 0 once The Last Heathen (25) and The Heathen Chief (16) are both solved, while the "
+             "thick-fog test 0x476260 answers yes; every other time the real role")
 
 
 def description() -> str:
@@ -51,7 +56,9 @@ def description() -> str:
         "island event is showing or on its way.** A Heathen joins the tribe the normal "
         "game's way, when their Faith rises above 0. **Only the Fog of Doom God Power counts: natural fog, a "
         "Tempest and every other weather do nothing.** Blue-masked Heathens are unchanged (they already listen in "
-        "the normal game). The Chief, purple-masked Heathens and the Heathen Mommy are puzzle Heathens and never listen this way. **Works the same with every other patch and in every "
+        "the normal game). **Once The Last Heathen and The Heathen Chief are both solved, every Heathen listens in the Fog of Doom, whatever "
+        "their mask or Faith: later Heathen Chiefs and Masters too.** Until then the Chief, "
+        "purple-masked Heathens and the Heathen Mommy are puzzle Heathens and never listen this way. **Works the same with every other patch and in every "
         "population mode.** **Seen working in a running game** (the owner's hand test, v1.35.97). "
         "The companion is \"VVFP Fog Listening.dll\"; it never writes a save, only one small file in the save's "
         "own patcher folder that marks the message as shown."
@@ -59,7 +66,6 @@ def description() -> str:
 
 
 def row(dll_sha: str) -> dict:
-    va, stock, what = SITE
     return {
         "id": ROW_ID,
         "enabled": True,
@@ -78,10 +84,15 @@ def row(dll_sha: str) -> dict:
             "weather 0x710948's thick-fog test 0x476260 answers yes (fog on, +0x500C, and thickness +0x5010 at "
             "least 2: only the Fog of Doom God Power, 0x41FB60, sets it to 4; every fog starts at 1, 0x475EDC) and "
             "the Heathen's Faith (+0x1CF0) is below -10.",
-            "The sermon's end is the stock work event 0x468DA0, unchanged: roles 12-17 refuse, the 2-hour wait "
+            "The sermon's end is the stock work event 0x468DA0: roles 12-17 refuse (but see the next line), the 2-hour wait "
             "(+0x1CF4) refuses, the preacher's Devotion check 0x46B270(5); on success the Heathen's action 0x29 "
             "(\"Listening\"), the wait set, Faith +3 (+1 at Devotion 50, +1 more at 88) through 0x468020, and the "
             "Faith setter 0x467F90's own conversion 0x4668B0 above 0.",
+            "Once The Last Heathen (puzzle 25: 0x51E0D0 against 0x51DF94) and The Heathen Chief (16: 0x51E088 against "
+            "0x51DF70) are both solved: in the thick fog the mask test lets every orange or red Heathen listen, whatever "
+            "their Faith and role (so no notice any more), and the sermon's end reads the roles 13-16 as 0 (0x468DDC), so "
+            "a later Heathen Chief or Master listens as any Heathen does. The role itself is not written. The "
+            "fog must still be there when the sermon ends.",
             "The notice: when the thick-fog test answers yes and the Faith limit turns an orange or red Heathen away "
             "(without vv5_fog_of_doom_no_restrictions), no notice is waiting, and the slot's file \"Virtual Villagers "
             "Fun Patcher\\Save <S>\\Data\\Fog of Doom\\Fog of Doom Notice - Save <S>.dat\" "
@@ -103,9 +114,9 @@ def row(dll_sha: str) -> dict:
                     "popup)"},
         ],
         "explicit_non_changes": [
-            "No executable byte is patched: the companion splices the one site at run time, only after verifying its "
-            "stock bytes; registers and flags are as they were at both places it goes on.",
-            "The Earthquake God Power (0x41F6E0) is unchanged: it already raises every living villager's Faith by 2 "
+            "No executable byte is patched: the companion splices its two sites at run time, all or none, only after "
+            "verifying their stock bytes; registers and flags are as the stock code leaves them.",
+            "The Earthquake God Power (0x41F6E0) is not touched by this patch: it already raises every living villager's Faith by 2 "
             "to 8 but the six special roles, Heathens of every mask included (0x41F79F), so from Faith -10 up it is "
             "the one way left to a Heathen in the orange or red mask.",
             "Blue-masked Heathens, the drop's other branches, the work event's odds, Faith and wait, the "
@@ -118,7 +129,7 @@ def row(dll_sha: str) -> dict:
         "patches": [],
         "runtime_detours": [
             {"va": f"0x{va:X}", "stock_bytes": stock, "written_bytes": "E9XXXXXXXX" + "90" * (len(stock) // 2 - 5),
-             "routine": what, "installed_by": INSTALLED_BY},
+             "routine": what, "installed_by": INSTALLED_BY} for va, stock, what in (SITE, ROLE_SITE)
         ],
     }
 
@@ -143,7 +154,9 @@ def free_description() -> str:
         f"**Needs \"{NAME}\": ticking this patch ticks it too, and unticking that one unticks this one.** "
         + FREE_OWNER_TEXT + " (\"Yellow\" is the game's orange mask.) Natural fog and every other weather still do "
         "nothing; the listening, the Faith it gives and the conversion are the normal game's, as for a blue-masked "
-        "Heathen. The Chief, purple-masked Heathens and the Heathen Mommy are puzzle Heathens and never listen this way. **Off by default; on in Owner's Defaults; off in Select All.** **Seen working in a running game** (the owner's "
+        "Heathen. **Once The Last Heathen and The Heathen Chief are both solved, every Heathen listens in the Fog of Doom, whatever "
+        "their mask or Faith: later Heathen Chiefs and Masters too.** Until then the Chief, "
+        "purple-masked Heathens and the Heathen Mommy are puzzle Heathens and never listen this way. **Off by default; on in Owner's Defaults; off in Select All.** **Seen working in a running game** (the owner's "
         f"hand test, v1.35.97). The patch adds one small file, \"{FREE_FLAG}\", to the patcher's folder, which tells "
         f"\"{DLL_NAME}\" to leave out the Faith limit."
     )
@@ -168,7 +181,7 @@ def free_row(flag_sha: str) -> dict:
         ],
         "explicit_non_changes": [
             "Natural fog, a Tempest and every other weather still never count: the thick-fog test is unchanged.",
-            "The work event 0x468DA0 (roles 12-17, the 2-hour wait, the Devotion check, Faith +3 to +5) and the "
+            "The work event 0x468DA0 (its roles, the 2-hour wait, the Devotion check, Faith +3 to +5) and the "
             "conversion are the game's own; the Earthquake is unchanged.",
             "No code of its own and no executable byte: the file is all the row ships.",
         ],
