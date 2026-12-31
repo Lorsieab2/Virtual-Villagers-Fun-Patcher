@@ -1287,7 +1287,8 @@
       "ids": ["vv5_adjustable_max_divine_energy"],
       "guide": [
         "Off by default and in Select All (Select All does not tick it); on in Owner's Defaults, with its slider at 9,999. Set the number on the Difficulty Sliders page.",
-        "The normal game never lets the Divine Energy cap go above 1,000. Until the Tribute Statue is fully finished (all three stages), the cap is exactly the normal game's, whatever the slider says. Then this patch makes that 1,000 any number from 1,000 to 9,999 (1,000 is the normal game),",
+        "Until the Tribute Statue is fully finished (all three stages), the cap is exactly the normal game's, whatever the slider says.",
+        "The normal game stops the cap at 1,000. Once the statue is finished, this patch makes that any number from 1,000 to 9,999 (1,000 is the normal game),",
         "and every step of the cap grows in proportion: your believers and the babies they carry, the Tribute Statue, The Tribute Statue puzzle, Spirituality and",
         "the first collectible set. At 2,000 each believer adds 10 instead of 5, and a full village reaches 2,000 instead of 1,000; at 9,999, 9,999.",
         "Heathens count once they are converted, as in the normal game. God Powers still cost their normal Divine Energy, so a higher cap lets you save up more and",
