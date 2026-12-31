@@ -63,10 +63,10 @@ KEPT = {
 def description(game: int) -> str:
     return (
         "In the original game twins and triplets are always identical. With this patch, **half of the twin and triplet "
-        "births are fraternal**: each baby has its own sex (boy or girl, an even chance), "
-        f"{LOOKS.get(game, LOOKS[2])}, and its own likes and dislikes. The other half stay identical. One roll decides "
-        "for the whole birth, so triplets are all fraternal or all identical. How often twins and triplets are born is "
-        "not changed. "
+        "births are fraternal**: a fraternal baby has its own sex (boy or girl, an even chance), "
+        f"{LOOKS.get(game, LOOKS[2])}, and its own likes and dislikes. Twins: 50% identical, 50% fraternal. Triplets: "
+        "50% all identical, 25% two identical and one different, 25% all three different. How often twins and triplets "
+        "are born is not changed. "
         + (KEPT[game] + " " if game in KEPT else "")
         + "Skin tones follow the \"Twins and triplets\" sliders of \"Skin Tones\". **Off by default; on in Owner's "
         "Defaults.** **Needs no other patch; works in every population mode.** Only babies born from now on; nobody "
@@ -90,9 +90,10 @@ def row(game: int, dll_sha: str) -> dict:
         "dependencies": [],
         "behavior_changes": [
             f"The routine that copies the first baby into a second or third one (0x{COPY[game]:X}), when the delivery "
-            f"calls it (returning to 0x{t['twin']:X} or 0x{t['triplet']:X}): once for the birth, rand(100) < 50 makes it "
-            "fraternal.",
-            f"Each second or third baby of a fraternal birth is then given, before it is named: sex, an even chance; {head}; "
+            f"calls it (returning to 0x{t['twin']:X} or 0x{t['triplet']:X}): the second baby is its own on rand(100) < 50. "
+            "Then the third, which the game copies from the second, is on rand(100) its own (below 50), the second's "
+            "copy (below 75) or the first's double; when the second is identical, so is the third.",
+            f"A baby of its own is given, before it is named: sex, an even chance; {head}; "
             "any body the game's own creator gives; likes and dislikes rolled as for a first baby (a Custom Stuff word "
             "may take a place). All with the game's own rand.",
         ],

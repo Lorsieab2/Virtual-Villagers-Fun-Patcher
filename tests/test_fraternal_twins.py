@@ -176,8 +176,8 @@ class Births(unittest.TestCase):
                     self.assertEqual(v.read(v.rec(twin) + AGE[game], 4), v.read(v.rec(2) + AGE[game], 4))
                 if v.t["parents"]:
                     self.assertEqual(v.read(v.rec(twin) + v.t["parents"], 16), v.read(v.rec(2) + v.t["parents"], 16))
-                v.answers = two_rolls(game) + [50, *({1: [15]}.get(game, [50, 0])), 11]
-                third = v.copy(v.t["triplet"])                          # not rolled again: the same birth
+                v.answers = two_rolls(game) + [49, 50, *({1: [15]}.get(game, [50, 0])), 11]
+                third = v.copy(v.t["triplet"])                          # 49: its own too
                 sex, head, body, _, _ = v.look(third)
                 self.assertEqual(sex, v.t["boy"] + 1)
                 self.assertEqual(head, 15 if game == 1 else (FATHER + MOTHER) // 2 - 1)
@@ -201,6 +201,25 @@ class Births(unittest.TestCase):
             with self.subTest(game=game):
                 self.assertEqual(births, {True: 50, False: 50})
                 self.assertEqual(sexes, {v.t["boy"]: 50, v.t["boy"] + 1: 50})
+
+    def test_two_of_three_alike(self):
+        """The third baby of a fraternal birth: rand(100) below 50 its own, below 75 the second's copy, else the
+        first's double (the owner, 2026-12-31)."""
+        for game in GAMES:
+            v = Village(game)
+            v.default = 99
+            v.answers = two_rolls(game) + [FRATERNAL, 0]                # a boy; the first is a girl
+            second = v.copy(v.t["twin"])
+            self.assertNotEqual(v.look(second), v.look(2))
+            kinds = collections.Counter()
+            for answer in range(100):
+                v.write(v.rec(4) + ACTIVE[game], b"\x00")
+                v.answers = two_rolls(game) + [answer, 99, *([1] if game == 1 else [50, 0]), 3]
+                third = v.copy(v.t["triplet"], source=second)
+                kinds[{str(v.look(2)): "first", str(v.look(second)): "second"}.get(str(v.look(third)), "own")] += 1
+                self.assertEqual(len(v.bounds) > 3, answer < 50)
+            with self.subTest(game=game):
+                self.assertEqual(kinds, {"own": 50, "second": 25, "first": 25})
 
     def test_heads_stay_in_the_game(self):
         for game in GAMES[1:]:
@@ -263,12 +282,12 @@ class Births(unittest.TestCase):
             v = Village(game)
             v.stub(v.t["rand"], lambda p: (source.randrange(p.arg(0)), 0))
             seen = collections.Counter()
-            for _ in range(150):
+            for _ in range(300):
                 v.write(v.rec(3) + ACTIVE[game], b"\x00")
                 # Always fraternal: the triplet's call keeps the birth's answer, given once below.
                 baby = v.copy(v.t["triplet"] if seen else v.t["twin"])
-                if not seen and v.look(baby) == v.look(2):
-                    continue                                            # rolled identical: try again
+                if v.look(baby) == v.look(2):
+                    continue                                            # identical, or the first's double
                 likes = [w for w in v.words(baby, "likes") if w >= 0]
                 dislikes = [w for w in v.words(baby, "dislikes") if w >= 0]
                 self.assertEqual(len(set(likes) | set(dislikes)), len(likes) + len(dislikes), (game, likes, dislikes))

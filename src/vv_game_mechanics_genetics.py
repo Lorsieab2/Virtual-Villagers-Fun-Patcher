@@ -131,8 +131,8 @@ def _patch_lines(village: gm.Village) -> list[gm.Fact]:
             else "its own head from the parents by the same rule, and any body")
         out.append(gm.Fact(GENETICS, (
             f"With the patcher's \"{gm.feature_name(FRATERNAL_PATCH.format(g))}\" (in this game): 1 birth of twins or "
-            "triplets in 2 is fraternal, rolled once for the whole birth: the second and third babies then each get "
-            f"their own sex (a boy or a girl, 1 chance in 2 each), {looks}, and their own likes and dislikes. The other "
+            "triplets in 2 is fraternal (triplets: 50% all identical, 25% two identical and one different, 25% all "
+            f"different). A fraternal baby gets its own sex (a boy or a girl, 1 chance in 2 each), {looks}, and its own likes and dislikes. The other "
             "births stay identical, and so does every copy that is not a birth."), gm.RUNNING))
     if g == 1:
         # The pictures male_heads.png and female_heads.png (made at 0x43C0D4 and 0x43C099); the head draws read the

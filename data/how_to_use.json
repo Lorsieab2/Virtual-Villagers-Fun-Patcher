@@ -1235,7 +1235,7 @@
       "ids": ["vv1_fraternal_twins", "vv2_fraternal_twins", "vv3_fraternal_twins", "vv4_fraternal_twins", "vv5_fraternal_twins"],
       "guide": [
         "Nothing to click: tick the patch, and half of all twin and triplet births are fraternal instead of identical.",
-        "Fraternal babies can be boys and girls, and each has its own looks, likes and dislikes. One roll decides for the whole birth.",
+        "Fraternal babies can be boys and girls, each with its own looks, likes and dislikes. Triplets: 50% all identical, 25% two alike, 25% all different.",
         "Twins and triplets come as often as before. Villagers already born never change.",
         "Skin tones still follow the Twins and triplets sliders of Skin Tones.",
         "Off by default; on in Owner's Defaults."
@@ -1345,7 +1345,7 @@
         "Babies: with a tribe size, 1 or 2 every 4 to 8 village hours at 1x (Heathen Tribe Births), also after The Last Heathen.",
         "New Heathens arrive (New Heathen Arrivals; none unless set): with a tribe size, 3 to 5 every 6 to 8 village hours at 1x; none after The Last Heathen by default.",
         "A new Chief or Master follows a dead one after the puzzle. Elders retire to the encampment; a younger one takes the role (never the Chief's).",
-        "Once The Last Heathen and The Heathen Chief are both solved, the Earthquake God Power works on every Heathen, later Chiefs too.",
+        "Once The Last Heathen and The Heathen Chief are both solved, Earthquakes work on every Heathen, later Chiefs too.",
         "Heathens fall sick and Heathen doctors heal them (never fatal; never in People Cured). A grown camp child is replaced at once (the Rascal too).",
         "Heathens spend 25% of their time out doing villagers' jobs, mostly their best skill's, where restored; looks only. Same aging rate.",
         "Repair Saves & Logs offers 5 to 10 more Heathens when the tribe is 20 or more below its size.",

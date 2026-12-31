@@ -7,8 +7,12 @@
    0x45D9B0, VV5 0x4687F0): twins and triplets are always identical but for their names.
 
    WHAT THIS DOES.  One spot in that routine, after everything is copied and before the baby is named.  Only when the
-   delivery called it (the return addresses on the stack), it rolls once for the whole birth: rand(100) < 50 is
-   fraternal, and then each of these babies gets, by the same rolls as a first baby,
+   delivery called it (the return addresses on the stack): the second baby is fraternal on rand(100) < 50.  The third
+   is copied from the second: when that one is identical to the first, so is the third; when it is fraternal, the third
+   is, on rand(100), a third one of its own (below 50), the second's copy as the game made it (below 75) or the
+   first's double (the rest).  So twins are 50% identical and 50% fraternal; triplets 50% all identical, 25% two
+   identical and one different, 25% all different (the owner, 2026-12-31: "can it be possible for two babies in a
+   triplet bundle to be identical?").  A baby of its own gets, by the same rolls as a first baby,
      sex        rand(100) < 50 a boy, else a girl (the game's own even chance);
      head       The Lost Children to New Believers: rand(100) < 5, or no parent known, any head; else (father's +
                 mother's) / 2 + rand(3) - 1, kept within 0..29.  A New Home: any head of the baby's sex, or by its
@@ -37,6 +41,9 @@
 #include "../shared/install_sites.h"
 
 #define FRATERNAL_IN_100 50
+#define THIRD_OWN_IN_100 50              /* the third baby of a fraternal birth: its own ... */
+#define THIRD_AS_SECOND_IN_100 25        /* ... the second's copy; the rest the first's */
+#define PLACES_MAX 62
 #define GOLDEN_FAMILY 0xC7
 
 static const char GENETICS_DLL[] = "VVFP VV1 Genetics.dll";
@@ -78,6 +85,7 @@ typedef void (__stdcall *picked_fn)(unsigned char *record);
 
 static const ft_game *g_game;
 static int g_number, g_installed, g_fraternal;
+static struct { int sex, head, body, likes[PLACES_MAX], dislikes[PLACES_MAX]; } g_first;   /* this birth's first baby */
 
 static int roll(int bound) {
     return ((rand_fn)(UINT_PTR)g_game->rand)(bound);
@@ -144,6 +152,24 @@ static int roll_head(const unsigned int *stack, unsigned char *baby, int boy) {
     return head < 0 ? 0 : head > 29 ? 29 : head;
 }
 
+/* The first baby's sex, looks and words, off its copy (the second baby, before anything is changed), and onto the
+   third. */
+static void keep_first(unsigned char *baby) {
+    g_first.sex = *field(baby, g_game->sex);
+    g_first.head = *field(baby, g_game->head);
+    g_first.body = *field(baby, g_game->body);
+    memcpy(g_first.likes, field(baby, g_game->likes), g_game->places * sizeof(int));
+    memcpy(g_first.dislikes, field(baby, g_game->dislikes), g_game->places * sizeof(int));
+}
+
+static void as_first(unsigned char *baby) {
+    *field(baby, g_game->sex) = g_first.sex;
+    *field(baby, g_game->head) = g_first.head;
+    *field(baby, g_game->body) = g_first.body;
+    memcpy(field(baby, g_game->likes), g_first.likes, g_game->places * sizeof(int));
+    memcpy(field(baby, g_game->dislikes), g_first.dislikes, g_game->places * sizeof(int));
+}
+
 /* `stack`: the copy routine's stack at the site; `baby`: the record it is filling in. */
 static void __cdecl another_baby(const unsigned int *stack, unsigned char *baby) {
     unsigned int from = stack[g_game->outer_at / 4u];
@@ -154,10 +180,20 @@ static void __cdecl another_baby(const unsigned int *stack, unsigned char *baby)
         return;                          /* not a birth: an exact copy */
     }
     if (from == g_game->twin) {
-        g_fraternal = roll(100) < FRATERNAL_IN_100;     /* once for the whole birth */
+        g_fraternal = roll(100) < FRATERNAL_IN_100;
+        keep_first(baby);
     }
     if (!g_fraternal || (g_number == 1 && *field(baby, 0x36C) == GOLDEN_FAMILY)) {
         return;
+    }
+    if (from == g_game->triplet) {
+        int third = roll(100);
+        if (third >= THIRD_OWN_IN_100) {
+            if (third >= THIRD_OWN_IN_100 + THIRD_AS_SECOND_IN_100) {
+                as_first(baby);
+            }
+            return;                      /* (else the second baby's copy, as the game made it) */
+        }
     }
     boy = roll(100) < 50;
     *field(baby, g_game->sex) = (int)g_game->boy + !boy;

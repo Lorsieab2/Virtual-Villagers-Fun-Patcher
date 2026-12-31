@@ -5,12 +5,12 @@
   "catalog_hidden": false,
   "game_id": "vv4",
   "name": "Fraternal Twins and Triplets",
-  "description": "In the original game twins and triplets are always identical. With this patch, **half of the twin and triplet births are fraternal**: each baby has its own sex (boy or girl, an even chance), its own head from its parents and any body, as the first baby gets them, and its own likes and dislikes. The other half stay identical. One roll decides for the whole birth, so triplets are all fraternal or all identical. How often twins and triplets are born is not changed. Skin tones follow the \"Twins and triplets\" sliders of \"Skin Tones\". **Off by default; on in Owner's Defaults.** **Needs no other patch; works in every population mode.** Only babies born from now on; nobody already in the village changes. The companion is \"VVFP Fraternal Twins.dll\"; it never writes a file.",
+  "description": "In the original game twins and triplets are always identical. With this patch, **half of the twin and triplet births are fraternal**: a fraternal baby has its own sex (boy or girl, an even chance), its own head from its parents and any body, as the first baby gets them, and its own likes and dislikes. Twins: 50% identical, 50% fraternal. Triplets: 50% all identical, 25% two identical and one different, 25% all three different. How often twins and triplets are born is not changed. Skin tones follow the \"Twins and triplets\" sliders of \"Skin Tones\". **Off by default; on in Owner's Defaults.** **Needs no other patch; works in every population mode.** Only babies born from now on; nobody already in the village changes. The companion is \"VVFP Fraternal Twins.dll\"; it never writes a file.",
   "output_tag": "Fraternal Twins",
   "dependencies": [],
   "behavior_changes": [
-    "The routine that copies the first baby into a second or third one (0x45D9B0), when the delivery calls it (returning to 0x4688F3 or 0x468996): once for the birth, rand(100) < 50 makes it fraternal.",
-    "Each second or third baby of a fraternal birth is then given, before it is named: sex, an even chance; the head is the parents' average, one lower or one higher, or on 5 births in 100 any head; any body the game's own creator gives; likes and dislikes rolled as for a first baby (a Custom Stuff word may take a place). All with the game's own rand."
+    "The routine that copies the first baby into a second or third one (0x45D9B0), when the delivery calls it (returning to 0x4688F3 or 0x468996): the second baby is its own on rand(100) < 50. Then the third, which the game copies from the second, is on rand(100) its own (below 50), the second's copy (below 75) or the first's double; when the second is identical, so is the third.",
+    "A baby of its own is given, before it is named: sex, an even chance; the head is the parents' average, one lower or one higher, or on 5 births in 100 any head; any body the game's own creator gives; likes and dislikes rolled as for a first baby (a Custom Stuff word may take a place). All with the game's own rand."
   ],
   "explicit_non_changes": [
     "No executable byte is patched: the companion writes its one site at run time, only after verifying its stock bytes.",
@@ -22,7 +22,7 @@
     {
       "source": "assets/fraternal_twins/VVFP Fraternal Twins.dll",
       "destination": "VVFP Fraternal Twins.dll",
-      "sha256": "D456621EBCE562D7C91FD4C077143EB42ED5606B744FB3030111E2E170631D43"
+      "sha256": "88578651D290808EF69B54657BC69156CD829B6E68E5E54122228A499CA99572"
     }
   ],
   "patches": [],

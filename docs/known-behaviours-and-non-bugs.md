@@ -78,7 +78,8 @@ was given.
 - **Exceptions:** With the optional "Fraternal Twins and Triplets" patch
   (v1.35.113, the owner, 2026-12-30), half of these births are fraternal: the
   babies share only their parents and age, and each has its own sex, head,
-  body, likes and dislikes. A litter is still the records written together,
+  body, likes and dislikes (in a quarter of the triplet births two of the
+  three are still identical). A litter is still the records written together,
   never the records that look alike. Code that de-duplicates
   "identical records written together" would delete real children, and is a
   defect.

@@ -2192,10 +2192,11 @@ FRATERNAL TWINS AND TRIPLETS (ALL FIVE GAMES)
 
 In the original games twins and triplets are always identical: the same sex,
 looks, likes and dislikes. With this patch, half of the twin and triplet
-births are fraternal: each baby has its own sex, looks, likes and dislikes,
-rolled as for the first baby. One roll decides for the whole birth, so
-triplets are all fraternal or all identical. Twins and triplets come as often
-as before. In A New Home a fraternal baby takes after its parents when
+births are fraternal: a fraternal baby has its own sex, looks, likes and
+dislikes, rolled as for the first baby. Twins are 50% identical and 50%
+fraternal. Triplets are 50% all identical, 25% two identical and one
+different, and 25% all three different. Twins and triplets come as often as
+before. In A New Home a fraternal baby takes after its parents when
 Genetics is ticked; the Golden Child's own family keeps his look. Skin tones
 still follow the Twins and triplets sliders of Skin Tones. Exact copies (The
 Silver Mirror, the Crystal of Reflections, the amber vial) stay exact.
