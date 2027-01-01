@@ -340,6 +340,10 @@ ARGS = {b"VirtualQuery": 12, b"VirtualAlloc": 16, b"VirtualProtect": 16, b"Virtu
         b"GetModuleHandleA": 4, b"MultiByteToWideChar": 24, b"QueryPerformanceCounter": 4, b"GetTickCount": 0,
         b"GetCurrentProcessId": 0, b"GetCurrentThreadId": 0, b"FlsGetValue": 4, b"TlsGetValue": 4,
         b"GetLastError": 0, b"SetLastError": 4, b"EnterCriticalSection": 4, b"LeaveCriticalSection": 4}
+# ... and at a load: each answered 0 (nothing there, nothing written).
+LOAD_ARGS = {b"GetModuleFileNameW": 12, b"CreateFileW": 28, b"GetFileAttributesA": 4, b"GetFileAttributesW": 4,
+             b"CreateDirectoryA": 8, b"CreateDirectoryW": 8, b"WriteFile": 20, b"DeleteFileA": 4, b"DeleteFileW": 4,
+             b"SHGetSpecialFolderPathW": 16, b"GetFileAttributesExW": 12, b"WideCharToMultiByte": 32}
 
 
 class Birth:
@@ -368,7 +372,7 @@ class Birth:
             for imp in entry.imports:
                 stub = STUBS + 0x10 * len(self.stubs)
                 self.stubs[stub] = imp.name
-                n = ARGS.get(imp.name)
+                n = ARGS.get(imp.name, LOAD_ARGS.get(imp.name))
                 mu.mem_write(stub, b"\xCC" if n is None else (b"\xC2" + struct.pack("<H", n)))
                 mu.mem_write(imp.address, struct.pack("<I", stub))
         self.exports = {e.name.decode(): base + e.address for e in pe.DIRECTORY_ENTRY_EXPORT.symbols if e.name}
@@ -393,6 +397,7 @@ class Birth:
         self.rolls: list[int] = []
         self.record = b""
         self.opened: list[str] = []
+        self.loading = False                    # at a load: it may ask for any companion, none is in this build
         self.counter = 0x123456789
         mu.hook_add(UC_HOOK_CODE, self._stub, begin=STUBS, end=STUBS + 0xFFFF)
         mu.hook_add(UC_HOOK_CODE, self._game, begin=rand, end=rand)
@@ -456,10 +461,13 @@ class Birth:
             mu.mem_write(arg(1), data)
             mu.mem_write(arg(3), struct.pack("<I", len(data)))
             ret(1)
-        elif name in (b"MultiByteToWideChar", b"GetLastError"):
+        elif name in (b"MultiByteToWideChar", b"GetLastError") or name in LOAD_ARGS and self.loading:
             ret(0)
         elif name == b"GetModuleHandleA":                   # "VVFP Custom Names.dll" is not in this build
-            if self._text(arg(0)) != "VVFP Custom Names.dll":
+            if arg(0) == 0:
+                ret(0x400000)                               # the game itself (its villager table, at a load)
+                return
+            if not self.loading and self._text(arg(0)) != "VVFP Custom Names.dll":
                 raise AssertionError(f"the companion asked for {self._text(arg(0))!r}")
             ret(0)
         elif name == b"QueryPerformanceCounter":
@@ -539,6 +547,37 @@ def older() -> bytes | None:
 
 DAD, MUM = ("Ago Bahati", (5, 6)), ("Aipi Wanjiko", (7, 8))
 FATHER_LIST = "villager\tAgo Bahati\t5\t6\tM\tlist\n"
+
+
+@unittest.skipUnless(STOCK_PRESENT, "stock executables are not in the release source archive")
+class TheShippedDllAtALoad(unittest.TestCase):
+    def test_the_heathens_names_are_the_loading_tribes(self):
+        """The owner, 2026-12-31: deleting the tribe in play (slot 3) loads the next one (slot 1) while the save
+        manager's field still says 3.  The Heathens' family names are read from the record of the slot the load
+        0x425640 was asked for: esi at its call of the table's load 0x46FA20."""
+        from unicorn.x86_const import UC_X86_REG_ESI
+        for loading, field, slot in ((1, 3, 1), (1, 0, 1), (2, 2, 2), (0x554190, 4, 4)):
+            with self.subTest(loading=loading, field=field):
+                b = Birth("vv5", shipped())
+                mu, manager, state = b.mu, DATA + 0x100000, DATA + 0x200000
+                mu.mem_write(0x4DACE0, struct.pack("<I", manager))
+                mu.mem_write(manager + 0x17D80, struct.pack("<i", field))
+                mu.mem_write(0x465100, b"\xC3")                                 # each record's reset
+                mu.mem_write(0x425950, b"\xB8" + struct.pack("<I", state) + b"\xC3")
+                record = tln.VV5_MANAGER + 0x48
+                mu.mem_write(record + tln.VV5_NAME, b"Tama\0")
+                mu.mem_write(record + tln.VV5_FACTION, b"\x01")
+                mu.mem_write(record + tln.VV5_HEALTH, struct.pack("<i", 50))
+                mu.mem_write(record + tln.VV5_ACTIVE, b"\x01")
+                b.opened.clear()
+                b.loading = True
+                b.rolls = [0] * 64
+                mu.reg_write(UC_X86_REG_ESI, loading)
+                b.call(0x46FA20, [state + 0xC90C], ecx=tln.VV5_MANAGER)
+                self.assertEqual(mu.reg_read(UC_X86_REG_ESI), loading)
+                records = {p for p in b.opened if "Last Names - Save" in p}
+                self.assertTrue(records, b.opened)
+                self.assertTrue(all(f"Save {slot}.dat" in p for p in records), records)
 
 
 @unittest.skipUnless(STOCK_PRESENT, "stock executables are not in the release source archive")

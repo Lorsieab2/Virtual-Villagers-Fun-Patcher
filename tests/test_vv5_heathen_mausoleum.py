@@ -362,11 +362,12 @@ class Village(Machine):
         self._regs()
         self.run(0x42472E, 0x424738)
 
-    def load(self, slot: int) -> int:
+    def load(self, slot: int, field: int | None = None) -> int:
         """The load's roster read (0x42583D..0x42584E): the game's own 0x464EF0 from the save buffer, then the
-        slot's Heathen graves."""
-        self.slot(slot)
-        self._regs(ebx=self.save_manager)
+        slot's Heathen graves.  esi is the slot the load 0x425640 was asked for; the save manager's field is
+        `field`, or the same slot."""
+        self.slot(slot if field is None else field)
+        self._regs(ebx=self.save_manager, esi=slot)
         self.run(0x42583D, 0x42584E)
         return self.reg("eax") & 0xFF
 
@@ -803,6 +804,31 @@ class SaveAndLoad(unittest.TestCase):
         self.assertEqual(v.names(), ["Second"])
         v.load(3)
         self.assertEqual(v.names(), [], "a slot with no file: no Heathen graves")
+
+    def test_deleting_the_tribe_in_play_keeps_the_next_tribes_graves(self):
+        """The owner, 2026-12-31: slot 3's tribe was deleted while it was played, the game went on with slot 1's, and
+        its Shrine came back empty.  0x4251D0 clears the village, loads the next tribe, and only THEN writes the save
+        manager's slot field (0x42523D), which until then names the deleted tribe."""
+        code = stock_path(5).read_bytes()
+        self.assertEqual(_site_bytes(code, 0x425231, 2), b"\x6a\x01", "push 1: the slot to load")
+        self.assertEqual(_site_bytes(code, 0x425235, 2), b"\xff\xd0", "the load")
+        self.assertEqual(_site_bytes(code, 0x42523D, 10), b"\xc7\x86\x80\x7d\x01\x00\x01\x00\x00\x00",
+                         "the field, after it")
+        for field in (3, 0):
+            with self.subTest(field=field):
+                v = self.two_graves()
+                v.save(1)
+                before = v.file(1)
+                v.slot(3)
+                v.new_village()
+                v.save(3)
+                v.export("VvfpHeathenMausoleumVillageReset", 5, 3)
+                v.new_village()
+                v.load(1, field=field)
+                v.slot(1)
+                self.assertEqual(v.names(), ["Alpha", "Beta"])
+                v.save(1)
+                self.assertEqual(v.file(1), before, "the save writes the same graves back")
 
     def test_a_new_village_overwrites_the_slots_old_graves_at_its_first_save(self):
         v = self.two_graves()

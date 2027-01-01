@@ -67,7 +67,10 @@
                writes it, so the file always matches the save.
      0x424733  the new village's roster clear (0x4246A0): the Heathens' table is cleared too.
      0x425849  the load's roster read (0x425640): once the game has loaded the slot's roster, the slot's file is read
-               into the Heathens' table (a Change Tribe switches files).
+               into the Heathens' table (a Change Tribe switches files).  The slot is the one the load itself was asked
+               for (esi, 0x42565A), not the save manager's field: when the tribe in play is deleted, 0x4251D0 loads the
+               next tribe (1..5) BEFORE it writes the field, so the field still names the deleted tribe (the owner,
+               2026-12-31: the Shrine's graves read as none, then that empty table saved over the village's own).
 
    EXISTING HEATHEN GRAVES in the believers' Roster of the Dead stay where they are (decision 12); "VVFP Heathen
    Aging.dll"'s VvfpHeathenAgingGrave keeps them out of the statistics.
@@ -581,11 +584,13 @@ static void __cdecl new_village(void) {
     g_view = G_ROSTER;
 }
 
-static void __cdecl village_loaded(int result) {
+/* `loading`: the slot 0x425640 was asked to load (1..5; else the game's current slot). */
+static void __cdecl village_loaded(int result, int loading) {
     memset(g_claims, 0, sizeof g_claims);
     g_view = G_ROSTER;
     __try {
-        load_slot((result & 0xFF) != 0 ? vv_game_save_slot(HM_GAME) : 0);
+        load_slot((result & 0xFF) == 0 ? 0
+                  : loading >= 1 && loading <= 5 ? loading : vv_game_save_slot(HM_GAME));
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         table_clear();
     }
@@ -774,15 +779,16 @@ __declspec(naked) static void clear_stub(void) {
     }
 }
 
-/* 0x425849 `call 0x464EF0` (ecx = the roster, [esp+4] the save buffer; ret 4). */
+/* 0x425849 `call 0x464EF0` (ecx = the roster, [esp+4] the save buffer; ret 4).  esi is the slot 0x425640 loads. */
 __declspec(naked) static void load_stub(void) {
     __asm {
         push dword ptr [esp + 4]
         call dword ptr [g_load]
         pushad
+        push esi
         push eax
         call village_loaded
-        add esp, 4
+        add esp, 8
         popad
         ret 4
     }

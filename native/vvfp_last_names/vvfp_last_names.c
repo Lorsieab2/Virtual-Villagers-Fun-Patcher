@@ -2367,8 +2367,11 @@ static void heathen_named(unsigned char *villager) {
 }
 
 /* From the load wrapper: the table 0x46FA20 just filled (`manager`: its
-   `this`), when it read (al 1). */
-static void __cdecl after_load(unsigned char *manager, unsigned int loaded) {
+   `this`), when it read (al 1).  `loading` is the slot its only caller,
+   0x425640, was asked to load (1..5; else the game's current slot): when the
+   tribe in play is deleted, 0x4251D0 loads the next one before it writes the
+   save manager's slot field, which still names the deleted tribe. */
+static void __cdecl after_load(unsigned char *manager, unsigned int loaded, int loading) {
     int slots;
     unsigned char *records = nb_records(&slots);
     if ((loaded & 0xFFu) == 0 || manager == NULL) {
@@ -2382,10 +2385,11 @@ static void __cdecl after_load(unsigned char *manager, unsigned int loaded) {
        slot was never known are not this one's -- its own come from its record, or from its Heathens' names. */
     g_family_count = 0;
     g_family_session_slot = -1;
-    (void)heathens_at_load(records, slots, nb_current_slot());
+    (void)heathens_at_load(records, slots, loading >= 1 && loading <= 5 ? loading : nb_current_slot());
 }
 
-/* thiscall (manager, table), ret 4: the load, then the Heathens. */
+/* thiscall (manager, table), ret 4: the load, then the Heathens.  esi is the
+   caller's: the slot 0x425640 loads (kept across the trampoline). */
 static __declspec(naked) void wrap_load(void) {
     __asm {
         push ebp
@@ -2395,10 +2399,11 @@ static __declspec(naked) void wrap_load(void) {
         call dword ptr [g_load_trampoline]  /* ecx is still the manager */
         pop ecx
         pushad
+        push esi
         push eax
         push ecx
         call after_load
-        add esp, 8
+        add esp, 12
         popad
         pop ebp
         ret 4
