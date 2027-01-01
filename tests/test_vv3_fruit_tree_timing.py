@@ -189,6 +189,18 @@ class Village:
         self.p.write(buf, data)
         self.p.call(WORLD_LOAD, [buf], ecx=WORLD)
 
+    def load_as_the_game(self, data: bytes, slot: int) -> None:
+        """The load 0x428880's own call of the world objects' load (0x4289F2..0x4289FD), with `slot` in that
+        routine's argument: after its 3 pushes, its 0x12FA4 bytes of locals and its return address."""
+        p = self.p
+        frame = p.alloc(0x13000 + 0x2000) + 0x2000
+        p.put32(frame + 0xC + 0x12FA4 + 4, slot)
+        buf = p.alloc(0x1000)
+        p.write(buf, data)
+        p.set_reg("esp", frame)
+        p.set_reg("ecx", buf)
+        p.run(0x4289F2, 0x4289FD)
+
     def side(self, slot: int = 1) -> bytes | None:
         return self.files.files.get(SIDE.format(s=slot).lower()) if self.files else None
 
@@ -530,6 +542,19 @@ class FruitTreeTimingTests(unittest.TestCase):
         fresh.now = v.now
         fresh.load(data)
         self.assertEqual(elsewhere.run(v.now + 2 * T_STOCK), fresh.run(v.now + 2 * T_STOCK))
+
+    def test_deleting_the_tribe_in_play_keeps_the_next_tribes_schedule(self):
+        """0x428420 loads the next tribe before it writes the save manager's slot field (New Believers' Shrine lost
+        its graves that way, the owner 2026-12-31): the schedule is the one of the slot being loaded."""
+        for companion in DLLS:
+            for field in (3, 0):
+                with self.subTest(companion=companion, field=field):
+                    v = self._played(companion)
+                    data = v.save()
+                    after = Village(companion, files=v.files.files, slot=field)
+                    after.now = v.now
+                    after.load_as_the_game(data, 1)
+                    self.assertEqual(after.run(v.now + 2 * T_STOCK), v.run(v.now + 2 * T_STOCK))
 
     def test_the_file_keeps_the_last_sixteen_saves(self):
         v = self._played(TOGETHER)

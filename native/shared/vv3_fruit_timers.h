@@ -413,13 +413,35 @@ static void __cdecl on_save(unsigned char *trees, unsigned int size) {
     (void)vv_sidecar_publish(&g_gate, path, parts, sizes, 1);
 }
 
+/* The slot the game is loading.  The save manager's field is not always it: when the tribe in play
+   is deleted, 0x428420 loads the next tribe (1..5) BEFORE it writes the field, which still names the
+   deleted one.  The load 0x428880 was asked for the slot by its argument: its frame is found by the
+   return address of its `call 0x435710` (0x4289F8), a few words above the trees' loader's own. */
+#define VILLAGE_LOAD_RETURN 0x4289FDu
+#define VILLAGE_LOAD_SLOT 0x12FBCu      /* from that return address's place: the argument pushed for
+                                           the call, edi, esi, ebx, the 0x12FA4 locals, the return */
+static int loading_slot(const unsigned int *stack) {
+    int i;
+    for (i = 0; i < 24; ++i) {
+        if (stack[i] == VILLAGE_LOAD_RETURN) {
+            int slot = *(const int *)((const unsigned char *)(stack + i) + VILLAGE_LOAD_SLOT);
+            if (slot >= 1 && slot <= 5) {
+                return slot;
+            }
+            break;
+        }
+    }
+    return vv_game_save_slot(VV3_GAME);
+}
+
 /* After the stock loader filled the trees from `in` (the saved bytes): the schedule written
-   with exactly this save, or none (every tree then starts from its stock timer). */
-static void __cdecl on_load(unsigned char *trees, const unsigned char *in) {
+   with exactly this save, or none (every tree then starts from its stock timer).  `stack`: the
+   stack as the loader was entered. */
+static void __cdecl on_load(unsigned char *trees, const unsigned char *in, const unsigned int *stack) {
     static timer_file f;
     char path[MAX_PATH];
     unsigned int lo, hi, i;
-    int slot = vv_game_save_slot(VV3_GAME), saved = *(const int *)(in + 0x5C), n = live_count(trees), k;
+    int slot = loading_slot(stack), saved = *(const int *)(in + 0x5C), n = live_count(trees), k;
     g_count = -1;
     g_laid_out = 0;
     if (slot == 0 || saved < 0 || saved > TREE_MAX || read_file(slot, &f, path) != 1) {
@@ -484,10 +506,12 @@ static __declspec(naked) void load_stub(void) {
         call load_trampoline
         pop ecx
         pushad
-        push dword ptr [esp + 0x24]
+        lea eax, [esp + 0x20]
+        push eax
+        push dword ptr [esp + 0x28]
         push ecx
         call on_load
-        add esp, 8
+        add esp, 12
         popad
         ret 4
     }

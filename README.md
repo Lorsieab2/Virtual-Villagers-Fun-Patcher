@@ -22,6 +22,15 @@ dependency-first selection. API and command-line requests that omit a required
 prerequisite are rejected before any copied game folder or EXE is written.
 
 
+## What's new in v1.35.115
+
+**Fix: the Shrine to the Ancestors no longer loses its graves when you delete a tribe.** The HD art is the same as v1.35.114's.
+
+- **The Shrine to the Ancestors keeps its graves** (New Believers; the owner: "can you fix my shrine to the ancestors in vv5 being missing entries"): when you deleted the tribe you were playing, the game opened your next tribe before it changed its own note of which save is in play. The patcher read the deleted tribe's Shrine, which was empty, and the next save wrote that empty Shrine over the next tribe's graves. The patcher now uses the save the game is really opening.
+- **Two smaller cases of the same mistake** are fixed too: The Secret City's fruit trees (All Fruit Trees Refill at the Same Time, Fruit Trees Take Turns Refilling) lost their schedule once and started again from the game's own timers, and New Believers' Heathens could get last names from the deleted tribe's families.
+
+**Patch New Believers and The Secret City again** to get it. Graves that were already lost do not come back by themselves: the patcher's own backups in the save folder (Backups, then the date) hold the file "Heathen Mausoleum - Save 1.dat" (the number is the save's) from before.
+
 ## What's new in v1.35.114
 
 **The Fog of Doom and the Earthquake can win over every Heathen once The Last Heathen is solved.** The HD art is the same as v1.35.113's.
